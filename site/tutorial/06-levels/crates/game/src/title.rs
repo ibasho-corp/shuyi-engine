@@ -86,12 +86,12 @@ impl Screen<Data> for Title {
             c(EngineColor::Border),
             bg,
         );
-        print_centred(buf, 9, &view.title, c(EngineColor::Highlight), bg);
-        print_centred(buf, 12, &view.subtitle, c(EngineColor::TextDim), bg);
+        print_centered(buf, 9, &view.title, c(EngineColor::Highlight), bg);
+        print_centered(buf, 12, &view.subtitle, c(EngineColor::TextDim), bg);
         if let Some(play) = &view.play {
-            print_centred(buf, 15, play, c(EngineColor::Text), bg);
+            print_centered(buf, 15, play, c(EngineColor::Text), bg);
         }
         let last = i32::from(buf.height()) - 1;
-        print_centred(buf, last, &view.help, c(EngineColor::TextDim), bg);
+        print_centered(buf, last, &view.help, c(EngineColor::TextDim), bg);
     }
 }

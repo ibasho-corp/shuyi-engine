@@ -1,0 +1,28 @@
+// The types, functions and modules a game starts from (ticket 2842): each
+// has a tested example in its own doc comment, as docs.rs shows it. `cargo
+// xtask check-doc-examples` (crates/xtask/src/doc_examples.rs, in the
+// `docs` gate) fails an entry whose doc comment has no Rust code fence
+// (```, ```rust, ```no_run or ```should_panic; never ```ignore or ```text),
+// and one whose declaration it can't find in its file, so a rename can't
+// drop an item silently.
+//
+// A new entry point joins this list in its own ticket, with its example.
+//
+// Each entry: the crate, the item's path (the crate's name alone for its
+// root, whose `//!` block is read), and the file it is declared in.
+(
+    entries: [
+        (crate: "shuyi", item: "shuyi", file: "crates/shuyi/src/lib.rs"),
+        (crate: "shuyi", item: "shuyi::prelude", file: "crates/shuyi/src/lib.rs"),
+        (crate: "shuyi-app", item: "shuyi_app::run_game", file: "crates/app/src/lib.rs"),
+        (crate: "shuyi-platform", item: "shuyi_platform::BasicGame", file: "crates/platform/src/basic.rs"),
+        (crate: "shuyi-ui", item: "shuyi_ui::Screen", file: "crates/ui/src/screen.rs"),
+        (crate: "shuyi-ui", item: "shuyi_ui::Ctx", file: "crates/ui/src/ctx.rs"),
+        (crate: "shuyi-core", item: "shuyi_core::TurnRules", file: "crates/core/src/turn.rs"),
+        (crate: "shuyi-core", item: "shuyi_core::tick::TickSim", file: "crates/core/src/tick.rs"),
+        (crate: "shuyi-platform", item: "shuyi_platform::harness::Harness", file: "crates/platform/src/harness.rs"),
+        (crate: "shuyi-platform", item: "shuyi_platform::Frame", file: "crates/platform/src/platform.rs"),
+        (crate: "shuyi-assets", item: "shuyi_assets::keymap::ActionSet", file: "crates/assets/src/keymap/action_set.rs"),
+        (crate: "shuyi-assets", item: "shuyi_assets::bundle::Bundle", file: "crates/assets/src/bundle.rs"),
+    ],
+)

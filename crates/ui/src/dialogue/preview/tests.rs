@@ -40,15 +40,7 @@ mentor: Then we go.
 const LONELY: &str = "@scene lonely\nmentor: Hello?\n@end\n";
 
 /// The text box's limits: wide enough for every line here.
-const LIMITS: DialogueLimits = DialogueLimits {
-    box_width: 34,
-    box_lines: 3,
-    max_text: 100,
-    max_option: 30,
-    min_options: 2,
-    max_options: 4,
-    max_reaction_texts: 3,
-};
+const LIMITS: DialogueLimits = DialogueLimits::new(34, 3).with_max_text(100);
 
 /// The rules: anyone speaks, no tokens.
 struct Rules;
@@ -973,4 +965,155 @@ fn a_dropped_scene_joins_the_folder_and_its_files_are_read_again() {
         [("gate.dlg".to_owned(), GATE.as_bytes().to_vec())],
     );
     assert_eq!(none, Vec::<String>::new());
+}
+
+/// A scene that tests the story's variables: one true-or-false, one number.
+const FERRY: &str = "\
+@var $paid false
+@var $gold 0
+@scene ferry
+@left mentor neutral
+mentor: The ferry waits.
+@if $paid
+mentor: Aboard.
+@else
+mentor: Pay first.
+@endif
+@if $gold > 1
+mentor: Rich.
+@endif
+@end
+";
+
+#[test]
+fn a_switch_per_true_or_false_variable_tested_at_its_default_plays_the_story_it_sets() {
+    let (mut game, _, _, mut p) = preview(&[("ferry.dlg", FERRY)]);
+    let ctx = game.ctx_mut();
+    press(&mut p, ctx, &[Action::Confirm]);
+    read_on(&mut p, ctx);
+    assert_eq!(shown(&p), "Pay first.");
+    presses(&mut p, ctx, &[Action::Cancel, Action::CursorRight]);
+    let view = p.view(ctx);
+    assert_eq!(view.problems, []);
+    let rows: Vec<(&str, &str, bool)> = view
+        .switches
+        .iter()
+        .map(|s| (s.name.as_str(), s.value.as_str(), s.on))
+        .collect();
+    // `$gold` is a number: it plays at its default, with no switch.
+    assert_eq!(
+        rows,
+        [
+            ("$paid", "Off", false),
+            ("hero named", "Off", false),
+            ("Strip: file, line, direction", "On", true),
+        ]
+    );
+    // Paid: the same text box, the second, is now the first part's.
+    press(&mut p, ctx, &[Action::Confirm]);
+    let view = p.view(ctx);
+    assert_eq!(view.switch("$paid").unwrap().value, "On");
+    assert_eq!(view.playing.as_ref().unwrap().text_box, 1);
+    assert_eq!(shown(&p), "Aboard.");
+    let lines: Vec<u32> = view.lines.iter().map(|l| l.line).collect();
+    assert_eq!(lines, [5, 7]);
+}
+
+#[test]
+#[cfg(feature = "std")]
+fn a_changed_default_plays_the_scene_again_and_a_switch_that_no_longer_fits_goes() {
+    let (mut game, mut folder, layer, mut p) = preview(&[("ferry.dlg", FERRY)]);
+    let ctx = game.ctx_mut();
+    press(&mut p, ctx, &[Action::Confirm]);
+    read_on(&mut p, ctx);
+    assert_eq!(shown(&p), "Pay first.");
+    // Only the default changes: the scene plays again from the same box.
+    let paid = FERRY.replace("@var $paid false", "@var $paid true");
+    save(&mut folder, layer, ctx, "ferry.dlg", &paid);
+    press(&mut p, ctx, &[]);
+    assert_eq!(shown(&p), "Aboard.");
+    assert_eq!(p.view(ctx).playing.unwrap().text_box, 1);
+    // Switched off, then declared a number: the switch goes, and the
+    // number plays at its default rather than as the switch left it.
+    presses(
+        &mut p,
+        ctx,
+        &[Action::Cancel, Action::CursorRight, Action::Confirm],
+    );
+    assert_eq!(p.view(ctx).switch("$paid").unwrap().value, "Off");
+    let number = paid
+        .replace("@var $paid true", "@var $paid 1")
+        .replace("@if $paid\n", "@if $paid > 0\n");
+    save(&mut folder, layer, ctx, "ferry.dlg", &number);
+    press(&mut p, ctx, &[]);
+    let view = p.view(ctx);
+    assert!(view.switch("$paid").is_none());
+    assert_eq!(view.problems, []);
+    let lines: Vec<u32> = view.lines.iter().map(|l| l.line).collect();
+    assert_eq!(lines, [5, 7]);
+}
+
+#[test]
+#[cfg(feature = "std")]
+fn a_broken_file_still_declares_its_last_good_variables_to_the_others() {
+    let vars = "@var $paid false\n@var $gold 0\n";
+    let scene = FERRY.replace(vars, "");
+    let (mut game, mut folder, layer, mut p) =
+        preview(&[("story.dlg", vars), ("ferry.dlg", &scene)]);
+    let ctx = game.ctx_mut();
+    press(&mut p, ctx, &[]);
+    assert_eq!(p.view(ctx).problems, []);
+    // The declaring file breaks: only its own problem is listed.
+    save(
+        &mut folder,
+        layer,
+        ctx,
+        "story.dlg",
+        "@var $paid false\n@var $gold\n",
+    );
+    press(&mut p, ctx, &[]);
+    let problems = p.view(ctx).problems;
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].file, "story.dlg");
+}
+
+#[test]
+fn a_variable_tested_twice_has_one_switch_after_the_characters_and_it_switches() {
+    let both = "\
+@var $paid false
+@scene both
+@left mentor neutral
+@right scout happy
+mentor: Ready?
+@if scout
+scout: Here.
+@endif
+@if $paid
+mentor: Aboard.
+@endif
+@if not $paid
+mentor: Pay first.
+@endif
+@end
+";
+    let (mut game, _, _, mut p) = preview(&[("both.dlg", both)]);
+    let ctx = game.ctx_mut();
+    press(&mut p, ctx, &[Action::Confirm]);
+    presses(&mut p, ctx, &[Action::Cancel, Action::CursorRight]);
+    let rows = |p: &Preview, ctx: &ToyCtx| -> Vec<(String, bool)> {
+        let view = p.view(ctx);
+        view.switches
+            .iter()
+            .map(|s| (s.name.clone(), s.on))
+            .collect()
+    };
+    let names: Vec<String> = rows(&p, ctx).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names[..2], ["scout".to_owned(), "$paid".to_owned()]);
+    assert_eq!(names.len(), 4, "{names:?}");
+    // The second row is the variable's: down once, then switch it.
+    presses(&mut p, ctx, &[Action::CursorDown, Action::Confirm]);
+    let now = rows(&p, ctx);
+    assert_eq!(now[0], ("scout".to_owned(), true));
+    assert_eq!(now[1], ("$paid".to_owned(), true));
+    assert!(now[3].1, "the strip stays on");
 }

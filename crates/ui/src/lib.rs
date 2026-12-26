@@ -38,17 +38,32 @@
 //! - [`widgets`] screens are built from (that module lists them);
 //! - [`screens`] any game can use, with the game's rows (that module
 //!   lists them);
-//! - [`dialogue`]: a `.dlg` scene played one text box at a time;
 //! - one-time [`tips`] and which have been shown;
 //! - the developer's [`debug`] screens;
 //! - a [`hurry`] clock for something timed the player can hurry by
-//!   holding a key and finish with a press;
-//! - [`cinematic`]s: a timeline of a game's shots, each frame drawn from
-//!   the time alone;
-//! - the tactics kit's [`grid`] map: a scene of the visible tiles generic
-//!   over the game's units, the glyph and sprite skins that paint it (the
-//!   game's units by its own painter), the tile camera, the virtual
-//!   cursor, a path that follows it and how long a walk is shown.
+//!   holding a key and finish with a press.
+//!
+//! **The default engine's kits** (ADR-0173), each behind a feature of
+//! the same name, on by default: a game that doesn't use one turns the
+//! default features off and names the others.
+//!
+#![cfg_attr(
+    feature = "dialogue",
+    doc = "- [`dialogue`]: a `.dlg` scene played one text box at a time;"
+)]
+#![cfg_attr(
+    feature = "cinematic",
+    doc = "- [`cinematic`]s: a timeline of a game's shots, each frame drawn from
+  the time alone;"
+)]
+#![cfg_attr(
+    feature = "grid",
+    doc = "- the tactics kit's [`grid`] map: a scene of the visible tiles generic
+  over the game's units, the glyph and sprite skins that paint it (the
+  game's units by its own painter), the tile camera, the virtual
+  cursor, a path that follows it and how long a walk is shown."
+)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -67,15 +82,18 @@ mod prelude {
 
 pub mod audio;
 pub mod basic;
+#[cfg(feature = "cinematic")]
 pub mod cinematic;
 pub mod ctx;
 pub mod debug;
+#[cfg(feature = "dialogue")]
 pub mod dialogue;
 pub mod ease;
 pub mod float;
 pub mod frame;
 pub mod frame_cap;
 pub mod game;
+#[cfg(feature = "grid")]
 pub mod grid;
 pub mod hurry;
 pub mod input;

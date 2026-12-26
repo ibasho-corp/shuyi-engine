@@ -1,0 +1,49 @@
+[package]
+name = "shuyi-procgen"
+description = "Shuyi Engine's generation from a seed, for grid games: value and gradient noise with octaves, in integers, the same on every target"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/shuyi-procgen"
+readme = "README.md"
+keywords = ["game", "procedural", "noise", "generation"]
+categories = ["game-engines", "algorithms"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = ["std"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[lints]
+workspace = true
+
+# What it answers (ADR-0009 §4), read by the catalog, `shuyi modules` and
+# `shuyi add`. Kind of game can share a stage, so no `alternatives`.
+[package.metadata.shuyi]
+answers = [{ concern = "kind", answer = "roguelike" }]
+serves = ["top-down-grid"]
+
+# `std` is on by default; without it the crate builds with `no_std` +
+# `alloc`, as `shuyi-core` does.
+[features]
+default = ["std"]
+std = ["shuyi-core/std", "serde/std"]
+
+[dependencies]
+# `Pos`, `Grid` and the engine's one mixing function, `mix_at` (ADR-0143).
+shuyi-core = { workspace = true }
+# The settings as data (ADR-0009 §4).
+serde.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+ron = { workspace = true, features = ["std"] }
+# The noise's golden table (ticket 2116), without `std`, so the run without
+# it stays so.
+shuyi-assets = { path = "../assets", default-features = false, features = ["golden"] }

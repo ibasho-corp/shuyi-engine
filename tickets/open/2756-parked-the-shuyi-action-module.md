@@ -1,19 +1,20 @@
 ---
 id: "2756"
-title: "Parked: The shuyi-action module: hits and hurts in real time, hitboxes and hurtboxes by team, harm through the game's math, knockback and invulnerable steps"
+title: "The shuyi-action module: hits and hurts in real time, hitboxes and hurtboxes by team, harm through the game's math, knockback and invulnerable steps"
 type: feature
 milestone: "Engine: action RPGs"
-model: opus-5.5 / gpt-6.1-sol
-effort: xhigh
-status: blocked
-blocked_by: ["1119", "1122", "2124", "2745", "2003"]
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: ["1122", "2124", "2185", "2142", "2003"]
 nick_input: none
 completed:
 ---
 
 # 2756 — The shuyi-action module: hits and hurts in real time
 
-> **Parked** (Nick, 2026-10-22: "I also want support for roguelikes, and Diablo-likes"): like the other kinds of game, and the real-time work it builds on, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -28,13 +29,28 @@ bookkeeping is the engine's.
 beat-'em-ups, platformers with enemies, twin-stick shooters, action
 roguelites, top-down Zelda-likes.
 
-It builds on 1119 (the tick simulation, `Fx`, the arena), 1122 (bodies
-and movers), 2124 (overlap queries and layer filters), 2745 (`Sheet`
-and pools, so harm lands on a pool the game named) and 2003 (module
-duties).
+It builds on 2137 (the tick simulation), 2139 (`Fx`) and 2170 (the
+arena), all done, and on:
+
+- 1122 (bodies and movers);
+- 2185 (the pure kit in `shuyi_core::hits`: rect boxes by team,
+  `resolve`, knockback and invulnerable steps). This module calls
+  `resolve` and adds strikes, circles, pools and the game's math. It
+  searches for no overlaps of its own;
+- 2124 (its rule for a circle and a box);
+- 2142 (`shuyi_core::stats`: `Stats` with pools and timed effects, so
+  harm lands on a pool the game named);
+- 2003 (module duties).
+
+It needs nothing of `shuyi-rpg`: a platformer with enemies has no party
+and no sheet. ADR-0034 §1 says the crate depends on `shuyi-rpg` for
+sheets, pools and abilities. That was written before 2142 put pools in
+the core. Abilities come with 2757, which adds the dependency then.
 
 A hit may ask for hit-stop (2123's `Freeze`): see *Hit-stop from a
 hit* in the scope.
+
+Amended 2026-12-22 (audit): built on 2142's pools instead of `shuyi-rpg`, and on 2185's `resolve` instead of a second overlap search.
 
 ## Nick input
 
@@ -44,7 +60,7 @@ None.
 
 **In:**
 - **The crate** `crates/action` (`shuyi-action`), with ADR-0009 §4's
-  duties: depends on `shuyi-core`, `shuyi-assets` and `shuyi-rpg`; an
+  duties: depends on `shuyi-core` and `shuyi-assets` only; an
   empty `draw` feature (2762 fills it); metadata `kind`/`action-rpg`,
   `serves` top-down free and isometric; its `tools/layers.ron` line
   (pure, no floats); the `action` feature of `shuyi`; the catalog row
@@ -60,28 +76,43 @@ None.
   of `docs/modules.ron`'s header, *How to read it* in `docs/modules.md`
   and the `modules` schema (no break: `Status` is
   `#[non_exhaustive]` since 2086, done).
-- **`Hurtbox`** and **`Hitbox`** in `shuyi_action::hit`: boxes relative
-  to a body, with a `TeamId`, a layer mask (2124's filters), and for a
-  hitbox a `strike: StrikeId` (one swing or missile) so a target is hit
-  once per strike. A hitbox may also be a circle, asked with 2124's
-  `overlap_circle` if 2124 shipped it. A hurtbox is always a box,
-  since 2124's circles are shapes to ask with, never bodies.
-- **`Hits`**: `step(world, bodies, &mut log) -> Vec<Hit>` finds every
-  hitbox–hurtbox overlap of different teams, in body-id order, skipping
-  targets this strike already hit and targets still invulnerable.
+- **An amendment of ADR-0034 §1** (the `write-adr` skill): the crate
+  depends on the core's stats (2142), and on `shuyi-rpg` from 2757 on.
+- **`Hits`** in `shuyi_action::hit`: `step(world, bodies, &mut log) ->
+  Vec<Hit>`:
+  - it places each body's boxes in the world as 2185's `Hitbox` and
+    `Hurtbox`, in body-id order, and calls `shuyi_core::hits::resolve`
+    once. This crate defines no second box type. Teams, layers and
+    invulnerable steps are 2185's;
+  - **strikes:** a `StrikeId` is one swing or one missile, and a target
+    is hit once per strike. `step` keeps, beside the list it hands to
+    `resolve`, each hitbox's strike, so the hit id of a `HitEvent` names
+    its strike. Read 2185's completion notes first: if its kit remembers
+    strikes itself, use that; otherwise `Hits` keeps the set of (strike,
+    target) and drops the pairs already in it. A strike that ends is
+    forgotten;
+  - **circles:** 2185's boxes are rects. A round hitbox (2757's areas,
+    auras and missiles have a radius) goes into `resolve` as the rect
+    round it, and its events are kept only where the circle overlaps the
+    hurtbox, by the rule of 2124's `overlap_circle` (shared, not copied:
+    make 2124's test of a circle and a box public if it isn't). A
+    hurtbox is always a rect.
 - **The game's numbers**: `trait ActionMath` with `harm(attacker,
-  target, strike, rng) -> Harm { pool, amount, conditions }`,
-  `avoid_chance(...) -> u8`, `knockback(...) -> FxVec2`,
-  `invulnerable_steps(...) -> u16`, with defaults for tests that name no
-  stat (as 2748's do).
+  target, strike, rng) -> Harm { pool: PoolId, amount, effects }` (the
+  effects are 2142's `EffectId`s), `avoid_chance(...) -> u8`,
+  `knockback(...) -> FxVec2`, `invulnerable_steps(...) -> u16`, with
+  defaults for tests that name no stat. It replaces the numbers of
+  2185's `Hitbox` (`damage`, `knock`) and its `Health`, which this
+  module doesn't read: the crate's docs say so.
 - **Hit-stop from a hit. Either order with 2123:** if 2123 is done, add
   `ActionMath::hit_stop(attacker, target, strike) -> u16` (default 0).
   Each `Hit` carries it, and a sim that keeps 2123's `Freeze` holds it
   for that many steps (a hold during a hold keeps the longer one), with
   a test; if not, nothing to do (2123 adds it).
 - **Results as events**: `ActionEvent::{Hit, Avoided, Fell, Knocked}`,
-  harm applied to the target's `Sheet` pool, knockback handed to the
-  mover (1122) as an impulse it resolves against walls.
+  harm taken from the target's `Stats` pool and its effects applied
+  (2142). `Knocked` carries the knockback, and the game's controller adds
+  it to its velocity, as 2185 says: 1122's `Mover` has none of its own.
 - Determinism: the same seed and inputs give the same events and hash
   (a replay test over 600 steps of two teams fighting).
 
@@ -93,18 +124,23 @@ None.
 
 ## Implementation steps
 
-1. The crate and its duties.
-2. The boxes, teams and strikes.
-3. `Hits::step` with 2124's queries.
-4. `ActionMath`, events, harm, knockback, invulnerability.
-5. The replay test.
+1. The crate, its duties and the ADR's amendment.
+2. `Hits::step` over 2185's `resolve`, with strikes.
+3. Circles.
+4. `ActionMath`, events, harm on a `Stats` pool, knockback, hit-stop.
+5. The replay test, its test controller adding the knockback.
 
 ## Acceptance criteria
 
 - [ ] A strike hits a target once, however many steps they overlap.
 - [ ] Bodies of the same team never hit each other.
 - [ ] A target is not hit during its invulnerable steps.
-- [ ] Knockback never moves a body into a wall (1122 resolves it).
+- [ ] A round hitbox whose rect touches a hurtbox's corner, but whose
+      circle doesn't, hits nothing.
+- [ ] A body knocked toward a wall by the test controller never ends
+      inside it (1122's mover resolves the move).
+- [ ] `crates/action` defines no hitbox or hurtbox type and doesn't
+      depend on `shuyi-rpg` (`tools/layers.ron`, `check-layers`).
 - [ ] If 2123 is done: a hit whose `hit_stop` is 6 holds a test sim's
       `Freeze` for 6 steps.
 - [ ] The replay test gives the same hash list twice, and on wasm32.
@@ -112,7 +148,7 @@ None.
 
 ## Tests required
 
-- Unit: overlaps, strike memory, teams, invulnerability.
+- Unit: strike memory, circles, teams, invulnerability, harm on a pool.
 - Integration: the replay test; the golden hashes on native and wasm32.
 
 ## Completion notes

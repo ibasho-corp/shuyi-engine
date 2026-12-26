@@ -19,7 +19,7 @@ pub mod plasma;
 pub mod tick;
 
 use crate::prelude::*;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
 
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,8 @@ use shuyi_assets::audio::{AudioManifest, CreditRef, MusicCue, SoundCue};
 use shuyi_assets::dialogue::{
     DialogueLimits, DialogueTable, LineId, NoDirective, NoTokens, parse_dlg,
 };
-use shuyi_assets::image::{ImageId, ImageInfo, ImageTable};
+use shuyi_assets::font::FontTable;
+use shuyi_assets::image::{ImageId, ImageInfo, ImageRect, ImageTable, Picture};
 use shuyi_assets::keymap::{KeymapDef, Layout};
 use shuyi_assets::lang::{Lang, LangCode, PackRules, pack_from_sources};
 use shuyi_assets::lighting::Lighting;
@@ -42,9 +43,13 @@ use crate::dialogue::text_box::{
 use crate::dialogue::{DialoguePlayer, Plain, Step, TextBox, TextView, WaitView};
 use crate::frame::color::EngineColor;
 use crate::frame::console::{ConsoleSpec, ScaleMode};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Rect, Sprite};
+use crate::frame::draw::{FocusRow, PanelFrame, PanelKind, PanelLook, TitlePlate};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Rect, Sprite};
+use crate::frame::key_cap::KeyCapStyle;
+use crate::frame::slice::{Borders, NineSlice};
 use crate::frame_cap::FrameCap;
 use crate::game::{Game, GameHooks, ScreenHook};
+use crate::input::help_keys::HelpKeys;
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::screens::key_bindings::KeyBindingsScreen;
 use crate::screens::key_bindings::KeyRow;
@@ -52,7 +57,9 @@ use crate::screens::key_bindings::RowGroup::{self, Optional, Required};
 use crate::screens::layout_picker::{self, LayoutPickerScreen, LegendKeys};
 use crate::screens::options::{self, OptionRow, RowAction, RowValue};
 use crate::settings::{FirstLanguage, language_from_text, language_to_text};
-use crate::settings::{GameSettings, Settings, TextSpeed, Volumes, read_old_volumes};
+use crate::settings::{
+    GameSettings, MAX_SHAKE_STRENGTH, Motion, Settings, TextSpeed, Volumes, read_old_volumes,
+};
 use crate::storage::Storage;
 use shuyi_assets::dialogue::{Present, Side};
 
@@ -103,6 +110,7 @@ pub enum Theme {
 
 /// The toy's own setting.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Prefs {
     /// How fast something of the toy's goes.
     pub speed: u8,
@@ -119,8 +127,12 @@ struct File {
     theme: Theme,
     volumes: Volumes,
     frame_cap: FrameCap,
+    scale: Option<ScaleMode>,
     layout: Option<String>,
     language: Option<String>,
+    motion: Motion,
+    shake_strength: u8,
+    flashing: bool,
     #[serde(skip_serializing, deserialize_with = "crate::settings::old_volume")]
     music_volume: Option<u8>,
     #[serde(skip_serializing, deserialize_with = "crate::settings::old_volume")]
@@ -137,8 +149,12 @@ impl Default for File {
             theme: s.theme,
             volumes: s.volumes,
             frame_cap: s.frame_cap,
+            scale: s.scale,
             layout: None,
             language: None,
+            motion: s.motion,
+            shake_strength: s.shake_strength,
+            flashing: s.flashing,
             music_volume: None,
             sound_volume: None,
         }
@@ -159,8 +175,12 @@ impl GameSettings for Prefs {
             theme: s.theme,
             volumes: s.volumes.clone(),
             frame_cap: s.frame_cap,
+            scale: s.scale,
             layout: s.layout().map(|l| l.name().to_owned()),
             language: language_to_text(s.language.as_ref()),
+            motion: s.motion,
+            shake_strength: s.shake_strength,
+            flashing: s.flashing,
             music_volume: None,
             sound_volume: None,
         };
@@ -177,7 +197,11 @@ impl GameSettings for Prefs {
         s.volumes = file.volumes;
         read_old_volumes(&mut s.volumes, file.music_volume, file.sound_volume, None);
         s.frame_cap = file.frame_cap;
+        s.scale = file.scale;
         s.language = language_from_text(file.language.as_deref());
+        s.motion = file.motion;
+        s.shake_strength = file.shake_strength.min(MAX_SHAKE_STRENGTH);
+        s.flashing = file.flashing;
         Ok(match file.layout.as_deref().and_then(Layout::from_name) {
             Some(layout) => s.with_layout(layout),
             None => s,
@@ -273,6 +297,9 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         ),
         OptionRow::music_volume(),
         OptionRow::sound_volume(),
+        OptionRow::motion(),
+        OptionRow::shake_strength(),
+        OptionRow::flashing(),
         OptionRow::new(
             "options.row.layout",
             RowValue::Action {
@@ -450,9 +477,7 @@ fn palette(base: u8) -> PaletteDef {
     let map = grid::MAP_PALETTE
         .iter()
         .map(|&(name, rgb)| (name.to_owned(), rgb));
-    PaletteDef {
-        colors: engine.chain(map).collect(),
-    }
+    PaletteDef::new(engine.chain(map).collect())
 }
 
 /// The size of [`CARD`].
@@ -483,10 +508,21 @@ pub struct Toy {
     pub applied: Vec<(u8, Option<u8>)>,
     /// The keys the toy kept a player's data under before profiles.
     pub old_keys: Vec<String>,
+    /// The layout it uses while the profile in use has none
+    /// ([`GameData::default_layout`]): none, so its layout picker opens.
+    pub default_layout: Option<Layout>,
+    /// Whether it takes a controller ([`GameData::takes_controller`]): it
+    /// does, until a test says otherwise.
+    pub controller: bool,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
+    /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
+    pub fonts: FontTable,
     /// The lights a grid map may be in ([`grid::lights`]).
     pub lights: Lighting,
+    /// The picture frames it names ([`GameData::nine_slice`]): none, until
+    /// a test adds `"panel"` or `"focus"`.
+    pub frames: BTreeMap<String, PanelFrame>,
     /// The toy's own level, one of [`SPEEDS`]' worth: an options row that
     /// isn't a setting, shown only while it is `Some`.
     pub level: Option<usize>,
@@ -494,6 +530,194 @@ pub struct Toy {
     /// ([`GameData::first_language`]): the engine's default,
     /// [`FirstLanguage::System`].
     pub first_language: FirstLanguage,
+    /// Whether it has its day and night palettes as themes.
+    themes: bool,
+    /// Its key caps' style ([`GameData::key_caps`]): none.
+    key_caps: Option<KeyCapStyle>,
+    /// What a key's name in its text says ([`GameData::key_text`]): the
+    /// engine's [`key_text`](crate::text::key_text).
+    key_text: KeyText,
+    /// The look of each engine box ([`GameData::panel_look`]): the
+    /// engine's, unless [`with_panel_look`](Toy::with_panel_look) says.
+    panel_look: PanelLookHook,
+    /// How it paints the focused row of an engine box
+    /// ([`GameData::focus_row`]): not at all, unless
+    /// [`with_focus_row`](Toy::with_focus_row) says.
+    focus_row: FocusRowHook,
+}
+
+/// What [`GameData::key_text`] gives for the toy.
+type KeyText = fn(&str, HelpKeys<'_, Action>) -> Option<String>;
+
+/// What [`GameData::panel_look`] gives for the toy.
+pub type PanelLookHook = fn(&Toy, PanelKind, PanelLook) -> PanelLook;
+
+/// What [`GameData::focus_row`] does for the toy.
+pub type FocusRowHook = fn(&ToyCtx, &mut GlyphBuffer, &FocusRow);
+
+/// The whole tile of [`CARD`] for `kind` ([`kind_tile`]), in pixels: what
+/// [`marked_focus`] puts behind a focused row. A frame's sprites are cut
+/// from its tile's border and middle, never the whole tile.
+const fn whole_tile(kind: PanelKind) -> crate::frame::PxRect {
+    let tile = kind_tile(kind).cast_signed();
+    crate::frame::PxRect::new(tile % 2 * 8, tile / 2 * 4, 8, 4)
+}
+
+/// The focused row of each engine box behind the whole tile of [`CARD`]
+/// for its kind ([`kind_tile`]), its cells kept: a hook for
+/// [`Toy::with_focus_row`], read back by [`marked_rows`].
+pub fn marked_focus(ctx: &ToyCtx, buf: &mut GlyphBuffer, row: &FocusRow) {
+    let r = row.cells;
+    let spec = buf.spec();
+    let px = crate::frame::glyph_buffer::cells_to_px(spec, r.x.into(), r.y.into(), r.w.into(), 1);
+    let Some(dest) = px else {
+        return;
+    };
+    let card = ctx.game.card();
+    buf.add_sprite(Sprite::new(card, whole_tile(row.kind), dest, Layer::Under));
+}
+
+/// Where [`marked_focus`] marked a focused row in `buf`, in cells, and
+/// the kind of box it was in, in the order they were painted.
+pub fn marked_rows(buf: &GlyphBuffer) -> Vec<(PanelKind, Rect)> {
+    let spec = buf.spec();
+    let (cw, ch) = (i32::from(spec.cell_w), i32::from(spec.cell_h));
+    let kinds = [
+        PanelKind::Options,
+        PanelKind::KeyBindings,
+        PanelKind::LayoutPicker,
+        PanelKind::Profiles,
+        PanelKind::TextBox,
+        PanelKind::Question,
+        PanelKind::NameEntry,
+        PanelKind::Menu,
+    ];
+    buf.items()
+        .iter()
+        .filter_map(|item| match item {
+            Item::Sprite(s) if s.image.path() == CARD => {
+                let kind = kinds.into_iter().find(|&k| whole_tile(k) == s.src)?;
+                let d = s.dest;
+                Some((kind, Rect::new(d.x / cw, d.y / ch, d.w / cw, d.h / ch)))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The toy's boxes, each kind told apart: every engine box in a frame
+/// of [`CARD`] ([`Toy::card_frame`]), and the text box's speaker on a
+/// plate of it too. A hook for [`Toy::with_panel_look`].
+pub fn framed_by_kind(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+    let framed = look.with_frame(Some(toy.card_frame(kind)));
+    if kind == PanelKind::TextBox {
+        let plate = TitlePlate::new(toy.card_frame(kind).slice);
+        framed.with_plate(Some(plate))
+    } else {
+        framed
+    }
+}
+
+/// The sprites of [`CARD`] in `buf` that show over any of the cells
+/// `cells`: none over a framed panel's inside cells, whatever its frame.
+pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
+    let spec = buf.spec();
+    let px = crate::frame::glyph_buffer::cells_to_px(
+        spec,
+        cells.x.into(),
+        cells.y.into(),
+        cells.w.into(),
+        cells.h.into(),
+    );
+    let Some(px) = px else {
+        return Vec::new();
+    };
+    buf.sprites()
+        .into_iter()
+        .filter(|s| s.image.path() == CARD && s.clip.intersect(&px).is_some())
+        .collect()
+}
+
+/// Which tile of [`CARD`] the frame of `kind` is cut from
+/// ([`Toy::card_frame`]): 0 to 7, one a kind. The card is two columns of
+/// four tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
+pub const fn kind_tile(kind: PanelKind) -> u32 {
+    match kind {
+        PanelKind::Options => 0,
+        PanelKind::KeyBindings => 1,
+        PanelKind::LayoutPicker => 2,
+        PanelKind::Profiles => 3,
+        PanelKind::TextBox => 4,
+        PanelKind::Question => 5,
+        PanelKind::NameEntry => 6,
+        PanelKind::Menu => 7,
+    }
+}
+
+/// The tiles of [`CARD`] ([`kind_tile`]) that `buf`'s sprites of the
+/// card are cut from, each once: which kinds of box were framed
+/// ([`framed_by_kind`]).
+pub fn framed_tiles(buf: &GlyphBuffer) -> BTreeSet<u32> {
+    let tile = |s: &Sprite| {
+        let (x, y) = (u32::try_from(s.src.x).ok()?, u32::try_from(s.src.y).ok()?);
+        Some(y / 4 * 2 + x / 8)
+    };
+    buf.items()
+        .iter()
+        .filter_map(|item| match item {
+            Item::Sprite(s) if s.image.path() == CARD => tile(s),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The toy's context ([`ctx`]) with every engine box framed by its kind
+/// ([`framed_by_kind`]).
+pub fn framed() -> ToyCtx {
+    let mut ctx = ctx();
+    let game = core::mem::take(&mut ctx.game);
+    ctx.game = game.with_panel_look(framed_by_kind);
+    ctx
+}
+
+/// Each row [`marked_rows`] finds in `buf`: its kind and the text on its
+/// cells, all of them (a bar's spaces too).
+pub fn marked_text(buf: &GlyphBuffer) -> Vec<(PanelKind, String)> {
+    let text = |r: Rect| {
+        let cells = (r.x..r.x + r.w).map(|x| buf.get(x, r.y).map_or(' ', |c| c.glyph));
+        cells.collect::<String>()
+    };
+    marked_rows(buf)
+        .into_iter()
+        .map(|(kind, r)| (kind, text(r)))
+        .collect()
+}
+
+/// The toy's context ([`ctx`]) with the focused row of every engine box
+/// marked ([`marked_focus`]).
+pub fn marked() -> ToyCtx {
+    let mut ctx = ctx();
+    let game = core::mem::take(&mut ctx.game);
+    ctx.game = game.with_focus_row(marked_focus);
+    ctx
+}
+
+/// The background [`recolored`] gives every engine box.
+pub const RECOLORED: crate::frame::color::Rgb = crate::frame::color::Rgb::new(10, 20, 30);
+
+/// Every engine box on the background [`RECOLORED`], its lines kept: a
+/// hook for [`Toy::with_panel_look`].
+pub fn recolored(_: &Toy, _: PanelKind, look: PanelLook) -> PanelLook {
+    PanelLook {
+        bg: RECOLORED,
+        ..look
+    }
+}
+
+/// The engine's own hook: the look in the toy's named frame, if it has one
+/// ([`GameData::panel_look`]'s default, [`named_look`](crate::ctx::named_look)).
+fn engine_look(toy: &Toy, _: PanelKind, look: PanelLook) -> PanelLook {
+    crate::ctx::named_look(toy, look)
 }
 
 impl Toy {
@@ -503,7 +727,7 @@ impl Toy {
     ///
     /// If its own data doesn't load.
     pub fn new() -> Self {
-        Self::with_debug_info(r#"(name: "Debug", made_by: Machine)"#)
+        Self::with_debug_info(r#"(name: "Debug", made_by: Machine, name_grid: [Latin, Accented])"#)
     }
 
     /// The toy game, written in `source`.
@@ -535,15 +759,7 @@ impl Toy {
         let rules = PackRules::new(
             |_, _| None,
             &NoTokens,
-            DialogueLimits {
-                box_width: 40,
-                box_lines: 3,
-                max_text: 200,
-                max_option: 30,
-                min_options: 2,
-                max_options: 4,
-                max_reaction_texts: 3,
-            },
+            DialogueLimits::new(40, 3).with_max_text(200),
             &shuyi_assets::font::CellWidths::NARROW,
         );
         let pack = pack_from_sources(
@@ -596,11 +812,104 @@ impl Toy {
             voice: Voice::Only,
             applied: Vec::new(),
             old_keys: Vec::new(),
+            default_layout: None,
+            controller: true,
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
+            fonts: FontTable::new(),
             lights: grid::lights(),
+            frames: BTreeMap::new(),
             level: None,
             first_language: FirstLanguage::System,
+            themes: true,
+            key_caps: None,
+            key_text: crate::text::key_text,
+            panel_look: engine_look,
+            focus_row: |_, _, _| {},
         }
+    }
+
+    /// The toy game giving its engine boxes the looks `hook` gives
+    /// ([`GameData::panel_look`]); [`framed_by_kind`] frames them all.
+    #[must_use]
+    pub fn with_panel_look(self, hook: PanelLookHook) -> Self {
+        Self {
+            panel_look: hook,
+            ..self
+        }
+    }
+
+    /// The toy game painting the focused row of its engine boxes as `hook`
+    /// does ([`GameData::focus_row`]); [`marked_focus`] marks them all.
+    #[must_use]
+    pub fn with_focus_row(self, hook: FocusRowHook) -> Self {
+        Self {
+            focus_row: hook,
+            ..self
+        }
+    }
+
+    /// A frame of [`CARD`] for `kind`: its tile [`kind_tile`]`(kind)`,
+    /// its borders 1 pixel, so each kind's sprites show which it is by
+    /// their `src` ([`framed_tiles`]).
+    pub fn card_frame(&self, kind: PanelKind) -> PanelFrame {
+        let tile = kind_tile(kind);
+        let rect = ImageRect {
+            x: tile % 2 * 8,
+            y: tile / 2 * 4,
+            w: 8,
+            h: 4,
+        };
+        let picture = Picture {
+            image: self.card(),
+            rect,
+        };
+        PanelFrame::new(NineSlice::new(picture, Borders::uniform(1)))
+    }
+
+    /// A frame of the whole of [`CARD`] (16 by 16 pixels), cut `border`
+    /// pixels in on each side and drawn at `zoom`: a game's named frame
+    /// in tests ([`Toy::frames`]).
+    pub fn whole_card_frame(&self, border: u32, zoom: u8) -> PanelFrame {
+        let picture = Picture {
+            image: self.card(),
+            rect: ImageRect {
+                x: 0,
+                y: 0,
+                w: 16,
+                h: 16,
+            },
+        };
+        PanelFrame::new(NineSlice::new(picture, Borders::uniform(border)).with_zoom(zoom))
+    }
+
+    /// The toy game on the palette `day`, as its day theme too.
+    #[cfg(test)]
+    pub(crate) fn with_palette(self, day: PaletteDef) -> Self {
+        Self { day, ..self }
+    }
+
+    /// The toy game without themes: [`GameData::theme_def`] gives none.
+    #[cfg(test)]
+    pub(crate) fn without_themes(self) -> Self {
+        Self {
+            themes: false,
+            ..self
+        }
+    }
+
+    /// The toy game with key caps in `style`.
+    #[cfg(test)]
+    pub(crate) fn with_key_caps(self, style: Option<KeyCapStyle>) -> Self {
+        Self {
+            key_caps: style,
+            ..self
+        }
+    }
+
+    /// The toy game naming keys in its text with `key_text`.
+    #[cfg(test)]
+    pub(crate) fn with_key_text(self, key_text: KeyText) -> Self {
+        Self { key_text, ..self }
     }
 
     /// The image [`CARD`]'s id.
@@ -670,11 +979,42 @@ impl GameData for Toy {
         ConsoleSpec::text(40, 20)
     }
 
+    fn takes_controller(&self) -> bool {
+        self.controller
+    }
+
+    fn fonts(&self) -> &FontTable {
+        &self.fonts
+    }
+
     fn theme_def(&self, theme: Theme) -> Option<&PaletteDef> {
+        if !self.themes {
+            return None;
+        }
         match theme {
             Theme::Day => Some(&self.day),
             Theme::Night => Some(&self.night),
         }
+    }
+
+    fn key_caps(&self) -> Option<KeyCapStyle> {
+        self.key_caps
+    }
+
+    fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
+        (self.panel_look)(self, kind, look)
+    }
+
+    fn nine_slice(&self, name: &str) -> Option<PanelFrame> {
+        self.frames.get(name).copied()
+    }
+
+    fn focus_row(ctx: &Ctx<Self>, buf: &mut GlyphBuffer, row: &FocusRow) {
+        (ctx.game.focus_row)(ctx, buf, row);
+    }
+
+    fn key_text(&self, name: &str, keys: HelpKeys<'_, Action>) -> Option<String> {
+        (self.key_text)(name, keys)
     }
 
     fn debug_lang(&self) -> Option<&str> {
@@ -712,6 +1052,10 @@ impl GameData for Toy {
     fn old_layout_key(&self) -> Option<&'static str> {
         Some("layout")
     }
+
+    fn default_layout(&self) -> Option<Layout> {
+        self.default_layout
+    }
 }
 
 /// The toy's context, with the right-handed layout chosen and debug tools
@@ -748,14 +1092,8 @@ pub fn launch(storage: Box<dyn Storage>) -> ToyCtx {
 /// [`Gallery`].
 pub fn hooks() -> GameHooks<Toy> {
     GameHooks {
-        first_key: Some(ScreenHook {
-            name: "picker",
-            open: |_| Box::new(Picker::default()),
-        }),
-        debug: Some(ScreenHook {
-            name: "gallery",
-            open: |_| Box::new(Gallery),
-        }),
+        first_key: Some(ScreenHook::new("picker", |_| Box::new(Picker::default()))),
+        debug: Some(ScreenHook::new("gallery", |_| Box::new(Gallery))),
         debug_screens: &["gallery"],
     }
 }
@@ -781,6 +1119,7 @@ pub fn lobby() -> Game<Toy> {
 /// engine's screens offer: the options, the Key bindings screen, a talk
 /// ([`Talk`]) and quitting. Nothing cancels it.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Lobby {
     /// The menu.
     pub menu: crate::widgets::Menu<LobbyChoice>,
@@ -859,9 +1198,17 @@ impl Screen<Toy> for Lobby {
         }
         match chosen {
             Some(LobbyChoice::Options) => {
+                // A fade through the background (ADR-0230), seen with idle
+                // motion on.
+                let background = ctx.palette.engine(EngineColor::Background);
+                let fade = crate::frame::transition::TransitionLook::fade(400, background);
+                ctx.transition_look(fade);
                 Transition::Push(Box::new(options::OptionsScreen::new(option_rows)))
             }
             Some(LobbyChoice::KeyBindings) => {
+                // A dissolve, cell by cell (ticket 4105).
+                let dissolve = crate::frame::transition::TransitionLook::dissolve(400);
+                ctx.transition_look(dissolve);
                 Transition::Push(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS)))
             }
             Some(LobbyChoice::Talk) => Transition::Push(Box::new(Talk::new(ctx, "hall"))),
@@ -887,13 +1234,14 @@ pub const TALK_BOX: BoxPlace = BoxPlace {
     frame: Rect::new(0, 13, 40, 7),
     text_x: 2,
     text_y: 15,
-    narration: NarrationAlign::Centred,
+    narration: NarrationAlign::Centered,
 };
 
 /// A scene of the toy's, read in the engine's text box: Confirm reveals the
 /// page, then goes on; holding it types faster; Cancel leaves. Pops when
 /// the scene ends.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Talk {
     /// The scene playing.
     pub player: DialoguePlayer<Plain>,
@@ -997,6 +1345,7 @@ impl Screen<Toy> for Talk {
 /// The toy's root screen: Confirm opens the [`Menu`] over it, Cancel quits.
 /// It draws `H` in its top-left cell.
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct Home {
     /// How many frames it has seen.
     pub frames: usize,
@@ -1086,6 +1435,7 @@ impl Screen<Toy> for Menu {
 /// closes; nothing cancels it. It draws `P` in the third cell and the
 /// chosen layout's name on the second row.
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct Picker {
     /// The layout the cursor is on: 0 right-handed, 1 left-handed.
     pub focus: usize,
@@ -1198,5 +1548,35 @@ mod tests {
             let parsed = shuyi_assets::message::Message::parse(&text);
             assert!(parsed.is_ok(), "{key}: {parsed:?}");
         }
+    }
+
+    /// The overrides tests turn on start as the toy has always been: its
+    /// day and night themes, no key caps, the engine's names of keys.
+    #[test]
+    fn the_overrides_start_as_the_toy_and_each_changes_its_own() {
+        let toy = Toy::new();
+        assert_eq!(toy.theme_def(Theme::Day), Some(&toy.day));
+        assert_eq!(toy.theme_def(Theme::Night), Some(&toy.night));
+        assert_eq!(toy.key_caps(), None);
+        let keymap = crate::input::Keymap::layout_picker(toy.keymap_def());
+        let keys = HelpKeys::new(&keymap, crate::input::Device::Keyboard);
+        for name in ["Confirm", "Move", "nothing"] {
+            assert_eq!(
+                toy.key_text(name, keys),
+                crate::text::key_text(name, keys),
+                "{name}"
+            );
+        }
+        let mut night = toy.night.clone();
+        night.colors.remove("text");
+        let changed = Toy::new()
+            .with_palette(night.clone())
+            .without_themes()
+            .with_key_caps(Some(KeyCapStyle::default()))
+            .with_key_text(|_, _| Some("a key".to_owned()));
+        assert_eq!(changed.palette_def(), &night);
+        assert_eq!(changed.theme_def(Theme::Day), None);
+        assert_eq!(changed.key_caps(), Some(KeyCapStyle::default()));
+        assert_eq!(changed.key_text("Confirm", keys).as_deref(), Some("a key"));
     }
 }

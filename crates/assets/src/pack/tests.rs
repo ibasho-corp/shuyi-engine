@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 use proptest::prelude::*;
 
 use super::*;
+use crate::anim::AnimationSet;
 use crate::atlas::Atlas;
 use crate::audio::{AudioManifest, MusicTrack, Sound};
 use crate::bundle::Bundle;
@@ -18,10 +19,11 @@ use crate::cinematic::{CinematicFile, CinematicRon};
 use crate::credits::CreditsFile;
 use crate::dialogue::tests::Cue;
 use crate::dialogue::{DialogueFile, Dlg};
-use crate::font::FontAtlasDef;
+use crate::font::{FontAtlasDef, ProportionalFont};
 use crate::format::builtin_tests::{
-    ATLAS, CREDITS, ENGLISH_UI, FILM, LIGHTS, MANIFEST, MAP, NAMES, PACK_INFO, PACK_UI, PALETTE,
-    PATTERN_MAP, SCRIPT, Shot, TABLE, Table, bundle, lang_pack, map_text, ogg_file, png_file, wav,
+    ANIMATIONS, ATLAS, CREDITS, ENGLISH_UI, FILM, LIGHTS, MANIFEST, MAP, NAMES, PACK_INFO, PACK_UI,
+    PALETTE, PATTERN_MAP, SCRIPT, Shot, TABLE, TINY_RON, Table, bundle, lang_pack, map_text,
+    ogg_file, png_file, wav,
 };
 use crate::format::{Formats, RegisterError};
 use crate::grid_map::{GridMap, NoFeature};
@@ -39,7 +41,7 @@ use crate::target::TargetProfile;
 pub(super) const STAMP: &str = "test 1";
 
 /// The engine's Playdate profile.
-const PLAYDATE: &str = include_str!("../../../../targets/playdate.ron");
+const PLAYDATE: &str = include_str!("../../targets/playdate.ron");
 
 /// A game of one file of every kind the built-in formats read, and the
 /// files they name.
@@ -59,6 +61,9 @@ pub(super) fn sources() -> &'static Bundle {
             ("data/credits.ron", CREDITS.into()),
             ("fonts/atlas.ron", ATLAS.into()),
             ("fonts/atlas.png", png_header(128, 16)),
+            ("fonts/tiny.ron", TINY_RON.into()),
+            ("fonts/tiny_0.png", png_header(16, 8)),
+            ("fonts/tiny_1.png", png_header(8, 8)),
             ("data/palette.ron", PALETTE.into()),
             ("data/palette@onebit.ron", PATTERN_MAP.into()),
             ("data/lights.ron", LIGHTS.into()),
@@ -78,6 +83,9 @@ pub(super) fn sources() -> &'static Bundle {
             ("sprites/coin.png", sprite_file("sprites/coin.png")),
             ("sprites/heart.png", sprite_file("sprites/heart.png")),
             ("sprites/wide.png", sprite_file("sprites/wide.png")),
+            // An animation set, its picture a raw file beside it.
+            ("anim/water.ron", ANIMATIONS.into()),
+            ("anim/water.png", png_header(32, 32)),
         ])
     })
 }
@@ -108,7 +116,7 @@ pub(super) fn formats() -> Formats {
 
 /// The tests' game's bake: every kind, each asset as its loader asks for
 /// it.
-pub(super) fn every_kind() -> Bake {
+pub(crate) fn every_kind() -> Bake {
     Bake::new(STAMP)
         .under::<ImageInfo>("images")
         .under::<Image>("images")
@@ -117,6 +125,7 @@ pub(super) fn every_kind() -> Bake {
         .asset::<AudioManifest>("audio/audio")
         .asset::<CreditsFile>("data/credits")
         .asset::<FontAtlasDef>("fonts/atlas.ron")
+        .asset::<ProportionalFont>("fonts/tiny.ron")
         .asset::<PaletteDef>("data/palette")
         .asset::<PatternMapDef>("data/palette@onebit")
         .asset::<Lighting>("data/lights")
@@ -129,6 +138,7 @@ pub(super) fn every_kind() -> Bake {
         .asset::<Table>("data/table")
         .asset::<TargetProfile>("targets/playdate")
         .asset::<Atlas>("sprites/atlas.ron")
+        .asset::<AnimationSet>("anim/water")
 }
 
 /// The pack of the tests' game, baked once.
@@ -169,8 +179,9 @@ fn every_fixture_kind_reads_the_same_from_the_pack_as_from_its_source() {
     assert_eq!(bake.load(&formats, sources()), []);
     assert_eq!(bake.load(&formats, &pack), []);
     let unbaked = bundle(vec![("data/names.ron", b"[".to_vec())]);
-    // One error for each asset asked for by id: twelve missing, one broken.
-    assert_eq!(bake.load(&formats, unbaked).len(), 13);
+    // One error for each asset asked for by id: fourteen missing, one
+    // broken.
+    assert_eq!(bake.load(&formats, unbaked).len(), 15);
     // Each kind, by hand, read through the registry as a loader reads it.
     let palette = formats.load::<PaletteDef>(&pack, "data/palette").unwrap();
     assert_eq!(palette.colors.get("grass"), Some(&[0, 255, 0]));
@@ -201,6 +212,14 @@ fn every_fixture_kind_reads_the_same_from_the_pack_as_from_its_source() {
     assert_eq!(kinds("images/card.png"), ["image", "image pixels"]);
     assert_eq!(kinds("fonts/atlas.png"), Vec::<&str>::new());
     assert_eq!(kinds("sprites/atlas.ron"), ["atlas"]);
+    // An animation set is baked, its picture kept as it was.
+    assert_eq!(kinds("anim/water.ron"), ["animation set"]);
+    assert_eq!(kinds("anim/water.png"), Vec::<&str>::new());
+    let set = formats.load::<AnimationSet>(&pack, "anim/water").unwrap();
+    assert_eq!(
+        Ok(set),
+        formats.load::<AnimationSet>(sources(), "anim/water")
+    );
     assert_eq!(
         pack.bytes("readme.txt").as_deref(),
         Some(&b"kept as it is"[..])
@@ -503,7 +522,7 @@ fn a_pack_of_another_version_or_stamp_is_refused_with_a_message_to_bake_again() 
     );
     assert_eq!(
         PackError::Version { found: 0 }.to_string(),
-        "the pack is of pack format version 0 and this engine reads version 27: bake it again \
+        "the pack is of pack format version 0 and this engine reads version 33: bake it again \
          with `shuyi bake`"
     );
     let error = Pack::open(&bytes, "test 2").unwrap_err();
@@ -549,14 +568,22 @@ fn a_pack_keeps_a_file_as_it_is_when_compressing_doesnt_make_it_smaller() {
 pub(super) fn resummed(bytes: &[u8], change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
     let mut bytes = bytes.to_vec();
     change(&mut bytes);
-    if bytes.len() >= HEADER {
-        let length = u32::from_le_bytes(take(&bytes, 20).unwrap());
-        let end = usize::try_from(length)
-            .map_or(bytes.len(), |length| (HEADER + length).min(bytes.len()));
-        let sum = header_sum(&bytes[..end]);
-        bytes[SUM_AT].copy_from_slice(&sum.to_le_bytes());
-    }
+    resum(&mut bytes);
     bytes
+}
+
+#[test]
+fn resum_mends_a_bare_header_and_leaves_shorter_bytes_alone() {
+    let info = PackInfo::new("a", None, ContentHash(0));
+    let mut header = write(&info, &BTreeMap::new())[..HEADER].to_vec();
+    header[SUM_AT.start] ^= 1;
+    resum(&mut header);
+    assert_eq!(header[SUM_AT], header_sum(&header).to_le_bytes());
+    let mut short = header[..HEADER - 1].to_vec();
+    short[0] ^= 1;
+    let before = short.clone();
+    resum(&mut short);
+    assert_eq!(short, before);
 }
 
 /// The pack of `listing` and `data`, with a right header.
@@ -742,6 +769,7 @@ fn the_binary_form_of_every_engine_kind_is_pinned_by_the_pack_version() {
     form!(AudioManifest, "audio/audio.ron");
     form!(CreditsFile, "data/credits.ron");
     form!(FontAtlasDef, "fonts/atlas.ron");
+    form!(ProportionalFont, "fonts/tiny.ron");
     form!(PaletteDef, "data/palette.ron");
     form!(PatternMapDef, "data/palette@onebit.ron");
     form!(Lighting, "data/lights.ron");
@@ -753,6 +781,7 @@ fn the_binary_form_of_every_engine_kind_is_pinned_by_the_pack_version() {
     form!(LangPack, "lang/xx/lang.ron");
     form!(TargetProfile, "targets/playdate.ron");
     form!(Atlas, "sprites/atlas.ron");
+    form!(AnimationSet, "anim/water.ron");
     insta::assert_snapshot!(out);
 }
 

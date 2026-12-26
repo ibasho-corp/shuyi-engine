@@ -4,43 +4,58 @@
 //! their own paths.
 //!
 //! Run in the warm worktree (the donor), into the new one. Only the host's
-//! `target/debug/` is seeded, and only its `deps`, `build` and
-//! `.fingerprint`:
+//! `target/debug/` is seeded, in one of cargo's two layouts (the private
+//! module `worktrees::layout`): **the one the donor was last built in**,
+//! the layout of its newest fingerprint. A donor built by cargo 1.100 and
+//! later is in the build-dir layout, and older files of the old layout may
+//! stay beside it, unread: they are not seeded, so the new worktree holds
+//! none of a build its cargo never reads. A donor last built by an older
+//! cargo (a game that pins one) is seeded in the old layout, as before.
+//!
+//! - **The build-dir layout**: the units' folders of `build/`
+//!   (`build/<package>/<hash>/`, with [`UNIT_FOLDERS`]).
+//! - **The old layout**: [`FOLDERS`], `deps`, `build` (its build scripts'
+//!   `<package>-<hash>/` folders) and `.fingerprint`.
+//!
+//! In both:
 //!
 //! - **Linked** ([`LINKED`]): compiled output (`.rlib`, `.rmeta`, `.exe`,
-//!   `.dll`, `.a`, `.o`, `.lib`, and `.so` and `.dylib` off Windows). rustc
-//!   and the linker always write a new file, so a rebuild in either worktree
+//!   `.dll`, `.a`, `.o`, `.lib`, and `.so` and `.dylib` off Windows), in
+//!   `deps/`, a build script's folder or a unit's `out/`. rustc and the
+//!   linker always write a new file, so a rebuild in either worktree
 //!   breaks the link and leaves the other's file as it was.
 //! - **Copied**, with its modification time: every other file. cargo
-//!   rewrites some in place (`.fingerprint/*`, `*.d`, a build script's
-//!   `output` and `root-output`), and a link would let one worktree's build
-//!   change the other's. The donor's root in a build script's `output` and
-//!   `root-output` becomes the new worktree's. Each folder gets its donor's
-//!   modification time too: cargo reads some, and a folder newer than its
-//!   unit makes the unit rebuild.
-//! - **Left out**: the fingerprints of every path package (one whose
-//!   `source` is null in `cargo metadata`, [`path_packages`]). cargo hashes
-//!   such a package's path relative to the workspace's root, so its units
-//!   have the same hash in every worktree; a seeded one would stay Fresh
-//!   with the donor's paths compiled in (`env!("CARGO_MANIFEST_DIR")`,
-//!   `CARGO_BIN_EXE_*`), and read the donor's files. Without a fingerprint,
-//!   each rebuilds.
+//!   rewrites some in place (a fingerprint, `*.d`, a build script's
+//!   `output`, `stdout` and `root-output`), and a link would let one
+//!   worktree's build change the other's. The donor's root in a build
+//!   script's `output`, `stdout` and `root-output` becomes the new
+//!   worktree's. Each folder gets its donor's modification time too: cargo
+//!   reads some, and a folder newer than its unit makes the unit rebuild.
+//! - **Left out**: the units of every path package (one whose `source` is
+//!   null in `cargo metadata`, [`path_packages`]): in the old layout their
+//!   fingerprints, in the build-dir layout their whole folders
+//!   (`build/<package>/`). cargo hashes such a package's path relative to
+//!   the workspace's root, so its units have the same hash in every
+//!   worktree; a seeded one would stay Fresh with the donor's paths
+//!   compiled in (`env!("CARGO_MANIFEST_DIR")`, `CARGO_BIN_EXE_*`), and
+//!   read the donor's files. Without a fingerprint, each rebuilds.
 //!
 //! - **Kept**: what the new worktree's `target/debug/` already has. A
 //!   session's MCP server builds `shuyi` there as the session starts
 //!   (`.mcp.json`), before the session can seed. A unit whose fingerprint
-//!   folder (or build script's folder) is there was built or started there,
-//!   so it is left whole; cargo removes a unit's fingerprint before building
-//!   it, so one interrupted there rebuilds. A file already in `deps` is
-//!   left too. A unit the target has never started has no file there, so
-//!   the donor's are added without mixing.
+//!   folder (or build script's folder, or unit's folder) is there was
+//!   built or started there, so it is left whole; cargo removes a unit's
+//!   fingerprint before building it, so one interrupted there rebuilds. A
+//!   file already in `deps` is left too. A unit the target has never
+//!   started has no file there, so the donor's are added without mixing.
 //!
 //! It refuses ([`Error`]) while a build runs in either worktree (one of its
 //! [`LOCKS`] held), and a new worktree on another volume (a hard link can't
 //! cross one). It holds both worktrees' locks while it seeds, so a build
-//! started in either waits for it. Each unit's fingerprint is written under
-//! another name and renamed into place after its files, so a seed stopped
-//! part-way leaves no unit Fresh without its files.
+//! started in either waits for it. Each unit's fingerprint (in the old
+//! layout) or folder (in the build-dir layout) is written under another
+//! name and renamed into place after its files, so a seed stopped part-way
+//! leaves no unit Fresh without its files, nor with half a fingerprint.
 
 use std::fmt;
 use std::fs::{self, File, TryLockError};
@@ -51,17 +66,24 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
+use super::layout;
+
 #[cfg(test)]
 mod tests;
 
 /// The profile seeded: the host's `target/debug/`.
 pub const PROFILE: &str = "debug";
 
-/// The folders of [`PROFILE`] that are seeded.
+/// The folders of [`PROFILE`] that are seeded, in cargo's old layout.
 pub const FOLDERS: [&str; 3] = ["deps", "build", ".fingerprint"];
 
+/// The folders of a unit that are seeded, in cargo's build-dir layout
+/// (`build/<package>/<hash>/`): its fingerprint, its compiled output, and
+/// a build script's run.
+pub const UNIT_FOLDERS: [&str; 3] = ["fingerprint", "out", "run"];
+
 /// The extensions of the files hard-linked: compiled output, which rustc
-/// and the linker always write as a new file.
+/// and the linker always write as a new file. The same in both layouts.
 pub const LINKED: [&str; 9] = [
     "rlib", "rmeta", "exe", "dll", "a", "o", "lib", "so", "dylib",
 ];
@@ -69,9 +91,10 @@ pub const LINKED: [&str; 9] = [
 /// The files in [`PROFILE`] that cargo locks while it builds.
 pub const LOCKS: [&str; 3] = [".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"];
 
-/// The build script's files whose donor root is rewritten, in
-/// `build/<unit>/`.
-const BUILD_OUTPUTS: [&str; 2] = ["output", "root-output"];
+/// The build script's files whose donor root is rewritten: in
+/// `build/<unit>/` in the old layout (`output`), in a unit's `run/` in the
+/// build-dir layout (`stdout`).
+const BUILD_OUTPUTS: [&str; 3] = ["output", "stdout", "root-output"];
 
 /// What a seed did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -85,14 +108,15 @@ pub struct Report {
     pub copied: u64,
     /// Their bytes.
     pub copied_bytes: u64,
-    /// Build scripts' `output` and `root-output` files whose donor root was
-    /// rewritten.
+    /// Build scripts' `output`, `stdout` and `root-output` files whose donor
+    /// root was rewritten.
     pub rewritten: u64,
-    /// Units (fingerprint and build script folders) and files the new
+    /// Units (fingerprint, build script and unit folders) and files the new
     /// worktree already had, left as they were.
     pub kept: u64,
-    /// The path packages' fingerprint folders left out (`<package>-<hash>`),
-    /// sorted: those units rebuild.
+    /// The path packages' units left out, sorted: those units rebuild.
+    /// Their fingerprint folders in the old layout (`<package>-<hash>`),
+    /// their folders in the build-dir layout (`<package>/<hash>`).
     pub rebuilt: Vec<String>,
 }
 
@@ -102,7 +126,7 @@ impl fmt::Display for Report {
         write!(
             f,
             "linked {} files ({} MiB), copied {} files ({} MiB), rewrote the root in {} build \
-             outputs, kept {} units and files already there, left out {} fingerprints of path \
+             outputs, kept {} units and files already there, left out {} units of path \
              packages (they rebuild)",
             self.linked,
             self.linked_bytes / MIB,
@@ -135,6 +159,9 @@ pub enum Error {
         /// The new worktree's `target/`.
         into: PathBuf,
     },
+    /// The donor has no file a seed would visit: its `target/` was cleaned
+    /// or trimmed, and an empty seed is no seed.
+    NothingToSeed,
     /// Reading or writing a file failed.
     Io {
         /// The file or folder.
@@ -167,6 +194,9 @@ impl fmt::Display for Error {
                 donor.display(),
                 into.display()
             ),
+            Self::NothingToSeed => {
+                f.write_str("nothing to seed: the donor's target/ has no third-party units")
+            }
             Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
         }
     }
@@ -188,7 +218,8 @@ impl std::error::Error for Error {
 /// # Errors
 ///
 /// A refusal (a build running in either worktree, another volume, no
-/// donor build), or a file that couldn't be read or written.
+/// donor build, or a donor with nothing to seed), or a file that couldn't
+/// be read or written.
 pub fn seed(donor: &Path, into: &Path, path_packages: &[String]) -> Result<Report, Error> {
     let donor = std::path::absolute(donor).map_err(at(donor))?;
     let into = std::path::absolute(into).map_err(at(into))?;
@@ -217,6 +248,12 @@ pub fn seed(donor: &Path, into: &Path, path_packages: &[String]) -> Result<Repor
     };
     walk.profile(&from, &to, had)?;
     walk.report.rebuilt.sort();
+    // Each eligible donor file is linked, copied or kept: none of the three
+    // means the donor had none (a trimmed or cleaned `target/`).
+    let report = &walk.report;
+    if report.linked == 0 && report.copied == 0 && report.kept == 0 {
+        return Err(Error::NothingToSeed);
+    }
     Ok(walk.report)
 }
 
@@ -240,15 +277,17 @@ pub fn path_packages(metadata: &Value) -> Vec<String> {
 
 /// [`path_packages`] of the workspace at `root`, asking `cargo metadata`
 /// (the `cargo` that runs this program, from `CARGO`, or the one on `PATH`).
+/// It passes `--locked`: the donor's `Cargo.lock` is tracked, and a seed
+/// never rewrites it.
 ///
 /// # Errors
 ///
-/// `cargo metadata` couldn't run, failed, or answered something that isn't
-/// JSON.
+/// `cargo metadata` couldn't run, failed (a `Cargo.lock` that would have to
+/// change among the reasons), or answered something that isn't JSON.
 pub fn path_packages_of(root: &Path) -> Result<Vec<String>, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
-        .args(["metadata", "--format-version", "1"])
+        .args(["metadata", "--format-version", "1", "--locked"])
         .current_dir(root)
         .output()
         .map_err(|e| format!("cargo metadata: {e}"))?;
@@ -266,12 +305,20 @@ pub fn path_packages_of(root: &Path) -> Result<Vec<String>, String> {
 /// Where a folder is in the profile: what its entries are.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
-    /// `.fingerprint/`: one folder per unit.
+    /// `.fingerprint/` (old layout): one folder per unit.
     Fingerprints,
-    /// `build/`: one folder per build script's unit.
+    /// `build/` (old layout): one folder per build script's unit.
     BuildScripts,
-    /// `build/<unit>/`: its `output` and `root-output` name the donor's root.
+    /// `build/<unit>/` (old layout), or a unit's `run/` (build-dir layout):
+    /// its `output`, `stdout` and `root-output` name the donor's root.
     BuildUnit,
+    /// `build/` (build-dir layout): one folder per package.
+    Packages,
+    /// `build/<package>/` (build-dir layout): one folder per unit, named by
+    /// its hash.
+    Package,
+    /// `build/<package>/<hash>/` (build-dir layout): [`UNIT_FOLDERS`].
+    Unit,
     /// Anywhere else.
     Other,
 }
@@ -299,10 +346,14 @@ impl Walk<'_> {
     /// exists, its locks held; `had` is its time before the seed made it or
     /// its locks, if it was there.
     fn profile(&mut self, from: &Path, to: &Path, had: Option<SystemTime>) -> Result<(), Error> {
-        for folder in FOLDERS {
-            let source = from.join(folder);
-            if source.is_dir() {
-                self.tree(&source, &to.join(folder), Place::of(folder))?;
+        if layout::built_in_build_dir(from) {
+            self.tree(&from.join("build"), &to.join("build"), Place::Packages)?;
+        } else {
+            for folder in FOLDERS {
+                let source = from.join(folder);
+                if source.is_dir() {
+                    self.tree(&source, &to.join(folder), Place::of(folder))?;
+                }
             }
         }
         finish(from, to, had)
@@ -327,21 +378,9 @@ impl Walk<'_> {
             }
             let present = fs::symlink_metadata(&dest).is_ok();
             if kind.is_dir() {
-                if place == Place::Fingerprints && is_path_unit(&name, self.path_packages) {
-                    self.report.rebuilt.push(name.into_owned());
-                } else if present && matches!(place, Place::Fingerprints | Place::BuildScripts) {
-                    // A unit the target has built, or started.
-                    self.report.kept += 1;
-                } else if place == Place::Fingerprints {
-                    self.unit(&source, &dest)?;
-                } else {
-                    let inner = if place == Place::BuildScripts {
-                        Place::BuildUnit
-                    } else {
-                        Place::Other
-                    };
-                    self.tree(&source, &dest, inner)?;
-                }
+                self.folder(place, &source, &dest, &name, present)?;
+            } else if matches!(place, Place::Packages | Place::Package) {
+                // Not cargo's: these hold only folders.
             } else if present {
                 self.report.kept += 1;
             } else if is_linked(&source) {
@@ -356,15 +395,63 @@ impl Walk<'_> {
         finish(from, to, had)
     }
 
-    /// Copies a unit's fingerprint folder under another name, then renames
-    /// it into place: the unit is never Fresh with part of its fingerprint.
-    fn unit(&mut self, from: &Path, to: &Path) -> Result<(), Error> {
+    /// Seeds the folder `from`, named `name`, found in a folder at `place`,
+    /// into `dest`, which is there already when `present`.
+    fn folder(
+        &mut self,
+        place: Place,
+        from: &Path,
+        dest: &Path,
+        name: &str,
+        present: bool,
+    ) -> Result<(), Error> {
+        let path_packages = self.path_packages;
+        let path_package = || path_packages.iter().any(|path| path == name);
+        match place {
+            Place::Fingerprints if is_path_unit(name, path_packages) => {
+                self.report.rebuilt.push(name.to_owned());
+            }
+            // A package's folder of the build-dir layout: not seeded with
+            // the old one.
+            Place::BuildScripts if layout::is_package(from) => {}
+            // An old layout's build script folder, or no package's: not
+            // seeded with the build-dir layout.
+            Place::Packages if !layout::is_package(from) => {}
+            Place::Packages if path_package() => {
+                for unit in layout::units(from) {
+                    let hash = unit.file_name().unwrap_or_default().to_string_lossy();
+                    self.report.rebuilt.push(format!("{name}/{hash}"));
+                }
+            }
+            Place::Packages => self.tree(from, dest, Place::Package)?,
+            Place::Package if !layout::is_hash(name) => {}
+            Place::Unit if !UNIT_FOLDERS.contains(&name) => {}
+            // A unit the target has built, or started.
+            Place::Fingerprints | Place::BuildScripts | Place::Package if present => {
+                self.report.kept += 1;
+            }
+            Place::Fingerprints => self.unit(from, dest, Place::Other)?,
+            Place::Package => self.unit(from, dest, Place::Unit)?,
+            Place::BuildScripts => self.tree(from, dest, Place::BuildUnit)?,
+            Place::Unit if name == "run" => self.tree(from, dest, Place::BuildUnit)?,
+            Place::Unit | Place::BuildUnit | Place::Other => {
+                self.tree(from, dest, Place::Other)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Copies a unit's folder (its fingerprint in the old layout, all of it
+    /// in the build-dir layout), whose entries are at `place`, under
+    /// another name, then renames it into place: the unit is never Fresh
+    /// with part of its fingerprint, nor without its files.
+    fn unit(&mut self, from: &Path, to: &Path, place: Place) -> Result<(), Error> {
         let mut name = to.file_name().unwrap_or_default().to_os_string();
         name.push(".seeding");
         let temp = to.with_file_name(name);
         // What a seed stopped part-way left.
         let _ = fs::remove_dir_all(&temp);
-        self.tree(from, &temp, Place::Other)?;
+        self.tree(from, &temp, place)?;
         fs::rename(&temp, to).map_err(at(to))
     }
 
@@ -528,10 +615,16 @@ fn lock(profile: &Path, create: bool) -> Result<Vec<File>, Error> {
 /// Refuses when a hard link from the donor's profile `from` can't reach
 /// `target`: links its first linkable file there, and removes the link.
 fn same_volume(from: &Path, target: &Path) -> Result<(), Error> {
-    let Some(probe) = FOLDERS
+    let old = FOLDERS
         .iter()
-        .find_map(|folder| first_linked(&from.join(folder)))
-    else {
+        .find_map(|folder| first_linked(&from.join(folder)));
+    let probe = old.or_else(|| {
+        layout::packages(from)
+            .iter()
+            .flat_map(|package| layout::units(package))
+            .find_map(|unit| first_linked(&unit.join("out")))
+    });
+    let Some(probe) = probe else {
         return Ok(());
     };
     let link = target.join(".seed-probe");

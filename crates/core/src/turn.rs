@@ -24,11 +24,71 @@ use alloc::vec::Vec;
 ///   leave some out (when there are too many to list), and says which.
 /// - Once [`outcome`](Self::outcome) is `Some`, the game is over and
 ///   [`legal_commands`](Self::legal_commands) is empty.
+///
+/// # Example
+///
+/// A counter whose one command adds one, played to its end, then rebuilt
+/// from its [`History`](crate::History) to the same state, which has the
+/// same [`state_hash`](crate::state_hash):
+///
+/// ```
+/// use serde::Serialize;
+/// use shuyi_core::{History, TurnRules, state_hash};
+///
+/// /// The game's state: a count, over at 3.
+/// #[derive(Clone, Default, Serialize)]
+/// struct Counter(u32);
+///
+/// /// Its one command.
+/// #[derive(Clone, Debug, PartialEq)]
+/// struct AddOne;
+///
+/// impl TurnRules for Counter {
+///     type Command = AddOne;
+///     /// The new count.
+///     type Event = u32;
+///     type Error = &'static str;
+///     type Outcome = ();
+///
+///     fn check(&self, _: &AddOne) -> Result<(), &'static str> {
+///         if self.0 < 3 { Ok(()) } else { Err("the count is over") }
+///     }
+///
+///     fn apply(&mut self, command: &AddOne) -> Result<Vec<u32>, &'static str> {
+///         self.check(command)?;
+///         self.0 += 1;
+///         Ok(vec![self.0])
+///     }
+///
+///     fn legal_commands(&self) -> Vec<AddOne> {
+///         self.check(&AddOne).map(|()| vec![AddOne]).unwrap_or_default()
+///     }
+///
+///     fn outcome(&self) -> Option<()> {
+///         (self.0 == 3).then_some(())
+///     }
+/// }
+///
+/// let mut game = Counter::default();
+/// let mut history = History::new(game.clone());
+/// while let Some(command) = game.legal_commands().pop() {
+///     let next = game.0 + 1;
+///     assert_eq!(game.apply(&command), Ok(vec![next]));
+///     history.push(command);
+/// }
+/// assert_eq!(game.outcome(), Some(()));
+/// // Refused, and nothing changed.
+/// assert_eq!(game.apply(&AddOne), Err("the count is over"));
+///
+/// // The commands, replayed from the first state, give the same game.
+/// let replayed = history.state_at(history.len());
+/// assert_eq!(state_hash(&replayed), state_hash(&game));
+/// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a game's rules: it doesn't implement `TurnRules`",
     label = "write `impl TurnRules for {Self}`",
     note = "turn rules name four types (`Command`, `Event`, `Error`, `Outcome`) and write `check`, `apply`, `legal_commands` and `outcome`",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/rules-as-commands/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/rules-as-commands/"
 )]
 pub trait TurnRules {
     /// What a player (or an AI) asks for.

@@ -3,9 +3,14 @@
 - **Status:** Accepted
 - **Date:** 2026-11-18
 - **Related tickets:** 3406, 3050, 3407, 2520, 3321, 3322, 3323, 3410
-- **Amends:** ADR-0114 §2 and §3 (where a tag's release publishes, and
-  why a package with the private files may be an artifact), and through
-  it ADR-0111 §5
+- **Amends:** ADR-0111 §5 (through ADR-0114: a public game's packages are
+  uploaded only sealed); ADR-0114 §2 and §3 (where a tag's release
+  publishes, and why a package with the private files may be an artifact; a
+  tag's release is a draft unless the developer asks, its debug files in a
+  draft of their own, a public game's packages sealed between jobs)
+- **Governs:** `.github/workflows/export.yml`, `crates/cli/src/export.rs`,
+  `docs/crash-reports.md`,
+  `templates/shuyi-default/base/.github/workflows/release.yml`
 
 ## Context
 

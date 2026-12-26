@@ -214,6 +214,9 @@ pub enum Event {
 /// A sound cue asked to play.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+// Read, never built outside this crate; it grows (parked 2363 gives it a
+// volume and a pan), so `#[non_exhaustive]` (ADR-0039 kind 3).
+#[non_exhaustive]
 pub struct Sound {
     /// The frame.
     pub frame: u32,
@@ -435,7 +438,14 @@ pub(crate) fn from_record(
 /// A game running headless.
 pub trait Session {
     /// Plays `script`'s steps, in order.
-    fn play(&mut self, script: &Script);
+    ///
+    /// # Errors
+    ///
+    /// A step that can't play as it comes ([`Script::try_play`]), named
+    /// (`step 3: drop: levels/one.txt: …`), with the steps before it
+    /// played: a file to drop that can't be read, or an action the keymap
+    /// in use then binds to nothing (a step before it switched layouts).
+    fn play(&mut self, script: &Script) -> Result<(), String>;
 
     /// Runs `frames` frames with no input.
     fn idle(&mut self, frames: u32);
@@ -569,6 +579,35 @@ pub trait Session {
         Err(unsupported(
             "a picture of a session's frame",
             "session, with Headless::with_picture",
+        ))
+    }
+
+    /// Plays `script` as [`play`](Self::play) does, painting the frame after
+    /// each frame it runs whose number `wants` picks (as
+    /// [`frame_count`](Self::frame_count) counts it), each console pixel
+    /// `scale` × `scale`: those pictures with their frames' numbers, in
+    /// order (`clip` and `compare`). A frame before the game has loaded is
+    /// not painted. By default the game offers none.
+    ///
+    /// # Errors
+    ///
+    /// The problem code and why: a step that can't play
+    /// ([`codes::WRONG_ARGUMENTS`], as [`play`](Self::play) answers it,
+    /// with the steps before it played), a picture the game couldn't paint,
+    /// or none offered ([`code_of`]).
+    fn play_painting(
+        &mut self,
+        script: &Script,
+        scale: Option<u32>,
+        wants: &mut dyn FnMut(u32) -> bool,
+    ) -> Result<Vec<(u32, Image)>, (Code, String)> {
+        let _ = (script, scale, wants);
+        Err((
+            codes::NOT_OFFERED,
+            unsupported(
+                "a clip of a session's frames",
+                "session, with Headless::with_picture",
+            ),
         ))
     }
 }
@@ -776,8 +815,8 @@ fn music(command: &MusicCommand) -> (&'static str, &str) {
 }
 
 impl<G: GameData> Session for Headless<G> {
-    fn play(&mut self, script: &Script) {
-        script.play(&mut self.harness);
+    fn play(&mut self, script: &Script) -> Result<(), String> {
+        script.try_play(&mut self.harness)
     }
 
     fn idle(&mut self, frames: u32) {
@@ -1037,6 +1076,38 @@ impl<G: GameData> Session for Headless<G> {
                 "session, with Headless::with_picture",
             )),
         }
+    }
+
+    fn play_painting(
+        &mut self,
+        script: &Script,
+        scale: Option<u32>,
+        wants: &mut dyn FnMut(u32) -> bool,
+    ) -> Result<Vec<(u32, Image)>, (Code, String)> {
+        let Some(picture) = &self.picture else {
+            let e = unsupported(
+                "a clip of a session's frames",
+                "session, with Headless::with_picture",
+            );
+            return Err((codes::NOT_OFFERED, e));
+        };
+        let mut painted: Vec<(u32, Image)> = Vec::new();
+        let mut error = None;
+        let played = script.try_play_each(&mut self.harness, &mut |h| {
+            let frame = h.frame_count();
+            // A crank, debug or drop step, or a wait of 0, may end on a
+            // frame already painted.
+            let new = painted.last().is_none_or(|(last, _)| *last < frame);
+            if error.is_some() || !new || h.app().game().is_none() || !wants(frame) {
+                return;
+            }
+            match picture(h, scale) {
+                Ok(image) => painted.push((frame, image)),
+                Err(e) => error = Some(e),
+            }
+        });
+        played.map_err(|e| (codes::WRONG_ARGUMENTS, e))?;
+        error.map_or(Ok(painted), |e| Err((code_of(&e), e)))
     }
 }
 

@@ -1,6 +1,6 @@
 //! Drawing helpers on [`GlyphBuffer`] that skins repeat: a [`panel`] with
 //! a title set into its top border, a [`meter`] bar that shows how full
-//! something is, a line [`print_centred`] in a rectangle and a line
+//! something is, a line [`print_centered`] in a rectangle and a line
 //! [`print_cut`] to a width (with [`cut`], the text it prints). A panel
 //! may wear a picture frame ([`PanelFrame`]) and a plate behind its title
 //! ([`TitlePlate`]).
@@ -10,7 +10,7 @@
 //!
 //! [`panel`]: GlyphBuffer::panel
 //! [`meter`]: GlyphBuffer::meter
-//! [`print_centred`]: GlyphBuffer::print_centred
+//! [`print_centered`]: GlyphBuffer::print_centered
 //! [`print_cut`]: GlyphBuffer::print_cut
 
 use crate::prelude::*;
@@ -22,7 +22,7 @@ use crate::frame::color::Rgb;
 use crate::frame::glyph_buffer::{
     BoxStyle, Cell, GlyphBuffer, Layer, Rect, Sprite, cells_to_px, subtract,
 };
-use crate::frame::slice::{CentreFill, NineSlice, nine_slice_sprites};
+use crate::frame::slice::{CenterFill, NineSlice, nine_slice_sprites};
 
 /// Cells of a panel's top border left of its title: the corner and one
 /// line.
@@ -35,7 +35,8 @@ const TITLE_FRAME: i32 = 6;
 
 /// `text` in at most `w` cells, measured with `widths`: cut, its last cell
 /// a `…`, if it is longer. A wide character that would reach that cell
-/// goes too.
+/// goes too. For a cut with no mark,
+/// [`clip_cells`](shuyi_assets::text::clip_cells).
 ///
 /// ```
 /// use shuyi_assets::font::CellWidths;
@@ -131,7 +132,9 @@ impl PanelFrame {
 /// caps (its [`NineSlice`]'s left and right borders) and a body stretched
 /// to the title's width, `pad` console pixels wider on each side. The
 /// title's row sits `text_top` picture pixels down from the plate's top,
-/// so a plate taller than a cell reaches above and below it.
+/// so a plate taller than a cell reaches above and below it. Its caps
+/// and its height count its slice's whole zoom ([`NineSlice::scale`]),
+/// a half step ([`NineSlice::half_step`]) drawn inside that size.
 ///
 /// Kind 2 of ADR-0039: build it with [`TitlePlate::new`] and its `with_`
 /// methods.
@@ -235,6 +238,91 @@ impl PanelLook {
     }
 }
 
+/// The name of the frame the engine's single-lined boxes wear
+/// ([`GameData::nine_slice`](crate::ctx::GameData::nine_slice)).
+pub const PANEL_FRAME: &str = "panel";
+
+/// The name of the frame the engine's double-lined boxes wear, or
+/// [`PANEL_FRAME`]'s when the game has none
+/// ([`GameData::nine_slice`](crate::ctx::GameData::nine_slice)).
+pub const FOCUS_FRAME: &str = "focus";
+
+/// Which of the engine's boxes a [`PanelLook`] is for, so a game gives
+/// each its own look ([`GameData::panel_look`](crate::ctx::GameData::panel_look),
+/// asked through [`Ctx::panel_look`](crate::ctx::Ctx::panel_look)): a
+/// picture frame on some, a plate behind a title on others, the engine's
+/// lines where it gives back the look it was handed.
+///
+/// Kind 6 of ADR-0039: more boxes may come, so a `match` on it has a `_`
+/// arm.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
+pub enum PanelKind {
+    /// The options screen's panel (`screens::options::glyph::paint`).
+    Options,
+    /// The key bindings screen's panel and the box of a key's choices
+    /// (`screens::key_bindings::glyph::paint`).
+    KeyBindings,
+    /// Each keyboard layout's panel on the layout picker
+    /// (`screens::layout_picker::glyph::paint`).
+    LayoutPicker,
+    /// The profiles screen's panel and its box of a profile's actions
+    /// (`screens::profiles::glyph::paint`).
+    Profiles,
+    /// The dialogue text box (`dialogue::text_box::glyph::paint`), its
+    /// speaker's name in the title's place: a [`TitlePlate`] sits behind
+    /// it.
+    TextBox,
+    /// The question widget's box (`widgets::ask::glyph::paint_in`).
+    Question,
+    /// The name entry's typing box and its grid of letters
+    /// (`widgets::name_entry::glyph::paint_typing_in` and `paint_grid_in`).
+    NameEntry,
+    /// A menu widget's box (`widgets::menu::glyph::paint`; `paint_with`
+    /// keeps the look its caller gives).
+    Menu,
+}
+
+/// The focused row of one of the engine's boxes, just painted as a bar of
+/// cells ([`GlyphBuffer::bar_label`]): what the game is handed to paint it
+/// its own way, a picture behind it or a pointer beside it
+/// ([`GameData::focus_row`](crate::ctx::GameData::focus_row), asked
+/// through [`Ctx::focus_row`](crate::ctx::Ctx::focus_row)).
+///
+/// Kind 2 of ADR-0039: build it with [`FocusRow::new`] and its `with_` methods.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+#[non_exhaustive]
+pub struct FocusRow {
+    /// The box it is in.
+    pub kind: PanelKind,
+    /// The bar's cells: one row, the label a cell in from its left.
+    pub cells: Rect,
+    /// The background of the box around it ([`PanelLook::bg`], as the game
+    /// gave it).
+    pub bg: Rgb,
+    /// Whether the row can be chosen; a disabled one is dimmed.
+    pub enabled: bool,
+}
+
+impl FocusRow {
+    /// The enabled focused row on `cells` of a box of `kind` whose inside
+    /// is `bg`.
+    pub const fn new(kind: PanelKind, cells: Rect, bg: Rgb) -> Self {
+        Self {
+            kind,
+            cells,
+            bg,
+            enabled: true,
+        }
+    }
+
+    /// This row, enabled or not.
+    #[must_use]
+    pub const fn with_enabled(self, enabled: bool) -> Self {
+        Self { enabled, ..self }
+    }
+}
+
 impl GlyphBuffer {
     /// A panel: clears `rect` to `look.text` on `look.bg`, frames it in
     /// `look.style` and `look.border`, and sets `title`, if any, into the
@@ -276,6 +364,23 @@ impl GlyphBuffer {
         }
     }
 
+    /// `label` as a bar from column `x` of row `y`: a space either side of
+    /// it, in `fg` on `bar`. The focused row of a list, an answer or a tab
+    /// is one, the label itself a cell right of `x`. Returns how many cells
+    /// were written, as [`print`](Self::print) does.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rgb};
+    /// let (white, blue) = (Rgb::new(255, 255, 255), Rgb::new(0, 0, 200));
+    /// let mut buf = GlyphBuffer::new(8, 1, Cell::new('.', white, white));
+    /// assert_eq!(buf.bar_label(1, 0, "Yes", white, blue), 5);
+    /// let row: String = (0..8).map(|x| buf.get(x, 0).unwrap().glyph).collect();
+    /// assert_eq!(row, ". Yes ..");
+    /// ```
+    pub fn bar_label(&mut self, x: i32, y: i32, label: &str, fg: Rgb, bar: Rgb) -> u16 {
+        self.print(x, y, &format!(" {label} "), fg, bar)
+    }
+
     /// The border of a panel on `rect`: [`draw_box`](Self::draw_box) in
     /// `look.style` and `look.border`, or, with `look.frame`, the frame's
     /// picture.
@@ -284,7 +389,9 @@ impl GlyphBuffer {
     /// `look.bg`, then lays the frame's corners and edges (never its
     /// middle) over the panel's pixels widened by its
     /// [`outset`](PanelFrame::outset), but never past the buffer's edge (a
-    /// panel at the edge keeps its corners whole), in [`Layer::Under`]. No part of it
+    /// panel at the edge keeps its corners whole), in [`Layer::Under`]. A
+    /// panel whose own cells go past the buffer keeps its frame's full
+    /// size, cut by the buffer's edge. No part of it
     /// lies over the inside cells (`rect` less one cell on each side), so
     /// a highlight drawn there as cell backgrounds still shows. Like
     /// `draw_box`, it leaves the inside cells as they are.
@@ -317,19 +424,22 @@ impl GlyphBuffer {
             outer.w.saturating_add(2 * out),
             outer.h.saturating_add(2 * out),
         );
-        // Never past the buffer: a panel at its edge keeps its corners.
-        let on_screen = outer.intersect(&self.pixel_bounds()).is_some();
-        let dest = match widened.intersect(&self.pixel_bounds()) {
-            Some(cut) if on_screen => cut,
+        // A panel inside the buffer whose outset alone would poke past its
+        // edge keeps its corners; one that is itself past the edge (sliding
+        // off the screen) keeps its frame's size, cut by the buffer.
+        let bounds = self.pixel_bounds();
+        let inside_buffer = outer.intersect(&bounds) == Some(outer);
+        let dest = match widened.intersect(&bounds) {
+            Some(cut) if inside_buffer => cut,
             _ => widened,
         };
-        let slice = frame.slice.with_centre(CentreFill::Empty);
+        let slice = frame.slice.with_center(CenterFill::Empty);
         for sprite in nine_slice_sprites(&slice, dest, self.pixel_bounds(), Layer::Under) {
-            let parts = match inside.filter(|r| !r.is_empty()) {
+            let (parts, n) = match inside.filter(|r| !r.is_empty()) {
                 Some(hole) => subtract(sprite.clip, hole),
-                None => vec![sprite.clip],
+                None => ([sprite.clip; 4], 1),
             };
-            for clip in parts {
+            for &clip in &parts[..usize::from(n)] {
                 self.add_sprite(Sprite { clip, ..sprite });
             }
         }
@@ -396,11 +506,11 @@ impl GlyphBuffer {
     /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rect, Rgb};
     /// let (white, black) = (Rgb::new(255, 255, 255), Rgb::new(0, 0, 0));
     /// let mut buf = GlyphBuffer::new(9, 1, Cell::new('.', white, black));
-    /// buf.print_centred(buf.bounds(), "Paused", white);
+    /// buf.print_centered(buf.bounds(), "Paused", white);
     /// let row: String = (0..9).map(|x| buf.get(x, 0).unwrap().glyph).collect();
     /// assert_eq!(row, ".Paused..");
     /// ```
-    pub fn print_centred(&mut self, rect: Rect, text: &str, fg: Rgb) -> u16 {
+    pub fn print_centered(&mut self, rect: Rect, text: &str, fg: Rgb) -> u16 {
         if rect.is_empty() {
             return 0;
         }

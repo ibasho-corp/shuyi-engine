@@ -3,9 +3,9 @@ use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
 
 use super::{Outbox, Room};
 use crate::PeerId;
-use crate::room::testing::{Dots, DotsSim, OUT, RIGHT, UP};
+use crate::room::testing::{DOWN, Dots, DotsSim, LEFT, OUT, RIGHT, UP};
 use crate::room::wire::{ClientMsg, Frame, RoundStart};
-use crate::room::{Full, HASH_EVERY, Joined, RoomGame, Seat, SeatKind};
+use crate::room::{CATCH_UPS, Full, HASH_EVERY, Joined, RoomGame, Seat, SeatKind};
 
 /// The steps of silence after which a seat is the bot's.
 const SILENCE: u32 = 5 * Dots::STEPS_PER_SECOND;
@@ -524,9 +524,15 @@ fn a_joiner_mid_round_gets_a_catch_up_that_reaches_the_rooms_sim() {
     let mut sim = replay(round_start, steps);
     sim.step(inputs(&out));
     assert_eq!(&sim, room.sim());
-    // A resync is sent the same, at the next step.
+    // A resync is sent the same, once HASH_EVERY steps have run since the
+    // join's: two asked at once are one.
     room.receive(PeerId(50), ClientMsg::Resync);
     room.receive(PeerId(50), ClientMsg::Resync);
+    for _ in 1..HASH_EVERY {
+        room.receive(PeerId(50), ClientMsg::Alive);
+        let out = step(&mut room);
+        assert!(matches!(to(&out, PeerId(50))[..], [Frame::Step { .. }]));
+    }
     let out = step(&mut room);
     let frames = to(&out, PeerId(50));
     assert_eq!(frames.len(), 2);
@@ -536,7 +542,11 @@ fn a_joiner_mid_round_gets_a_catch_up_that_reaches_the_rooms_sim() {
     else {
         panic!("a catch-up: {frames:?}");
     };
-    assert_eq!(steps.len(), 21);
+    assert_eq!(
+        steps.len(),
+        20 + usize::try_from(HASH_EVERY).expect("a count")
+    );
+    assert_eq!(room.stats().catch_ups, 2);
     let mut sim = replay(round_start, steps);
     sim.step(inputs(&out));
     assert_eq!(&sim, room.sim());
@@ -550,7 +560,7 @@ fn a_catch_up_never_holds_more_than_a_rounds_steps() {
         for peer in &peers {
             room.receive(*peer, ClientMsg::Alive);
         }
-        if n % 50 == 0 {
+        if n % 150 == 0 {
             room.receive(peers[0], ClientMsg::Resync);
         }
         for (_, frame) in &step(&mut room).frames {
@@ -635,4 +645,284 @@ fn churn_keeps_the_seats_straight() {
             );
         }
     }
+}
+
+/// Asks a catch-up for `peer` and steps `room`, every one of `peers` kept
+/// alive, until it is sent: the steps that took.
+fn catch_up(room: &mut Room<Dots>, peers: &[PeerId], peer: PeerId) -> u32 {
+    room.receive(peer, ClientMsg::Resync);
+    for n in 1..=HASH_EVERY {
+        for p in peers {
+            room.receive(*p, ClientMsg::Alive);
+        }
+        let out = step(room);
+        if to(&out, peer)
+            .iter()
+            .any(|frame| matches!(frame, Frame::Joined { .. }))
+        {
+            return n;
+        }
+    }
+    panic!("no catch-up within HASH_EVERY steps");
+}
+
+#[test]
+fn a_resync_every_step_gets_a_catch_up_every_hash_every_steps_then_is_let_go() {
+    let (mut room, peers) = full_room(30);
+    let asker = peers[0];
+    let mut sent = Vec::new();
+    let mut let_go = Vec::new();
+    for n in 1..=300_u32 {
+        room.receive(asker, ClientMsg::Resync);
+        for peer in &peers {
+            room.receive(*peer, ClientMsg::Alive);
+        }
+        let out = step(&mut room);
+        if to(&out, asker)
+            .iter()
+            .any(|frame| matches!(frame, Frame::Joined { .. }))
+        {
+            sent.push(n);
+        }
+        if out.drop.contains(&asker) {
+            let_go.push(n);
+        }
+    }
+    // The join's, then one every HASH_EVERY steps, CATCH_UPS of them.
+    let want: Vec<u32> = (0..=CATCH_UPS).map(|k| 1 + k * HASH_EVERY).collect();
+    assert_eq!(sent, want);
+    // The resync after the last catch-up is the one past CATCH_UPS: the
+    // peer goes at the next step.
+    assert_eq!(let_go, [want[want.len() - 1] + 1]);
+    assert_eq!(room.place(asker), None);
+    assert_eq!(room.seats()[0], Seat::Bot);
+    assert_eq!(room.desynced, 1);
+    let stats = room.stats();
+    assert_eq!((stats.humans, stats.catch_ups), (7, 8 + CATCH_UPS));
+}
+
+#[test]
+fn a_resync_counts_in_the_round_it_arrives_in_and_a_peer_back_starts_afresh() {
+    let (mut room, peers) = full_room(31);
+    let asker = peers[0];
+    step(&mut room);
+    for _ in 1..CATCH_UPS {
+        assert!(catch_up(&mut room, &peers, asker) <= HASH_EVERY);
+    }
+    // The last of round 1 arrives as the round ends: every other seat
+    // goes out.
+    room.receive(asker, ClientMsg::Resync);
+    for peer in &peers[1..] {
+        room.receive(*peer, ClientMsg::Input(press(OUT)));
+    }
+    let mut steps = 0;
+    let answered_in = loop {
+        for peer in &peers {
+            room.receive(*peer, ClientMsg::Alive);
+        }
+        let out = step(&mut room);
+        if to(&out, asker)
+            .iter()
+            .any(|frame| matches!(frame, Frame::Joined { .. }))
+        {
+            break room.stats();
+        }
+        steps += 1;
+        assert!(steps < HASH_EVERY, "a catch-up within HASH_EVERY steps");
+    };
+    // Sent in round 2, counted in round 1: round 2 takes CATCH_UPS more.
+    assert_eq!((answered_in.round, answered_in.catch_ups), (2, 1));
+    for _ in 0..CATCH_UPS {
+        catch_up(&mut room, &peers, asker);
+    }
+    assert_eq!(room.place(asker), Some(Joined::Seat(0)));
+    assert_eq!(room.stats().catch_ups, 1 + CATCH_UPS);
+    room.receive(asker, ClientMsg::Resync);
+    assert_eq!(step(&mut room).drop, [asker]);
+    assert_eq!(room.desynced, 1);
+    // Back, it starts afresh: its join's catch-up, then CATCH_UPS more.
+    let place = room.join(asker).expect("its seat is the bot's");
+    step(&mut room);
+    for _ in 0..CATCH_UPS {
+        catch_up(&mut room, &peers, asker);
+    }
+    assert_eq!(room.place(asker), Some(place));
+    assert_eq!(room.desynced, 1);
+}
+
+#[test]
+fn a_watchers_resyncs_are_bounded_too() {
+    let (mut room, peers) = bots_out(32, 7);
+    let watcher = PeerId(70);
+    assert_eq!(room.join(watcher), Ok(Joined::Watching));
+    let everyone: Vec<PeerId> = peers.iter().copied().chain([watcher]).collect();
+    step(&mut room);
+    for _ in 0..CATCH_UPS {
+        catch_up(&mut room, &everyone, watcher);
+    }
+    room.receive(watcher, ClientMsg::Resync);
+    assert_eq!(step(&mut room).drop, [watcher]);
+    assert_eq!(room.place(watcher), None);
+    assert_eq!(room.stats().watchers, 0);
+}
+
+/// `n`, an action id.
+fn id(n: u16) -> ActionId {
+    ActionId(n)
+}
+
+#[test]
+fn a_held_set_of_ids_past_the_games_actions_keeps_only_its_actions_once_in_order() {
+    let (mut room, peers) = full_room(31);
+    // 250 ids: three of Dots' actions, one of them twice, among ids past
+    // its last.
+    let mut held: Vec<ActionId> = (Dots::ACTIONS..Dots::ACTIONS + 246).map(id).collect();
+    held.insert(10, DOWN);
+    held.insert(100, UP);
+    held.insert(150, DOWN);
+    held.insert(200, RIGHT);
+    assert_eq!(held.len(), 250);
+    room.receive(
+        peers[2],
+        ClientMsg::Input(SeatInput::new(vec![], held, vec![])),
+    );
+    for _ in 0..3 {
+        let out = step(&mut room);
+        let kept = SeatInput::new(vec![], vec![DOWN, UP, RIGHT], vec![]);
+        assert_eq!(inputs(&out).seats[2], kept);
+        // Every peer's step frame holds the kept set, and is short.
+        let frames = to(&out, peers[0]);
+        let bytes = frames.last().expect("a step frame").encode();
+        assert!(bytes.len() < 64, "{} bytes", bytes.len());
+    }
+}
+
+#[test]
+fn ids_of_the_games_actions_pass_unchanged_repeats_aside() {
+    let (mut room, peers) = full_room(32);
+    let all: Vec<ActionId> = (0..Dots::ACTIONS).map(id).collect();
+    let mut held = all.clone();
+    held.extend(all.iter().rev());
+    room.receive(
+        peers[1],
+        ClientMsg::Input(SeatInput::new(
+            vec![LEFT, LEFT, UP],
+            held,
+            vec![RIGHT, DOWN, RIGHT],
+        )),
+    );
+    let out = step(&mut room);
+    assert_eq!(
+        inputs(&out).seats[1],
+        SeatInput::new(vec![LEFT, UP], all, vec![RIGHT, DOWN])
+    );
+}
+
+/// Dots, but its bots press, hold and release ids at and past its
+/// actions with its own.
+struct Wild;
+
+impl RoomGame for Wild {
+    type Sim = DotsSim;
+    const SEATS: usize = Dots::SEATS;
+    const STEPS_PER_SECOND: u32 = Dots::STEPS_PER_SECOND;
+    const MAX_ROUND_STEPS: u32 = Dots::MAX_ROUND_STEPS;
+    const PAUSE_STEPS: u32 = Dots::PAUSE_STEPS;
+    const ACTIONS: u16 = Dots::ACTIONS;
+
+    fn made(&self) -> shuyi_core::Made {
+        Dots.made()
+    }
+
+    fn new_round(&self, seed: u64, round: u32) -> DotsSim {
+        Dots.new_round(seed, round)
+    }
+
+    fn round_winner(sim: &DotsSim) -> crate::room::RoundEnd {
+        Dots::round_winner(sim)
+    }
+
+    fn seat_alive(sim: &DotsSim, seat: usize) -> bool {
+        Dots::seat_alive(sim, seat)
+    }
+
+    fn bot_input(_sim: &DotsSim, _seat: usize, _rng: &mut SimRng) -> SeatInput {
+        let at = id(Dots::ACTIONS);
+        SeatInput::new(
+            vec![at, RIGHT, at],
+            vec![UP, at, id(u16::MAX)],
+            vec![id(Dots::ACTIONS + 1)],
+        )
+    }
+}
+
+#[test]
+fn a_bots_input_is_stepped_and_sent_without_ids_past_the_games_actions() {
+    let mut room = Room::new(Wild, 33);
+    room.join(PeerId(1)).expect("a seat");
+    let mut out = Outbox::new();
+    room.step(&mut out);
+    let Some((_, Frame::Joined { round_start, .. })) = out.frames.first() else {
+        panic!("a catch-up first, not {:?}", out.frames.first());
+    };
+    let Some((_, Frame::Step { inputs, .. })) = out.frames.get(1) else {
+        panic!("a step, not {:?}", out.frames.get(1));
+    };
+    let kept = SeatInput::new(vec![RIGHT], vec![UP], vec![]);
+    assert!(inputs.seats[1..].iter().all(|seat| *seat == kept));
+    // The room's sim stepped with what it sent.
+    assert_eq!(
+        room.sim(),
+        &replay(round_start, core::slice::from_ref(inputs))
+    );
+}
+
+/// A game of every id: the room keeps each list to its first 255.
+struct Wide;
+
+impl RoomGame for Wide {
+    type Sim = DotsSim;
+    const SEATS: usize = Dots::SEATS;
+    const STEPS_PER_SECOND: u32 = Dots::STEPS_PER_SECOND;
+    const MAX_ROUND_STEPS: u32 = Dots::MAX_ROUND_STEPS;
+    const PAUSE_STEPS: u32 = Dots::PAUSE_STEPS;
+    const ACTIONS: u16 = u16::MAX;
+
+    fn made(&self) -> shuyi_core::Made {
+        Dots.made()
+    }
+
+    fn new_round(&self, seed: u64, round: u32) -> DotsSim {
+        Dots.new_round(seed, round)
+    }
+
+    fn round_winner(sim: &DotsSim) -> crate::room::RoundEnd {
+        Dots::round_winner(sim)
+    }
+
+    fn seat_alive(sim: &DotsSim, seat: usize) -> bool {
+        Dots::seat_alive(sim, seat)
+    }
+
+    fn bot_input(_sim: &DotsSim, _seat: usize, _rng: &mut SimRng) -> SeatInput {
+        // Each id twice, then 300 more: the first 255 distinct are kept.
+        let ids = (0..300).flat_map(|n| [id(n), id(n)]).collect();
+        SeatInput::new(Vec::new(), ids, Vec::new())
+    }
+}
+
+#[test]
+fn a_list_of_more_than_255_of_the_games_actions_keeps_its_first_255() {
+    let mut room = Room::new(Wide, 34);
+    room.join(PeerId(1)).expect("a seat");
+    let mut out = Outbox::new();
+    room.step(&mut out);
+    let Some((_, Frame::Step { inputs, .. })) = out.frames.get(1) else {
+        panic!("a step, not {:?}", out.frames.get(1));
+    };
+    let first: Vec<ActionId> = (0..255).map(id).collect();
+    assert_eq!(inputs.seats[1].held, first);
+    // The frame's bytes say the same.
+    let frame = &out.frames[1].1;
+    assert_eq!(Frame::decode::<Wide>(&frame.encode()).as_ref(), Ok(frame));
 }

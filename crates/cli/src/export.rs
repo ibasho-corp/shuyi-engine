@@ -58,10 +58,12 @@ pub mod archive;
 mod desktop;
 pub mod disclosure;
 pub mod identity;
+mod launcher;
 pub mod live_link;
 pub mod paths;
 pub mod playdate;
 pub(crate) mod recipient;
+pub(crate) mod try_package;
 mod web;
 
 use std::collections::BTreeMap;
@@ -137,6 +139,16 @@ pub trait Exporter: Sync {
     /// can choose a target's dependencies by a `cfg`: by default none.
     fn rustflags(&self, _triple: &str) -> &'static [&'static str] {
         &[]
+    }
+
+    /// The flags of the project's configuration that its build for `triple`
+    /// keeps, which its check of features resolves with too: by default
+    /// none, as a build that hands Cargo its own flags keeps none. An
+    /// exporter that builds with [`ExportCx::build`], which keeps those that
+    /// select lld, answers [`ExportCx::lld_flags`].
+    fn lld_flags(&self, cx: &ExportCx, triple: &str) -> Vec<String> {
+        let _ = (cx, triple);
+        Vec::new()
     }
 
     /// Whether `shuyi.ron`'s `export` part applies to it.
@@ -236,6 +248,7 @@ pub fn ids() -> Vec<&'static str> {
 
 /// Why an export failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ExportError {
     /// A tool is missing: the message says how to install it.
     MissingTool(String),
@@ -275,6 +288,7 @@ impl ExportError {
 
 /// What an exporter works from.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ExportCx {
     /// The target.
     pub target: String,
@@ -350,6 +364,7 @@ impl EditionBuild {
 }
 
 /// What a run step works from.
+#[non_exhaustive]
 pub struct RunCx<'a> {
     /// The export's folder.
     pub out: &'a Path,
@@ -687,6 +702,25 @@ impl ExportCx {
         args
     }
 
+    /// The flags of the project's configuration that select lld for
+    /// `triple` ([`paths::lld_flags`]), in a release build, whose
+    /// [`paths::ENCODED`] hides them from Cargo: the build, its resolution
+    /// of debug and edition features and its notices all keep them, so the
+    /// three see one dependency graph. None in a debug build, where Cargo
+    /// reads the configuration itself.
+    /// None for another target than [`paths::WINDOWS_GNU`], whose
+    /// `linker` the engine's configuration makes gcc. None either when the
+    /// environment names the target's linker
+    /// ([`paths::linker_overridden`]): the flags are gcc's, and the linker
+    /// named may be lld itself, which refuses them.
+    pub fn lld_flags(&self, triple: &str) -> Vec<String> {
+        if self.release && triple == paths::WINDOWS_GNU && !paths::linker_overridden(triple) {
+            paths::lld_flags(&self.root, triple)
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The folder under Cargo's target folder where an export writes what
     /// its build reads and never ships: `shuyi-export/<package's name>`.
     pub fn work(&self) -> PathBuf {
@@ -709,13 +743,20 @@ impl ExportCx {
             Some(object) => self.rustc_args(triple, object),
             None => self.cargo_args(triple),
         };
-        let mut cargo = Command::new(crate::cargo());
+        let mut cargo = crate::cargo_command();
         cargo.args(&args).current_dir(&self.root);
         self.content_env(&mut cargo);
+        cargo.envs(deployment_target(triple).map(|floor| ("MACOSX_DEPLOYMENT_TARGET", floor)));
         if self.release {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
-            cargo.env(paths::ENCODED, paths::remapped_flags_here(&remaps));
+            let lld = self.lld_flags(triple);
+            // Only when the lld flags reach the build: a linker the
+            // environment's flags chose keeps them out, and winapi as it was.
+            if !lld.is_empty() && !paths::env_flags_choose_linker() {
+                cargo.env(paths::WINAPI_UNBUNDLED, "1");
+            }
+            cargo.env(paths::ENCODED, paths::remapped_flags_here(&lld, &remaps));
             if keep_debug {
                 cargo.env("CARGO_PROFILE_RELEASE_STRIP", "false");
                 cargo.env("CARGO_PROFILE_RELEASE_DEBUG", "line-tables-only");
@@ -840,7 +881,7 @@ impl ExportCx {
     /// [`notices::built_crates`]), the engine's files they compile in, and
     /// the game's own works.
     pub fn native_notices(&self, triple: &str, dir: &Path) -> Result<(), ExportError> {
-        let encoded = live_link::encoded_flags(self.release, &[]);
+        let encoded = live_link::encoded_flags(self.release, &self.lld_flags(triple), &[]);
         let mut works = notices::built_crates(
             &self.root,
             &self.package,
@@ -1334,6 +1375,15 @@ fn installed(triple: &str) -> Result<(), ExportError> {
         // No rustup: cargo says what it lacks.
         _ => Ok(()),
     }
+}
+
+/// The macOS a build for `triple` targets (`MACOSX_DEPLOYMENT_TARGET`): the
+/// floor ([`desktop::MACOS_FLOOR`]) for a macOS triple, so the program's
+/// `minos` and the `.app`'s `LSMinimumSystemVersion` agree; none for another.
+fn deployment_target(triple: &str) -> Option<&'static str> {
+    triple
+        .ends_with("-apple-darwin")
+        .then_some(desktop::MACOS_FLOOR)
 }
 
 /// The error of a Rust target that isn't installed.

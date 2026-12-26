@@ -1,6 +1,6 @@
 ---
 id: "3438"
-title: "Domain preludes, an import check, and one spelling of identifiers: the US names beside deprecated UK ones"
+title: "Domain preludes and an import check"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed: 2026-11-27
 ---
 
-# 3438 — Domain preludes, an import check, and one spelling of identifiers: the US names beside deprecated UK ones
+# 3438 — Domain preludes and an import check
 
 ## Context
 
@@ -151,23 +151,23 @@ and the spelling check) into a new ticket.
 - [x] The template's code imports from preludes only: no `use` path
       deeper than `shuyi::prelude::<domain>` or a prelude of
       `shuyi_core` or `shuyi_cli`, but the allowed ones.
-- [x] **Split off to 3442:** `print_centered`, `print_centered_styled`,
+- [ ] `print_centered`, `print_centered_styled`,
       `center_x`, `center` (both), `centered_on`,
       `NarrationAlign::Centered`, `Scroll::Centered` and
       `Rule::SharedColor` exist; each old name is `#[deprecated]`, gives
       what its new name gives (one `#[expect(deprecated)]` test each),
-      and still matches in a pattern for the three variants.
-- [x] **Split off to 3442:** No code in this repository calls an old
+      and still matches in a pattern for the three variants. (not done: split off to 3442)
+- [ ] No code in this repository calls an old
       name but those tests. `shuyi check` reads a text sink by either
-      name.
-- [x] **Split off to 3442:** `cargo xtask api-text --check` fails on a
+      name. (not done: split off to 3442)
+- [ ] `cargo xtask api-text --check` fails on a
       public, non-deprecated item named with a UK spelling, with its own
-      message, and passes on this branch.
-- [x] **Split off to 3442:** The ADR for one spelling is in `docs/adr/`
+      message, and passes on this branch. (not done: split off to 3442)
+- [ ] The ADR for one spelling is in `docs/adr/`
       and its README. This ticket's ADR, for the preludes and the check,
-      is ADR-0161.
-- [x] **Split off to 3442:** Completion notes: a `Behaviour:` line per
-      renamed item. This ticket renames nothing.
+      is ADR-0161. (not done: split off to 3442)
+- [ ] Completion notes: a `Behaviour:` line per
+      renamed item. This ticket renames nothing. (not done: split off to 3442)
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [x] All gates in the `run-gates` skill pass.

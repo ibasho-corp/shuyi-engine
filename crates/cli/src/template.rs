@@ -18,6 +18,7 @@
 
 mod compose;
 pub(crate) mod ron_merge;
+mod stages;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -31,8 +32,9 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::{Concern, Concerns, Status};
 
 pub use compose::{
-    Applied, ComposeError, EXAMPLES, Fill, GENERATED_STAGES, Plan, apply, compose, fill, stages_rs,
+    Applied, ComposeError, EXAMPLES, Fill, GENERATED_STAGES, Plan, apply, compose, fill,
 };
+pub use stages::{Crossing, GENERATED_MOVES_TEST, crossings, moves_rs, stages_rs};
 
 /// The manifest of a template, in its folder.
 pub const MANIFEST: &str = "template.ron";
@@ -63,6 +65,7 @@ pub type Files = BTreeMap<String, Vec<u8>>;
 /// A template: what `template.ron` says, with the files of its folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Template {
     /// Its id (`shuyi-default`).
     pub id: String,
@@ -99,6 +102,9 @@ pub struct Template {
 /// they are written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+// It grew `moves`, `flow` and `door` (ticket 2503) and may again: built with
+// `Part::new` and its fields assigned (ADR-0039).
+#[non_exhaustive]
 pub struct Part {
     /// Its id, which `requires` and `conflicts` name.
     pub id: String,
@@ -123,6 +129,69 @@ pub struct Part {
     /// The parts it can't be picked with.
     #[serde(default)]
     pub conflicts: Vec<String>,
+    /// The moves between two stages it declares (ADR-0013 §4): each one's
+    /// files are written when the game has both stages, and the flow
+    /// takes the move from one to the next with them.
+    #[serde(default)]
+    pub moves: Vec<Move>,
+    /// Its flow, if it has one: a folder of the template whose files are
+    /// written into a game with two stages or more. They give the flow
+    /// screen that moves between them, `crates/game/src/stages/flow.rs`.
+    #[serde(default)]
+    pub flow: Option<PathBuf>,
+    /// Its door, if it has one: a folder of the template whose files are
+    /// written into a game whose flow has a move no part declares. They
+    /// give the game's actions with `Travel`, which takes such a move, and
+    /// bind it in the keymap.
+    #[serde(default)]
+    pub door: Option<PathBuf>,
+}
+
+impl Part {
+    /// A part `id` that applies `when`, writing the files of the folder
+    /// `files`, with nothing else.
+    pub fn new(id: impl Into<String>, when: When, files: impl Into<PathBuf>) -> Self {
+        Self {
+            id: id.into(),
+            when,
+            files: files.into(),
+            modules: Vec::new(),
+            targets: Vec::new(),
+            stage: None,
+            requires: Vec::new(),
+            conflicts: Vec::new(),
+            moves: Vec::new(),
+            flow: None,
+            door: None,
+        }
+    }
+}
+
+/// A move between two stages that a part declares: its files give the
+/// flow the move's module and the new game's test its steps
+/// (`docs/templates.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct Move {
+    /// The stage it leaves.
+    pub from: String,
+    /// The stage it goes to.
+    pub to: String,
+    /// Its folder, from the template's.
+    pub files: PathBuf,
+}
+
+impl Move {
+    /// The move from stage `from` to stage `to`, its files in the folder
+    /// `files`.
+    pub fn new(from: impl Into<String>, to: impl Into<String>, files: impl Into<PathBuf>) -> Self {
+        Self {
+            from: from.into(),
+            to: to.into(),
+            files: files.into(),
+        }
+    }
 }
 
 /// When a part applies.
@@ -141,6 +210,7 @@ pub enum When {
 /// A question of a template's own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Question {
     /// Its id, which `Picked` and the answers name.
     pub id: String,
@@ -167,6 +237,7 @@ pub enum Pick {
 /// One answer to a question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Answer {
     /// Its id.
     pub id: String,
@@ -186,10 +257,11 @@ impl Answers {
         ron::from_str(text).map_err(|e| format!("{file}: {e}"))
     }
 
-    /// As `answers.ron` writes them.
+    /// As `answers.ron` writes them, its lines ended by `\n` on every
+    /// system.
     pub fn to_ron(&self) -> String {
-        let pretty = ron::ser::PrettyConfig::new();
-        ron::ser::to_string_pretty(self, pretty).unwrap_or_default()
+        let pretty = shuyi_assets::ron::pretty_config();
+        shuyi_assets::ron::to_string_pretty(self, pretty).unwrap_or_default()
     }
 
     /// The answers of `--set <question>=<answer[,answer]>`.
@@ -276,6 +348,7 @@ impl When {
 
 /// Why a template can't be read: the file, the field and what is wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LoadError {
     /// The file (`templates/shuyi-default/template.ron`).
     pub file: String,
@@ -316,6 +389,10 @@ pub(crate) fn folder_of(files: &Path) -> Result<String, String> {
     Ok(format!("{trimmed}/"))
 }
 
+/// The modules of `crates/game/src/stages/` that are no stage's: the flow,
+/// the door and the moves (ADR-0013 §4).
+pub const NOT_STAGES: [&str; 3] = ["flow", "door", "moves"];
+
 /// Whether `id` can be a stage's: lowercase ASCII letters and digits in
 /// words joined by `-`, starting with a letter (it names a Rust module).
 fn is_stage_id(id: &str) -> bool {
@@ -326,6 +403,44 @@ fn is_stage_id(id: &str) -> bool {
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
         })
 }
+
+/// Why `id` can't be a stage's, if it can't: not [`is_stage_id`], or a
+/// module of [`NOT_STAGES`].
+fn check_stage_id(id: &str) -> Result<(), String> {
+    if !is_stage_id(id) {
+        return Err(format!(
+            "`{id}`: a stage's id is lowercase letters and digits in words joined by `-`, \
+             starting with a letter"
+        ));
+    }
+    if NOT_STAGES.contains(&id) {
+        return Err(format!(
+            "`{id}`: the flow's module `stages/{id}.rs` has that name, so no stage may"
+        ));
+    }
+    let module = id.replace('-', "_");
+    if RUST_KEYWORDS.contains(&module.as_str()) || CRATES_NAMED.contains(&module.as_str()) {
+        return Err(format!(
+            "`{id}`: its module, `{module}`, would be a Rust keyword or a crate the game's code \
+             names: pick another"
+        ));
+    }
+    Ok(())
+}
+
+/// Rust's keywords, strict and reserved, which no module may be named
+/// (`crates/game/src/stages/<id with _>.rs`).
+const RUST_KEYWORDS: [&str; 51] = [
+    "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
+    "false", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut",
+    "pub", "ref", "return", "self", "static", "struct", "super", "trait", "true", "try", "type",
+    "unsafe", "use", "where", "while", "abstract", "become", "box", "do", "final", "macro",
+    "override", "priv", "typeof", "unsized", "virtual", "yield",
+];
+
+/// The crates the game's generated `stages.rs` and its stages name by
+/// path, which a module of the same name beside them would hide.
+const CRATES_NAMED: [&str; 5] = ["shuyi", "shuyi_cli", "std", "core", "alloc"];
 
 impl Template {
     /// The template in folder `dir`: its `template.ron` and every file
@@ -508,13 +623,8 @@ impl Template {
                 ));
             }
             seen.push(&part.id);
-            let folder = folder_of(&part.files).map_err(|m| (field("files"), m))?;
-            if !self.files.keys().any(|path| path.starts_with(&folder)) {
-                return Err((
-                    field("files"),
-                    format!("the folder `{folder}` holds no file"),
-                ));
-            }
+            self.check_folder(&part.files)
+                .map_err(|m| (field("files"), m))?;
             for (list, named) in [("requires", &part.requires), ("conflicts", &part.conflicts)] {
                 if let Some(missing) = named
                     .iter()
@@ -545,19 +655,40 @@ impl Template {
                     ));
                 }
             }
-            if let Some(stage) = &part.stage
-                && !is_stage_id(stage)
-            {
-                return Err((
-                    field("stage"),
-                    format!(
-                        "`{stage}`: a stage's id is lowercase letters and digits in words \
-                         joined by `-`, starting with a letter"
-                    ),
-                ));
+            if let Some(stage) = &part.stage {
+                check_stage_id(stage).map_err(|m| (field("stage"), m))?;
+            }
+            for (i, step) in part.moves.iter().enumerate() {
+                let field = field(&format!("moves[{i}]"));
+                for stage in [&step.from, &step.to] {
+                    check_stage_id(stage).map_err(|m| (field.clone(), m))?;
+                }
+                if step.from == step.to {
+                    return Err((
+                        field,
+                        format!("`{}` to itself: a move goes to another stage", step.from),
+                    ));
+                }
+                self.check_folder(&step.files)
+                    .map_err(|m| (format!("{field}.files"), m))?;
+            }
+            for (name, folder) in [("flow", &part.flow), ("door", &part.door)] {
+                if let Some(folder) = folder {
+                    self.check_folder(folder).map_err(|m| (field(name), m))?;
+                }
             }
         }
         Ok(())
+    }
+
+    /// Whether `files` is a folder of the template that holds a file.
+    fn check_folder(&self, files: &Path) -> Result<(), String> {
+        let folder = folder_of(files)?;
+        if self.files.keys().any(|path| path.starts_with(&folder)) {
+            Ok(())
+        } else {
+            Err(format!("the folder `{folder}` holds no file"))
+        }
     }
 
     /// Its question `id`.
@@ -708,6 +839,17 @@ fn embedded_files(table: &[(&str, &[u8])]) -> Files {
         .iter()
         .map(|(path, bytes)| ((*path).to_owned(), bytes.to_vec()))
         .collect()
+}
+
+/// The bytes of the engine's own template's file at `path` under its
+/// `base/` folder (`scripts/setup-linux.sh`), as the `shuyi` binary embeds
+/// it, if there is one.
+pub(crate) fn built_in_base_file(path: &str) -> Option<&'static [u8]> {
+    let path = format!("base/{path}");
+    BUILT_IN
+        .iter()
+        .find(|(name, _)| *name == path)
+        .map(|(_, bytes)| *bytes)
 }
 
 /// The engine's own template, `templates/shuyi-default`, as the `shuyi`

@@ -12,9 +12,9 @@ use shuyi_assets::keymap::Button;
 use shuyi_core::made::ContentHash;
 use shuyi_ui::frame_cap::{FrameCap, Pacing};
 use shuyi_ui::input::pad::PadKind;
-use shuyi_ui::input::{Chord, Key};
+use shuyi_ui::input::{Chord, DoubleClick, Key};
 use shuyi_ui::screen::{FrameInput, Screen, Transition};
-use shuyi_ui::storage::{MemoryStorage, StorageError};
+use shuyi_ui::storage::{FaultyStorage, MemoryStorage};
 use shuyi_ui::system_keyboard::TextAsk;
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{Game, GameHooks, KeyPrompt};
@@ -89,11 +89,7 @@ impl Screen<Toy> for Probe {
 
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         if input.actions.contains(&Action::Confirm) {
-            ctx.system_keyboard.ask(TextAsk {
-                prompt: "Name".into(),
-                text: String::new(),
-                max_chars: 8,
-            });
+            ctx.system_keyboard.ask(TextAsk::new("Name", 8));
         }
         if input.actions.contains(&Action::Cancel) {
             ctx.audio.play_music("theme");
@@ -298,35 +294,18 @@ fn the_load_is_noted_and_a_backend_adds_its_part() {
 
 #[test]
 fn a_store_that_cannot_be_read_says_so() {
-    #[derive(Debug)]
-    struct Broken {
-        keys: bool,
-    }
-    impl Storage for Broken {
-        fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-            if key == "good" {
-                return Ok(Some("value".into()));
-            }
-            Err(StorageError::Backend("no".into()))
-        }
-        fn write(&mut self, _: &str, _: &str) -> Result<(), StorageError> {
-            Ok(())
-        }
-        fn delete(&mut self, _: &str) -> Result<(), StorageError> {
-            Ok(())
-        }
-        fn list(&self) -> Result<Vec<String>, StorageError> {
-            if self.keys {
-                Ok(vec!["good".into(), "bad".into()])
-            } else {
-                Err(StorageError::Backend("no".into()))
-            }
-        }
-    }
+    // A store whose "bad" key can't be read, and whose keys can or can't
+    // be listed.
+    let mut stored = MemoryStorage::new();
+    stored.write("good", "value").unwrap();
+    stored.write("bad", "lost").unwrap();
+    let broken = FaultyStorage::over(stored)
+        .failing_key("bad")
+        .with_error("no");
     let mut all = BTreeMap::new();
-    assert!(!read_store(&Broken { keys: false }, &mut all));
+    assert!(!read_store(&broken.clone().failing_lists(), &mut all));
     assert!(all.is_empty());
-    assert!(!read_store(&Broken { keys: true }, &mut all));
+    assert!(!read_store(&broken, &mut all));
     assert_eq!(all.len(), 1, "what could be read is kept");
     let mut record = SessionRecord::new();
     assert!(record.limits().iter().any(|l| l.contains("store")));
@@ -568,6 +547,8 @@ fn any_event() -> impl Strategy<Value = RawInputEvent> {
             .prop_map(|(button, kind, pad)| RawInputEvent::PadDown(button, kind, pad)),
         (button, 0usize..4).prop_map(|(button, pad)| RawInputEvent::PadUp(button, pad)),
         (0usize..4).prop_map(RawInputEvent::PadRemoved),
+        (-3i32..4).prop_map(RawInputEvent::Wheel),
+        (-3i32..4).prop_map(RawInputEvent::WheelX),
     ]
 }
 
@@ -766,6 +747,37 @@ fn a_record_from_before_pad_ids_reads_its_pad_events_as_pad_0() {
     assert_eq!(SessionRecord::from_ron(&old), Ok(record));
 }
 
+/// A record made before the sideways wheel and the double click's
+/// thresholds has neither, and reads at this version: its platform's
+/// double click is the default, and it is written back as it was.
+#[test]
+fn a_record_from_before_the_sideways_wheel_reads_and_writes_as_it_was() {
+    let mut record = SessionRecord::new();
+    record.frames = vec![FrameRecord {
+        dt: 16,
+        input: vec![RawInputEvent::Wheel(1), RawInputEvent::PointerDown],
+        ..FrameRecord::default()
+    }];
+    let old = record.to_ron();
+    assert!(
+        !old.contains("double_click") && !old.contains("WheelX"),
+        "{old}"
+    );
+    let read = SessionRecord::from_ron(&old).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(read.platform.double_click, DoubleClick::DEFAULT);
+    assert_eq!(read.to_ron(), old);
+    // One made now, with a sideways notch, on a target of its own wait.
+    record.frames[0].input.push(RawInputEvent::WheelX(-2));
+    record.platform.double_click = DoubleClick::DEFAULT.with_ms(500);
+    let new = record.to_ron();
+    assert!(
+        new.contains("WheelX(-2)") && new.contains("double_click"),
+        "{new}"
+    );
+    assert_eq!(SessionRecord::from_ron(&new), Ok(record));
+    assert_eq!(FORMAT_VERSION, 1, "an added event leaves the version");
+}
+
 #[test]
 fn another_version_is_refused_with_both_numbers_whatever_it_holds() {
     let mut record = SessionRecord::new();
@@ -941,11 +953,7 @@ fn a_keyboards_answer_plays_back_with_no_keyboard_given() {
 
 #[test]
 fn a_recorded_keyboard_is_there_on_its_frames_and_answers_as_recorded() {
-    let ask = TextAsk {
-        prompt: String::new(),
-        text: String::new(),
-        max_chars: 1,
-    };
+    let ask = TextAsk::new("", 1);
     let mut p = HeadlessPlatform::from_session(&SessionRecord::new());
     let mut frame = FrameRecord::default();
     p.push_frame(&frame);

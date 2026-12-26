@@ -330,7 +330,7 @@ None.
 - [x] `shuyi_core::timer` has `Countdown`, `Every`, `STEPS_PER_SECOND`,
       `steps_from_ms` and `ms_from_steps`, re-exported at the crate
       root, with no float (2015's float ban passes).
-- [x] ~~`shuyi_platform::tick::STEPS_PER_SECOND` is a re-export of the
+- [ ] ~~`shuyi_platform::tick::STEPS_PER_SECOND` is a re-export of the
       core's~~ (not done: a `const` set from the core's, see the notes), and
       the existing `TickClock` tests pass unchanged.
 - [x] `steps_from_ms` gives 0 for 0, 1 for 1 and for 16, 2 for 17, 3

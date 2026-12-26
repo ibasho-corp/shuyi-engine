@@ -3,7 +3,7 @@ id: "2829"
 title: "What changed since your version: a reader who knew an earlier Shuyi sees each page's changes since then, from the tickets' migration blocks and the passages' version marks"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2826", "2005"]
@@ -31,8 +31,10 @@ What there is:
   guide from them.
 - **The `Book:` rule** (2815): CI's `api` job fails a change to the public
   API that changes no file of the book and has no `Book:` line.
-- **Released versions keep a frozen copy** of the site, which `llms.txt`
-  lists (`crates/xtask/src/llms.rs`, *Released versions*).
+- **Each released minor version keeps a frozen `llms-full.txt`** alone,
+  at `/v<x.y>/llms-full.txt` (`site/fetch-released-docs.sh`, 4250, done),
+  which `llms.txt` lists (`crates/xtask/src/llms.rs`, *Released
+  versions*). No copy of the HTML site is kept.
 - **From 2826 (done):** the reader's filter, the popup on a first visit
   and the bar (`site/README.md`, *The reader's filter*). "Have you made a
   game before?", answered "Yes, with Shuyi", is how a reader says they
@@ -45,8 +47,8 @@ What there is:
     both, or a bar toggle drops it.
 - **From 2823 (done):** [ADR-0090](../../docs/adr/0090-one-book-the-project-folded-into-the-chapters-a-newcomer-mark-around-a-passage-and-a-readers-filter-kept-in-the-browser.md) §7 sketches the version marks.
   - A passage is wrapped in `{% since(version="0.4.0") %}` …
-    `{% end %}`. The version is as Cargo writes it, and the compare
-    link goes to its `x.y` frozen copy.
+    `{% end %}`. The version is as Cargo writes it. ADR-0090's compare
+    link assumed a frozen copy of the site (*Compare*, below).
   - A `since` may hold `newcomer` marks, and none of its own kind.
   - It is block-level, as the `newcomer` mark is.
   - A whole page new in a version has `[extra] since = "0.4.0"`.
@@ -61,6 +63,9 @@ fails marks that nest. A `since` holds `newcomer` marks (ADR-0090 §7), so
 the parser there learns a `since` around marks, with tests, and
 `llms.rs`'s `twin` (which splits a page with `book::parts`) writes its
 twin.
+
+Amended 2026-12-22 (audit): only `llms-full.txt` is frozen for a released
+version, so how *Compare* shows the old text is decided first.
 
 ## Nick input
 
@@ -86,8 +91,9 @@ None.
   names it from after X (its `what`, its `before` and `after`), and marks
   the passages whose version is after X. **Only what changed** folds the
   rest, with 2826's stubs.
-- **Compare:** each page links the same page in the frozen copy of the
-  version the reader knew, when it existed then.
+- **Compare:** each page links its section in the frozen `llms-full.txt`
+  of the version the reader knew, or this ticket builds an old site from
+  that version's tag. Decide which first, and write it in the ADR.
 - **The twins:** each page's twin lists its changes by version, so an
   agent upgrading a game reads them too.
 
@@ -96,7 +102,8 @@ None.
   then is "since the first release";
 - a diff of a page's text between versions, beyond the link to the old
   copy;
-- changes to the migration guide's own format beyond `book`.
+- changes to the migration guide's own format beyond `book`;
+- the line that says a page follows `main` (4407 does it).
 
 ## Implementation steps
 
@@ -107,8 +114,9 @@ None.
    page data.
 3. Write the version mark's check, and add the reader's version to the
    bar, the popup and the script.
-4. Write the *Changed since X* box, the passage marks and the compare
-   link, and the twins' change lists.
+4. Decide what *Compare* links (the scope) and write it in an ADR (the
+   `write-adr` skill). Then write the *Changed since X* box, the passage
+   marks and the compare link, and the twins' change lists.
 5. Try it on a built site with two fixture releases (the tests' tags or a
    scratch clone), in the built-in browser.
 6. Run the `document` skill, then the gates.
@@ -122,7 +130,7 @@ None.
       changed.
 - [ ] Passages marked after X are marked as changed, and *Only what
       changed* folds the rest.
-- [ ] A page links its copy in X's frozen site when it existed then.
+- [ ] A page links its text as it was in X, when it existed then.
 - [ ] A twin lists its page's changes by version.
 - [ ] The book's chapter is updated (2802): this ticket is that change.
 - [ ] All gates in the `run-gates` skill pass.

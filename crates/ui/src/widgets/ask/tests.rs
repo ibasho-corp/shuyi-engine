@@ -3,7 +3,7 @@
 use super::*;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::text::StyledText;
 use crate::toy::{Action, Voice, ctx};
 use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight, CursorUp, Info};
@@ -187,4 +187,61 @@ fn the_widget_alone_snapshot() {
     press(&mut ask, &[CursorRight]);
     let buf = painted(&ask.view(&c), ConsoleSpec::text(30, 8));
     insta::assert_snapshot!(buf.to_snapshot(&c.palette));
+}
+
+#[test]
+fn the_focused_answer_is_handed_to_the_game() {
+    let c = crate::toy::marked();
+    let mut ask = two();
+    press(&mut ask, &[CursorRight]);
+    let view = ask.view(&c);
+    let black = c.palette.engine(EngineColor::Background);
+    let fresh = || GlyphBuffer::with_spec(ConsoleSpec::text(60, 20), Cell::new('x', black, black));
+    let mut buf = fresh();
+    glyph::paint_in(&c, &view, &mut buf);
+    let focused: Vec<_> = view.answers.iter().filter(|a| a.focused).collect();
+    assert_eq!(focused.len(), 1);
+    let kind = crate::frame::draw::PanelKind::Question;
+    let answer = (kind, format!(" {} ", focused[0].label));
+    assert_eq!(crate::toy::marked_text(&buf), [answer]);
+    // The palette's `paint` asks no one.
+    let mut plain = fresh();
+    glyph::paint(&c.palette, &view, &mut plain);
+    assert_eq!(crate::toy::marked_rows(&plain), []);
+    // A question answered by its keys has no answers to focus.
+    let keys = Ask::yes_no("options.question.restore", "options.question.answers").view(&c);
+    let mut buf = fresh();
+    glyph::paint_in(&c, &keys, &mut buf);
+    assert_eq!(crate::toy::marked_rows(&buf), []);
+}
+
+#[test]
+fn the_games_hook_frames_the_question_by_its_kind() {
+    let c = crate::toy::framed();
+    let view = Ask::yes_no("options.question.restore", "options.question.answers").view(&c);
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(60, 20), Cell::new('x', black, black));
+    glyph::paint_in(&c, &view, &mut buf);
+    let kind = crate::toy::kind_tile(crate::frame::draw::PanelKind::Question);
+    assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
+    // The palette's `paint` asks no one: the engine's lines.
+    let mut plain = GlyphBuffer::with_spec(ConsoleSpec::text(60, 20), Cell::new('x', black, black));
+    glyph::paint(&c.palette, &view, &mut plain);
+    assert!(crate::toy::framed_tiles(&plain).is_empty());
+}
+
+#[test]
+fn a_frame_thicker_than_a_cell_shows_nothing_over_the_inside() {
+    // 6-pixel borders at zoom 3: 18 console pixels, past an 8 by 16 cell.
+    let mut c = crate::toy::ctx();
+    let thick = c.game.whole_card_frame(6, 3);
+    c.game.frames.insert("focus".into(), thick);
+    let view = Ask::yes_no("options.question.restore", "options.question.answers").view(&c);
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(60, 20), Cell::new('x', black, black));
+    glyph::paint_in(&c, &view, &mut buf);
+    let r = glyph::rect(&view, &buf);
+    assert_ne!(crate::toy::card_sprites_over(&buf, r).len(), 0);
+    let inside = Rect::new(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    assert_eq!(crate::toy::card_sprites_over(&buf, inside), []);
 }

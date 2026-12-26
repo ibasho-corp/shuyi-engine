@@ -1,11 +1,12 @@
 ---
 id: "2529"
-title: "Parked: Several peers in one headless run: shuyi peers with network faults, a desync report, and MCP tools per peer"
+title: "Several peers in one headless run: shuyi peers with network faults, a desync report, and MCP tools per peer"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["1140", "1133"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2529 — Several peers in one headless run
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need): the game doesn't ask for it, so this waits until after the MVP (`docs/ROADMAP.md`) and for 1140, the networking work it builds on. If the game's ticket 0053 picks an online mode, it is unparked with 1140. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): online play moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -47,25 +48,32 @@ What is planned:
 
 - 2613 (unparked by Nick's decision of 2026-11-25, for the online
   example trails): `shuyi-net`, `Transport::stats()`, and
-  `MemoryNetwork`; 2620 gives it seeded loss, delay, reordering and
-  duplicates (`Faults`, in per-mille, replaceable between steps). 1140 (parked):
-  `LockstepSession` with desync detection, on 2613's crate. Only Rust
-  tests reach them.
+  `MemoryNetwork`; 2620 gives it seeded `Faults`, in per mille,
+  replaceable between steps. Loss, reordering and duplicates touch
+  `Unreliable` messages only. A delay, a stall (one direction of a link
+  held for some steps) and a cut (the link closed under both ends) touch
+  every message. 1140
+  (done): `shuyi_net::lockstep::LockstepSession` with its handshake,
+  desync detection and catch-up, on 2613's crate; its `hashes()` (the
+  hash before the first command and after each, `replay::turns`' form),
+  `played()` and `desync()` are what this ticket reads. Only Rust tests
+  reach them.
 - 2614 and 2615 (unparked with 2613): a server-authoritative tick
   `Room` with bots in empty seats, 2621's `RoomClient`, and a quick-play
   `Director`, all sans-IO over any `Transport`, with a state hash every
   15 steps checked by each client.
-- 1145 (parked): two Harness `hello-grid` games and a relay in one
+- 1145 (open): two Harness `hello-grid` games and a relay in one
   process, as a Rust integration test. ADR-0006's Consequences: "Two
   Harness games play a match against each other in CI."
 - 1133: an MCP server over stdio whose session keeps "one headless
   game running".
 - 1134 (done): the `shuyi-net` skill, `skills/shuyi-net/SKILL.md`,
-  waits for 1140, this ticket and 1145 (its `waits_for`): before this
-  ticket, it has nothing an agent can run.
+  waits for this ticket and 1145 (its `waits_for`). 1140 (done) taught
+  it `LockstepSession` and commit-reveal, but before this ticket an
+  agent runs lockstep only from Rust tests.
 
-So once networking lands, an agent asked for an online turn game cannot
-play both sides, add loss, or see a desync without writing Rust.
+So an agent asked for an online turn game cannot play both sides, cut a
+link, or see a desync without writing Rust.
 
 Why it matters:
 
@@ -80,10 +88,21 @@ Why it matters:
   AI-friendly 2D engine. An agent drives multiplayer through the same
   contract and MCP tools it already uses.
 
-This is parked with networking. It is unparked with 1140 or right
-after it. It is best done before 1145, so 1145's online mode and the
-`shuyi-net` skill can use it, but either order works (the `hello-grid`
-bullet below).
+It is best done before 1145, so 1145's online mode and the `shuyi-net`
+skill can use it, but either order works (the `hello-grid` bullet
+below).
+
+**What a bad network is, for these games.** Lockstep sends every message
+on `Channel::Reliable` (both sends in
+`crates/net/src/lockstep/exchange.rs`), and so do the rooms and their
+clients. So `loss=20,reorder=10` plays a lockstep match exactly as a
+delay alone, and an "ok" under it would say nothing about loss. What such
+a link really has are stalls and cuts, with the catch-up after them.
+`crates/net/tests/lockstep.rs` tests both, links a cut pair again after
+each step, and found a real bug that way.
+
+Amended 2026-12-22 (audit): the run injects stalls and cuts, says how many
+happened, and its follow-up tickets are ordinary ones, not parked.
 
 ### The design, in short
 
@@ -130,14 +149,19 @@ None.
     `deny_unknown_fields` as `RunInput` has. Every peer starts with the
     same `start` options.
   - `PeerStep { peer: u32, step: Step }` (`frame_png::Step`).
-  - `NetConditions { seed: u64, loss: u8, delay: u16, reorder: u8,
-    duplicate: u8 }`: `loss`, `reorder` and `duplicate` in whole
-    percent (0 to 100), `delay` in frames (one network step a frame, at
-    most 600). The default is a perfect network with seed 0. No floats.
-    2620's `Faults` are in per-mille, so the contract's percent is
-    multiplied by 10 when the network is built.
-  - `NetStats`: what 2613's `Transport::stats()` gives, copied field by
-    field into a contract type with `JsonSchema`. Whole numbers only.
+  - `NetConditions { seed: u64, delay: u16, stall: u16, stall_steps:
+    u16, cut: u16, loss: u16, reorder: u16, duplicate: u16 }`. Every
+    chance is per mille (0 to 1,000), as `Faults` has them: whole percent
+    is too coarse for a cut, whose tests use 8 to 30 per mille a step,
+    and two units in one struct would be a trap. `delay` and
+    `stall_steps` are in frames (one network step a frame, at most 600);
+    a `stall` above 0 with no `stall_steps` is refused. The default is a
+    perfect network with seed 0. No floats.
+  - `FaultCounts { stalls: u32, cuts: u32 }`: how many the network made.
+    `MemoryNetwork` counts them (`stalls()`, `cuts()`, new).
+  - `NetStats`: what 2613's `Transport::stats()` gives, each channel's
+    counts among it, copied field by field into a contract type with
+    `JsonSchema`. Whole numbers only.
   - `Seat { peer: u32, count: u32 }`: which peer a game is starting.
   - `PeersInput::check`: 2 to `MAX_PEERS` (8) peers, every step's
     `peer` below `peers`, every step passes `Step::check`, and `frames`
@@ -146,7 +170,8 @@ None.
     `game::check_start(game.frame_options(), &input.start)` at the top
     of the `peers` operation, failing with `codes::WRONG_ARGUMENTS`, and
     keep `Host::start`'s call ahead of its peers path.
-  - `PeersOutput { peers: Vec<PeerOutput>, desync: Option<Desync> }`;
+  - `PeersOutput { peers: Vec<PeerOutput>, faults: FaultCounts, desync:
+    Option<Desync> }`;
     `PeerOutput { peer: u32, run: RunOutput, net: NetStats, turns: u32
     }`; `Desync { peer: u32, at: Difference }`, where `at.step` is the
     turn and `at.hashes` are peer 0's and that peer's, each as
@@ -157,9 +182,10 @@ None.
   - `session(&self, peer: u32) -> &dyn Session` and
     `session_mut(&mut self, peer: u32) -> &mut dyn Session`;
   - `advance(&mut self, steps: u32)`: the network moves on;
-  - `set_net(&mut self, net: &NetConditions)`: new fault rates from the
-    next step on;
-  - `stats(&self, peer: u32) -> NetStats`;
+  - `set_net(&mut self, net: &NetConditions) -> Result<(), String>`: new
+    fault rates from the next step on;
+  - `stats(&self, peer: u32) -> NetStats`, and `faults(&self) ->
+    FaultCounts`;
   - `turn_hashes(&self, peer: u32) -> Vec<StateHash>`: the state's hash
     before the first command, then after each command, in
     `replay::turns`' form, so turn numbers match `shuyi replay`'s
@@ -189,26 +215,35 @@ None.
   - `peers::peers(game: &dyn GameTools, input: &PeersInput) ->
     Answer<PeersOutput>`: checks the input, starts the peers, plays,
     compares. It is `ok` when there is no desync. Its limits: each
-    peer's `run::limits_of`, prefixed `peer N: `; `compare`'s; and
-    always "the network is in memory: real sockets and their timing
-    aren't tried".
+    peer's `run::limits_of`, prefixed `peer N: `; `compare`'s; always
+    "the network is in memory: real sockets and their timing aren't
+    tried"; and a rate that did nothing, so an `ok` never claims it:
+    - `loss`, `reorder` or `duplicate` asked for, and no peer sent an
+      `Unreliable` message: "loss, reorder and duplicate touch Unreliable
+      messages only, and none was sent";
+    - `stall` or `cut` asked for, and none happened: "no link was cut:
+      play more frames, or another seed".
 - **The CLI:** `shuyi peers <n> [--net
-  seed=7,loss=20,delay=3,reorder=10,duplicate=1] [--peer <i>] [steps]
+  seed=7,delay=3,stall=30,stall_steps=6,cut=8] [--peer <i>] [steps]
   [--frames N] [the game's options] [--json]`. `--peer i` sends the
   steps after it to peer `i` (peer 0 until the first one). `--net`
-  takes any of `NetConditions`' five fields, comma-separated, by the
-  same names as in JSON. `peers::parse_args`, `peers::usage` and
-  `peers::text` follow `run`'s (`crates/cli/src/contract/run.rs`).
+  takes any of `NetConditions`' fields, comma-separated, by the same
+  names as in JSON; the usage says the chances are per mille.
+  `peers::parse_args`, `peers::usage` and `peers::text` follow `run`'s
+  (`crates/cli/src/contract/run.rs`), and the text says the stalls and
+  cuts.
 - **Problem codes** (2509 is an MVP ticket, so it is done first): the
   codes `run`'s and `playtest`'s sites have. A refused input
   (`PeersInput::check`, `parse_args`, a bad `--net`) is `SH0001`;
   `GameTools::peers` left at its default is `SH3001`; any other error
   of the game's is `SH3002`. A desync is a verdict (`ok: false`), not
   an error, and has no code.
-- **Wiring:** `Op::Peers` (`peers`) in `Op::ALL`, `Op::name`, and
-  `contract::schemas()`; `cli::runs_the_game` and `cli::with_game`;
-  the ops listed in `crates/cli/src/lib.rs`'s usage and in
-  `contract.rs`'s module docs.
+- **Wiring:** `Op::Peers` (`peers`) in `Op::ALL`, `Op::name`,
+  `Op::runs_the_game` and `contract::schemas()`; an arm in
+  `contract::dispatch::dispatch`; `usage_of` and `answer`
+  (`contract/cli.rs`); `flags.rs`; `description` and the access table in
+  `mcp.rs`, and `mcp/outputs.rs`; the ops listed in
+  `crates/cli/src/lib.rs`'s usage and in `contract.rs`'s module docs.
 - **`FakePeers`** in `crates/cli/src/contract/fake.rs`: N
   `FakeSession`s, a count of network steps, and hashes the test sets.
 - **The schemas:** `peers.input.json` and `peers.output.json`
@@ -228,6 +263,10 @@ None.
   - it builds one `MemoryNetwork` from `NetConditions` (2620's fault
     settings) and implements `Peers` over it. Nothing in `tools` uses
     floats;
+  - `advance` calls `MemoryNetwork::connect` after each step on every
+    pair it linked at the start, and on no other: a cut pair stays cut
+    until it is linked again, and `connect` does nothing to an open or a
+    closed one;
   - `tools/layers.ron` (2015's `check-layers`): `shuyi-net`'s `engine`
     list gains `ui`, `platform` and `cli`;
   - `crates/net/README.md` names the feature.
@@ -238,7 +277,10 @@ None.
   lockstep. The desync report reuses the room's hash check: each
   client's hash at every 15th step against the room's, compared with
   `replay::first_differing`, naming the peer and the first differing
-  step.
+  step. Rooms take a `delay` and a `stall`, and refuse a `cut` above 0,
+  saying so: a cut client comes back as a new `RoomClient`
+  (`crates/net/tests/rooms.rs`), which the game would have to make. The
+  room's own tests cover cuts.
 - **MCP, over 1133's session** (`shuyi mcp`; the last step, see *Size
   and the split*):
   - the `peers` operation is an MCP tool like every operation (1133),
@@ -252,17 +294,26 @@ None.
   - a new `net` tool: with a `NetConditions`, it changes the fault
     rates (`Peers::set_net`). Its `seed` must be the session's, since
     the faults' random stream keeps going; another seed is an error. It
-    always answers the conditions, each peer's `NetStats` and turns,
-    and `peers::compare`'s desync if there is one;
+    always answers the conditions, the stalls and cuts so far, each
+    peer's `NetStats` and turns, and `peers::compare`'s desync if there
+    is one;
   - on a session of one game, a `peer` other than 0 and the `net` tool
     answer an error that names `start`'s `peers`. MCP's refusals are
     `SH0001`.
 - **`hello-grid`, in either order with 1145:** if 1145 is done (its
   online mode exists), `examples/hello-grid/src/tools.rs` offers
   `GameTools::peers` through `MemoryPeers`, its `tools` feature turns
-  on `shuyi-net/tools`, and a CI test runs `cargo shuyi peers 2 --net
-  seed=1,loss=10,delay=2` on it. If 1145 isn't done, 1145 does that
-  (edit requested there).
+  on `shuyi-net/tools`, and a CI test runs *the online check* on it. If
+  1145 isn't done, 1145 does that.
+- **The online check**, the one command a game with an online turn mode
+  runs in CI (1145, 2550 and 2551 use it too): `cargo shuyi peers 2
+  --net seed=N,delay=2,stall=30,stall_steps=6,cut=8 --peer 0 <steps>
+  --peer 1 <steps> --frames 600 --json`, with steps that play a turn from
+  each seat. It passes when the answer is `ok`, both peers have the same
+  `turns`, above 0, and `faults.cuts` is at least 1. At 8 per mille a
+  link is cut about 5 times in 600 steps (600 × 8 / 1,000 = 4.8); `N` is
+  a seed that does. With no steps and no `--frames` the network hardly
+  moves, and the check would prove nothing.
 - **The `shuyi-net` skill. From 1134 (done):** drop 2529 from the
   `waits_for` of `skills/shuyi-net/SKILL.md` (`check-skills` fails on
   an id no longer in `tickets/open/`), and add a section on `peers`
@@ -271,7 +322,7 @@ None.
   then empty: drop it, and write the skill's worked example,
   `skills/shuyi-net/example-lockstep.ron` (beside 2855's
   `example.ron` for rooms; two `hello-grid` peers through
-  `peers`, with a seeded loss, which CI's `skills` job runs). The
+  `peers`, with seeded stalls and cuts, which CI's `skills` job runs). The
   runner, `crates/xtask/src/skills.rs`, makes a fresh `shuyi new` game
   for each example, and this one runs on `hello-grid`: give `Example`
   a field naming an example of the engine's to run in, in the same PR.
@@ -289,14 +340,15 @@ None.
   so `Op::Peers` is no break. 2010 is done, and 2013 is an MVP ticket,
   so it comes first: the new public types follow 2013's ADR. The game's PR that moves the pin follows this one.
 - **Size and the split:** the operation, its driver, the wiring and
-  their tests are about 450 changed lines; `MemoryPeers` and its
-  integration test about 200; the docs about 60; MCP about 150. With
-  MCP that is more than one PR. So MCP is the last code step (step 9).
-  It stays in this PR only if the diff, fixtures and snapshots aside,
-  is under 600 changed lines when step 9 starts. Otherwise step 9
-  writes a follow-up ticket with the `write-ticket` skill instead:
-  parked like this one, `blocked_by: ["2529"]`, holding the MCP
-  bullets above. Agents can still run `peers` through MCP as an
+  their tests are about 490 changed lines; `MemoryPeers` and its
+  integration test about 220; the docs about 60; MCP about 150
+  (estimated). With MCP that is more than one PR. So MCP is the last
+  code step (step 9). It stays in this PR only if the diff, fixtures and
+  snapshots aside, is under 600 changed lines when step 9 starts.
+  Otherwise step 9 writes a follow-up ticket with the `write-ticket`
+  skill instead: tier 2, `status: todo`, `blocked_by: ["2529"]`, never
+  `Parked:` (nobody starts a parked ticket), holding the MCP bullets
+  above. Agents can still run `peers` through MCP as an
   operation tool.
 
 **Out (do not do):**
@@ -315,9 +367,9 @@ None.
   editor's (2506) and `shuyi attach`'s (2521).
 - More than 8 peers, and load tests: scale is 1150's research.
 - Recording each peer's session (2518) or rewinding it (2357): a
-  follow-up. Step 10 writes it with the `write-ticket` skill, parked
-  like this one, blocked by this ticket and by whichever of 2518 and
-  2357 is still open, and the completion notes name it.
+  follow-up. Step 10 writes it with the `write-ticket` skill, an
+  ordinary tier 2 ticket, blocked by this ticket and by whichever of
+  2518 and 2357 is still open, and the completion notes name it.
 - A template part with online play: 2551, after 1145. Until then a
   fresh `shuyi new` game offers no peers.
 - Local multiplayer on one machine: input seats (2406, parked).
@@ -359,9 +411,14 @@ None.
 - [ ] `shuyi-cli` has no dependency on `shuyi-net`, not even an optional
       one: `cargo metadata` lists no `shuyi-net` among `shuyi-cli`'s
       dependencies.
-- [ ] Two peers of the test game below, with `loss=20, delay=3,
-      reorder=10, seed=7`, end with equal turn hashes, the answer is
-      `ok`, and a second run gives the same JSON.
+- [ ] Two peers of the test game below, with `delay=3, stall=30,
+      stall_steps=6, cut=8` and a seed that cuts, end with equal turn
+      hashes. The answer is `ok`, its `faults` count at least one stall
+      and one cut, and a second run gives the same JSON. With the
+      catch-up in `lockstep/exchange.rs` turned off by hand, the test
+      fails (a manual check, noted in the PR).
+- [ ] `loss=200` alone on that game answers `ok` with the limit that no
+      `Unreliable` message was sent.
 - [ ] A desync forced on peer 1 at turn 3 answers `ok: false`, with
       `desync` naming peer 1, turn 3 and both hashes, equal to
       `replay::first_differing` over the two lists cut to the shorter.
@@ -378,12 +435,11 @@ None.
       passes.
 - [ ] `peers` is one of `shuyi mcp`'s tools, with its schemas.
 - [ ] Either the MCP scripted client starts two peers, steps peer 1,
-      reads peer 1's scene, sets `loss` with the `net` tool, and reads
+      reads peer 1's scene, sets `stall` with the `net` tool, and reads
       every peer's stats; or step 9 moved MCP out, and the follow-up
-      ticket is in `tickets/open/`, parked, and named in the completion
-      notes.
-- [ ] If 1145 is done: `hello-grid`'s CI test of `cargo shuyi peers 2
-      --net seed=1,loss=10,delay=2` answers `ok`.
+      ticket is in `tickets/open/`, `status: todo`, and named in the
+      completion notes.
+- [ ] If 1145 is done: *the online check* passes on `hello-grid` in CI.
 - [ ] The test game's screen reacts to `Action::Confirm` and names no
       `Key`, `Chord` or `Button`; only the tests' Harness scripts name
       keys.
@@ -393,7 +449,8 @@ None.
 
 - Unit:
   - `NetConditions` parsing: each field, an unknown field, a value that
-    isn't a whole number, a percent over 100, a delay over 600;
+    isn't a whole number, a chance over 1,000, a delay over 600, a
+    `stall` with no `stall_steps`;
   - `parse_args`: `--peer` sends the steps after it to that peer;
   - `PeersInput::check`: 1 or 9 peers, a step for a peer that doesn't
     exist, too many frames;
@@ -404,9 +461,10 @@ None.
     behind;
   - the problem codes of a refused input and of a game with no peers;
   - `text` of an answer that agrees and of one with a desync.
-- Property: for any `NetConditions`, two peers of the test game agree
-  at every turn both have applied, and every peer's frame count is
-  equal after each round.
+- Property: for any `NetConditions` with a stall up to 100 and a cut up
+  to 30 per mille, two peers of the test game agree at every turn both
+  have applied, and every peer's frame count is equal after each round.
+  A fixed case beside it asserts that a link was cut.
 - Integration (`crates/net/tests/`, with the `tools` feature): a
   test-only lockstep game: one screen over the toy's `GameData`
   (`Game::new(shuyi_ui::toy::ctx(), Box::new(screen),

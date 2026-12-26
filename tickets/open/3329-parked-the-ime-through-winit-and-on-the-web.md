@@ -3,7 +3,7 @@ id: "3329"
 title: "Parked: The IME on the winit backend: composing text with its caret as input events, drawn underlined in the text box, and the IME on and placed from Frame::typing on Windows, macOS, Linux and the web"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3327", "3330", "2346"]

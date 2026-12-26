@@ -3,7 +3,7 @@ id: "2113"
 title: "Search bots: minimax and MCTS over any TurnRules game with sides, sliced by work units, never seeing the luck to come"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2112", "3009", "2125"]
@@ -76,6 +76,9 @@ give it an opponent. A module is written when a kind of game needs it,
 and shows one in an example (2026-10-16, ADR-0009 §7): here,
 hello-grid.
 
+Amended 2026-12-22 (audit): the two bots go in `shuyi_core::bots`, not
+in `search`, which is built with the `bots` feature off.
+
 ## Nick input
 
 None.
@@ -83,14 +86,17 @@ None.
 ## Scope
 
 **In:**
-- **`shuyi_core::search` gains two submodules**, `no_std`, declared
-  in 2112's `crates/core/src/search.rs`: `minimax.rs` and `mcts.rs` in
-  `crates/core/src/search/`. Tests go in `search/minimax/tests.rs` and
-  `search/mcts/tests.rs`, and the fixture games both use in
-  `search/fixtures.rs` (`#[cfg(test)]`; reuse 2125's dice race and Nim
-  from `bots/fixtures.rs` rather than writing them twice). It stays in
-  `shuyi-core` beside the solver: it is generic, adds no dependency, and
-  a game that never names it pays nothing (ADR-0009 §1).
+- **`shuyi_core::bots` gains two submodules**, `no_std`, beside 2125's
+  and 2128's: `crates/core/src/bots/minimax.rs` and `bots/mcts.rs`,
+  their tests in `bots/minimax/tests.rs` and `bots/mcts/tests.rs`, their
+  fixture games in the existing `bots/fixtures.rs` with 2125's dice race
+  and Nim. They implement `Bot`, take `Determinize` and `Evaluate`, and
+  share the `pub(super)` items of `bots/shared.rs`, all behind the
+  `bots` cargo feature (ADR-0173), which `search` is not: in `search`
+  they would fail CI's `modules` job, which checks the crate with `bots`
+  off. `search` keeps the solver alone. They are generic, add no
+  dependency, and a game that never names them pays nothing (ADR-0009
+  §1).
   - **`Determinize` and `Evaluate` are 2125's**
     (`shuyi_core::bots::determinize`). **The bots take only games that
     implement `Determinize`**, so every game chooses what its bots may
@@ -156,9 +162,10 @@ None.
     `u32::MAX`. The search keeps its stack and tree in the value, not on
     the call stack. Every draw from the bot's `SimRng` happens in a
     fixed order inside the search, so slice sizes never change them.
-  - Re-exports in `crates/core/src/lib.rs`: `Minimax`,
-    `MinimaxSettings`, `MinimaxSearch`, `Mcts`, `MctsSettings` and
-    `MctsSearch`, and the crate docs' line on `search` names the bots.
+  - Re-exports in the gated `pub use bots::{…}` of
+    `crates/core/src/lib.rs`: `Minimax`, `MinimaxSettings`,
+    `MinimaxSearch`, `Mcts`, `MctsSettings` and `MctsSearch`. The crate
+    docs' list of the `bots` feature's modules gains both.
   - `MinimaxSettings` and `MctsSettings` are
     `#[serde(deny_unknown_fields)]` and derive `schemars::JsonSchema`
     behind the `schema` feature, as `Targets`, `RolloutSettings` and
@@ -196,11 +203,11 @@ None.
   not, nothing to do (2737 does it).
 - **Either order with 3344:** if 3344 is done, give the minimax and
   MCTS searches an owned form (the bot moves into the search and comes
-  back with the decision, as 3344 did for `RolloutSearch` and
+  back with the decision, as 3009 did for `RolloutSearch` and
   `PlanSearch`) and run each fixture through the worker pool in 3344's
   equivalence test; if not, nothing to do (3344 does it when this lands
   first).
-- **The float ban:** `search` passes 2015's float ban in `shuyi-core`
+- **The float ban:** both modules pass 2015's float ban in `shuyi-core`
   (`deny(clippy::float_arithmetic)` outside tests).
 
 **Out (do not do):**
@@ -230,13 +237,12 @@ None.
 
 ## Implementation steps
 
-1. Read 2112's `search` module, 3009's `think` module and its slicing
-   test, `bots.rs`, 2125's `bots/determinize.rs`, `bots/rollout.rs`
+1. Read 3009's `think` module and its slicing test (2112's `Solver`), `bots.rs`, 2125's `bots/determinize.rs`, `bots/rollout.rs`
    and ADR, 2128's `bots/plan.rs` and ADR-0029, and ADR-0008 §6.
    Follow ADR-0039 (`#[non_exhaustive]` and constructors) for
    `MinimaxSettings` and `MctsSettings`.
-2. Write the fixtures in `search/fixtures.rs`, reusing 2125's Nim
-   and dice race (move them where both test modules reach them):
+2. Move the shared items to `bots/shared.rs`. Add to `bots/fixtures.rs`,
+   beside 2125's Nim and dice race:
    - tic-tac-toe;
    - a game where one side makes two picks in a row before the other
      side's one, whose best line the test works out by hand.
@@ -278,7 +284,8 @@ with 2113 then names that ticket for its `Mcts` hero.
       `Chase` than the random hero does.
 - [ ] Hello-grid's existing records and snapshots pass unchanged.
 - [ ] `shuyi-core` still builds for `thumbv7em-none-eabihf` (CI's
-      `no-std` job).
+      `no-std` job), and with `bots` off (`cargo check -p shuyi-core
+      --no-default-features --features std`, CI's `modules` job).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

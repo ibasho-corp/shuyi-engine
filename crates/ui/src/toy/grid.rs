@@ -2,7 +2,8 @@
 //! letter each, the map's colors in the toy's palette, terrain tiles for
 //! the sprite skin, both skins, a painter of the pieces for each, and a
 //! stage: a 10 × 8 [`Field`] with two pieces, yours to move and one in the
-//! way, whose picture the scene camera shows ([`Field::camera`]).
+//! way, whose picture the scene camera shows (`Field::camera`, with the
+//! `cinematic` feature).
 
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -17,7 +18,9 @@ use shuyi_assets::tileset::{
 use shuyi_core::{Dir, Grid as Map, Pos, Reach, StateHash, TerrainId, reachable};
 
 use super::{Action, Toy, ToyCtx};
-use crate::debug::{CameraLayout, Gizmos, SceneCameraScreen};
+use crate::debug::Gizmos;
+#[cfg(feature = "cinematic")]
+use crate::debug::{CameraLayout, SceneCameraScreen};
 use crate::frame::color::{EngineColor, Palette, Rgb};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, Sprite};
 use crate::grid::debug::{GRID, layout_gizmos};
@@ -99,7 +102,7 @@ pub const MAP_PALETTE: [(&str, [u8; 3]); 15] = [
 /// The pieces' color, the palette's `piece`.
 const PIECE_RGB: [u8; 3] = [240, 240, 255];
 
-/// [`PIECE_RGB`]: what the toy's painters paint its pieces in.
+/// The palette's `piece`: what the toy's painters paint its pieces in.
 pub const PIECE: Rgb = Rgb::new(PIECE_RGB[0], PIECE_RGB[1], PIECE_RGB[2]);
 
 /// The range of tiles a selected piece can move to.
@@ -191,12 +194,8 @@ pub fn layered(image: ImageId) -> TerrainTiles {
     let shore = CornerLayer::new(BTreeSet::from([WATER, BRIDGE]), shore);
     let mut sides = [None; MIXES];
     sides[0b0101] = Some(mix_rect(0));
-    let bridge = TileLayer {
-        of: BTreeSet::from([BRIDGE]),
-        tile: mix_rect(15),
-        beside: BTreeSet::from([WATER]),
-        sides,
-    };
+    let bridge = TileLayer::new(BTreeSet::from([BRIDGE]), mix_rect(15))
+        .with_sides(BTreeSet::from([WATER]), sides);
     tiles.look.layers = vec![TileLayerKind::Corners(shore), TileLayerKind::Tiles(bridge)];
     tiles
 }
@@ -211,6 +210,7 @@ pub fn sprite(terrain: Option<TerrainTiles>) -> SpriteSkin {
 /// palette, its images and its lights (noon, which changes nothing, and
 /// dusk).
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Kit {
     /// The toy's day palette.
     pub palette: Palette,
@@ -275,16 +275,15 @@ impl Default for Kit {
 
 /// The toy's lights: noon, which changes nothing, and dusk.
 pub fn lights() -> Lighting {
-    Lighting {
-        lights: BTreeMap::from([
-            ("noon".to_owned(), Light::PLAIN),
-            ("dusk".to_owned(), Light::new(0.3, [1.0, 0.8, 0.6])),
-        ]),
-    }
+    Lighting::new(BTreeMap::from([
+        ("noon".to_owned(), Light::PLAIN),
+        ("dusk".to_owned(), Light::new(0.3, [1.0, 0.8, 0.6])),
+    ]))
 }
 
 /// A piece on the toy's map: a letter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Piece {
     /// Which piece.
     pub id: u32,
@@ -351,6 +350,7 @@ impl UnitPainter<Piece> for Letters {
 /// The pieces as the sprite skin shows them: under each a light square,
 /// then the card, centred on its tile at the skin's zoom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Cards {
     /// The card's image.
     pub card: ImageId,
@@ -423,6 +423,7 @@ pub const AREA: Rect = Rect::new(0, 0, 40, 20);
 /// Where the scene camera's window and text box go on the toy's console:
 /// a window of 24 × 10 cells (192 × 160 pixels: more than the field in
 /// glyphs at 1×, less from 2× up), the box over its bottom-right corner.
+#[cfg(feature = "cinematic")]
 pub const CAMERA: CameraLayout = CameraLayout {
     window: Rect::new(2, 4, 24, 10),
     text_box: Rect::new(18, 12, 20, 5),
@@ -430,6 +431,7 @@ pub const CAMERA: CameraLayout = CameraLayout {
 
 /// A piece on its way along its path.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Walk {
     /// Which piece, in [`Field::pieces`].
     pub piece: usize,
@@ -443,6 +445,10 @@ pub struct Walk {
 /// foe `f` in the way. Confirm on your piece shows where it can go; moving
 /// the cursor steers its path; Confirm on a tile it can reach walks it
 /// there at the skin's pace; Cancel puts it down.
+///
+/// `#[non_exhaustive]` (ADR-0039): its fields change (3206 gives it a
+/// `Viewport`), so it is built with [`Field::new`] or [`Field::glyphs`].
+#[non_exhaustive]
 pub struct Field {
     /// The skin it is painted with.
     pub skin: Rc<dyn GridSkin<Piece>>,
@@ -460,7 +466,9 @@ pub struct Field {
     pub selected: Option<(Reach, Vec<Pos>)>,
     /// A piece walking, if one is.
     pub walking: Option<Walk>,
-    /// The animation clock, in milliseconds.
+    /// The animation clock, in milliseconds: the game's
+    /// ([`Ctx::clock_ms`](crate::Ctx::clock_ms)) at the last update, held
+    /// while idle motion is off.
     pub clock_ms: u64,
 }
 
@@ -483,7 +491,7 @@ impl Field {
         ];
         let cursor = Cursor::new(pieces[0].pos);
         let view = skin.view_tiles(AREA);
-        let camera = Camera::centred_on(cursor.pos, FIELD.0, FIELD.1, view);
+        let camera = Camera::centered_on(cursor.pos, FIELD.0, FIELD.1, view);
         Self {
             skin,
             painter,
@@ -591,6 +599,7 @@ impl Field {
 
     /// The scene camera over the field's [`picture`](Self::picture), in
     /// the toy's [`CAMERA`] layout.
+    #[cfg(feature = "cinematic")]
     pub fn camera(&self, ctx: &ToyCtx) -> SceneCameraScreen {
         let picture = self.picture(ctx).map(|p| p.scene);
         // check-text: not player text (debug tools are English only)
@@ -649,13 +658,13 @@ impl Screen<Toy> for Field {
         Some(crate::input::ui_actions(crate::input::NAVIGATION))
     }
 
-    fn update(&mut self, _: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+    fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         let dt = input.dt();
         self.cursor.tick(dt);
-        // Whole milliseconds of a frame: far fewer than u64 holds.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let ms = (dt * 1000.0).round() as u64;
-        self.clock_ms = self.clock_ms.saturating_add(ms);
+        // Decoration holds still while idle motion doesn't show (`MapScene::clock_ms`).
+        if ctx.shows_idle_motion() {
+            self.clock_ms = ctx.clock_ms();
+        }
         if let Some(walk) = &mut self.walking {
             walk.t += dt;
             let tiles = walk.t * self.skin.walk().normal;

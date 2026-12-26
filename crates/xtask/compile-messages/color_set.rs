@@ -1,6 +1,6 @@
 //~ `Wall` is not a set of colors
 //~ write `impl ColorSet for Wall`, or use the engine's `EngineColor`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/
+//~ https://shuyi.dev/learn/book/frame-and-skins/
 //! A game's code with its colors, their `impl ColorSet` missing (ticket 2510).
 
 use shuyi::prelude::*;

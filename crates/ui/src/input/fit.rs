@@ -25,12 +25,18 @@
 //! [`GameControls`] holds a game's keymap and screens for `shuyi check
 //! --target`, which asks it through the [`Controls`] trait, by target.
 //!
+//! **A game that takes no controller**
+//! ([`GameData::takes_controller`], said to the check with
+//! [`GameControls::with_controller`]) plays with its keys alone: the
+//! tables of buttons aren't checked, a target with a keyboard passes, and
+//! one without is refused ([`FitRule::NoKeyboard`], ADR-0246).
+//!
 //! [`Screen::actions`]: crate::screen::Screen::actions
 
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
 
-use shuyi_assets::keymap::{ActionSet, ButtonChord, KeymapDef, PadKeys};
+use shuyi_assets::keymap::{ActionSet, ButtonChord, Chord, KeymapDef, PadKeys};
 use shuyi_assets::target::TargetProfile;
 
 use crate::ctx::GameData;
@@ -108,6 +114,9 @@ pub enum FitRule {
     /// A screen doesn't declare its actions, so every action counts as
     /// its: a warning, not an error.
     Undeclared,
+    /// The game takes no controller, and the target has no keyboard:
+    /// nothing there plays it.
+    NoKeyboard,
 }
 
 impl FitRule {
@@ -119,6 +128,7 @@ impl FitRule {
 
 /// A way a game's controls don't fit a target, naming what it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FitProblem {
     /// The rule it breaks.
     pub rule: FitRule,
@@ -280,12 +290,75 @@ pub fn controls_fit<A: ActionSet>(
     out
 }
 
-/// A game's controls as `shuyi check --target` checks them, by target
-/// (`shuyi_cli::GameTools::controls`).
+/// A game's controls as `shuyi check --target` checks them, by target,
+/// and as `shuyi verify --guide` lists them (`shuyi_cli::GameTools::controls`).
 pub trait Controls {
     /// Every problem of the game's controls on the target `profile`
     /// describes ([`GameControls::fit`]).
     fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem>;
+
+    /// Each screen's actions with their default keys and buttons, from
+    /// the keymap file ([`GameControls::listed`]): what a play guide lists,
+    /// so it never drifts from the keymap. Empty, the default, when the
+    /// controls don't say.
+    fn listed(&self) -> Vec<ScreenKeys> {
+        Vec::new()
+    }
+}
+
+/// One screen's actions and their default keys and buttons, for a play
+/// guide ([`Controls::listed`]).
+///
+/// Kind 3 of ADR-0039: build it with [`ScreenKeys::new`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ScreenKeys {
+    /// The screen's [`name`](Screen::name).
+    pub screen: &'static str,
+    /// Its actions, in [`ActionSet::ALL`] order: those it declares, or
+    /// every one if it declares none.
+    pub actions: Vec<ActionKeys>,
+}
+
+impl ScreenKeys {
+    /// The screen named `screen`, with `actions`.
+    pub fn new(screen: &'static str, actions: Vec<ActionKeys>) -> Self {
+        Self { screen, actions }
+    }
+}
+
+/// One action's default keys and buttons, by their names in a keymap file
+/// (`Enter`, `Shift+Space`, `South`).
+///
+/// Kind 3 of ADR-0039: build it with [`ActionKeys::new`] and
+/// [`ActionKeys::with_buttons`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ActionKeys {
+    /// The action's [name](ActionSet::name).
+    pub action: &'static str,
+    /// Its keys in the keymap's first layout, in file order, then its
+    /// [fixed keys](ActionSet::fixed_keys).
+    pub keys: Vec<String>,
+    /// Its controller buttons and button chords, in file order.
+    pub buttons: Vec<String>,
+}
+
+impl ActionKeys {
+    /// The action named `action`, on `keys`, with no buttons.
+    pub fn new(action: &'static str, keys: Vec<String>) -> Self {
+        Self {
+            action,
+            keys,
+            buttons: Vec::new(),
+        }
+    }
+
+    /// The same, on `buttons` too.
+    #[must_use]
+    pub fn with_buttons(self, buttons: Vec<String>) -> Self {
+        Self { buttons, ..self }
+    }
 }
 
 /// A game's keymap and its screens, for the check on every target.
@@ -293,15 +366,34 @@ pub trait Controls {
 pub struct GameControls<A: ActionSet> {
     keymap: KeymapDef<A>,
     screens: Vec<ScreenActions<A>>,
+    /// Whether the game takes a controller.
+    controller: bool,
 }
 
 impl<A: ActionSet> GameControls<A> {
-    /// The game whose default bindings are `keymap`, with no screens yet.
+    /// The game whose default bindings are `keymap`, with no screens yet,
+    /// taking a controller.
     pub fn new(keymap: KeymapDef<A>) -> Self {
         Self {
             keymap,
             screens: Vec::new(),
+            controller: true,
         }
+    }
+
+    /// The same, taking a controller or not: what the game's data says
+    /// ([`GameData::takes_controller`]). A game that takes none is checked
+    /// on its keys alone ([`fit`](Self::fit)).
+    #[must_use]
+    pub fn with_controller(mut self, takes: bool) -> Self {
+        self.controller = takes;
+        self
+    }
+
+    /// Whether the game takes a controller (it does, until
+    /// [`with_controller`](Self::with_controller) says otherwise).
+    pub fn takes_controller(&self) -> bool {
+        self.controller
     }
 
     /// The same, with `screen` too. Every screen the game can show is
@@ -317,11 +409,57 @@ impl<A: ActionSet> GameControls<A> {
         &self.screens
     }
 
+    /// Each screen listed, in order, with its actions' default keys (the
+    /// keymap's first layout, then the fixed keys) and buttons (its `pad`
+    /// table), named as the keymap file names them: a play guide's
+    /// controls, which change when the file does. A layout's key that a
+    /// fixed key of another action of its group takes is left out: the
+    /// fixed one is what it does.
+    pub fn listed(&self) -> Vec<ScreenKeys> {
+        let layout = self.keymap.first_layout();
+        let keys_of = |action: A| -> Vec<String> {
+            let own = layout.map_or(&[][..], |layout| self.keymap.chords(layout, action));
+            let taken = |chord: &Chord| {
+                A::fixed_keys().iter().any(|&(fixed, other)| {
+                    fixed == *chord && other != action && other.group() == action.group()
+                })
+            };
+            let fixed = A::fixed_keys().iter().filter(|&&(_, a)| a == action);
+            own.iter()
+                .filter(|chord| !taken(chord))
+                .chain(fixed.map(|(chord, _)| chord))
+                .map(ToString::to_string)
+                .collect()
+        };
+        let buttons_of = |action: A| -> Vec<String> {
+            self.keymap
+                .buttons(action)
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        };
+        self.screens
+            .iter()
+            .map(|screen| {
+                let actions = A::ALL
+                    .iter()
+                    .copied()
+                    .filter(|a| screen.actions.as_ref().is_none_or(|d| d.contains(a)))
+                    .map(|a| ActionKeys::new(a.name(), keys_of(a)).with_buttons(buttons_of(a)))
+                    .collect();
+                ScreenKeys::new(screen.screen, actions)
+            })
+            .collect()
+    }
+
     /// Every problem on `profile`'s target: a warning for each screen that
     /// doesn't declare its actions, then [`controls_fit`] on the keymap's
     /// table for the target. A target without a table plays with the keys
     /// if it has a keyboard (the keymap file's own check covers them), and
-    /// fails if it hasn't.
+    /// fails if it hasn't. For a game that takes no controller
+    /// ([`with_controller`](Self::with_controller)) no table is checked:
+    /// a target with a keyboard passes, and one without fails
+    /// ([`FitRule::NoKeyboard`]).
     pub fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem> {
         let target = profile.id.as_str();
         let mut out: Vec<FitProblem> = self
@@ -340,6 +478,21 @@ impl<A: ActionSet> GameControls<A> {
                 ),
             })
             .collect();
+        if !self.controller {
+            if !profile.input.keyboard {
+                out.push(FitProblem {
+                    rule: FitRule::NoKeyboard,
+                    screen: None,
+                    actions: Vec::new(),
+                    inputs: Vec::new(),
+                    message: format!(
+                        "the game takes no controller, and {target} has no keyboard: nothing \
+                         there plays it"
+                    ),
+                });
+            }
+            return out;
+        }
         match self.keymap.target_buttons(target) {
             Some(layout) => out.extend(controls_fit(profile, layout, &self.screens)),
             None if profile.input.keyboard => {}
@@ -361,6 +514,10 @@ impl<A: ActionSet> GameControls<A> {
 impl<A: ActionSet> Controls for GameControls<A> {
     fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem> {
         GameControls::fit(self, profile)
+    }
+
+    fn listed(&self) -> Vec<ScreenKeys> {
+        GameControls::listed(self)
     }
 }
 

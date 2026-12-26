@@ -1,6 +1,6 @@
 ---
 id: "3403"
-title: "A game trims its idle worktrees and seeds a new one from a warm one: `cargo shuyi trim-targets` and `seed-target --into`, and the shuyi-worktrees skill"
+title: "A game trims its idle worktrees and seeds a new one from a warm one: `cargo shuyi trim-targets` and `seed-target --into`"
 type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
@@ -11,7 +11,7 @@ nick_input: none
 completed: 2026-11-16
 ---
 
-# 3403 — A game trims its idle worktrees and seeds a new one from a warm one: `cargo shuyi trim-targets` and `seed-target --into`, and the shuyi-worktrees skill
+# 3403 — A game trims its idle worktrees and seeds a new one from a warm one: `cargo shuyi trim-targets` and `seed-target --into`
 
 ## Context
 
@@ -175,10 +175,10 @@ docs 400).
       worktree whose first `cargo test --workspace --no-run` compiles
       only the game's own crates (the notes), with the donor's files
       unchanged.
-- [x] ~~`shuyi-worktrees` passes `check-skills`, and its worked example
+- [ ] ~~`shuyi-worktrees` passes `check-skills`, and its worked example
       passes `cargo xtask skill-examples`.~~ (not done: moved to 3405 by
       the split; it passed at the PR's first commit, `96ecf2ef`)
-- [x] ~~A new game's `.claude/skills/` has `shuyi-worktrees`.~~ (not
+- [ ] ~~A new game's `.claude/skills/` has `shuyi-worktrees`.~~ (not
       done: moved to 3405 by the split)
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] All gates in the `run-gates` skill pass.

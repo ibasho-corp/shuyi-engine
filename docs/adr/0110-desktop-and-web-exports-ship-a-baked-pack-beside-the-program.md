@@ -6,9 +6,14 @@
   3304 (an edition's pack); 2215 (the embedded files' table, parked);
   2917 (the research on what a pack protects)
 - **Extends:** ADR-0023 (packs are the shipping form on every target; the
-  embedded folder is the development form), ADR-0058 (the build-path search
-  reaches into a pack), ADR-0101 §4 (the packed export bakes an edition's
-  pack through `bake --content`)
+  embedded folder is the development form; packs are the shipping form on
+  every target, beside the program on the desktop and the web; the embedded
+  folder is the development form), ADR-0058 (the build-path search reaches
+  into a pack; the search reaches a pack's index and every file it unpacks
+  to), ADR-0101 §4 (the packed export bakes an edition's pack through `bake
+  --content`)
+- **Governs:** `crates/cli/src/export.rs`, `crates/cli/src/export/`,
+  `crates/assets/src/pack.rs`, `crates/cli/web/pack-file.js`
 
 ## Context
 

@@ -3,7 +3,7 @@ id: "3327"
 title: "Parked: Input over winit: keys and text, the mouse and touch, focus and visibility as ADR-0076 maps them, the idle cursor, dropped files and the cursor grab"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3326"]
@@ -45,11 +45,15 @@ None.
   `shuyi-app`, with its tests passing on both backends:
   - `CursorMoved` maps to the console's pixels through the layout;
     `CursorLeft` becomes `PointerLeft`.
-  - The left button gives `PointerDown` and `PointerUp`.
+  - Every button the macroquad backend reads (left, right, middle, back
+    and forward) gives what `pointer.rs` gives for it today.
   - `MouseWheel`'s lines and pixels become whole `Wheel` notches, as
     2413 counts them per system.
   - The first touch is the pointer, and a tap has no hover after it
     (ADR-0134).
+  - **Either order with 2416:** if 2416 is done, map winit's `Touch`
+    events, each with its id and phase, to its touch event too, on Windows
+    and X11 as well; if not, nothing to do (2416 maps them).
 - **Focus and visibility (ADR-0076):**
   - `Focused` gives `FocusLost` and `FocusGained`.
   - `Occluded` gives `Suspend` and `Resume` on macOS and X11.

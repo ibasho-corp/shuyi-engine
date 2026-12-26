@@ -1,12 +1,14 @@
 //! Chapter 4, actions, never keys: the help line that names the player's
 //! own keys, and an action set of a game's own, for a game that needs
-//! more than the six moves of `UiAction`.
+//! more than the six moves of `UiAction`: written by `action_set!`, and
+//! by hand, the long form.
 
 use shuyi::assets::keymap::Chord;
 use shuyi::prelude::*;
 use shuyi::ui::input::help_keys::key_name;
 
 use crate::Data;
+use crate::assets::Plan;
 
 // ANCHOR: key_name
 /// "Enter plants", or whichever key the player put on Confirm: text built
@@ -28,6 +30,27 @@ pub fn paint_help(ctx: &Ctx<Data>, buf: &mut GlyphBuffer, y: i32) {
     buf.print_styled(1, y, &help, ctx.palette.text_colors_on(dim, panel));
 }
 // ANCHOR_END: styled
+
+// ANCHOR: action_set_macro
+shuyi::action_set! {
+    /// The six moves, and a watering can on top.
+    pub enum FarmAction: UiAction + {
+        /// Water the plot, again and again while the key is held.
+        Water: repeat,
+        /// Look at the whole garden: a shortcut, which the player may
+        /// leave with no key.
+        Overview: optional,
+    }
+}
+// ANCHOR_END: action_set_macro
+
+// ANCHOR: no_controller
+/// Moon Garden for a keyboard and a mouse alone: the same game, saying
+/// that it takes no controller.
+pub fn keys_only_game() -> BasicGame<UiAction, Plan> {
+    crate::game().no_controller()
+}
+// ANCHOR_END: no_controller
 
 // ANCHOR: action_set
 /// The actions of a garden game that needs more than the six moves: a
@@ -111,7 +134,6 @@ mod tests {
     use shuyi::prelude::{Bundle, Layer};
 
     use super::*;
-    use crate::assets::Plan;
     use crate::game;
 
     #[test]
@@ -143,6 +165,36 @@ mod tests {
             *buf.get(1, 1).unwrap(),
             Cell::new(row.chars().next().unwrap(), dim, panel)
         );
+    }
+
+    #[test]
+    fn the_macros_action_set_is_the_six_then_the_games_own() {
+        let names: Vec<_> = FarmAction::ALL.iter().map(|a| a.name()).collect();
+        assert_eq!(
+            names,
+            [
+                "Up", "Down", "Left", "Right", "Confirm", "Cancel", "Water", "Overview"
+            ]
+        );
+        assert!(FarmAction::Water.is_repeatable() && !FarmAction::Overview.is_repeatable());
+        assert!(FarmAction::Water.is_required() && !FarmAction::Overview.is_required());
+        assert_eq!(
+            FarmAction::for_ui(UiAction::Cancel),
+            Some(FarmAction::Cancel)
+        );
+        assert_eq!(FarmAction::Water.ui(), None);
+        assert_eq!(
+            FarmAction::Overview.label_key(),
+            Some("key_bindings.action.overview")
+        );
+    }
+
+    #[test]
+    fn a_game_that_takes_no_controller_shows_its_keys_alone() {
+        let h = keys_only_game().harness();
+        assert!(!h.ctx().game.takes_controller() && !h.ctx().shows_controller());
+        let taking = game().harness();
+        assert!(taking.ctx().shows_controller());
     }
 
     #[test]

@@ -1,6 +1,6 @@
 ---
 id: "3215"
-title: "Key caps: a key's name in text drawn as a key, boxed, bold and with room around it, and the four direction keys as one picture"
+title: "Key caps: a key's name in text drawn as a key, boxed, bold and with room around it"
 type: feature
 milestone: MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -175,9 +175,9 @@ builds what the game's theme asks for, and changes no other game's look.
 - [x] Capitals on: `f` is drawn `F`; `Space` and `Shift+Space` as
       written. `plain()` is unchanged either way.
 - [x] Bold without a bold face: double-struck, `frame-png` reviewed.
-      ~~With a bold face in the atlas a cap draws its glyphs from it.~~
+- [ ] ~~With a bold face in the atlas a cap draws its glyphs from it.~~
       (not done: the bold face moved to 3216, to keep the PR's size)
-- [x] ~~The cursor on the arrow keys gives one cluster span, drawn as the
+- [ ] ~~The cursor on the arrow keys gives one cluster span, drawn as the
       theme's picture; on W A S D, four `Key` spans in up, left, down,
       right order with spaces between.~~ (not done: the direction
       cluster moved to 3217, at the ticket's size valve)

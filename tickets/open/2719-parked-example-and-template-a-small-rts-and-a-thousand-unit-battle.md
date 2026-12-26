@@ -1,11 +1,12 @@
 ---
 id: "2719"
-title: "Parked: Example and template: a small RTS against the computer, and a thousand-unit battle"
+title: "Example and template: a small RTS against the computer, and a thousand-unit battle"
 type: feature
 milestone: "Engine: real-time strategy"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2715", "2716", "2734", "2501", "2004"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2719 — Example and template: a small RTS, and a thousand-unit battle
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

@@ -14,8 +14,9 @@
 //! A code is never reused or renumbered: a retired one keeps its row and
 //! its page. A new error gets a new code, its row and its page in the same
 //! change. The content codes of the game's files are
-//! `shuyi_assets::error::codes`; those of its code, `SH21nn` (`lint`), and
-//! the tools' own are here.
+//! `shuyi_assets::error::codes`; those of its code, `SH21nn` (`lint`);
+//! those of its ship bar, `SH22nn` (`verify --complete`); and the tools'
+//! own are here.
 
 use std::fmt::Write as _;
 
@@ -47,6 +48,9 @@ pub const REPO_NAME: Code = Code("SH0006");
 pub const NOT_A_WORKTREE: Code = Code("SH0007");
 /// `same-worktree`: `seed-target --into` names the worktree it runs in.
 pub const SAME_WORKTREE: Code = Code("SH0008");
+/// `session-moved`: an MCP session call `expect`ed a run and frame the
+/// session has moved on from.
+pub const SESSION_MOVED: Code = Code("SH0009");
 /// `no-project`: no `shuyi.ron` here or above.
 pub const NO_PROJECT: Code = Code("SH1001");
 /// `project-file`: `shuyi.ron` doesn't read, or lacks what the command
@@ -74,6 +78,8 @@ pub const NO_REPOSITORY: Code = Code("SH1010");
 /// `no-donor-build`: `seed-target` runs in a worktree with no build to
 /// seed from (`target/debug/`).
 pub const NO_DONOR_BUILD: Code = Code("SH1011");
+/// `no-blender`: `blender run` found no Blender to run.
+pub const NO_BLENDER: Code = Code("SH1012");
 /// `hard-coded-key`: the game's code or text names a key (`lint`'s
 /// `check-keys`).
 pub const HARD_CODED_KEY: Code = Code("SH2101");
@@ -86,6 +92,35 @@ pub const RULES_FENCE: Code = Code("SH2103");
 /// `rules-dependency`: the rules crate depends on a screen, device or
 /// tool crate, or on outside luck (`lint`).
 pub const RULES_DEPENDENCY: Code = Code("SH2104");
+/// `ship-title`: a fresh game doesn't open on its title (`verify
+/// --complete`).
+pub const SHIP_TITLE: Code = Code("SH2201");
+/// `ship-menus`: no way from the title into play by the menus' Confirm.
+pub const SHIP_MENUS: Code = Code("SH2202");
+/// `ship-pause`: in play, the pause steps don't open the pause screen.
+pub const SHIP_PAUSE: Code = Code("SH2203");
+/// `ship-settings`: the game has no settings screen, or none that
+/// rebinds the keys.
+pub const SHIP_SETTINGS: Code = Code("SH2204");
+/// `ship-hud`: the scene in play lacks the values the HUD shows.
+pub const SHIP_HUD: Code = Code("SH2205");
+/// `ship-win`: no scenario ends won.
+pub const SHIP_WIN: Code = Code("SH2206");
+/// `ship-lose`: no scenario ends lost.
+pub const SHIP_LOSE: Code = Code("SH2207");
+/// `ship-restart`: once a run has ended, the restart steps don't start a
+/// new one.
+pub const SHIP_RESTART: Code = Code("SH2208");
+/// `ship-levels`: the scene in play counts fewer levels than the bar's.
+pub const SHIP_LEVELS: Code = Code("SH2209");
+/// `ship-audio`: `audio.ron` names no music cue, or no sound cue.
+pub const SHIP_AUDIO: Code = Code("SH2210");
+/// `ship-credits`: the game has no credits screen.
+pub const SHIP_CREDITS: Code = Code("SH2211");
+/// `ship-placeholder`: a text of the game is still a placeholder.
+pub const SHIP_PLACEHOLDER: Code = Code("SH2212");
+/// `ship-web`: the web export doesn't build.
+pub const SHIP_WEB: Code = Code("SH2213");
 /// `not-offered`: the game's tools don't offer the operation.
 pub const NOT_OFFERED: Code = Code("SH3001");
 /// `game-error`: the game's tools failed.
@@ -140,10 +175,29 @@ pub const NO_CRASH_RECORD: Code = Code("SH3019");
 /// `debug-file`: `crash --symbols` was given a file that doesn't read as
 /// a program with its debug information (a PE or ELF file).
 pub const DEBUG_FILE: Code = Code("SH3020");
+/// `stale-base`: `patch` was given the hash of a file that has changed
+/// since: nothing was written.
+pub const STALE_BASE: Code = Code("SH3021");
+/// `past-the-feed`: `changes` was given a commit of `main` newer than the
+/// change feed's newest: nothing past the feed's end is known yet.
+pub const PAST_THE_FEED: Code = Code("SH3022");
+/// `unplaced`: `changes` was given a commit in no entry of the feed, and
+/// GitHub couldn't say whether it is newer or older than the feed.
+pub const UNPLACED: Code = Code("SH3023");
+/// `blender-failed`: the script `blender run` ran failed in Blender.
+pub const BLENDER_FAILED: Code = Code("SH3024");
+/// `missing-output`: a file a Blender script promised wasn't written.
+pub const MISSING_OUTPUT: Code = Code("SH3025");
+/// `gltf-output`: a glTF a Blender script wrote doesn't read as glTF 2.0.
+pub const GLTF_OUTPUT: Code = Code("SH3026");
+/// `no-keyboard`: `check --target` was asked about a target with no
+/// keyboard, for a game that takes no controller.
+pub const NO_KEYBOARD: Code = Code("SH3027");
 
 /// A code's class: what kind of fix it asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum Class {
     /// The arguments or the input are wrong: change the command.
     Usage,
@@ -304,6 +358,15 @@ pub static TABLE: &[Entry] = &[
          --porcelain`), with --into the new worktree"
     ),
     row!(
+        SESSION_MOVED,
+        "session-moved",
+        Usage,
+        "SH0009",
+        "The session moved since the answer the call expects",
+        "read the session again (`scene`, or a `step` of no frames), then call again with \
+         that answer's `run` and `frames` as `expect`, or with no `expect`"
+    ),
+    row!(
         NO_PROJECT,
         "no-project",
         Setup,
@@ -397,6 +460,15 @@ pub static TABLE: &[Entry] = &[
         "The warm checkout has no build to seed from",
         "build there first (`cargo test --workspace --no-run`), or run `seed-target` in a \
          worktree that has built"
+    ),
+    row!(
+        NO_BLENDER,
+        "no-blender",
+        Setup,
+        "SH1012",
+        "No Blender to run",
+        "install Blender (https://www.blender.org/download), or name its program in shuyi.ron's \
+         `blender:`"
     ),
     row!(
         content::PARSE,
@@ -511,6 +583,118 @@ pub static TABLE: &[Entry] = &[
         "SH2104",
         "The rules depend on a screen, device or tool crate",
         "remove the dependency from the rules (the command shows the way in) and move the code that needs it to crates/game"
+    ),
+    row!(
+        SHIP_TITLE,
+        "ship-title",
+        Content,
+        "SH2201",
+        "A fresh game doesn't open on its title",
+        "make the title the game's first screen, or name the screen it opens on as ship.title in \
+         play.ron"
+    ),
+    row!(
+        SHIP_MENUS,
+        "ship-menus",
+        Content,
+        "SH2202",
+        "No way from the title into play by the menus",
+        "write ship.play in play.ron: the actions from the title into play, a Confirm on each \
+         menu (act(\"Confirm\"))"
+    ),
+    row!(
+        SHIP_PAUSE,
+        "ship-pause",
+        Content,
+        "SH2203",
+        "In play, the pause steps don't open the pause screen",
+        "open the engine's pause menu in play (on Cancel, say), or write the steps that pause as \
+         ship.pause and its screen as ship.pause_screen, or a scene pointer that is true while \
+         paused as ship.pause_at"
+    ),
+    row!(
+        SHIP_SETTINGS,
+        "ship-settings",
+        Content,
+        "SH2204",
+        "No settings screen, or none that rebinds the keys",
+        "add the engine's options and key bindings screens to the game's screens, or name the \
+         game's own as ship.settings and ship.rebinding"
+    ),
+    row!(
+        SHIP_HUD,
+        "ship-hud",
+        Content,
+        "SH2205",
+        "The scene in play lacks the values the HUD shows",
+        "list the HUD's values as ship.hud (/scene/data/score), and put each in the scene's data"
+    ),
+    row!(
+        SHIP_WIN,
+        "ship-win",
+        Content,
+        "SH2206",
+        "No scenario ends won",
+        "write play.ron's win, and a scenario that plays to it"
+    ),
+    row!(
+        SHIP_LOSE,
+        "ship-lose",
+        Content,
+        "SH2207",
+        "No scenario ends lost",
+        "write play.ron's lose, and a scenario that plays to it"
+    ),
+    row!(
+        SHIP_RESTART,
+        "ship-restart",
+        Content,
+        "SH2208",
+        "Once a run has ended, the restart steps don't start a new one",
+        "offer Play again where a run ends (the engine's end of a run), or write its steps as \
+         ship.restart"
+    ),
+    row!(
+        SHIP_LEVELS,
+        "ship-levels",
+        Content,
+        "SH2209",
+        "The scene in play counts fewer levels than the bar's",
+        "write ship.levels (where the scene counts the levels, and the fewest), and make the \
+         levels"
+    ),
+    row!(
+        SHIP_AUDIO,
+        "ship-audio",
+        Content,
+        "SH2210",
+        "audio.ron names no music cue, or no sound cue",
+        "add the missing cues to the game's files/audio.ron, and play them"
+    ),
+    row!(
+        SHIP_CREDITS,
+        "ship-credits",
+        Content,
+        "SH2211",
+        "No credits screen",
+        "add a screen named credits that the title reaches, or name the game's own as \
+         ship.credits"
+    ),
+    row!(
+        SHIP_PLACEHOLDER,
+        "ship-placeholder",
+        Content,
+        "SH2212",
+        "A text of the game is still a placeholder",
+        "write the real text in each place the message names, where `{{` or TODO stands now"
+    ),
+    row!(
+        SHIP_WEB,
+        "ship-web",
+        Content,
+        "SH2213",
+        "The web export doesn't build",
+        "fix what the export's error says (`shuyi export web` shows it too), then verify again"
     ),
     row!(
         NOT_OFFERED,
@@ -684,6 +868,68 @@ pub static TABLE: &[Entry] = &[
         "The debug file doesn't read as a program",
         "give `--symbols` the `<package>.debug` file kept beside the report's build's package \
          (`shuyi export --release` keeps it), not the package itself"
+    ),
+    row!(
+        STALE_BASE,
+        "stale-base",
+        Operation,
+        "SH3021",
+        "The file changed since its hash was read",
+        "read the file again (an empty `patch` answers its hash), redo the edit on what it holds \
+         now, and send it with the new hash as `base`"
+    ),
+    row!(
+        PAST_THE_FEED,
+        "past-the-feed",
+        Operation,
+        "SH3022",
+        "The engine's commit is past the change feed",
+        "wait for the engine's site to publish entries past the feed's newest commit: nothing \
+         past it is known yet, so there is no list to give"
+    ),
+    row!(
+        UNPLACED,
+        "unplaced",
+        Operation,
+        "SH3023",
+        "The engine's commit can't be placed against the change feed",
+        "check the sha (or give all 40 digits of it) if GitHub has no such commit; otherwise \
+         run it again with the network, with `GITHUB_TOKEN` set after a rate limit"
+    ),
+    row!(
+        BLENDER_FAILED,
+        "blender-failed",
+        Operation,
+        "SH3024",
+        "The Blender script failed",
+        "fix the script where its problems point, then run it again"
+    ),
+    row!(
+        MISSING_OUTPUT,
+        "missing-output",
+        Operation,
+        "SH3025",
+        "A file the Blender script promised wasn't written",
+        "write the file under the folder the script reads after `--out`, or drop its \
+         `# shuyi-output:` line"
+    ),
+    row!(
+        GLTF_OUTPUT,
+        "gltf-output",
+        Operation,
+        "SH3026",
+        "A glTF the Blender script wrote doesn't read as glTF 2.0",
+        "export glTF 2.0 (a `.glb`, or a `.gltf` with its buffers), and check the file's name \
+         matches what it holds"
+    ),
+    row!(
+        NO_KEYBOARD,
+        "no-keyboard",
+        Operation,
+        "SH3027",
+        "The game takes no controller, and the target has no keyboard",
+        "take the target out of shuyi.ron's `targets`, or let the game take a controller (drop \
+         its `no_controller`) and give the target a table of buttons in the keymap file"
     ),
 ];
 

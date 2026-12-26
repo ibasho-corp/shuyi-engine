@@ -93,13 +93,146 @@ fn every_operation_has_its_row_in_the_operations_table() {
             op.name()
         );
     }
-    for row in rows {
+    for &row in &rows {
         assert!(
             row == "schema" || Op::named(row).is_some(),
             "docs/contract.md's table under `## The operations` has a row for `{row}`, which is \
              no operation: remove it, or add the operation to `Op`"
         );
     }
+    let problems = operations_index_problems(&contract);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The most words a `Does` cell of *The operations* holds.
+const DOES_WORDS: usize = 30;
+
+/// What is wrong with *The operations* as an index of `## Each operation`:
+/// a row whose `Op` cell isn't a bare name, whose `Does` cell passes
+/// [`DOES_WORDS`] or doesn't end with a link to the op's section, and an op
+/// (of [`Op::ALL`], or a row) with no `` ### `<op>` `` heading there, or one
+/// out of the table's order.
+fn operations_index_problems(contract: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let rows: Vec<Vec<&str>> = section(contract, "## The operations")
+        .into_iter()
+        .filter(|l| l.starts_with("| `"))
+        .map(|l| l.trim_matches('|').split(" | ").map(str::trim).collect())
+        .collect();
+    let headings: Vec<&str> = section(contract, "## Each operation")
+        .into_iter()
+        .filter_map(|l| l.strip_prefix("### `")?.strip_suffix('`'))
+        .collect();
+    let mut names = Vec::new();
+    for row in &rows {
+        let [op, does, ..] = row.as_slice() else {
+            problems.push(format!(
+                "a row of `## The operations` has too few cells: {row:?}"
+            ));
+            continue;
+        };
+        let name = op.trim_matches('`');
+        names.push(name);
+        if op.len() != name.len() + 2 || name.contains(' ') {
+            problems.push(format!(
+                "the row of `{name}` names more than the op in its `Op` cell ({op}): write the \
+                 bare name, and its usage in its section"
+            ));
+        }
+        let words = does.split_whitespace().count();
+        if words > DOES_WORDS {
+            problems.push(format!(
+                "the row of `{name}` says {words} words in its `Does` cell, more than \
+                 {DOES_WORDS}: keep one sentence there, and move the rest to its section"
+            ));
+        }
+        // `… ([more](#bake)).`: the link, then at most a `)` and a `.`.
+        let anchor = format!("(#{name})");
+        let end = does.strip_suffix('.').unwrap_or(does);
+        let end = end
+            .strip_suffix(')')
+            .filter(|e| e.ends_with(')'))
+            .unwrap_or(end);
+        if !end.ends_with(&format!("]{anchor}")) {
+            problems.push(format!(
+                "the row of `{name}`'s `Does` cell doesn't end with a link to its section \
+                 (`[…]{anchor}`): end it with one"
+            ));
+        }
+    }
+    let mut ops: Vec<&str> = Op::ALL.iter().map(|op| op.name()).collect();
+    for &name in &names {
+        if !ops.contains(&name) {
+            ops.push(name);
+        }
+    }
+    for op in ops {
+        if !headings.contains(&op) {
+            problems.push(format!(
+                "docs/contract.md has no `### `{op}`` under `## Each operation`: add it"
+            ));
+        }
+    }
+    let in_table: Vec<&str> = headings
+        .iter()
+        .copied()
+        .filter(|h| names.contains(h))
+        .collect();
+    if in_table != names {
+        problems.push(format!(
+            "`## Each operation` has its sections in the order {in_table:?}, and the table its \
+             rows in {names:?}: put them in the table's order"
+        ));
+    }
+    problems
+}
+
+#[test]
+fn the_operations_index_finds_a_long_row_a_missing_section_and_a_bad_order() {
+    let good = "## The operations\n\n| Op | Does | Needs |\n| -- | ---- | ----- |\n\
+                | `bake` | Bakes a pack ([more](#bake)). | the game |\n\
+                | `check` | Checks ([more](#check)). | the game |\n\n\
+                ## Each operation\n\n### `bake`\n\n### `check`\n\n## The answer\n";
+    let problems = operations_index_problems(good);
+    assert!(
+        problems
+            .iter()
+            .all(|p| !p.contains("`bake`") && !p.contains("`check`")),
+        "{problems:?}"
+    );
+    let long = good.replace("Bakes a pack", &"word ".repeat(30));
+    assert!(
+        operations_index_problems(&long)
+            .iter()
+            .any(|p| p.contains("31 words"))
+    );
+    let unlinked = good.replace("([more](#bake))", "");
+    assert!(
+        operations_index_problems(&unlinked)
+            .iter()
+            .any(|p| p.contains("doesn't end"))
+    );
+    let missing = good.replace("### `check`\n", "");
+    assert!(
+        operations_index_problems(&missing)
+            .iter()
+            .any(|p| p.contains("no `### `check``"))
+    );
+    let swapped = good
+        .replace("### `bake`", "### `tmp`")
+        .replace("### `check`", "### `bake`")
+        .replace("### `tmp`", "### `check`");
+    assert!(
+        operations_index_problems(&swapped)
+            .iter()
+            .any(|p| p.contains("order"))
+    );
+    let usage = good.replace("| `bake` |", "| `bake [--out]` |");
+    assert!(
+        operations_index_problems(&usage)
+            .iter()
+            .any(|p| p.contains("bare name"))
+    );
 }
 
 #[test]

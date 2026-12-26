@@ -3,7 +3,7 @@ id: "2408"
 title: "Parked: Rumble as output data: cues in a rumble file, the player's vibration setting, and backends for pads on desktop and in the browser"
 type: feature
 milestone: "Engine: input"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2511"]
@@ -69,14 +69,15 @@ Why it matters:
 
 - **The game first.** Visions of Shuyi doesn't want rumble now. Its
   controls design (the game repository's
-  [`docs/design/controls.md`](https://github.com/Zafnok/visions-of-shuyi/blob/main/docs/design/controls.md),
+  [`docs/design/controls.md`](https://github.com/ibasho-corp/visions-of-shuyi/blob/main/docs/design/controls.md),
   Q7, settled in game#0032) says: "for now, no rumble, but we might add
   it later". That is why this is parked. If the game changes its answer,
   it asks through its `engine-change` skill, and this is unparked early.
 - **Other 2D games.** An action game, a platformer or a shooter played
   on a pad or the Steam Deck rumbles on a hit, and its players expect to
   turn it down or off. The real-time work those games need (1119, 1127)
-  is parked until the game launches, so this can wait with it.
+  has been tier 2 since `D-2026-11-28.28`, no longer parked, so games that
+  want this are coming.
 - **The end goal** (2026-10-19, `docs/decisions.md`). Cues are data and
   output only, so an agent checks "a hit rumbles" headless, through the
   Harness and `shuyi run --json`, with no pad.
@@ -175,10 +176,10 @@ if he wants rumble in the game.
     help line already reads for any number), text key
     `options.row.vibration`. The toy's options screen shows it, with its
     English in `crates/ui/src/toy/en.ron`;
-  - saved forms: the toy's (`crates/ui/src/toy.rs`), `templates/grid`
-    (`crates/game/src/settings.rs`), the engine's
+  - saved forms: the toy's (`crates/ui/src/toy.rs`), the engine's
     `impl GameSettings for ()` (`crates/ui/src/settings.rs`, 2511, which
-    the blank template uses) and `examples/hello-grid/src/settings.rs`
+    `templates/shuyi-default` uses, so the template has no form of its
+    own) and `examples/hello-grid/src/settings.rs`
     save `vibration`, and a saved form without it reads the default
     (`#[serde(default)]`, as today). The templates aren't formatted by
     `cargo fmt --all`; CI's template job checks them;
@@ -331,8 +332,9 @@ if he wants rumble in the game.
   `RowValue::Volume` over it; `FrameOutput::vibration` goes beside
   `gains`; and each saved form keeps saving `vibration` beside
   `volumes`.
-- **Either order with 2340:** each adds settings and rows to the
-  options screen. Whichever lands second follows the first's shape.
+- **From 2340 (done):** it added `Settings::motion`, `shake_strength`
+  and `flashing` with their rows and saved fields; the vibration
+  setting follows that shape.
 - **Either order with 2351:** if the engine has built-in English for its
   own text keys, `options.row.vibration` goes there too.
 - **What changes for the game:** additive. `Settings` and `Ctx` gain

@@ -146,6 +146,7 @@ fn each_refusal_of_the_seed_has_its_code() {
         (seed::Error::NoWorktree(path()), "SH0007"),
         (seed::Error::SameWorktree(path()), "SH0008"),
         (seed::Error::NoDonorBuild(path()), "SH1011"),
+        (seed::Error::NothingToSeed, "SH1011"),
         (seed::Error::Locked(path()), "SH3016"),
         (
             seed::Error::OtherVolume {
@@ -200,6 +201,56 @@ fn a_game_in_no_repository_of_its_own_is_refused() {
     // In its own: that repository's worktree.
     let game = game_repo(&dir);
     assert!(same_folder(&repository(&game).unwrap(), &game));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn trim_targets_outside_git_passes_and_inside_it_is_as_before() {
+    let dir = scratch("trim-outside");
+    // The temporary folder is in no repository.
+    let alone = dir.join("alone");
+    write(&alone.join(project::FILE), "()");
+    assert!(outside_git(&alone));
+    let game = Project {
+        root: alone.clone(),
+        config: crate::project::Config::default(),
+    };
+    for args in [&[][..], &["--dry-run", "--json"]] {
+        assert_eq!(main(&game, "trim-targets", &self::args(args)), Some(0));
+    }
+    let text = nothing_to_trim(&alone, false);
+    assert!(text.starts_with("trim-targets: nothing to trim"), "{text}");
+    assert!(text.contains("limit: git wasn't found"), "{text}");
+    let json: serde_json::Value = serde_json::from_str(&nothing_to_trim(&alone, true)).unwrap();
+    assert_eq!(json["ok"], true);
+    assert!(
+        json["limits"][0]
+            .as_str()
+            .unwrap()
+            .contains("no git repository")
+    );
+    // Another failure of git is no "outside git".
+    let broken = dir.join("broken");
+    write(&broken.join(".git"), "no gitdir line");
+    assert!(!outside_git(&broken));
+    // A wrong argument is one all the same, and `seed-target` still needs git.
+    assert_eq!(main(&game, "trim-targets", &self::args(&["--x"])), Some(2));
+    let into = dir.to_string_lossy().into_owned();
+    let seed = self::args(&["--into", &into]);
+    assert_eq!(main(&game, "seed-target", &seed), Some(3));
+    // Inside git, and in a repository that ignores the game, as before.
+    assert!(!outside_git(&game_repo(&dir)));
+    let outer = dir.join("outer");
+    write(&outer.join(".gitignore"), "/target/\n");
+    git_ok(&outer, &["init", "-q", "-b", "main"]);
+    let inside = outer.join("target/games/moon");
+    write(&inside.join(project::FILE), "()");
+    assert!(!outside_git(&inside));
+    let ignored = Project {
+        root: inside,
+        config: crate::project::Config::default(),
+    };
+    assert_eq!(main(&ignored, "trim-targets", &self::args(&[])), Some(3));
     fs::remove_dir_all(&dir).unwrap();
 }
 

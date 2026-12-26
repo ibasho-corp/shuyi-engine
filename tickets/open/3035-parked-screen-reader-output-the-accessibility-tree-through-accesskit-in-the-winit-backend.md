@@ -1,11 +1,12 @@
 ---
 id: "3035"
-title: "Parked: Screen reader output: the accessibility tree sent to Windows, macOS and Linux screen readers through AccessKit, in the winit backend"
+title: "Screen reader output: the accessibility tree sent to Windows, macOS and Linux screen readers through AccessKit, in the winit backend"
 type: feature
 milestone: "Engine: accessibility"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2322", "3034", "3326"]
 nick_input: none
 completed:
@@ -13,7 +14,9 @@ completed:
 
 # 3035 — Screen reader output through AccessKit
 
-> **Parked** (Nick, 2026-10-19, chose "Park until MVP" for the in-house platform layer, `docs/decisions.md`): it needs the winit backend that 3034's research plans, and the accessibility tree (2322), which is parked too. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): accessibility moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
+
+It can't start before Nick unparks 3326 (`D-2026-11-28.29`).
 
 ## Context
 
@@ -56,12 +59,10 @@ None.
   - the focus;
   - announcements become a live-region node, polite or assertive;
   - the tree is built lazily: nothing is built until a screen reader
-    asks (AccessKit's activation handler), so a player without one pays
-    nothing.
-- **Requests from the screen reader** (`Focus`, `Click`): they become
-  UI actions, never keys (`AGENTS.md` rule 8, the `input-actions`
-  skill). `Focus` on a menu item moves the cursor there; `Click` is
-  `UiAction::Confirm` on the focused item. Document this in 2322's guide.
+    asks, through 2322's `Platform::wants_access`, true after AccessKit's
+    activation handler runs, so a player without one pays nothing.
+- **Requests from the screen reader** (`Focus`, `Click`) become 2322's
+  `AccessRequest`, whose mapping to the game's actions is in `shuyi-ui`.
 - **Tests:** the role table; updates only when the tree changes; the
   requests to actions; and the tree checked with `accesskit_consumer`
   (it walks a `TreeUpdate` as a screen reader would), headless.
@@ -69,11 +70,7 @@ None.
   Windows reads the toy game's options menu, its values, and an
   announcement. Do it if a Windows machine is at hand; say in the
   Completion notes whether it was done.
-- **The web** is 3058 (parked, blocked by this ticket): the tree
-  mirrored into ARIA elements in the page and announcements in live
-  regions. It reuses the request mapping above, so keep the part of
-  that mapping that doesn't touch AccessKit beside the tree in
-  `shuyi-ui`, not in the winit backend's crate.
+- **The web** is 3058, which needs nothing of this ticket.
 
 **Out (do not do):**
 - the web (3058);

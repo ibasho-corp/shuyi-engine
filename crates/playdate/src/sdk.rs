@@ -17,6 +17,7 @@ pub const PACK: &str = "game.pack";
 /// What the SDK tells a game between updates (`PDSystemEvent`, by number;
 /// `shim/shim.c` checks them against the header).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SdkEvent {
     /// The device was locked (`kEventLock`).
     Lock,

@@ -47,6 +47,29 @@ fn profile(target: &Path, at: &str, days: u64) {
     write(&dir.join("deps/libfoo-0123456789abcdef.rlib"), "rlib");
 }
 
+/// A profile folder of cargo's build-dir layout at `target/<at>`: one
+/// unit `foo` in `build/foo/<hash>/`, its fingerprint built `days` ago and
+/// its `out/`, and an incremental cache of one file. No `deps/` nor
+/// `.fingerprint/`.
+fn new_profile(target: &Path, at: &str, days: u64) {
+    let dir = target.join(at);
+    unit(&dir, "foo", "0123456789abcdef", days);
+    write(&dir.join("incremental/foo-1/s-1/query-cache.bin"), "cache");
+}
+
+/// A unit `build/<package>/<hash>/` of the profile folder `profile` in the
+/// build-dir layout, its two files built and last read `days` ago.
+fn unit(profile: &Path, package: &str, hash: &str, days: u64) -> PathBuf {
+    let dir = profile.join("build").join(package).join(hash);
+    let fingerprint = dir.join(format!("fingerprint/lib-{package}"));
+    let rlib = dir.join(format!("out/lib{package}-{hash}.rlib"));
+    write(&fingerprint, "hash");
+    write(&rlib, "rlib");
+    touch(&fingerprint, days_ago(days));
+    touch(&rlib, days_ago(days));
+    dir
+}
+
 fn engine_roots() -> Vec<String> {
     ["", "gates/games", "tutorial", "skill-examples*"]
         .map(str::to_owned)
@@ -130,6 +153,68 @@ fn incremental_is_found_in_each_profile_folder_under_the_roots() {
             "x86_64-pc-windows-gnu/debug/incremental",
         ]
     );
+}
+
+#[test]
+fn a_profile_folder_of_the_build_dir_layout_is_found() {
+    let target = scratch("build-dir").join("target");
+    new_profile(&target, "debug", 9);
+    new_profile(&target, "x86_64-pc-windows-gnu/debug", 9);
+    new_profile(&target, "tutorial/debug", 9);
+    // Both layouts in one folder: one profile folder, found once.
+    profile(&target, "release", 9);
+    new_profile(&target, "release", 9);
+    // A build script's folder of the old layout is no unit of the new one.
+    write(&target.join("notes/build/dep-0123456789abcdef/out/x"), "x");
+    write(&target.join("notes/incremental/a"), "x");
+    assert_eq!(
+        found(&target),
+        [
+            "debug/incremental",
+            "release/incremental",
+            "tutorial/debug/incremental",
+            "x86_64-pc-windows-gnu/debug/incremental",
+        ]
+    );
+}
+
+#[test]
+fn the_last_build_of_the_build_dir_layout_is_its_newest_fingerprint() {
+    let target = scratch("build-dir-idle").join("target");
+    new_profile(&target, "debug", 9);
+    let age = |profiles: &[PathBuf]| {
+        let last = last_build(profiles).unwrap();
+        SystemTime::now().duration_since(last).unwrap().as_secs() / 3600
+    };
+    assert_eq!(age(&profile_dirs(&target)), 9 * 24);
+    // Old files left beside the new: the newer of the two layouts.
+    profile(&target, "debug", 20);
+    assert_eq!(
+        age(&profile_dirs(&target)),
+        9 * 24,
+        "the old files are older"
+    );
+    unit(&target.join("debug"), "bar", "fedcba9876543210", 2);
+    assert_eq!(age(&profile_dirs(&target)), 2 * 24);
+    // Only a fingerprint's files count, not `out/`'s.
+    let out = target.join("debug/build/bar/fedcba9876543210/out/libbar.rlib");
+    write(&out, "newer");
+    assert_eq!(age(&profile_dirs(&target)), 2 * 24);
+}
+
+#[test]
+fn a_held_cargo_lock_locks_a_build_dir_target() {
+    let target = scratch("build-dir-lock").join("target");
+    new_profile(&target, "debug", 9);
+    let profiles = profile_dirs(&target);
+    assert_eq!(profiles, [target.join("debug")]);
+    let file = target.join("debug/.cargo-build-lock");
+    write(&file, "");
+    assert!(!locked(&target, &profiles));
+    let held = File::open(&file).unwrap();
+    held.lock().unwrap();
+    assert!(locked(&target, &profiles));
+    held.unlock().unwrap();
 }
 
 #[test]
@@ -387,6 +472,31 @@ fn git_ok(dir: &Path, args: &[&str]) -> String {
 /// A worktree of `repo` at `dir/<name>` on a branch of that name, with a
 /// commit of its own when `commit`, and a `target/` built `days` ago.
 fn worktree(repo: &Path, dir: &Path, name: &str, commit: bool, days: u64) -> PathBuf {
+    let path = bare_worktree(repo, dir, name, commit);
+    profile(&path.join("target"), "debug", days);
+    path
+}
+
+/// [`worktree`] with a `target/` of cargo's build-dir layout.
+fn new_worktree(repo: &Path, dir: &Path, name: &str, commit: bool, days: u64) -> PathBuf {
+    let path = bare_worktree(repo, dir, name, commit);
+    new_profile(&path.join("target"), "debug", days);
+    path
+}
+
+/// A repository at `dir/repo` on `main`, with one commit.
+fn repository(dir: &Path) -> PathBuf {
+    let repo = dir.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    git_ok(&repo, &["init", "-q", "-b", "main"]);
+    write(&repo.join("readme.txt"), "repo");
+    git_ok(&repo, &["add", "readme.txt"]);
+    git_ok(&repo, &["commit", "-q", "-m", "first"]);
+    repo
+}
+
+/// [`worktree`] with no `target/`.
+fn bare_worktree(repo: &Path, dir: &Path, name: &str, commit: bool) -> PathBuf {
     let path = dir.join(name);
     git_ok(
         repo,
@@ -397,8 +507,97 @@ fn worktree(repo: &Path, dir: &Path, name: &str, commit: bool, days: u64) -> Pat
         git_ok(&path, &["add", "work.txt"]);
         git_ok(&path, &["commit", "-q", "-m", name]);
     }
-    profile(&path.join("target"), "debug", days);
     path
+}
+
+#[test]
+fn a_run_reads_the_build_dir_layout() {
+    let dir = scratch("build-dir-run");
+    let repo = repository(&dir);
+    let idle = new_worktree(&repo, &dir, "idle", true, 9);
+    let busy = new_worktree(&repo, &dir, "busy", true, 1);
+    let held = new_worktree(&repo, &dir, "held", true, 9);
+    write(&held.join("target/debug/.cargo-lock"), "");
+    let lock = File::open(held.join("target/debug/.cargo-lock")).unwrap();
+    lock.lock().unwrap();
+    let incremental = |worktree: &Path| worktree.join("target/debug/incremental").exists();
+
+    let mut options = Options::new(GAME_ROOTS.map(str::to_owned).to_vec());
+    options.base = "main".to_owned();
+    options.dry_run = true;
+    let mut out = Vec::new();
+    let report = run(&repo, &options, &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap().replace('\\', "/");
+    assert!(
+        text.contains(
+            "(idle): target 1 MB, idle (last build 9 days ago), would delete \
+             debug/incremental (1 MB)"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("(busy): target 1 MB, built 24 hours ago (in the last 3 days), left alone"),
+        "{text}"
+    );
+    assert!(
+        text.contains("(held): target 1 MB, locked (a cargo build is running), left alone"),
+        "{text}"
+    );
+    assert!(!text.contains("never built"), "{text}");
+    assert_eq!((report.idle, report.kept, report.freed), (1, 3, 5));
+
+    options.dry_run = false;
+    run(&repo, &options, &mut std::io::sink()).unwrap();
+    assert!(!incremental(&idle));
+    assert!(incremental(&busy) && incremental(&held));
+    assert!(
+        idle.join("target/debug/build/foo/0123456789abcdef/out/libfoo-0123456789abcdef.rlib")
+            .exists(),
+        "only incremental/ goes"
+    );
+    lock.unlock().unwrap();
+}
+
+#[test]
+fn stale_units_of_the_build_dir_layout_are_deleted_whole() {
+    let dir = scratch("build-dir-stale");
+    let repo = repository(&dir);
+    let idle = new_worktree(&repo, &dir, "idle", true, 9);
+    let profile = idle.join("target/debug");
+    // `bar` under three hashes, built 9 days ago with the worktree: one
+    // read at that build, one in the 3 days before it, one long before.
+    let live = unit(&profile, "bar", "0123456789abcdef", 9);
+    let read_before = unit(&profile, "bar", "fedcba9876543210", 11);
+    let stale = unit(&profile, "bar", "00112233aabbccdd", 30);
+    // A package under one hash keeps it, however old.
+    let alone = unit(&profile, "one", "00112233aabbccdd", 60);
+
+    let mut options = Options::new(GAME_ROOTS.map(str::to_owned).to_vec());
+    options.base = "main".to_owned();
+    options.stale_hashes = true;
+    options.dry_run = true;
+    if stale::last_access_updates().is_err() {
+        return;
+    }
+    let mut out = Vec::new();
+    let report = run(&repo, &options, &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(
+        text.contains(", would delete 2 stale hash file(s) in build/ (1 MB)"),
+        "{text}"
+    );
+    assert_eq!(report.stale, 2, "the unit's fingerprint and rlib");
+    assert!(stale.exists(), "dry");
+
+    options.dry_run = false;
+    let report = run(&repo, &options, &mut std::io::sink()).unwrap();
+    assert_eq!(
+        (report.stale, report.freed),
+        (2, 5 + 4 + 4),
+        "incremental/, and the unit's two files"
+    );
+    assert!(!stale.exists(), "the unit's folder goes too");
+    assert!(live.exists() && read_before.exists() && alone.exists());
 }
 
 #[test]
@@ -414,7 +613,8 @@ fn a_run_trims_idle_worktrees_only_and_keeps_every_worktree() {
     let idle = worktree(&repo, &dir, "idle", true, 9);
     let busy = worktree(&repo, &dir, "busy", true, 1);
     let held = worktree(&repo, &dir, "held", true, 9);
-    let merged = worktree(&repo, &dir, "merged", false, 9);
+    let merged = worktree(&repo, &dir, "merged", true, 9);
+    git_ok(&repo, &["merge", "-q", "--ff-only", "merged"]);
     write(&held.join("target/debug/.cargo-lock"), "");
     let lock = File::open(held.join("target/debug/.cargo-lock")).unwrap();
     lock.lock().unwrap();
@@ -475,6 +675,61 @@ fn a_run_trims_idle_worktrees_only_and_keeps_every_worktree() {
     lock.unlock().unwrap();
 }
 
+#[test]
+fn a_branch_with_no_commit_of_its_own_is_never_merged() {
+    let dir = scratch("fresh");
+    let repo = repository(&dir);
+    let fresh = worktree(&repo, &dir, "fresh", false, 9);
+    let landed = worktree(&repo, &dir, "landed", true, 9);
+    git_ok(&repo, &["merge", "-q", "--ff-only", "landed"]);
+    let mut options = Options::new(engine_roots());
+    options.base = "main".to_owned();
+    options.merged = true;
+    let rlib = |worktree: &Path| {
+        worktree
+            .join("target/debug/deps/libfoo-0123456789abcdef.rlib")
+            .exists()
+    };
+    let line = |text: &str, name: &str| {
+        text.lines()
+            .find(|line| line.contains(&format!("({name})")))
+            .unwrap_or_default()
+            .to_owned()
+    };
+
+    let mut out = Vec::new();
+    let report = run(&repo, &options, &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(rlib(&fresh), "{text}");
+    assert!(!line(&text, "fresh").contains("merged"), "{text}");
+    assert!(
+        line(&text, "landed").contains("merged: deleted all of target/"),
+        "{text}"
+    );
+    assert!(
+        fs::read_dir(landed.join("target"))
+            .unwrap()
+            .next()
+            .is_none()
+    );
+    // Both answered from the reflog and `base`: `gh` wasn't asked, so no
+    // note says it didn't answer.
+    assert!(report.notes.is_empty(), "{:?}", report.notes);
+
+    // Without the reflog, an ancestor of `base` may be a fresh branch:
+    // only a merged pull request would count, and there is none here.
+    let expired = worktree(&repo, &dir, "expired", false, 9);
+    git_ok(
+        &repo,
+        &["reflog", "expire", "--expire=all", "refs/heads/expired"],
+    );
+    let mut out = Vec::new();
+    run(&repo, &options, &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(rlib(&expired) && rlib(&fresh), "{text}");
+    assert!(!line(&text, "expired").contains("merged"), "{text}");
+}
+
 /// Writes `deps/<name>` under `target/debug`, last accessed `days` ago.
 fn dep(target: &Path, name: &str, days: u64) -> PathBuf {
     let path = target.join("debug/deps").join(name);
@@ -491,12 +746,7 @@ fn dep(target: &Path, name: &str, days: u64) -> PathBuf {
 #[test]
 fn stale_hashes_are_read_against_the_last_build_and_only_when_asked() {
     let dir = scratch("stale");
-    let repo = dir.join("repo");
-    fs::create_dir_all(&repo).unwrap();
-    git_ok(&repo, &["init", "-q", "-b", "main"]);
-    write(&repo.join("readme.txt"), "repo");
-    git_ok(&repo, &["add", "readme.txt"]);
-    git_ok(&repo, &["commit", "-q", "-m", "first"]);
+    let repo = repository(&dir);
     let idle = worktree(&repo, &dir, "idle", true, 9);
     let target = idle.join("target");
     // Built 9 days ago, idle after 3: what wasn't read in the 3 days

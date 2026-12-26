@@ -1,11 +1,12 @@
 ---
 id: "2759"
-title: "Parked: An inventory grid of shapes: items that take cells, placing, moving and sorting, a stash of tabs, and the grid widget"
+title: "An inventory grid of shapes: items that take cells, placing, moving and sorting, a stash of tabs, and the grid widget"
 type: feature
 milestone: "Engine: action RPGs"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2746", "2354", "2142"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2759 — An inventory grid of shapes
 
-> **Parked** (Nick, 2026-10-22: "I also want support for roguelikes, and Diablo-likes"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -44,10 +45,12 @@ and click to drop.
 `shuyi_core::items::Stack`s, and `Grid { w, h }` is a limit beside
 2142's `Capacity` kinds, kept in `shuyi-rpg`.
 
-**Either order with 2409:** if 2409 is done, each cell's hit item is
-2409's `grid_item(row, col)`; if not, the painter records each cell
-with an item of its own, and 2409 moves them onto `grid_item` (its
-clause with 2759 says so).
+**From 2409 (done):** each cell's hit item is `grid_item(row, col)`
+(`crates/ui/src/frame/hit.rs`), under the grid's key, and `grid_cell`
+gives the row and column back.
+
+Amended 2026-12-22 (audit): a `sort` that can't place every item changes
+nothing, and the other limit is 2142's `Capacity`.
 
 ## Nick input
 
@@ -64,8 +67,10 @@ None.
   the hand), `auto_place` (the first fit, column by column, as the data
   says), `sort` (by size, then kind, then rolls, packing tightly; a
   greedy rule, documented);
-  - `Inventory`'s limit becomes `Count(n)` or `Grid { w, h }`, and
-    2746's commands work on either;
+  - `sort` works on a copy. When its greedy pass can't place every
+    item, it leaves the grid as it was and returns `false`;
+  - `Inventory`'s limit becomes a 2142 `Capacity` or `Grid { w, h }`,
+    and 2746's commands work on either;
   - stacks merge when an item is placed on its own kind.
 - **A stash**: named tabs of `GridInventory`, kept in the profile
   (shared by every character of the profile, as `party.ron` or the
@@ -93,7 +98,9 @@ None.
 
 - [ ] No two items ever share a cell (a property test of random
       commands).
-- [ ] `sort` keeps every item and never needs more cells than before.
+- [ ] After any `sort` the grid holds the same items, none overlapping.
+      A full 3×3 grid of two 2×1, two 1×2 and one 1×1 items (a
+      pinwheel) keeps all five, sorted or not.
 - [ ] A Harness test moves an item into the stash and back with the pad.
 - [ ] `frame-png` snapshots of the grid with items in hand and placed.
 - [ ] All gates in the `run-gates` skill pass.

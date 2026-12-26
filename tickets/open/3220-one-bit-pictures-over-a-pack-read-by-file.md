@@ -3,7 +3,7 @@ id: "3220"
 title: "A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -45,12 +45,14 @@ completed:
   sprite's file from flash each frame. **3315 waits for this ticket**
   (its `blocked_by` holds 3220).
 - The game: searched on 2026-11-17 at its pin `e738ffc2`.
-  `gh search code --repo Zafnok/visions-of-shuyi 'OneBitLook'` finds only
+  `gh search code --repo ibasho-corp/visions-of-shuyi 'OneBitLook'` finds only
   `tickets/open/1170-the-playdate-front-end-on-the-engines-backend.md`: no
   code of the game draws one-bit pictures yet. Game#1284 (done) wrote its
   own `bundle::lent_bytes` ("the bytes where the layer lends them, `None`
   where a layer would read the file on demand"), the same as this
   ticket's `Bundle::lent`.
+
+**From 3842 (done):** a pack read whole opens by its index (`LazyPack`, `Files::Pack`) and lends every file it reads, so the one-bit frame finds its pictures there; the file-by-file path here is unchanged.
 
 ## Nick input
 

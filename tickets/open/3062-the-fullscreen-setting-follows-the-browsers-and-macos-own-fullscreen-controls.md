@@ -3,7 +3,7 @@ id: "3062"
 title: "The Fullscreen setting follows the system: leaving fullscreen with the browser's own control turns it off, and switching with macOS's own control turns it either way"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -90,6 +90,9 @@ Why it matters:
 - **The contract.** `docs/platform-backends.md` says what a backend
   sends when the system changes the window's mode by itself, so a
   later backend that can read it does the same.
+
+Amended 2026-12-22 (audit): what Discard does to a mode the system set
+depends on whether 4168 has landed.
 
 ## Nick input
 
@@ -181,6 +184,10 @@ None.
   setting back to what it was when the screen opened, and the window
   follows, as after the shortcut (`restore_settings`; the test
   `discard_after_another_save_puts_the_saved_settings_back_too`).
+- **Either order with 4168:** if 4168 is done, `change_settings` saves only
+  this change, and Discard keeps the mode the system set, since it is
+  saved: drop the sentence on Discard above and test that; if not, as
+  written (4168 changes the test).
 - **Docs:**
   - `docs/platform-backends.md`: the `system_events` table gains a row,
     `FullscreenChanged(on)` | the system put the window in or out of

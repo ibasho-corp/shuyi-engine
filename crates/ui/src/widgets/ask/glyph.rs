@@ -5,10 +5,20 @@
 //! keys that answer. Everything about the look lives here; nothing here
 //! decides what the question shows. Another look is another `paint` of the
 //! same view.
+//!
+//! It records the pointer's hit areas under the view's key
+//! ([`AskView::widget`]): the box as [`Hit::AREA`], then each answer (its
+//! name and the space either side) as its index in
+//! [`AskView::answers`]. A yes/no, which shows no answers, records its box
+//! alone. A game's own painter records the same, so
+//! [`Ask::point`](super::Ask::point) finds them.
 
 use super::view::AskView;
+use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Palette};
-use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
+use crate::frame::glyph_buffer::{BoxStyle, GlyphBuffer, Rect};
+use crate::frame::hit::Hit;
 use crate::prelude::*;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
@@ -47,37 +57,73 @@ pub fn rect<T>(view: &AskView<T>, buf: &GlyphBuffer) -> Rect {
     };
     let widest = text_width(&view.text, widths).max(under);
     let w = i32::try_from(widest).unwrap_or(0) + 4;
-    Rect::new(
-        (i32::from(buf.width()) - w) / 2,
-        (i32::from(buf.height()) - HEIGHT) / 2,
-        w,
-        HEIGHT,
-    )
+    Rect::centered_in(buf.bounds(), w, HEIGHT)
 }
 
-/// Paints `view` in its box ([`rect`]) in the middle of `buf`.
-pub fn paint<T>(palette: &Palette, view: &AskView<T>, buf: &mut GlyphBuffer) {
+/// The look [`paint`] gives the box: double lines in the palette's focus
+/// colour, its text colour on its panel colour.
+pub fn look(palette: &Palette) -> PanelLook {
     let c = |e| palette.engine(e);
-    let (bg, text) = (c(EngineColor::Panel), c(EngineColor::Text));
+    PanelLook::new(
+        BoxStyle::Double,
+        c(EngineColor::Text),
+        c(EngineColor::Panel),
+    )
+    .with_border(c(EngineColor::Focus))
+}
+
+/// Paints `view` in its box ([`rect`]) in the middle of `buf`, and
+/// records its hit areas (the module's docs say which). The box is in
+/// [`look`]: the engine's screens paint with [`paint_in`], which asks the
+/// game.
+pub fn paint<T>(palette: &Palette, view: &AskView<T>, buf: &mut GlyphBuffer) {
+    paint_looking(palette, view, buf, &look(palette));
+}
+
+/// [`paint`] in the look the game gives a [`PanelKind::Question`] from
+/// [`look`] ([`Ctx::panel_look`]).
+pub fn paint_in<G: GameData, T>(ctx: &Ctx<G>, view: &AskView<T>, buf: &mut GlyphBuffer) {
+    let look = ctx.panel_look(PanelKind::Question, look(&ctx.palette));
+    if let Some(cells) = paint_looking(&ctx.palette, view, buf, &look) {
+        ctx.focus_row(buf, &FocusRow::new(PanelKind::Question, cells, look.bg));
+    }
+}
+
+/// [`paint`] with its box in `look`; the text keeps the palette's colours
+/// on `look.bg`. Returns the focused answer's cells, painted as a bar, for
+/// the game ([`Ctx::focus_row`]).
+fn paint_looking<T>(
+    palette: &Palette,
+    view: &AskView<T>,
+    buf: &mut GlyphBuffer,
+    look: &PanelLook,
+) -> Option<Rect> {
+    let c = |e| palette.engine(e);
+    let (bg, text) = (look.bg, c(EngineColor::Text));
     let rect = rect(view, buf);
-    buf.fill_rect(rect, Cell::new(' ', text, bg));
-    buf.draw_box(rect, BoxStyle::Double, c(EngineColor::Focus), bg);
+    buf.panel(rect, look, None);
+    buf.hit_cells(rect, view.widget, Hit::AREA);
     let (x, y) = (rect.x + 2, rect.y + 2);
     buf.print(x, y, &view.text, text, bg);
     if let Some(keys) = &view.keys {
         let colors = palette.text_colors_on(c(EngineColor::TextDim), bg);
         buf.print_styled(x, y + 1, keys, colors);
-        return;
+        return None;
     }
+    let mut focused = None;
     let bar = c(EngineColor::Focus);
     let (_, starts) = answers_line(view, buf.widths());
-    for (answer, start) in view.answers.iter().zip(starts) {
+    for ((i, answer), start) in (0..).zip(&view.answers).zip(starts) {
         let x = x + i32::try_from(start).unwrap_or(0);
         let shown = format!(" {} ", answer.label);
+        let w = buf.text_cells(&shown);
+        buf.hit_cells(Rect::new(x, y + 1, w, 1), view.widget, i);
         if answer.focused {
-            buf.print(x, y + 1, &shown, bg, bar);
+            buf.bar_label(x, y + 1, &answer.label, bg, bar);
+            focused = Some(Rect::new(x, y + 1, w, 1));
         } else {
             buf.print(x, y + 1, &shown, text, bg);
         }
     }
+    focused
 }

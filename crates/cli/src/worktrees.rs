@@ -9,5 +9,6 @@
 //! operations of the tool contract or tools of the MCP server.
 
 pub(crate) mod command;
+mod layout;
 pub mod seed;
 pub mod trim;

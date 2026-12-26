@@ -1,11 +1,12 @@
 ---
 id: "2331"
-title: "Parked: A render graph on the wgpu renderer: passes as nodes with named inputs and outputs, a game's own passes, encoded in parallel on native"
+title: "A render graph on the wgpu renderer: passes as nodes with named inputs and outputs, a game's own passes, encoded in parallel on native"
 type: feature
 milestone: "Engine: 2D effects"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["3034", "3325"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2331 — A render graph on the wgpu renderer
 
-> **Parked** (Nick, 2026-10-20, chose that Bevy features already parked stay parked, `docs/decisions.md`): it needs the wgpu renderer that 3034 plans, which is parked. Nobody starts it until Nick unparks 3034's work. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -66,7 +67,11 @@ None.
   added to the graph by name.
 
 **Out (do not do):**
-- 3D (3104's painter is over miniquad; a 3D graph waits for 3D on wgpu);
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3124 (a 3D render graph
+  on wgpu);
+- 3D passes in the graph (3124 decides how the graph hosts them, and its
+  build tickets do it);
 - a visual editor for the graph.
 
 ## Implementation steps

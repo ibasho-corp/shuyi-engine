@@ -3,11 +3,13 @@
 //! names, input to a test, not game code.
 
 use game::board::Board;
-use game::levels::LevelMenu;
 use shuyi::core::Pos;
 use shuyi::core::TurnRules;
 use shuyi::platform::harness::Harness;
+// ANCHOR: uses
+use shuyi::ui::screens::levels::{LevelProgress, LevelSelect, PROGRESS_KEY};
 use shuyi::ui::storage::Storage;
+// ANCHOR_END: uses
 
 /// The game on its first level.
 fn on_board() -> Harness<game::Data> {
@@ -83,12 +85,13 @@ fn undo_takes_back_a_push_and_nothing_before_the_start() {
 
 // ANCHOR: test_result
 #[test]
-fn a_won_level_hands_its_result_to_the_menu() {
+fn a_won_level_hands_its_result_to_the_select() {
     let mut h = on_board();
     h.keys("Right Right Enter");
     assert_eq!(h.screens(), ["title", "levels"]);
-    let menu = h.screen::<LevelMenu>().unwrap_or_else(|| panic!("no menu"));
-    assert_eq!(menu.focus, 1);
+    let select = h.screen::<LevelSelect<game::Data>>();
+    let select = select.unwrap_or_else(|| panic!("no select"));
+    assert_eq!(select.focus(h.ctx()), 1);
     h.keys("Enter");
     assert!(h.snapshot().contains("Two rows"), "{}", h.snapshot());
 }
@@ -102,7 +105,7 @@ fn confirm_does_nothing_on_a_level_not_won() {
 }
 
 #[test]
-fn cancel_leaves_the_menu_for_the_title() {
+fn cancel_leaves_the_select_for_the_title() {
     let mut h = game::game().harness();
     h.keys("Enter Backspace");
     assert_eq!(h.screens(), ["title"]);
@@ -110,23 +113,24 @@ fn cancel_leaves_the_menu_for_the_title() {
 
 // ANCHOR: test_save
 #[test]
-fn the_furthest_level_is_kept_and_opens_the_menu_there() {
+fn the_furthest_level_is_kept_and_a_new_select_starts_there() {
     let mut h = on_board();
-    assert_eq!(game::progress::furthest(&h.ctx().storage), 0);
+    assert_eq!(LevelProgress::furthest(&h.ctx().storage, PROGRESS_KEY), 0);
     h.keys("Right Right Enter");
-    assert_eq!(game::progress::furthest(&h.ctx().storage), 1);
-    // The menu made next, as on the next run, opens there.
-    let menu = LevelMenu::new(h.ctx());
-    assert_eq!((menu.focus, menu.open), (1, 2));
+    assert_eq!(LevelProgress::furthest(&h.ctx().storage, PROGRESS_KEY), 1);
+    // The select made next, as on the next run, starts there.
+    let select = game::stages::levels();
+    assert_eq!(select.focus(h.ctx()), 1);
+    assert_eq!(select.furthest(h.ctx()), 1);
 }
 // ANCHOR_END: test_save
 
 #[test]
 fn a_level_not_reached_cant_be_chosen() {
     let h = game::game().harness();
-    let menu = LevelMenu::new(h.ctx()).menu(h.ctx());
-    assert!(menu.items()[0].enabled);
-    assert!(!menu.items()[1].enabled);
+    let view = game::stages::levels().view(h.ctx());
+    assert!(view.menu.items[0].enabled);
+    assert!(!view.menu.items[1].enabled);
 }
 
 // ANCHOR: test_damaged
@@ -135,10 +139,10 @@ fn a_kept_progress_of_another_version_or_damaged_counts_as_none() {
     let mut h = game::game().harness();
     let storage = &mut h.ctx_mut().storage;
     storage
-        .write(game::progress::KEY, "(version: 9, furthest: 3)")
+        .write(PROGRESS_KEY, "(version: 9, furthest: 3)")
         .unwrap();
-    assert_eq!(game::progress::furthest(storage), 0);
-    storage.write(game::progress::KEY, "(version").unwrap();
-    assert_eq!(game::progress::furthest(storage), 0);
+    assert_eq!(LevelProgress::furthest(storage, PROGRESS_KEY), 0);
+    storage.write(PROGRESS_KEY, "(version").unwrap();
+    assert_eq!(LevelProgress::furthest(storage, PROGRESS_KEY), 0);
 }
 // ANCHOR_END: test_damaged

@@ -8,9 +8,8 @@ use std::rc::Rc;
 use shuyi_core::SimRng;
 
 use crate::faults::{Faults, PER_MILLE};
-use crate::transport::{
-    Channel, DisconnectReason, NetEvent, NetStats, PeerId, SendError, Transport,
-};
+use crate::stats::{NetStats, RoundTrip};
+use crate::transport::{Channel, DisconnectReason, NetEvent, PeerId, SendError, Transport};
 
 /// The default [`MemoryNetwork::max_message`]: 64 KiB.
 const DEFAULT_MAX_MESSAGE: usize = 64 * 1024;
@@ -55,12 +54,22 @@ const DEFAULT_MAX_MESSAGE: usize = 64 * 1024;
 /// # Faults
 ///
 /// [`with_faults`](Self::with_faults) makes a network that loses,
-/// duplicates and reorders `Unreliable` messages and delays every
-/// delivery. Its draws come from one `SimRng`, at each send in a fixed
-/// order: an `Unreliable` message draws its loss, its duplicate, its
-/// reordering, its delay and its copy's delay, five draws whatever comes
-/// up; a `Reliable` message and a disconnect draw one delay. So the same
-/// seed and the same sends give the same deliveries on every target.
+/// duplicates and reorders `Unreliable` messages, delays every delivery,
+/// and stalls and cuts links. Its draws come from one `SimRng`, in a fixed
+/// order:
+///
+/// - at each send, first its stall, when stalls are on and that direction
+///   of the link isn't stalled: one draw;
+/// - then an `Unreliable` message draws its loss, its duplicate, its
+///   reordering, its delay and its copy's delay, five draws whatever comes
+///   up; a `Reliable` message draws one delay;
+/// - a disconnect draws one delay;
+/// - at the end of each [`step`](Self::step), when cuts are on, each open
+///   link draws its cut, one draw each, the lower ids' pair first.
+///
+/// So the same seed and the same sends give the same deliveries on every
+/// target, and faults with no stall or cut give the deliveries they gave
+/// before those existed.
 ///
 /// - **`Unreliable`** messages may be lost (counted as
 ///   [`NetStats::dropped`] on the sender), arrive twice (the copy with its
@@ -74,6 +83,14 @@ const DEFAULT_MAX_MESSAGE: usize = 64 * 1024;
 ///   other end after the `Reliable` messages sent before the close, at a
 ///   drawn delay. Once an end is told, what else arrives on that link is
 ///   thrown away: messages still in flight from a closed peer.
+/// - **A stall** ([`Faults::with_stall`]) holds one direction of a link
+///   for its steps: whatever is due on it meanwhile, `Reliable` messages,
+///   a close and a link's `Connected` alike, waits, and arrives in order
+///   at the step after the stall. The other direction runs on.
+/// - **A cut** ([`Faults::with_cut`]) closes a link from the network's
+///   side: both ends are told at the next step, with
+///   [`DisconnectReason::Error`], and what was on its way on the link,
+///   both ways, is thrown away.
 /// - [`connect`](Self::connect) draws nothing: each end is told at the
 ///   next step.
 ///
@@ -129,8 +146,8 @@ struct Shared {
     max_message: usize,
     /// Each endpoint's inbox and counts, by its id.
     ends: Vec<End>,
-    /// Each linked pair, the lower id first: whether it is closed.
-    links: BTreeMap<(PeerId, PeerId), bool>,
+    /// Each linked pair, the lower id first, and how it stands.
+    links: BTreeMap<(PeerId, PeerId), Link>,
     /// Each direction of a link, sender first.
     ways: BTreeMap<(PeerId, PeerId), Way>,
     /// What is on its way, in delivery order.
@@ -138,6 +155,19 @@ struct Shared {
     /// The next item's number: the order of the sends.
     next_seq: u64,
 }
+
+/// How a linked pair stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Link {
+    Open,
+    /// An end closed it: it stays closed.
+    Closed,
+    /// The network cut it: [`MemoryNetwork::connect`] links it again.
+    Cut,
+}
+
+/// What a cut's two ends are told.
+const CUT: &str = "the link was cut";
 
 /// One endpoint's state.
 #[derive(Debug, Default)]
@@ -155,6 +185,10 @@ struct Way {
     /// The receiver has been told the sender is gone: what else arrives is
     /// thrown away.
     gone: bool,
+    /// The last step a stall holds it; none at or before now.
+    stalled_until: u64,
+    /// The steps the last message delivered on it took, from its send.
+    last_delay: Option<u64>,
 }
 
 /// When an item is delivered: by its step, then the held back last, then
@@ -171,6 +205,8 @@ struct Slot {
 struct Item {
     from: PeerId,
     to: PeerId,
+    /// The step it was sent at.
+    sent: u64,
     what: What,
 }
 
@@ -180,6 +216,8 @@ enum What {
     Connected,
     Message(Channel, Vec<u8>),
     Closed,
+    /// The network cut the link.
+    Cut,
 }
 
 impl Default for MemoryNetwork {
@@ -226,10 +264,12 @@ impl MemoryNetwork {
 
     /// Links endpoints `a` and `b`: each may send to the other from now
     /// on, and each sees [`NetEvent::Connected`] of the other at the next
-    /// step, whatever the faults, before anything the other sends. One
-    /// endpoint may be linked to many. A pair is linked once: linking it
-    /// again, even after a disconnect, does nothing (a peer that comes
-    /// back is a new endpoint).
+    /// step, whatever the faults but a stall, before anything the other
+    /// sends. One endpoint may be linked to many. A pair is linked once:
+    /// linking it again, even after a disconnect, does nothing (a peer
+    /// that comes back is a new endpoint), but a pair the network cut
+    /// ([`Faults::with_cut`]) is linked again, each end told after the
+    /// cut.
     ///
     /// # Panics
     ///
@@ -243,17 +283,23 @@ impl MemoryNetwork {
         );
         assert_ne!(a, b, "an endpoint is not linked to itself");
         let pair = (a.min(b), a.max(b));
-        if shared.links.contains_key(&pair) {
+        if matches!(shared.links.get(&pair), Some(Link::Open | Link::Closed)) {
             return;
         }
-        shared.links.insert(pair, false);
+        shared.links.insert(pair, Link::Open);
         let due = shared.now + 1;
         for (from, to) in [(b, a), (a, b)] {
+            // After a cut, its notice comes first and the `Connected`
+            // after it opens the way again: until an end is told of the
+            // new link, it hears nothing more of the old one's peer.
+            let gone = shared.ways.get(&(from, to)).is_some_and(|way| way.gone);
             shared.ways.insert(
                 (from, to),
                 Way {
                     reliable_due: due,
-                    gone: false,
+                    gone,
+                    stalled_until: 0,
+                    last_delay: None,
                 },
             );
             shared.push(due, false, from, to, What::Connected);
@@ -261,18 +307,27 @@ impl MemoryNetwork {
     }
 
     /// Delivers what is due at this step into the endpoints' inboxes: in
-    /// the order sent, the held back last.
+    /// the order sent, the held back last; a stalled direction's stay on
+    /// their way until the step after its stall. Then, when cuts are on,
+    /// draws each open link's cut.
     pub fn step(&mut self) {
-        let mut shared = self.shared.borrow_mut();
+        let shared = &mut *self.shared.borrow_mut();
         shared.now += 1;
         let now = shared.now;
-        while let Some(entry) = shared.flight.first_entry() {
-            if entry.key().due > now {
-                break;
+        let ways = &shared.ways;
+        let ready: Vec<Slot> = shared
+            .flight
+            .iter()
+            .take_while(|(slot, _)| slot.due <= now)
+            .filter(|(_, item)| !held_by_a_stall(ways, item, now))
+            .map(|(slot, _)| *slot)
+            .collect();
+        for slot in ready {
+            if let Some(item) = shared.flight.remove(&slot) {
+                shared.deliver(item);
             }
-            let item = entry.remove();
-            shared.deliver(item);
         }
+        shared.draw_cuts();
     }
 
     /// Replaces the faults, between steps, for the sends from now on;
@@ -293,7 +348,9 @@ impl MemoryNetwork {
 
     /// Sets the longest message a send takes, in bytes: a longer one is
     /// [`SendError::TooLarge`], so a test catches a message no real
-    /// backend would carry. 64 KiB unless set.
+    /// backend would carry. 64 KiB unless set. A real transport's limit
+    /// doesn't change while it lives ([`Transport::max_message`]): lower
+    /// it under a match only to test what a too long message does.
     pub fn set_max_message(&mut self, bytes: usize) {
         self.shared.borrow_mut().max_message = bytes;
     }
@@ -314,8 +371,16 @@ impl Shared {
     fn push(&mut self, due: u64, held: bool, from: PeerId, to: PeerId, what: What) {
         let seq = self.next_seq;
         self.next_seq += 1;
-        self.flight
-            .insert(Slot { due, held, seq }, Item { from, to, what });
+        let sent = self.now;
+        self.flight.insert(
+            Slot { due, held, seq },
+            Item {
+                from,
+                to,
+                sent,
+                what,
+            },
+        );
     }
 
     /// The step a send made now is delivered at: one draw.
@@ -331,17 +396,28 @@ impl Shared {
     }
 
     /// Hands `item` to its endpoint, unless the endpoint was told its
-    /// sender is gone.
+    /// sender is gone and this isn't a new link.
     fn deliver(&mut self, item: Item) {
-        let Item { from, to, what } = item;
+        let Item {
+            from,
+            to,
+            sent,
+            what,
+        } = item;
         let way = self.ways.entry((from, to)).or_default();
-        if way.gone {
+        if matches!(what, What::Connected) {
+            way.gone = false;
+        } else if way.gone {
             return;
         }
         let event = match what {
             What::Connected => NetEvent::Connected(from),
             What::Message(channel, bytes) => {
-                self.ends[index(to)].stats.record_received(bytes.len());
+                way.last_delay = Some(self.now - sent);
+                self.ends[index(to)]
+                    .stats
+                    .record_received(from, channel, bytes.len());
+                self.time_round_trip(from, to);
                 NetEvent::Message {
                     peer: from,
                     channel,
@@ -355,8 +431,31 @@ impl Shared {
                     reason: DisconnectReason::Closed,
                 }
             }
+            What::Cut => {
+                way.gone = true;
+                NetEvent::Disconnected {
+                    peer: from,
+                    reason: DisconnectReason::Error(CUT.to_string()),
+                }
+            }
         };
         self.ends[index(to)].inbox.push(event);
+    }
+
+    /// After a message from `from` reached `to`: when one has gone each
+    /// way, both ends' round trip is the two last delays added.
+    fn time_round_trip(&mut self, from: PeerId, to: PeerId) {
+        let delay = |way| self.ways.get(&way).and_then(|way: &Way| way.last_delay);
+        let (Some(there), Some(back)) = (delay((from, to)), delay((to, from))) else {
+            return;
+        };
+        let round_trip = RoundTrip::Steps(there + back);
+        self.ends[index(from)]
+            .stats
+            .record_round_trip(to, round_trip);
+        self.ends[index(to)]
+            .stats
+            .record_round_trip(from, round_trip);
     }
 
     /// Sends `bytes` from `from` to `to` on `channel`.
@@ -369,8 +468,8 @@ impl Shared {
     ) -> Result<(), SendError> {
         match self.links.get(&(from.min(to), from.max(to))) {
             None => return Err(SendError::UnknownPeer(to)),
-            Some(true) => return Err(SendError::Closed(to)),
-            Some(false) => {}
+            Some(Link::Closed | Link::Cut) => return Err(SendError::Closed(to)),
+            Some(Link::Open) => {}
         }
         if bytes.len() > self.max_message {
             return Err(SendError::TooLarge {
@@ -378,7 +477,10 @@ impl Shared {
                 max: self.max_message,
             });
         }
-        self.ends[index(from)].stats.record_sent(bytes.len());
+        self.ends[index(from)]
+            .stats
+            .record_sent(to, channel, bytes.len());
+        self.draw_stall(from, to);
         match channel {
             Channel::Reliable => {
                 let drawn = self.draw_due();
@@ -403,11 +505,11 @@ impl Shared {
         let copy_due = self.draw_due();
         let stats = &mut self.ends[index(from)].stats;
         if lost {
-            stats.record_dropped();
+            stats.record_dropped(to, Channel::Unreliable);
             return;
         }
         if twice {
-            stats.record_duplicated();
+            stats.record_duplicated(to, Channel::Unreliable);
         }
         let message = || What::Message(Channel::Unreliable, bytes.to_vec());
         self.push(due, held, from, to, message());
@@ -416,10 +518,61 @@ impl Shared {
         }
     }
 
+    /// Draws whether a send from `from` to `to` stalls that direction,
+    /// when stalls are on and it isn't stalled: one draw.
+    fn draw_stall(&mut self, from: PeerId, to: PeerId) {
+        let faults = self.faults;
+        let now = self.now;
+        let stalled = self
+            .ways
+            .get(&(from, to))
+            .is_some_and(|way| way.stalled_until > now);
+        if !faults.stalls() || stalled || !self.chance(faults.stall()) {
+            return;
+        }
+        let until = now.saturating_add(u64::from(faults.stall_steps()));
+        self.ways.entry((from, to)).or_default().stalled_until = until;
+    }
+
+    /// Draws each open link's cut, when cuts are on: one draw a link, in
+    /// the pairs' order.
+    fn draw_cuts(&mut self) {
+        let chance = self.faults.cut();
+        if chance == 0 {
+            return;
+        }
+        let open: Vec<(PeerId, PeerId)> = self
+            .links
+            .iter()
+            .filter(|(_, link)| **link == Link::Open)
+            .map(|(pair, _)| *pair)
+            .collect();
+        for pair in open {
+            if self.chance(chance) {
+                self.cut(pair);
+            }
+        }
+    }
+
+    /// Cuts the link of `pair`: what is on its way on it is thrown away,
+    /// and both ends are told at the next step.
+    fn cut(&mut self, pair: (PeerId, PeerId)) {
+        let (a, b) = pair;
+        self.links.insert(pair, Link::Cut);
+        self.flight
+            .retain(|_, item| (item.from.min(item.to), item.from.max(item.to)) != pair);
+        for way in [(a, b), (b, a)] {
+            self.ways.entry(way).or_default().stalled_until = 0;
+        }
+        let due = self.now + 1;
+        self.push(due, false, b, a, What::Cut);
+        self.push(due, false, a, b, What::Cut);
+    }
+
     /// Closes the link of `from` to `to`, if it is open.
     fn disconnect(&mut self, from: PeerId, to: PeerId) {
         match self.links.get_mut(&(from.min(to), from.max(to))) {
-            Some(closed @ false) => *closed = true,
+            Some(link @ Link::Open) => *link = Link::Closed,
             _ => return,
         }
         // The end that closed knows at the next step; the other end after
@@ -434,6 +587,16 @@ impl Shared {
         self.push(now + 1, false, to, from, What::Closed);
         self.push(after, false, from, to, What::Closed);
     }
+}
+
+/// Whether a stall holds `item` at step `now`. A cut's notice is never
+/// held: a stall on the pair linked again after it belongs to the new
+/// link, not the old one.
+fn held_by_a_stall(ways: &BTreeMap<(PeerId, PeerId), Way>, item: &Item, now: u64) -> bool {
+    !matches!(item.what, What::Cut)
+        && ways
+            .get(&(item.from, item.to))
+            .is_some_and(|way| way.stalled_until >= now)
 }
 
 /// `peer`'s place in [`Shared::ends`].
@@ -462,7 +625,11 @@ impl Transport for MemoryEndpoint {
     }
 
     fn stats(&self) -> NetStats {
-        self.shared.borrow().ends[index(self.id)].stats
+        self.shared.borrow().ends[index(self.id)].stats.clone()
+    }
+
+    fn max_message(&self) -> Option<usize> {
+        Some(self.shared.borrow().max_message)
     }
 }
 

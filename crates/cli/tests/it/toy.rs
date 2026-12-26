@@ -101,7 +101,7 @@ fn frame_png_writes_a_sheet_of_the_talk_typing_on() {
             &options.game,
             &options.script,
             Some(1),
-            Capture::new(3, 8).unwrap(),
+            Capture::new(8).and_then(|c| c.every(3)).unwrap(),
         )
         .unwrap();
     for pair in shots[..6].windows(2) {
@@ -141,7 +141,7 @@ fn frame_png_writes_a_gif_of_exactly_the_captured_frames() {
             &options.game,
             &options.script,
             Some(1),
-            Capture::new(3, 8).unwrap(),
+            Capture::new(8).and_then(|c| c.every(3)).unwrap(),
         )
         .unwrap();
     let mut decode = gif::DecodeOptions::new();
@@ -585,4 +585,146 @@ fn a_trace_file_that_cant_be_written_fails_with_the_file_code() {
             .starts_with("--perf-out taken/perf.jsonl: "),
     );
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn verify_plays_the_toys_scenarios_and_names_what_failed() {
+    use shuyi_cli::contract::verify::{self, VerifyInput};
+    let dir = scratch("toy-verify");
+    let plain = run_op::run_at(&ToyTools, &dir, &RunInput::default());
+    let top = plain.result.unwrap().top_screen;
+    let play = format!(
+        r#"(about: "The toy.", scenarios: [
+            (name: "opens", expect: [Is("/top_screen", "{top}"), Has("/frame")]),
+            (name: "waits", steps: [wait(0.1)], expect: [Is("/top_screen", "nowhere")]),
+        ])"#
+    );
+    fs::write(dir.join(verify::FILE), play).unwrap();
+    let answer = verify::verify(&ToyTools, &dir, &VerifyInput::default());
+    assert!(!answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    assert!(output.scenarios[0].passed, "{output:?}");
+    let failure = output.scenarios[1].failure.clone().unwrap();
+    assert_eq!(failure.found, Some(serde_json::json!(top)));
+    assert!(!failure.frame.unwrap().contains("--- colours ---"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The lobby's fade into the options (ticket 2339, ADR-0230): `frame-png`
+/// turns idle motion on, as a platform does, so the look plays, and its
+/// summary names it while it does. Half way, a golden picture (the `.png`
+/// beside the `.snap`).
+#[test]
+fn frame_png_shows_the_lobbys_fade_half_way_and_names_it() {
+    let shot = |extra: &[&str]| {
+        let mut all = vec!["out.png", "--lobby", "--keys", "f"];
+        all.extend_from_slice(extra);
+        let options = frame_png::parse_args(&args(&all), ToyTools.frame_options()).unwrap();
+        ToyTools
+            .frame(&options.game, &options.script, Some(1))
+            .unwrap()
+    };
+    let playing = shot(&[]);
+    let (screen, look) = playing.shows.split_once(", ").unwrap();
+    assert_eq!(screen, "options");
+    assert!(
+        look.starts_with("fade ") && look.ends_with("/1000"),
+        "{}",
+        playing.shows
+    );
+    assert_eq!(shot(&["--wait", "0.5"]).shows, "options");
+    let half = shot(&["--wait", "0.2"]);
+    assert!(half.shows.starts_with("options, fade "), "{}", half.shows);
+    let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
+    insta::assert_binary_snapshot!("lobby_fade_half_way.png", png);
+}
+
+/// The lobby's dissolve into Key bindings (ticket 4105): half way, half
+/// the cells are the lobby's and half the Key bindings', in the 4 × 4
+/// Bayer order. A golden picture (the `.png` beside the `.snap`).
+#[test]
+fn frame_png_shows_the_lobbys_dissolve_half_way() {
+    let all = args(&["out.png", "--lobby", "--keys", "Down f", "--wait", "0.2"]);
+    let options = frame_png::parse_args(&all, ToyTools.frame_options()).unwrap();
+    let half = ToyTools
+        .frame(&options.game, &options.script, Some(1))
+        .unwrap();
+    let (screen, look) = half.shows.split_once(", ").unwrap();
+    assert_eq!(screen, "key_bindings");
+    assert!(look.starts_with("dissolve "), "{}", half.shows);
+    let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
+    insta::assert_binary_snapshot!("lobby_dissolve_half_way.png", png);
+}
+
+/// The dot stopped (ticket 4153): its stop asks for a shake and a flash
+/// (`Ctx::shake`, `Ctx::flash`), and `frame-png`, which turns idle motion
+/// on as a platform does, paints the frame moved and veiled. The shake
+/// outlasts the flash, and a second later the frame is still. A golden
+/// sheet of 8 frames 2 frames apart from the stop (`--every 0.033
+/// --count 8 --columns 4`): the flash fading, the `@`'s box shaking (the
+/// `.png` beside the `.snap`).
+#[test]
+fn frame_png_shows_the_dots_stop_shaken_and_flashing() {
+    let options = |extra: &[&str]| {
+        let mut all = vec!["out.png", "--dot", "--keys", "Right"];
+        all.extend_from_slice(extra);
+        frame_png::parse_args(&args(&all), ToyTools.frame_options()).unwrap()
+    };
+    let shot = |extra: &[&str]| {
+        let options = options(extra);
+        ToyTools
+            .frame(&options.game, &options.script, Some(1))
+            .unwrap()
+    };
+    let stopped = shot(&[]);
+    assert_eq!(stopped.shows, "dot");
+    let still = shot(&["--wait", "1"]);
+    // Under the flash every pixel is whiter (the toy's `@`, one shade off
+    // its paper, is lost in it).
+    let red = |image: &Image| image.rgba.chunks(4).map(|p| p[1]).min();
+    assert!(red(&stopped.image) > red(&still.image));
+    // Once the flash has faded, the `@`'s box is still moved by the shake.
+    let (moved, at) = (
+        dot_box(&shot(&["--wait", "0.15"]).image),
+        dot_box(&still.image),
+    );
+    assert_ne!(moved, at);
+    assert_eq!(
+        (moved.2 - moved.0, moved.3 - moved.1),
+        (at.2 - at.0, at.3 - at.1),
+        "the same box, moved"
+    );
+    let options = options(&[]);
+    let capture = Capture::new(8).and_then(|c| c.every(2)).unwrap();
+    let shots = ToyTools
+        .frames(&options.game, &options.script, Some(1), capture)
+        .unwrap();
+    assert_eq!(shots[0].image, stopped.image);
+    let sheet = frame_png::sheet::build(&shots, capture.every, Some(4)).unwrap();
+    let png = encode_png(sheet.width, sheet.height, &sheet.rgba).unwrap();
+    insta::assert_binary_snapshot!("dot_stop_shaken_and_flashing.png", png);
+}
+
+/// The box of the pixels of `image` not of its most common colour: the
+/// dot's `@`, `(left, top, right, bottom)`.
+fn dot_box(image: &Image) -> (usize, usize, usize, usize) {
+    let mut counts = std::collections::BTreeMap::<&[u8], usize>::new();
+    for pixel in image.rgba.chunks(4) {
+        *counts.entry(pixel).or_default() += 1;
+    }
+    let ground = counts.iter().max_by_key(|(_, n)| **n).map(|(p, _)| *p);
+    let width = usize::try_from(image.width).unwrap_or_else(|e| panic!("{e}"));
+    let mut found = (usize::MAX, usize::MAX, 0, 0);
+    for (i, pixel) in image.rgba.chunks(4).enumerate() {
+        if Some(pixel) != ground {
+            let (x, y) = (i % width, i / width);
+            found = (
+                found.0.min(x),
+                found.1.min(y),
+                found.2.max(x),
+                found.3.max(y),
+            );
+        }
+    }
+    found
 }

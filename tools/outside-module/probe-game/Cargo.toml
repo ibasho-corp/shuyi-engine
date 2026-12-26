@@ -1,0 +1,21 @@
+[package]
+name = "probe-game"
+description = "A small game that installs the outside module shuyi-probe, driven by the Harness in its test; no window"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The engine by its front door, with `std` for its embedded files and no
+# window: the game runs only in its test.
+shuyi = { workspace = true, features = ["std"] }
+# The outside module it installs.
+shuyi-probe.workspace = true
+
+[dev-dependencies]
+# The Harness its test drives it with.
+shuyi-platform = { workspace = true, features = ["std", "harness"] }

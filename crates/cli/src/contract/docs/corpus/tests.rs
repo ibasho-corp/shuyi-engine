@@ -194,7 +194,7 @@ fn the_corpus_holds_every_kind_in_path_order() {
         .unwrap();
     assert_eq!(skill.title, "shuyi-input: Input: actions, never keys");
     assert!(
-        skill.text.starts_with("Input on Shuyi Engine"),
+        skill.text.starts_with("Use when reading input in a screen"),
         "{}",
         skill.text
     );
@@ -234,9 +234,64 @@ fn the_corpus_holds_every_kind_in_path_order() {
     );
 }
 
+/// An example's file as it is in the repository, by its path under
+/// `examples`.
+fn example_on_disk(path: &str) -> Vec<u8> {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(path);
+    std::fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()))
+}
+
+#[test]
+fn an_examples_rust_file_is_embedded_as_its_example_text() {
+    let path = "snake/src/rules.rs";
+    let (_, entry) = EXAMPLES.iter().find(|(p, _)| *p == path).unwrap();
+    let source = String::from_utf8(example_on_disk(path)).unwrap();
+    let text = example_text(&source);
+    assert!(text.len() * 4 < source.len(), "{text}");
+    assert_eq!(std::str::from_utf8(entry).unwrap(), text);
+    let chunk = chunks()
+        .into_iter()
+        .find(|c| c.path == format!("{EXAMPLES_ROOT}/{path}"))
+        .unwrap();
+    assert_eq!(chunk.text, text);
+}
+
+#[test]
+fn an_examples_markdown_file_is_embedded_whole() {
+    let (path, entry) = EXAMPLES
+        .iter()
+        .find(|(p, _)| has_extension(p, "md"))
+        .unwrap();
+    assert_eq!(*entry, example_on_disk(path).as_slice());
+}
+
+#[test]
+fn the_examples_tests_are_in_the_corpus() {
+    let chunks = chunks();
+    let test = chunks
+        .iter()
+        .find(|c| c.path == format!("{EXAMPLES_ROOT}/snake/tests/golden.rs"))
+        .unwrap();
+    assert_eq!(test.kind, super::super::HitKind::Example);
+}
+
+#[test]
+fn the_examples_table_is_smaller_than_their_files() {
+    let embedded: usize = EXAMPLES.iter().map(|(_, bytes)| bytes.len()).sum();
+    let whole: usize = EXAMPLES
+        .iter()
+        .map(|(path, _)| example_on_disk(path).len())
+        .sum();
+    println!("examples: {embedded} bytes embedded, {whole} in their files");
+    assert!(embedded * 2 < whole, "{embedded} of {whole}");
+}
+
 #[test]
 fn the_embedded_corpus_stays_small() {
     let sizes = embedded_bytes();
+    println!("{sizes:?}");
     let total: usize = sizes.iter().map(|(_, bytes)| bytes).sum();
     // The Learn pages, the snippets and the examples, as the ticket
     // planned them, under 1 MB; the tutorial's files the snippets show,

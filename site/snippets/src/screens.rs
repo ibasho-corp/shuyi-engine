@@ -11,7 +11,8 @@ use shuyi::core::prelude::TurnRules;
 use shuyi::prelude::audio::{AudioManifest, Samples};
 use shuyi::prelude::text::Lang;
 use shuyi::prelude::*;
-use shuyi::ui::debug::Gizmos;
+use shuyi::ui::ScreenHook;
+use shuyi::ui::debug::{DebugMenuScreen, Gizmos};
 
 use crate::Data;
 use crate::assets::Plan;
@@ -75,10 +76,10 @@ impl Screen<Data> for Title {
         let bg = c(EngineColor::Background);
         buf.fill_rect(buf.bounds(), Cell::new(' ', bg, bg));
         let view = Self::view(ctx);
-        print_centred(buf, 9, &view.title, c(EngineColor::Highlight), bg);
-        print_centred(buf, 11, &view.subtitle, c(EngineColor::TextDim), bg);
+        print_centered(buf, 9, &view.title, c(EngineColor::Highlight), bg);
+        print_centered(buf, 11, &view.subtitle, c(EngineColor::TextDim), bg);
         let last = i32::from(buf.height()) - 1;
-        print_centred(buf, last, &view.help, c(EngineColor::TextDim), bg);
+        print_centered(buf, last, &view.help, c(EngineColor::TextDim), bg);
     }
 }
 // ANCHOR_END: title
@@ -195,9 +196,9 @@ impl Screen<Data> for Leave {
         buf.fill_rect(area, Cell::new(' ', panel, panel));
         buf.draw_box(area, BoxStyle::Single, c(EngineColor::Border), panel);
         let question = ctx.text("leave.question");
-        print_centred(buf, 10, question, c(EngineColor::Text), panel);
+        print_centered(buf, 10, question, c(EngineColor::Text), panel);
         let help = ctx.text_with("leave.help", &[]);
-        print_centred(buf, 12, &help, c(EngineColor::TextDim), panel);
+        print_centered(buf, 12, &help, c(EngineColor::TextDim), panel);
     }
 }
 // ANCHOR_END: leave
@@ -300,6 +301,19 @@ impl GameData for OwnData {
 }
 // ANCHOR_END: game_data
 
+// ANCHOR: hooks
+/// The hooks of a game whose Debug action opens the engine's debug menu:
+/// the default hooks, with the debug hook set.
+pub fn hooks_with_a_debug_menu() -> GameHooks<OwnData> {
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<OwnData>::NAME, |ctx| {
+        Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<OwnData>::NAME];
+    hooks
+}
+// ANCHOR_END: hooks
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -310,6 +324,15 @@ mod tests {
     use super::*;
     use crate::assets::formats;
     use crate::game;
+
+    #[test]
+    fn the_debug_hook_opens_the_debug_menu_over_any_screen_but_its_own() {
+        let hooks = hooks_with_a_debug_menu();
+        let name = DebugMenuScreen::<OwnData>::NAME;
+        assert_eq!(hooks.debug.map(|hook| hook.name), Some(name));
+        assert_eq!(hooks.debug_screens, [name]);
+        assert!(hooks.first_key.is_none());
+    }
 
     #[test]
     fn each_screen_declares_the_actions_it_reads() {

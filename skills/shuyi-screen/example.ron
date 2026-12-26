@@ -18,19 +18,19 @@ Example(
         // The title's Confirm opens it while the game has no stage.
         Edit(
             file: "crates/game/src/title.rs",
-            find: "Confirm starts the first stage, if the game\n//! has one ([`crate::stages`]);",
-            replace: "Confirm starts the first stage, or the about\n//! screen while the game has none ([`crate::stages`]);",
+            find: "Confirm starts the first stage, if the game has\n//! one ([`stages::start`]);",
+            replace: "Confirm starts the first stage, or the about\n//! screen while the game has none ([`stages::start`]);",
         ),
-        Edit(file: "crates/game/src/title.rs", find: "use crate::{Data, stages};", replace: "use crate::about::About;\nuse crate::{Data, stages};"),
+        Edit(file: "crates/game/src/title.rs", find: "use crate::{Data, stages, stages::Action};", replace: "use crate::about::About;\nuse crate::{Data, stages, stages::Action};"),
         Edit(
             file: "crates/game/src/title.rs",
-            find: "    /// Confirm, if there is a stage to start, and Cancel to leave.\n    fn actions(&self) -> Option<Vec<UiAction>> {\n        let mut actions = vec![UiAction::Cancel];\n        if !stages::names().is_empty() {\n            actions.insert(0, UiAction::Confirm);\n        }\n        Some(actions)\n    }",
-            replace: "    /// Confirm, to start the first stage or open the about screen, and\n    /// Cancel to leave.\n    fn actions(&self) -> Option<Vec<UiAction>> {\n        Some(vec![UiAction::Confirm, UiAction::Cancel])\n    }",
+            find: "    /// Confirm, if there is a stage to start, and Cancel to leave.\n    fn actions(&self) -> Option<Vec<Action>> {\n        let play = (!stages::names().is_empty()).then_some(Action::Confirm);\n        Some(play.into_iter().chain([Action::Cancel]).collect())\n    }",
+            replace: "    /// Confirm, to start the first stage or open the about screen, and\n    /// Cancel to leave.\n    fn actions(&self) -> Option<Vec<Action>> {\n        Some(vec![Action::Confirm, Action::Cancel])\n    }",
         ),
         Edit(
             file: "crates/game/src/title.rs",
-            find: "        if input.actions.contains(&UiAction::Confirm)\n            && let Some(stage) = stages::first(ctx)\n        {\n            return Transition::Push(stage);\n        }",
-            replace: "        if input.actions.contains(&UiAction::Confirm) {\n            let next = stages::first(ctx).unwrap_or_else(|| Box::new(About));\n            return Transition::Push(next);\n        }",
+            find: "        if input.actions.contains(&Action::Confirm)\n            && let Some(stage) = stages::start(ctx)\n        {\n            return Transition::Push(stage);\n        }",
+            replace: "        if input.actions.contains(&Action::Confirm) {\n            let next = stages::start(ctx).unwrap_or_else(|| Box::new(About));\n            return Transition::Push(next);\n        }",
         ),
         // Its text, by key, in the game's English; `{Cancel}` names the
         // player's own key.

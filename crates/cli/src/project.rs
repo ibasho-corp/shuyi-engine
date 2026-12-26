@@ -67,6 +67,35 @@ impl Project {
         Self::load(root).map_err(|e| (codes::PROJECT_FILE, e))
     }
 
+    /// The first `shuyi.ron` from `start` up to `until` (the root [`find`](Self::find)
+    /// found, or the top if it found none) that is there but isn't a file
+    /// [`find`](Self::find) reads: a folder, a link that leads nowhere, a pipe, or one
+    /// it may not look at. [`find`](Self::find) passes over it to a project above, or
+    /// to none; a tool that writes (`patch`) refuses it instead, as a
+    /// project that doesn't read ([`codes::PROJECT_FILE`]). Never opened:
+    /// a pipe would block.
+    pub fn passed_over(start: &Path, until: Option<&Path>) -> Option<(Code, String)> {
+        for dir in start.ancestors() {
+            if Some(dir) == until {
+                return None;
+            }
+            let file = dir.join(FILE);
+            let why = match fs::metadata(&file) {
+                Ok(meta) if meta.is_file() => return None,
+                Ok(_) => "not a file".to_owned(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    if fs::symlink_metadata(&file).is_err() {
+                        continue;
+                    }
+                    "a link that leads nowhere".to_owned()
+                }
+                Err(e) => e.to_string(),
+            };
+            return Some((codes::PROJECT_FILE, format!("{}: {why}", file.display())));
+        }
+        None
+    }
+
     /// The part `part` of the config, named `name`, or the error that
     /// names it as missing (a [`codes::PROJECT_FILE`] problem).
     pub fn part<'a, T>(&self, part: &'a Option<T>, name: &str) -> Result<&'a T, String> {
@@ -141,6 +170,10 @@ pub struct Config {
     /// The folder of the game's files, which `run --watch` lays over the
     /// embedded ones: `assets` unless it says.
     pub assets: Option<String>,
+    /// The Blender program `blender run` runs, from the project's root
+    /// (`C:/Tools/Blender 4.2/blender.exe`): unless given, it looks on
+    /// `PATH`, then in the usual install folders (ADR-0227).
+    pub blender: Option<String>,
     /// How `shuyi new` made the game, which it writes and no tool reads
     /// (ADR-0013 §2).
     pub created_with: Option<CreatedWith>,
@@ -159,6 +192,46 @@ pub struct CreatedWith {
     pub version: String,
     /// Every answer, by question, the defaults among them.
     pub answers: crate::template::Answers,
+    /// The engine whose `shuyi new` wrote the files, or the one it was asked
+    /// for; none in a game made before it was kept, as the three below.
+    #[serde(default)]
+    pub engine: Option<CreatedEngine>,
+    /// The name the files were filled with.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The reverse-DNS id the files were filled with.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// The name of the saves' folder the files were filled with; none for
+    /// the id's.
+    #[serde(default)]
+    pub storage: Option<String>,
+}
+
+/// The engine a game was made on, as `created_with` keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+// More places may come (ADR-0039).
+#[non_exhaustive]
+pub enum CreatedEngine {
+    /// A release: `release(version: "0.1.0", commit: "…")`.
+    Release {
+        /// Its version.
+        version: String,
+        /// Its tag's commit, 40 hex digits.
+        commit: String,
+    },
+    /// A commit, as it was given: `rev("…")`.
+    Rev(String),
+    /// The `main` branch: `main(commit: "…")`, or `main()` when the `shuyi`
+    /// that made the game didn't know its commit.
+    Main {
+        /// The commit of the `shuyi` that made the game.
+        #[serde(default)]
+        commit: Option<String>,
+    },
+    /// A checkout on the machine that made the game.
+    Path,
 }
 
 /// `rules`, read from one name, a list of them, or either in `Some(…)`
@@ -305,6 +378,7 @@ impl AppPart {
 /// How a game shows its frame on one target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct TargetSetting {
     /// Its frame's width and height, in logical pixels.
     pub frame: (u16, u16),
@@ -325,6 +399,7 @@ pub type Scale = shuyi_ui::frame::console::ScaleMode;
 /// runs it with `cargo run` for the commands that need the game.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct GameProgram {
     /// Its package.
     pub package: String,
@@ -336,6 +411,19 @@ pub struct GameProgram {
     pub features: Vec<String>,
     /// Arguments before the command's.
     pub args: Vec<String>,
+    /// The folder of the cargo workspace it is a member of, from the
+    /// project's folder (`"../.."`), to build it as that workspace's own
+    /// `cargo build` and `cargo test` do: from the workspace's manifest,
+    /// with no `-p`, so cargo turns on each crate's features as it does
+    /// for the whole workspace, and reuses the crates those builds made in
+    /// place of compiling them again with other features.
+    /// It needs the program named (`bin` or `example`), and that name the
+    /// only one of its kind in the workspace, and a workspace whose plain
+    /// `cargo build` builds every member (no root package and no
+    /// `default-members`), and the package named by its plain name, not a
+    /// package spec (`game@1.2.3`). Without a program's name, or with a
+    /// spec, the package is built alone, with `-p`, as with None.
+    pub workspace: Option<String>,
 }
 
 impl GameProgram {
@@ -356,10 +444,23 @@ impl GameProgram {
     }
 
     /// `first`, then the arguments that pick the program and its
-    /// features.
+    /// features: in its package alone, or in its whole workspace
+    /// ([`Self::workspace`]), where a feature is its package's.
     fn selected(&self, first: &[&str]) -> Vec<String> {
         let mut out: Vec<String> = first.iter().map(|s| (*s).to_owned()).collect();
-        out.extend(["-p".to_owned(), self.package.clone()]);
+        // Without its program's name, cargo would pick a program among
+        // all the members, maybe another's; and a feature is qualified by
+        // a package's plain name, not a package spec (`game@1.2.3`).
+        let named = self.bin.is_some() || self.example.is_some();
+        let plain = !self.package.contains(['@', ':', '#', '/']);
+        let workspace = self.workspace.as_ref().filter(|_| named && plain);
+        match workspace {
+            Some(dir) => {
+                let manifest = format!("{}/Cargo.toml", dir.trim_end_matches(['/', '\\']));
+                out.extend(["--manifest-path".to_owned(), manifest]);
+            }
+            None => out.extend(["-p".to_owned(), self.package.clone()]),
+        }
         if let Some(bin) = &self.bin {
             out.extend(["--bin".to_owned(), bin.clone()]);
         }
@@ -367,7 +468,24 @@ impl GameProgram {
             out.extend(["--example".to_owned(), example.clone()]);
         }
         if !self.features.is_empty() {
-            out.extend(["--features".to_owned(), self.features.join(",")]);
+            let features: Vec<String> = match workspace {
+                // Each of cargo's features, which a string may hold several
+                // of, split by commas or white space as cargo splits them;
+                // one already a package's (`game/tools`) stays as it is.
+                Some(_) => (self.features.iter())
+                    .flat_map(|list| list.split(|c: char| c == ',' || c.is_whitespace()))
+                    .filter(|feature| !feature.is_empty())
+                    .map(|feature| {
+                        if feature.contains('/') {
+                            feature.to_owned()
+                        } else {
+                            format!("{}/{feature}", self.package)
+                        }
+                    })
+                    .collect(),
+                None => self.features.clone(),
+            };
+            out.extend(["--features".to_owned(), features.join(",")]);
         }
         out
     }
@@ -376,6 +494,7 @@ impl GameProgram {
 /// What `check-keys` scans and lets through.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct CheckKeys {
     /// Rust source folders scanned (tests left out).
     pub rust: Vec<String>,
@@ -403,6 +522,7 @@ pub struct CheckKeys {
 /// What `check-text` scans and lets through.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct CheckText {
     /// The screens' Rust source folder.
     pub dir: String,
@@ -426,6 +546,7 @@ pub struct CheckText {
 /// `font-atlas`'s rules.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct FontAtlas {
     /// The glyphs an atlas must have, in any order.
     pub required_glyphs: String,
@@ -444,6 +565,7 @@ pub struct FontAtlas {
 /// ([`crate::glyph_tiles`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct GlyphTiles {
     /// The folder holding the font atlas (`atlas.png` and `atlas.ron`).
     pub font: String,
@@ -462,6 +584,7 @@ pub struct GlyphTiles {
 /// One tile of a [`GlyphTiles`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct GlyphTile {
     /// Its glyphs, side by side and centred.
     pub glyphs: String,
@@ -580,6 +703,7 @@ pub struct RevealCapture {
 /// The web build.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct Web {
     /// The game's binary's package.
     pub package: String,
@@ -767,6 +891,9 @@ impl Edition {
 /// checked out into a git-ignored folder at a pinned commit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+// Read from `shuyi.ron`, or built with `default()` and its fields assigned:
+// it grows, so `#[non_exhaustive]` (ADR-0039 kinds 4 and 5).
+#[non_exhaustive]
 pub struct PrivateAssets {
     /// The repository.
     pub url: String,
@@ -787,12 +914,81 @@ pub struct PrivateAssets {
     /// What a refused clone or fetch says about who may read the
     /// repository.
     pub no_access: String,
+    /// `check-leaks`: how a quote of the private files is found, and the
+    /// uploads a job with them may make.
+    pub leaks: Leaks,
+}
+
+/// `check-leaks`' rules ([`crate::check_leaks`]): no tracked file quotes a
+/// line of the private scripts or a row of the private maps, and no
+/// workflow job that checks the private files out caches `target/` or
+/// uploads an artifact not allowed. Every field has a default.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+// Read from `shuyi.ron`, or built with `default()` and its fields assigned:
+// it may grow (ADR-0039 kinds 4 and 5).
+#[non_exhaustive]
+pub struct Leaks {
+    /// How many words in a row of a line make a quote: fewer find common
+    /// phrases ("at the end of the") everywhere. 7 by default.
+    pub phrase: usize,
+    /// The fewest words of a line shorter than `phrase` that is looked for
+    /// whole, as written. 4 by default.
+    pub short: usize,
+    /// The fewest characters of a map row that is looked for (with three
+    /// kinds of tile or more). 12 by default.
+    pub row: usize,
+    /// The tracked files not searched, by path prefix: `["tickets/"]` by
+    /// default. A `README.md` is searched wherever it is.
+    pub unsearched: Vec<String>,
+    /// The uploads a job with the private files may make: a release's
+    /// packages, which publish them inside the program anyway, and reports
+    /// that hold no build of them. None by default.
+    pub uploads: Vec<AllowedUpload>,
+    /// The private files' action, as a step's `uses:` names it: a job with
+    /// a step that uses it checks them out. The template's,
+    /// `./.github/actions/private-files`, by default.
+    pub action: String,
+    /// Globs, relative to the private checkout, of the data tables whose
+    /// string values are looked for like a script's lines (RON, JSON, CSV,
+    /// by extension); the `lang/<tag>/*.ron` packs are read without being
+    /// listed. `*` is within a folder, `**` any folders. None by default.
+    pub text: Vec<String>,
+}
+
+impl Default for Leaks {
+    fn default() -> Self {
+        Self {
+            phrase: 7,
+            short: 4,
+            row: 12,
+            unsearched: vec!["tickets/".to_owned()],
+            uploads: Vec::new(),
+            action: "./.github/actions/private-files".to_owned(),
+            text: Vec::new(),
+        }
+    }
+}
+
+/// An upload a job with the private files may make ([`Leaks::uploads`]):
+/// the workflow's file name (`export.yml`), the job's id, and the artifact,
+/// as its step's `name:` or one of its `path:` lines is written.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AllowedUpload {
+    /// The workflow's file name, in `.github/workflows/`.
+    pub workflow: String,
+    /// The job's id.
+    pub job: String,
+    /// The artifact's `name:`, or one of its `path:` lines, as written.
+    pub artifact: String,
 }
 
 /// The files of the private checkout that need a credit before `--pin`
 /// writes the pin.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
 pub struct Credited {
     /// The credits file, in the project's root.
     pub file: String,
@@ -1057,6 +1253,7 @@ mod tests {
             example: Some("toy".to_owned()),
             features: args(&["toy", "x"]),
             args: args(&["--first"]),
+            workspace: None,
         };
         assert_eq!(
             example.cargo_args("lang-status", &[]),
@@ -1092,6 +1289,61 @@ mod tests {
                 "toy,x"
             ])
         );
+        // In its workspace: from the workspace's manifest, its features
+        // its package's.
+        let member = GameProgram {
+            package: "game".to_owned(),
+            example: Some("tools".to_owned()),
+            features: args(&["tools", "x"]),
+            workspace: Some("../../".to_owned()),
+            ..GameProgram::default()
+        };
+        assert_eq!(
+            member.cargo_build_args(),
+            args(&[
+                "build",
+                "--manifest-path",
+                "../../Cargo.toml",
+                "--example",
+                "tools",
+                "--features",
+                "game/tools,game/x"
+            ])
+        );
+        assert_eq!(
+            member.cargo_args("check", &[])[..4],
+            args(&["run", "--quiet", "--manifest-path", "../../Cargo.toml"])
+        );
+        // Several features in one string, as cargo reads them: each its
+        // package's.
+        let listed = GameProgram {
+            features: args(&["tools, x", "y\tz\nother/w"]),
+            ..member.clone()
+        };
+        assert_eq!(
+            listed.cargo_build_args()[5..],
+            args(&["--features", "game/tools,game/x,game/y,game/z,other/w"])
+        );
+        // A package named by a spec, not its plain name: the package
+        // alone.
+        for spec in ["game@1.2.3", "game:1.2.3", "path+file:///g#1.2.3"] {
+            let versioned = GameProgram {
+                package: spec.to_owned(),
+                features: args(&["tools"]),
+                ..member.clone()
+            };
+            assert_eq!(versioned.cargo_build_args()[1..3], args(&["-p", spec]));
+        }
+        // Its program not named, cargo could pick another member's: the
+        // package alone.
+        let unnamed = GameProgram {
+            example: None,
+            ..member.clone()
+        };
+        assert_eq!(
+            unnamed.cargo_build_args(),
+            args(&["build", "-p", "game", "--features", "tools,x"])
+        );
     }
 
     #[test]
@@ -1114,6 +1366,29 @@ mod tests {
         let (code, error) = Project::find(&deep).unwrap_err();
         assert_eq!(code, codes::NO_PROJECT);
         assert!(error.starts_with("no shuyi.ron in "), "{error}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_shuyi_ron_find_passes_over_is_named_for_a_tool_that_writes() {
+        let dir = std::env::temp_dir().join(format!("shuyi-passed-{}", std::process::id()));
+        let deep = dir.join("a/b");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(dir.join(FILE), "()").unwrap();
+        let found = Project::find(&deep).unwrap();
+        assert_eq!(Project::passed_over(&deep, Some(&found.root)), None);
+        // A folder named `shuyi.ron` between: `find` goes on above it.
+        fs::create_dir_all(dir.join("a").join(FILE)).unwrap();
+        assert_eq!(Project::find(&deep).unwrap().root, dir);
+        let (code, why) = Project::passed_over(&deep, Some(&dir)).unwrap();
+        assert_eq!(code, codes::PROJECT_FILE);
+        assert!(why.ends_with("not a file"), "{why}");
+        // With no project above, the top is the end.
+        fs::remove_file(dir.join(FILE)).unwrap();
+        assert!(Project::passed_over(&deep, None).is_some());
+        fs::remove_dir_all(dir.join("a").join(FILE)).unwrap();
+        assert_eq!(Project::passed_over(&deep, None), None);
         fs::remove_dir_all(&dir).unwrap();
     }
 

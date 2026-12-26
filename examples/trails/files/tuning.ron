@@ -1,0 +1,18 @@
+// The game's numbers (`trails::rules::Tuning`). The platform steps 60
+// times a second; a rider moves every `60 / moves_per_second` of them.
+(
+    // The moves a rider makes a second: a divisor of 60 (5, 6, 10, 12, 15,
+    // 20, 30 or 60). Online, a room steps 15 times a second too.
+    moves_per_second: 15,
+    // The moves after which a round ends with no winner: three minutes.
+    max_round_steps: 2700,
+    // The moves between the end of a round and the next: three seconds.
+    pause_steps: 45,
+    // A crashed rider's trail vanishes at once, opening the arena again.
+    clear_on_crash: true,
+    // The most cells a bot's flood fill counts, looking for room.
+    bot_look: 128,
+    // How often, in a thousand moves, a bot picks any safe move instead of
+    // the one with the most room.
+    bot_mistake_per_mille: 30,
+)

@@ -1,49 +1,27 @@
 # AGENTS.md
 
-How to work on Shuyi Engine. This applies to people and coding agents
-alike; Claude Code reads it through `CLAUDE.md`.
+How to work on Shuyi Engine, for people and coding agents alike
+(Claude Code reads it through `CLAUDE.md`, Codex directly).
 
 Shuyi Engine is an open-source 2D game engine in Rust (MIT OR Apache-2.0).
 It is carved out of the game **Visions of Shuyi**
-(`github.com/Zafnok/visions-of-shuyi`), a paid, proprietary game. That
-game stays the engine's first user. Read [`README.md`](README.md), then
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+(`github.com/ibasho-corp/visions-of-shuyi`), a paid, proprietary game. That
+game stays the engine's first user. What the engine is: [`README.md`](README.md).
+The plan, in product terms: [`docs/ROADMAP.md`](docs/ROADMAP.md), for a
+product question (`cargo xtask tickets ready` reads its order).
 
-Where each kind of fact is written, and what each task reads first, is in
-[`docs/README.md`](docs/README.md), the docs map (the `document` skill).
+The docs map, [`docs/README.md`](docs/README.md), says where each kind of
+fact is written: look up the rows for what you change. The repository's
+parts: [`docs/repository.md`](docs/repository.md).
 
 ## Shared instructions and skills
 
-`AGENTS.md` is the shared instruction source. `CLAUDE.md` imports it for
-Claude Code; Codex reads it directly. Use the same rules with any model.
-Each ticket names its Claude/OpenAI model pair on the `model` line
-(`tickets/README.md`). Choose the member for the current harness; effort
-is separate. Opus pairs with Sol; Fable pairs with Astra.
-
-The portable workflows and their resources live in `.claude/skills/` for
-compatibility with existing links and the pinned engine skill-pack updater.
-Codex discovers `.agents/skills/` loaders that read those same workflows.
-Edit the shared source, then run `pwsh -File scripts/sync-agent-skills.ps1`;
-`-Check` verifies that every loader is current. Run it after updating the
-engine skill pack too. These are regular tracked files: no symlinks or
-Windows administrator rights are needed. A new chat may be needed to
-discover newly added skills.
-
-Use the current harness's tools for questions, plans, shell commands and
-optional delegation; a named tool in a workflow describes an operation,
-not a requirement to change harnesses. If a tool is unavailable, use an
-equivalent operation while preserving the checks and authorization rules.
-Harness-specific hooks do not run everywhere: execute the workflow's
-required checks explicitly. Do not alter another harness's settings to
-make a shared instruction work.
-
-Each harness's shared settings for this repository are tracked:
-`.mcp.json` and `.claude/settings.json` for Claude Code, and
-`.codex/config.toml` for Codex (the same `shuyi` MCP server, and the
-timeout its first build needs). One machine's settings stay out:
-`.claude/settings.local.json`, or Codex's `~/.codex/config.toml`. A merge
-commit brings no file of its own: `cargo xtask check-merges` fails one
-that changes more than resolving its parents needs (ticket 2065).
+The workflows live in `.claude/skills/`, which Codex finds through
+`.agents/skills/` (the `document` skill), and a ticket's `model` line is
+read as `tickets/README.md`'s *Model and effort guidance* says. Use the
+current harness's tools, run a workflow's required checks yourself where
+no hook runs them, and never change another harness's settings to make a
+shared instruction work.
 
 ## Who decides what
 
@@ -58,9 +36,13 @@ that changes more than resolving its parents needs (ticket 2065).
 
 ## Hard rules
 
-1. **Work one ticket at a time** from `tickets/open/`, with the
-   `work-ticket` skill. One ticket = one branch = one PR. The PR moves the
-   ticket to `tickets/done/`. Two exceptions, each one PR:
+1. **One ticket per worker** from `tickets/open/`, with the
+   `work-ticket` skill. Each worker works one ticket: one ticket = one
+   branch = one PR, and the PR moves the ticket to `tickets/done/`. A
+   chat may conduct several workers at once through Shuyi Crew's
+   conductor, up to the user's agent count, a hard cap on the whole
+   task (`work-ticket` §1, [decision of 2026-11-28](docs/decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane),
+   `D-2026-11-28.40`). Two exceptions, each one PR:
    - a GitHub issue labelled `sonar`, filed weekly from SonarCloud and
      fixed with the `sonar-fix` skill
      ([ADR-0017](docs/adr/0017-sonar-backlog-becomes-batched-github-issues.md));
@@ -91,23 +73,23 @@ that changes more than resolving its parents needs (ticket 2065).
      `cargo xtask check-layers` checks them ([ADR-0032](docs/adr/0032-the-layers-as-data-checked-over-cargo-metadata-a-float-ban-in-the-simulations-and-a-new-games-rules-crate-kept-pure.md)).
      A new engine crate, engine edge or outside crate of a pure crate adds
      its line there in the same PR.
-6. **Tests are the review.** Run the `run-gates` skill before pushing:
-   locally `cargo xtask gates --fast` plus clippy and the tests of the
-   crates the diff touches; the full `cargo xtask gates` is CI's, and a
-   slow gate runs locally only to reproduce a CI failure on it
-   ([ADR-0166](docs/adr/0166-fast-gates-locally-the-full-gates-in-ci.md)).
-   Never weaken a gate to pass it. CI also measures coverage, scans
-   with SonarCloud, audits the workflows with zizmor and the code with
-   CodeQL; a zizmor finding wrong here goes in `.github/zizmor.yml` with
-   why. A Sonar finding is argued with in
-   `tools/sonar-triage/policy.jsonc`, never with `// NOSONAR` or
-   `#[allow]` (the `sonar-triage` skill).
-7. **Licenses.** The engine is MIT OR Apache-2.0. Ship only
-   dependencies and assets under the permissive licenses in ADR-0002 §8:
-   no GPL, LGPL, MPL or copyleft, nothing non-commercial, nothing that
-   costs money. Watch default features that pull in denied code
-   (ADR-0004 §7). Every non-crate asset goes in `THIRD_PARTY_ASSETS.md`
-   once one exists.
+6. **Tests are the review.** Nick reviews no code, so the gates are the
+   review: run the `run-gates` skill before pushing (fast gates locally,
+   the full gates in CI,
+   [ADR-0166](docs/adr/0166-fast-gates-locally-the-full-gates-in-ci.md)).
+   Never weaken a gate to pass it. A scanner's finding wrong here is
+   argued with in its file, with why, never with `// NOSONAR` or
+   `#[allow]` (`run-gates`, *Hooks and scanners*; `sonar-triage`). CodeRabbit's
+   comments are advice
+   ([ADR-0174](docs/adr/0174-coderabbit-reviews-every-pr-as-advice.md)),
+   and it reviews only a PR that adds an ADR and changes code, once, on request
+   ([ADR-0233](docs/adr/0233-coderabbit-reviews-on-request-for-big-changes.md)).
+7. **Licenses.** Ship only dependencies and assets under ADR-0002 §8's
+   permissive licenses: no copyleft (GPL, LGPL, MPL), nothing
+   non-commercial or paid. Check default features for denied code
+   (ADR-0004 §7). Other assets go in `THIRD_PARTY_ASSETS.md`. No copyleft
+   source in a session here
+   ([ADR-0250](docs/adr/0250-agent-written-code-provenance.md)).
 8. **Never hard-code a key.** Engine code and games react to actions, and
    text names keys through the player's keymap (`input-actions` skill).
 9. **Graphics are a skin.** Logic builds plain-data views and scenes, and a
@@ -130,70 +112,65 @@ that changes more than resolving its parents needs (ticket 2065).
     A new dependency a game doesn't strictly need, and that adds to a
     shipped game's size, comes behind a cargo feature a game can turn
     off. The ticket says its default and how much bigger a game gets.
+14. **A fixed problem stays fixed** (ticket 3574). A fix covers the
+    problem's whole class (every writer, thread, test or path of its
+    kind), not the one instance that failed, and leaves a guard that
+    fails when it comes back: a test, a `cargo xtask` check, a lint.
+    A sentence in a skill or the notes is not a guard. The ticket's
+    `Guard:` line names it (the `work-ticket` skill, §5).
+
+## When the task or the setup is broken
+
+A missing tool, a failed credential, a command that fails silently, a
+ticket that contradicts the code: stop that step, tell the user the exact
+command and error, and record it in the ticket's completion notes or a new
+ticket (`write-ticket`). A broken setup is never a reason to route around
+a gate or a hook.
 
 ## Working with the game repository
 
-- The engine's code was carved in the game repository's `engine/` folder
-  (game tickets 1102–1118 and 1154) and moved here with its history (game
-  ticket 1131). [`docs/carve.md`](docs/carve.md) says what came from where.
 - The game depends on this repository by a pinned git revision (its
   `shuyi-engine.rev`). A game change that needs an engine change is an
-  engine PR here first, then a game PR that moves the pin. The game's
-  `cargo xtask engine` checks this repository out inside the game at the
-  pin, so one working copy edits both while the change is made.
+  engine PR here first, then a game PR that moves the pin.
 - A change here must not break the game at its next pin bump: when an
   API changes, write a `Breaking:` line in the ticket's completion notes
   (CI's `api` job finds the change, [ADR-0038](docs/adr/0038-the-public-api-gate-a-listing-diff-and-semver-checks-on-every-pr-and-a-breaking-line-for-each-break.md)),
   and the game's PR that moves the pin follows it.
-- Ticket ids:
-  - `1119`–`1150` moved here from the game repository and kept their
-    numbers.
-  - New engine tickets use `2001` and up (blocks in
-    [`tickets/README.md`](tickets/README.md)).
-  - Any other four-digit id in the text is a game ticket.
-  - In `blocked_by`, a game ticket is written `"game#NNNN"`. The game
-    writes this repository's tickets `"engine#NNNN"`.
-- A request from the game becomes a ticket here as the `write-ticket`
-  skill's "A request from the game" says. The game's half of the process
-  is its `engine-change` skill
-  (`github.com/Zafnok/visions-of-shuyi/blob/main/.claude/skills/engine-change/SKILL.md`).
-- ADRs: "ADR-NNNN" means this repository's. "game ADR-NNNN" means the
-  game's (`github.com/Zafnok/visions-of-shuyi/tree/main/docs/adr`).
-- The study behind all of this: the game repository's
-  `docs/engine/feasibility.md` (the report to Nick) and
-  `docs/engine/boundary.md` (every module of the game, engine or game).
+- Ticket ids: `1119`–`1150` came from the game with their numbers;
+  engine tickets are `2001` and up; any other bare four-digit id is a
+  game ticket, a prefixed one (`game#`, `crew#`) its prefix's
+  repository's. "ADR-NNNN" is ours; "game ADR-NNNN" the game's.
+- A request from the game: the `write-ticket` skill. Origins:
+  [`docs/carve.md`](docs/carve.md).
+
+### Sibling repositories
+
+**Shuyi Crew** (the orchestrator) and **Shuyi Studio** are Nick's, free,
+in `github.com/ibasho-corp/shuyi-crew`. **Shuyi Crew is required to develop the engine, and optional
+to use it** ([decision of 2026-12-12](docs/decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine),
+[ADR-0214](docs/adr/0214-crew-develops-the-engine.md)): the engine's
+gates, CI, hooks and workflows may run it, pinned
+([`docs/crew-pins.md`](docs/crew-pins.md)), but nothing the engine ships
+needs it (ADR-0248); `cargo xtask check-siblings` holds the shipped side.
+Rule 12 is about other people's projects: a ticket may wait on one of
+Shuyi Crew's.
 
 ## Environment
 
-- Nick's machine: Windows 11, Rust with the **GNU** host toolchain; **no
-  MSVC**. Never require MSVC locally; CI may use MSVC on GitHub runners.
-- Local builds need MSYS2's mingw-w64 toolchain (`winget install -e --id
-  MSYS2.MSYS2`, then `pacman -S mingw-w64-x86_64-gcc`), on `PATH` as
-  `C:\msys64\mingw64\bin`.
-- Use `cargo install --locked <tool>`; `cargo-binstall` doesn't build
-  there.
-- On Linux, in a dev container or in a cloud agent's container, `bash
-  scripts/setup-linux.sh` installs the C linker, `pkg-config`, the
-  system libraries and the pinned Rust, and `shuyi doctor` checks the
-  same list.
+- Nick's machine: Windows 11, the **GNU** Rust host toolchain, MSYS2's
+  mingw-w64 on `PATH`, and **no MSVC** (not installed): never require it
+  locally; CI may use it. Setup: `run-gates`' `reference/setup.md`.
 - Set git's hooks once per clone: `git config core.hooksPath
-  scripts/git-hooks` (`setup-linux.sh` does it on Linux). Its pre-push
-  hook runs `cargo xtask gates --fast` (fmt, typos, the ticket lint, the
-  engine lint) and `cargo xtask check-merges`, and refuses a push that
-  fails one; git runs it, whatever the harness. Its post-commit hook
-  splits a merge commit that carries changes of its own into the merge
-  and a commit of those changes (`cargo xtask mend-merges`, ticket 3532),
-  so a merge of `main` never needs a force-push or a new PR. Its
-  post-checkout hook, on Windows, compresses a new
-  worktree's `target/` with NTFS (about half the disk, no slower), and
-  a full `cargo xtask gates` compresses one that lacks it. A passing
-  run, full or `--fast`, then deletes the incremental caches of the
-  other, idle worktrees (`cargo xtask trim-targets`, ADR-0121), never a
-  worktree: `--fast` starts it in the background at most once a day, so
-  a push never waits for it (ADR-0167).
-- Never run mutation testing on Nick's machine (CI runs it).
+  scripts/git-hooks`. The pre-push hook runs the fast gates; a
+  work-in-progress push is `SHUYI_WIP_PUSH=1 git push`, never
+  `--no-verify` (`run-gates`' `reference/hooks.md`).
+- The command guard, `shuyi-guard`, reads each shell command an agent
+  runs before it runs; its refusal names the allowed form. Where no hook
+  runs it (no pre-tool hook, or hooks off), keep its rules by hand: no
+  forced push, no bare `git stash pop`, `drop` or `clear`, no rename of
+  an open PR's branch, no `--no-verify`, no change to `core.hooksPath`,
+  no `git worktree remove` or `move` of a relative path, and no `git
+  reset --hard` or `git clean -f` outside a scratch folder.
+- Never run mutation testing or `cargo xtask eval-run` on Nick's machine
+  (CI runs them).
 - The pinned Rust (`rust-toolchain.toml`) moves with the `bump-rust` skill.
-- The web build uses macroquad's own loader, not `wasm-bindgen`
-  (game ADR-0034). A crate that needs `wasm-bindgen` doesn't work in the
-  web build without a JS plugin of our own.
-- Git remote: `https://github.com/Zafnok/shuyi-engine` (public).

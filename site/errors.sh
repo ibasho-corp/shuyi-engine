@@ -20,6 +20,11 @@ description = "Every error Shuyi Engine's tools give, by its code: what it means
 sort_by = "weight"
 template = "errors.html"
 page_template = "page.html"
+
+# llms-full.txt lists each code's page rather than holds it: an agent
+# reads one at a time, by its code (cargo xtask llms, ticket 2876).
+[extra]
+lookup = true
 +++
 
 Every error the engine's tools give has a stable code, `SH` and four

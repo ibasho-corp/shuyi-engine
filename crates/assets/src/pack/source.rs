@@ -91,7 +91,8 @@ pub enum FileError {
     Pack(PackError),
 }
 
-/// A file a layer read file by file couldn't read ([`SourceFiles::problems`]).
+/// A file a layer over a pack couldn't read
+/// ([`Layer::problems`](crate::bundle::Layer::problems)).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{path}: {error}")]
 #[non_exhaustive]

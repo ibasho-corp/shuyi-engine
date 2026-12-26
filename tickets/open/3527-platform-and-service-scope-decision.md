@@ -1,9 +1,9 @@
 ---
 id: "3527"
-title: "Nick decides platform and service scope: signed packages, Steam services, phones' browsers, Epic Online Services, web requests, analytics, cloud saves and the devices to test on"
+title: "Nick decides platform and service scope: signed packages, Steam services, phones' browsers, Epic Online Services, web requests, analytics, cloud saves, the devices to test on and the new window layer"
 type: decision
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -16,14 +16,15 @@ completed:
 ## Context
 
 A blind-spot audit of the engine (2026-11-23) found eight places where
-the next step is a product choice, not a technical one. Each one is
-parked or waits on money, an account or a store, so only Nick can
-decide it (`AGENTS.md`, *Who decides what*). Several of them were
+the next step is a product choice, not a technical one. The audit of
+2026-12-22 added a ninth. Each one is parked or waits on money, an
+account or a store, so only Nick can decide it (`AGENTS.md`, *Who decides what*). Several of them were
 already listed on 2026-10-20 as "decisions left for later"
 (`docs/decisions.md`: "paid code signing", "phones' browsers as a
 target", "stores beyond Steam").
 
-What each question rests on (read on 2026-11-23):
+What each question rests on (read on 2026-11-23, the ninth on
+2026-12-22):
 
 1. **Signed packages (3051, parked).** An exported game is signed ad
    hoc only (3004). 3051 records what players see without a real
@@ -41,7 +42,7 @@ What each question rests on (read on 2026-11-23):
    leaves the Deck's on-screen keyboard to the game's own Steam code
    (game ticket 0903, open at the game's pin
    `50472bbcd3084555a61728a5d07518f720bd6514`; `gh search code --repo
-   Zafnok/visions-of-shuyi 'steamworks'` finds 0903, 1024 and game
+   ibasho-corp/visions-of-shuyi 'steamworks'` finds 0903, 1024 and game
    ADR-0013). So the first Steam release from a new game would ship
    with no achievements, no Steam Cloud and no Deck keyboard from the
    engine.
@@ -80,13 +81,32 @@ What each question rests on (read on 2026-11-23):
    3340 measures frame times on Windows and leaves other machines to
    this answer. 3338 labels what has run where, and leaves buying to
    this ticket.
+9. **The new window layer (3326 and 3327, parked).** On 2026-11-28 Nick
+   unparked the visual effects and accessibility (D-2026-11-28.28), and
+   the same entry kept the new window layer parked (D-2026-11-28.29).
+   The first needs the second:
+   - 3325 (the new renderer) can start, but its *Out* says nothing uses
+     it before 3326;
+   - 2382 (graphics-card times) and 3035 (screen readers on the desktop)
+     list the parked 3326 in `blocked_by`, and 3058 (screen readers on
+     the web) waits on 3035;
+   - 2326 (screen effects) compares its pictures on 3326's window, and
+     2327, 2328, 3278 and 4142 wait on 2326, directly or through
+     another.
 
-Other questions from the same audit are in 3525 (what 1.0 is for),
-3526 (the editor), 3528 (the release's guards) and 3529 (legal stance).
+   3237 brings screen effects and a palette swap to today's window, and
+   needs none of this.
+
+Other questions from the audit of 2026-11-23 are in 3525 (what 1.0 is
+for), 3526 (the editor), 3528 (the release's guards) and 3529 (legal
+stance).
+
+Amended 2026-12-22 (audit): a ninth question, on the parked window layer
+that unparked effects and accessibility tickets need.
 
 ## Nick input
 
-**Decision:** eight questions, asked one at a time with the `ask-nick`
+**Decision:** nine questions, asked one at a time with the `ask-nick`
 skill, in plain words as below. No question is technical. Each says what
 it costs and what each answer starts.
 
@@ -108,7 +128,10 @@ it costs and what each answer starts.
    Steam account, app id and store page stay the game's, as decided on
    2026-10-15.
    - **Yes (recommended):** 3036 (achievements as data, any store) and
-     3037 (Steam under it) are unparked. Ask 3036's own question (which
+     3037 (Steam under it) are unparked. The unlock notice and the
+     achievements screen (split off 3036) and 2367, which the notice
+     needs, can be unparked with them: ask it in one line. Steam needs
+     neither. Ask 3036's own question (which
      stores beyond Steam to plan for) in the same session. The Deck
      keyboard goes into 3037's Steam module instead of the game's own
      code.
@@ -168,6 +191,17 @@ it costs and what each answer starts.
      follow-up ticket (After MVP, `33xx`) that runs 3340's `bench
      --wall` steps on each device it names; if not, nothing to do
      (3340 writes that ticket from the answer).
+9. **The new window layer.** May the engine's new desktop window be built
+   now, beside today's and switched off by default? Four things you
+   unparked can't be shown to a player without it: the richer screen
+   effects, 2D lights, timing the graphics card, and screen readers. No
+   game changes: replacing today's window stays a later question.
+   - **Yes:** 3326 (the window) and 3327 (its keyboard and mouse) are
+     unparked. 3328 to 3333 (the rest, the web, the switch and the
+     removal of today's) stay parked.
+   - **No:** both stay parked until after the MVP, as decided on
+     2026-11-22. Simpler screen effects still come to today's window
+     (3237). The others wait, and their tickets say so.
 
 2606 (one consent record shared by every online feature) waits on
 questions 5 to 7: it is unparked with the first yes among them. Its
@@ -176,7 +210,7 @@ other blockers stay in its `blocked_by`.
 ## Scope
 
 **In:**
-- Ask the eight questions with `ask-nick` and record each answer in
+- Ask the nine questions with `ask-nick` and record each answer in
   Nick's words in `docs/decisions.md`, one entry for the session.
 - For each answer, edit the tickets it names, as its option says:
   - an unparked ticket gets `status: todo` (or `blocked` if another
@@ -196,7 +230,14 @@ other blockers stay in its `blocked_by`.
   ticket covers yet (3011 and 3013 cover the Playdate and the Deck).
 - 3340's follow-up, as question 8's either-order clause says (3340's
   step 9 writes it instead if 3340 is not done yet).
+- For question 9, either answer: 2326 has `3326` in its `blocked_by`,
+  and 2331 and 4141 get it too if their acceptance needs the window
+  (neither names it today: check). On a "no", the **Unparked** notes of
+  2326, 2327, 2328, 2382, 3035, 3058, 3278 and 4142 say that they wait
+  on the parked 3326.
 - `docs/ROADMAP.md`: each unparked ticket moves out of the parked list.
+  Its lines on 3325 are corrected whatever the answer: it is unparked,
+  and 3079, which they say it waits for, is done.
 
 **Out (do not do):**
 - Building anything an answer starts: each ticket is worked on its own.
@@ -213,9 +254,9 @@ other blockers stay in its `blocked_by`.
 
 1. Re-read each ticket named under its question (3051, 3036, 3037,
    3012, 3321, 2407, 3015, 2920, 2601, 2608, 2607, 2606, 3011, 3013,
-   3338, 3340) and refresh any cost or fact the question quotes that
+   3338, 3340, 3326, 3327, 2326, 2382, 3035) and refresh any cost or fact the question quotes that
    is dated (3051's prices, Epic's terms), with the date checked.
-2. Ask the eight questions with `ask-nick`, one at a time, in the words
+2. Ask the nine questions with `ask-nick`, one at a time, in the words
    above. Offer the recommended option first where one is marked.
 3. Record the answers in `docs/decisions.md`.
 4. Apply each answer to its tickets as the Scope says, and ask the
@@ -226,13 +267,16 @@ other blockers stay in its `blocked_by`.
 
 ## Acceptance criteria
 
-- [ ] `docs/decisions.md` has all eight answers in Nick's words.
+- [ ] `docs/decisions.md` has all nine answers in Nick's words.
 - [ ] No open ticket has `3527` in `blocked_by` or its Parked note.
 - [ ] Each ticket a "yes" unparks has `status` `todo` or `blocked` (by
       a real open blocker) and no `Parked:` prefix; each "no" leaves
       its ticket as its option says.
+- [ ] No ticket a yes unparks is blocked by a `Parked:` ticket.
 - [ ] Each device Nick names in question 8 has a ticket, and 3340's
       follow-up exists if 3340 is done.
+- [ ] 2326 has `3326` in its `blocked_by`, and after a "no" to question
+      9 each ticket the Scope lists for it says what it waits on.
 - [ ] `docs/ROADMAP.md` matches the answers.
 - [ ] All gates in the `run-gates` skill pass.
 

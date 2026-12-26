@@ -18,6 +18,11 @@
 //! 100 ms for `follow_for` seconds, writing each new record to a file as
 //! a perf trace's line as the build runs, so an agent reads the file as
 //! it grows.
+//!
+//! A web build's page can't listen: `attach --serve` ([`serve`]) is the
+//! bridge it dials out to, and `attach` reaches the page through it.
+
+pub mod serve;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -290,7 +295,9 @@ pub fn usage(command: &str) -> String {
          --perf-follow <file> then write each new frame's record to the file as a JSON line\n                       \
          as the build runs, printing nothing until it ends\n  \
          --for S              follow for S seconds, 1 to 3600 (10), or until the build quits\n  \
-         --perf-snapshot      a heap snapshot with the records (following: at its start and end)\n"
+         --perf-snapshot      a heap snapshot with the records (following: at its start and end)\n\n\
+         a web build's page dials out instead: `{command} attach --serve` is the bridge it\n\
+         dials, and prints the address to open the page with.\n"
     )
 }
 
@@ -426,6 +433,10 @@ impl Connection {
                 Err(lost(format!("the link to {} broke: {e}", self.address)))
             };
         }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a read past `wait` loses the link: none is read again after it times out (4224)"
+        )]
         let _ = self.reader.get_ref().set_read_timeout(Some(wait));
         let mut answer = String::new();
         match self.reader.read_line(&mut answer) {
@@ -820,11 +831,7 @@ pub(crate) fn played(link: &mut Connection, input: &AttachInput) -> Result<Seen,
         Line::Frame { frame, .. } => frame,
         other => return Err(unexpected("its frame", &other)),
     };
-    let since = input.log_since;
-    let log = match link.answer(&Request::Log { since }, ANSWER)? {
-        Line::Log(log) => log,
-        other => return Err(unexpected("its log", &other)),
-    };
+    let log = log_since(link, input.log_since)?;
     Ok(Seen {
         played,
         status,
@@ -833,6 +840,14 @@ pub(crate) fn played(link: &mut Connection, input: &AttachInput) -> Result<Seen,
         screenshot: None,
         perf: None,
     })
+}
+
+/// The build's log lines numbered `since` or more, over `link`.
+pub(crate) fn log_since(link: &mut Connection, since: u64) -> Result<LogAnswer, Failed> {
+    match link.answer(&Request::Log { since }, ANSWER)? {
+        Line::Log(log) => Ok(log),
+        other => Err(unexpected("its log", &other)),
+    }
 }
 
 /// Says hello with `token`: the build's game, or why it won't talk.

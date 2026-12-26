@@ -41,7 +41,7 @@ pub const KINDS: [(&str, &str); 5] = [
 /// `new`'s options taking a value, whose value is never one of [`Flags`]'.
 /// The wizard's flags of the catalog's concerns take one too
 /// ([`super::wizard::concern_flag`]).
-const TAKES_A_VALUE: [&str; 10] = [
+pub(crate) const TAKES_A_VALUE: [&str; 11] = [
     "--template",
     "--answers",
     "--set",
@@ -49,9 +49,27 @@ const TAKES_A_VALUE: [&str; 10] = [
     "--id",
     "--storage",
     "--targets",
+    "--engine-release",
     "--engine-rev",
     "--engine-path",
     "--private-url",
+];
+
+/// The flags [`parse`] reads itself, each with whether it takes a value:
+/// it matches them through this list, so a flag it reads is one of them
+/// (the tests of `contract/flags.rs` check each against `new`'s usage and
+/// the input).
+pub(crate) const FLAGS: &[(&str, bool)] = &[
+    ("--examples", false),
+    ("--no-examples", false),
+    ("--github", false),
+    ("--no-github", false),
+    ("--owner", true),
+    ("--visibility", true),
+    ("--assets-visibility", true),
+    ("--private", true),
+    ("--private-folder", true),
+    ("--no-input", false),
 ];
 
 /// The answers the command line gives to the questions; `None` for one it
@@ -90,38 +108,65 @@ pub fn parse(args: &[String]) -> Result<(NewInput, Flags), String> {
                 .cloned()
                 .ok_or_else(|| format!("{arg} needs a value"))
         };
-        match arg.as_str() {
-            "--examples" => flags.examples = Some(true),
-            "--no-examples" => flags.examples = Some(false),
-            "--github" => flags.github = Some(true),
-            "--no-github" => flags.github = Some(false),
-            "--owner" => {
-                let owner = value()?;
-                repos::check_owner(&owner)?;
-                flags.owner = Some(owner);
-            }
-            "--visibility" => flags.visibility = Some(Visibility::parse(arg, &value()?)?),
-            "--assets-visibility" => {
-                flags.assets_visibility = Some(Visibility::parse(arg, &value()?)?);
-            }
-            "--private" => {
-                flags.private = Some(kinds(&value()?).map_err(|e| format!("--private: {e}"))?);
-            }
-            "--private-folder" => folders.push(value()?),
-            "--no-input" => flags.no_input = true,
-            flag if TAKES_A_VALUE.contains(&flag)
-                || super::wizard::concern_flag(flag).is_some() =>
-            {
-                rest.push(arg.clone());
-                rest.push(value()?);
-            }
-            _ => rest.push(arg.clone()),
+        if let Some(&(flag, takes)) = FLAGS.iter().find(|(flag, _)| flag == arg) {
+            let given = if takes { Some(value()?) } else { None };
+            flags.read(flag, given.as_deref(), &mut folders)?;
+        } else if TAKES_A_VALUE.contains(&arg.as_str())
+            || super::wizard::concern_flag(arg).is_some()
+        {
+            rest.push(arg.clone());
+            rest.push(value()?);
+        } else {
+            rest.push(arg.clone());
         }
     }
     if !folders.is_empty() {
         flags.folders = Some(own_folders(&folders.join(","))?);
     }
     Ok((parse_args(&rest)?, flags))
+}
+
+impl Flags {
+    /// Reads `flag`, one of [`FLAGS`], with its `value` if it takes one;
+    /// a `--private-folder` goes on `folders`.
+    fn read(
+        &mut self,
+        flag: &str,
+        value: Option<&str>,
+        folders: &mut Vec<String>,
+    ) -> Result<(), String> {
+        let value = || {
+            value
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{flag} needs a value"))
+        };
+        match flag {
+            "--examples" => self.examples = Some(true),
+            "--no-examples" => self.examples = Some(false),
+            "--github" => self.github = Some(true),
+            "--no-github" => self.github = Some(false),
+            "--owner" => {
+                let owner = value()?;
+                repos::check_owner(&owner)?;
+                self.owner = Some(owner);
+            }
+            "--visibility" => self.visibility = Some(Visibility::parse(flag, &value()?)?),
+            "--assets-visibility" => {
+                self.assets_visibility = Some(Visibility::parse(flag, &value()?)?);
+            }
+            "--private" => {
+                self.private = Some(kinds(&value()?).map_err(|e| format!("--private: {e}"))?);
+            }
+            "--private-folder" => folders.push(value()?),
+            "--no-input" => self.no_input = true,
+            _ => {
+                return Err(format!(
+                    "{flag}: a flag of FLAGS that `Flags::read` doesn't read"
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The kinds `list` picks, in [`KINDS`]' order: names or numbers from 1,

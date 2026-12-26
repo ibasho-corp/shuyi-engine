@@ -1,11 +1,42 @@
 [package]
 name = "shuyi-assets"
+description = "Shuyi Engine's assets: the bundle of files a game embeds, and the kinds of file in it (images, font atlases, palettes, grid maps, sounds, keymaps, languages, dialogue, target profiles), read with errors that name the file, the line and the column"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-assets"
+readme = "README.md"
+keywords = ["game", "engine", "assets", "ron", "dialogue"]
+categories = ["game-engines", "parser-implementations", "no-std"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = [
+    "std",
+    "png",
+    "sample-actions",
+    "golden",
+    "parse-count",
+    "jpeg",
+    "webp",
+    "qoi",
+    "jpeg-xl",
+    "flac",
+    "mp3",
+    "sfx",
+    "corners",
+    "parts",
+    "json",
+    "csv",
+    "fuzz",
+]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -45,9 +76,9 @@ mp3 = ["dep:nanomp3"]
 # `sfx::SfxDef`, the formats `SfxDefRon` and `SfxRon`, and ten presets.
 # No dependency and no `std`. A game turns it on in its own `Cargo.toml`.
 sfx = []
-# `corners`: a terrain's 15 corner pictures made from its one tile, or turned
-# from 5 drawn pieces, at tool time and in integers (tickets 2259 and 2283,
-# ADR-0160): `corners::generate`, `corners::rotated`, the
+# `corners`: a terrain's 15 corner pictures made from its one tile, turned
+# from 5 drawn pieces, or cut from a bought kit (a Tiled `.tsx`, a patch or a quarter kit), at tool
+# time and in integers (tickets 2259, 2283, 2286 and 3803, ADR-0160): `corners::generate`, `corners::rotated`, the
 # sheet's layout (`corners::layer`) and its recipe. No dependency and no `std`. A game
 # turns it on through `shuyi-cli`'s `corners` feature, its tools'; and here
 # too only if it builds the layer with `corners::layer` as it runs.
@@ -55,9 +86,25 @@ corners = []
 # `parts`: part sets, pictures made of grey-keyed parts (faces, figures),
 # a look rolled from a seed per kind (ticket 2260, ADR-0165): `parts::PartSet`,
 # its format `PartsRon` and `PartSet::appearance`. No dependency and no
-# `std`. A game that makes its people's pictures from parts turns it on in
-# its own `Cargo.toml`.
+# `std`. A game turns it on through `shuyi-ui`'s `parts` feature, which
+# paints a look (ticket 2284); and here alone for rules or tools that roll
+# without painting.
 parts = []
+# `json`: `json::Json<T>`, a game's own table read from a JSON file (and
+# written back), beside `ron::Ron<T>` (ticket 2230, ADR-0180). No `std`;
+# off by default, a game turns it on in its own `Cargo.toml`. The
+# engine's own kinds stay RON: `Formats::standard()` doesn't register it.
+json = ["dep:serde_json"]
+# `csv`: `csv::Csv<T, R>`, a game's own table read from a CSV or TSV file,
+# a header row and one row per record (ticket 3803, ADR-0180). The `csv`
+# crate reads through `std::io`, so it needs `std`. Off by default.
+csv = ["std", "dep:csv"]
+# `fuzz`: the fuzz driver (ticket 2020, ADR-0172), `fuzz::formats`, over a
+# registry of every format, the engine's and those of a game's types, with
+# every feature that registers one. The fuzz crate
+# (`fuzz/`, outside the workspace) calls them, and `tests/it/fuzz.rs`
+# replays the kept inputs through them on stable. No game turns it on.
+fuzz = ["std", "png", "sample-actions", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "parts", "json", "csv"]
 
 [dependencies]
 # The grid a `.map` file is read into (`grid_map`); character ids and the
@@ -79,8 +126,11 @@ png = { version = "0.18", optional = true }
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 lz4_flex = { version = "0.14", default-features = false, features = ["alloc", "safe-encode", "safe-decode", "checked-decode"] }
 # The decoders of the formats above (ticket 2203), each only with its
-# feature: no SIMD (`x86`, `neon`), no threads (`rayon`), no layers I and
-# II of MPEG audio.
+# feature: no SIMD in zune-jpeg (its `x86` and `neon`), no threads
+# (`rayon`), no layers I and II of MPEG audio. jxl-oxide has no SIMD
+# feature to leave off: its jxl-render picks AVX2 with FMA, SSE4.1 or NEON
+# as it runs, so a lossy JPEG XL may round a pixel apart on another CPU
+# (`docs/formats.md`, *The same pixels everywhere*; ticket 2297).
 zune-jpeg = { version = "0.5", optional = true, default-features = false }
 image-webp = { version = "0.2", optional = true, default-features = false }
 qoi = { version = "0.4", optional = true, default-features = false, features = ["alloc"] }
@@ -89,20 +139,31 @@ jxl-oxide = { version = "0.12", optional = true, default-features = false }
 # the JPEG XL format reads where each frame's sections end with them, before
 # jxl-oxide reads a file whose sections end past what wasm32 counts (ticket
 # 2285). Move them with jxl-oxide; they go once a release of jxl-frame
-# refuses such a file itself.
+# refuses such a file itself: the ignored test
+# `jxl_oxide_alone_refuses_sections_past_4_gib`, run natively and on wasm32, says when
+# (the `dependency-upkeep` skill, the `jxl` group).
 jxl-bitstream = { version = "1.1", optional = true, default-features = false }
 jxl-coding = { version = "1.0", optional = true, default-features = false }
 jxl-color = { version = "0.11", optional = true, default-features = false }
 jxl-oxide-common = { version = "1.0", optional = true, default-features = false }
 claxon = { version = "0.4", optional = true, default-features = false }
 nanomp3 = { version = "0.2", optional = true, default-features = false, features = ["alloc"] }
+# A game's own tables (ticket 2230), each only with its feature. JSON with
+# `alloc` alone, so it builds without `std`; never `unbounded_depth`, so
+# deep nesting is an error, not a stack overflow (ADR-0007 §5);
+# `float_roundtrip`, so a float it wrote reads back to the same bits.
+serde_json = { version = "1", optional = true, default-features = false, features = ["alloc", "float_roundtrip"] }
+# CSV (ticket 3803): the crate reads through `std::io`, so `csv` needs
+# `std`.
+csv = { version = "1", optional = true }
 
 [dev-dependencies]
 proptest.workspace = true
 # The pinned binary form of every engine kind (`pack`'s tests).
 insta.workspace = true
-# Its own tests read PNGs too (`bitmap::convert::png_pixels`), and check
-# its golden tables (`golden`), whatever features the test run turns on.
-shuyi-assets = { path = ".", features = ["png", "golden", "parse-count", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "corners", "parts"] }
+# Its own tests read PNGs too (`bitmap::convert::png_pixels`), check
+# its golden tables (`golden`) and replay the kept fuzz inputs (`fuzz`),
+# whatever features the test run turns on.
+shuyi-assets = { path = ".", features = ["png", "golden", "parse-count", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "corners", "parts", "json", "csv", "fuzz"] }
 # The heap counter `tests/lang_load.rs` reads (ticket 2266).
 shuyi-alloc-count = { path = "../alloc-count", features = ["global"] }

@@ -1,19 +1,22 @@
 ---
 id: "2122"
-title: "Parked: Curves in fixed point: lines, Bézier and Catmull-Rom baked by length, a curve file, and a follower that stops, loops or ping-pongs"
+title: "Curves in fixed point: lines, Bézier and Catmull-Rom baked by length, a curve file, and a follower that stops, loops or ping-pongs"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["1119", "2335", "2139"]
+status: todo
+blocked_by: ["2139", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2122 — Curves in fixed point and a follower
 
-> **Parked** (Nick, 2026-10-20: "unless these real-time work tickets overlap with visions of shuyi they should be parked until visions of shuyi is complete"): this is real-time work, so it waits until Visions of Shuyi launches, unless the game needs it first (its ticket 0060 says the army walks around freely, which unparks 1119 too, or the game asks through its `engine-change` skill for something that moves along a curved line, such as a marker travelling between two places on a map). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **After 0.1.0** (`docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. That decision's list doesn't name this ticket; its rule covers it, and 2005 in `blocked_by` holds it.
+
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -39,10 +42,9 @@ What Shuyi has today:
 - `crates/ui/src/cinematic.rs`: `Pan` and `ease_in_out`, in `f32`. They
   move a shot's picture in a straight line. They draw, and never drive
   a simulation;
-- no fixed-point numbers and no angle (`crates/core/src/lib.rs` has
-  neither module). `Fx` and `FxVec2` are 2139's `shuyi_core::fx`. The
-  integer `Angle(u8)` and its sine table are `shuyi_core::angle`,
-  written by 2335 or 2139, whichever goes first.
+- **From 2139 (done):** `Fx` and `FxVec2` are `shuyi_core::fx`, and the
+  integer `Angle(u8)` and its sine table are `shuyi_core::angle`
+  (ADR-0191).
 
 What is planned:
 
@@ -52,8 +54,8 @@ What is planned:
   each as its points in `Fx` pixels, beside boxes and points;
 - 2707 (parked): the real-time strategy `Patrol`, which swaps between
   two ends;
-- 2139 writes `Fx::sqrt`, `FxVec2::length` (worked in `i64`, so it
-  never overflows) and `Angle::atan2`: use them;
+- 2139 (done) wrote `Fx::sqrt`, `FxVec2::length` (worked in `u64`, so
+  it never overflows) and `Angle::atan2`: use them;
 - 2738 (parked) flies its shooter's foes on a `Curve` with
   `CurveFollower` if this ticket is done, and 2362 leaves camera rails
   here.
@@ -80,6 +82,9 @@ collision left it toward the next corner, so it takes the mover's real
 position. The two share one kind of data: 2106's route becomes a
 polyline `Curve` (below). A thing that nothing should stop uses
 `CurveFollower`, never a second follower.
+
+Amended 2026-12-22 (audit): it waits for the release (2005), and no
+longer for rotated sprites, as the `Angle` it needs came with 2139.
 
 ## Nick input
 
@@ -129,9 +134,7 @@ None.
       does).
     - A table piece of length 0 (a cusp can make one) is dropped.
     - Each piece's length is the floor of the root of `dx² + dy²` in
-      raw `Fx` units, worked in `i64` with `u64::isqrt`, so it never
-      overflows for the differences the point limit allows. 2139's
-      `FxVec2::length` is worked in `i64` this way: use it.
+      raw `Fx` units: 2139's `FxVec2::length`, which never overflows.
   - `Curve::length() -> Fx`.
   - `Curve::sample(distance: Fx) -> CurvePoint { pos: FxVec2, angle:
     Angle }`: a binary search in the table, then a straight step
@@ -180,7 +183,7 @@ None.
     `Deserialize`. `Passed` holds a `u16` (a curve has at most 1024
     points), so nothing depends on the width of `usize`. A `TickSim`
     state that holds a follower hashes it (`shuyi_core::state_hash`).
-    If 1119's `Fx` lacks one of these derives, add it there.
+    If 2139's `Fx` lacks one of these derives, add it there.
   - A view that draws from the time alone (ADR-0004 §3) needs no
     follower: it calls `sample` with the speed times the steps since
     it started. The module docs say so.
@@ -188,7 +191,7 @@ None.
   (`#[non_exhaustive]` and constructors); `CurveError`, `FollowEnd`,
   `FollowEvent` and `CurveKind` are `#[non_exhaustive]`.
 - **The `fx` functions this needs:** `Fx::sqrt`, `FxVec2::length` and
-  `Angle::atan2`. 2139 writes them, with their property tests and
+  `Angle::atan2`. 2139 (done) wrote them, with their property tests and
   golden table: use them, and add none here.
 - **A curve file**, `shuyi_assets::curve` (`crates/assets/src/curve.rs`,
   tests in `crates/assets/src/curve/tests.rs`), as ADR-0007 and
@@ -229,8 +232,7 @@ None.
     module docs (`crates/assets/src/lib.rs`) name the module;
   - a game whose `GameTools::check` loads its curves gets their errors
     in `shuyi check --json` with nothing more.
-  - **The golden row:** 2116 is done before this ticket starts (1119
-    is blocked by it), so add the row `curve: curve` to
+  - **The golden row:** 2116 is done, so add the row `curve: curve` to
     `crates/assets/tests/golden/formats.ron`, as its guard asks of a
     new standard format.
   - **Either order with 2515:** if 2515 is done, `CurveFile` derives
@@ -269,19 +271,22 @@ None.
 
   If 2318 is done, it pushes through `Gizmos::push_world`. If not, the
   caller gives an offset, as 2317 does.
-- **The example:** in 1119's tick example (a dot moved by input; the
+- **The example:** in 2137's tick example (`Dot` in
+  `crates/core/src/toy.rs`, a dot moved by input; the
   dot's room if 1122 is done), a second dot patrols a `CatmullRom`
   curve with `PingPong`. The curve comes from a `.curve.ron` fixture
-  read through `Formats::standard()`. If 1119's example lives in
-  `shuyi-core`, which can't reach `shuyi-assets`, the example builds the
-  same curve with `Curve::catmull_rom`, and a test in `shuyi-assets`
+  read through `Formats::standard()`. The example lives in `shuyi-core`,
+  which can't reach `shuyi-assets`, so it builds the same curve with `Curve::catmull_rom`, and a test in `shuyi-assets`
   checks the fixture reads to an equal curve. A test dumps the patrol's
   place every 10 steps for 120 steps as a snapshot, and the example's
   replay hash covers it.
+- **Either order with 1119:** if 1119 is done, the first dot moves in
+  `FxVec2` with inertia, which changes nothing for the patrol; if not,
+  nothing to do (1119 moves the dot and keeps the patrol).
 - **The module docs** say what needs no code here:
   - a camera rail is a follower that 1120's camera follows;
-  - a sprite turned along the curve takes `CurvePoint::angle` as
-    2335's sprite angle;
+  - `CurvePoint::angle` is the `shuyi_core::Angle` a sprite turned along
+    the curve takes (turning sprites is 2335's, see Out);
   - a skin draws a curve as lines over `pieces()` (2336's
     `Shape::line`, if 2336 is done).
 
@@ -292,6 +297,8 @@ tickets (the `write-ticket` skill, parked
 with real time) and say so in the Completion notes.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3156 (curves in 3D);
 - a speed per point (GameMaker's model). A game changes `speed` when it
   hears `Passed(i)`. Add it when an example needs it;
 - moving 2738's shooter onto `Curve`s when the shooter lands first:
@@ -367,7 +374,7 @@ with real time) and say so in the Completion notes.
 - [ ] A checked-in table of `sample` results on three fixture curves is
       equal on native and `wasm32`: a golden table through 2116's
       `shuyi_assets::golden` (under `crates/core/tests/golden/`, as
-      1119's `fx.ron` is), checked by CI's `test` and `determinism`
+      2139's `fx.ron` is), checked by CI's `test` and `determinism`
       jobs.
 - [ ] `shuyi import` of a curve fixture answers its summary.
 - [ ] The pack's pinned binary form lists `CurveFile`, and

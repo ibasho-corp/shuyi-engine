@@ -1,19 +1,20 @@
 ---
 id: "2722"
-title: "Parked: The visual novel scene and skin: backgrounds, layered characters, the text box, choices and transitions"
+title: "The visual novel scene and skin: backgrounds, layered characters, the text box, choices and transitions"
 type: feature
 milestone: "Engine: visual novels"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["2721", "2109", "2338", "2340"]
+status: todo
+blocked_by: ["2721", "2109", "2338", "2340", "4153"]
 nick_input: none
 completed:
 ---
 
 # 2722 — The visual novel scene and skin
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -92,7 +93,7 @@ None.
   &Story) -> VnScene`**, a pure function.
 - **Transitions as data** (cut, fade, dissolve, slide, a game's own,
   from `vn.ron`):
-  - `cut`, `fade` and `dissolve` are 2339's looks by name
+  - `cut`, `fade` and `dissolve` are 2339's and 4105's looks by name
     (`TransitionLook::name()`), the names a cinematic shot's `enter`
     uses too (2364): use those names, and define no others for them.
     2339's `compose` changes a whole frame, and its Out leaves a
@@ -114,8 +115,8 @@ None.
 - **The text box layout as data** in `vn.ron` (`layout`): the text box,
   the name box and the choice list as rectangles in cells, with
   defaults for the engine's default frame size. It may name the frame
-  their panels wear (a `GameData::nine_slice` name, 2338) and, if 2334
-  is done, their font.
+  their panels wear (a `GameData::nine_slice` name, 2338) and their
+  font (an id in `GameData::fonts`, 2334; 3296 is done).
 - **`VnSkin`** in `shuyi_vn::view::skin`: paints a `VnScene` into the
   frame:
   - pictures as sprite items in screen space, in draw order;
@@ -124,14 +125,13 @@ None.
     role, inside panels drawn with 2338's `GlyphBuffer::panel_border`,
     so their border is the game's picture frame when it has one
     (`Ctx::panel_frame`, or a frame that `vn.ron`'s `layout` names);
-  - **Either order with 2334:** if 2334 is done and `vn.ron` names a
-    font (an id in `GameData::fonts`), the text box, name box and
-    choices are drawn as text runs (2334's `TextLabel`) in pixel
-    rectangles, not in cells, and the reveal still wraps once, on the
-    full text; with no font, cells as above; if 2334 isn't done, cells
-    as above, and 2334 adds the font and the runs when it lands;
+  - **From 3296 (done):** when `vn.ron` names a font (an id in
+    `GameData::fonts`), the text box, name box and choices are drawn as
+    text runs (`widgets::TextLabel`) in pixel rectangles, not in cells,
+    and the reveal still wraps once, on the full text; with no font,
+    cells as above;
   - transitions as the scene says. `shake` and `flash` are not painted
-    by the skin: `VnStage` asks the frame for them through 2340's
+    by the skin: `VnStage` asks the frame for them through 4153's
     `Ctx::shake` and `Ctx::flash` when `on_events` starts them, so they
     follow the player's motion, shake and flashing settings and every
     painter (the one-bit one included) draws them. A `fade` of the
@@ -171,12 +171,12 @@ None.
    with unit tests that feed events and ms by hand.
 3. Write `build_scene`, with snapshot tests on 2721's fixture story at
    each stop, with `instant` on.
-4. Add `layout` (with its frame name, and its font if 2334 is done) and
+4. Add `layout` (with its frame name and its font) and
    each transition's `ease` to `vn.ron` (update its fixtures and
    determinism hash).
 5. Write `VnSkin`: its panels through `panel_border`, its transitions
-   with their eases, and the whole-scene fade through the veil (and the
-   text runs, if 2334 is done).
+   with their eases, and the whole-scene fade through the veil, and the
+   text runs.
 6. Write `VnStage`, with its asks for shake and flash and `instant`
    while idle motion is off, and a Harness test that plays 2721's
    fixture story to an ending through actions.
@@ -198,7 +198,7 @@ None.
 - [ ] Each transition kind's progress runs from 0 to 1000 over its
       duration, whatever its ease, and `instant` jumps it to 1000.
 - [ ] With idle motion on, a `shake` and a `flash` reach the frame
-      through 2340's `Ctx::shake` and `Ctx::flash` (its `shake` and
+      through 4153's `Ctx::shake` and `Ctx::flash` (its `shake` and
       `veil` snapshot lines); with idle motion off the presenter is
       `instant`.
 - [ ] One look test reads the frame's cells and sprite items for a line

@@ -31,7 +31,7 @@ already implements pause, resume and rate, correcting the ticket's older
 statement that no backend implements rate. Its present round-robin slot
 reuse also needs to yield to 2378's single admission policy in `App`.
 ([Shared backend](../../crates/platform/src/audio/player.rs),
-[desktop music](../../crates/app/src/audio/native_music.rs),
+[desktop music](https://github.com/ibasho-corp/shuyi-engine/blob/3c2522671fe33fae786f28451ecc1d989b41d780/crates/app/src/audio/native_music.rs),
 [Playdate audio](../../crates/playdate/src/audio.rs),
 [ADR-0063](../adr/0063-the-audio-player-shared-by-every-backend-a-small-required-trait-provided-methods-for-what-some-lack-and-audio-baked-for-the-playdate.md))
 

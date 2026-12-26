@@ -139,6 +139,89 @@ mod tests {
         );
     }
 
+    /// Ticket 3367: a pad that goes (unplugged, asleep, out of range) and
+    /// comes back, as gilrs lists it on Windows and Linux: gone from the
+    /// connected pads, then back in its old slot, holding nothing (gilrs
+    /// starts a returning pad's state afresh). What it held is let go at
+    /// the loss, and it counts again only once pressed.
+    #[test]
+    fn a_pad_lost_and_back_under_its_id_is_let_go_then_heard_afresh() {
+        let mut p = pads();
+        let held = pad(&[Button::South], (1.0, 0.0));
+        let down = pad_events(&mut p, &held, FOCUSED);
+        assert_eq!(down.len(), 2, "{down:?}");
+        assert_eq!(
+            pad_events(&mut p, &[], FOCUSED),
+            [
+                RawInputEvent::PadUp(Button::South, 0),
+                RawInputEvent::PadUp(Button::LeftStickRight, 0),
+                RawInputEvent::PadRemoved(0),
+            ]
+        );
+        assert_eq!(pad_events(&mut p, &[], FOCUSED), []);
+        assert_eq!(pad_events(&mut p, &pad(&[], (0.0, 0.0)), FOCUSED), []);
+        assert_eq!(
+            pad_events(&mut p, &pad(&[Button::South], (0.0, 0.0)), FOCUSED),
+            [RawInputEvent::PadDown(Button::South, PadKind::Xbox, 0)]
+        );
+    }
+
+    /// Ticket 3367: a pad gone and back between two frames is listed in
+    /// both, so it isn't removed; gilrs starts its state afresh, and what it
+    /// held is let go of.
+    #[test]
+    fn a_pad_lost_and_back_between_two_frames_is_let_go_of() {
+        let mut p = pads();
+        let _ = pad_events(&mut p, &pad(&[Button::South], (1.0, 0.0)), FOCUSED);
+        assert_eq!(
+            pad_events(&mut p, &pad(&[], (0.0, 0.0)), FOCUSED),
+            [
+                RawInputEvent::PadUp(Button::South, 0),
+                RawInputEvent::PadUp(Button::LeftStickRight, 0),
+            ]
+        );
+    }
+
+    /// Ticket 3367: on macOS gilrs gives a pad that comes back a new slot,
+    /// and on Windows a pad back on another port may have a new id too. The
+    /// new id is a new pad; the old one was let go of when it went.
+    #[test]
+    fn a_pad_back_under_a_new_id_is_a_new_pad() {
+        let mut p = pads();
+        let _ = pad_events(&mut p, &pad(&[Button::East], (0.0, 0.0)), FOCUSED);
+        assert_eq!(
+            pad_events(&mut p, &[], FOCUSED),
+            [
+                RawInputEvent::PadUp(Button::East, 0),
+                RawInputEvent::PadRemoved(0),
+            ]
+        );
+        let state = |buttons: &[Button]| PadState::new(buttons.iter().copied().collect());
+        let back = [(1, PadKind::Xbox, state(&[]))];
+        assert_eq!(pad_events(&mut p, &back, FOCUSED), []);
+        let pressed = [(1, PadKind::Xbox, state(&[Button::East]))];
+        assert_eq!(
+            pad_events(&mut p, &pressed, FOCUSED),
+            [RawInputEvent::PadDown(Button::East, PadKind::Xbox, 1)]
+        );
+    }
+
+    /// Ticket 3367: Windows lists no controller at first, "even if they are
+    /// already connected" (Microsoft's `RawGameControllers`), so a pad
+    /// plugged in before the game started arrives some frames later. It is
+    /// heard as a pad plugged in then, its first frame's buttons pressed.
+    #[test]
+    fn a_pad_first_listed_after_the_start_is_heard_as_one_plugged_in() {
+        let mut p = pads();
+        for _ in 0..3 {
+            assert_eq!(pad_events(&mut p, &[], FOCUSED), []);
+        }
+        assert_eq!(
+            pad_events(&mut p, &pad(&[Button::Start], (0.0, 0.0)), FOCUSED),
+            [RawInputEvent::PadDown(Button::Start, PadKind::Xbox, 0)]
+        );
+    }
+
     #[test]
     fn a_press_while_unfocused_gives_nothing() {
         let mut p = pads();

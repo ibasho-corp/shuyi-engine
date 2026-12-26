@@ -10,6 +10,7 @@ use crate::widgets::AskView;
 
 /// The whole screen, as it is this frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KeyBindingsView<A> {
     /// The screen's title.
     pub title: String,
@@ -55,6 +56,7 @@ impl<A: Copy + PartialEq> KeyBindingsView<A> {
 
 /// The switch between the keyboard and the controller.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SwitchView {
     /// The name of the keyboard side, with the layout it edits.
     pub keyboard: String,
@@ -68,6 +70,7 @@ pub struct SwitchView {
 
 /// A heading and the actions under it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GroupView<A> {
     /// What the group is.
     pub heading: String,
@@ -80,6 +83,7 @@ pub struct GroupView<A> {
 
 /// One action.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RowView<A> {
     /// Which action it is.
     pub action: A,
@@ -110,6 +114,7 @@ impl<A> RowView<A> {
 
 /// What one slot holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SlotView {
     /// Nothing.
     Empty,
@@ -121,6 +126,7 @@ pub enum SlotView {
 
 /// The restore defaults row.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RestoreView {
     /// Its name.
     pub label: String,
@@ -130,6 +136,7 @@ pub struct RestoreView {
 
 /// The choices a slot offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ChoicesView {
     /// The choices, top to bottom.
     pub lines: Vec<String>,
@@ -137,4 +144,33 @@ pub struct ChoicesView {
     pub focused: usize,
     /// The slot they belong to (on the focused row).
     pub slot: usize,
+}
+
+impl ChoicesView {
+    /// `lines`, the cursor on the first, for the first slot: assign
+    /// [`focused`](Self::focused) and [`slot`](Self::slot) (ADR-0039, kind 3).
+    pub fn new(lines: Vec<String>) -> Self {
+        Self {
+            lines,
+            focused: 0,
+            slot: 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The choices a game's skin tests build, through their constructor.
+    #[test]
+    fn the_choices_start_on_the_first_of_the_first_slot() {
+        let lines = vec!["Change".to_owned(), "Clear".to_owned()];
+        let literal = ChoicesView {
+            lines: lines.clone(),
+            focused: 0,
+            slot: 0,
+        };
+        assert_eq!(ChoicesView::new(lines), literal);
+    }
 }

@@ -3,7 +3,8 @@ id: "2142"
 title: Games get stats with stacking modifiers, timed effects and pools, and item stacks in containers, from shuyi-core
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -54,7 +55,7 @@ bookkeeping, never the numbers' meaning or a game's formula (as 2745
 already says for its sheets).
 
 **The game.** At the pin `50472bbcd3084555a61728a5d07518f720bd6514`,
-`gh search code --repo Zafnok/visions-of-shuyi 'modifier'` and `'buff'`
+`gh search code --repo ibasho-corp/visions-of-shuyi 'modifier'` and `'buff'`
 find the game's own versions in its crates (`crates/core/src/combat.rs`,
 `crates/core/src/skill.rs`, `crates/core/src/support.rs`,
 `crates/content/src/skill.rs`). This ticket only adds API, so nothing in
@@ -146,7 +147,9 @@ None.
   `format/builtin_tests.rs`, and a golden row in
   `crates/assets/tests/golden/formats.ron` (`stat defs: stats`,
   `item kinds: item-kinds`), checked on wasm32 by CI's `determinism`
-  job.
+  job. The structs of `stats.ron` and `item-kinds.ron` are public, so
+  another format can hold one as a field (2745's `sheet.ron`, 2746's
+  `items.ron`).
 - **Public types** (ADR-0039): `StatDefs`, `ItemKinds`, `Stats`,
   `Container`, `EffectDef` and the files' structs may grow: each is
   `#[non_exhaustive]` with a constructor. `Op`, `Most`, `Capacity`,
@@ -161,6 +164,23 @@ None.
 Appendix A's table is drawn from `site/data/engine-terms.toml` (3413,
 done): write the stats row there, with the paths it names; `cargo xtask
 api-text --check` checks the paths.
+
+- **Invariants for the soak** (Vitric's modules declare their own
+  assertions, `testAssertions`):
+  - `Stats::invariants(&self, defs: &StatDefs) -> Vec<String>`: each
+    pool whose current is below 0 or above its most, and each stack
+    count over its effect's `Stack { most }`.
+  - `Container::invariants(&self, kinds: &ItemKinds) -> Vec<String>`: a
+    slot over its kind's stack size, an empty stack kept in a slot, and
+    more slots used than its `Capacity`.
+
+  Each line names the stat, effect, slot or kind. A game calls them from
+  its own invariants function.
+- **Either order with 2527:** if 2527 is done, a test soaks a fixture
+  game holding a `Stats` and a `Container` through
+  `shuyi_core::soak::play`, with `Checks::with_invariants` calling both,
+  and a deliberately broken `take` is found and shrunk. If not, nothing
+  to do (2527 names these functions in its skill line when it lands).
 
 **Out (do not do):**
 - Any stat, pool, effect, item or slot named in engine code, and any
@@ -177,8 +197,9 @@ api-text --check` checks the paths.
   written in the same PR as this ticket).
 - A grid-shaped inventory (2759), loot rolls (2758), shops (2752).
 - Scripts reading or writing stats (a later script ticket can expose
-  them), the editor's inspector, and an ECS component form (2107 and
-  2904 decide components).
+  them), the editor's inspector, and an ECS component form: none is
+  needed, since a `shuyi-ecs` component is any serde type, registered
+  by name (2107, ADR-0189 §2 and §4).
 - Moving the game onto these types (the game's choice).
 
 **Estimated size:** about 1,900 lines (code 900, tests 750, docs 250).
@@ -253,6 +274,9 @@ it too.
 - [ ] A `grep` finds no stat, pool, effect or item name of any game in
       `crates/core/src/stats*` or `crates/core/src/items*` beyond test
       fixtures.
+- [ ] `Stats::invariants` and `Container::invariants` give an empty list
+      for every state the other acceptance cases build, and one line each
+      for a hand-broken pool and slot.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

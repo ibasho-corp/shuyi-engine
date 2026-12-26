@@ -3,7 +3,7 @@ id: "2355"
 title: "FocusMap: the d-pad moves between the widgets of a laid-out screen by where they sit, with neighbours set by hand, and a check that every widget can be reached"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2329", "3230"]
@@ -166,9 +166,9 @@ None.
    menus without the focus. The glyph skin (`menu/glyph.rs`, `paint`)
    paints an inactive menu's focused item as an ordinary row, with no
    bar and no note, and `menu::glyph::size` doesn't change with it, so
-   nothing moves when the focus does. **Either order with 2334:** if its
-   `menu::text` look is done, it paints an inactive menu the same way,
-   and its `size` doesn't change with it either; if not, 2334 does it.
+   nothing moves when the focus does. **From 3297 (done):** the
+   `menu::text` look (`menu/text.rs`) paints an inactive menu the same
+   way, and its `size` doesn't change with it either.
    **Either order with 2371:** if 2371 is done, `menu::glyph::paint`
    takes a `WidgetLook`: an inactive menu leaves out the look's focus
    bar and note in `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike,
@@ -238,8 +238,8 @@ None.
 - The accessibility tree (2322, parked), beyond the either-order part
   in item 4.
 - Shoulder buttons that jump between tabs or groups, and focus across
-  screens: no `UiAction` for them (the `input-actions` skill); a
-  follow-up if a game asks.
+  screens: no `UiAction` for them (the `input-actions` skill). 3268
+  adds next and previous focus with groups on this map.
 - Drag and drop itself: 3233.
 - Moving engine screens onto `Focus`: each takes the focus in one
   widget at a time (the profiles screen's actions menu takes every
@@ -251,10 +251,10 @@ None.
 
 1. Read 2329's `layout` module as it landed (`Node`, `NodeKey`,
    `Layout`, its rectangle type), `widgets/menu.rs`, `menu/view.rs` and
-   `menu/glyph.rs`, `screen.rs`, `game.rs`,
+   `menu/glyph.rs`, `menu/text.rs`, `screen.rs`, `game.rs`,
    `crates/platform/src/harness.rs` and `crates/ui/tests/it/main.rs`.
    Read 2405's `input/pointer.rs` and `frame/hit.rs`. Check whether
-   2354 and 2334 are done.
+   2354 is done.
 2. Write `FocusNode`, `FocusMap` and `FocusError` in
    `crates/ui/src/focus.rs`, declare the module in `lib.rs`, with unit
    and property tests.

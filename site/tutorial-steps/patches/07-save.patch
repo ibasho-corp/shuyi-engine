@@ -1,0 +1,171 @@
+diff --git 06-levels/crates/game/files/en.ron 07-save/crates/game/files/en.ron
+--- 06-levels/crates/game/files/en.ron
++++ 07-save/crates/game/files/en.ron
+@@ -14,16 +14,12 @@
+     "title.play": "{Confirm} play",
+     "title.help": "{Cancel} leave",
+ 
+-    // ANCHOR: board
+     // The board.
+     "board.help": "{Cursor} walk · {Undo} undo · {Cancel} levels",
+     "board.help.won": "Solved! {Confirm} next · {Undo} undo · {Cancel} levels",
+-    // ANCHOR_END: board
+ 
+-    // ANCHOR: levels
+     // The engine's level select, under its keys.
+     "levels.title": "Levels",
+     "levels.level": "Level {n}",
+     "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
+-    // ANCHOR_END: levels
+ }
+diff --git 06-levels/crates/game/src/board.rs 07-save/crates/game/src/board.rs
+--- 06-levels/crates/game/src/board.rs
++++ 07-save/crates/game/src/board.rs
+@@ -12,9 +12,7 @@ use shuyi::ui::grid::{
+     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
+     TerrainLooks, UnitPainter, WalkSpeeds, glyph,
+ };
+-// ANCHOR: result
+ use shuyi::ui::screens::levels::LevelWon;
+-// ANCHOR_END: result
+ 
+ use crate::Data;
+ use crate::action::Action;
+@@ -141,7 +139,6 @@ pub struct Board {
+ // ANCHOR_END: board
+ 
+ impl Board {
+-    // ANCHOR: new
+     /// The board on level `level`.
+     ///
+     /// # Panics
+@@ -158,7 +155,6 @@ impl Board {
+             puzzle,
+         }
+     }
+-    // ANCHOR_END: new
+ 
+     /// What the map shows, in a view of `view` tiles round the player.
+     pub fn scene(&self, view: (i32, i32)) -> MapScene<Piece> {
+diff --git 06-levels/crates/game/src/level.rs 07-save/crates/game/src/level.rs
+--- 06-levels/crates/game/src/level.rs
++++ 07-save/crates/game/src/level.rs
+@@ -48,9 +48,7 @@ pub fn formats() -> Formats {
+     // The first format of its kind: never refused.
+     let levels = MapText::<TerrainId, Feature>::new(FORMAT, |n| TERRAIN_NAMES.named(n));
+     let _ = formats.register(levels);
+-    // ANCHOR: register
+     let _ = formats.register(Ron::<LevelList>::new());
+-    // ANCHOR_END: register
+     formats
+ }
+ 
+diff --git 06-levels/crates/game/src/stages.rs 07-save/crates/game/src/stages.rs
+--- 06-levels/crates/game/src/stages.rs
++++ 07-save/crates/game/src/stages.rs
+@@ -3,9 +3,7 @@
+ 
+ use shuyi::assets::lighting::Lighting;
+ use shuyi::prelude::*;
+-// ANCHOR: uses
+ use shuyi::ui::screens::levels::LevelSelect;
+-// ANCHOR_END: uses
+ 
+ use crate::Data;
+ use crate::board::Board;
+@@ -36,7 +34,6 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
+ }
+ // ANCHOR_END: own
+ 
+-// ANCHOR: levels
+ /// The engine's level select: as many levels as the list has, each played
+ /// on a board.
+ pub fn levels() -> LevelSelect<Data> {
+@@ -45,22 +42,17 @@ pub fn levels() -> LevelSelect<Data> {
+         |ctx, n| Box::new(Board::new(ctx, n)),
+     )
+ }
+-// ANCHOR_END: levels
+ 
+-// ANCHOR: first
+ /// What the title starts: the level select.
+ pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+     Some(Box::new(levels()))
+ }
+-// ANCHOR_END: first
+ 
+-// ANCHOR: screens
+ /// Every screen the game can show past the title, for the check that its
+ /// controls fit each target.
+ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
+     vec![Box::new(levels()), Box::new(Board::new(ctx, 0))]
+ }
+-// ANCHOR_END: screens
+ 
+ /// The game's tools: the engine's, for a game on the short path.
+ #[cfg(feature = "tools")]
+diff --git 06-levels/crates/game/tests/board.rs 07-save/crates/game/tests/board.rs
+--- 06-levels/crates/game/tests/board.rs
++++ 07-save/crates/game/tests/board.rs
+@@ -6,9 +6,11 @@ use game::board::Board;
+ use shuyi::core::Pos;
+ use shuyi::core::TurnRules;
+ use shuyi::platform::harness::Harness;
+-use shuyi::ui::screens::levels::LevelSelect;
++// ANCHOR: uses
++use shuyi::ui::screens::levels::{LevelProgress, LevelSelect, PROGRESS_KEY};
++use shuyi::ui::storage::Storage;
++// ANCHOR_END: uses
+ 
+-// ANCHOR: on_board
+ /// The game on its first level.
+ fn on_board() -> Harness<game::Data> {
+     let mut h = game::game().harness();
+@@ -16,7 +18,6 @@ fn on_board() -> Harness<game::Data> {
+     assert_eq!(h.screens(), ["title", "levels", "board"]);
+     h
+ }
+-// ANCHOR_END: on_board
+ 
+ fn board(h: &Harness<game::Data>) -> &Board {
+     h.screen::<Board>()
+@@ -109,3 +110,39 @@ fn cancel_leaves_the_select_for_the_title() {
+     h.keys("Enter Backspace");
+     assert_eq!(h.screens(), ["title"]);
+ }
++
++// ANCHOR: test_save
++#[test]
++fn the_furthest_level_is_kept_and_a_new_select_starts_there() {
++    let mut h = on_board();
++    assert_eq!(LevelProgress::furthest(&h.ctx().storage, PROGRESS_KEY), 0);
++    h.keys("Right Right Enter");
++    assert_eq!(LevelProgress::furthest(&h.ctx().storage, PROGRESS_KEY), 1);
++    // The select made next, as on the next run, starts there.
++    let select = game::stages::levels();
++    assert_eq!(select.focus(h.ctx()), 1);
++    assert_eq!(select.furthest(h.ctx()), 1);
++}
++// ANCHOR_END: test_save
++
++#[test]
++fn a_level_not_reached_cant_be_chosen() {
++    let h = game::game().harness();
++    let view = game::stages::levels().view(h.ctx());
++    assert!(view.menu.items[0].enabled);
++    assert!(!view.menu.items[1].enabled);
++}
++
++// ANCHOR: test_damaged
++#[test]
++fn a_kept_progress_of_another_version_or_damaged_counts_as_none() {
++    let mut h = game::game().harness();
++    let storage = &mut h.ctx_mut().storage;
++    storage
++        .write(PROGRESS_KEY, "(version: 9, furthest: 3)")
++        .unwrap();
++    assert_eq!(LevelProgress::furthest(storage, PROGRESS_KEY), 0);
++    storage.write(PROGRESS_KEY, "(version").unwrap();
++    assert_eq!(LevelProgress::furthest(storage, PROGRESS_KEY), 0);
++}
++// ANCHOR_END: test_damaged

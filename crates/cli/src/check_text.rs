@@ -522,7 +522,7 @@ mod tests {
 fn draw(&self, ctx: &Ctx, buf: &mut GlyphBuffer) {
     buf.print(1, 2, \"Hello\", fg, bg);
     buf.print_fg(1, 3, \"again\", fg);
-    print_centred(buf, 4, &format!(\"Turn {n} of {max}\"), fg, bg);
+    print_centered(buf, 4, &format!(\"Turn {n} of {max}\"), fg, bg);
     let items = vec![MenuItem::new(\"Retry\"), MenuItem::disabled(\"quit\")];
     let item = MenuItem::new(label).with_suffix(\"(broken)\", UiColor::HpLow);
     let help = help_line(&[(Some(key), \"select\")]);
@@ -570,7 +570,7 @@ fn draw(&self, buf: &mut GlyphBuffer) {
     fn text_by_key_and_other_calls_do_not_count() {
         let source = "\
 fn draw(&self, ctx: &Ctx, buf: &mut GlyphBuffer) {
-    print_centred(buf, 4, ctx.text(\"title.new_game\"), fg, bg);
+    print_centered(buf, 4, ctx.text(\"title.new_game\"), fg, bg);
     buf.print(1, 2, &ctx.text_with(\"battle.turn\", &[(\"count\", &n)]), fg, bg);
     let label = ctx.text(\"title.quit\");
     ctx.audio.play_sound(\"menu_tick\");
@@ -755,7 +755,7 @@ fn f(x: Option<u8>) -> u8 {
     #[test]
     fn prose_constants_count_and_ids_do_not() {
         let source = "\
-pub const TITLE: &str = \"Visions of Shuyi\";
+pub const TITLE: &str = \"Harbor of Lanterns\";
 const QUIT: &str = \"Quit\";
 pub(crate) const NOTE: &'static str = \"no saves yet\";
 static NAMES: [&str; 2] = [
@@ -771,7 +771,7 @@ let local = \"Not A Const\";
         assert_eq!(
             found(source),
             [
-                "1: Visions of Shuyi",
+                "1: Harbor of Lanterns",
                 "2: Quit",
                 "3: no saves yet",
                 "5: New Game",
@@ -838,14 +838,14 @@ mod tests {
         for sink in [
             "print",
             "print_fg",
-            "print_centred",
+            "print_centered",
             "draw_tip",
             "map_menu::draw_dialog_at",
             "help_line",
             "help_line_styled",
             "push_plain",
             "print_styled",
-            "screens::print_centred_styled",
+            "screens::print_centered_styled",
             "with_suffix",
             "MenuItem::new",
             "widgets::MenuItem::disabled",

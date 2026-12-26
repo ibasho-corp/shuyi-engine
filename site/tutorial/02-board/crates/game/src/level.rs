@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use shuyi::assets::Formats;
 use shuyi::assets::grid_map::{self, GridMap, MapFeature, MapFormat, MapText};
-use shuyi::core::TerrainId;
+use shuyi::core::{TerrainId, TerrainNames};
 use shuyi::prelude::*;
 
 use crate::rules::Puzzle;
@@ -20,13 +20,7 @@ pub const WALL: TerrainId = TerrainId(1);
 pub const TARGET: TerrainId = TerrainId(2);
 
 /// Each terrain's id in a level's legend, by [`TerrainId`].
-pub const TERRAIN_NAMES: [&str; 3] = ["floor", "wall", "target"];
-
-/// The terrain a legend's id names.
-pub fn terrain_named(name: &str) -> Option<TerrainId> {
-    let index = TERRAIN_NAMES.iter().position(|&n| n == name)?;
-    u16::try_from(index).ok().map(TerrainId)
-}
+pub const TERRAIN_NAMES: TerrainNames = TerrainNames::new(&["floor", "wall", "target"]);
 
 /// What a tile may hold besides its terrain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,7 +46,8 @@ pub const FORMAT: MapFormat<'static> = MapFormat::new(&[grid_map::DEFAULT_TILES]
 pub fn formats() -> Formats {
     let mut formats = Formats::standard();
     // The first format of its kind: never refused.
-    let _ = formats.register(MapText::<TerrainId, Feature>::new(FORMAT, terrain_named));
+    let levels = MapText::<TerrainId, Feature>::new(FORMAT, |n| TERRAIN_NAMES.named(n));
+    let _ = formats.register(levels);
     formats
 }
 

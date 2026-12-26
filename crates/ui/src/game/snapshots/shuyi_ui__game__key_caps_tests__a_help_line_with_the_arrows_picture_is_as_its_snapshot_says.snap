@@ -46,7 +46,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 --- legend ---
 a = fg:text bg:panel
 --- overlays ---
-over  sprite 80,0 24x16  arrows.png 0,0 24x16
+over  sprite 80,0 24x16  arrows.png 0,0 24x16 sort=300,0,0
 under 169,1 13x14  key_bg
 under 169,0 13x1  key_bg
 under 169,15 13x1  key_bg

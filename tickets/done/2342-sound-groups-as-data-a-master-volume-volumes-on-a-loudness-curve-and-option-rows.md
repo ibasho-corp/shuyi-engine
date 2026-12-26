@@ -363,11 +363,11 @@ After MVP, and this PR keeps only the five built-in groups.
 
 ## Acceptance criteria
 
-- [x] ~~A manifest with no `groups` and no cue `group` loads as before,
+- [ ] ~~A manifest with no `groups` and no cue `group` loads as before,
       and the existing tests of `crates/assets/src/audio.rs` pass
       unchanged.~~ (not done: the manifest's groups moved to 2258, by
       *Size*; the manifest is unchanged here and its tests pass)
-- [x] ~~Each manifest error above is reported at the line that names it
+- [ ] ~~Each manifest error above is reported at the line that names it
       (a test each).~~ (not done: moved to 2258, by *Size*)
 - [x] `loudness(0)` is 0 and `loudness(100)` is 4096, the table never
       goes down, and a test works out every entry again from the

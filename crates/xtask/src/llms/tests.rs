@@ -6,6 +6,11 @@ use super::*;
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 const BASE: &str = "https://docs.invalid/engine/";
 
+/// The fixture's `site/data/api.toml`.
+const API_TOML_ROWS: &str = "[[crate]]\nname = \"shuyi_window\"\ntext = \"a\"\n\n\
+                             [[crate]]\nname = \"shuyi\"\ntext = \"b\"\n\n\
+                             [[crate]]\nname = \"shuyi_core\"\ntext = \"c\"\n";
+
 /// Every URL Zola builds for the fixture site's Learn.
 const BUILT: [&str; 7] = [
     "learn/",
@@ -86,6 +91,14 @@ impl Fixture {
             "crates/helper/Cargo.toml",
             "[package]\nname = \"helper\"\n",
         );
+        // A tool of the repository, with no API docs: no row (ticket 3955).
+        put(
+            &root,
+            "crates/guard/Cargo.toml",
+            "[package]\nname = \"shuyi-guard\"\ndescription = \"The guard.\"\npublish = false\n",
+        );
+        // The one list of the crates the site documents, by rustdoc name.
+        put(&root, "site/data/api.toml", API_TOML_ROWS);
         let public = root.join("public");
         for url in BUILT {
             put(&public, &format!("{url}index.html"), "<!doctype html>\n");
@@ -107,12 +120,17 @@ impl Fixture {
     }
 
     fn run_with(&self, options: &Options, budget: usize) -> Outcome {
+        self.run_margin(options, budget, FULL_MARGIN_BYTES)
+    }
+
+    fn run_margin(&self, options: &Options, budget: usize, margin: usize) -> Outcome {
         run(
             &self.root,
             options,
             &Env {
                 date: &fixed_date,
                 budget,
+                margin,
             },
         )
     }
@@ -146,7 +164,7 @@ fn options_read_the_site_and_end_the_base_with_a_slash() {
         "--public",
         "site/public",
         "--base-url",
-        "https://zafnok.github.io/shuyi-engine",
+        "https://shuyi.dev",
         "--commit",
         "abc",
     ]))
@@ -156,7 +174,7 @@ fn options_read_the_site_and_end_the_base_with_a_slash() {
         Options {
             dir: PathBuf::from("site/public"),
             full_only: false,
-            base_url: "https://zafnok.github.io/shuyi-engine/".to_owned(),
+            base_url: "https://shuyi.dev/".to_owned(),
             commit: "abc".to_owned(),
         }
     );
@@ -214,10 +232,12 @@ fn the_front_matter_gives_each_key() {
     assert_eq!(front.description.as_deref(), Some("B"));
     assert_eq!(front.weight, 30);
     assert!(front.draft);
-    assert!(front.project);
+    assert_eq!(front.kind, Kind::Project);
     assert_eq!(front.newcomer.as_deref(), Some("rust"));
     assert_eq!(&text[front.body..], "\nBody\n");
     assert_eq!(front.body_line, 12);
+    let lookup = front_matter("a.md", "+++\ntitle = \"A\"\n[extra]\nlookup = true\n+++\n").unwrap();
+    assert_eq!(lookup.kind, Kind::Lookup);
 }
 
 #[test]
@@ -228,10 +248,10 @@ fn the_front_matter_has_defaults_but_a_title() {
             front.description,
             front.weight,
             front.draft,
-            front.project,
+            front.kind,
             front.newcomer
         ),
-        (None, 0, false, false, None)
+        (None, 0, false, Kind::Plain, None)
     );
     let e = front_matter("a.md", "+++\nweight = 1\n+++\n").unwrap_err();
     assert!(e.starts_with("a.md:1: no `title`"), "{e}");
@@ -330,15 +350,19 @@ fn engine_terms_is_appendix_as_table_drawn_from_its_data() {
     );
     assert!(errors.is_empty(), "{errors:?}");
     insta::assert_snapshot!("twin-engine-terms", text);
-    // The docs search reads the page with the same table (ticket 3413).
-    let page =
-        shuyi_cli::contract::docs::corpus::learn_page("book/from-another-engine.md").unwrap();
-    assert!(page.unknown.is_empty(), "{:?}", page.unknown);
-    let table = text
-        .strip_prefix("Before\n\n")
-        .and_then(|t| t.strip_suffix("\n\nAfter\n"))
-        .unwrap();
-    assert!(page.text.contains(table), "{}", page.text);
+    // The docs search reads the page with the same table (ticket 3413):
+    // `shuyi-cli`'s, the full build's alone (ticket 3963).
+    #[cfg(feature = "engine")]
+    {
+        let page =
+            shuyi_cli::contract::docs::corpus::learn_page("book/from-another-engine.md").unwrap();
+        assert!(page.unknown.is_empty(), "{:?}", page.unknown);
+        let table = text
+            .strip_prefix("Before\n\n")
+            .and_then(|t| t.strip_suffix("\n\nAfter\n"))
+            .unwrap();
+        assert!(page.text.contains(table), "{}", page.text);
+    }
     let (_, errors) = expand("a.md", "{{ engine_terms(x=1) }}", 3, &snippets);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
@@ -664,7 +688,7 @@ fn the_api_links_name_each_shuyi_crate_by_rustdoc_s_folder() {
     let fixture = Fixture::new("api");
     let outcome = fixture.passes();
     assert!(
-        has(&outcome.notes, "the API links weren't checked"),
+        has(&outcome.notes, "the links into api/ weren't checked"),
         "{:?}",
         outcome.notes
     );
@@ -681,6 +705,8 @@ fn the_api_links_name_each_shuyi_crate_by_rustdoc_s_folder() {
         );
     }
     assert!(!llms.contains("helper"), "{llms}");
+    // Not a crate of api.toml, though `shuyi-*` (ticket 3955).
+    assert!(!llms.contains("shuyi_guard"), "{llms}");
 
     // With the API docs built, a missing crate is a broken link, and so is
     // a missing text file.
@@ -777,6 +803,46 @@ fn the_full_file_over_its_budget_fails() {
     assert!(errors.is_empty(), "{errors:?}");
 }
 
+/// A PR that leaves the full file closer under its budget than the margin
+/// is warned, and passes; one at the margin or further under isn't warned
+/// (ticket 2876).
+#[test]
+fn the_full_file_near_its_budget_warns() {
+    let fixture = Fixture::new("margin");
+    fixture.passes();
+    let size = fixture.read("llms-full.txt").len();
+    let margin = 10;
+    let run = |budget: usize| fixture.run_margin(&fixture.options(), budget, margin);
+    // At the margin: no warning.
+    let far = run(size + margin);
+    assert!(far.errors.is_empty(), "{:?}", far.errors);
+    assert!(far.warnings.is_empty(), "{:?}", far.warnings);
+    // One byte closer, and at the budget itself: a warning, and no error.
+    for budget in [size + margin - 1, size] {
+        let near = run(budget);
+        assert!(near.errors.is_empty(), "{:?}", near.errors);
+        assert_eq!(near.warnings.len(), 1, "{:?}", near.warnings);
+        assert!(
+            near.warnings[0].starts_with(&format!(
+                "llms-full.txt is {size} bytes, {} under its budget of {budget}",
+                budget - size
+            )),
+            "{:?}",
+            near.warnings
+        );
+        assert!(has(&near.warnings, "less than its margin of 10"));
+    }
+    // Over it: the error, and no warning beside it.
+    let over = run(size - 1);
+    assert_eq!(over.errors.len(), 1, "{:?}", over.errors);
+    assert!(over.warnings.is_empty(), "{:?}", over.warnings);
+}
+
+#[test]
+fn the_margin_is_under_the_budget() {
+    const { assert!(FULL_MARGIN_BYTES < FULL_BUDGET_BYTES / 10) };
+}
+
 #[test]
 fn a_page_zola_didnt_build_fails() {
     let fixture = Fixture::new("unbuilt");
@@ -846,7 +912,11 @@ fn a_broken_llms_txt_link_fails_on_its_line() {
          - [not here](https://github.com/{REPO}/blob/{COMMIT}/docs/gone.md)\n\
          - [elsewhere](https://example.com/gone)\n"
     );
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, false);
+    let unbuilt = Unbuilt {
+        dirs: &["api/"],
+        api_libs: &["shuyi"],
+    };
+    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &unbuilt);
     assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
         errors[0].starts_with(&format!(
@@ -859,8 +929,81 @@ fn a_broken_llms_txt_link_fails_on_its_line() {
             && errors[1].contains("names docs/gone.md, which isn't in the checkout"),
         "{errors:?}"
     );
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, true);
+    let built = Unbuilt {
+        dirs: &[],
+        api_libs: &["shuyi"],
+    };
+    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &built);
     assert!(has(&errors, "llms.txt:5: "), "{errors:?}");
+}
+
+/// With `api/` unbuilt (CI's `site` job), an API link is still held to the
+/// crates of `api.toml`: one to a crate of no row fails, as pages.yml would
+/// fail it after the merge (ticket 3955).
+#[test]
+fn an_api_link_to_a_crate_of_no_row_fails_without_the_api_folder() {
+    let fixture = Fixture::new("api-shape");
+    let facts = Facts {
+        version: "0.3.0".to_owned(),
+        commit: COMMIT.to_owned(),
+        date: "2026-10-28".to_owned(),
+        base: BASE.to_owned(),
+    };
+    let llms = format!(
+        "# A\n\n- [html]({BASE}api/shuyi_core/index.html)\n- [text]({BASE}api/shuyi_core.txt)\n\
+         - [guard]({BASE}api/shuyi_guard.txt)\n- [guard]({BASE}api/shuyi_guard/index.html)\n\
+         - [deep]({BASE}api/shuyi_core/struct.Rng.html)\n"
+    );
+    let unbuilt = Unbuilt {
+        dirs: &["api/", "changes/"],
+        api_libs: &["shuyi", "shuyi_core"],
+    };
+    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &unbuilt);
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    assert!(
+        errors[0].starts_with(&format!(
+            "llms.txt:5: {BASE}api/shuyi_guard.txt names no crate of site/data/api.toml"
+        )),
+        "{errors:?}"
+    );
+    assert!(errors[1].starts_with("llms.txt:6: "), "{errors:?}");
+    // Only the two links pages.yml writes per crate have a shape.
+    assert!(errors[2].starts_with("llms.txt:7: "), "{errors:?}");
+}
+
+/// `cargo xtask llms` holds `api.toml` to the packages under `crates/`,
+/// with and without `--full-only` (ticket 3955, from site/check-build.sh).
+#[test]
+fn a_published_crate_with_no_row_fails_and_an_unpublished_one_passes() {
+    let fixture = Fixture::new("rows");
+    // The fixture's shuyi-guard says `publish = false`, and has no row.
+    fixture.passes();
+    put(
+        &fixture.root,
+        "crates/guard/Cargo.toml",
+        "[package]\nname = \"shuyi-guard\"\n",
+    );
+    let missing = "site/data/api.toml has no row for shuyi-guard (its API docs, /api/shuyi_guard/)";
+    let outcome = fixture.run();
+    assert_eq!(outcome.errors, [missing]);
+    let options = Options {
+        dir: fixture.root.join("out"),
+        full_only: true,
+        ..fixture.options()
+    };
+    let outcome = fixture.run_with(&options, FULL_BUDGET_BYTES);
+    assert_eq!(outcome.errors, [missing]);
+
+    // A row naming no package is named, by `llms` and its list alike.
+    fs::remove_file(fixture.root.join("crates/guard/Cargo.toml")).unwrap();
+    put(
+        &fixture.root,
+        "site/data/api.toml",
+        &format!("{API_TOML_ROWS}\n[[crate]]\nname = \"shuyi_gone\"\ntext = \"d\"\n"),
+    );
+    let stray = "site/data/api.toml: the row shuyi_gone names no shuyi package under crates/";
+    let outcome = fixture.run();
+    assert_eq!(outcome.errors, [stray, stray]);
 }
 
 #[test]
@@ -897,6 +1040,7 @@ fn a_commit_with_no_date_fails() {
         &Env {
             date: &|commit: &str| Err(format!("no commit {commit}")),
             budget: FULL_BUDGET_BYTES,
+            margin: FULL_MARGIN_BYTES,
         },
     );
     assert_eq!(outcome.errors, [format!("no commit {COMMIT}")]);
@@ -1109,6 +1253,115 @@ fn a_project_has_its_twins_and_lines_but_stays_out_of_the_full_file() {
     assert!(full.contains("leaves out the book's projects"), "{full}");
 }
 
+/// A how-to page (ticket 2843), as `cargo xtask site-data` writes the
+/// skill pack's: its twin and its line in `llms.txt`, and nothing of it in
+/// the full file, as an agent has the skills themselves.
+#[test]
+fn a_how_to_page_keeps_its_twin_and_is_out_of_the_full_file() {
+    let fixture = Fixture::new("how-to");
+    put(
+        &fixture.root,
+        "site/content/learn/how-to/_index.md",
+        "+++\ntitle = \"How-to\"\nsort_by = \"weight\"\n\n[extra]\nskills = true\n+++\n\nEach task.\n",
+    );
+    put(
+        &fixture.root,
+        "site/content/learn/how-to/shuyi-input.md",
+        "+++\ntitle = \"Input: actions, never keys\"\nweight = 10\n+++\n\nRebinding, step by step.\n",
+    );
+    put(&fixture.public, "learn/how-to/index.html", "");
+    put(&fixture.public, "learn/how-to/shuyi-input/index.html", "");
+    fixture.passes();
+    let llms = fixture.read("llms.txt");
+    assert!(
+        llms.contains(&format!("{BASE}learn/how-to/shuyi-input/index.md")),
+        "{llms}"
+    );
+    assert!(
+        fixture
+            .read("learn/how-to/shuyi-input/index.md")
+            .contains("Rebinding, step by step.")
+    );
+    let full = fixture.read("llms-full.txt");
+    assert!(!full.contains("Rebinding, step by step."), "{full}");
+    assert!(!full.contains("Each task."), "{full}");
+}
+
+/// The fixture with a section read by name, `guide/codes/`
+/// (`extra.lookup`, as `site/errors.sh` writes the problem codes'), and two
+/// of its pages.
+fn with_lookup(name: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    put(
+        &fixture.root,
+        "site/content/learn/guide/codes/_index.md",
+        "+++\ntitle = \"Codes\"\nweight = 30\nsort_by = \"weight\"\n\n[extra]\nlookup = true\n+++\n\nEach code's page.\n",
+    );
+    put(
+        &fixture.root,
+        "site/content/learn/guide/codes/sh0002.md",
+        "+++\ntitle = \"SH0002: the second\"\nweight = 2\n+++\n\nWhat the second means.\n",
+    );
+    put(
+        &fixture.root,
+        "site/content/learn/guide/codes/sh0001.md",
+        "+++\ntitle = \"SH0001: the first\"\nweight = 1\n+++\n\nWhat the first means.\n",
+    );
+    for url in ["codes/", "codes/sh0001/", "codes/sh0002/"] {
+        put(&fixture.public, &format!("learn/guide/{url}index.html"), "");
+    }
+    fixture
+}
+
+#[test]
+fn a_lookup_sections_pages_are_listed_in_the_full_file_not_held() {
+    let fixture = with_lookup("lookup");
+    fixture.passes();
+    // Each page keeps its twin and its line in llms.txt.
+    let llms = fixture.read("llms.txt");
+    for code in ["sh0001", "sh0002"] {
+        assert!(
+            llms.contains(&format!("{BASE}learn/guide/codes/{code}/index.md")),
+            "{llms}"
+        );
+    }
+    assert!(
+        fixture
+            .read("learn/guide/codes/sh0001/index.md")
+            .contains("What the first means.")
+    );
+    // The full file holds the section's own page and a line for each of its
+    // pages, in their order, but not the pages.
+    let full = fixture.read("llms-full.txt");
+    assert!(full.contains("Each code's page."), "{full}");
+    assert!(!full.contains("What the first means."), "{full}");
+    assert!(!full.contains("What the second means."), "{full}");
+    let first = format!("- [SH0001: the first]({BASE}learn/guide/codes/sh0001/index.md)\n");
+    let second = format!("- [SH0002: the second]({BASE}learn/guide/codes/sh0002/index.md)\n");
+    let (at_first, at_second) = (full.find(&first), full.find(&second));
+    assert!(at_first.is_some() && at_first < at_second, "{full}");
+    assert!(full.contains("as the problem codes are"), "{full}");
+    // The rest of Learn is whole, as before.
+    assert!(full.contains("Keep each page short."), "{full}");
+}
+
+#[test]
+fn the_problem_codes_section_is_a_lookup() {
+    let script =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/errors.sh"))
+            .unwrap();
+    let front = script
+        .split("+++")
+        .nth(1)
+        .expect("site/errors.sh writes the section's front matter");
+    let front = front_matter("site/errors.sh", &format!("+++{front}+++\n")).unwrap();
+    assert_eq!(
+        front.kind,
+        Kind::Lookup,
+        "site/errors.sh's section has no `extra.lookup = true`"
+    );
+}
+
 #[test]
 fn a_step_twin_names_the_books_codespace_and_its_folder() {
     let fixture = with_project("codespace");
@@ -1261,6 +1514,139 @@ fn the_full_file_leaves_out_the_programming_games_and_rust_passages() {
     }
 }
 
+/// The fixture with a glossary whose rows say in a `New to` column which
+/// newcomer needs each word (ticket 2886): a section for newcomers only, a
+/// section with a row for each, and a cell `extra` names.
+fn with_new_to(name: &str, extra: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    put(
+        &fixture.root,
+        "site/content/learn/book/words.md",
+        &format!(
+            "+++\ntitle = \"Words\"\n+++\n\nEvery word.\n\n\
+             ## Making games\n\n\
+             | Word | New to | What it means |\n| ---- | ------ | ------------- |\n\
+             | Frame | Making games | One trip round the loop |\n\
+             | Gate | Programming | A check |\n\n\
+             ## Shuyi\n\n\
+             | Word | New to | What it means |\n| ---- | ------ | ------------- |\n\
+             | Screen | Shuyi | One thing the game shows |\n\
+             | Linker | Programming, Rust | Joins code |\n\
+             | `a \\| b` | Rust, Shuyi | Either |\n\
+             | Odd | {extra} | Kept |\n\n\
+             The end.\n"
+        ),
+    );
+    put(&fixture.public, "learn/book/words/index.html", "");
+    fixture
+}
+
+#[test]
+fn the_full_file_leaves_out_the_rows_new_to_programming_games_or_rust() {
+    let fixture = with_new_to("new-to-full", "Shuyi");
+    fixture.passes();
+    let full = fixture.read("llms-full.txt");
+    assert!(
+        full.contains(
+            "Every word.\n\n## Shuyi\n\n\
+             | Word | New to | What it means |\n| ---- | ------ | ------------- |\n\
+             | Screen | Shuyi | One thing the game shows |\n\
+             | `a \\| b` | Rust, Shuyi | Either |\n\
+             | Odd | Shuyi | Kept |\n\nThe end.\n"
+        ),
+        "{full}"
+    );
+    for gone in ["## Making games", "Frame", "Gate", "Linker"] {
+        assert!(!full.contains(gone), "{gone}: {full}");
+    }
+}
+
+#[test]
+fn a_twin_keeps_every_row_new_to_anyone() {
+    let fixture = with_new_to("new-to-twin", "Shuyi");
+    fixture.passes();
+    let twin = fixture.read("learn/book/words/index.md");
+    for kept in [
+        "## Making games",
+        "| Frame |",
+        "| Gate |",
+        "| Linker |",
+        "| Screen |",
+    ] {
+        assert!(twin.contains(kept), "{kept}: {twin}");
+    }
+}
+
+#[test]
+fn a_new_to_cell_naming_no_newcomer_fails() {
+    let fixture = with_new_to("new-to-unknown", "Lua");
+    let outcome = fixture.run();
+    assert!(
+        has(
+            &outcome.errors,
+            "learn/book/words.md: a `New to` cell says \"Lua\", which is none of Programming, Making games, Rust, Shuyi"
+        ),
+        "{:#?}",
+        outcome.errors
+    );
+}
+
+/// `text` through [`super::new_to::without_rows_for`] for the full file.
+fn for_agents_rows(text: &str) -> (String, Vec<String>) {
+    super::new_to::without_rows_for("w.md", text, &NOT_FOR_AGENTS)
+}
+
+#[test]
+fn a_new_to_table_without_edge_pipes_is_filtered_as_a_table() {
+    let (out, errors) =
+        for_agents_rows("## A\n\nWord | New to\n--- | :---:\nx | Shuyi\ny | Rust\n\nAfter.\n");
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert_eq!(
+        out,
+        "## A\n\nWord | New to\n--- | :---:\nx | Shuyi\n\nAfter.\n"
+    );
+}
+
+#[test]
+fn a_new_to_table_in_code_stays_as_it_is() {
+    let fenced = "````md\n```\n| Word | New to |\n| --- | --- |\n| y | Lua |\n````\n";
+    let indented = "Text.\n\n    | Word | New to |\n    | --- | --- |\n    | y | Rust |\n";
+    for text in [fenced, indented] {
+        let (out, errors) = for_agents_rows(text);
+        assert!(errors.is_empty(), "{errors:#?}");
+        assert_eq!(out, text);
+    }
+}
+
+#[test]
+fn a_new_to_table_written_with_no_rows_stays_with_its_heading() {
+    let text = "## A\n\n| Word | New to |\n| --- | --- |\n\n## B\n\n| Word | New to |\n| --- | --- |\n| y | Rust |\n";
+    let (out, _) = for_agents_rows(text);
+    assert_eq!(out, "## A\n\n| Word | New to |\n| --- | --- |\n\n");
+    let (twin, _) = super::new_to::without_rows_for("w.md", text, &[]);
+    assert_eq!(twin, text);
+}
+
+#[test]
+fn a_new_to_table_in_a_marked_passage_is_filtered_before_it_is_quoted() {
+    let fixture = Fixture::new("new-to-marked");
+    put(
+        &fixture.root,
+        "site/content/learn/book/words.md",
+        "+++\ntitle = \"Words\"\n+++\n\nEvery word.\n\n{% newcomer(to=\"shuyi\", topic=\"words\") %}\n| Word | New to |\n| ---- | ------ |\n| Screen | Shuyi |\n| Linker | Rust |\n{% end %}\n\nThe end.\n",
+    );
+    put(&fixture.public, "learn/book/words/index.html", "");
+    fixture.passes();
+    let full = fixture.read("llms-full.txt");
+    assert!(full.contains("> | Screen | Shuyi |"), "{full}");
+    assert!(!full.contains("Linker"), "{full}");
+    assert!(
+        fixture
+            .read("learn/book/words/index.md")
+            .contains("> | Linker | Rust |")
+    );
+}
+
 /// The fixture with a page holding a quick check for everyone and one for
 /// a newcomer to Rust (ticket 2827).
 fn with_checks(name: &str) -> Fixture {
@@ -1368,6 +1754,7 @@ fn a_mark_that_doesn_t_close_fails_the_twin() {
 /// fenced blocks but `diff`'s (a try's edits, which the search leaves
 /// out), each with its language line; a blockquote's lines read without
 /// their `>`.
+#[cfg(feature = "engine")]
 fn headings_and_code(text: &str) -> (Vec<String>, Vec<String>) {
     let (mut headings, mut blocks) = (Vec::new(), Vec::new());
     let mut open: Option<(String, Vec<String>)> = None;
@@ -1404,6 +1791,8 @@ fn headings_and_code(text: &str) -> (Vec<String>, Vec<String>) {
     (headings, blocks)
 }
 
+// The docs search is `shuyi-cli`'s: the full build's alone (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn the_docs_search_reads_each_learn_page_as_its_twin_does() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1420,8 +1809,10 @@ fn the_docs_search_reads_each_learn_page_as_its_twin_does() {
         .iter()
         .map(|page| (page.source.clone(), page.url.clone()))
         .collect();
+    // At the site's own address, which the docs search's install lines
+    // name (`shuyi_cli`'s `ENGINE_SITE`).
     let site = Site {
-        base: "https://docs.invalid/",
+        base: crate::install_lines::SITE,
         twins: &twins,
     };
     let searched: BTreeMap<String, shuyi_cli::contract::docs::corpus::Page> =
@@ -1459,4 +1850,115 @@ fn the_docs_search_reads_each_learn_page_as_its_twin_does() {
     }
     // The book shows its code in some 200 snippets.
     assert!(blocks > 200, "{blocks} blocks");
+}
+
+/// `gh` as `site/fetch-released-docs.sh` calls it: `api` answers from
+/// `$STUB_DIR/releases.json` through the caller's `--jq`, `release download`
+/// writes a file saying which release it is of, and `attestation verify`
+/// refuses the ones of v6 made by hand.
+#[cfg(unix)]
+const STUB_GH: &str = r#"#!/usr/bin/env bash
+set -euo pipefail
+case "$1" in
+  api) jq -r "${@: -1}" "$STUB_DIR/releases.json" ;;
+  release)
+    [ "$2" = download ] || exit 2
+    tag="$3"
+    while [ "$1" != --dir ]; do shift; done
+    echo "the docs of $tag" >"$2/llms-full.txt"
+    ;;
+  attestation)
+    [ "$2" = verify ] && [ -f "$3" ] || exit 2
+    [[ "$*" == *"--signer-workflow owner/engine/.github/workflows/release.yml"* ]] || exit 2
+    [[ "$*" == *"--source-ref refs/tags/v"* && "$*" != *"refs/tags/v6."* ]]
+    ;;
+  *) exit 2 ;;
+esac
+"#;
+
+/// Runs `site/fetch-released-docs.sh` over `releases`: its exit code, what
+/// it printed, and the folder it wrote in.
+#[cfg(unix)]
+fn fetch_released(name: &str, releases: &str) -> (bool, String, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("shuyi-released-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let public = dir.join("public");
+    put(&dir, "releases.json", releases);
+    fs::create_dir_all(&public).unwrap();
+    fs::create_dir_all(dir.join("bin")).unwrap();
+    // Written by a child process, so no fork of this one holds it open when
+    // bash runs it (ticket 3931).
+    crate::test_exe::write_executable(&dir.join("bin/gh"), STUB_GH.as_bytes(), 0o700);
+    let path = std::env::var("PATH").unwrap_or_default();
+    let out = std::process::Command::new("bash")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/fetch-released-docs.sh"))
+        .arg(&public)
+        .env("PATH", format!("{}:{path}", dir.join("bin").display()))
+        .env("STUB_DIR", &dir)
+        .env("GITHUB_REPOSITORY", "owner/engine")
+        .output()
+        .unwrap();
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out.status.success(), said, public)
+}
+
+/// The newest release of each minor version that has the file gives it; one
+/// without it is skipped with a notice (ticket 4250).
+///
+/// Only the stub needs `jq`, which CI's images have; a machine without it
+/// skips the test and says so.
+#[cfg(unix)]
+#[test]
+fn released_docs_are_each_minors_newest_and_a_release_without_them_is_skipped() {
+    let jq = std::process::Command::new("jq").arg("--version").output();
+    if !jq.is_ok_and(|out| out.status.success()) {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "the released docs' test needs jq on PATH"
+        );
+        eprintln!("skipped: the released docs' test needs jq on PATH");
+        return;
+    }
+    let release = |tag: &str, draft: bool, file: &str| {
+        serde_json::json!({
+            "tag_name": tag, "draft": draft, "prerelease": false, "assets": [{"name": file}],
+        })
+    };
+    let releases = serde_json::json!([
+        release("v0.1.2", false, "SHA256SUMS"),
+        release("v0.1.9", true, "llms-full.txt"),
+        release("v0.1.0", false, "llms-full.txt"),
+        release("v0.1.1", false, "llms-full.txt"),
+        release("v0.10.0", false, "llms-full.txt"),
+        release("v0.2.0", false, "SHA256SUMS"),
+        release("trails-server-v3", false, "llms-full.txt"),
+        release("v0.3.0-pre.0123abcd", false, "llms-full.txt"),
+    ]);
+    let (ok, said, public) = fetch_released("minors", &releases.to_string());
+    assert!(ok, "{said}");
+    assert_eq!(released(&public), ["0.10", "0.1"], "{said}");
+    let docs = fs::read_to_string(public.join("v0.1/llms-full.txt")).unwrap();
+    assert_eq!(docs, "the docs of v0.1.1\n", "{said}");
+    for skipped in ["v0.1.2", "v0.2.0"] {
+        let notice = format!("::notice::the release {skipped} has no llms-full.txt: skipped");
+        assert!(said.contains(&notice), "{said}");
+    }
+
+    let (ok, said, public) = fetch_released("none", "[]");
+    assert!(ok, "{said}");
+    assert_eq!(released(&public), Vec::<String>::new());
+
+    // A file release.yml didn't attest for the tag is never served.
+    let by_hand = serde_json::json!([release("v6.0.0", false, "llms-full.txt")]);
+    let (ok, said, _) = fetch_released("by-hand", &by_hand.to_string());
+    assert!(!ok, "{said}");
+    assert!(said.contains("isn't the one release.yml built"), "{said}");
+
+    // An answer that can't be read fails, and never writes an empty list.
+    let (ok, said, _) = fetch_released("broken", "{");
+    assert!(!ok, "{said}");
 }

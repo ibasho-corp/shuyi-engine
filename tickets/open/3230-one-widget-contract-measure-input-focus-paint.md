@@ -3,7 +3,7 @@ id: "3230"
 title: "Every widget implements one contract for measure, input, focus, paint and hits, and a game's own widget joins it"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -19,7 +19,7 @@ Found by the engine blind-spot audit of 2026-11-23 (the in-game UI
 area: "no shared widget contract", high).
 
 **What Shuyi has today.**
-- Four widgets in `crates/ui/src/widgets/`: `Menu` (`menu.rs`), `Ask`
+- The widgets in `crates/ui/src/widgets/`: `Menu` (`menu.rs`), `Ask`
   (`ask.rs`), `NameBox` and `NameEntry` (`name_entry.rs`), with
   `ListCursor` (`list.rs`) under the menu. No trait joins them:
   `grep 'pub trait' crates/ui/src` finds `Screen`, `GameData`,
@@ -31,7 +31,9 @@ area: "no shared widget contract", high).
   `paint(ctx, view, buf, x, y)`; `ask::glyph::rect(view, buf)` and
   `paint(palette, view, buf)`, which centres the box on the whole
   buffer; `name_entry::glyph::paint_typing(palette, buf, rect, view)`
-  and `paint_grid(palette, buf, rect, view)`.
+  and `paint_grid(palette, buf, rect, view)`. Each has a twin named `_in`
+  that takes the `Ctx` in place of the palette and asks the game for the
+  box's look; those are what the engine's screens call.
 - Hits are recorded by painters into the frame (2405, done;
   [ADR-0134](../../docs/adr/0134-pointing-in-turn-games-and-screens.md)),
   under a `WidgetKey` (`crates/ui/src/frame/hit.rs`). Only `Menu` has a
@@ -72,6 +74,10 @@ same as the engine's menu.
 **This ticket** writes that contract before 2329, so 2329, 2355, 2371,
 2409 and 2322 implement one trait instead of five, and a game's widget
 is a first-class one.
+
+Amended 2026-12-22 (audit): a widget also takes a whole frame's input in
+one call, the `.ui.ron` bindings are a ticket 3235 files, and `Count`
+joins the contract.
 
 ## Nick input
 
@@ -129,11 +135,17 @@ None.
      chooses nothing (Left and Right today); `keeps` is Up and Down;
      `paint` is `menu::glyph::paint` at the rect's corner.
    - `Ask<T: Copy + PartialEq>`: `measure` is the width and height
-     `ask::glyph::rect` computes; a new `ask::glyph::paint_in(palette,
-     view, buf, rect)` paints in a given rect, and `paint` stays and
-     calls it with `rect`, so its snapshots don't change; `Chosen`
-     carries the answer's index.
-   - `NameBox` and `NameEntry`: over `paint_typing` and `paint_grid`.
+     `ask::glyph::rect` computes; a new `ask::glyph::paint_at(ctx, view,
+     buf, rect)` paints in a given rect. Today's `paint_in(ctx, view,
+     buf)`, which the engine's screens and the game call, stays and calls
+     it with `rect`, so its snapshots don't change; `Chosen` carries the
+     answer's index.
+   - `NameBox` and `NameEntry`: over `paint_typing_in` and
+     `paint_grid_in` (`widgets/name_entry/glyph.rs`), which take the rect
+     already.
+   - **From 4133 (done):** `popup` (`widgets/popup.rs`), the menu that
+     opens beside a hit: `measure` is its box's size, and it keeps placing
+     itself.
      Where a view needs an argument the widget doesn't hold (their
      `title`), the impl is on a small wrapper (`NameEntry::titled(self,
      title: Label)`), named in the docs.
@@ -157,11 +169,10 @@ None.
    one-bit snapshot of one widget painted through the contract; if
    not, nothing to do (2371 adds `look` to `PaintCtx`, its clause says
    so).
-6. **Either order with 2409:** if 2409 is done, `Ask`'s and
-   `NameEntry`'s `handle` pass `input.pointer` to `Ask::point` and
-   `NameEntry::point`, and their `key` returns the key `keyed` sets,
-   with a test each; if not, they read the action only, and 2409 routes
-   their pointer through the contract (its clause says so).
+6. **From 2409 (done):** `Ask`'s and `NameEntry`'s `handle` pass
+   `input.pointer` to `Ask::point` and `NameEntry::point`, and their
+   `key` returns the key `keyed` sets (`Ask::widget`,
+   `NameEntry::widget`), with a test each.
 7. **Either order with 2322 (parked):** if 2322 is done, add `fn
    describe(&self, ctx: &Ctx<G>) -> Option<AccessNode>` to `Widget`,
    defaulted to `None`, and move 2322's per-widget describe code for
@@ -177,26 +188,42 @@ None.
    with `Menu`'s impl and a test of a menu painted in the layer; if
    not, nothing to do (3231 leaves widgets in the layer to this ticket,
    and its clause says so).
-9. **Either order with 3235:** if 3235 is done, move its bindings
-   (`UiValues`, `shown`, `enabled`) and its `WidgetLook` from `UiLook`
-   onto the widget contract, so every widget kind reads its bound values
-   and its look there and `shown` and `enabled` are handled once; if
-   not, nothing to do (3235 builds on the contract).
+9. **The look file (3235)** is blocked by this ticket and reaches every
+   widget through `PaintCtx`'s `look`: nothing to do here. Binding a
+   `.ui.ron` to a game's values (`UiValues`, `shown`, `enabled`) is a
+   ticket 3235 files, built on this contract.
 10. **From 2802 (done):** the book's chapter *The frame and skins*
    (`site/content/learn/book/frame-and-skins.md`) gets a section,
    *Writing a widget*, its code in `site/snippets/`: the seed ring of
    the Context, implemented, registered and painted beside a menu.
 
 **For the game:** additive. A new trait, new types, impls on the
-engine's widgets, a new `ask::glyph::paint_in` and a defaulted
+engine's widgets, a new `ask::glyph::paint_at` and a defaulted
 `GameData` method; no signature changes. The game pins engine
-`50472bbc`. `gh search code --repo Zafnok/visions-of-shuyi 'trait
+`50472bbc`. `gh search code --repo ibasho-corp/visions-of-shuyi 'trait
 Widget'` finds nothing, and `'widget_kinds'` finds nothing. Its
 `crates/ui/src/widgets/mod.rs` re-exports engine widgets by name
 (`pub use shuyi_ui::widgets::{AnswerView, Ask, …}`), and its
 `widgets/menu.rs` globs `shuyi_ui::widgets::menu::*`; neither picks up
 anything new from `widgets::contract`. Its `impl GameData for Shuyi`
 (`crates/ui/src/screen.rs`) gets the default.
+
+- **Either order with 4116:** if 4116 is done, the painters that take only a palette are gone: build on the `_in` painters, as part 2 says. If not, build on them all the same, and nothing else to do.
+- **Either order with 4130:** if 4130 is done, move its `Button` and `Card` onto the contract with the other widgets; if not, nothing to do (4130 builds them on the contract when it lands).
+- **Either order with 4134:** if 4134 is done, carry its yes/no answers (`Ask::yes_no`'s hits, the click outside) and the screens' Back mark (`BACK_WIDGET`) onto the contract with `Ask`; if not, nothing to do (4134 builds them on the contract when it lands).
+- **Either order with 4135:** if 4135 is done, move its `ScrollBar` onto the contract with the other widgets; if not, nothing to do (4135 builds it on the contract when it lands).
+- **Either order with 4136:** if 4136 is done, carry the text field's pointer input onto `WidgetInput`'s pointer; if not, nothing to do (4136 builds it on the contract when it lands).
+- **Either order with 3205:** if 3205 is done, move its `Count` onto the
+  contract with the other widgets; if not, nothing to do (3205 builds it
+  on the contract when it lands).
+- **Either order with 4197:** if 4197 is done, `Widget` gets a provided
+  method that takes the whole `FrameInput`: the pointer first, then each
+  action through `handle`, stopping at the first event, and it agrees
+  with `Menu::update` and `PopupMenu::update` in the property test. If
+  not, add that provided method here, and 4197 builds `Menu::update` in
+  the same order. Why: `WidgetInput` holds one action plus the pointer,
+  so without it each screen still writes the loop and must pass the
+  pointer only once a frame.
 
 **Out (do not do):**
 - The layout solver: 2329, which waits for this ticket and lays out
@@ -205,15 +232,16 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   `FocusNode` from `Widget::keeps` and `Handled::Unused`.
 - The `.ui.ron` node that names a registered kind, and `DocScreen`
   holding its widgets as `dyn Widget`: 2330, which comes after 2329.
-- `TextLabel`'s measure in pixels: 2334, through 2329's clause with it.
+- `TextLabel`'s measure in pixels: 2329 (3296 built `TextLabel`).
 - New widgets (toggle, slider, choice, scroll panel, tab bar, tooltip,
   image node): 3234. Text editing: 3232, and drag and drop: 3233; both
   wait for this ticket and implement this contract (3232 puts
   `TextField` on it, 3233 adds its drag source and drop target marks as
-  defaulted methods). Bindings and a theme file: 3235, through part 9.
+  defaulted methods). The look file: 3235. `.ui.ron` bindings: the
+  ticket 3235 files.
 - Moving engine screens onto `dyn Widget`: the screens keep their
   widgets as they are; 2329 and 2330 move the first ones.
-- A second skin's painter (2334's text, 2371's one-bit) beyond the
+- A second skin's painter (3297's menu text look, 2371's one-bit) beyond the
   either-order parts above.
 
 **Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).
@@ -233,11 +261,12 @@ add its id to 2330's `blocked_by`.
 2. Write `Size`, `WidgetInput`, `Handled`, `WidgetEvent`, `PaintCtx`
    and `Widget` in `widgets/contract.rs`, with the module docs and a
    doc test of a small widget.
-3. Implement `Widget` for `Menu`, `Ask` (with `ask::glyph::paint_in`),
-   `NameBox` and `NameEntry`.
+3. Implement `Widget` for `Menu`, `Ask` (with `ask::glyph::paint_at`),
+   `NameBox`, `NameEntry` and `popup`.
 4. Write `WidgetKinds` and `GameData::widget_kinds`.
-5. Do the either-order parts whose tickets are done (2371, 2409,
-   2322, 3231, 3235).
+5. Do the either-order parts whose tickets are done (2371, 2322, 3231,
+   3205, 4197 and the list after part 10), and add the whole-frame
+   method (the clause with 4197).
 6. Write the ADR and the book's section, check the size against the
    split, and run the gates.
 
@@ -262,6 +291,9 @@ add its id to 2330's `blocked_by`.
 - [ ] A click on a menu row through `Widget::handle` with a
       `PointerInput` chooses the row, as `point_with_sound` does (unit
       test).
+- [ ] The whole-frame method, given a `FrameInput` with a click and an
+      action, takes the pointer first and stops at the first event (unit
+      test).
 - [ ] Each widget records its hits inside `PaintCtx::rect` under
       `key()` (unit test reading `GlyphBuffer::hit_at`).
 - [ ] `WidgetKinds` builds a registered test kind from RON args,
@@ -277,8 +309,8 @@ add its id to 2330's `blocked_by`.
 ## Tests required
 
 - Unit: each method on each engine widget; `Handled` for each kind of
-  action; hits under the key; `WidgetKinds` errors; `paint_in` against
-  `paint`.
+  action; hits under the key; `WidgetKinds` errors; `paint_at` against
+  `paint_in`.
 - Property: `Widget::handle` agrees with `handle_with_sound` on random
   action sequences; `measure` never exceeds `room` for a menu that
   fits.

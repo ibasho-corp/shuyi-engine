@@ -1,17 +1,17 @@
 ---
 id: "2375"
-title: "The log on screen in debug builds: a `log` channel in the debug view, and the newest log lines in the debug console"
+title: "The log on screen in debug builds: a `log` channel in the debug view, fed by the lines App hands back to the game's context"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2315", "2356"]
+blocked_by: ["2315"]
 nick_input: none
 completed:
 ---
 
-# 2375 — The log on screen: a `log` channel and the console's log lines
+# 2375 — The log on screen: a `log` channel in the debug view
 
 ## Context
 
@@ -32,8 +32,9 @@ and `scene`'s answers) and to the backend's sinks
 - "the log in the debug console (2356)".
 
 Nobody wrote them. This ticket is that follow-up. 2315 lists it among
-its later channels, and 2356's **Out** leaves the console's log lines
-here.
+its later channels. The console's lines need the console, which 2356
+builds, so whichever of the two lands second adds them (the either-order
+clause in the Scope).
 
 **Why it matters.** A developer plays a debug build and sees a screen
 go wrong. The line that says why (a settings file it couldn't read, a
@@ -41,9 +42,9 @@ voice manifest it refused, a warning the game logged itself) goes to a
 terminal they may not have open, and on a handheld there is no
 terminal at all. Godot shows a running game's output in its editor's
 Output panel. Here the newest lines show over the frame, turned on from
-the debug menu, and in the console where commands are typed.
+the debug menu.
 
-**The gap under both pieces.** A screen sees only `&Ctx`. The kept
+**The gap under it.** A screen sees only `&Ctx`. The kept
 lines live in `App`, in `shuyi-platform`, which `shuyi-ui` can't
 depend on. So the first part of this ticket is a way back: with debug
 tools on, `App` hands the lines it kept in each frame back to the
@@ -59,11 +60,10 @@ The rules this keeps:
 - **Graphics are a skin** (`AGENTS.md` rule 9). The channel is 2315's
   gizmos, and its tests read the gizmo list and the snapshot lines.
 - **No key is hard-coded** (rule 8). The channel is turned on from
-  2315's "Debug view" menu, and the console is 2356's.
+  2315's "Debug view" menu.
 
-2356's step 9 may move its console to a follow-up ticket. Then 2356's
-PR adds that ticket to this one's `blocked_by`, and part 3 below works
-on that ticket's console.
+Amended 2026-12-22 (audit): 2356 no longer blocks this ticket: only the
+console's lines need it, and they are an either-order clause.
 
 ## Nick input
 
@@ -147,8 +147,13 @@ None.
     readout's line count (have `Game::readout` return it, 0 with the
     `readout` channel off), and a test with both channels on finds no
     two labels on one row.
-- **The console's log lines** (2356's `Ctx::debug_console:
-  ConsoleLog`):
+- **Either order with 2356:** if 2356 is done and its console is in
+  (`Ctx::debug_console: ConsoleLog`), add the log's lines to the console
+  as below, with a unit test and an insta snapshot of the toy's console
+  (`crates/ui/tests/it/debug_console.rs`): a `Warn` line shows after the
+  command and the reply logged before it, and an `Info` line never. If
+  not, nothing to do (2356, or its console's follow-up ticket, adds
+  them on `Ctx::push_recent_log`):
   - `Ctx::push_recent_log` also writes each `Warn` and `Error` line to
     the console's log as its `ascii_line`, after the commands and
     replies already there. `Info` and `Debug` lines stay out: 2356's
@@ -191,25 +196,25 @@ None.
 
 ## Implementation steps
 
-1. Read ADR-0030 and the ADRs of 2315 and 2356. Read
+1. Read ADR-0030 and 2315's ADR. Read
    `crates/ui/src/log.rs`, `ctx.rs`, `debug.rs`, `debug/gizmo.rs`,
-   `debug/console.rs`, `debug/glyph.rs` and `game.rs` (where it asks
+   `debug/glyph.rs` and `game.rs` (where it asks
    the stack for gizmos). Read `crates/platform/src/app.rs` (`end`,
-   `running`, `take_game_log`) and its tests. Check whether 2356 moved
-   its console to a follow-up ticket: if so, that ticket is in this
-   one's `blocked_by`, done, and holds `debug/console.rs`.
+   `running`, `take_game_log`) and its tests. Check whether 2356 and
+   its console are done, for the clause.
 2. Write the ADR.
 3. Add `RECENT_LOG_LINES` and `LogLine::ascii_line`, with unit tests in
    `crates/ui/src/log/tests.rs`.
-4. Add `Ctx::push_recent_log`, `Ctx::recent_log` and the console's
-   write, with tests in `crates/ui/src/ctx/tests.rs`.
+4. Add `Ctx::push_recent_log` and `Ctx::recent_log`, with tests in
+   `crates/ui/src/ctx/tests.rs`.
 5. Add `App::show_new_log` and its two calls, with tests in
    `crates/platform/src/app/tests.rs`. Clone the lines out of the ring
    before borrowing the running game mutably, as `take_game_log` takes
    the game's lines before it logs them.
 6. Add `GizmoRole::Alert`, its snapshot name and its color. Add
    `debug/log_channel.rs` with its tests, and `Game`'s offer and call.
-7. Mark log lines in `ConsoleLog`, and paint them.
+7. If 2356's console is in, do its clause: write, mark and paint the
+   log's lines there.
 8. Write the Harness tests below and the docs.
 9. Run the gates.
 
@@ -234,9 +239,6 @@ None.
       frame as with no channel on.
 - [ ] A non-ASCII character in a line shows as `?`, and a line longer
       than the frame is wide is cut at its width.
-- [ ] The console shows a `Warn` line after the command and the reply
-      logged before it, and never an `Info` line. Its insta snapshot is
-      committed.
 - [ ] No key is named in code (`check-keys` passes), and the channel's
       label carries the `check-text` English-only comment.
 - [ ] All gates in the `run-gates` skill pass.
@@ -247,9 +249,8 @@ None.
   - `LogLine::ascii_line`: each level's and category's name, and
     non-ASCII and control characters as `?`
     (`crates/ui/src/log/tests.rs`);
-  - `Ctx::push_recent_log`: the newest 16 kept, nothing with debug
-    tools off, and `Warn` and `Error` lines in the console's log while
-    `Info` and `Debug` lines are not (`crates/ui/src/ctx/tests.rs`);
+  - `Ctx::push_recent_log`: the newest 16 kept, and nothing with debug
+    tools off (`crates/ui/src/ctx/tests.rs`);
   - `log_gizmos`: nothing with the channel off; the newest lines,
     oldest at the top, at `(0, i * cell_h)`; `Alert` for `Warn` and
     `Error` and `Note` for the rest; cut at `spec.cols`; one line on a
@@ -265,10 +266,7 @@ None.
 - Snapshot / integration:
   - the Harness test above and its twin with debug tools off
     (`crates/platform/tests/it/`);
-  - 2315's replay-hash test of the toy's grid game, with `log` on;
-  - an insta snapshot of 2356's toy console
-    (`crates/ui/tests/it/debug_console.rs`) with a command, its reply,
-    and a `Warn` line pushed after them.
+  - 2315's replay-hash test of the toy's grid game, with `log` on.
 
 ## Completion notes
 

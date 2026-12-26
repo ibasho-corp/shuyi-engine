@@ -1,11 +1,12 @@
 ---
 id: "2770"
-title: "Parked: Command records in shuyi replay: replay::commands re-runs a CommandRecord with a hash per step"
+title: "Command records in shuyi replay: replay::commands re-runs a CommandRecord with a hash per step"
 type: feature
 milestone: "Engine: real-time strategy"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2706", "2111"]
 nick_input: none
 completed:
@@ -13,13 +14,7 @@ completed:
 
 # 2770 — Command records in shuyi replay
 
-> **Parked** (Nick, 2026-10-18, for its parent 2706: "make tickets
-> parked for after visions of shuyi launches for all of these"): a
-> follow-up of the parked command sims (2706), and a follow-up of
-> parked work is parked. So it starts after Visions of Shuyi launches,
-> which is later than the MVP in `docs/ROADMAP.md`, and after 2706 is
-> unparked and done. Nobody starts it until Nick unparks it. Whoever
-> unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -58,6 +53,9 @@ seed and how to say its outcome.
 `made`, and `ReplayRun` a `made: Option<Made>` that the contract checks
 against the game's before it compares hashes. This ticket fills that
 field, so 2111 is needed first.
+
+Amended 2026-12-22 (audit): a long answer is cut by the tool for every kind
+of record, so the helper still returns every step.
 
 ## Nick input
 
@@ -122,8 +120,9 @@ None.
 - `playtest` over a command sim, and a soak of one: 2772 (parked)
   checks a `CommandRecord` in `shuyi_core::soak::command`, with no
   operation;
-- a shorter answer for long runs: every step is listed, as a tick
-  replay lists every tick;
+- a shorter answer for long runs (4506 cuts it in the tool, for every
+  kind of record: `replay::commands` still returns one `ReplayStep` per
+  step to `GameTools::replay`'s caller);
 - a new operation, or a new field in an answer.
 
 ## Implementation steps
@@ -182,7 +181,10 @@ None.
   `replay` calls `command_record` and `commands` (its required methods
   delegated to `Fake`, `crates/cli/src/contract/fake.rs`). One record
   run twice passes. A record beside its changed copy fails at the
-  changed command's step.
+  changed command's step. A test here that reads every step of a run
+  over 200 steps from the operation's answer sets `all_steps`, where the
+  answer is cut. The unit tests of `replay::commands` above stay as
+  they are.
 - Property: for random commands, the hashes of `commands` from step 1
   on equal `replay_commands`'.
 

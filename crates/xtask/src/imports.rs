@@ -11,18 +11,35 @@
 //! lexer `shuyi check-text` reads source with, so a path in a comment or a
 //! string is not read. An engine crate is one under `crates/`, by its
 //! package's name.
+//!
+//! The words a game learns from are held to the same rule (ticket 2877):
+//! each inline code span and each fenced `rust` block of the book's pages
+//! (`site/content/learn/book/`) and the skill pack's (`skills/`) is read as
+//! code. A path there passes as it would in code, or when it is a crate's
+//! root and one name its prelude re-exports (`shuyi_core::Arena`, once
+//! `Arena` is in `shuyi_core::prelude`): prose names an item by its crate
+//! as often as by the path a game writes. A deeper path gets no such pass.
+//! The prelude's names are read from its own `pub use` lines (not a glob's,
+//! nor a domain's like `prelude::grid`) with the same lexer.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use serde::Deserialize;
 use shuyi_cli::rust_lines;
 
 /// The list, from the repository's root.
 pub const IMPORTS: &str = "tools/imports.ron";
-/// The folders read, from the repository's root.
+/// The folders whose `.rs` files are read, from the repository's root.
 pub const ROOTS: &[&str] = &["templates", "examples", "site/snippets", "skills"];
+/// The folders whose `.md` pages are read, from the repository's root.
+pub const PAGES: &[&str] = &["site/content/learn/book", "skills"];
+
+/// The names each engine crate's prelude re-exports, by the crate's name
+/// as code writes it (`shuyi_core`).
+pub type PreludeNames = BTreeMap<String, BTreeSet<String>>;
 
 /// `tools/imports.ron`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -55,6 +72,8 @@ pub struct Named {
     pub line: usize,
     /// The path, its segments joined by `::` (a glob ends in `*`).
     pub path: String,
+    /// The name a `use … as name` gives it, if one does.
+    pub alias: Option<String>,
 }
 
 /// Checks the repository at `root` and returns every error (empty means
@@ -67,32 +86,59 @@ pub fn run(root: &Path) -> Vec<String> {
         },
         Err(e) => return vec![format!("{IMPORTS}: {e}")],
     };
-    let crates = engine_crates(root);
+    let dirs = engine_crates(root);
+    let crates: BTreeSet<String> = dirs.keys().cloned().collect();
+    let mut errors = Vec::new();
+    let mut preludes = PreludeNames::new();
+    for (name, dir) in &dirs {
+        let lib = dir.join("src/lib.rs");
+        match fs::read_to_string(&lib) {
+            Ok(text) => {
+                let names = prelude_names(&text);
+                if !names.is_empty() {
+                    preludes.insert(name.clone(), names);
+                }
+            }
+            Err(e) if lib.exists() => errors.push(format!("{}: {e}", lib.display())),
+            Err(_) => {}
+        }
+    }
     let mut sources = Vec::new();
     for dir in ROOTS {
-        rust_files(root, &root.join(dir), &mut sources);
+        files_of(root, &root.join(dir), "rs", &mut sources);
+    }
+    for dir in PAGES {
+        files_of(root, &root.join(dir), "md", &mut sources);
     }
     let mut files = Vec::new();
-    let mut errors = Vec::new();
     for rel in sources {
         match fs::read_to_string(root.join(&rel)) {
             Ok(text) => files.push((rel, text)),
             Err(e) => errors.push(format!("{rel}: {e}")),
         }
     }
-    errors.extend(check(&rules, &crates, &files, |rel| {
+    errors.extend(check(&rules, &crates, &preludes, &files, |rel| {
         root.join(rel).exists()
     }));
     errors
 }
 
+/// Whether `rel` is a page, read as Markdown, and not code.
+fn is_page(rel: &str) -> bool {
+    Path::new(rel).extension().is_some_and(|e| e == "md")
+}
+
 /// The errors of `files` (each its path from the root and its text) under
 /// `rules`, with `crates` the engine's crates by the name code writes
-/// (`shuyi_core`), and `exists` whether a path of an allowed entry's `in`
-/// is there.
+/// (`shuyi_core`), `preludes` the names each one's prelude re-exports, and
+/// `exists` whether a path of an allowed entry's `in` is there. A `.md`
+/// file is a page: its code spans and `rust` blocks are read
+/// ([`markdown_paths`]), and a crate's root and one name its prelude holds
+/// passes there too.
 pub fn check(
     rules: &Rules,
     crates: &BTreeSet<String>,
+    preludes: &PreludeNames,
     files: &[(String, String)],
     exists: impl Fn(&str) -> bool,
 ) -> Vec<String> {
@@ -115,8 +161,16 @@ pub fn check(
     }
     let mut used = vec![false; rules.allowed.len()];
     for (rel, text) in files {
-        for named in named_paths(text, crates) {
-            if under_any(&named.path, &rules.preludes) {
+        let page = is_page(rel);
+        let named = if page {
+            markdown_paths(text, crates)
+        } else {
+            named_paths(text, crates)
+        };
+        for named in named {
+            if under_any(&named.path, &rules.preludes)
+                || (page && root_and_prelude_name(&named.path, preludes))
+            {
                 continue;
             }
             let found = rules.allowed.iter().position(|a| {
@@ -128,9 +182,15 @@ pub fn check(
                 None => errors.push(format!(
                     "{rel}:{}: `{}` is past the preludes: name it through \
                      `shuyi::prelude` (or its `grid`, `text`, `audio` or `test`), \
-                     `shuyi::core::prelude` or `shuyi_cli::prelude`, or allow it in \
+                     `shuyi::core::prelude` or `shuyi_cli::prelude`{}, or allow it in \
                      {IMPORTS} with why",
-                    named.line, named.path
+                    named.line,
+                    named.path,
+                    if page {
+                        ", or as a crate and one name its prelude holds (`shuyi_core::Arena`)"
+                    } else {
+                        ""
+                    }
                 )),
             }
         }
@@ -167,10 +227,150 @@ fn in_folder(rel: &str, folder: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// The engine's crates by the name code writes: each package under
-/// `crates/` whose name is `shuyi` or starts `shuyi-`, with `_` for `-`.
-fn engine_crates(root: &Path) -> BTreeSet<String> {
-    let mut crates = BTreeSet::new();
+/// Whether `path` is a crate's root and one name its prelude re-exports
+/// (`shuyi_core::Arena`): a page's way of naming an item by its crate.
+fn root_and_prelude_name(path: &str, preludes: &PreludeNames) -> bool {
+    let mut segments = path.split("::");
+    match (segments.next(), segments.next(), segments.next()) {
+        (Some(krate), Some(name), None) => preludes
+            .get(krate)
+            .is_some_and(|names| names.contains(name)),
+        _ => false,
+    }
+}
+
+/// The names the `pub mod prelude { … }` at a crate's root `text`
+/// re-exports by its own `pub use` lines: each leaf's name as exported (its
+/// alias, after `as`). A private `mod prelude` (`shuyi-assets`' stand-in for
+/// `std`'s) or one inside another module is no prelude of the crate's. A
+/// glob (`pub use shuyi_platform::prelude::*`) adds no name, and neither
+/// does a module inside the prelude (`prelude::grid`), whose names are not
+/// the crate root's.
+pub fn prelude_names(text: &str) -> BTreeSet<String> {
+    let toks = tokens(text);
+    let mut names = BTreeSet::new();
+    let ident = |i: usize, word: &str| matches!(toks.get(i), Some((Tok::Ident(w), _)) if w == word);
+    let mut outer = 0_usize;
+    let mut start = None;
+    for (i, (tok, _)) in toks.iter().enumerate() {
+        match tok {
+            Tok::Punct('{') => outer += 1,
+            Tok::Punct('}') => outer = outer.saturating_sub(1),
+            Tok::Ident(word)
+                if word == "mod"
+                    && outer == 0
+                    && i > 0
+                    && ident(i - 1, "pub")
+                    && ident(i + 1, "prelude")
+                    && matches!(toks.get(i + 2), Some((Tok::Punct('{'), _))) =>
+            {
+                start = Some(i);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let Some(start) = start else {
+        return names;
+    };
+    let mut depth = 0_usize;
+    let mut i = start + 2;
+    while let Some((tok, _)) = toks.get(i) {
+        match tok {
+            Tok::Punct('{') => depth += 1,
+            Tok::Punct('}') => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            Tok::Ident(word) if word == "use" && depth == 1 && i > 0 && ident(i - 1, "pub") => {
+                let mut leaves = Vec::new();
+                i = use_tree(&toks, i + 1, &[], &mut leaves);
+                names.extend(
+                    leaves
+                        .into_iter()
+                        .filter_map(|leaf| {
+                            leaf.alias
+                                .or_else(|| leaf.path.rsplit("::").next().map(str::to_owned))
+                        })
+                        .filter(|name| name != "*"),
+                );
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    names
+}
+
+/// The engine paths a Markdown page names: each inline code span's, and
+/// each fenced `rust` block's (`rust,ignore` and the like too), read as
+/// [`named_paths`] reads code, each on its line of the page. Another
+/// block (`toml`, `text`, an indented one) is not read.
+pub fn markdown_paths(text: &str, crates: &BTreeSet<String>) -> Vec<Named> {
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect();
+    let line_of = |offset: usize| starts.partition_point(|&s| s <= offset);
+    let mut found = Vec::new();
+    // The `rust` block being read: its text, and each of its lines' line on
+    // the page.
+    let mut block: Option<(String, Vec<usize>)> = None;
+    for (event, range) in Parser::new(text).into_offset_iter() {
+        match event {
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) if is_rust(&info) => {
+                block = Some((String::new(), Vec::new()));
+            }
+            Event::Text(chunk) => {
+                if let Some((code, lines)) = &mut block {
+                    // A chunk is lines of the page in a row; one that
+                    // continues the block's last line adds no line.
+                    let first = line_of(range.start);
+                    for (k, piece) in chunk.split_inclusive('\n').enumerate() {
+                        if k > 0 || code.is_empty() || code.ends_with('\n') {
+                            lines.push(first + k);
+                        }
+                        code.push_str(piece);
+                    }
+                }
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                if let Some((code, lines)) = block.take() {
+                    found.extend(named_paths(&code, crates).into_iter().map(|n| Named {
+                        line: lines.get(n.line - 1).copied().unwrap_or(n.line),
+                        ..n
+                    }));
+                }
+            }
+            Event::Code(span) if block.is_none() => {
+                let line = line_of(range.start);
+                found.extend(
+                    named_paths(&span, crates)
+                        .into_iter()
+                        .map(|n| Named { line, ..n }),
+                );
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Whether a fenced block's info string says Rust: `rust`, or `rust,…` or
+/// `rust …`.
+fn is_rust(info: &str) -> bool {
+    info.split([',', ' ', '\t'])
+        .next()
+        .is_some_and(|lang| lang == "rust")
+}
+
+/// The engine's crates by the name code writes, each with its folder: each
+/// package under `crates/` whose name is `shuyi` or starts `shuyi-`, with
+/// `_` for `-`.
+fn engine_crates(root: &Path) -> BTreeMap<String, PathBuf> {
+    let mut crates = BTreeMap::new();
     let Ok(dirs) = fs::read_dir(root.join("crates")) else {
         return crates;
     };
@@ -186,15 +386,15 @@ fn engine_crates(root: &Path) -> BTreeSet<String> {
             .and_then(|p| p.get("name"))
             .and_then(toml::Value::as_str);
         if let Some(name) = name.filter(|n| *n == "shuyi" || n.starts_with("shuyi-")) {
-            crates.insert(name.replace('-', "_"));
+            crates.insert(name.replace('-', "_"), dir.path());
         }
     }
     crates
 }
 
-/// Every `.rs` file under `dir`, as a path from `root` with `/`, sorted; a
-/// `target` folder is left out.
-fn rust_files(root: &Path, dir: &Path, out: &mut Vec<String>) {
+/// Every file under `dir` whose extension is `ext`, as a path from `root`
+/// with `/`, sorted; a `target` folder is left out.
+fn files_of(root: &Path, dir: &Path, ext: &str, out: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -203,9 +403,9 @@ fn rust_files(root: &Path, dir: &Path, out: &mut Vec<String>) {
     for path in entries {
         if path.is_dir() {
             if path.file_name().is_some_and(|n| n != "target") {
-                rust_files(root, &path, out);
+                files_of(root, &path, ext, out);
             }
-        } else if path.extension().is_some_and(|e| e == "rs")
+        } else if path.extension().is_some_and(|e| e == ext)
             && let Ok(rel) = path.strip_prefix(root)
         {
             out.push(rel.to_string_lossy().replace('\\', "/"));
@@ -281,6 +481,7 @@ pub fn named_paths(text: &str, crates: &BTreeSet<String>) -> Vec<Named> {
                 found.push(Named {
                     line,
                     path: segments.join("::"),
+                    alias: None,
                 });
             }
             _ => i += 1,
@@ -312,14 +513,19 @@ fn use_tree(toks: &[(Tok, usize)], mut i: usize, prefix: &[String], out: &mut Ve
                 }
                 i += 1;
                 if !matches!(toks.get(i), Some((Tok::Sep, _))) {
+                    // `as name`.
+                    let alias = match (toks.get(i), toks.get(i + 1)) {
+                        (Some((Tok::Ident(w), _)), Some((Tok::Ident(name), _))) if w == "as" => {
+                            i += 2;
+                            Some(name.clone())
+                        }
+                        _ => None,
+                    };
                     out.push(Named {
                         line: *line,
                         path: path.join("::"),
+                        alias,
                     });
-                    // `as name`.
-                    if matches!(toks.get(i), Some((Tok::Ident(w), _)) if w == "as") {
-                        i += 2;
-                    }
                     return i;
                 }
             }
@@ -328,6 +534,7 @@ fn use_tree(toks: &[(Tok, usize)], mut i: usize, prefix: &[String], out: &mut Ve
                 out.push(Named {
                     line: *line,
                     path: path.join("::"),
+                    alias: None,
                 });
                 return i + 1;
             }
@@ -388,12 +595,157 @@ mod tests {
         }
     }
 
+    /// The core's prelude, as the check reads it: `Arena` among its names.
+    fn preludes() -> PreludeNames {
+        let core = "pub mod prelude {\n    pub use crate::{Arena, Pos};\n}\n";
+        [("shuyi_core".to_owned(), prelude_names(core))].into()
+    }
+
     fn errors(rules: &Rules, files: &[(&str, &str)]) -> Vec<String> {
         let files: Vec<(String, String)> = files
             .iter()
             .map(|(p, t)| ((*p).to_owned(), (*t).to_owned()))
             .collect();
-        check(rules, &crates(), &files, |_| true)
+        check(rules, &crates(), &preludes(), &files, |_| true)
+    }
+
+    #[test]
+    fn a_preludes_names_are_its_own_pub_use_leaves() {
+        let text = "pub use x::Outside;\n\
+                    /// Docs { with a brace.\n\
+                    pub mod prelude {\n    \
+                    #[cfg(feature = \"bots\")]\n    \
+                    pub use crate::bots::{Bot, play as run};\n    \
+                    pub use crate::tick;\n    \
+                    pub use shuyi_platform::prelude::*;\n    \
+                    use crate::Private;\n    \
+                    pub mod grid {\n        pub use crate::grid::Camera;\n    }\n\
+                    }\n\
+                    pub use y::After;\n";
+        let names: Vec<String> = prelude_names(text).into_iter().collect();
+        // `play as run` exports `run`.
+        assert_eq!(names, ["Bot", "run", "tick"]);
+        assert!(prelude_names("pub mod other { pub use a::B; }").is_empty());
+        // A private prelude (`shuyi-assets`' stand-in for `std`'s), or one
+        // inside another module, is no prelude of the crate's.
+        assert!(prelude_names("mod prelude { pub use alloc::vec::Vec; }").is_empty());
+        assert!(prelude_names("pub mod a { pub mod prelude { pub use b::C; } }").is_empty());
+    }
+
+    #[test]
+    fn a_pages_spans_and_rust_blocks_are_read_on_their_lines() {
+        let page = "+++\ntitle = \"A\"\n+++\n\n\
+                    Keep things in a `shuyi_core::Arena<T>`, and `cargo shuyi` too.\n\n\
+                    ```toml\nshuyi_core::NotCode = 1\n```\n\n\
+                    - A list:\n\n  ```rust,ignore\n  use shuyi::{\n      prelude::*,\n      \
+                    ui::grid::Camera,\n  };\n  // shuyi::ui::Hidden\n  ```\n\n\
+                    ```\nshuyi::ui::Untagged\n```\n";
+        let named: Vec<(usize, String)> = markdown_paths(page, &crates())
+            .into_iter()
+            .map(|n| (n.line, n.path))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                (5, "shuyi_core::Arena".to_owned()),
+                (15, "shuyi::prelude::*".to_owned()),
+                (16, "shuyi::ui::grid::Camera".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_page_passes_a_crate_and_a_prelude_name_and_fails_a_deep_path() {
+        // Ticket 2877's three: a deep path no entry allows, a crate's root
+        // and a name its prelude holds, and a path under a module of it.
+        let page = "# A\n\n\
+                    Sort by `shuyi_ui::frame::glyph_buffer::SortKey`.\n\
+                    Keep them in `shuyi_core::Arena`, at `shuyi_core::prelude::Pos`.\n\
+                    Not `shuyi_core::missing::Arena`, nor `shuyi_core::Missing`.\n";
+        let crates: BTreeSet<String> = ["shuyi", "shuyi_core", "shuyi_ui"]
+            .map(str::to_owned)
+            .into();
+        let mut rules = rules(&[]);
+        rules.preludes.push("shuyi_core::prelude".to_owned());
+        let files = [("site/content/learn/book/a.md".to_owned(), page.to_owned())];
+        let errors = check(&rules, &crates, &preludes(), &files, |_| true);
+        let lines: Vec<&str> = errors
+            .iter()
+            .map(|e| e.split(" is past").next().unwrap_or(e))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                "site/content/learn/book/a.md:3: `shuyi_ui::frame::glyph_buffer::SortKey`",
+                "site/content/learn/book/a.md:5: `shuyi_core::missing::Arena`",
+                "site/content/learn/book/a.md:5: `shuyi_core::Missing`",
+            ],
+            "{errors:?}"
+        );
+        assert!(
+            errors[0].contains("one name its prelude holds"),
+            "{errors:?}"
+        );
+        // The same root and name in code is held to the code's rule.
+        let code = [(
+            "skills/a/x.rs".to_owned(),
+            "use shuyi_core::Arena;".to_owned(),
+        )];
+        assert_eq!(
+            check(&rules, &crates, &preludes(), &code, |_| true).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn an_entry_a_page_names_is_used() {
+        let page = "Read it with `shuyi::assets::json::Json`.\n";
+        let rules = rules(&[("shuyi::assets::json", &[])]);
+        assert_eq!(
+            errors(&rules, &[("skills/a/SKILL.md", page)]),
+            Vec::<String>::new()
+        );
+    }
+
+    /// Ticket 2877: each item the book and the skills teach, by the path a
+    /// game writes, passes the repository's own list in a skill's code.
+    #[test]
+    fn the_items_taught_since_the_preludes_pass_by_their_paths() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let text = fs::read_to_string(root.join(IMPORTS)).unwrap_or_else(|e| panic!("{e}"));
+        let rules: Rules = ron::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+        let crates: BTreeSet<String> = engine_crates(&root).into_keys().collect();
+        for path in [
+            "shuyi_core::prelude::Arena",
+            "shuyi_core::prelude::Id",
+            "shuyi::core::prelude::Arena",
+            "shuyi::core::prelude::Id",
+            "shuyi::prelude::SortKey",
+            "shuyi::prelude::AnimationClip",
+            "shuyi::prelude::frame_at",
+            "shuyi::prelude::AnimationSet",
+            "shuyi::assets::json::Json",
+            "shuyi::assets::csv::Csv",
+        ] {
+            let file = [(
+                "skills/shuyi-x/example/a.rs".to_owned(),
+                format!("use {path};\n"),
+            )];
+            let errors = check(&rules, &crates, &PreludeNames::new(), &file, |_| true);
+            let past: Vec<&String> = errors.iter().filter(|e| e.contains("past")).collect();
+            assert!(past.is_empty(), "{path}: {past:?}");
+        }
+    }
+
+    #[test]
+    fn the_engines_preludes_hold_what_the_pages_name_by_their_crate() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let core = fs::read_to_string(root.join("crates/core/src/lib.rs"))
+            .unwrap_or_else(|e| panic!("{e}"));
+        let names = prelude_names(&core);
+        for name in ["Arena", "Id", "Fx", "TurnRules", "state_hash", "tick"] {
+            assert!(names.contains(name), "{name}: {names:?}");
+        }
     }
 
     #[test]
@@ -475,7 +827,7 @@ mod tests {
         let mut rules = rules(&[("shuyi::app", &["gone.rs"]), ("shuyi::app", &[])]);
         rules.allowed[1].why = " ".to_owned();
         let files = [("a.rs".to_owned(), "use shuyi::app::Window;".to_owned())];
-        let errors = check(&rules, &crates(), &files, |f| f != "gone.rs");
+        let errors = check(&rules, &crates(), &preludes(), &files, |f| f != "gone.rs");
         assert!(
             errors.iter().any(|e| e.contains("says no why")),
             "{errors:?}"

@@ -358,7 +358,7 @@ say that the clauses naming 2018's render card mean that ticket.
 - [x] Under Xvfb on the CI runner, hello-grid with
       `SHUYI_CAPTURE=examples/hello-grid/capture/frames.ron` writes its
       three captures and `capture.txt`, and exits 0.
-- [x] ~~The render card example exits 0 under Xvfb, and its `capture.txt`
+- [ ] ~~The render card example exits 0 under Xvfb, and its `capture.txt`
       is in the step summary.~~ (not done: the card moved to 2392 by the
       Size step)
 - [x] A broken window is caught: shown once in the PR with a temporary
@@ -376,7 +376,7 @@ say that the clauses naming 2018's render card mean that ticket.
 - [x] `cargo build -p shuyi-platform --no-default-features --features
       capture --target thumbv7em-none-eabihf --locked` passes, in CI's
       `no-std` job.
-- [x] ~~The card holds every `Item`, `Paint` and `Layer` variant: the
+- [ ] ~~The card holds every `Item`, `Paint` and `Layer` variant: the
       match with no `_` arm compiles, and a test counts them.~~ (not
       done: the card moved to 2392 by the Size step)
 - [x] The window is read through one helper the link uses too

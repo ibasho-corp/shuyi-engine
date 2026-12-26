@@ -1,0 +1,42 @@
+---
+source: examples/trails/tests/it/screens.rs
+expression: h.snapshot()
+---
+                                                  
+                                                  
+                   ┌──────────┐                   
+                   │  Trails  │                   
+                   └──────────┘                   
+                                                  
+ ride, leave a wall behind you, outlast the rest  
+                                                  
+                                                  
+                    Enter ride                    
+                                                  
+          arrows turn · Backspace pause           
+       the last rider riding wins the round       
+                                                  
+                 Backspace leave                  
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaabbbbbbbbbbbbaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaabaaccccccaabaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaabbbbbbbbbbbbaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddddddddddddddddddddddddddddddddddaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaeeeeefffffaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaeeeeeeddddddddeeeeeeeeeddddddaaaaaaaaaaa
+aaaaaaaddddddddddddddddddddddddddddddddddddaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaeeeeeeeeeddddddaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:border bg:background
+c = fg:highlight bg:background
+d = fg:text_dim bg:background
+e = fg:key bg:background
+f = fg:text bg:background

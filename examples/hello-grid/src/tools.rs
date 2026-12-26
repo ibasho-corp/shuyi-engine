@@ -29,7 +29,6 @@ use shuyi::assets::target::Color;
 use shuyi::core::prelude::{Bot, Determinize, Made, RandomBot, Report, TerrainId};
 use shuyi::platform::headless::PresentHook;
 use shuyi::platform::{Frame, Show};
-use shuyi::prelude::grid::{GridMap, MapText};
 use shuyi::prelude::test::{
     Check, Entrant, Harness, Knob, Measure, Measures, PlaytestError, PlaytestReport, SessionRecord,
     Stamps, Tries, bot_seed, play_try, playtest,
@@ -225,7 +224,7 @@ impl GameTools for HelloTools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = Start::from_options(options)?.harness();
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         Ok(Shot::new(picture(&h, scale.unwrap_or(1))?, h.top_screen()))
     }
 
@@ -238,7 +237,7 @@ impl GameTools for HelloTools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = Start::from_options(options)?.harness_on(target);
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         Ok(Shot::new(
             one_bit_picture(&h, scale.unwrap_or(1))?,
             h.top_screen(),
@@ -329,13 +328,12 @@ impl GameTools for HelloTools {
 
     fn importers(&self) -> Importers {
         let mut importers = Importers::standard();
-        // Neither kind has a format in the standard registry, so neither
-        // registration is refused.
-        let map = MapText::<TerrainId, Feature>::new(rules::FORMAT, rules::terrain_named);
-        let _ = importers.formats.register(map);
+        // The standard registry has no keymap format, so this is never
+        // refused.
         let _ = importers.formats.register(KeymapRon::<Action>::new());
+        // `patch` edits a `.map` through its value, keeping its comments.
         importers
-            .kind::<GridMap<TerrainId, Feature>>(|map| {
+            .map_kind::<TerrainId, Feature>(rules::FORMAT, rules::terrain_named, |map| {
                 format!(
                     "{} tiles by {}, {} piece(s)",
                     map.tiles.width(),
@@ -723,11 +721,9 @@ pub fn balance() -> Result<Balance, String> {
 
 /// `balance` as `balance.ron` holds it: its comment, then its RON.
 pub fn balance_text(balance: &Balance) -> Result<String, String> {
-    // The same file on every machine: RON's own new line is the system's.
-    let config = ron::ser::PrettyConfig::new()
-        .indentor("    ")
-        .new_line("\n");
-    let ron = ron::ser::to_string_pretty(balance, config).map_err(|e| e.to_string())?;
+    // The same file on every machine: its lines end in `\n`.
+    let config = shuyi_assets::ron::pretty_config().indentor("    ");
+    let ron = shuyi_assets::ron::to_string_pretty(balance, config).map_err(|e| e.to_string())?;
     Ok(format!("{BALANCE_HEADER}{ron}\n"))
 }
 

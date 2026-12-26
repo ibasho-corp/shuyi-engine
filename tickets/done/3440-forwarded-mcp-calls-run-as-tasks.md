@@ -101,7 +101,7 @@ None.
       next call starts it again.
 - [x] Without the extension, or on the old protocol, a forwarded call
       answers as today.
-- [x] ~~Checked by hand in Claude Code, in a worktree session (whose
+- [ ] ~~Checked by hand in Claude Code, in a worktree session (whose
       server is the main checkout's, forwarding to the worktree's: 3436
       couldn't check it there): `start` on a game in the worktree answers
       a task, Claude Code polls it, the session plays once it completes,

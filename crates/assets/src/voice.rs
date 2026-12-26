@@ -46,7 +46,7 @@ pub mod plan;
     message = "`{Self}` is not a voice clip's variant: it doesn't implement `ClipVariant`",
     label = "write `impl ClipVariant for {Self}`, or use `()`",
     note = "a game with no voices uses `()`, as `BasicData` does (ADR-0036); a game with variants writes `suffix` and `split`",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/assets-and-formats/#voices"
+    note = "the book's chapter: https://shuyi.dev/learn/book/assets-and-formats/#voices"
 )]
 pub trait ClipVariant: Copy + Ord + Default + Debug + DeserializeOwned + 'static {
     /// What goes between the line id and `.ogg` in the file name: nothing
@@ -117,6 +117,7 @@ pub enum MadeBy {
 
 /// One clip of the manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct VoiceClip<V> {
     /// The dialogue line it says.
     pub line: LineId,
@@ -133,11 +134,44 @@ pub struct VoiceClip<V> {
     pub made_by: MadeBy,
 }
 
+impl<V> VoiceClip<V> {
+    /// The recording `variant` of the line `line`, saying `spoken` under
+    /// the direction `direction`, in the cast voice `voice`, made by
+    /// `made_by`.
+    #[must_use]
+    pub fn new(
+        line: LineId,
+        variant: V,
+        spoken: impl Into<String>,
+        direction: Option<String>,
+        voice: impl Into<String>,
+        made_by: MadeBy,
+    ) -> Self {
+        Self {
+            line,
+            variant,
+            spoken: spoken.into(),
+            direction,
+            voice: voice.into(),
+            made_by,
+        }
+    }
+}
+
 /// The validated voice manifest of one language.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct VoiceManifest<V> {
     /// Every clip, in file order.
     pub clips: Vec<VoiceClip<V>>,
+}
+
+impl<V> VoiceManifest<V> {
+    /// The manifest of `clips`, in file order.
+    #[must_use]
+    pub const fn new(clips: Vec<VoiceClip<V>>) -> Self {
+        Self { clips }
+    }
 }
 
 impl<V> Default for VoiceManifest<V> {

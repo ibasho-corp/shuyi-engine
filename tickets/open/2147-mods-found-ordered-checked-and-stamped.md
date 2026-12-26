@@ -3,7 +3,8 @@ id: "2147"
 title: The engine finds a game's mods, orders and checks them, and stamps the enabled ones into records
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["game#1011"]
@@ -35,9 +36,9 @@ missing feature.
   same order and the same problem list. And a record says only that the
   content differs, never which mods it was made with.
 - **The game writes it first:** game#1014
-  ([`1014-mods-folder-manifest-and-load-order.md`](https://github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1014-mods-folder-manifest-and-load-order.md)),
+  ([`1014-mods-folder-manifest-and-load-order.md`](https://github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1014-mods-folder-manifest-and-load-order.md)),
   under the rules of game#1011's ADR
-  ([`1011-adr-how-mods-work.md`](https://github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1011-adr-how-mods-work.md)).
+  ([`1011-adr-how-mods-work.md`](https://github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1011-adr-how-mods-work.md)).
   It plans a `ModManifest` (id, name, version, author, `game_version`,
   `requires`, `conflicts`) and `parse_manifest` in `trpg-content`, a pure
   `resolve_order(manifests, enabled_ids) -> (Vec<id>, Vec<ModProblem>)`,
@@ -49,7 +50,7 @@ missing feature.
   rather than writing it and then moving it here (the redundancy sweep
   of 2026-11-28).
 - **The game today** (pin `50472bbcd3084555a61728a5d07518f720bd6514`):
-  `gh search code --repo Zafnok/visions-of-shuyi 'ModManifest'` finds
+  `gh search code --repo ibasho-corp/visions-of-shuyi 'ModManifest'` finds
   only `tickets/open/1014-…`; no code yet. `read_folder` is called by
   the game's hot reload (`crates/ui/src/hot.rs`, `crates/app/src/main.rs`),
   not by mods. game#1011, 1012, 1014 and 1015 are all open.
@@ -62,8 +63,18 @@ missing feature.
 - **Outside tactics:** a farming game whose mods each add crops (2228's
   example), a platformer whose players share level packs, a roguelike
   with a balance mod that needs a content mod.
+- **What `read_folder` doesn't bound.** It limits each file's bytes only.
+  It walks every folder below the one given and keeps all the bytes for
+  the life of the program, with no limit on the number of files or their
+  total. A pack is refused past 65,536 files or 1 GiB unpacked
+  (`MAX_FILES`, `MAX_UNPACKED_BYTES`, `crates/assets/src/pack.rs`). A mod
+  folder with a stray `node_modules` or a folder of videos is enough to
+  fill memory at start-up, and every enabled mod adds to it.
 - ADR-0051 (stamps), ADR-0007 (formats are plugins), ADR-0039 (growable
   types), ADR-0032 (layers).
+
+Amended 2026-12-22 (audit): `load` takes a `ModLimits`, which bounds the
+files and bytes of all enabled mods together, not only each file.
 
 ## Nick input
 
@@ -91,16 +102,28 @@ None.
   name others), `find(folders) -> Found` (each folder holding a
   `mod.ron`, its manifest or why it didn't read), `enabled(storage, key)`
   (a RON list of ids at a key the game names; none when it is missing),
-  and `load(found, enabled, rules, max_file_bytes) -> Loaded`: the
+  and `load(found, enabled, rules, limits) -> Loaded`: the
   layers in load order (each `Layer::owned` named `mods/<id>`, so a
   path shows as `mods/<id>/data/items.ron`), the problems and the
   overlaps.
+- `ModLimits` (`#[non_exhaustive]`, `Default` and `with_` methods):
+  `file_bytes` (default `DEFAULT_MAX_BYTES`), and `files` and
+  `total_bytes` (default the pack's two), counted over all enabled mods
+  in load order. A mod that would pass what is left is disabled with
+  `ModProblem::TooBig`, which says which limit and its value; a smaller
+  mod after it still loads. The walk stops at the first limit passed,
+  before any layer is made, so nothing of that mod is kept. In a build
+  with debug tools `watch::scan` walks the folder before the read
+  (`folder.rs`, `read`), so the count comes before the scan.
+- `read_folder` and its siblings keep their signatures and stay without a
+  total. `docs/formats.md` says so: the bound is `mods::load`'s, not every
+  run-time layer's.
 - A problem disables only that mod for this launch: a manifest that
   doesn't parse, two mods with one id, a required mod missing or
   disabled, a cycle of requirements (every mod in it named), a conflict
   between two enabled mods (both named; the later one is disabled), a
   mod made for another game build, an enabled id not found, a file
-  `read_folder` refused.
+  `read_folder` refused, a mod past `ModLimits`.
 - `shuyi_core::made`: `ModStamp { id, version }` (`#[non_exhaustive]`,
   `ModStamp::new`), and `Made` gains `mods: Vec<ModStamp>`, with
   `#[serde(default, skip_serializing_if = "Vec::is_empty")]`, so a stamp
@@ -143,7 +166,7 @@ None.
 - "Modules" in the sense of 2526 and 2552 (outside crates a game adds):
   another thing.
 
-**Estimated size:** about 1,500 lines (code 700, tests 600, docs 200).
+**Estimated size:** about 1,600 lines (code 750, tests 650, docs 200).
 
 **Split:** past 900 lines, split off the stamp (step 5, `ModStamp`,
 `Made::mods` and `Part::Mods`) into a new ticket.
@@ -162,8 +185,9 @@ None.
 3. `resolve`: a stable order (a requirement first; otherwise the
    player's order; ties by id), the problems above, and `overlaps` from
    the manifests' paths (taken as an input list, so it stays pure).
-4. `crates/app/src/mods.rs`: `ModFolders`, `find`, `enabled` and `load`
-   over `read_folder`, behind the same `cfg` as `folder.rs`. The only
+4. `crates/app/src/mods.rs`: `ModFolders`, `ModLimits`, `find`, `enabled`
+   and `load` over `folder.rs`'s `read`, which takes the files and bytes
+   left (none for `read_folder`), behind the same `cfg` as `folder.rs`. The only
    file in the engine that knows the folder layout. Re-export from
    `crates/app/src/lib.rs` beside `read_folder`.
 5. `crates/core/src/made.rs`: `ModStamp`, `Made::mods`,
@@ -194,6 +218,10 @@ None.
       rules, and loads with a `compatible` that accepts it (unit test).
 - [ ] A bad manifest disables only that mod; the others load (test over
       the test mods).
+- [ ] A mod one file past `files`, and one a byte past `total_bytes`, each
+      disable only that mod, with a problem naming the limit; two mods
+      that fit alone and not together disable the later one (tests with
+      small limits).
 - [ ] With a test mod enabled that changes a file, the bundle reads the
       mod's copy, and `display_path` shows `mods/<id>/…` (integration
       test).

@@ -1,6 +1,6 @@
 # {{name}}
 
-A game on [Shuyi Engine](https://github.com/Zafnok/shuyi-engine), made
+A game on [Shuyi Engine](https://github.com/ibasho-corp/shuyi-engine), made
 with `shuyi new`: a title with the game's name on it, its stages if it
 has any, and every gate and tool wired, ready for the rest.
 
@@ -26,6 +26,8 @@ cargo shuyi web              # its web page, in dist/web/ (serve it over HTTP)
 | `crates/game/tests/` | The game played through the engine's Harness, and through its tools |
 | `shuyi.ron` | The project file of the engine's tools |
 | `AGENTS.md` | How to work on the game, for people and agents |
+| `work/` | The backlog: one file per work item; its `README.md` says the format |
+| `decisions/` | The decisions: one file per decision, the words and the rule they make; its `README.md` says the format |
 | `.claude/skills/` | The engine's skills for coding agents: how to do each kind of task on the game |
 | `scripts/setup-linux.sh` | Sets up Linux to build the game: the C linker, `pkg-config`, the system libraries and the pinned Rust (`bash scripts/setup-linux.sh`) |
 | `.devcontainer/` | A dev container (or a GitHub Codespace) set up by that script |
@@ -51,8 +53,11 @@ secret `PRIVATE_ASSETS_KEY` its CI reads them with. What is there already is
 left alone: run it again to finish what a failure left, or with `--new-keys`
 to replace the keys. `cargo shuyi repos --help` says the rest.
 
-It also sets git's hooks to `scripts/git-hooks`. In a clone, set them once,
-from the game's root:
+It also sets git's hooks to `scripts/git-hooks`, unless the clone has hooks
+of your own: `core.hooksPath` naming another folder, or a hook in git's own
+hooks folder (`git rev-parse --git-path hooks`) that isn't a `.sample`. Those
+are kept, and it says so; so does `scripts/setup-linux.sh`. In a clone with
+none, set them once, from the game's root:
 
 ```
 git config core.hooksPath scripts/git-hooks
@@ -61,7 +66,8 @@ git config core.hooksPath scripts/git-hooks
 On Windows its `post-checkout` hook then compresses each new worktree's
 `target/` (`git worktree add`), which halves the disk a coding agent's many
 worktrees take. `cargo shuyi doctor` says when the hooks or the compression
-are missing, and how to add them.
+are missing, and how to add them; it gives the line above only where no hook
+of yours would be lost.
 
 ## Releasing
 

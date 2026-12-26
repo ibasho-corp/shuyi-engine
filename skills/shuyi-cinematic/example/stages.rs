@@ -4,7 +4,11 @@
 
 pub mod intro;
 
+use shuyi::prelude::text::StyledText;
 use shuyi::prelude::*;
+
+/// The game's actions: the engine's six moves.
+pub use shuyi::prelude::UiAction as Action;
 
 use crate::Data;
 
@@ -21,8 +25,13 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
     intro::own(bundle)
 }
 
-/// The first stage, which the title starts.
-pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+/// The title's line that says how to play.
+pub fn play(ctx: &Ctx<Data>) -> Option<StyledText> {
+    Some(ctx.text_styled("title.play", &[]))
+}
+
+/// The screen the title starts: the stage's first.
+pub fn start(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
     Some(intro::first(ctx))
 }
 
@@ -40,6 +49,6 @@ pub fn crash_record() -> Option<shuyi::platform::CrashRecord<Data>> {
 
 /// The game's tools: the engine's, for a game on the short path.
 #[cfg(feature = "tools")]
-pub fn tools() -> shuyi_cli::prelude::BasicTools<UiAction, Own> {
+pub fn tools() -> shuyi_cli::prelude::BasicTools<Action, Own> {
     shuyi_cli::prelude::BasicTools::new(crate::game())
 }

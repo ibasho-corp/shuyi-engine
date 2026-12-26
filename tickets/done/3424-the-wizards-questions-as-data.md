@@ -130,10 +130,10 @@ command into a new ticket.
 - [x] Bodies and motion is `skipped` for a grid-only game and asked with
       `--perspective top-down`… once a free perspective is ready (a
       fixture catalog shows it).
-- [x] ~~Running the printed command with `--no-input` into another folder
+- [ ] ~~Running the printed command with `--no-input` into another folder
       gives the same bytes.~~ (not done: split off to 3425, whose
       acceptance has it)
-- [x] ~~A new game's `shuyi.ron` holds `created_with` with every answer,
+- [ ] ~~A new game's `shuyi.ron` holds `created_with` with every answer,
       and loads.~~ (not done: split off to 3425, whose acceptance has it)
 - [x] All gates in the `run-gates` skill pass.
 

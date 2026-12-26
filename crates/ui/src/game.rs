@@ -22,23 +22,26 @@ use crate::audio::{
     AudioConfig, AudioRequest, DuckState, Gain, Gains, GroupGains, MusicClock, MusicCommand,
     MusicState, OUTSIDE_THE_STACK, SoundGroups,
 };
-use crate::cinematic::millis;
-use crate::ctx::{Ctx, GameData, KeyPrompt, Keyboard};
+use crate::ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
 use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
+use crate::ease::millis;
 use crate::frame::EngineColor;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
+use crate::frame::transition::{TransitionLook, compose, progress};
 use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
 use crate::input::pad::{PadId, PadKind, PadState, Pads};
-use crate::input::pointer::Pointer;
+use crate::input::pointer::{ActionBits, CursorShape, Pointer, PointerInput, PointerTiming};
+use crate::input::state::seconds_to_micros;
 use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
 use crate::perf::{self, TagClass};
 use crate::screen::{FrameInput, Screen, ScreenStack, Transition};
+use effects::{Effects, Rules};
 use pads::PadMerge;
 use shuyi_assets::font::CellWidths;
 
@@ -50,7 +53,9 @@ use shuyi_assets::font::CellWidths;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum RawInputEvent {
-    /// A key went down, with the Shift state at the time.
+    /// A key went down, with the Shift state at the time: a mouse button
+    /// other than the primary, and a modifier alone, are keys too, never
+    /// shifted (ADR-0213).
     Down(Chord),
     /// A key went up.
     Up(Key),
@@ -88,6 +93,10 @@ pub enum RawInputEvent {
     /// The wheel turned this many whole notches, positive away from the
     /// player.
     Wheel(i32),
+    /// The wheel turned this many whole notches sideways (a tilted wheel,
+    /// a trackpad's sideways swipe), positive to the right. A record made
+    /// before it has none, and plays as it did.
+    WheelX(i32),
 }
 
 /// A typed character in a file, as a string of one character: RON escapes a
@@ -206,14 +215,31 @@ pub struct FrameOutput<'a, V> {
     /// the platform reports it back once it has applied the cap
     /// ([`Game::set_pacing`]).
     pub frame_cap_serial: u32,
+    /// Whether a text box took typed text this frame
+    /// ([`Ctx::takes_text`]): a platform with an input method (IME) turns
+    /// it on only while this holds, so the game's letter keys reach it in
+    /// play. A frame that didn't update its screens (held or skipped by
+    /// the pace) keeps the last one's, unless a restart replaced them.
+    pub typing: bool,
+    /// The shape the system's cursor takes over this frame
+    /// ([`Game::cursor`]).
+    pub cursor: CursorShape,
 }
 
 /// A screen the engine opens for the game, by name.
+#[non_exhaustive]
 pub struct ScreenHook<G: GameData> {
     /// The screen's [`name`](Screen::name).
     pub name: &'static str,
     /// Makes the screen.
     pub open: fn(&Ctx<G>) -> Box<dyn Screen<G>>,
+}
+
+impl<G: GameData> ScreenHook<G> {
+    /// The screen named `name`, made by `open`.
+    pub const fn new(name: &'static str, open: fn(&Ctx<G>) -> Box<dyn Screen<G>>) -> Self {
+        Self { name, open }
+    }
 }
 
 impl<G: GameData> Clone for ScreenHook<G> {
@@ -233,6 +259,7 @@ impl<G: GameData> fmt::Debug for ScreenHook<G> {
 
 /// Where the game has a say in the frame loop. [`Default`] has none.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct GameHooks<G: GameData> {
     /// What the first key press opens while no layout is chosen, on a
     /// platform with a keyboard (a layout picker): it opens over whatever
@@ -265,6 +292,8 @@ pub struct Game<G: GameData> {
     pads: PadMerge,
     /// Where the pointer is and what its press began on.
     pointer: Pointer,
+    /// The keys down, bound or not, as this game heard them go down.
+    keys_down: KeysDown,
     ctx: Ctx<G>,
     hooks: GameHooks<G>,
     buffer: GlyphBuffer,
@@ -292,6 +321,33 @@ pub struct Game<G: GameData> {
     slow_events: Vec<RawInputEvent>,
     /// Whether the debug pause holds the sounds started with a handle.
     sounds_held: bool,
+    /// The screen transition look playing, if one is (ADR-0230).
+    look: Option<Playing>,
+    /// The screens' drawing of the last frame, without what is drawn over
+    /// them: kept only while idle motion is on and something draws over
+    /// the screens ([`keeps_stack_frame`](Self::keeps_stack_frame)), else
+    /// the frame itself is that drawing.
+    stack_frame: Option<GlyphBuffer>,
+    /// The frame's shake playing and flash showing ([`Ctx::shake`],
+    /// [`Ctx::flash`]).
+    effects: Effects,
+}
+
+/// A screen transition look playing: the look, the frame shown before it
+/// (the screens' drawing alone), and the clock's milliseconds when it
+/// started ([`Ctx::clock_ms`]).
+struct Playing {
+    look: TransitionLook,
+    from: GlyphBuffer,
+    start_ms: u64,
+}
+
+impl Playing {
+    /// How far it is at `now_ms`, in thousandths.
+    fn progress(&self, now_ms: u64) -> u16 {
+        let elapsed = u32::try_from(now_ms.saturating_sub(self.start_ms)).unwrap_or(u32::MAX);
+        progress(elapsed, self.look.ms())
+    }
 }
 
 /// The frame time of a step of the paused game (ADR-0153): a frame at 60
@@ -336,6 +392,7 @@ impl<G: GameData> Game<G> {
             input,
             pads: PadMerge::default(),
             pointer: Pointer::default(),
+            keys_down: KeysDown::default(),
             buffer: GlyphBuffer::with_spec(ctx.console, blank).with_widths(ctx.widths().clone()),
             ctx,
             hooks,
@@ -351,6 +408,9 @@ impl<G: GameData> Game<G> {
             installed: Vec::new(),
             slow_events: Vec::new(),
             sounds_held: false,
+            look: None,
+            stack_frame: None,
+            effects: Effects::default(),
         };
         game.stack.own_top(&mut game.ctx);
         game.redraw();
@@ -487,6 +547,19 @@ impl<G: GameData> Game<G> {
     pub fn forget_held_input(&mut self) {
         self.input.release_all();
         self.pointer.forget();
+        self.keys_down.forget();
+        // A press slow motion kept is held input too.
+        drop_presses(&mut self.slow_events);
+    }
+
+    /// In the frame after a resume (`resumed`), lets go of every key and
+    /// button held before the suspend, ahead of the frame's presses: a key
+    /// let go while the game was suspended never came up.
+    fn release_after_resume(&mut self, resumed: bool) {
+        if resumed {
+            self.input.release_all();
+            self.keys_down.forget();
+        }
     }
 
     /// Flips the Fullscreen setting, as a window's own shortcut does. The
@@ -528,6 +601,10 @@ impl<G: GameData> Game<G> {
             return;
         };
         self.stack.clear_in(&mut self.ctx);
+        // The text box that took typed text is gone with its stack, and
+        // so is the screen that asked for a cursor.
+        self.ctx.clear_taking_text();
+        self.ctx.clear_cursor();
         let root = first(&mut self.ctx);
         self.stack.push(root);
         self.stack.own_top(&mut self.ctx);
@@ -591,7 +668,21 @@ impl<G: GameData> Game<G> {
             fullscreen: self.ctx.settings().fullscreen,
             frame_cap: self.ctx.settings().frame_cap,
             frame_cap_serial: self.ctx.frame_cap_serial(),
+            typing: self.ctx.is_taking_text(),
+            cursor: self.cursor(),
         }
+    }
+
+    /// The shape the system's cursor takes over the frame as it is drawn
+    /// now: the one a screen asked for in its last update
+    /// ([`Ctx::set_cursor`]), else a hand where the pointer is over a hit
+    /// area of the top screen that can be clicked, and an arrow elsewhere
+    /// ([`CursorShape::over`]). An arrow with no pointer in the frame.
+    pub fn cursor(&self) -> CursorShape {
+        self.ctx.cursor_asked().unwrap_or_else(|| {
+            let place = self.pointer.place();
+            CursorShape::over(place.and_then(|(x, y)| self.buffer.hit_at(x, y)))
+        })
     }
 
     /// The gains of the last [`frame`](Self::frame) (ADR-0091), for a
@@ -667,28 +758,20 @@ impl<G: GameData> Game<G> {
         // and its modules wait.
         let game_runs = pace == Pace::Step || !self.is_paused();
         let played = if game_runs { dt } else { 0.0 };
-        // A key let go while the game was suspended never came up: let go
-        // of everything held before, ahead of this frame's presses.
-        if resumed {
-            self.input.release_all();
-        }
+        self.release_after_resume(resumed);
         let mut pressed = Vec::new();
         let mut text = Vec::new();
         let mut buttons_down = Vec::new();
         let mut buttons_up = Vec::new();
+        let mut press_held = Vec::new();
         // Several pads as one: what the input hears of the pads.
         let events = self.pads.merge(events);
         let events = events.as_slice();
-        // Until a layout is chosen no key acts: the first one opens the
-        // game's first-key screen over whatever is showing and does nothing
-        // else; that screen then takes the keys. Without a keyboard, never.
-        let first_key = self.hooks.first_key.filter(|hook| {
-            pace != Pace::Held
-                && self.ctx.platform.keyboard == Keyboard::Present
-                && self.ctx.layout().is_none()
-                && !self.stack.names().contains(&hook.name)
-                && events.iter().any(|e| matches!(e, RawInputEvent::Down(_)))
-        });
+        // While a screen transition look plays, nothing is pressed: the
+        // input hears the events, so what is held is let go cleanly, but
+        // the screens get time and steps alone.
+        let looking = self.look.is_some();
+        let first_key = self.first_key_opens(pace != Pace::Held && !looking, events);
         for &event in events {
             // Any key, controller button or pointer press ends the wait
             // for one.
@@ -696,7 +779,7 @@ impl<G: GameData> Game<G> {
                 event,
                 RawInputEvent::Down(_) | RawInputEvent::PadDown(..) | RawInputEvent::PointerDown
             );
-            let ends_wait = press && self.ctx.key_prompt == KeyPrompt::Waiting;
+            let ends_wait = press && !looking && self.ctx.key_prompt == KeyPrompt::Waiting;
             if ends_wait {
                 self.ctx.key_prompt = KeyPrompt::Pressed;
             }
@@ -716,9 +799,11 @@ impl<G: GameData> Game<G> {
                 | RawInputEvent::PadRemoved(_)
                 | RawInputEvent::PointerMoved { .. }
                 | RawInputEvent::PointerLeft
-                | RawInputEvent::PointerDown
                 | RawInputEvent::PointerUp
-                | RawInputEvent::Wheel(_) => {}
+                | RawInputEvent::Wheel(_)
+                | RawInputEvent::WheelX(_) => {}
+                // A press keeps the actions held as it goes down: a shift-click.
+                RawInputEvent::PointerDown => press_held.push(ActionBits::of(&self.held())),
                 RawInputEvent::PadDown(button, kind, _) => {
                     self.input.pad_down(button, kind);
                     if ends_wait {
@@ -734,25 +819,18 @@ impl<G: GameData> Game<G> {
                 }
             }
         }
-        // Looked up in the frame last shown, before it is drawn again: a
-        // click lands on what the player saw.
-        let buffer = &self.buffer;
-        let pointer = self.pointer.frame(events, |x, y| buffer.hit_at(x, y));
+        let pointer = self.pointer_frame(dt, events, &press_held);
         self.ctx.clock_s += f64::from(played);
-        // The pointer never changes the device the help text names.
-        self.ctx.device = self.input.device();
+        self.ctx.device = self.help_device();
         // The debug pause's own actions are the game's, never a screen's.
         let mut actions = self.input.update(dt);
         actions.retain(|&a| !is_pace_action(a));
         let held = self.held();
+        let keys_up = self.keys_down.released(events);
         if game_runs {
             self.modules_before_update(dt);
         }
-        let debug = self.hooks.debug.filter(|_| {
-            self.ctx.debug_tools
-                && actions.iter().any(|a| a.ui() == Some(UiAction::Debug))
-                && !self.debug_on_top()
-        });
+        let debug = self.debug_opens(!looking, &actions);
         if let Some(hook) = first_key {
             self.open(hook);
         }
@@ -766,18 +844,72 @@ impl<G: GameData> Game<G> {
             // The actions that went down and came up, for the fixed steps.
             let downs = without_pace(self.input.presses());
             let ups = without_pace(self.input.released());
-            let input = FrameInput::new(actions, dt, held)
-                .with_presses(downs, ups)
-                .with_typing(pressed, text)
-                .with_buttons(buttons_down, buttons_up)
-                .with_pad(from_pad)
-                .with_ticks(ticks)
-                .with_resumed(resumed)
-                .with_pointer(pointer);
+            let input = if looking {
+                // Dropped, not kept for later (game#0813).
+                FrameInput::new(Vec::new(), dt, Vec::new())
+                    .with_ticks(ticks)
+                    .with_resumed(resumed)
+            } else {
+                FrameInput::new(actions, dt, held)
+                    .with_presses(downs, ups)
+                    .with_typing(pressed, text)
+                    .with_buttons(buttons_down, buttons_up)
+                    .with_released_keys(keys_up)
+                    .with_pad(from_pad)
+                    .with_ticks(ticks)
+                    .with_resumed(resumed)
+                    .with_pointer(pointer)
+            };
             self.quit = self.stack.update(&mut self.ctx, &input);
             self.sync_keymap();
         }
         played
+    }
+
+    /// The frame's pointer: `events` folded `dt` seconds after the frame
+    /// before, each press with its own of `press_held`. A press held
+    /// repeats at the keys' pace, and a double click is what the target
+    /// says: neither is a screen's to time.
+    fn pointer_frame(
+        &mut self,
+        dt: f32,
+        events: &[RawInputEvent],
+        press_held: &[ActionBits],
+    ) -> Option<PointerInput> {
+        let timing = PointerTiming::DEFAULT
+            .with_repeat(self.input.keymap().repeat())
+            .with_double_click(self.ctx.platform.double_click);
+        self.pointer.set_timing(timing);
+        // Looked up in the frame last shown, before it is drawn again: a
+        // click lands on what the player saw.
+        let hit_at = |x, y| self.buffer.hit_at(x, y);
+        let elapsed_us = seconds_to_micros(dt);
+        (self.pointer).frame_after(elapsed_us, events, press_held, hit_at)
+    }
+
+    /// The game's first-key screen, if `events` open it (`may` being
+    /// whether this frame's presses act at all). Until a layout is chosen
+    /// no key acts: the first one opens the screen over whatever is
+    /// showing and does nothing else; that screen then takes the keys.
+    /// Without a keyboard, never.
+    fn first_key_opens(&self, may: bool, events: &[RawInputEvent]) -> Option<ScreenHook<G>> {
+        self.hooks.first_key.filter(|hook| {
+            may && self.ctx.platform.keyboard == Keyboard::Present
+                && self.ctx.layout().is_none()
+                && !self.stack.names().contains(&hook.name)
+                && events.iter().any(types)
+        })
+    }
+
+    /// The debug tools' screen, if `actions` open it (`may` being whether
+    /// this frame's presses act at all): with debug tools on, never over
+    /// one of their screens.
+    fn debug_opens(&self, may: bool, actions: &[G::Action]) -> Option<ScreenHook<G>> {
+        self.hooks.debug.filter(|_| {
+            may && self.ctx.debug_tools
+                && actions.iter().any(|a| a.ui() == Some(UiAction::Debug))
+                && !self.debug_on_top()
+        })
     }
 
     /// What a frame of `pace` updates with: the input events, slow
@@ -798,7 +930,7 @@ impl<G: GameData> Game<G> {
             Pace::Step => (STEP_DT, 1),
             Pace::Skip => {
                 if resumed {
-                    self.slow_events.clear();
+                    drop_presses(&mut self.slow_events);
                     self.resumed = true;
                 } else {
                     self.slow_events.extend_from_slice(events);
@@ -806,7 +938,19 @@ impl<G: GameData> Game<G> {
                 return None;
             }
         };
+        // A text box says again each frame its screens update that it
+        // takes typed text, and what cursor it asks for; a held frame
+        // keeps the last frame's answers.
+        if pace != Pace::Held {
+            self.ctx.clear_taking_text();
+            self.ctx.clear_cursor();
+        }
         let mut kept = core::mem::take(&mut self.slow_events);
+        // The presses slow motion kept from before a suspend are dropped:
+        // everything held is let go.
+        if resumed {
+            drop_presses(&mut kept);
+        }
         kept.extend_from_slice(events);
         Some((kept, dt, ticks))
     }
@@ -906,8 +1050,11 @@ impl<G: GameData> Game<G> {
     /// (ADR-0153); while the game is paused, any other action is dropped
     /// unless a debug tools' screen is on top. The two never reach a
     /// screen.
+    ///
+    /// While a screen transition look plays ([`transition`](Self::transition)),
+    /// nothing: no press reaches a screen then.
     pub fn act(&mut self, action: G::Action) {
-        if self.quit {
+        if self.quit || self.look.is_some() {
             return;
         }
         if self.ctx.debug_tools {
@@ -931,8 +1078,24 @@ impl<G: GameData> Game<G> {
         let held = self.held();
         let from_pad = matches!(self.ctx.device, Device::Pad(_));
         let input = FrameInput::new(vec![action], 0.0, held).with_pad(from_pad);
+        // As in a frame: a text box says again that it takes typed text,
+        // and a screen what cursor it asks for.
+        self.ctx.clear_taking_text();
+        self.ctx.clear_cursor();
         self.quit = self.stack.update(&mut self.ctx, &input);
         self.sync_keymap();
+        self.redraw();
+    }
+
+    /// Opens `screen` over the top one, which hears it is covered, as a
+    /// [`Transition::Push`] from it would, and draws the frame again: a
+    /// screen opened from outside the screens, such as a pause menu the
+    /// platform opens when the window loses focus. After a quit, nothing.
+    pub fn push(&mut self, screen: Box<dyn Screen<G>>) {
+        if self.quit {
+            return;
+        }
+        self.stack.apply_in(&mut self.ctx, Transition::Push(screen));
         self.redraw();
     }
 
@@ -940,6 +1103,17 @@ impl<G: GameData> Game<G> {
     fn open(&mut self, hook: ScreenHook<G>) {
         let screen = (hook.open)(&self.ctx);
         self.stack.apply_in(&mut self.ctx, Transition::Push(screen));
+    }
+
+    /// The device the help text names: the one the player pressed last.
+    /// The pointer never changes it, and nor does a controller in a game
+    /// that takes none ([`Ctx::shows_controller`]).
+    fn help_device(&self) -> Device {
+        if self.ctx.shows_controller() {
+            self.input.device()
+        } else {
+            Device::Keyboard
+        }
     }
 
     /// The actions whose keys or buttons are held, but the debug pause's.
@@ -964,6 +1138,19 @@ impl<G: GameData> Game<G> {
     fn sync_keymap(&mut self) {
         if *self.input.keymap() != self.ctx.keymap {
             self.input.set_keymap(self.ctx.keymap.clone());
+        }
+    }
+
+    /// Lets text boxes take only the characters `drawn` holds (the font
+    /// atlas's, [`Ctx::font_chars`]; `None` for every one). The frame is
+    /// drawn again if that changed them, so the cells a grid leaves out,
+    /// and its hit areas, are gone before the next click. The platform
+    /// calls it once the game has loaded, with its look's atlas, and again
+    /// after its files change.
+    pub fn set_font_chars(&mut self, drawn: Option<alloc::collections::BTreeSet<char>>) {
+        if self.ctx.font_chars != drawn {
+            self.ctx.font_chars = drawn;
+            self.redraw();
         }
     }
 
@@ -993,7 +1180,36 @@ impl<G: GameData> Game<G> {
     /// everything: after a change made from outside the frame loop (a test
     /// changing the context). The buffer takes the widths of the language
     /// text is shown in first ([`Ctx::widths`]).
+    ///
+    /// A screen transition look asked for ([`Ctx::transition_look`],
+    /// ADR-0230) starts here, from the screens' last drawing, at
+    /// [`Ctx::clock_s`]; while it plays, the stack's drawing is composed
+    /// with it ([`compose`]) before the modules draw over it, and once its
+    /// time is up the frame is the stack's alone. The frame is
+    /// [sealed](GlyphBuffer::seal) after the screens draw and at the end,
+    /// so its items are in draw order however they were added. With idle motion off
+    /// ([`IdleMotion::Off`]) it is dropped, and a cut stops the look
+    /// playing.
+    ///
+    /// The shakes and the flash asked for ([`Ctx::shake`], [`Ctx::flash`])
+    /// start here too, under the player's settings and the
+    /// photosensitivity rules, and after the look is composed the frame
+    /// takes the shake's offset and, while a flash shows, its veil, in
+    /// place of a fade's. With idle motion off they are dropped.
     pub fn redraw(&mut self) {
+        if let Some(look) = self.ctx.take_transition_look() {
+            self.start_look(look);
+        }
+        let now_ms = self.ctx.clock_ms();
+        let settings = self.ctx.settings();
+        let rules = Rules {
+            idle_motion: self.ctx.idle_motion == IdleMotion::On,
+            motion: settings.motion,
+            shake_strength: settings.shake_strength,
+            flashing: settings.flashing,
+        };
+        let (shakes, flash) = (self.ctx.take_shakes(), self.ctx.take_flash());
+        self.effects.play(now_ms, rules, shakes, flash);
         let caps = self.ctx.key_caps();
         let widths = self.frame_widths(caps.as_ref());
         if self.buffer.key_caps() != caps.as_ref() {
@@ -1004,7 +1220,25 @@ impl<G: GameData> Game<G> {
         }
         let blank = self.ctx.game.blank_cell(&self.ctx.palette);
         self.buffer.fill_rect(self.buffer.bounds(), blank);
+        // A see-through blank cell keeps them: they are the last frame's.
+        self.buffer.set_veil(None);
+        self.buffer.set_transition_note(None);
         self.stack.draw(&self.ctx, &mut self.buffer);
+        // Sprites drawn out of key order are put in order once, here,
+        // before the screens' drawing is kept or composed with a look.
+        self.buffer.seal();
+        // Kept from frame to frame and copied into: a copy that allocates
+        // nothing once the frame stops growing (ticket 4119).
+        if self.keeps_stack_frame() {
+            match &mut self.stack_frame {
+                Some(frame) => frame.clone_from(&self.buffer),
+                None => self.stack_frame = Some(self.buffer.clone()),
+            }
+        } else {
+            self.stack_frame = None;
+        }
+        self.compose_look();
+        self.effects.draw(now_ms, &mut self.buffer);
         for (module, installed) in self.modules.iter().zip(&self.installed) {
             if installed.hooks.contains(&Hook::DrawOver) {
                 module.draw_over(&self.ctx, &mut self.buffer);
@@ -1012,6 +1246,79 @@ impl<G: GameData> Game<G> {
         }
         self.draw_crank_hint();
         self.draw_gizmos();
+        self.buffer.seal();
+    }
+
+    /// Starts playing `look` from the screens' last drawing, or from the
+    /// frame the look playing started from: a look replaces the one
+    /// playing. A cut stops it; with idle motion off it is dropped. Under
+    /// [`Motion::Reduced`](crate::settings::Motion::Reduced) a wipe or a
+    /// dissolve plays as a fade of the same length ([`effects::reduced`]),
+    /// through the colour the frame is cleared to unless it names one.
+    fn start_look(&mut self, look: TransitionLook) {
+        if self.ctx.idle_motion == IdleMotion::Off {
+            return;
+        }
+        let look = if self.ctx.settings().motion == crate::settings::Motion::Reduced {
+            let clear = self.ctx.game.blank_cell(&self.ctx.palette).bg;
+            effects::reduced(look, clear)
+        } else {
+            look
+        };
+        if look.is_cut() {
+            self.look = None;
+            return;
+        }
+        let from = match self.look.take() {
+            Some(playing) => playing.from,
+            None => self
+                .stack_frame
+                .take()
+                .unwrap_or_else(|| self.buffer.clone()),
+        };
+        self.look = Some(Playing {
+            look,
+            from,
+            start_ms: self.ctx.clock_ms(),
+        });
+    }
+
+    /// Composes the stack's drawing with the look playing, at its
+    /// progress; a look whose time is up ends, and the frame is the
+    /// stack's.
+    fn compose_look(&mut self) {
+        let Some(playing) = &self.look else {
+            return;
+        };
+        let permille = playing.progress(self.ctx.clock_ms());
+        if permille >= 1000 {
+            self.look = None;
+        } else {
+            compose(playing.look, &playing.from, &mut self.buffer, permille);
+        }
+    }
+
+    /// Whether to keep a copy of the screens' drawing for a look that may
+    /// start: while idle motion is on (else no look plays) and something
+    /// draws over the screens, a module ([`Hook::DrawOver`]), the crank's
+    /// hint or the debug tools' gizmos (else the frame itself is that
+    /// drawing). Only a saving: keeping one always shows the same frames.
+    fn keeps_stack_frame(&self) -> bool {
+        let draws_over = self.ctx.debug_tools
+            || self.ctx.crank_docked
+            || self
+                .installed
+                .iter()
+                .any(|m| m.hooks.contains(&Hook::DrawOver));
+        self.ctx.idle_motion == IdleMotion::On && draws_over
+    }
+
+    /// The screen transition look playing and how far it is, in
+    /// thousandths ([`Ctx::transition_look`]): for tests and tools. `None`
+    /// when none plays.
+    pub fn transition(&self) -> Option<(TransitionLook, u16)> {
+        let playing = self.look.as_ref()?;
+        Some((playing.look, playing.progress(self.ctx.clock_ms())))
     }
 
     /// With debug tools on, asks the screens drawn for the debug view's
@@ -1166,6 +1473,64 @@ const CRANK_HINT_ENGLISH: &str = "Unfold the crank to go on";
 
 /// Whether `action` is the debug pause's (`DebugPause` or `DebugStep`), which
 /// the game takes and no screen gets.
+/// Whether `event` is a key going down that could type: no mouse button
+/// and no modifier alone (ADR-0213), which never open the first-key screen.
+fn types(event: &RawInputEvent) -> bool {
+    matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
+}
+
+/// Drops the presses from `events` (a key's, a button's, the pointer's,
+/// and the text typed with them), keeping the releases and removals in
+/// order: what was held is let go, and the pads' merge still hears each
+/// button let go and each pad removed.
+fn drop_presses(events: &mut Vec<RawInputEvent>) {
+    events.retain(|event| {
+        !matches!(
+            event,
+            RawInputEvent::Down(_)
+                | RawInputEvent::Text(_)
+                | RawInputEvent::PadDown(..)
+                | RawInputEvent::PointerDown
+        )
+    });
+}
+
+/// The keys down, bound or not, as the game heard them go down: what a
+/// key let go is checked against ([`FrameInput::released_keys`]).
+#[derive(Debug, Default)]
+struct KeysDown(Vec<Key>);
+
+impl KeysDown {
+    /// Forgets every key: the window lost focus, or the game was suspended,
+    /// and what went down or up meanwhile never came.
+    fn forget(&mut self) {
+        self.0.clear();
+    }
+
+    /// The keys `events` let go and leave up, in order: only a key heard
+    /// going down counts, and one let go and pressed again later in the
+    /// frame ends it held.
+    fn released(&mut self, events: &[RawInputEvent]) -> Vec<Key> {
+        let mut up = Vec::new();
+        for event in events {
+            match *event {
+                RawInputEvent::Up(key) if self.0.contains(&key) => {
+                    self.0.retain(|&k| k != key);
+                    up.push(key);
+                }
+                RawInputEvent::Down(chord) => {
+                    up.retain(|&k| k != chord.key);
+                    if !self.0.contains(&chord.key) {
+                        self.0.push(chord.key);
+                    }
+                }
+                _ => {}
+            }
+        }
+        up
+    }
+}
+
 fn is_pace_action<A: ActionSet>(action: A) -> bool {
     matches!(
         action.ui(),
@@ -1225,10 +1590,15 @@ fn plays_a_loop<V>(manifest: &AudioManifest, request: &AudioRequest<V>) -> bool 
         if manifest.sounds.get(cue).is_some_and(|s| s.looped))
 }
 
+mod effects;
 #[cfg(test)]
 mod key_caps_tests;
+#[cfg(test)]
+mod onebit_flash_tests;
 mod pads;
 #[cfg(test)]
 mod restart_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod transition_tests;

@@ -248,9 +248,9 @@ fn skipping_stops_at_each_choice_and_at_the_end() {
 
 #[test]
 fn a_choice_with_no_replies_is_passed_over() {
-    let scene = Scene::<NoDirective> {
-        id: "odd".into(),
-        steps: vec![
+    let scene = Scene::<NoDirective>::new(
+        "odd",
+        vec![
             Step::Choice {
                 options: Vec::<ChoiceOption>::new(),
             },
@@ -260,15 +260,12 @@ fn a_choice_with_no_replies_is_passed_over() {
                 line: LineId::default(),
             },
         ],
-    };
+    );
     let p = DialoguePlayer::new(&scene, Plain, &Present::Everyone);
     assert!(!p.is_choosing());
     assert_eq!(text(&p).as_deref(), Some("After."));
     // A scene with nothing to say is finished at once.
-    let empty = Scene::<NoDirective> {
-        id: "none".into(),
-        steps: vec![Step::Caption { text: "c".into() }],
-    };
+    let empty = Scene::<NoDirective>::new("none", vec![Step::Caption { text: "c".into() }]);
     let p = DialoguePlayer::new(&empty, Plain, &Present::Everyone);
     assert!(p.is_finished());
     assert_eq!(p.current().caption.as_deref(), Some("c"));
@@ -377,15 +374,10 @@ struct NamedRules(Names);
 
 impl SceneRules<NoDirective> for NamedRules {
     fn limits(&self) -> &DialogueLimits {
-        &DialogueLimits {
-            box_width: 40,
-            box_lines: 2,
-            max_text: 80,
-            max_option: 30,
-            min_options: 2,
-            max_options: 3,
-            max_reaction_texts: 4,
-        }
+        const LIMITS: DialogueLimits = DialogueLimits::new(40, 2)
+            .with_max_options(3)
+            .with_max_reaction_texts(4);
+        &LIMITS
     }
 
     fn tokens(&self) -> &dyn shuyi_assets::dialogue::Tokens {
@@ -568,12 +560,7 @@ fn arb_step() -> impl Strategy<Value = Step<Lamp>> {
         arb_text(),
         proptest::collection::vec(arb_with_ifs(), 0..3),
     )
-        .prop_map(|(tone, text, steps)| ChoiceOption {
-            tone,
-            text,
-            line: LineId::default(),
-            steps,
-        });
+        .prop_map(|(tone, text, steps)| ChoiceOption::new(tone, text, steps));
     let choice =
         proptest::collection::vec(option, 1..4).prop_map(|options| Step::Choice { options });
     prop_oneof![4 => arb_with_ifs(), 1 => choice]
@@ -598,7 +585,7 @@ proptest::proptest! {
         text_box in 0..10_usize,
     ) {
         use shuyi_assets::dialogue::print_scene;
-        let written = Scene { id: "gen".into(), steps };
+        let written = Scene::new("gen", steps);
         let (parsed, errors) = parse_dlg::<Lamp>("gen.dlg", &print_scene(&written));
         proptest::prop_assert_eq!(errors, vec![]);
         let parsed = &parsed[0];
@@ -638,4 +625,289 @@ proptest::proptest! {
             None => proptest::prop_assert!(started.is_finished()),
         }
     }
+}
+
+mod story {
+    //! The player over a story's variables: `@set` lines set them as the
+    //! scene reaches them, and `@if <test>` blocks test them then.
+
+    use shuyi_assets::dialogue::{ParsedScene, parse_dlg_file};
+    use shuyi_core::story::{StoryDecls, Value, VarName};
+
+    use super::*;
+
+    /// The ticket's example: `$paid` set in one reply's reaction, and
+    /// tested after the choice.
+    const TOLL: &str = "\
+@var $paid false
+@var $coins 0
+@scene toll
+@left guide neutral
+guide: The ferry costs a coin.
+@choice
+* earnest: Here it is.
+  @set $paid = true
+  guide: Aboard, then.
+* wry: I'll swim.
+  guide: Suit yourself.
+@endchoice
+@set $coins = $coins + 1
+@if $paid
+guide: Mind the rail.
+@else
+guide: Mind the current.
+@endif
+@end
+";
+
+    fn toll() -> (ParsedScene, StoryDecls) {
+        let (file, errors) = parse_dlg_file::<NoDirective>("toll.dlg", TOLL);
+        assert_eq!(errors, []);
+        let scene = file.scenes.into_iter().next().unwrap();
+        (scene, file.story)
+    }
+
+    fn name(n: &str) -> VarName {
+        VarName::new(n).unwrap()
+    }
+
+    /// Every text box the player shows, taking `reply` at the choice.
+    fn read_all(p: &mut DialoguePlayer<Plain>, reply: usize) -> Vec<String> {
+        let mut shown = Vec::new();
+        while !p.is_finished() {
+            if p.is_choosing() {
+                p.choose(reply);
+            } else {
+                shown.push(text(p).unwrap());
+                p.advance();
+            }
+        }
+        shown
+    }
+
+    #[test]
+    fn a_reply_that_sets_a_variable_plays_the_then_part_and_the_other_the_else() {
+        let (parsed, decls) = toll();
+        let start = decls.start();
+        let play = |reply| {
+            let mut p =
+                DialoguePlayer::with_story(&parsed.scene, Plain, &Present::Everyone, &start);
+            let shown = read_all(&mut p, reply);
+            (shown, p)
+        };
+        let (paid, p) = play(0);
+        assert_eq!(
+            paid,
+            ["The ferry costs a coin.", "Aboard, then.", "Mind the rail."]
+        );
+        assert_eq!(p.story().get("$paid"), Some(&Value::Bool(true)));
+        assert_eq!(p.story().get("$coins"), Some(&Value::Int(1)));
+        let (swam, p) = play(1);
+        assert_eq!(
+            swam,
+            [
+                "The ferry costs a coin.",
+                "Suit yourself.",
+                "Mind the current."
+            ]
+        );
+        assert_eq!(p.story().get("$paid"), Some(&Value::Bool(false)));
+        // What the scene set, applied to where it started, is where it ended.
+        for reply in [0, 1] {
+            let (_, p) = play(reply);
+            let mut replayed = start.clone();
+            replayed.apply(&p.story_changes());
+            assert_eq!(&replayed, p.story());
+        }
+        assert_eq!(play(1).1.story_changes().len(), 1, "only $coins changed");
+    }
+
+    #[test]
+    fn the_player_shows_the_text_boxes_the_walk_lists_for_each_value() {
+        let (parsed, decls) = toll();
+        for paid in [false, true] {
+            let mut story = decls.start();
+            story.set(name("$paid"), Value::Bool(paid));
+            for reply in [0, 1] {
+                let walked: Vec<String> = parsed
+                    .text_boxes_with(&Present::Everyone, &story, &[reply])
+                    .iter()
+                    .map(|b| b.step.text().unwrap().to_owned())
+                    .collect();
+                let mut p =
+                    DialoguePlayer::with_story(&parsed.scene, Plain, &Present::Everyone, &story);
+                assert_eq!(
+                    read_all(&mut p, reply),
+                    walked,
+                    "paid {paid}, reply {reply}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_player_started_past_a_set_has_the_story_of_reading_to_it() {
+        let (parsed, decls) = toll();
+        let start = decls.start();
+        let mut read = DialoguePlayer::with_story(&parsed.scene, Plain, &Present::Everyone, &start);
+        read.advance();
+        read.choose(0);
+        read.advance();
+        assert_eq!(text(&read).as_deref(), Some("Mind the rail."));
+        let jumped = DialoguePlayer::from_text_box_with(
+            &parsed.scene,
+            Plain,
+            &Present::Everyone,
+            &start,
+            2,
+            &[0],
+        );
+        assert_eq!(text(&jumped).as_deref(), Some("Mind the rail."));
+        assert_eq!(jumped.story(), read.story());
+        assert_eq!(jumped.story().get("$coins"), Some(&Value::Int(1)));
+    }
+
+    #[test]
+    fn an_if_of_a_lone_character_is_settled_at_the_start_whatever_is_set() {
+        let src = "\
+@var $here false
+@scene s
+@left guide neutral
+@set $here = true
+@if scout
+guide: Scout?
+@else
+guide: Nobody.
+@endif
+@if scout or $here
+guide: Someone.
+@endif
+@end
+";
+        let (file, errors) = parse_dlg_file::<NoDirective>("t.dlg", src);
+        assert_eq!(errors, []);
+        let scene = &file.scenes[0].scene;
+        let present = Present::only([]);
+        let mut p = DialoguePlayer::with_story(scene, Plain, &present, &file.story.start());
+        assert_eq!(read_all(&mut p, 0), ["Nobody.", "Someone."]);
+        // With the scout there, the first part plays.
+        let mut p = DialoguePlayer::new(scene, Plain, &Present::Everyone);
+        assert_eq!(read_all(&mut p, 0), ["Scout?", "Someone."]);
+    }
+
+    #[test]
+    fn a_test_inside_a_reaction_is_tested_as_the_reaction_reaches_it() {
+        let src = "@var $met false
+@scene s
+@left guide neutral
+guide: Hello.
+@choice
+* earnest: Hi.
+  @set $met = true
+  @if $met
+  guide: Nice to meet you.
+  @else
+  guide: Who are you?
+  @endif
+* wry: Bye.
+  @if $met
+  guide: See you.
+  @endif
+@endchoice
+> The end.
+@end
+";
+        let (file, errors) = parse_dlg_file::<NoDirective>("t.dlg", src);
+        assert_eq!(errors, []);
+        let scene = &file.scenes[0].scene;
+        let start = file.story.start();
+        let play = |reply| {
+            let mut p = DialoguePlayer::with_story(scene, Plain, &Present::Everyone, &start);
+            read_all(&mut p, reply)
+        };
+        assert_eq!(play(0), ["Hello.", "Nice to meet you.", "The end."]);
+        assert_eq!(play(1), ["Hello.", "The end."]);
+    }
+
+    #[test]
+    fn a_test_whose_part_starts_with_another_tests_that_one_too() {
+        let src = "@var $a true
+@var $b true
+@scene s
+@left guide neutral
+@choice
+* earnest: Go on.
+  @if $a
+  @if $b
+  guide: Both, in the reply.
+  @endif
+  @endif
+* wry: Stop.
+@endchoice
+@if $a
+@if not $b
+guide: Only a.
+@else
+guide: Both.
+@endif
+@endif
+> End.
+@end
+";
+        let (file, errors) = parse_dlg_file::<NoDirective>("t.dlg", src);
+        assert_eq!(errors, []);
+        let scene = &file.scenes[0].scene;
+        let mut p =
+            DialoguePlayer::with_story(scene, Plain, &Present::Everyone, &file.story.start());
+        assert_eq!(
+            read_all(&mut p, 0),
+            ["Both, in the reply.", "Both.", "End."]
+        );
+    }
+
+    #[test]
+    fn a_set_past_the_largest_number_stays_at_it() {
+        let src = "@var $gold 0
+@scene s
+@set $gold = $gold + 1
+> Rich.
+@end
+";
+        let (file, errors) = parse_dlg_file::<NoDirective>("t.dlg", src);
+        assert_eq!(errors, []);
+        let mut story = file.story.start();
+        story.set(name("$gold"), Value::Int(i64::MAX));
+        let p =
+            DialoguePlayer::with_story(&file.scenes[0].scene, Plain, &Present::Everyone, &story);
+        assert_eq!(p.story().get("$gold"), Some(&Value::Int(i64::MAX)));
+        assert_eq!(p.story_changes(), []);
+    }
+
+    #[test]
+    fn a_new_player_starts_from_no_variables_and_a_missing_one_tests_false() {
+        let (parsed, _) = toll();
+        let mut p = DialoguePlayer::new(&parsed.scene, Plain, &Present::Everyone);
+        assert_eq!(
+            read_all(&mut p, 1),
+            [
+                "The ferry costs a coin.",
+                "Suit yourself.",
+                "Mind the current."
+            ]
+        );
+        // `$coins` was never in the story: it counted from 0.
+        assert_eq!(p.story().get("$coins"), Some(&Value::Int(1)));
+        assert_eq!(p.story().get("$paid"), None);
+    }
+}
+
+/// A portrait a game builds, through its constructor.
+#[test]
+fn a_portrait_is_who_and_their_expression() {
+    let who = CharacterId("ada".to_owned());
+    let literal = Portrait {
+        character: &who,
+        expression: "smile",
+    };
+    assert_eq!(Portrait::new(&who, "smile"), literal);
 }

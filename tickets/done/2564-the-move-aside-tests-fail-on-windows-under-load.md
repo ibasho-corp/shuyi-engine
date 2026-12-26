@@ -76,7 +76,7 @@ None.
 ## Acceptance criteria
 
 - [x] The cause of each failure is written in the completion notes.
-- [x] ~~Both tests pass 50 runs in a row on Windows while a workspace
+- [ ] ~~Both tests pass 50 runs in a row on Windows while a workspace
       build runs.~~ (not done: the running-program test passes 300 of 300;
       the watcher test fails about one run in 75, because the system itself
       leaves the gap; 2574 settles it)

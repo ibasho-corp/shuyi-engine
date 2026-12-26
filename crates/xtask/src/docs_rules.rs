@@ -14,10 +14,11 @@
 //! ticket's small change) is reported, not failed, as `pr-size` does; so is
 //! a local run, which reads the ticket from `tickets/open/` too.
 //!
-//! The public API's rule for the book stays CI's `api` job
-//! ([`crate::api::book_rule`], ticket 2815). It says what this check says,
-//! in the same words: both build them with [`ways`] and judge the ticket's
-//! notes with [`waived`].
+//! The public API's rules for the book and the skill pack stay CI's `api`
+//! job ([`crate::api::book_rule`], ticket 2815, and
+//! [`crate::api::skills_rule`], ticket 2877). They say what this check
+//! says, in the same words: all build them with [`ways`] and judge the
+//! ticket's notes with [`waived`].
 
 use std::fmt::Write as _;
 use std::fs;
@@ -258,6 +259,13 @@ pub fn judge(
         PrKind::Bot => return Verdict::Exempt(format!("a bot's PR. {ways}")),
         PrKind::Sonar => return Verdict::Exempt(format!("a Sonar batch. {ways}")),
         PrKind::Post => return Verdict::Exempt(format!("a post for News. {ways}")),
+        // A pin move has no ticket to waive a rule in: it changes the home
+        // (ticket 3772).
+        PrKind::CrewPin { .. } => {
+            return Verdict::Missing(format!(
+                "a Crew pin PR has no ticket whose notes could say why not: {ways}"
+            ));
+        }
         PrKind::None => return Verdict::Exempt(format!("no ticket is named. {ways}")),
     };
     match waived(id, ticket(id).as_deref(), &rule.mark, &ways) {
@@ -318,7 +326,7 @@ pub fn check(
     outcome
 }
 
-fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(repo_root)
@@ -345,11 +353,21 @@ fn paths(output: &str) -> Vec<String> {
 }
 
 /// The files changed from where `head` (the working tree, untracked files
-/// included, when `None`) left `base`. A rename is its two paths.
-fn changed_files(repo_root: &Path, base: &str, head: Option<&str>) -> Result<Vec<String>, String> {
-    let from = git(repo_root, &["merge-base", base, head.unwrap_or("HEAD")])?;
-    let from = from.trim();
-    let mut args = vec!["diff", "--name-only", "--no-renames", from];
+/// included, when `None`) left `base`. A rename is its two paths. The
+/// working tree counts from [`pr_base`](crate::pr_base::pr_base), past a
+/// pending merge (ticket 3940).
+pub(crate) fn changed_files(
+    repo_root: &Path,
+    base: &str,
+    head: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let from = match head {
+        Some(head) => git(repo_root, &["merge-base", base, head])?
+            .trim()
+            .to_owned(),
+        None => crate::pr_base::pr_base(repo_root, base)?,
+    };
+    let mut args = vec!["diff", "--name-only", "--no-renames", from.as_str()];
     args.extend(head);
     let mut changed = paths(&git(repo_root, &args)?);
     if head.is_none() {
@@ -362,7 +380,7 @@ fn changed_files(repo_root: &Path, base: &str, head: Option<&str>) -> Result<Vec
 }
 
 /// The base a run counts from: `--base`, else `origin/main`, else `main`.
-fn base_of(repo_root: &Path, base: Option<&str>) -> String {
+pub(crate) fn base_of(repo_root: &Path, base: Option<&str>) -> String {
     base.map_or_else(
         || {
             if git(repo_root, &["rev-parse", "--verify", "-q", "origin/main"]).is_ok() {
@@ -377,7 +395,7 @@ fn base_of(repo_root: &Path, base: Option<&str>) -> String {
 
 /// The text of ticket `id` in `tickets/done/`, or, when `open_too`, in
 /// `tickets/open/` (a session checking before it archives the ticket).
-fn ticket_text(repo_root: &Path, id: &str, open_too: bool) -> Option<String> {
+pub(crate) fn ticket_text(repo_root: &Path, id: &str, open_too: bool) -> Option<String> {
     let folders: &[&str] = if open_too {
         &["done", "open"]
     } else {

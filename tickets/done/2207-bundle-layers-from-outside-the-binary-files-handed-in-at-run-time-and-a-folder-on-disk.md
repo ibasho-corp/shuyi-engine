@@ -110,7 +110,7 @@ game#1014) move its pin after this one.
       from it (unit test).
 - [x] Bad paths are refused with the layer's name and the path in the
       message (unit tests).
-- [x] ~~If 2228 is done: `Bundle::versions` gives a run-time layer's copy
+- [ ] ~~If 2228 is done: `Bundle::versions` gives a run-time layer's copy
       of a path before an embedded layer's copy of it (unit test).~~
       (not done: 2228 is open, so it adds the test; its clause says so)
 - [x] `read_folder` reads a temporary folder into a layer, and refuses a

@@ -4,7 +4,6 @@
 
 use insta::assert_snapshot;
 use proptest::prelude::*;
-use ron::ser::PrettyConfig;
 use shuyi_platform::harness::{FRAME_DT, Harness};
 use shuyi_ui::frame::GlyphBuffer;
 use shuyi_ui::perf::{FrameRecord, PerfClock};
@@ -43,7 +42,7 @@ fn first_three() -> Vec<FrameRecord> {
 fn the_first_three_records_with_the_fake_clock() {
     let records = first_three();
     assert_eq!(records, first_three(), "the same on every run");
-    let text = ron::ser::to_string_pretty(&records, PrettyConfig::default())
+    let text = shuyi_assets::ron::to_string_pretty(&records, shuyi_assets::ron::pretty_config())
         .unwrap_or_else(|e| panic!("records write: {e}"));
     assert_snapshot!(text);
 }

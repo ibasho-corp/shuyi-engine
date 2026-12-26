@@ -7,6 +7,18 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-core"
+readme = "README.md"
+keywords = ["game", "engine", "deterministic", "simulation", "rng"]
+categories = ["game-engines", "simulation", "no-std"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = ["std", "schema", "toy", "bots"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -14,8 +26,13 @@ workspace = true
 # `std` is on by default; without it the crate builds with `no_std` +
 # `alloc` (for the Playdate, game ADR-0070 §3).
 [features]
-default = ["std"]
+default = ["std", "bots"]
 std = ["serde/std"]
+# `bots`: the bots that play a turn game to its end, plan, play tests and
+# balance a stage (`bots`), and the tiles a piece can strike and the danger
+# at a tile (`threat`), whose command order is a planning bot's. On by
+# default; a game whose rules need no bot turns it off (ADR-0173).
+bots = []
 # JSON schemas of the playtest report and its checks, for the tool
 # contract (`shuyi-cli`).
 schema = ["dep:schemars"]
@@ -28,12 +45,18 @@ serde.workspace = true
 schemars = { version = "1", optional = true, default-features = false, features = ["derive"] }
 
 [dev-dependencies]
-# The toy tick simulation, for the golden table in tests/.
-shuyi-core = { path = ".", default-features = false, features = ["toy"] }
+# The toy tick simulation, for the golden table in tests/, the bots, whose
+# tests run with or without `std`, and the schemas, whose tests then run in
+# every test build (the mutants' too, which turn on no feature).
+shuyi-core = { path = ".", default-features = false, features = ["toy", "bots", "schema"] }
 # The golden tables (a dev-dependency cycle Cargo allows: the integration
 # tests see one `shuyi-core`). Without `std`, so the run without it stays
 # so.
 shuyi-assets = { path = "../assets", default-features = false, features = ["golden"] }
+# The heap counter `tests/lean_try.rs` reads (ticket 4050).
+shuyi-alloc-count = { path = "../alloc-count", features = ["global"] }
 insta.workspace = true
 proptest.workspace = true
 ron = { workspace = true, features = ["std"] }
+# The arena's schema checked against its JSON (ticket 2175).
+serde_json = "1"

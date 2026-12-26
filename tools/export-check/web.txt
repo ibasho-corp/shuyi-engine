@@ -6,7 +6,9 @@ hello-grid.pack
 hello-grid.wasm
 index.html
 languages.js
+mouse.js
 mq_js_bundle.js
+net.js
 pack-file.js
 page-files.js
 player-files.js

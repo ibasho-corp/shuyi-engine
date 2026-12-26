@@ -3,7 +3,7 @@ id: "2844"
 title: docs/architecture.md shows how a frame and a command flow through the crates
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -24,7 +24,7 @@ engine (2026-11) found this, and checking confirms it:
 - The docs map's *Engine developers* table (`docs/README.md`) has rows for
   the rules, ADRs, research, skills, tickets, the carve, the layers and
   the budgets. None says how a frame or a command moves through the crates.
-- Its *What each task reads* rows send `21xx`–`35xx` work to the book's
+- Its *Where to start* rows (once *What each task reads*) send `21xx`–`35xx` work to the book's
   chapters, which are written for people making games, and to ADRs whose
   titles are a sentence long.
 - The frame's call order exists only in `docs/platform-backends.md`,
@@ -86,8 +86,8 @@ None.
      and the public API (job `api`, ADR-0038). An invariant that nothing
      checks says "nothing yet".
   5. **Read these ADRs first.** About 10 to 15 ADRs that govern today,
-     each with one line on what it holds. Start from those the *What each
-     task reads* rows name already (0002, 0003, 0005, 0006, 0007, 0008,
+     each with one line on what it holds. Start from those the *Where to
+     start* rows name already (0002, 0003, 0005, 0006, 0007, 0008,
      0009, 0019, 0022, 0025, 0032, 0038, 0039, 0060). Name the superseded
      ones a reader may meet by mistake.
 - A generator and a check for part 1, in `crates/xtask/src/layers.rs`:
@@ -101,9 +101,8 @@ None.
   change that adds a crate, changes the frame's or a command's path, or
   adds or removes a check of an invariant". `cargo xtask check-docs` fails
   without it.
-- `architecture.md` added to the *Read first* cell of the `20xx`, `21xx`,
-  `23xx`, `30xx`, `32xx`, `33xx` and `35xx` rows of *What each task
-  reads*.
+- `architecture.md` added to the *Read first* cell of each row of *Where
+  to start* that covers block 20, 21, 23, 30, 32, 33 or 35.
 - About 300 lines of Markdown at most, so a session can read it whole.
 
 **Out (do not do):**
@@ -116,14 +115,17 @@ None.
   research, ADR-0136) changes it. When that PR's tickets (3325–3333)
   replace the backend, the page's frame part is updated by the docs
   map's row, as with any other change.
-- ADR metadata, amended-by blocks and a generated standing-rules page
-  are 3516's. Part 5 here is a short hand-picked reading order.
-  **Either order with 3516:** if 3516 is done, part 5 links
-  `docs/standing-rules.md` and `cargo xtask adrs-for`; if not, nothing to
-  do (3516 adds the links to part 5).
-- A byte budget on the agents' required reading is 3513's.
-- The README as a front door is 2843's. It may link this page; this
-  ticket doesn't edit `README.md`.
+- ADR metadata and changed-by blocks are 3516's (done), and a generated
+  standing-rules page is 3917's. Part 5 here is a short hand-picked
+  reading order. **From 3516 (done):** part 5 links `cargo xtask
+  adrs-for`, which lists the ADRs whose `Governs:` line covers a path.
+  **From 3917 (done):** part 5 links `docs/standing-rules.md` too,
+  Nick's rules in force by topic, which the adr-index bot writes.
+- A byte budget on the agents' required reading is 3513's (done).
+- The README's rewrite as a front door. **From 2843 (done):** its
+  contributor links are under *Working on the engine*; this ticket adds
+  `docs/architecture.md` there, in that sentence, and edits nothing else
+  of `README.md` (keep it under 150 lines).
 - No guides (2004), and no cleanup of the ticket citations in rustdoc
   (2034 and 3538).
 
@@ -134,12 +136,20 @@ doubled from the steps.
 (steps 2 and 3) into a new ticket, and land the page with a hand-drawn
 graph marked "until NNNN".
 
-**Either order with 2099 and 3513** (the redundancy sweep of 2026-11-28): a block between
-marker comments is read, compared and rewritten by
-`crates/xtask/src/generated.rs`, with its CRLF handling, its missing or
-misordered markers, and its `--write`/check convention. If 2099 or 3513
-is done, use it. If neither is, write `generated.rs` as 3513's Scope
-says, and they use it.
+**From 3516 and 3513 (done):** `crates/xtask/src/generated.rs` holds
+`block`, `replace_block`, `same`, `block_lines`, `whole_span` and
+`check_block` (CRLF read as LF, the file's line endings kept; a marker
+counts only at the start of a line), and 2099's roadmap block in
+`tickets/release.rs` is read through it: use them for this page's block.
+
+**From 3513 (done):** `tools/context-budget.ron` caps what an agent reads
+whole (`cargo xtask check-context`). `docs/architecture.md` is read
+whole by most blocks' *Read first* cell, so add it there as a capped
+row (`read_by`: "the *Read first* cell of most blocks"), its cap its
+size times 1.05 rounded up to the next 100, and the `total` the
+capped files' sizes together times 1.05, rounded up once to the next
+100 (not the sum of the rounded caps); `check-context` prints both
+numbers.
 
 ## Implementation steps
 
@@ -180,8 +190,9 @@ says, and they use it.
 - [ ] Each row of the invariants table names a check that exists in
       `crates/xtask/src/gates.rs` or `.github/workflows/ci.yml`, or says
       "nothing yet".
-- [ ] The docs map has the page's row, and the seven *Read first* cells
-      link it. `cargo xtask check-docs` and `cargo xtask check-links` pass.
+- [ ] The docs map has the page's row, and each of those rows of *Where
+      to start* links it. `cargo xtask check-docs` and `cargo xtask
+      check-links` pass.
 - [ ] The completion notes have a `Book:` line saying why not (the
       page is for engine developers, not for people making games).
 - [ ] All gates in the `run-gates` skill pass.

@@ -9,6 +9,11 @@ fn close(a: f32, b: f32) -> bool {
 #[test]
 fn unheld_a_frame_passes_as_it_is() {
     let mut clock = HurryClock::default();
+    assert_eq!(
+        (clock.delay, clock.factor),
+        (HURRY_DELAY, HURRY_FACTOR),
+        "the text box's"
+    );
     for _ in 0..100 {
         assert!(close(clock.tick(0.016, false), 0.016));
     }
@@ -18,7 +23,7 @@ fn unheld_a_frame_passes_as_it_is() {
 #[test]
 fn held_past_the_delay_a_frame_passes_factor_times_as_fast() {
     for (delay, factor) in [(HURRY_DELAY, HURRY_FACTOR), (0.5, 2.0), (0.0, 3.0)] {
-        let mut clock = HurryClock::new(delay, factor);
+        let mut clock = HurryClock::new().with_delay(delay).with_factor(factor);
         // Long past it: the whole frame fast.
         clock.hold(true, delay + 1.0);
         assert!(
@@ -31,7 +36,7 @@ fn held_past_the_delay_a_frame_passes_factor_times_as_fast() {
 #[test]
 fn the_part_of_a_frame_that_crosses_the_delay_goes_fast() {
     for factor in [HURRY_FACTOR, 2.0, 10.0] {
-        let mut clock = HurryClock::new(0.3, factor);
+        let mut clock = HurryClock::new().with_factor(factor);
         // 0.25 s held: under the delay.
         assert!(close(clock.tick(0.25, true), 0.25));
         // This frame crosses it 0.05 s in: 0.05 as it is, 0.05 fast.

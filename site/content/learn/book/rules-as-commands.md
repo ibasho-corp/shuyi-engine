@@ -183,6 +183,10 @@ any repeats, as a puzzle deals its pieces:
 
 {{ snippet(file="src/rules.rs", anchor="luck") }}
 
+To skip time, `binomial(n, 1, 1000)` counts how many of `n` tries at one in a thousand
+succeed, in at most 256 draws, and `counts(n, &weights, &mut out)` splits `n` tries by
+weight, a `binomial` a weight.
+
 Each helper takes a fixed number of draws, and their values never change in a later
 engine, so a saved game and its replays stay as they were. Never take a simulation's
 luck from the `rand` crate, whose values may change in a minor release.
@@ -204,7 +208,7 @@ timed by it would change with the frame rate, and replays would stop agreeing.
 
 ## Rules in fixed steps
 
-A real-time game's rules implement `shuyi_core::tick::TickSim` instead of `TurnRules`.
+A real-time game's rules implement `shuyi_core::TickSim` instead of `TurnRules`.
 There are no commands: each step gets a `TickInput`, what each player pressed, held
 and let go of since the last step, and answers with what happened. Here a bee flies
 over the garden while Left or Right is held, a plot every 10 steps:
@@ -223,7 +227,7 @@ The contract is `TurnRules`' first one: the same state and input always give the
 events and the same new state. Events are also the only way out of a step: a sound or
 a picture comes from what `step` returns, never from inside it.
 
-A screen doesn't step the rules itself. It keeps a `TickDriver` (`shuyi_ui::tick`), and
+A screen doesn't step the rules itself. It keeps a `TickDriver` (`shuyi::ui::tick`), and
 its `update` calls `driver.update(&mut self.bee, input)` with the frame's input. The
 driver steps the rules as many times as the frame has steps due (`input.ticks()`, 0 to
 4) and hands back each step's events with its number. Frames and steps don't line up:
@@ -253,6 +257,168 @@ plays, and `tick::replay` plays it again, giving the state's hash after each ste
 The record holds what each step saw, after the driver handed out the presses, so it
 replays the same whatever frame rate made it. A record from another build is refused,
 naming what differs: a new version of the rules may step the same inputs differently.
+
+## Positions and angles
+
+Rules have no floats: a float can round differently on another machine, and a replay
+would drift. A position, a speed or a size that isn't whole tiles is an `Fx`
+(`shuyi_core::Fx`), a **fixed-point** number counting in steps of 1/256 of a pixel, and a point or a speed is an
+`FxVec2`. An area is an `FxRect`, and a direction an `Angle`, 256 steps a turn,
+clockwise on the screen:
+
+{{ snippet(file="src/rules.rs", anchor="fixed-point") }}
+
+{% newcomer(to="programming", topic="fixed point") %}
+An `Fx` is a whole number underneath: 1.5 px is stored as 384, which is 1.5 × 256.
+Adding two is adding the whole numbers, so every machine gets the same answer.
+{% end %}
+
+`*` and `/` round down, toward the smaller number, so a position just left of 0 is in
+pixel −1, and a result too big to hold stops at the largest one instead of jumping to
+the other end. To slow a speed by a factor (friction, drag, letting go), use
+`mul_toward_zero`, or `scale_toward_zero` on an `FxVec2`: they round toward 0, so a
+speed going left stops as one going right does. With `*`, a speed of −1/256 px slowed
+by 15/16 rounds down to −1/256 again, and creeps left for ever. A length or a
+distance is worked in wider numbers, so it never overflows: it is the true length rounded
+down to a 256th of a pixel, and only past about 8 million pixels does it stop at the
+largest `Fx`. `Angle::atan2` gives the angle of a
+point (to the nearest of its 256 steps), and `sin_fx` and `cos_fx` the way back.
+`sin_fx`, `cos_fx` and `FxVec2::from_angle` round toward 0, so a shot fired at an angle
+and one at its mirror fly as mirrors. `sin` and `cos` give the finer value they come
+from, a `Fixed<16>`: the type of a fraction between −1 and 1, counting in steps
+of 1/65,536, whose `Fixed::<16>::ONE` is the sine of a quarter turn. A screen draws an `Fx` at
+`floor_px()`, the pixel it is in. ADR-0191 has the details.
+
+## Many things at once
+
+A real-time game keeps its things (motes, enemies, shots) as plain structs in an
+**arena**, an `Arena<T>` (`shuyi_core::Arena`), a field of its state. `insert` puts a thing in and
+gives back its `Id<T>`, which another thing keeps to name it; `get` and `remove` take
+that id. A removed thing's id never names anything again, even when its place is reused,
+so a shot that kept the id of an enemy already gone finds nothing instead of a
+newcomer. `iter` and `iter_mut` visit the things in id order, the same on every
+machine. The arena saves and loads with the state and hands out the same ids after a
+load, and `dump()` writes one line per live thing (`#3.0 Mote { hp: 2 }`) for a test or
+a person to read.
+
+That is not what the tools read. The `scene` answer's data, which a game gives with
+`Scene::with_data`, is the arena's serde form: every slot with its generation, the empty
+ones too, and the free list, so an agent sees which ids come next. With the core's
+`schema` feature on, `Arena<T>` and `Id<T>` describe that form as a JSON Schema, as the
+core's timers, tweens, bags and story state do, so a state holding them derives
+`JsonSchema` whole. An id is one 64-bit integer there, the generation in the high half:
+a reader in JavaScript keeps it as a `BigInt`, since a plain number rounds it once the
+generation is large. `JSON.parse` alone already rounds it before a `BigInt` sees it: read
+the number's own digits (a reviver's `context.source`, or a JSON parser that keeps
+integers whole), then make the `BigInt` from them.
+
+## Scenes that wait
+
+"The gardener walks to the gate, says good morning, waits two turns, rings the bell, and
+the gate is open from then on" is an **event sequence**: steps the rules run one at a
+time, where a step may wait. An `EventSequence` (`shuyi::core::sequence`) is an id and
+its steps. `Do(chore)` hands the game a chore and goes on; `Await(chore)` hands it one and
+waits until the game says it is done; `Dialogue(scene)` waits until the scene ends;
+`Wait(n)` waits `n` turns or steps; `Set` writes a story variable and `If` tests them;
+`Run(id)` runs another sequence and comes back. The chores are the game's own type:
+
+{{ snippet(file="src/rules.rs", anchor="sequence") }}
+
+The `SequenceRunner` is where the morning is and what it waits on, kept in the state
+beside the story's variables, so it saves, hashes and replays with them. It never walks
+the gardener or shows a line itself. `run` goes as far as it can and gives back what the
+game does now, each a `Cue`; `finish` says an `Await` or a scene is over, from a command in a
+turn game or a step in a real-time one; `advance(1)` counts a turn or a step off a
+`Wait`, and does nothing while none waits:
+
+{{ snippet(file="src/rules.rs", anchor="sequence-test") }}
+
+`finish` while nothing waits on it is an error, and changes nothing. A sequence's tests
+read story variables only: a game that branches on who is there sets a variable for it.
+A game runs several sequences at once with a runner each. ADR-0212 has the details.
+
+A game writes its sequences in files, one a file, named by its id (`sequences/morning.ron`):
+
+```ron
+(
+    steps: [
+        Await(WalkToGate),
+        Dialogue("good_morning"),
+        Wait(2),
+        Do(RingBell),
+        Set(var: "$gate_open", value: "true"),
+    ],
+)
+```
+
+The format `shuyi::assets::sequence::SequenceRon` reads each file, and
+`sequence::check` checks them all at load, with the game's dialogue scenes and story
+declarations, and builds the sequences `run` takes. It names the file and the step's
+line of each problem: a `Run` of a sequence no file has, sequences that run each other in
+a circle, a chain of `Run`s or `If`s more than 16 deep, `Wait(0)`, a scene or a variable
+the game lacks, a value of the wrong type, and a character in a test.
+
+## Quests over the story
+
+"Pick three plots once the gate is open" is a **quest**: objectives whose state comes from
+the story so far. A `QuestDef` (`shuyi::core::quest`) is an id, a title and a summary as
+text keys, a test that starts it, and its objectives, each a `done_when` test; it may also
+fail on a test (`with_fails_when`) and name a sequence to run when it is done
+(`with_sequence`). An objective may be optional, shown only when a test holds, and carry a
+number variable and its target for a view's "2 of 3":
+
+{{ snippet(file="src/rules.rs", anchor="quest") }}
+
+A quest counts nothing itself. The game counts what is picked in a story variable, as it
+would for a scene to read, and the objective reads it. The `QuestLog`, in the state beside
+the story's variables, is where each quest is: `update` works the states out from the
+variables and gives back what changed, each once, as `QuestEvent`s. A quest starts when its
+test holds; its objectives are read only while it is active, and once done stay done; it
+is done when every objective that isn't optional is, and failed when its `fails_when` holds
+before that. A done or failed quest stays so, and a quest both done and failing in one call
+is done:
+
+{{ snippet(file="src/rules.rs", anchor="quest-test") }}
+
+A turn game calls `update` where a command changed the story, a tick game once a step.
+`objective.progress(&story)` and `objective.shown(&story)` are for the game's quest
+screen and change nothing. `QuestEvent::Done` carries the sequence the quest names: the
+game starts its `SequenceRunner`. A quest's tests read story variables only, as a
+sequence's do. ADR-0216 has the details.
+
+A game may write its quests in files instead, a list of them a file (`quests/farm.ron`),
+each test in the story language, as a `.dlg`'s `@if` is, and each optional field written as
+its value:
+
+```ron
+(
+    quests: [
+        (
+            id: "plots",
+            title: "quest.plots.title",
+            summary: "quest.plots.summary",
+            starts_when: "$gate_open",
+            fails_when: "$day > 5",
+            objectives: [
+                (
+                    id: "pick",
+                    text: "quest.plots.pick",
+                    done_when: "$picked >= 3",
+                    progress: (var: "$picked", target: 3),
+                ),
+            ],
+        ),
+    ],
+)
+```
+
+The format `shuyi::assets::quest::QuestRon` reads each file, and `quest::check` checks them
+all at load, with the English text, the ids of the sequences `sequence::check` built and
+the story declarations, and gives the quests in the order of their ids, as `update` takes
+them. It names the file and the line of each problem: a quest id twice (in two files too),
+a quest with no objectives, an objective id twice in a quest, a text key, a sequence or a
+variable the game lacks, a test that doesn't read or has the wrong type, a character in a
+test, and a `progress` that isn't a number.
 
 ## A rules crate of their own
 

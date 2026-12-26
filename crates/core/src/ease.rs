@@ -155,6 +155,7 @@ pub trait Easing {
 /// The ten families of Penner's curves, as easings.net names them, from the
 /// gentlest to the ones that overshoot and bounce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Family {
     /// A quarter of a sine wave.
@@ -182,6 +183,7 @@ pub enum Family {
 /// A named ease curve. The [module docs](self) name each beside other
 /// engines' names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Ease {
     /// No easing: the value moves as the time does.
@@ -432,6 +434,7 @@ impl Lerp for (i32, i32) {
 
 /// How many times a [`Tween`] plays, in all.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Repeat {
     /// Once.
@@ -474,6 +477,12 @@ impl Repeat {
 /// assert_eq!(BOB.value_at(1250), BOB.value_at(250));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+// The schema writes `ease`'s default, so it needs `E`'s.
+#[cfg_attr(
+    feature = "schema",
+    schemars(bound = "T: schemars::JsonSchema, E: schemars::JsonSchema + Default + Serialize")
+)]
 #[non_exhaustive]
 #[doc(alias = "AnimationCurve")]
 pub struct Tween<T, E = Ease> {

@@ -1,11 +1,12 @@
 ---
 id: "3106"
-title: "Parked: 3D cameras: a first-person look from actions, a third-person orbit that pulls in at walls, and an overhead follow camera, each built for its marker"
+title: "3D cameras: a first-person look from actions, a third-person orbit that pulls in at walls, and an overhead follow camera, each built for its marker"
 type: feature
-milestone: "Parked: 3D"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: 3D"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["3105", "1121", "2510"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3106 — 3D cameras: first person, third person, overhead
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after the 2D work already planned (`docs/decisions.md`, 2026-10-17). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -102,7 +103,10 @@ None.
 - **A text dump** of each rig's state, one line.
 
 **Out (do not do):**
-- a free-fly debug camera (a later ticket if wanted);
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3139 (camera shake in
+  3D), 3138 (a physical camera);
+- a free-fly debug camera (3122, parked);
 - camera shake and cinematic paths in 3D;
 - head bob and weapon sway (a game's job);
 - drawing the camera between two steps on displays faster than 60 Hz

@@ -689,7 +689,7 @@ mod tests {
 #[cfg(test)]
 mod styled_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dialogue"))]
 mod hint_tests;
 
 #[cfg(test)]

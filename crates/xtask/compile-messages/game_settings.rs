@@ -1,7 +1,7 @@
 //~ `Own` is not a game's settings
 //~ write `impl GameSettings for Own`, or use `()`
 //~ a game with none of its own uses `()`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/saves-and-settings/
+//~ https://shuyi.dev/learn/book/saves-and-settings/
 //! A game's code with its own settings, their `impl GameSettings` missing (ticket 2510).
 
 use shuyi::ui::settings::Settings;

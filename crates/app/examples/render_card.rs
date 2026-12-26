@@ -1,15 +1,22 @@
 //! The render card in the window (ticket 2392, ADR-0052 §6): the frame
 //! with every kind of thing a frame draws (`shuyi_ui::frame::raster::card`),
 //! drawn by the renderer, captured and compared with the raster's picture
-//! of it, as a plan's capture is. No game is behind it.
+//! of it, as a plan's capture is; then the half card (`card::build_half`,
+//! the card at half size in a window of another frame) the same way. No
+//! game is behind it. Last, the card at a fraction of a pixel (ticket
+//! 3291): the window drawn with `ScaleMode::Fit`, which stretches the
+//! frame from a whole scale, and each console pixel away from an edge
+//! compared with the raster's (`card-fraction`).
 //!
 //! ```text
 //! cargo run -p shuyi-app --example render_card --features capture
 //! ```
 //!
-//! The window is three times the card's size, so the console's scale is 3
-//! (on a display that isn't scaled). It writes `card.window.png`,
-//! `card.raster.png`, `card.diff.png` when they differ, and `capture.txt`
+//! The window is three and a half times the card's size, so the console's
+//! scale is 3 (on a display that isn't scaled), and 3.5 when it fits the
+//! window at a fraction. It writes `card.window.png`,
+//! `card.raster.png`, `card.diff.png` when they differ (and the same for
+//! `card-half` and `card-fraction`), and `capture.txt`
 //! under `SHUYI_CAPTURE_OUT` (`target/capture` unless set), and exits as a
 //! plan's run does: 0 when the window matches the raster, 1 when it
 //! doesn't, 2 when it can't run.
@@ -24,16 +31,20 @@ use std::sync::OnceLock;
 
 use image::ImageEncoder as _;
 use image::codecs::png::PngEncoder;
-use macroquad::prelude::next_frame;
-use shuyi_app::capture::{self, read_window, window_layout};
+use macroquad::prelude::{
+    next_frame, request_new_screen_size, screen_dpi_scale, screen_height, screen_width,
+};
+use shuyi_app::capture::{self, Report, read_window, window_layout};
 use shuyi_app::render::Renderer;
 use shuyi_app::{Window, open_window};
+use shuyi_ui::frame::console::{Layout, Placement, ScaleMode, place};
 use shuyi_ui::frame::raster::card::{self, RenderCard};
 use shuyi_ui::frame::raster::{self, Tolerance};
 
-/// The window's size in console pixels: an odd scale, so no pixel's centre
-/// falls on the edge of a picture's pixel.
-const SCALE: i32 = 3;
+/// The window's size in console pixels, `SCALE_TWICE` halves: the whole
+/// scale 3 is odd, so no pixel's centre falls on the edge of a picture's
+/// pixel, and fitting the window takes 3.5, a fraction.
+const SCALE_TWICE: i32 = 7;
 /// Frames drawn before the one captured, so the window is up.
 const FRAMES_BEFORE: u32 = 3;
 
@@ -46,8 +57,8 @@ fn main() {
     let bounds = card.buffer.pixel_bounds();
     let window = Window::new(
         "Shuyi Engine's render card",
-        bounds.w * SCALE,
-        bounds.h * SCALE,
+        bounds.w * SCALE_TWICE / 2,
+        bounds.h * SCALE_TWICE / 2,
     );
     open_window(&window, show(card));
 }
@@ -94,18 +105,143 @@ async fn draw_and_capture(
         card.clear,
         file,
     )?);
+    // The half card has the card's atlas and pictures, and its size.
+    let half = card::build_half();
+    for (name, buffer) in [("card", &card.buffer), ("card-half", &half.buffer)] {
+        for _ in 0..FRAMES_BEFORE {
+            renderer.draw(buffer);
+            next_frame().await;
+        }
+        renderer.draw(buffer);
+        let fit = window_layout(buffer);
+        let reference = card.painter().render(buffer, fit.scale);
+        let window = read_window(&fit, reference.width, reference.height)?;
+        let comparison = raster::compare(&window, &reference, Tolerance::default());
+        report.add(name, &window, &reference, &comparison, fit.scale)?;
+    }
+    capture_fraction(card, renderer, &mut report).await?;
+    log::info!(target: "platform", "{}render card: {}", capture::PREFIX, report.summary());
+    Ok(report.exit_code())
+}
+
+/// The card at a fraction of a pixel, `ScaleMode::Fit`: the renderer draws
+/// it at a whole scale into a texture, then stretches that into the
+/// window with linear filtering (ADR-0140). Each console pixel whose eight
+/// neighbours have its colour in the raster's picture is read from the
+/// window at its centre, and must show that colour: its half-transparent
+/// sprites too, which a blended stretch darkened (ticket 3291). A pixel at
+/// an edge, which the stretch blends, shows the raster's own.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)] // whole pixels of a window
+async fn capture_fraction(
+    card: &RenderCard,
+    renderer: &mut Renderer,
+    report: &mut Report,
+) -> Result<(), String> {
+    renderer.set_scale(ScaleMode::Fit);
+    let reference = card.painter().render(&card.buffer, 1);
+    let frame = (reference.width, reference.height);
+    let (mut window, mut placed) = draw_fitted(card, renderer, frame).await;
+    if placed.is_whole(frame) {
+        // A display scaled by a whole factor (2 on a Retina Mac) makes the
+        // window's 3.5 a whole scale in its pixels: ask for 3.875 times the
+        // card in the display's pixels, a fraction `Fit` doesn't snap.
+        let dpi = screen_dpi_scale();
+        let side = |px: u32| px as f32 * 31.0 / 8.0 / dpi;
+        request_new_screen_size(side(frame.0), side(frame.1));
+        (window, placed) = draw_fitted(card, renderer, frame).await;
+    }
+    if placed.is_whole(frame) {
+        return Err(format!(
+            "the window, {} × {} pixels, fits the card at a whole scale",
+            window.0, window.1
+        ));
+    }
+    let fit = Layout {
+        scale: placed.draw_scale,
+        offset_x: placed.x as f32,
+        offset_y: placed.y as f32,
+    };
+    let shown = read_window(&fit, placed.w, placed.h)?;
+    let sampled = sample(&shown, &reference);
+    let comparison = raster::compare(&sampled, &reference, Tolerance::default());
+    report.add(
+        "card-fraction",
+        &sampled,
+        &reference,
+        &comparison,
+        placed.draw_scale,
+    )?;
+    renderer.set_scale(ScaleMode::Integer);
+    Ok(())
+}
+
+/// Draws the card at the renderer's scale for a few frames, then once
+/// more, not shown yet: the window's size in its physical pixels, and
+/// where `ScaleMode::Fit` places the `frame`-pixel card in it.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // whole pixels of a window
+async fn draw_fitted(
+    card: &RenderCard,
+    renderer: &mut Renderer,
+    frame: (u32, u32),
+) -> ((u32, u32), Placement) {
     for _ in 0..FRAMES_BEFORE {
         renderer.draw(&card.buffer);
         next_frame().await;
     }
     renderer.draw(&card.buffer);
-    let fit = window_layout(&card.buffer);
-    let reference = card.painter().render(&card.buffer, fit.scale);
-    let window = read_window(&fit, reference.width, reference.height)?;
-    let comparison = raster::compare(&window, &reference, Tolerance::default());
-    report.add("card", &window, &reference, &comparison, fit.scale)?;
-    log::info!(target: "platform", "{}render card: {}", capture::PREFIX, report.summary());
-    Ok(report.exit_code())
+    let dpi = screen_dpi_scale();
+    let window = (
+        (screen_width() * dpi).round() as u32,
+        (screen_height() * dpi).round() as u32,
+    );
+    (window, place(ScaleMode::Fit, frame, window))
+}
+
+/// `reference`'s size: each pixel whose eight neighbours have its colour
+/// is `shown`'s pixel under its centre (`shown` is `reference` stretched),
+/// and every other pixel is `reference`'s.
+fn sample(shown: &raster::Image, reference: &raster::Image) -> raster::Image {
+    let (w, h) = (reference.width, reference.height);
+    let at = |image: &raster::Image, x: u32, y: u32| {
+        let i = (y as usize * image.width as usize + x as usize) * 4;
+        [
+            image.rgba[i],
+            image.rgba[i + 1],
+            image.rgba[i + 2],
+            image.rgba[i + 3],
+        ]
+    };
+    let inside = |x: u32, y: u32| {
+        let colour = at(reference, x, y);
+        (x.saturating_sub(1)..=(x + 1).min(w - 1)).all(|nx| {
+            (y.saturating_sub(1)..=(y + 1).min(h - 1)).all(|ny| at(reference, nx, ny) == colour)
+        })
+    };
+    // A centre's window pixel: (2x + 1) / 2 console pixels across.
+    let to = |x: u32, side: u32, shown: u32| {
+        let px = (u64::from(2 * x + 1) * u64::from(shown)) / (2 * u64::from(side));
+        u32::try_from(px).unwrap_or(shown - 1).min(shown - 1)
+    };
+    let mut rgba = Vec::with_capacity(reference.rgba.len());
+    for y in 0..h {
+        for x in 0..w {
+            let pixel = if inside(x, y) {
+                at(shown, to(x, w, shown.width), to(y, h, shown.height))
+            } else {
+                at(reference, x, y)
+            };
+            rgba.extend_from_slice(&pixel);
+        }
+    }
+    raster::Image {
+        width: w,
+        height: h,
+        rgba,
+    }
 }
 
 /// The card's picture at `path`, as a PNG file.

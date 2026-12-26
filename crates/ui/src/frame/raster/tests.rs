@@ -430,11 +430,11 @@ fn empty_pictures_and_pixels_off_the_picture_are_harmless() {
         rgba: vec![7; 16],
     };
     for (x, y) in [(-1, 0), (0, -1), (2, 0), (0, 2)] {
-        blend(&mut image, x, y, [1.0; 3], 1.0);
+        blend(&mut image, x, y, WHITE, u8::MAX);
     }
     assert_eq!(image.rgba, vec![7; 16]);
     // Texels clamp to the picture's edge.
-    blend(&mut image, 1, 1, [1.0; 3], 1.0);
+    blend(&mut image, 1, 1, WHITE, u8::MAX);
     assert_eq!(texel(&image, 5, 5), [255, 255, 255, 255]);
     assert_eq!(texel(&image, -5, -5), [7; 4]);
     assert_eq!(image.pixel(2, 0), None);
@@ -785,4 +785,231 @@ fn a_sprite_inserted_into_an_atlas_is_drawn_on_the_next_frame() {
         as_text(&first),
         as_text(&next)
     ));
+}
+
+/// A 100 × 100 picture with 34-pixel borders whose every column and row
+/// of a border shows: the corners alternate two colours by column, the
+/// edges two others across their thickness, the middle a fifth.
+fn striped_frame() -> Image {
+    const CORNER: [[u8; 4]; 2] = [[200, 0, 0, 255], [0, 0, 200, 255]];
+    const EDGE: [[u8; 4]; 2] = [[0, 200, 0, 255], [200, 200, 0, 255]];
+    const MIDDLE: [u8; 4] = [90, 90, 90, 255];
+    let border = |v: usize| !(34..66).contains(&v);
+    let mut rgba = Vec::with_capacity(100 * 100 * 4);
+    for y in 0..100 {
+        for x in 0..100 {
+            let pixel = match (border(x), border(y)) {
+                (true, true) => CORNER[x % 2],
+                (false, true) => EDGE[y % 2],
+                (true, false) => EDGE[x % 2],
+                (false, false) => MIDDLE,
+            };
+            rgba.extend_from_slice(&pixel);
+        }
+    }
+    Image {
+        width: 100,
+        height: 100,
+        rgba,
+    }
+}
+
+/// `pixels` as runs: each colour and how many pixels in a row have it.
+fn runs(pixels: impl Iterator<Item = [u8; 4]>) -> Vec<([u8; 4], u32)> {
+    let mut out: Vec<([u8; 4], u32)> = Vec::new();
+    for p in pixels {
+        match out.last_mut() {
+            Some((c, n)) if *c == p => *n += 1,
+            _ => out.push((p, 1)),
+        }
+    }
+    out
+}
+
+/// The pixel of `image` at `(x, y)`.
+fn pixel(image: &Image, x: u32, y: u32) -> [u8; 4] {
+    let at = usize::try_from((y * image.width + x) * 4).unwrap();
+    image.rgba[at..at + 4].try_into().unwrap()
+}
+
+#[test]
+fn a_one_and_a_half_frame_draws_each_picture_pixel_the_same_whole_width() {
+    let (atlas, atlas_image) = tiny_atlas();
+    let table = ImageTable::new([("images/frame.png", ImageInfo::new(100, 100))].into());
+    let id = table.id("images/frame.png").unwrap();
+    let painter = Painter::new(
+        atlas,
+        atlas_image,
+        BTreeMap::from([(id, striped_frame())]),
+        CLEAR,
+    );
+    let picture = shuyi_assets::image::Picture {
+        image: id,
+        rect: shuyi_assets::image::ImageRect {
+            x: 0,
+            y: 0,
+            w: 100,
+            h: 100,
+        },
+    };
+    let slice =
+        crate::frame::slice::NineSlice::new(picture, crate::frame::slice::Borders::uniform(34))
+            .with_half_step(true);
+    // 40 × 10 cells of 8 × 16: 320 × 160 console pixels.
+    let mut buf = GlyphBuffer::new(40, 10, Cell::new(' ', CLEAR, CLEAR));
+    buf.nine_slice(&slice, buf.pixel_bounds(), Layer::Over);
+    for (scale, n) in [(1, 1), (2, 3), (3, 4), (4, 6)] {
+        let image = painter.render(&buf, scale);
+        let (w, h) = (image.width, image.height);
+        assert_eq!((w, h), (320 * scale, 160 * scale));
+        // Along the top row: 34 corner columns of `n` pixels each, the top
+        // edge, 34 more.
+        let top = runs((0..w).map(|x| pixel(&image, x, 0)));
+        assert_eq!(top.len(), 69, "scale {scale}: {top:?}");
+        assert!(
+            top[..34].iter().chain(&top[35..]).all(|&(_, len)| len == n),
+            "scale {scale}: {top:?}"
+        );
+        assert_eq!(top[34].1, w - 68 * n);
+        // Down the middle: 34 rows of the top edge, the middle, 34 rows of
+        // the bottom edge, each `n` tall.
+        let down = runs((0..h).map(|y| pixel(&image, w / 2, y)));
+        assert_eq!(down.len(), 69, "scale {scale}: {down:?}");
+        assert!(
+            down[..34]
+                .iter()
+                .chain(&down[35..])
+                .all(|&(_, len)| len == n)
+        );
+        assert_eq!(down[34].1, h - 68 * n);
+    }
+    // A 34-pixel border at 1.5x: 34, 102, 136 and 204 screen pixels.
+    assert_eq!([1, 3, 4, 6].map(|n| 34 * n), [34, 102, 136, 204]);
+}
+
+/// The frame's veil (ADR-0230) is blended over every pixel at
+/// `alpha / 255`, last; at alpha 0 it is no veil.
+#[test]
+fn a_veil_blends_over_every_pixel() {
+    use crate::frame::Veil;
+    let (black, white) = (Rgb::new(0, 0, 0), Rgb::new(255, 255, 255));
+    let (painter, _) = painter(false);
+    let mut buf = GlyphBuffer::new(2, 1, Cell::new(' ', white, white));
+    let pixel = |buf: &GlyphBuffer| painter.render(buf, 1).rgba[..3].to_vec();
+    assert_eq!(pixel(&buf), [255, 255, 255]);
+    buf.set_veil(Some(Veil::new(black, 0)));
+    assert_eq!(painter.render(&buf, 1), {
+        let mut plain = buf.clone();
+        plain.set_veil(None);
+        painter.render(&plain, 1)
+    });
+    buf.set_veil(Some(Veil::new(black, 51)));
+    assert_eq!(pixel(&buf), [204, 204, 204]);
+    buf.set_veil(Some(Veil::new(black, 255)));
+    let all = painter.render(&buf, 1);
+    assert!(all.rgba.chunks(4).all(|p| p == [0, 0, 0, 255]));
+}
+
+#[test]
+fn a_panel_framed_with_the_test_card_shows_its_corners_at_the_panels() {
+    use crate::frame::BoxStyle;
+    use crate::frame::draw::{PanelFrame, PanelLook};
+    use crate::frame::slice::{Borders, NineSlice};
+    use shuyi_assets::image::{ImageRect, Picture};
+    let (painter, table) = painter(true);
+    let picture = Picture {
+        image: table.id(TEST_CARD_PATH).unwrap(),
+        rect: ImageRect {
+            x: 0,
+            y: 0,
+            w: test_card::SIZE,
+            h: test_card::SIZE,
+        },
+    };
+    // 4-pixel borders at zoom 2: 8 by 8 corners on 8 by 16 cells.
+    let slice = NineSlice::new(picture, Borders::uniform(4)).with_zoom(2);
+    let bg = Rgb::new(0, 0, 90);
+    let look = PanelLook::new(BoxStyle::Single, Rgb::new(255, 255, 255), bg)
+        .with_frame(Some(PanelFrame::new(slice)));
+    let mut buf = GlyphBuffer::new(6, 4, Cell::new(' ', CLEAR, CLEAR));
+    buf.panel(buf.bounds(), &look, None);
+    let image = painter.render(&buf, 1);
+    assert_eq!((image.width, image.height), (48, 64));
+    let [red, green, blue, yellow] = test_card::QUADRANTS;
+    let inside = [0, 0, 90, 255];
+    for ((x, y), want) in [
+        // Each corner: the card's white rim on the panel's corner pixel,
+        // and its quadrant's colour a card pixel (two console pixels) in.
+        ((0, 0), test_card::BORDER),
+        ((2, 2), red),
+        ((47, 0), test_card::BORDER),
+        ((45, 2), green),
+        ((0, 63), test_card::BORDER),
+        ((2, 61), blue),
+        ((47, 63), test_card::BORDER),
+        ((45, 61), yellow),
+        // The inside is the panel's background.
+        ((24, 32), inside),
+    ] {
+        assert_eq!(image.pixel(x, y), Some(want), "({x}, {y})");
+    }
+}
+
+/// A shaken frame is painted moved by whole console pixels times the
+/// scale: the picture keeps its size, what moves past an edge is cut off,
+/// the edge left bare is the clear colour, and the veil isn't moved.
+#[test]
+fn a_shaken_frame_moves_its_pixels_and_keeps_its_size() {
+    use crate::frame::Veil;
+    let (red, white) = (Rgb::new(255, 0, 0), Rgb::new(255, 255, 255));
+    let (painter, _) = painter(false);
+    let mut buf = GlyphBuffer::new(2, 1, Cell::new(' ', white, white));
+    buf.set(0, 0, Cell::new(' ', red, red));
+    let still = painter.render(&buf, 2);
+    buf.set_shake(1, 1);
+    let moved = painter.render(&buf, 2);
+    let (w, h) = (still.width, still.height);
+    assert_eq!((moved.width, moved.height), (w, h));
+    let Rgb { r, g, b } = CLEAR;
+    for y in 0..h {
+        for x in 0..w {
+            let want = if x < 2 || y < 2 {
+                [r, g, b, 255]
+            } else {
+                pixel(&still, x - 2, y - 2)
+            };
+            assert_eq!(pixel(&moved, x, y), want, "{x},{y}");
+        }
+    }
+    assert_eq!(pixel(&moved, 2, 2), [255, 0, 0, 255]);
+    // The veil covers the whole picture, the bare edge too.
+    buf.set_veil(Some(Veil::new(Rgb::new(0, 0, 0), 255)));
+    let veiled = painter.render(&buf, 2);
+    assert!(veiled.rgba.chunks(4).all(|p| p == [0, 0, 0, 255]));
+}
+
+/// A shake moves a backdrop's window and its scene with the cells over
+/// it: the shaken picture is the still one moved, the bare edge clear.
+#[test]
+fn a_shake_moves_the_backdrop_with_the_cells() {
+    let (painter, _) = painter(false);
+    let mut buf = backdrop_frame((2.0, 1.0));
+    for scale in [1, 2] {
+        let still = painter.render(&buf, scale);
+        buf.set_shake(3, 2);
+        let moved = painter.render(&buf, scale);
+        buf.set_shake(0, 0);
+        let (dx, dy) = (3 * scale, 2 * scale);
+        let Rgb { r, g, b } = CLEAR;
+        for y in 0..still.height {
+            for x in 0..still.width {
+                let want = if x < dx || y < dy {
+                    [r, g, b, 255]
+                } else {
+                    pixel(&still, x - dx, y - dy)
+                };
+                assert_eq!(pixel(&moved, x, y), want, "scale {scale}: {x},{y}");
+            }
+        }
+    }
 }

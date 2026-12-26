@@ -33,6 +33,18 @@
       "format": "float",
       "default": null
     },
+    "expect": {
+      "description": "Paint only if the session hasn't moved.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Expect"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "scale": {
       "description": "Pixels per console pixel, 1 to 8; the game's choice if none.",
       "type": [
@@ -44,5 +56,44 @@
       "minimum": 0
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "Expect": {
+      "description": "Refused, nothing played, if the session moved since that answer.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "description": "The last answer's `frames`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "run": {
+          "description": "The last answer's `run`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "unframed": {
+          "description": "The last answer's `unframed`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

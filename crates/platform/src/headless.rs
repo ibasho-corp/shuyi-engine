@@ -23,6 +23,7 @@ use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame_cap::FrameCap;
+use shuyi_ui::input::CursorShape;
 use shuyi_ui::perf::{
     HeapCounts, HeapSnapshot, MemoryReading, MemoryScopes, PerfClock, TagClass, TagRow,
 };
@@ -56,12 +57,19 @@ pub enum Presented {
         fullscreen: bool,
         /// How it asked to fill a window ([`Frame::scale`](crate::Frame::scale)).
         scale: ScaleMode,
+        /// Whether a text box took typed text in it
+        /// ([`Frame::typing`](crate::Frame::typing)).
+        typing: bool,
+        /// The shape it asked the cursor to take
+        /// ([`Frame::cursor`](crate::Frame::cursor)).
+        cursor: CursorShape,
     },
 }
 
 impl Presented {
     /// The game's console `buffer` on `background`, filling the screen if
-    /// `fullscreen`, at a whole scale ([`ScaleMode::Integer`]).
+    /// `fullscreen`, at a whole scale ([`ScaleMode::Integer`]), no text box
+    /// taking typed text.
     #[must_use]
     pub const fn game(buffer: GlyphBuffer, background: Rgb, fullscreen: bool) -> Self {
         Self::Game {
@@ -69,6 +77,8 @@ impl Presented {
             background,
             fullscreen,
             scale: ScaleMode::Integer,
+            typing: false,
+            cursor: CursorShape::Arrow,
         }
     }
 
@@ -90,6 +100,8 @@ impl Presented {
                     background,
                     fullscreen,
                     scale,
+                    typing,
+                    cursor,
                 }),
                 Show::Game {
                     buffer: new,
@@ -103,6 +115,8 @@ impl Presented {
                 *background = new_background;
                 *fullscreen = frame.fullscreen;
                 *scale = frame.scale;
+                *typing = frame.typing;
+                *cursor = frame.cursor;
             }
             (
                 _,
@@ -115,6 +129,8 @@ impl Presented {
                     background,
                     fullscreen: frame.fullscreen,
                     scale: frame.scale,
+                    typing: frame.typing,
+                    cursor: frame.cursor,
                 });
             }
             (_, Show::Card(card)) => *old = Some(Self::Card(card.clone())),

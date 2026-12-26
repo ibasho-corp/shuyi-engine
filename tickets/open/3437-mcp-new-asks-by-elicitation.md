@@ -3,7 +3,7 @@ id: "3437"
 title: "The MCP new tool asks the person the wizard's questions by elicitation, when the client can show a form"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3435", "3426"]
@@ -91,6 +91,10 @@ None.
 - No public type changes shape (`NewInput` gains nothing: the answers
   come in `inputResponses`, not in the input).
 
+A studio control level is Shuyi Crew's (crew#3710), kept in its own
+`shuyi-crew.ron`, not among `shuyi new`'s questions: nothing to ask
+here. This ticket asks every question `--questions --json` holds.
+
 **Out (do not do):**
 - Listing the questions (`questions: true`): 3426.
 - The 2026-07-28 protocol and its `input_required` plumbing: 3435.
@@ -99,6 +103,12 @@ None.
 - Elicitation in any other tool.
 - The GitHub questions, which MCP's `new` skips (it makes no
   repository).
+
+**From 3462 (done):** add to `tools/mcp-check/check.py` (the real MCP
+client in CI, the `mcp-client` job, on the MCP Python SDK 2.3.0) a `new`
+call on 2026-07-28 (its `stateless`) that declares `elicitation` (the
+SDK's `elicitation_callback`), accepts the first form with its defaults,
+and checks that the game is made in a scratch `dir`.
 
 ## Implementation steps
 

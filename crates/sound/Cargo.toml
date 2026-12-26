@@ -1,12 +1,24 @@
 [package]
 name = "shuyi-sound"
-description = "Shuyi Engine's sound core: decoded samples (`Pcm`), a bounded `Source` of them, an integer mixer, and optional WAV and Ogg Vorbis adapters over permissive libraries. Independent of the engine's other crates, no I/O and no device"
+description = "Shuyi Engine's sound core: decoded samples (`Pcm`), a bounded `Source` of them, an integer mixer, and optional WAV, Ogg Vorbis, FLAC and MP3 adapters over permissive libraries. Independent of the engine's other crates, no I/O and no device"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-sound"
+readme = "README.md"
+keywords = ["audio", "mixer", "wav", "vorbis", "game"]
+categories = ["multimedia::audio", "game-development"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = ["std", "wav", "vorbis", "flac", "mp3"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -18,6 +30,11 @@ std = ["thiserror/std"]
 # The adapters. Each reads bytes it is handed and needs `std`, as its library does.
 wav = ["std", "dep:hound"]
 vorbis = ["std", "dep:lewton"]
+# FLAC and MP3 (ticket 2275), as `shuyi-assets` reads them for a sound (ticket 2203).
+# MP3 needs `nanomp3`'s `std` for its reader of a `Cursor`: its reader of a slice
+# only borrows one.
+flac = ["std", "dep:claxon"]
+mp3 = ["std", "dep:nanomp3", "nanomp3/std"]
 
 [dependencies]
 thiserror.workspace = true
@@ -25,6 +42,9 @@ hound = { version = "3.5", optional = true }
 # The `ogg` feature is its Ogg container reader; 0.9 is the version the old
 # backend's and the Playdate exporter's paths already build.
 lewton = { version = "0.9", optional = true, default-features = false, features = ["ogg"] }
+# The versions `shuyi-assets` uses, so the lock file holds one of each.
+claxon = { version = "0.4", optional = true, default-features = false }
+nanomp3 = { version = "0.2", optional = true, default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 proptest.workspace = true
@@ -39,3 +59,7 @@ shuyi-alloc-count = { path = "../alloc-count", features = ["global"] }
 [[test]]
 name = "adapters"
 required-features = ["wav", "vorbis"]
+
+[[test]]
+name = "coded"
+required-features = ["flac", "mp3"]

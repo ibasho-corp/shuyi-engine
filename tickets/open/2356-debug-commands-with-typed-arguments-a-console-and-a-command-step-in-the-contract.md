@@ -3,7 +3,7 @@ id: "2356"
 title: "Debug commands: typed arguments that screens declare, a console to type them, a command step in the contract and MCP, and changes recorded through the game's own commands"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2316"]
@@ -286,6 +286,12 @@ None.
       not routed to it.
     - The look is a skin (rule 9): a `ConsoleView` plain-data struct,
       painted by `debug::glyph::paint_console`.
+  - **Either order with 2375:** if 2375 is done,
+    `Ctx::push_recent_log` also writes each `Warn` and `Error` log line
+    to the console as its `ascii_line`, marked as a log line and painted
+    in `EngineColor::Warning`, with a unit test and a snapshot; `Info`
+    and `Debug` lines stay out. If not, nothing to do (2375 adds them
+    when it lands).
   - **While paused. From 2316 (done):** the console still takes typing
     and runs commands. `Game::pace` runs a debug tools' screen on top
     as usual on a paused game, with the frame's input (`debug_on_top`
@@ -302,29 +308,49 @@ None.
   ticket's replay-hash test on 2137's example sim, `shuyi_core::toy::Dot`
   (stepped by the toy's `shuyi_ui::toy::tick::DotStage`).
 
+- **The commands as data** (Arcane's `list_actions`, Bevy's
+  `brp_list_agent_tools`): MCP's `command` tool takes `list: true` in
+  place of `line` and answers `commands`, `Game::debug_commands()` as
+  JSON: each with its `id`, `help`, `usage` and `args`, each argument
+  with its `name` and its `kind`, as JSON Schema keywords so an agent's
+  client reads them as it reads a tool's input: `Int { min, max }` as
+  `{"type": "integer", "minimum": min, "maximum": max}`, `OneOf(words)`
+  as `{"enum": words}`, `Word` as `{"type": "string", "pattern":
+  "^\\S+$"}`. `command` also takes `args`, a JSON object by argument
+  name, in place of the words after the id (`{"line": "place", "args":
+  {"side": "foe", "x": 3, "y": 4}}`); it is turned into the same words
+  and parsed by `CommandDef::parse`, so one parser decides. `run` and
+  `start`'s answers gain `commands` too, the same list, left out when
+  there are none. `CommandDef`, `ArgDef` and `ArgKind` derive
+  `Serialize` (shuyi-ui already depends on serde, `alloc` only).
+
 **Out (do not do):**
 - Variables (get and set over settings fields). The options screen and
   settings files cover settings, and live edits are the editor's
   (2506, 2507, parked).
-- A typed listing of commands in `run`'s answer, and one MCP tool per
-  command with its own schema. `help` answers as text. Write a ticket
-  when an agent needs more.
+- One MCP tool per command (a tool list that changes with the top
+  screen). The typed listing (*The commands as data*, above) is in
+  scope instead.
 - Rewind (2357). It seeks over session records, so it gets commands
   through 2518 and needs nothing here.
 - A pad path for the console (a list of commands without arguments,
   chosen with Confirm) on pad-only targets, and the system's own
   keyboard (`Ctx::system_keyboard`, done 3003) for the console on a
   Steam Deck. Write a ticket when a debug build there needs it.
-- The log's recent lines in the console, and a way for a screen to
-  read App's lines: 2375, after this ticket (from 3040, done). This
-  ticket's console shows commands and replies only.
 - Keeping the game running under the console: 2367 (parked) lets the
   console pass time to the screen below (its clause says so). If 2367
   is done first, do it here as its clause describes.
 - A command in the grid template. 2511 reshapes the templates, and 2512
   budgets their lines. Hello, Grid shows the pattern.
-- Several commands on one line, tab completion, recalling past lines,
-  scripting (2101), and writing arbitrary state.
+- Several commands on one line, recalling past lines, scripting
+  (2101), and writing arbitrary state.
+- Tab completion and the state browser's edits (3453). **Either order
+  with 3453:** if 3453 is done, the console completes command names and
+  argument enums through its `shuyi_ui::fuzzy`, and the state browser's
+  edits become debug commands; if not, nothing to do (3453 adds both).
+- The knob sliders of 4154. **Either order with 4154:** if 4154 is done,
+  a slider's change also appears in the console's history as a command;
+  if not, nothing to do (4154 adds that when it lands).
 
 ## Implementation steps
 
@@ -364,8 +390,8 @@ None.
      skill, the next free 23xx number, After MVP, `blocked_by:
      ["2356"]`) with the console's part of this Scope and its tests, and
      land the rest. Point 2367's clause on the console at that ticket,
-     and add it to the `blocked_by` of 2375, which shows the log in
-     the console.
+     and move the clause on 2375 to it, and point 2375's clause at
+     it.
 10. Run the gates.
 
 ## Acceptance criteria
@@ -396,6 +422,10 @@ None.
 - [ ] The schemas have their line in `versions.json`, and
       `contract::VERSION` rose only for a break (`cargo xtask contract`
       passes).
+- [ ] On Hello, Grid's stage, `command { list: true }` answers `place`
+      with `side` as an `enum` of `hero` and `foe`, and `x` and `y` with
+      the map's bounds; `command { line: "place", args: { side: "foe",
+      x: 3, y: 4 } }` does what `place foe 3 4` does.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
@@ -426,6 +456,8 @@ None.
   - with the console: insta snapshots in `crates/ui/tests/it/` (a new
     `debug_console.rs`, listed in `main.rs`) of the toy's console with
     and without a keyboard, and a Harness test of it on a paused game.
+
+- Unit: `ArgKind` to JSON Schema for each kind; `args` turned into words (a missing argument, an extra one, a string where an integer goes).
 
 ## Completion notes
 

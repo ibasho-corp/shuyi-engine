@@ -93,9 +93,11 @@ pub struct PcmFormat {
 }
 
 impl PcmFormat {
-    /// `rate` and `channels`, if they are within `limits`.
-    pub fn new(rate: u32, channels: u32, limits: &Limits) -> Result<Self, Error> {
-        let channels = Channels::from_count(channels)?;
+    /// `rate` and `channels`, if the rate is within `limits`. A file's
+    /// channel count becomes a [`Channels`] by [`Channels::from_count`]: the
+    /// rate and the count are both numbers, and a type for one keeps a call
+    /// from swapping them (ADR-0151).
+    pub fn new(rate: u32, channels: Channels, limits: &Limits) -> Result<Self, Error> {
         if rate == 0 || rate > limits.max_rate {
             return Err(Error::Rate {
                 rate,
@@ -231,14 +233,16 @@ mod tests {
     fn a_rate_is_from_one_to_the_limit() {
         let limits = Limits::DEFAULT.with_max_rate(48_000).with_max_frames(10);
         let bad = |rate| Err(Error::Rate { rate, max: 48_000 });
-        assert_eq!(PcmFormat::new(0, 1, &limits), bad(0));
-        assert_eq!(PcmFormat::new(48_001, 1, &limits), bad(48_001));
+        assert_eq!(PcmFormat::new(0, Channels::Mono, &limits), bad(0));
+        assert_eq!(PcmFormat::new(48_001, Channels::Mono, &limits), bad(48_001));
         assert_eq!(
-            PcmFormat::new(48_000, 1, &limits).map(|f| f.rate),
+            PcmFormat::new(48_000, Channels::Mono, &limits).map(|f| f.rate),
             Ok(48_000)
         );
-        assert_eq!(PcmFormat::new(1, 2, &limits).map(|f| f.rate), Ok(1));
-        assert_eq!(PcmFormat::new(1, 5, &limits), Err(Error::Channels(5)));
+        assert_eq!(
+            PcmFormat::new(1, Channels::Stereo, &limits).map(|f| (f.rate, f.channels)),
+            Ok((1, Channels::Stereo))
+        );
     }
 
     #[test]

@@ -3,10 +3,10 @@ id: "2790"
 title: "trails online: quick play from the title screen, riding in a server's room, on desktop and the web"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2789", "2617", "1142", "2621"]
+blocked_by: ["2789", "2617", "1142", "2621", "2653"]
 nick_input: none
 completed:
 ---
@@ -23,8 +23,22 @@ a bot takes the seat back.
 What it builds on:
 
 - **Trails** (2788): `Round`, the bots, the screens and the skin.
+  **From 2788 (done):** the scene is `screens::scene(&Round)`, plain
+  data, and the skin `screens::paint(&Scene, &Palette, Option<ImageId>,
+  &mut GlyphBuffer)` paints it over the arena's pixels
+  (`screens::ARENA_PX`); the offline arena's line of wins and its end of
+  a round are `screens::Stage`'s own drawing, for the online arena to
+  copy or share.
   **`trails-server`** (2789): `impl RoomGame for Trails` behind the
   `room` feature, and the server binary.
+  **From 2789 (done):** `trails::room::Trails` (feature `room`, pure,
+  `shuyi/net`) is the room's game: `Trails::load()` builds it from the
+  embedded files, so `RoomClient::new(Trails::load()?)` follows a room;
+  its `made()` is `trails::made()`, which the `Hello` sends. The dev
+  server is `cargo run -p trails --no-default-features --features server
+  --bin trails-server`, on `ws://127.0.0.1:7777/play`. A room of bots
+  from seed 1 plays the same rounds `Offline` plays from seed 1
+  (`tests/golden/room.ron` against `tests/golden/trails.ron`).
 - **`RoomClient`** (2621): follows a room from its `Step` frames, keeps
   a jitter buffer of one to two steps, steps its own copy of the
   deterministic `Round` with exactly the server's inputs, checks the
@@ -34,10 +48,11 @@ What it builds on:
 - **From 2621 (done):** what the screen calls on a `RoomClient<Trails>`
   (`shuyi_net::room`).
   - `on_frame(&bytes)` for each `Reliable` message from the server;
-    `advance()` once a step of the screen's tick driver, which answers
+    `advance()` once a step of the room, 15 a second for Trails (2653's
+    `InputSteps` gives one `SeatInput` for each), which answers
     `Advance::Stepped(n)`, `Waiting`, `Resync(bytes)` (send them) or
     `Closed`.
-  - Each step: send `input(&seat_input)` when it is `Some`, else
+  - Each step of the room: send `input(&seat_input)` when it is `Some`, else
     `alive()` when it is `Some`; `leave()` on the way out.
   - To draw: `sim()`, `my_seat()`, `place()`, `roster()`, `wins()`,
     `round()`; `events()` holds what the last `advance` applied, so
@@ -48,6 +63,18 @@ What it builds on:
 - **The director's handshake** (2615): `Hello { protocol, made }`, then
   `Play`; answers `Welcome`, `Refused { why: OtherBuild | Busy {
   retry_after_s } | Protocol }`.
+  - **From 2615 (done):** the game builds the `Hello` with
+    `ClientMsg::hello(made)` and reads `Welcome` and `Refused` itself
+    with `Frame::decode`: `RoomClient::on_frame` passes over them. A
+    welcomed client out of a room (waiting after `Busy`, or after
+    `Leave`) is let go after five silent seconds, as a room lets go of
+    its players: it sends `RoomClient::alive()`'s `Alive` meanwhile.
+- **2653's client** (`shuyi-net`), which must be done first: one type over
+  `RoomGame` that says hello, asks to play, waits and asks again when
+  busy, keeps the link alive, resyncs, and holds the `RoomClient`. It
+  gives a screen its state, the sim, the events and the last round's
+  winner. The two bullets above say what it does inside, so this ticket
+  reads none of those messages itself.
 - **Transports:** native, 2617's WebSocket client in `shuyi-app` behind
   its `net` feature; web, 1142's binary messages over our own miniquad
   JS plugin (`net.js`, from 2522), since the web build has no
@@ -56,6 +83,19 @@ What it builds on:
   (ADR-0060): `shuyi::net::connect(url)` gives a `Transport` on both
   (2617 native, 1142 web), and `shuyi::net::page_server()` (1142)
   reads the page's `?server=`.
+- **From 1142 (done):** on the web, `connect` is the browser's
+  WebSocket, polled once a frame: a connect that fails before it opens
+  is `DisconnectReason::Refused` whatever the cause (the browser says no
+  more), one that doesn't open in 5 seconds `TimedOut`, and a lost link
+  `Error("the link closed with code 1006")`. `page_server()` is `None`
+  on native, and passes over (logging once) a `server` that isn't a
+  `ws://` or `wss://` URL of at most 256 bytes. `shuyi/net` added
+  18,215 bytes to snake's web `.wasm` before wasm-opt. To try the web
+  build by hand: serve `dist/web` on 127.0.0.1 and open it with
+  `?server=ws://127.0.0.1:<port>` against the local server; 1142's
+  `cargo run -p shuyi-app --example ws-echo --features net -- <port>`
+  echoes for a transport check. A page in a hidden pane tab runs no
+  frames, so its `poll` (and the timeout) waits until the tab is shown.
 - **The address.** 2618 publishes the live server as
   `site/static/trails/server.ron` (`wss://<ip>/play`), served at the
   site's `/trails/server.ron`, outside `examples/trails/` because
@@ -66,6 +106,10 @@ What it builds on:
   makes games bigger is a toggle. 2617's `net` feature is off by
   default in `shuyi-app`; trails turns it on for its own desktop and
   web builds and says what it costs.
+
+Amended 2026-12-22 (audit): the screen steps the client at the room's
+rate, not the game's, and whichever of this ticket and 2618 is done
+second checks the join on the live server.
 
 ## Nick input
 
@@ -82,18 +126,12 @@ None.
   in the README and the completion notes.
 - **`src/online.rs`** (a folder `src/online/` if it grows), behind
   `online`:
-  - **`Online`**, the client's state machine as a plain struct over a
-    `Transport` (2613), tested with no sockets over `MemoryNetwork`:
-    `Connecting` → `Hello` sent → `Finding` (`Play` sent) → `Riding {
-    seat }` or `Watching` (the round's seats were all taken by living
-    riders: the player waits for the next round) → `Lost`; `Busy {
-    retry_in }` sends `Play` again after `retry_after_s`; `OtherBuild`
-    and `Protocol` end it.
-  - **Input:** each step, the arena's actions become seat 0's
-    `SeatInput` as offline, sent as `Input` only when it changes, and
-    `Alive` once a second otherwise (2614's messages).
-  - It holds the `RoomClient<Trails>`, so the screen draws the room's
-    `Round` with 2788's scene and skin.
+  - it opens the transport to the address below and hands it to 2653's
+    client for `Trails`, once for each `SeatInput` that
+    `shuyi_ui::tick::InputSteps` (2653) gives at the room's 15 steps a
+    second, from the arena's actions;
+  - the screens draw that client's state, and the room's `Round` with
+    2788's scene and skin. No state machine of its own.
 - **Screens**:
   - The title gains "Play online" beside "Ride" when the game is built
     with `online` (a function of the feature, never a target `cfg!`).
@@ -126,6 +164,10 @@ None.
 
   A `ws://` address from a page served over `https://` is refused with
   a message (browsers block it); `wss://` is required there.
+- **Either order with 2618:** if 2618 is done, check that the published
+  web build, opened from the site in Chromium and in Firefox, rides in a
+  room on the live server, and that a second tab sees its rider; if not,
+  nothing to do (2618 makes that check when it lands).
 - **README**: "Play online": how to point a build at a local server
   (`--server`, `?server=`), and the sizes measured above.
 - `Book:` and `Skills:` lines in the completion notes (2854's chapter
@@ -140,15 +182,15 @@ None.
 - The server, its deploy and its address file (2789, 2618).
 - Online play on the Playdate (no network there).
 
-**Estimated size:** about 900 lines (code 500, tests 330, text and
+**Estimated size:** about 650 lines (code 330, tests 250, text and
 docs 70).
 
 ## Implementation steps
 
-1. Read 2621's `RoomClient`, 2614's wire, 2615's handshake, 2617's native
-   client and 1142's web transport, and 2788's screens and skin.
-2. `Online`, the state machine, and its tests over `MemoryNetwork`
-   with seeded loss and delay.
+1. Read 2653's client, 2617's native client and 1142's web transport, and
+   2788's screens and skin.
+2. The client for `Trails`, and a test of it over `MemoryNetwork` with
+   seeded loss and delay.
 3. The screens and their text.
 4. `online::address` and its tests; the run-time `server.ron` read on
    both targets.
@@ -158,10 +200,12 @@ docs 70).
 
 ## Acceptance criteria
 
-- [ ] In one process, a `Director<Trails>` (2615) and three `Online`
+- [ ] In one process, a `Director<Trails>` (2615) and three of 2653's
       clients over a `MemoryNetwork` with seeded loss and delay ride
       the same room, and every client's `Round` hash equals the
       server's at every checked step.
+- [ ] `examples/trails/src` names no `ClientMsg` and no `Frame` outside its
+      tests.
 - [ ] A client that leaves (or goes silent past 2614's timeout) is
       replaced by a bot at the next step; a client that joins takes the
       lowest bot seat with a living rider, or watches until the next
@@ -173,11 +217,13 @@ docs 70).
       `OtherBuild` shows its line and does not retry.
 - [ ] `online::address` picks the launch's address, then `server.ron`,
       then the default, and refuses `ws://` from an `https://` page.
-- [ ] A native end-to-end test plays 300 steps against `trails-server`
+- [ ] A native end-to-end test plays 60 steps against `trails-server`
       on 127.0.0.1 in Linux CI.
+- [ ] If 2618 is done: the published web build rides in a room on the
+      live server, in both browsers, and a second tab sees it.
 - [ ] Two browser tabs of the web build on a local `trails-server` ride
       in one room and see each other's riders (checked by hand in the
-      browser pane with 1142's harness; recorded in the completion
+      browser pane, as 1142's note above says; recorded in the completion
       notes).
 - [ ] The desktop and web size added by `online` is in the README and
       the completion notes.
@@ -192,7 +238,7 @@ docs 70).
 ## Tests required
 
 - Unit: `online::address` (each source, the order, a malformed one,
-  `ws://` from `https://`); `Online`'s transitions.
+  `ws://` from `https://`).
 - Integration: `tests/online.rs` (director and clients over
   `MemoryNetwork`); `tests/it/online_screens.rs` (the screens through
   the scene).

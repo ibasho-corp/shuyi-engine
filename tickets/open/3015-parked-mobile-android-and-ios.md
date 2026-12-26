@@ -3,7 +3,7 @@ id: "3015"
 title: "Parked: Mobile (Android and iOS): on-screen touch controls as an input profile, safe areas, the app lifecycle, and store builds"
 type: feature
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["3002", "3003", "3004", "3008"]
@@ -68,17 +68,15 @@ splits it.
   inside them. The platform's safe area fills `WindowFacts::safe` (3231,
   `shuyi_ui::frame::window`), which 3231 sets to the whole window;
   screens anchor to it with `anchor`.
-- **Sound.** On a phone, sound plays through quad-snd today (its
-  Android and iOS outputs). The in-house output that replaces it
-  (ADR-0075, 2902, 3032) covers Windows, Linux, macOS and the browser,
-  not phones, and 3079 removes quad-snd. So removing quad-snd would
-  leave a phone build silent. The split writes a phone sound ticket:
+- **Sound.** The engine's sound output (ADR-0075, 2902, 3032) covers
+  Windows, Linux, macOS and the browser, not phones, and quad-snd, whose
+  Android and iOS outputs a phone build could have used, is gone
+  (3079). So a phone build is silent until the phone sound ticket below
+  is done. The split writes a phone sound ticket:
   CPAL's Android and iOS hosts beside the desktop outputs, passing
   2573's playback scenarios on a device, and pausing with `Suspend`
   (3003) when the app goes to the background or a call takes the
-  audio. **Either order with 3079:** if 3079 is done, quad-snd is gone,
-  so the phone builds wait for that phone sound ticket; if not, phones
-  may ship on quad-snd first, and 3079 keeps them in its matrix.
+  audio. The phone builds wait for that ticket.
 - **The lifecycle.** Going to the background sends `Suspend` (3003). The
   game saves, and resumes where it was.
 - **Vibration.** Native phones' vibration is this ticket's (2408's

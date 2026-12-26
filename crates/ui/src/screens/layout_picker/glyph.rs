@@ -3,16 +3,22 @@
 //! this skin's) and a legend. Everything about the look lives here; nothing
 //! here decides what the screen shows. Another look is another `paint` of
 //! the same view.
+//!
+//! It records each layout's panel as a hit area under the default widget
+//! key, the key of the screen's menu, its item the layout's place in
+//! [`LayoutPickerView::layouts`]: hover focuses a panel and a click picks
+//! its layout. A game's own painter records the same.
 
 use shuyi_assets::keymap::Key;
 
 use super::view::{KeyRole, LayoutPickerView, LayoutView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::EngineColor;
-use crate::frame::draw::PanelLook;
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
-use crate::screens::{print_centred, print_centred_styled};
+use crate::screens::{print_centered, print_centered_styled};
 
 /// Row of the title.
 const TITLE_ROW: i32 = 1;
@@ -93,7 +99,7 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LayoutPickerView, buf: &mut Glyph
     let c = |e| ctx.palette.engine(e);
     let black = c(EngineColor::Background);
     buf.fill_rect(buf.bounds(), Cell::new(' ', c(EngineColor::Text), black));
-    print_centred(
+    print_centered(
         buf,
         TITLE_ROW,
         &view.title,
@@ -104,10 +110,16 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LayoutPickerView, buf: &mut Glyph
     for (i, layout) in (0..).zip(&view.layouts) {
         let y = FIRST_PANEL_ROW + i * (PANEL_H + PANEL_GAP);
         paint_panel(ctx, buf, layout, x, y);
+        let item = u32::try_from(i).unwrap_or(u32::MAX);
+        buf.hit_cells(
+            Rect::new(x, y, PANEL_W, PANEL_H),
+            WidgetKey::default(),
+            item,
+        );
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(c(EngineColor::TextDim), black);
-    print_centred_styled(buf, bottom, &view.help, colors);
+    print_centered_styled(buf, bottom, &view.help, colors);
 }
 
 /// Paints `layout`'s panel with its top-left corner at `(x, y)`: a double
@@ -142,7 +154,16 @@ fn paint_panel<G: GameData>(
     let look = PanelLook::new(style, c(EngineColor::Text), bg)
         .with_border(border)
         .with_title(title_fg);
+    let look = ctx.panel_look(PanelKind::LayoutPicker, look);
     buf.panel(rect, &look, Some(&title));
+    // What the box shows prints on the background the game gave it.
+    let bg = look.bg;
+    if layout.focused {
+        // The title as the panel sets it: a space each side, two cells in.
+        let w = (buf.text_cells(&title) + 2).min(PANEL_W - 4);
+        let cells = Rect::new(x + 2, y, w, 1);
+        ctx.focus_row(buf, &FocusRow::new(PanelKind::LayoutPicker, cells, bg));
+    }
 
     let cap_fg = |key| c(role_colour(layout.role(key)));
     let dim = c(EngineColor::TextDim);
@@ -348,5 +369,31 @@ mod tests {
         assert_eq!(role_colour(KeyRole::Movement), EngineColor::Accent);
         assert_eq!(role_colour(KeyRole::Bound), EngineColor::Highlight);
         assert_eq!(role_colour(KeyRole::Unbound), EngineColor::TextDim);
+    }
+
+    #[test]
+    fn the_focused_layouts_title_is_handed_to_the_game() {
+        let c = toy::marked();
+        let mut v = view(KeyRole::Bound, KeyRole::Unbound);
+        let name = v.layouts.iter().find(|l| l.focused).map(|l| l.name.clone());
+        let title = (PanelKind::LayoutPicker, format!(" ► {} ", name.unwrap()));
+        assert_eq!(toy::marked_text(&painted(&c, &v)), [title]);
+        // A title too long for the border: the row stops at its last line.
+        for layout in &mut v.layouts {
+            layout.name = "Long".repeat(30);
+        }
+        let rows = toy::marked_rows(&painted(&c, &v));
+        let x = (i32::from(PC.cols) - PANEL_W) / 2;
+        assert_eq!(rows.len(), 1);
+        let row = rows[0].1;
+        assert_eq!((row.x, row.w), (x + 2, PANEL_W - 4));
+    }
+
+    #[test]
+    fn the_games_hook_frames_each_layouts_panel_by_its_kind() {
+        let c = toy::framed();
+        let buf = painted(&c, &view(KeyRole::Bound, KeyRole::Unbound));
+        let kind = toy::kind_tile(PanelKind::LayoutPicker);
+        assert_eq!(toy::framed_tiles(&buf), [kind].into());
     }
 }

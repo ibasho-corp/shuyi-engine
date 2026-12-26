@@ -1,13 +1,11 @@
 //! The decoder stage's cells (ticket 2210): `shuyi-sound`'s adapters against
 //! the corpus. A WAV has one right answer, the numbers that made it. An Ogg
-//! file's is what the separate decoder made of it, the same oracle the old
-//! backend's recordings are held to, so old and new are compared through it. What
-//! a malformed file must do, and how fast against the old path, are here too.
+//! file's is what the separate decoder made of it, the same oracle the backend's
+//! recordings are held to. What a malformed file must do is here too.
 
 use std::fs;
 use std::path::Path;
 
-use serde::Deserialize;
 use serde_json::Value;
 use shuyi_sound::vorbis::VorbisSource;
 use shuyi_sound::wav::WavSource;
@@ -15,7 +13,7 @@ use shuyi_sound::{Error, Limits, Pcm, Source, read_all};
 
 use super::compare::Tolerance;
 use super::corpus::{self, Signal};
-use super::{Limit, cell, judge, median, ratios, verdict};
+use super::verdict;
 
 /// The cells' platform: decoding happens nowhere in particular.
 const PLATFORM: &str = "decoders";
@@ -24,16 +22,6 @@ const SMALL_CHUNK: usize = 334;
 /// The file whose comments are checked, and what it says.
 const REGION_FILE: &str = "intro_loop.ogg";
 const REGION: [(&str, &str); 2] = [("LOOPSTART", "44100"), ("LOOPLENGTH", "44100")];
-
-/// How a platform's decoders are held, by file kind (`budget.ron`).
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub(crate) struct DecoderLimit {
-    /// New against old on the same work. `None` where they aren't the same work:
-    /// a browser decodes on its own threads, in its own code.
-    ratio: Option<Limit>,
-    /// The most of the sound's own length that decoding it may take.
-    max_share: f64,
-}
 
 fn whole_wav(bytes: &[u8], limits: &Limits) -> Result<Pcm, Error> {
     read_all(&mut WavSource::new(bytes, limits)?, limits)
@@ -197,84 +185,6 @@ pub(crate) fn correctness_cells(
             "decoder-refuses",
             &["no Ogg file to damage".to_owned()],
         )),
-    }
-    cells
-}
-
-/// `<platform>/decoders.jsonl`'s pairs against its limits: equal work against the
-/// old path where it is that, the injected slowdown seen, and the share of the
-/// sound's length decoding takes.
-pub(crate) fn speed_cells(
-    platform: &str,
-    rows: &[Value],
-    limits: &std::collections::BTreeMap<String, DecoderLimit>,
-) -> Vec<Value> {
-    let mut cells = Vec::new();
-    for (file, limit) in limits {
-        let side = |name: &str| -> Vec<f64> {
-            rows.iter()
-                .filter(|row| row["file"] == file.as_str())
-                .filter_map(|row| row[name].as_f64())
-                .collect()
-        };
-        let (old, new, burn, audio) = (side("old"), side("new"), side("burn"), side("audio_ms"));
-        let name = |check: &str| format!("{check}:{file}");
-        if new.is_empty() {
-            let check = name("decoder-speed");
-            cells.push(cell(platform, &check, true, "failed", "no samples"));
-            continue;
-        }
-        let against = ratios(&old, &new);
-        let detail = format!(
-            "new against old: median ratio {:.3}, spread {:.3}, {} pairs, new {:.2} ms, old {:.2} ms",
-            against.median,
-            against.spread,
-            against.pairs,
-            median(&new),
-            median(&old),
-        );
-        let check = name("decoder-speed");
-        match limit.ratio {
-            Some(ratio) => {
-                cells.push(cell(
-                    platform,
-                    &check,
-                    true,
-                    judge(&against, ratio),
-                    &detail,
-                ));
-                let burned = ratios(&new, &burn);
-                let caught = burned.pairs >= super::MIN_PAIRS && burned.median > ratio.max_ratio;
-                let detail = format!("with the slowdown: median ratio {:.3}", burned.median);
-                let status = if caught { "passed" } else { "failed" };
-                cells.push(cell(
-                    platform,
-                    &name("decoder-slowdown"),
-                    true,
-                    status,
-                    &detail,
-                ));
-            }
-            // Measured for the record: not the same work, so not a verdict.
-            None => cells.push(cell(platform, &check, false, "unsupported", &detail)),
-        }
-        let share = median(&new) / median(&audio).max(1.0);
-        let status = if share <= limit.max_share {
-            "passed"
-        } else {
-            "failed"
-        };
-        let detail = format!(
-            "{share:.4} of the sound's length, limit {}",
-            limit.max_share
-        );
-        cells.push(cell(
-            platform,
-            &name("decoder-share"),
-            true,
-            status,
-            &detail,
-        ));
     }
     cells
 }

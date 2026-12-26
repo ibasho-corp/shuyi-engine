@@ -1,0 +1,17 @@
+// The door's action (`src/stages/door.rs`): `shuyi new` merges it into
+// the base's keymap, `Travel` beside the six moves of the layout and the
+// pad.
+(
+    layouts: [
+        (
+            id: "Arrows",
+            keys: {
+                // Goes through the door to the next stage.
+                "Travel": ["t"],
+            },
+        ),
+    ],
+    pad: {
+        "Travel": ["North"],
+    },
+)

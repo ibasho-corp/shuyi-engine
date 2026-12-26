@@ -1,17 +1,27 @@
 //! Reusable pieces screens are built from: a [`menu`], the [`ListCursor`]
 //! that moves its focus (and any other list's), a question over the screen
 //! ([`Ask`]), a name typed or spelled on a letter grid
-//! ([`name_entry`]) and [`word_wrap`] for text boxes. Each widget says what it
-//! shows as plain data (a view) and a skin paints it (`menu::glyph` and
-//! `ask::glyph` for glyphs).
+//! ([`name_entry`]), a pop-up menu beside an anchor ([`popup`]), a label
+//! drawn as a text run in a rectangle of pixels
+//! ([`TextLabel`]), [`word_wrap`] and [`wrap_hanging`] for text boxes, and
+//! [`pad_cells`], [`pad_cells_left`], [`clip_cells`] and [`column_width`]
+//! for text in columns measured in cells. Each widget says what it shows as
+//! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
+//! for glyphs).
 
 pub mod ask;
 pub mod list;
 pub mod menu;
 pub mod name_entry;
+pub mod popup;
+pub mod text_label;
 
 pub use ask::{AnswerView, Ask, AskView};
 pub use list::{ListCursor, Scroll};
 pub use menu::{Menu, MenuEvent, MenuItem, MenuItemView, MenuView};
 pub use name_entry::{NameBox, NameEntry, NameEvent, NameRules};
-pub use shuyi_assets::text::word_wrap;
+pub use popup::{Popup, PopupMenu, PopupView, place_beside};
+pub use shuyi_assets::text::{
+    clip_cells, column_width, pad_cells, pad_cells_left, word_wrap, wrap_hanging,
+};
+pub use text_label::TextLabel;

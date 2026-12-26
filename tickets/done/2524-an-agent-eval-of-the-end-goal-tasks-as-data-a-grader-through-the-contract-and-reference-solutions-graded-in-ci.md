@@ -1,6 +1,6 @@
 ---
 id: "2524"
-title: "An agent eval of the end goal: game tasks as data, a grader that checks any agent's game through the contract, and reference solutions graded in CI"
+title: "An agent eval of the end goal: game tasks as data, and a grader that checks any agent's game through the contract"
 type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed: 2026-11-24
 ---
 
-# 2524 — An agent eval: tasks, a grader and reference solutions
+# 2524 — An agent eval: tasks and a grader
 
 ## Context
 
@@ -383,12 +383,12 @@ None. Spending money on agent runs is 2525's question.
 - [x] `cargo shuyi run --act Right --act Confirm --json` plays on a game
       from `shuyi new grid` (the `eval` job's `Responds` check; `--act`
       is 2566's).
-- [x] ~~`cargo xtask eval-reference --all` passes on tic-tac-toe and
+- [ ] ~~`cargo xtask eval-reference --all` passes on tic-tac-toe and
       box-pushing in CI, and on snake or the platformer if 2739 or 1127
       is done; it lists the rest as waiting.~~ (not done: split for size
       to 3421, the command and the job, and 3422, the tic-tac-toe
       reference)
-- [x] ~~`--template-only` on tic-tac-toe fails every `Scene` check and
+- [ ] ~~`--template-only` on tic-tac-toe fails every `Scene` check and
       passes `Check`.~~ (not done: split to 3422; seen locally with the
       draft, the completion notes say)
 - [x] The result file has every field above, and the PR description

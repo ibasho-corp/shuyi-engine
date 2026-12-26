@@ -414,17 +414,17 @@ None.
       beside them has those sections and the same `.text` address
       (test, reading the files with `objdump -h` or the `object` crate).
       (CI's `check.sh` with `objdump -h`; by hand on Windows.)
-- [x] ~~The `macos` package's `.app` passes `codesign --verify --strict`
+- [ ] ~~The `macos` package's `.app` passes `codesign --verify --strict`
       on the macOS runner, and its report says `"ad-hoc"`.~~ (not done: CI's `macos`
       leg checks both, on pushes to `main`: not run before the merge.)
 - [x] Every `windows` and `macos` package carries the player note
       (test). (The Windows package's test; the macOS one's file list in
       CI.)
-- [x] ~~A test feeds the audit the test binary itself
+- [ ] ~~A test feeds the audit the test binary itself
       (`std::env::current_exe()`) on each OS of CI's `test` matrix, and
       the audit names that OS's C library (`kernel32.dll`,
       `libc.so.6`, `/usr/lib/libSystem.B.dylib`).~~ (not done: 3071.)
-- [x] ~~A fixture list without one of those libraries refuses the package
+- [ ] ~~A fixture list without one of those libraries refuses the package
       and names the library. A library inside the package passes.~~ (not done: 3071.)
 - [x] The path search refuses a byte buffer that holds the home folder
       with either slash, and passes one that holds only the remapped
@@ -433,9 +433,9 @@ None.
       shows no `GLIBC_` version above the floor, and it loads nothing
       outside the list. (CI's `check.sh` checks the floor; the report's
       fields and the list are 3071's.)
-- [x] ~~CI's `linux-arm64` package is built on `ubuntu-24.04-arm` and
+- [ ] ~~CI's `linux-arm64` package is built on `ubuntu-24.04-arm` and
       passes the same audit.~~ (not done: 3071.)
-- [x] ~~The executable in CI's `macos` package has an `arm64` slice and an
+- [ ] ~~The executable in CI's `macos` package has an `arm64` slice and an
       `x86_64` slice.~~ (not done: CI's `check.sh`, on pushes to `main`.)
 - [x] No exported binary, `.wasm` included, contains the runner's home
       folder or the checkout's path (the exporter's own search, in CI).

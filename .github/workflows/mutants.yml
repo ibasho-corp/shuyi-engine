@@ -1,7 +1,15 @@
 name: Mutants
 
 on:
-  pull_request:
+  # A pull request's run is CI's (ticket 3593, ADR-0188): `ci.yml` calls
+  # this workflow with its own `changes` job's outputs, so a pull request
+  # classifies its files once. No input (the schedule, a dispatch) runs it.
+  workflow_call:
+    inputs:
+      code:
+        description: "`changes.yml`'s `code` output; 'false' skips the run"
+        type: string
+        default: ""
   schedule:
     - cron: "0 6 * * 1" # Monday 06:00 UTC
   workflow_dispatch:
@@ -9,24 +17,54 @@ on:
 permissions:
   contents: read
 
+# A run of its own, never cancelled: called by CI, the caller's run is
+# the group's, and a push to `main` must not cancel the job of the push
+# before it; a schedule's or a dispatch's run replaces no other (ticket
+# 3905, `cargo xtask ci-jobs --check`). A pull request's stale run is
+# cancelled whole by CI's `changes` (ADR-0226).
 concurrency:
-  group: mutants-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: mutants-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
+  # Every test binary of every job here runs capped (ticket 3587). A mutant
+  # that stops a loop while it pushes to a `Vec` or a `String` grows its
+  # test without end: the 720-second timeout below turns a loop that only
+  # spins into a TIMEOUT, but one that allocates filled the runner's 16 GB
+  # first, and the shard died as a lost runner ("The runner has received a
+  # shutdown signal") with every other mutant of it untested (2286, #734).
+  # Under the cap the test's allocation fails, the test aborts, and the
+  # mutant is caught like any other. cargo and nextest run the test
+  # binaries (and only them, never rustc or a build script) through this
+  # runner, which sets the cap and runs the binary.
+  #
+  # The cap is per process, and a test's children (a `cargo build` of
+  # `hello-grid`, ~1.4 GB resident at most, the largest of the baseline's
+  # 7157 tests on 2026-11-30) each get their own. A leaking test is stopped
+  # holding between half the cap and all of it, and the mutants profile
+  # ends the shard's other tests at its first failure, so four tests of
+  # one mutant leaking at once stay within the runner's 16 GB.
+  #
+  # Two mutants run at once in a diff shard, though, so eight capped tests
+  # could still hold more than the runner has. Each `cargo mutants` run is
+  # therefore also in a cgroup whose processes together are capped at
+  # 12 GiB (`.github/mutants-total-memory.sh`): past it the kernel ends the
+  # largest of them, a growing test, and its mutant is caught too.
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/.github/mutants-memory-cap.sh
+  MUTANTS_TEST_MEMORY_KIB: "4194304" # 4 GiB
+  MUTANTS_TOTAL_MEMORY: 12G
 
 jobs:
-  changes:
-    if: github.event_name == 'pull_request'
-    name: changes
-    uses: ./.github/workflows/changes.yml
-
   # Counts the mutants in the PR's diff and picks how many shards to run
   # them on. Nothing is built here: `--list` only reads the sources.
   plan:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name == 'pull_request' && inputs.code != 'false'
     name: mutants (diff, plan)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,10 +78,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: rustup show
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-mutants
+      - run: bash scripts/install-rust.sh
+      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0
       # The code came from the game's repository with its history (the
       # game's ticket 1131), where each line passed this gate PR by PR. So
       # while the base branch doesn't hold that history yet, the diff is
@@ -58,10 +94,10 @@ jobs:
       # 1 shard up to 40 mutants, 4 up to 160, otherwise 8: every shard pays
       # for its own setup and first full build, so a small diff gets one.
       #
-      # `shuyi-sound`'s adapters (`wav.rs`, `vorbis.rs`) are built only with
-      # its `wav` and `vorbis` features, which a run with each package's
+      # `shuyi-sound`'s adapters (`wav.rs`, `vorbis.rs`, `flac.rs`, `mp3.rs`)
+      # are built only with their features, which a run with each package's
       # default features never turns on: they are counted apart, and tested
-      # with them on in the `adapters` job (ticket 2043).
+      # with them on in the `adapters` job (tickets 2043 and 2275).
       - name: Count mutants and pick shards
         id: count
         run: |
@@ -70,10 +106,10 @@ jobs:
           adapters=0
           if [ -s git.diff ]; then
             cargo mutants --in-diff git.diff --list \
-              -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs > mutants.txt
+              -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs > mutants.txt
             mutants=$(wc -l < mutants.txt)
             cargo mutants --in-diff git.diff --list \
-              -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs > adapters.txt
+              -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs > adapters.txt
             adapters=$(wc -l < adapters.txt)
           fi
           if [ "$mutants" -le 40 ]; then
@@ -97,7 +133,7 @@ jobs:
   # beside the shards instead of before each of them (game ticket 0127). It
   # runs every crate the mutants can be in, with the shards' profile.
   baseline:
-    needs: [changes, plan]
+    needs: plan
     if: needs.plan.outputs.mutants != '0'
     name: mutants (diff, baseline)
     runs-on: ubuntu-latest
@@ -106,18 +142,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-nextest
+      - run: bash scripts/install-tool.sh cargo-nextest@0.9.152
       - name: Run the tests unmutated
         run: cargo nextest run --workspace --exclude shuyi-app --profile mutants
 
   pr:
-    needs: [changes, plan]
+    needs: plan
     if: needs.plan.outputs.mutants != '0'
     name: mutants (diff, shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -131,13 +167,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          shared-key: mutants
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-mutants,cargo-nextest
+      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.152
       - name: Compute diff against base
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -163,8 +200,9 @@ jobs:
           NEXTEST_PROFILE: mutants
         run: >
           CARGO_INCREMENTAL=1
+          bash .github/mutants-total-memory.sh
           cargo mutants --in-diff git.diff --jobs 2
-          -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs
+          -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs
           --shard "$SHARD/$OF" --sharding round-robin
           --test-tool=nextest --baseline=skip --timeout 720 -vV
       - name: Upload mutants.out
@@ -181,7 +219,7 @@ jobs:
   # builds only `shuyi-sound`. The shared baseline is without the features,
   # so this run tests its tree unmutated first.
   adapters:
-    needs: [changes, plan]
+    needs: plan
     if: needs.plan.outputs.adapters != '0'
     name: mutants (diff, sound adapters)
     runs-on: ubuntu-latest
@@ -191,13 +229,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          shared-key: mutants-adapters
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-mutants,cargo-nextest
+      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.152
       - name: Compute diff against base
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -208,9 +247,10 @@ jobs:
           NEXTEST_PROFILE: mutants
         run: >
           CARGO_INCREMENTAL=1
+          bash .github/mutants-total-memory.sh
           cargo mutants --in-diff git.diff --jobs 2
-          -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs
-          --features wav,vorbis
+          -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs
+          --features wav,vorbis,flac,mp3
           --test-tool=nextest --timeout 720 -vV
       - name: Upload mutants.out
         if: always()
@@ -225,7 +265,7 @@ jobs:
   mutants-result:
     name: mutants (diff)
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, plan, baseline, pr, adapters]
+    needs: [plan, baseline, pr, adapters]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any needed job failed or was cancelled
@@ -246,13 +286,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-mutants
+      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0
       - name: Run baseline once
         run: cargo mutants --baseline=run --list
 
@@ -268,18 +308,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          shared-key: mutants
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-mutants
+      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0
+      # Its own step, without `continue-on-error`: a cgroup that can't be set
+      # up fails the job instead of passing as a run that tested nothing.
+      - name: Check the total-memory cgroup
+        run: bash .github/mutants-total-memory.sh true
       - name: Run cargo mutants shard
         continue-on-error: true
         run: >
+          bash .github/mutants-total-memory.sh
           cargo mutants --shard ${{ matrix.shard }}/4 --baseline=skip
-          -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs
+          -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs
       - name: Upload mutants.out
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -301,20 +347,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          shared-key: mutants-adapters
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-mutants,cargo-nextest
+      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.152
+      # Its own step, without `continue-on-error`: a cgroup that can't be set
+      # up fails the job instead of passing as a run that tested nothing.
+      - name: Check the total-memory cgroup
+        run: bash .github/mutants-total-memory.sh true
       - name: Run cargo mutants on the sound adapters
         continue-on-error: true
         env:
           NEXTEST_PROFILE: mutants
         run: >
-          cargo mutants --features wav,vorbis
-          -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs
+          bash .github/mutants-total-memory.sh
+          cargo mutants --features wav,vorbis,flac,mp3
+          -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs
           --test-tool=nextest -vV
       - name: Upload mutants.out
         if: always()

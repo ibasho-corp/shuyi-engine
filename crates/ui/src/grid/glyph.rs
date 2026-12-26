@@ -275,7 +275,7 @@ pub(crate) mod tests {
     use crate::frame::glyph_buffer::{Layer, Overlay};
     use crate::grid::layout::px_rect;
     use crate::grid::scene::{CursorStyle, CursorView, RangeName, ThreatView};
-    use crate::grid::skin::NoUnits;
+    use crate::grid::skin::{NoUnits, TerrainGlyphs, TerrainLooks, Terrains};
     use crate::grid::testing::{any_area, any_scene};
     use crate::prelude::*;
     use crate::toy::grid::{GLYPH, GRASS, Kit, Letters, Piece, SAND, WATER};
@@ -683,7 +683,73 @@ pub(crate) mod tests {
         assert_eq!(paint(&kit, &scene, area), blank());
     }
 
+    /// The toy's terrains as the two tables: the same names, glyphs and
+    /// colors as its hand-written [`Terrains`].
+    const TABLES: TerrainLooks = TerrainLooks::new(
+        shuyi_core::TerrainNames::new(&["grass", "water", "bridge", "sand"]),
+        &[
+            TerrainGlyphs::new(['.', ','], "grass_fg", "grass_bg"),
+            TerrainGlyphs::new(['~', '~'], "water_fg", "water_bg"),
+            TerrainGlyphs::new(['=', '='], "bridge_fg", "bridge_bg"),
+            TerrainGlyphs::new([':', '.'], "sand_fg", "sand_bg"),
+        ],
+    );
+
+    /// `scene` in `area`, the terrains read through [`TABLES`].
+    fn paint_through_tables(kit: &Kit, scene: &MapScene<Piece>, area: Rect) -> GlyphBuffer {
+        let mut buf = blank();
+        let looks = Looks::new(&kit.palette, &TABLES, &kit.lights);
+        GLYPH.paint(&looks, scene, area, &Letters, &mut buf);
+        buf
+    }
+
+    #[test]
+    fn the_two_tables_name_each_terrain_as_the_hand_written_terrains_do() {
+        let hand_written: &dyn Terrains = &crate::toy::grid::Terrain;
+        for id in (0..6).map(TerrainId) {
+            assert_eq!(TABLES.name(id), hand_written.name(id), "{id:?}");
+            assert_eq!(TABLES.glyphs(id), hand_written.glyphs(id), "{id:?}");
+        }
+        assert_eq!(TABLES.name(WATER), Some("water"));
+        // The scene's text names each tile by its terrain's name.
+        let mut scene = MapScene::<Piece>::new(p(0, 0), (2, 1));
+        scene.tiles[0].terrain = Some(GRASS);
+        scene.tiles[1].terrain = Some(SAND);
+        assert_eq!(scene.to_text(&TABLES), scene.to_text(hand_written));
+    }
+
+    #[test]
+    fn a_map_painted_through_the_two_tables_is_the_hand_written_terrains_picture() {
+        let kit = Kit::new();
+        let mut scene = MapScene::<Piece>::new(p(0, 0), (5, 1));
+        for (tile, terrain) in scene
+            .tiles
+            .iter_mut()
+            .zip([GRASS, WATER, SAND, TerrainId(2)])
+        {
+            tile.terrain = Some(terrain);
+        }
+        let area = Rect::new(0, 0, 10, 1);
+        let tables = paint_through_tables(&kit, &scene, area);
+        assert_eq!(tables, paint(&kit, &scene, area));
+        let row: String = (0..10).map(|x| tables.get(x, 0).unwrap().glyph).collect();
+        // The fifth tile has no terrain: the skin leaves its cells as they were.
+        assert_eq!(row, ".,~~:.==xx");
+    }
+
     proptest! {
+        /// Any scene in any area is painted the same through the two
+        /// tables as through the toy's hand-written terrains, unknown
+        /// terrain ids included.
+        #[test]
+        fn the_two_tables_paint_any_scene_as_the_hand_written_terrains(
+            scene in any_scene(),
+            area in any_area(),
+        ) {
+            let kit = Kit::new();
+            prop_assert_eq!(paint_through_tables(&kit, &scene, area), paint(&kit, &scene, area));
+        }
+
         /// Whatever the scene and the area (even one partly off the
         /// console), the skin changes no cell outside the area and adds no
         /// item (rectangle or sprite) outside its pixels.

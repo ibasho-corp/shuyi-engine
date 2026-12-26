@@ -7,28 +7,34 @@ name: CodeQL
 # other check before a merge.
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # A pull request's run and a push's are CI's (ticket 3593, ADR-0188):
+  # `ci.yml` calls this workflow with its own `changes` job's outputs, so a
+  # push classifies its files once. No input (the schedule) runs it.
+  workflow_call:
+    inputs:
+      code:
+        description: "`changes.yml`'s `code` output; 'false' skips the run"
+        type: string
+        default: ""
   schedule:
     - cron: "0 7 * * 1" # weekly, Monday 07:00 UTC
 
 permissions:
   contents: read
 
+# A run of its own, never cancelled: called by CI, the caller's run is
+# the group's, and a push to `main` must not cancel the job of the push
+# before it; a schedule's or a dispatch's run replaces no other (ticket
+# 3905, `cargo xtask ci-jobs --check`). A pull request's stale run is
+# cancelled whole by CI's `changes` (ADR-0226).
 concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  group: codeql-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
-  changes:
-    name: changes
-    uses: ./.github/workflows/changes.yml
-
   analyze:
     name: analyze (${{ matrix.language }})
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: inputs.code != 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,11 +47,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      # Each piece of the engine's Rust once (ticket 3990): the Rust
+      # extractor loads every Cargo manifest it finds as a workspace of its
+      # own, with the engine's crates again under each. Left out:
+      # - site/tutorial/0*: the book's steps 01–09, each 10-ship's code at
+      #   an earlier step (ADR-0168); 10-ship, the finished game, stays;
+      # - fuzz, research: cargo-fuzz harnesses and 2904's ECS harness;
+      # - tools/…, evals/references: test projects of xtask's checks and
+      #   the evals' reference games, none of them shipped.
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+          config: |
+            paths-ignore:
+              - site/tutorial/0*
+              - fuzz
+              - research
+              - tools/export-check/lune-cafe
+              - tools/outside-module
+              - evals/references
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
 
@@ -54,7 +76,7 @@ jobs:
   codeql-result:
     name: codeql-result
     if: always()
-    needs: [changes, analyze]
+    needs: analyze
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any needed job failed or was cancelled

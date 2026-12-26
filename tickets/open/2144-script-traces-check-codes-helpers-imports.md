@@ -3,7 +3,7 @@ id: "2144"
 title: Scripts report traces and errors a modder can read, shuyi check compiles every script, and games register helpers and imports
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -61,13 +61,16 @@ reads a file unless we install one.
 
 **The game.** No game code uses the module yet: at the game's pin
 `50472bbcd3084555a61728a5d07518f720bd6514`,
-`gh search code --repo Zafnok/visions-of-shuyi 'shuyi_script'` finds
+`gh search code --repo ibasho-corp/visions-of-shuyi 'shuyi_script'` finds
 nothing, and `'rhai'` finds only tickets 1011 and 1017 and
 `docs/engine/feasibility.md`. game#1017 (its scripted skill effects) is
 the first user and gains all of this.
 
 Builds on 2101 and ADR-0093, ADR-0030 (the log a trace goes to),
 ADR-0028 (problem codes) and ADR-0039 (types that grow).
+
+Amended 2026-12-22 (audit): this ticket comes before 2145, which builds
+on its feature and codes, so the clause for either order is gone.
 
 ## Nick input
 
@@ -105,7 +108,8 @@ None.
     its value didn't convert.
   Take the next free numbers if another ticket took these first.
 - **A check of every script.** A new optional feature `assets` of
-  `shuyi-script` adds `shuyi-assets` (`default-features = false`) and:
+  `shuyi-script` adds `shuyi-assets` (`default-features = false`, with
+  its line in `tools/layers.ron`) and:
   - `ScriptError::to_content_error(&self) -> ContentError`, with its
     file, line, column and code;
   - `check::bundle(runtime: &Runtime, bundle: &Bundle) -> Vec<ContentError>`,
@@ -140,6 +144,7 @@ None.
   script, release build).
 - `crates/script/README.md` and the crate docs: *What a script can't
   do* and *How to start* say the new pieces.
+- **Either order with 2193:** if 2193 is done, `Value`'s `Display` writes Rhai's escapes, so trace lines re-parse as written; if not, nothing to do (2193 fixes the `Display` the traces print through).
 
 **Out (do not do):**
 - Breakpoints and stepping through Rhai's `debugging` feature, over the
@@ -149,31 +154,16 @@ None.
   view is a map in Rhai, and its definitions can't type a map's keys.
 - A contract op or CLI command that runs a script on a view: a module's
   own op, which 3519 lets modules add.
-- Scripts as an asset kind and their hot reload (2145), except as the
-  **Either order with 2145** clause below says.
+- Scripts as an asset kind, their hot reload, and a format that reads a
+  script's imports (2145 does it, on this ticket's `assets` feature,
+  `to_content_error`, `register` and `add_module`).
 - A game's rules written as a script (2146), mods' discovery and order
   (2147), and visual scripting (1135).
 - Adding back Rhai's maths or extra string packages, and an engine
   package of grid or fixed-point helpers: the numbers it would wrap are
-  2139's, which is parked.
+  2139's (done), and no ticket plans a package for them.
 - Any change to what a script may do besides `trace` and `import`: no
   clock, no luck, no floats, no files, as ADR-0093 keeps.
-
-**Either order with 2145:** if 2145 is done, `shuyi-script` already
-depends on `shuyi-assets`, and this ticket builds on its format:
-- put `to_content_error` and `check::bundle` beside its asset kind
-  (replacing its own conversion of a `ScriptError`, if it wrote one),
-  and let `check::bundle` reuse its loader if it compiles through the
-  registry;
-- imports read the imported script through `RhaiFormat`'s `DecodeCx`,
-  so a `HotScript` reloads the script that imports an edited one;
-- the game's helper functions are registered on the format's checking
-  runtime too;
-- the new codes replace `codes::PARSE` in `RhaiFormat`'s errors.
-
-If not, add the `assets` feature and the dependency here, with its line
-in `tools/layers.ron`, and nothing else: 2145 uses what this ticket
-builds when it lands second.
 
 **Either order with 2102:** if 2102 is done, its skill
 `skills/shuyi-script` gains a *When it fails* section: turning the trace
@@ -190,7 +180,11 @@ one.
 **Estimated size:** about 1,600 lines (code 750, tests 550, docs 300).
 
 **Split:** past 900 lines, split off steps 6 and 7 (`register` and
-imports) into a new ticket, and leave the ADR's part on them to it.
+imports) into a new ticket, and leave the ADR's part on them to it. The
+new ticket is blocked by 2145 and takes over its two lines on imports
+and helpers in the format, so 2145 needs only the half that stays here.
+Its id goes in the `blocked_by` of 3498, whose rule files import each
+other.
 
 ## Implementation steps
 
@@ -209,7 +203,7 @@ imports) into a new ticket, and leave the ADR's part on them to it.
    `crates/cli/errors/`, each with an example and how to fix it.
 4. **Check.** Add the `assets` feature to `crates/script/Cargo.toml`
    and `shuyi-assets` to `shuyi-script`'s `engine` list in
-   `tools/layers.ron` (as the **Either order with 2145** clause says).
+   `tools/layers.ron`.
    Write `ScriptError::to_content_error` (its `usize` line and column
    to `u32`, saturating) and `check::bundle`.
 5. **Definitions.** Add the `definitions` feature (`rhai/metadata`)

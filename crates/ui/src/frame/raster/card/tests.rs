@@ -10,7 +10,7 @@ use crate::frame::painted::{PaintedKind, PaintedTable};
 use crate::frame::raster::MISSING_COLOR;
 
 /// Every kind of thing a frame draws, as [`kinds`] names them.
-const ALL: [&str; 19] = [
+const ALL: [&str; 27] = [
     "Item::Rect",
     "Item::Sprite",
     "Item::Painted",
@@ -30,10 +30,18 @@ const ALL: [&str; 19] = [
     "Paint::Solid",
     "Paint::Dimmed",
     "Paint::Shaded",
+    "Paint::Tinted",
+    "Blend::Alpha",
+    "Blend::Add",
+    "Blend::Multiply",
+    "Masking::Free",
+    "Masking::Marks",
+    "Masking::Inside",
+    "Masking::Edge",
 ];
 
-/// What `item` is: its `Item` variant, its `Layer`, a sprite's `Paint` and
-/// a painted picture's kind in `pictures` (or that it is missing). Every
+/// What `item` is: its `Item` variant, its `Layer`, a sprite's `Paint`, a
+/// sprite's or a rectangle's `Blend`, and a painted picture's kind in `pictures` (or that it is missing). Every
 /// `match` here has no `_` arm, so a new variant doesn't compile until it
 /// is named here; then [`ALL`] names it, and the card shows it.
 fn kinds(item: &Item, pictures: &PaintedTable) -> Vec<&'static str> {
@@ -41,16 +49,29 @@ fn kinds(item: &Item, pictures: &PaintedTable) -> Vec<&'static str> {
         Layer::Under => "Layer::Under",
         Layer::Over => "Layer::Over",
     };
+    let blend = |blend| match blend {
+        Blend::Alpha => "Blend::Alpha",
+        Blend::Add => "Blend::Add",
+        Blend::Multiply => "Blend::Multiply",
+    };
     match item {
-        Item::Rect(_) => vec!["Item::Rect", layer],
+        Item::Rect(rect) => vec!["Item::Rect", layer, blend(rect.blend)],
         Item::Sprite(sprite) => {
             let paint = match sprite.paint {
                 Paint::Image => "Paint::Image",
                 Paint::Solid(_) => "Paint::Solid",
                 Paint::Dimmed => "Paint::Dimmed",
                 Paint::Shaded(_) => "Paint::Shaded",
+                Paint::Tinted(_) => "Paint::Tinted",
             };
-            vec!["Item::Sprite", layer, paint]
+            let blend = blend(sprite.blend);
+            let masking = match sprite.masking {
+                Masking::Free => "Masking::Free",
+                Masking::Marks(_) => "Masking::Marks",
+                Masking::Inside(_) => "Masking::Inside",
+                Masking::Edge(..) => "Masking::Edge",
+            };
+            vec!["Item::Sprite", layer, paint, blend, masking]
         }
         Item::Painted(painted) => {
             let kind = match pictures.get(painted.picture).map(Painted::kind) {
@@ -111,7 +132,7 @@ fn every_item_paint_and_layer_is_on_the_card() {
 fn the_card_fits_320_by_240() {
     let card = build();
     let bounds = card.buffer.pixel_bounds();
-    assert_eq!((bounds.w, bounds.h), (256, 192));
+    assert_eq!((bounds.w, bounds.h), (256, 224));
     assert!(bounds.w <= 320 && bounds.h <= 240);
 }
 
@@ -120,7 +141,7 @@ fn its_sprites_take_every_setting() {
     let card = build();
     let sprites = sprites(&card);
     let values = |f: fn(&Sprite) -> u8| sprites.iter().map(f).collect::<BTreeSet<_>>();
-    assert_eq!(values(|s| s.opacity), BTreeSet::from([128, 255]));
+    assert_eq!(values(|s| s.opacity), BTreeSet::from([0, 128, 255]));
     assert_eq!(values(|s| s.brightness), BTreeSet::from([102, 255]));
     assert!(sprites.iter().any(|s| s.flip_x));
     assert!(sprites.iter().any(|s| s.flip_x && s.clip != s.dest));
@@ -192,7 +213,7 @@ fn its_backdrop_is_zoomed_and_offset_by_half_a_scene_pixel() {
 fn the_painter_shows_what_is_missing_in_the_missing_colour() {
     let card = build();
     let image = card.painter().render(&card.buffer, 1);
-    assert_eq!((image.width, image.height), (256, 192));
+    assert_eq!((image.width, image.height), (256, 224));
     let Rgb { r, g, b } = MISSING_COLOR;
     // The missing picture, the seventh of the first row of sprites.
     assert_eq!(image.pixel(140, 40), Some([r, g, b, 255]));
@@ -239,6 +260,38 @@ fn it_holds_an_atlas_sprite_and_an_inserted_one() {
     // The painter draws the inserted sprite's pixels: its ring's corner.
     let picture = card.painter().render(&card.buffer, 1);
     assert_eq!(picture.pixel(48 + 2, 158 + 15), Some([60, 200, 250, 255]));
+}
+
+#[test]
+fn it_draws_a_text_run_with_an_outline_and_a_shadow() {
+    let card = build();
+    let runs = card.buffer.texts();
+    assert_eq!(runs.len(), 1);
+    let run = &runs[0];
+    assert_eq!(run.text, RUN_TEXT);
+    assert!(run.style.outline.is_some() && run.style.shadow.is_some());
+    assert!(!run.cut);
+    // Six glyphs of 8 from x 66, the outline a pixel round, the shadow 2
+    // right and 1 down.
+    assert_eq!(run.rect, Rect::new(65, 157, 52, 19));
+    let atlas = card.table.id(FONT_ATLAS_PATH).unwrap();
+    assert_eq!(card.images.get(&atlas), Some(&card.atlas_image));
+    // Its pixels: the glyphs, the outline and the shadow each show.
+    let image = card.painter().render(&card.buffer, 1);
+    let mut colours = BTreeSet::new();
+    for y in 157..176 {
+        for x in 65..117 {
+            colours.insert(image.pixel(x, y).unwrap());
+        }
+    }
+    for Rgb { r, g, b } in [FOREGROUNDS[1], FOREGROUNDS[4], BACKGROUNDS[1]] {
+        assert!(colours.contains(&[r, g, b, 255]), "{colours:?}");
+    }
+    // The `#`'s ink in gold, the outline left of it in black.
+    let Rgb { r, g, b } = FOREGROUNDS[1];
+    assert_eq!(image.pixel(66 + 3, 158 + 5), Some([r, g, b, 255]));
+    let Rgb { r, g, b } = FOREGROUNDS[4];
+    assert_eq!(image.pixel(66, 158 + 5), Some([r, g, b, 255]));
 }
 
 #[test]
@@ -328,4 +381,78 @@ fn a_cap_from_the_bold_face_is_drawn_once_unlike_two_strikes() {
     card.atlas.bold.clear();
     let struck = card.painter().render(&card.buffer, 1);
     assert!(!lit(&struck, 4, 4) && lit(&struck, 4, 3) && lit(&struck, 2, 6) && lit(&struck, 7, 6));
+}
+
+#[test]
+fn the_half_card_shows_the_whole_card_at_half_size() {
+    let half = build_half();
+    let backdrop = half.buffer.backdrop().unwrap();
+    assert_eq!(backdrop.scale(), BackdropScale::Half);
+    assert_eq!(backdrop.zoom(), 1);
+    assert_eq!(backdrop.clip(), HALF_WINDOW);
+    // The scene is the card without its backdrop, and it has every kind
+    // of thing the card has.
+    let mut whole = build().buffer;
+    whole.clear_backdrop();
+    assert_eq!(backdrop.scene(), &whole);
+    let painter = half.painter();
+    let card = painter.render(&whole, 1);
+    let window = backdrop.clip_px();
+    let (left, top) = (window.x.unsigned_abs(), window.y.unsigned_abs());
+    assert_eq!((window.w, window.h), (128, 112));
+    // At scale 1 the window keeps every second pixel of every second row
+    // of the card; at scale 2 it is the card, pixel for pixel. The
+    // see-through glyph at cell (9, 4) is drawn over it.
+    let glyph = (9 * 8..10 * 8, 4 * 16..5 * 16);
+    for (scale, step) in [(1, 2), (2, 1)] {
+        let image = painter.render(&half.buffer, scale);
+        for y in 0..112 * scale {
+            for x in 0..128 * scale {
+                let (cx, cy) = (left * scale + x, top * scale + y);
+                if glyph.0.contains(&(cx / scale)) && glyph.1.contains(&(cy / scale)) {
+                    continue;
+                }
+                assert_eq!(
+                    image.pixel(cx, cy),
+                    card.pixel(x * step, y * step),
+                    "window pixel ({x}, {y}) at scale {scale}"
+                );
+            }
+        }
+        // Outside the window, the frame's own cells.
+        let Rgb { r, g, b } = BACKGROUNDS[0];
+        let outside = image.pixel(left * scale - 1, top * scale);
+        assert_eq!(outside, Some([r, g, b, 255]));
+    }
+}
+
+#[test]
+fn its_sorted_sprites_are_kept_in_their_keys_order() {
+    let card = build();
+    // Each keyed item's key and foot, in draw order: the sprites', and the
+    // two atlas sprites'.
+    let keyed: Vec<(SortKey, i32, bool)> = items(&card)
+        .into_iter()
+        .filter_map(|item| match item {
+            Item::Sprite(s) => Some((s.sort, s.foot(), false)),
+            Item::Painted(p) => Some((p.sort, p.foot(), true)),
+            Item::Rect(_) | Item::Gizmo(_) => None,
+        })
+        .filter(|(sort, ..)| !sort.is_default())
+        .collect();
+    assert_eq!(keyed.len(), 20);
+    assert!(keyed.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    assert!(keyed.iter().all(|(sort, foot, _)| sort.y == *foot));
+    assert_eq!(keyed.iter().filter(|(sort, ..)| sort.z == 1).count(), 2);
+    // Two are atlas sprites, among the others, not after them all.
+    let atlas: Vec<usize> = (0..keyed.len()).filter(|&i| keyed[i].2).collect();
+    assert_eq!(atlas.len(), 2);
+    assert!(atlas.iter().all(|&i| i < 17), "{atlas:?}");
+    let sprites: Vec<Sprite> = sprites(&card)
+        .into_iter()
+        .filter(|s| !s.sort.is_default())
+        .collect();
+    // Some keyed by a base's foot: the foot isn't always the bottom of
+    // `dest`.
+    assert!(sprites.iter().any(|s| s.foot() != s.dest.y + s.dest.h - 1));
 }

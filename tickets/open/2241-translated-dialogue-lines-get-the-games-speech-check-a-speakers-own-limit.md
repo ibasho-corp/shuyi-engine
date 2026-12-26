@@ -3,7 +3,7 @@ id: "2241"
 title: "Translated dialogue lines get the game's speech check: a speaker's own limit applies to every language"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -100,6 +100,11 @@ None.
   `scene_problems`) for packs: a pack translates text only, so there is
   no expression or music of its own to check.
 - The box's own limits on pack lines: 2239.
+
+**Either order with 3829:** if 3829 is done, keep its box oracle green
+with a speaker's own limit (generate the per-speaker width there); if
+not, nothing to do (3829 runs its oracle with a speaker's limit if this
+is done).
 
 ## Implementation steps
 

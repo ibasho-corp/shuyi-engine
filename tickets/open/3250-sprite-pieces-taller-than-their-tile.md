@@ -3,7 +3,8 @@ id: "3250"
 title: "A sprite piece painter in the grid kit: pictures taller than their tile, standing on its foot, drawn by row and never over the piece above"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1411, which moves its sprite skin's unit
    painting onto this once it lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1411-the-sprite-skins-units-on-the-kits-piece-painter.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1411-the-sprite-skins-units-on-the-kits-piece-painter.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** stand each piece's picture on its tile,
    with its feet on the tile's foot and its head over the tile above.
@@ -70,13 +71,22 @@ The kit has today:
   card per piece, which needs none of this.
 
 Neighbouring tickets:
-- engine#2359 (parked) is about frames as data (idle and walk clips),
-  not painting. This ticket takes a frame already picked. **Either order
-  with 2359:** if 2359 is done, `PieceLook::picture` may come from its
-  clip at the scene's clock; if not, nothing to do (the game picks the
-  frame).
-- engine#1120 (parked) gives the frame generic sort keys for y-sorting
-  in real time. It has no tile clip and no grid. Out.
+- engine#2359 (done) is about frames as data (idle and walk clips,
+  `UnitClips`), not painting. This ticket takes a frame already picked.
+  **From 2359 (done):** `PieceLook::picture` may come from its clip at
+  the scene's clock (`UnitClips::idle_frame(scene.clock_ms)`, or a
+  `TileMotion` for a still picture).
+- **From 3282 (done):** every sprite carries a `SortKey`
+  (`crates/ui/src/frame/glyph_buffer/sort.rs`, ADR-0196), and the book
+  tells a game to key what stands on the ground
+  `with_sort(SortKey::UNITS).sorted_by_foot()`. A sprite given no key is
+  in the `GROUND` band, under every unit. So a painter that only added
+  its sprites in row order would draw all its pieces under a tree or a
+  wall a game keys as the book says, one standing behind them too, and a
+  test with pieces alone would still pass. The pieces are keyed.
+
+Amended 2026-12-22 (audit): pieces are keyed in the `UNITS` band by their
+feet's row, so scenery stands before and behind them.
 
 ## Nick input
 
@@ -120,19 +130,35 @@ default.
   - The tile a walking piece is on and the tile it walks to don't count.
   - The side columns are cut with their neighbour.
 - `pieces::paint(grid, pieces, buf, PieceOptions)`:
-  - Every outline and picture, by the row of the feet; within a row, the
-    pieces between two tiles come last.
+  - A piece is painted whole before the next: its four outlines, its
+    picture, then its flash, as the game's painter does. All of a piece's
+    sprites have one key, so that order holds (equal keys keep the order
+    added): the `UNITS` band, `y` the bottom console pixel of the row its
+    feet are in (`Placed::row`), and `order` 0 for a piece standing, 1 for
+    one between two tiles. So the row rule, and "between two tiles come
+    last in their row", come from the key.
+  - Each sprite's `base` is its piece's tile, as the game sets it, so a
+    menu drawn over a piece takes its head away too.
   - Each is cut to `place`'s `open` parts.
-  - `PieceOptions { clip: bool }` (`#[non_exhaustive]`, default `true`)
-    turns the clip mask off for a game that wants heads over heads.
+  - `PieceOptions` (`#[non_exhaustive]`, with a constructor): `clip:
+    bool`, `true` unless set, turns the clip mask off for a game that
+    wants heads over heads; `band: SortKey`, `SortKey::UNITS` unless set,
+    for a game whose layer keys nothing.
+- **Either order with 4191:** if 4191 is done, its standing placed
+  pictures are in the `UNITS` band too: a test shows a piece behind one
+  and a piece in front of it; if not, key the pieces as above all the
+  same, and 4191 adds that test.
 - No API break: additions only. The game's PR that moves the pin follows
-  this one (game#1411).
+  this one (game#1411). It needs one change with it: a mark the game
+  draws over its pieces in the same layer with no key (an HP bar, an
+  effect mark) is under them now, and takes `SortKey::EFFECTS`. Say so in
+  the completion notes. A snapshot of keyed pieces gains ` sort=` words.
 
 **Out (do not do):**
 - picking the frame from a facing and a walking sheet's columns:
   the game's sheets are its own layout (frames as data are engine#2359);
 - HP bars, effect marks and their bounce, side colours: the game's;
-- y-sorting with sort keys in the frame (engine#1120);
+- changing the frame's sort keys (3282, done: this ticket uses them);
 - glyph and one-bit skins: they don't draw pictures taller than a cell.
 
 **Estimated size:** about 700 lines (code 250, tests 350, docs 100).
@@ -151,7 +177,8 @@ default.
 4. Add a `pieces` demo to the toy grid's sprite skin
    (`crates/ui/src/toy/grid.rs`): a 16 × 24 picture on 16 × 16 tiles,
    two pieces in one column.
-5. Book: a section in the grid kit chapter.
+5. Book: a section in the grid kit chapter. Correct ADR-0196's
+   *Related tickets* line, which says this painter doesn't need the key.
 
 ## Acceptance criteria
 
@@ -161,8 +188,14 @@ default.
       view.
 - [ ] A piece with `fall` at NaN paints as if standing.
 - [ ] Pieces paint by their feet's row, and a piece between two tiles
-      paints after those standing in its row (a test reads the sprite
-      items' order).
+      paints after those standing in its row, whatever order they are
+      given in (a test reads the sprite items' order).
+- [ ] A prop keyed `SortKey::UNITS` by its foot, one row in front of a
+      piece, is drawn over it, and one a row behind under it, added before
+      or after the pieces.
+- [ ] Each piece's outlines, picture and flash stay together in the
+      items, in that order.
+- [ ] Cells filled over a piece's tile leave none of its head showing.
 - [ ] The toy's sprite skin shows two tall pieces in one column, the
       lower one's head not over the upper one's feet (a frame snapshot).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -172,7 +205,8 @@ default.
 
 ## Tests required
 
-- Unit: `place`, `offset_px`, `toward`, `opacities`, the paint order.
+- Unit: `place`, `offset_px`, `toward`, `opacities`, the paint order,
+  with props among the pieces.
 - Property: `place`'s `open` parts are inside the view and don't overlap.
 - Snapshot / integration: the toy's frame with two tall pieces.
 

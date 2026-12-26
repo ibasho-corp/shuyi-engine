@@ -1,11 +1,12 @@
 ---
 id: "2362"
-title: "Parked: Camera feel: look-ahead, rooms that hold the camera, blends between camera goals, and the camera's numbers in a file"
+title: "Camera feel: look-ahead, rooms that hold the camera, blends between camera goals, and the camera's numbers in a file"
 type: feature
 milestone: "Engine: real time"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["1120", "2109"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2362 — Camera feel: look-ahead, rooms, blends
 
-> **Parked** (Nick, 2026-10-20: "unless these real-time work tickets overlap with visions of shuyi they should be parked until visions of shuyi is complete"): this is real-time work, so it waits until Visions of Shuyi launches, unless the game needs it first (its ticket 0060 says the army walks around freely, which unparks 1120, and that free-moving stage wants look-ahead, rooms or blends; this ticket is then 1120's direct follow-up). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

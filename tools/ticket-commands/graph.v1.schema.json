@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "Human": {
+      "description": "What a ticket needs of a person before or after it is worked: its\n`nick_input`.",
+      "oneOf": [
+        {
+          "const": "decision",
+          "description": "A product question Nick answers first.",
+          "type": "string"
+        },
+        {
+          "const": "setup",
+          "description": "Something Nick sets up first (an account, a key, a device).",
+          "type": "string"
+        },
+        {
+          "const": "sign-off",
+          "description": "A result Nick looks at before it lands.",
+          "type": "string"
+        }
+      ]
+    },
+    "Item": {
+      "description": "One open ticket, as Shuyi Crew's graph item.",
+      "properties": {
+        "branch": {
+          "description": "The branch a worker starts it on, `t<id>-<slug>`, the slug its\nfile's name after the id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effort": {
+          "description": "Its frontmatter's `effort`, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "human": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Human"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its `nick_input`, absent when `none`."
+        },
+        "id": {
+          "description": "The ticket's id, `NNNN`, as `tickets ready` names it.",
+          "type": "string"
+        },
+        "milestone": {
+          "description": "Its frontmatter's `milestone`, as written (`Engine: 3D`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "description": "Its frontmatter's `model` pair, as written (`sonnet-5.6 /\ngpt-6.1-terra`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parked": {
+          "description": "`true` for a `Parked:` title, absent otherwise.",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why it isn't ready when it is neither parked nor waiting: `in\nprogress`, `status: blocked`, or the ticket lint's failure. Absent\notherwise.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "Its frontmatter's `title`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "waits_for": {
+          "description": "The ids it still waits for, not done, in whatever repository\n(`2100`, `game#1300`, `crew#0073`); a sibling's that couldn't be\nread stays. Absent when it waits for none.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An answer: its schema's tag first, then the report's fields.",
+  "properties": {
+    "items": {
+      "description": "Every open ticket, ready or not: the ready ones first, in the order\n`tickets ready` takes them, then the rest.",
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "shuyi-tickets/graph/v1",
+      "description": "`shuyi-tickets/<command>/v<N>`: the schema the answer keeps to.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "items"
+  ],
+  "title": "shuyi-tickets/graph/v1",
+  "type": "object"
+}

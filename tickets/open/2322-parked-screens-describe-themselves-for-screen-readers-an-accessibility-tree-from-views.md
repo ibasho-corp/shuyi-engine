@@ -1,11 +1,12 @@
 ---
 id: "2322"
-title: "Parked: Screens describe themselves for screen readers: an accessibility tree built from the engine's views, the focus, and announcements"
+title: "Screens describe themselves for screen readers: an accessibility tree built from the engine's views, the focus, and announcements"
 type: feature
 milestone: "Engine: accessibility"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2405"]
 nick_input: none
 completed:
@@ -13,14 +14,7 @@ completed:
 
 # 2322 — An accessibility tree from the engine's views
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): the game doesn't ask for it, so this waits until after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
->
-> Two things weigh on unparking it, and 3526 puts the question to Nick.
-> Every widget written before the tree exists is one more to retrofit;
-> once 3230 lands, a widget describes itself through the one widget
-> contract instead. And the tree is more than a screen reader's: it
-> would give agents a view of the UI by meaning rather than pixels,
-> through the MCP server.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): accessibility moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -37,11 +31,23 @@ and the engine's own screens (options, profiles, key bindings, the
 layout picker, the debug menu) and widgets (the menu, the question, the
 name entry) know what they show.
 
-This ticket builds the tree, headless and testable, in `shuyi-ui`. 3035
-sends it to the system's screen reader. The game's own screens (its map
-screen, its battle) are the game's work, through the same method.
+This ticket builds the tree, headless and testable, in `shuyi-ui`, with
+the mapping from a screen reader's requests to the game's own actions.
+The backends then only carry both: 3035 to the desktop's screen readers,
+on the winit backend, and 3058 to the browser's. The game's own screens
+(its map screen, its battle) are the game's work, through the same
+method.
+
+A player with no screen reader should pay nothing for it. The tree is
+built inside `Game::frame`, which has no `Platform` in reach, so `App`
+asks the platform whether it wants a tree and tells the game before the
+frame, as it does the music playing and the pacing.
 
 **From 2323 (open):** Parked: the guide `docs/accessibility.md` is created here when this ticket lands first, and 2323 adds its section on text sizes; if 2323 lands first it creates the guide.
+
+Amended 2026-12-22 (audit): the tree is built only when the platform
+wants one, and the mapping of a reader's requests lives here, so 3058
+needs nothing of the winit chain.
 
 ## Nick input
 
@@ -110,7 +116,17 @@ None.
 - **Either order with 2366 (parked):** if 2366 is done, `Game` announces
   each new sound caption line (not a repeat) `Polite` through
   `Ctx::announce` while sound captions are on; if not, 2366 does it.
-- **`Game::frame`** builds the tree from the stack: the top screen and
+- **Only when it is wanted:** `Platform::wants_access(&self) -> bool`
+  (`crates/platform/src/platform.rs`), `false` by default. `App` asks it
+  before each frame and passes the answer to
+  `Game::set_access(wanted: bool)`. `frame-png --access`,
+  `scene --access` and a Harness test turn the same flag on. While it is
+  off, `Game::frame` calls no `Screen::describe` and builds no tree, and
+  announcements are dropped, not queued. The first frame after it turns
+  on hands out the whole tree, changed or not, as a reader may start in
+  the middle of a game.
+- **`Game::frame`**, with the flag on, builds the tree from the stack:
+  the top screen and
   the overlays over it (screens under an opaque one are hidden). It
   hands an `AccessUpdate { tree: Option<AccessTree>, announcements }`
   out with the frame. The tree is `Some` only when it changed (compared
@@ -122,20 +138,37 @@ None.
   and the screens a pass-through overlay lets run are in the tree under
   it; if 2367 isn't done, every overlay is modal and the focus is in the
   top screen, and 2367 adds the pass-through case (its clause says so).
+- **Requests from a reader:** `AccessRequest { Focus(NodeId),
+  Click(NodeId) }` (`#[non_exhaustive]`), and `Game::access_request`,
+  which `App` calls with what the backend hands it, for the next frame.
+  They become the game's own moves, never keys (`AGENTS.md` rule 8, the
+  `input-actions` skill): `Focus` on an item moves the cursor there, and
+  `Click` moves it there and is then `UiAction::Confirm`. A menu already
+  moves its focus to the item of a `Hit` (`Menu::point`,
+  `crates/ui/src/widgets/menu.rs`), so reuse that with the node's hit
+  rather than a second way in. A request on a node the last tree doesn't
+  hold, or one with no hit, is dropped. The guide says what each request
+  does.
 - **Seeing it:** `frame-png --access <file>` writes the tree as indented
   text, one node a line (`menu "Options"`, `  slider "Music volume" 7/10
-  focused`), and `shuyi scene --access` (1129) prints it too.
-- **A warning in debug builds:** a screen that returns `None` is logged
-  once by name, so a game sees which screens a screen reader can't read.
+  focused`), and `shuyi scene --access` (1129) prints it too. `shuyi scene
+  --access` with `--json` answers the tree as JSON (each node's id, role,
+  name, value and state, and the focus), and a harness step finds a node by
+  its `NodeId`, so an agent acts on what is on screen by meaning, not by
+  pixels.
+- **A warning in debug builds**, while a tree is wanted: a screen that
+  returns `None` is logged once by name, so a game sees which screens a
+  screen reader can't read.
 - **A guide**, `docs/accessibility.md`: what a game's screens should
   describe (a map screen says the cursor's tile and what stands on it),
   and how to test it with `frame-png --access`.
 
 **Out (do not do):**
-- talking to the operating system (3035);
+- talking to the operating system (3035 does it);
+- the browser's page (3058 does it), where nothing says whether a reader
+  runs, so `wants_access` is true there from the first frame;
 - speech of our own: speech is the screen reader's job;
-- the game's own screens (the game's tickets);
-- the web (3058, after 3035).
+- the game's own screens (the game's tickets).
 
 ## Implementation steps
 
@@ -144,9 +177,11 @@ None.
 2. Write the `access` types and the text printer.
 3. Add `Screen::describe`, and implement it on each engine screen and
    widget, with a snapshot test each.
-4. Add announcements and the `AccessUpdate` hand-out.
-5. Add `frame-png --access`, the debug-build warning and the guide.
-6. Run the gates, including the `no_std` build of `shuyi-ui`.
+4. Add `wants_access` and the flag, the announcements and the
+   `AccessUpdate` hand-out.
+5. Add `AccessRequest` and `Game::access_request`, tested on the Harness.
+6. Add `frame-png --access`, the debug-build warning and the guide.
+7. Run the gates, including the `no_std` build of `shuyi-ui`.
 
 ## Acceptance criteria
 
@@ -154,6 +189,11 @@ None.
 - [ ] Moving the menu cursor moves `focus` to that item's node, and
       nothing else in the tree changes.
 - [ ] A menu row's node has its row's bounds.
+- [ ] With no tree wanted, a screen that counts its `describe` calls
+      counts 0 over 60 frames; the first frame after the flag turns on
+      gives `tree: Some`.
+- [ ] A `Click` on a menu item that isn't focused moves the cursor there
+      and confirms it, and a request on a node that is gone does nothing.
 - [ ] A frame where nothing changed gives `tree: None`.
 - [ ] An announcement is handed out once, on the frame it was made.
 - [ ] Node ids are unique within a tree, and stable across frames.

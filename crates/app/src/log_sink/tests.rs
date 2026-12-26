@@ -246,3 +246,21 @@ fn each_level_has_its_console_call_and_a_nul_is_replaced() {
         std::borrow::Cow::Borrowed("plain")
     ));
 }
+
+#[test]
+fn warnings_and_errors_are_heard_and_counted_past_those_kept() {
+    // Nothing is heard until asked for.
+    hear(LogLevel::Error, "game", "early");
+    *lock(&HEARD) = Some(Heard::default());
+    hear(LogLevel::Info, "game", "said");
+    hear(LogLevel::Warn, "assets", "odd");
+    for _ in 0..HEARD_LINES {
+        hear(LogLevel::Error, "game", "bad");
+    }
+    let heard = take_heard();
+    assert_eq!((heard.warnings, heard.errors), (1, 100));
+    assert_eq!(heard.lines.len(), HEARD_LINES);
+    assert!(heard.lines[0].ends_with(" WARN assets: odd"), "{heard:?}");
+    assert!(heard.lines[1].ends_with(" ERROR game: bad"), "{heard:?}");
+    assert_eq!(take_heard(), Heard::default());
+}

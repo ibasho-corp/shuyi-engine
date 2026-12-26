@@ -108,6 +108,7 @@ pub const fn ms_from_steps(steps: u32) -> u64 {
 ///
 /// The default has a length of 0 and is ready.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[doc(alias = "Timer")]
 #[doc(alias = "Cooldown")]
 pub struct Countdown {
@@ -173,6 +174,7 @@ impl Countdown {
 /// A period of 0 acts as 1, whether given to [`new`](Self::new) or read from
 /// a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Every {
     /// How often it fires. Read through [`period`](Self::period).
     period: u32,

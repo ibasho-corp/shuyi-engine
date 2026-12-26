@@ -34,6 +34,7 @@
 //! ```
 
 pub mod glyph;
+pub mod text;
 pub mod view;
 
 use crate::prelude::*;
@@ -52,6 +53,7 @@ pub use crate::text::Label;
 /// One menu entry, standing for a `value` of the game's type (`()` for
 /// a menu whose screen only needs to know an item was chosen).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MenuItem<T = ()> {
     /// What the item stands for: what [`MenuEvent::Chosen`] gives back.
     pub value: T,
@@ -331,6 +333,9 @@ impl<T> Menu<T> {
     /// it may, then does what Confirm does on it: [`MenuEvent::Chosen`]
     /// for an enabled item, nothing for a disabled one. A row is this
     /// menu's when its hit area has the menu's key ([`keyed`](Self::keyed)).
+    /// The wheel, with the pointer over the menu, scrolls one
+    /// [`showing`](Self::showing) fewer rows than it has: a notch away
+    /// from the player shows the rows before.
     ///
     /// [`FrameInput::pointer`]: crate::input::FrameInput::pointer
     pub fn point(&mut self, pointer: Option<&PointerInput>) -> Option<MenuEvent<T>>
@@ -348,13 +353,31 @@ impl<T> Menu<T> {
         {
             self.point_at(index);
         }
+        self.wheel(pointer);
         None
+    }
+
+    /// The wheel's notches on a frame the pointer is over this menu (its
+    /// box or a row): a menu [`showing`](Self::showing) fewer rows than
+    /// it has scrolls by them ([`ListCursor::scroll_by`]), a notch away
+    /// from the player showing earlier rows, as in a browser. A menu that
+    /// shows every row ignores the wheel.
+    fn wheel(&mut self, pointer: &PointerInput) {
+        let over = pointer.over.is_some_and(|h| h.widget == self.widget);
+        let (Some(rows), true, false) = (self.rows_shown, over, pointer.wheel == 0) else {
+            return;
+        };
+        let (items, browse) = (&self.items, self.browse_disabled);
+        let notches = pointer.wheel.saturating_neg();
+        self.cursor
+            .scroll_by(notches, rows, |i| items[i].enabled || browse);
     }
 
     /// [`point`](Self::point), playing the [`MenuSound`]s on `audio` as
     /// [`handle_with_sound`](Self::handle_with_sound) does: Move when the
     /// focus moves, Select when an item is chosen, Denied for a click on a
-    /// disabled item.
+    /// disabled item. A scroll of the wheel that moves the focus plays
+    /// Move too.
     pub fn point_with_sound<V>(
         &mut self,
         pointer: Option<&PointerInput>,

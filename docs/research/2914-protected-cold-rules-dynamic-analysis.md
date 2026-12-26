@@ -101,7 +101,7 @@ across the ten builds. The unchanged Courier game matched in 50 additional
 native control runs. Two layout seeds and two VM seeds produced different
 native and Wasm bytes. A separate native/Wasm test matched 104 traces,
 including the largest `u64` seed. The actual HTML/browser replay step passed
-in [CI's `web-render` job](https://github.com/Zafnok/shuyi-engine/actions/runs/41375368403/job/125054357058).
+in [CI's `web-render` job](https://github.com/ibasho-corp/shuyi-engine/actions/runs/41375368403/job/125054357058).
 Local Chrome and Edge headless launches did not complete on this Windows host,
 and local Playwright was unavailable.
 
@@ -191,12 +191,12 @@ trial after successful baselines.
 
 **Where the materials are.** Ticket 2093 moved `tools/research/` out of
 the engine, with its history, to
-[`shuyi-engine-research`](https://github.com/Zafnok/shuyi-engine-research)
+[`shuyi-engine-research`](https://github.com/ibasho-corp/shuyi-engine-research)
 (this study is its
-[`2914/`](https://github.com/Zafnok/shuyi-engine-research/tree/main/2914)).
+[`2914/`](https://github.com/ibasho-corp/shuyi-engine-research/tree/main/2914)).
 The paths below are as they were in the engine: they run in a checkout of
 the engine's commit
-[`f4b902f8`](https://github.com/Zafnok/shuyi-engine/tree/f4b902f89e317504bcf1a4fc3544517923ca1c77/tools/research),
+[`f4b902f8`](https://github.com/ibasho-corp/shuyi-engine/tree/f4b902f89e317504bcf1a4fc3544517923ca1c77/tools/research),
 the last that has them, or with that repository cloned into
 `tools/research/`.
 

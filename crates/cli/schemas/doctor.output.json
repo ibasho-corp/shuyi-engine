@@ -85,6 +85,14 @@
             "null"
           ]
         },
+        "install": {
+          "description": "The command that installs what it lacks, if it failed and one does:\nwhat `shuyi setup` lists, and runs with `--yes`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "name": {
           "description": "What it checks (`rust`, `wasm-target`…).",
           "type": "string"

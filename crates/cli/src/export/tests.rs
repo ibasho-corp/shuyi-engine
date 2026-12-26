@@ -336,7 +336,7 @@ fn the_exporters_are_the_targets_with_their_profiles() {
         profiles,
         ["desktop", "desktop", "desktop", "web", "playdate"]
     );
-    assert_eq!(find("macos").unwrap().triples().len(), 2);
+    assert_eq!(find("macos").unwrap().triples(), ["aarch64-apple-darwin"]);
     assert!(find("steam-deck").is_none());
 }
 
@@ -389,11 +389,42 @@ fn the_version_is_the_app_parts_else_the_packages() {
 }
 
 #[test]
+fn the_macos_package_is_apple_silicons_alone_from_its_floor() {
+    assert_eq!(desktop::MACOS.triples(), ["aarch64-apple-darwin"]);
+    assert_eq!(desktop::MACOS_FLOOR, "14.2");
+    assert_eq!(deployment_target("aarch64-apple-darwin"), Some("14.2"));
+    assert_eq!(deployment_target("x86_64-unknown-linux-gnu"), None);
+    let plist = super::identity::info_plist("hello-grid", None, false);
+    assert!(
+        plist.contains("<key>LSMinimumSystemVersion</key>\n\t<string>14.2</string>"),
+        "{plist}"
+    );
+}
+
+#[test]
+fn the_macos_program_is_the_one_slice_copied_into_the_app() {
+    let cx = cx("macos-program", "macos");
+    let built = cx.out.join("built");
+    fs::write(&built, b"one arm64 slice").unwrap();
+    let macos = cx.out.join("Game.app/Contents/MacOS");
+    let program = desktop::place_program(&built, &macos, "game").unwrap();
+    assert_eq!(program, macos.join("game"));
+    assert_eq!(fs::read(&program).unwrap(), b"one arm64 slice");
+    let missing = desktop::place_program(&cx.out.join("gone"), &macos, "game").unwrap_err();
+    assert!(
+        missing.message().starts_with("copy "),
+        "{}",
+        missing.message()
+    );
+    let _ = fs::remove_dir_all(&cx.out);
+}
+
+#[test]
 fn a_missing_target_says_how_to_add_it() {
     assert_eq!(
-        missing_target("x86_64-apple-darwin").message(),
-        "the Rust target x86_64-apple-darwin isn't installed: run `rustup target add \
-         x86_64-apple-darwin`"
+        missing_target("aarch64-apple-darwin").message(),
+        "the Rust target aarch64-apple-darwin isn't installed: run `rustup target add \
+         aarch64-apple-darwin`"
     );
     assert_eq!(missing_target("x").code(), codes::TOOLCHAIN);
 }
@@ -519,11 +550,40 @@ fn what_ships_beside_is_the_games_own_in_the_exposure_report() {
 }
 
 #[test]
-fn the_linux_package_is_a_tar_gz_with_the_program_runnable_and_no_players_note() {
+fn the_linux_package_is_a_tar_gz_with_the_launcher_and_the_program_runnable_and_no_players_note() {
     let cx = cx("linux", "linux");
     let program = program_file(&cx, "hello-grid");
+    let loader = "/lib64/ld-linux-x86-64.so.2";
+    // A build's program as the umask left it: the launcher takes its mode.
+    crate::test_exe::write_executable(&program, &launcher::tests::elf(&[1, 3], loader), 0o750);
     let report = desktop::pack(&cx, System::Linux, "x86_64-unknown-linux-gnu", &program).unwrap();
     assert_eq!(report.package, "hello-grid-0.1.0-linux.tar.gz");
+    // The report's program is the one beside the launcher.
+    assert_eq!(
+        report.sizes[1].file,
+        "hello-grid-0.1.0-linux/hello-grid.bin"
+    );
+    let folder = cx.out.join(&report.folder);
+    assert_eq!(
+        fs::read(folder.join("hello-grid.bin")).unwrap(),
+        fs::read(&program).unwrap()
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join("hello-grid")).unwrap(),
+        launcher::text("hello-grid", "hello-grid.bin", Some(loader))
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = |file: &str| {
+            fs::metadata(folder.join(file))
+                .unwrap()
+                .permissions()
+                .mode()
+        };
+        assert_eq!(mode("hello-grid") & 0o777, 0o750);
+        assert_eq!(mode("hello-grid.bin") & 0o777, 0o750);
+    }
     let mut tar = Vec::new();
     flate2::read::GzDecoder::new(fs::File::open(cx.out.join(&report.package)).unwrap())
         .read_to_end(&mut tar)
@@ -549,8 +609,30 @@ fn the_linux_package_is_a_tar_gz_with_the_program_runnable_and_no_players_note()
         [
             "0000644 hello-grid-0.1.0-linux/NOTICES.txt",
             "0000755 hello-grid-0.1.0-linux/hello-grid",
+            "0000755 hello-grid-0.1.0-linux/hello-grid.bin",
         ]
     );
+    fs::remove_dir_all(&cx.out).unwrap();
+}
+
+#[test]
+fn the_linux_launcher_names_the_game_and_the_exposure_report_lists_both_files() {
+    let mut cx = cx("linux-shipped", "linux");
+    cx.app = Some(crate::project::AppPart::new(
+        "Hello, Grid",
+        "io.github.zafnok.shuyi-engine.hello-grid",
+    ));
+    let program = program_file(&cx, "hello-grid");
+    let report = desktop::pack(&cx, System::Linux, "x86_64-unknown-linux-gnu", &program).unwrap();
+    let text = fs::read_to_string(cx.out.join(&report.folder).join("hello-grid")).unwrap();
+    // A stand-in that isn't ELF names no loader: started unchecked.
+    assert_eq!(text, launcher::text("Hello, Grid", "hello-grid.bin", None));
+    let shipped = find("linux").unwrap().shipped(&cx, &report);
+    let (kind, from) = &shipped.sources["hello-grid"];
+    assert_eq!(*kind, disclosure::FileKind::Written);
+    assert_eq!(from, "the launcher, written by the export");
+    let (kind, _) = &shipped.sources["hello-grid.bin"];
+    assert_eq!(*kind, disclosure::FileKind::Program);
     fs::remove_dir_all(&cx.out).unwrap();
 }
 
@@ -568,14 +650,16 @@ fn the_web_package_is_a_folder_and_its_zip_with_index_html_at_the_root() {
 }
 
 /// What a web build of [`web_build`]'s game makes.
-const WEB_FILES: [&str; 13] = [
+const WEB_FILES: [&str; 15] = [
     "NOTICES.txt",
     "gamepad.js",
     "hello-grid.wasm",
     "index.html",
     "languages.js",
+    "mouse.js",
     "mq_js_bundle.js",
     "music/a.ogg",
+    "net.js",
     "pack-file.js",
     "page-files.js",
     "player-files.js",
@@ -608,7 +692,7 @@ fn build_web(cx: &ExportCx, rules: &Web) {
     let target = cx.root.join("target");
     let options = crate::web::Options::default();
     crate::web::package(
-        &crate::web::RealWasmOpt,
+        &crate::wasm_opt::RealWasmOpt,
         rules,
         &cx.root,
         &target,
@@ -782,4 +866,37 @@ fn a_packed_build_bakes_the_pack_and_proves_it_against_its_sources() {
         "{refused:?}"
     );
     fs::remove_dir_all(&cx.out).unwrap();
+}
+
+/// A release web export tries `wasm-opt` before the game is baked and
+/// compiled, and a broken or missing one ends it there.
+#[test]
+fn a_release_web_export_knows_a_broken_wasm_opt_before_it_builds() {
+    use crate::wasm_opt::tests::{Machine, ended};
+    let broken = || Machine::ending(ended(1, "its last line\n"));
+    let mut cx = cx("wasm-opt-first", "web");
+    cx.release = true;
+    let machine = broken();
+    let refused = web::needs_wasm_opt(&cx, &machine).unwrap_err();
+    assert_eq!(refused.code(), crate::contract::codes::TOOLCHAIN);
+    let message = refused.message();
+    for says in [
+        "`wasm-opt -Oz",
+        "ended with exit code: 1",
+        "its last line",
+        "the game wasn't built",
+    ] {
+        assert!(message.contains(says), "{message}");
+    }
+    assert_eq!(machine.ran().len(), 1);
+    let works = Machine::with_a_wrong_library_on_path();
+    assert_eq!(web::needs_wasm_opt(&cx, &works), Ok(()));
+    // One that isn't needed isn't tried.
+    let machine = broken();
+    cx.wasm_opt = WasmOptRule::Optional;
+    assert_eq!(web::needs_wasm_opt(&cx, &machine), Ok(()));
+    cx.wasm_opt = WasmOptRule::Required;
+    cx.release = false;
+    assert_eq!(web::needs_wasm_opt(&cx, &machine), Ok(()));
+    assert_eq!(machine.ran().len(), 0);
 }

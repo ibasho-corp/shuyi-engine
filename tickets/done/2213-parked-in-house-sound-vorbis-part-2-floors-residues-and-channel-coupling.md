@@ -71,11 +71,11 @@ None.
 
 ## Acceptance criteria
 
-- [x] ~~Every audio packet of 2212's fixtures decodes without error.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~Inverse coupling turns a hand-made magnitude and angle pair into the values the spec's table (§4.3.5) gives, for each of its four cases.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~A packet cut at any byte decodes without panicking.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~The PR body says the code was written from the Vorbis I specification.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~Every audio packet of 2212's fixtures decodes without error.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~Inverse coupling turns a hand-made magnitude and angle pair into the values the spec's table (§4.3.5) gives, for each of its four cases.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~A packet cut at any byte decodes without panicking.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~The PR body says the code was written from the Vorbis I specification.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
 
 ## Tests required
 

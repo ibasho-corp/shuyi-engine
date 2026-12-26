@@ -9,13 +9,16 @@
 // amplitude; a `Level`'s `rms` is the root mean square of what is expected.
 //
 // A `Boundary` is where a looped sound comes round. It checks nothing: it only
-// leaves that moment out of the comparison of two runs, because quad-snd's native
-// loop isn't gapless there (`loop` below), and a copy that started a mixing block
-// later has its glitch a block later. The checks of each scenario still hold.
+// leaves that moment out of the comparison of two runs, as quad-snd's native loop
+// wasn't gapless there. The checks of each scenario still hold.
 //
-// `backends` says which backends a scenario holds on: `mute` pins today's
-// fallback, and the `future` ones wait for a replacement (`[]`: unsupported
-// on every backend so far). A backend not named reports `unsupported`.
+// `backends` says which backends a scenario holds on, natively (`in-house`) and in
+// the browser (`in-house-web`); none is every one, and `[]` is a scenario played
+// only by a step of its own. A backend not named reports `unsupported`. Natively only
+// what a device is needed for is recorded (ticket 4222): silence, the onset, the path
+// that changes no sample, and the player's music clock. What the others hold is
+// checked with no device there, by the mixer's and the decoders' cells and the
+// backend's own tests; ADR-0260 has the map.
 (
     sounds: {
         "marker": ("marker.wav", false),
@@ -63,32 +66,10 @@
             ],
         ),
         (
-            // Three whole passes of the file, sample by sample: two boundaries,
-            // each landing on its exact frame. The smear is what quad-snd does
-            // natively: inside the 4,096-frame block holding a pass's end, the
-            // next pass lands on top of it or the block falls silent, so its
-            // loops aren't gapless. That is pinned here, and not as correct:
-            // `loop_gapless` is what a replacement is held to.
-            name: "loop",
-            steps: [
-                (at: 0, do: Start(1, "loop", 1.0)),
-                (at: 1700, do: Stop(1)),
-            ],
-            end: 2500,
-            expect: [
-                Waveform(file: "loop.wav", repeats: 3, class: Exact, smear: 4096),
-                Silent(from: 1950, to: 2400),
-                // Its joins: on Windows quad-snd leaves none, 127 or 441 frames of
-                // zeros there, as its blocks fall (ticket 2049).
-                Boundary(at: 500),
-                Boundary(at: 1000),
-                Boundary(at: 1500),
-            ],
-        ),
-        (
-            // The same, with every frame held.
+            // Three whole passes of the file, sample by sample: two joins, each on its
+            // exact frame.
             name: "loop_gapless",
-            backends: Some(["quad-snd-web", "in-house", "in-house-web"]),
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Start(1, "loop", 1.0)),
                 (at: 1700, do: Stop(1)),
@@ -100,10 +81,10 @@
             ],
         ),
         (
-            // The same through a stream: a worker's ring, whose way round is decoded
+            // `loop_gapless` through a stream: a worker's ring, whose way round is decoded
             // ahead of the join, and holds every frame.
             name: "stream_gapless",
-            backends: Some(["in-house", "in-house-web"]),
+            backends: Some(["in-house-web"]),
             setup: [Load("stream_loop")],
             settle: 500,
             steps: [
@@ -122,7 +103,7 @@
             // at full volume that took a voice, or a voice stolen for it, would move
             // that by over a dB. Nothing is stolen to make room.
             name: "voices_full",
-            backends: Some(["in-house", "in-house-web"]),
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 700, do: Copies(1, 32, "noise_loop", 0.05)),
@@ -164,7 +145,82 @@
             ],
         ),
         (
+            // What `capture.py` plays while it moves the default render endpoint to a
+            // second one and back (ticket 3365): streamed music, heard again on each
+            // within the `device-move` cell's limit, from `device-move.json`. A state
+            // line each half second says when the mix had it. No run of its own
+            // records it, so it holds on no backend here.
+            name: "device_move",
+            backends: Some([]),
+            setup: [Load("music_a")],
+            settle: 1000,
+            steps: [
+                (at: 0, do: Sound("marker", 1.0)),
+                (at: 500, do: Music("music_a", 0.5)),
+                (at: 1000, do: Tick), (at: 1500, do: Tick), (at: 2000, do: Tick), (at: 2500, do: Tick), (at: 3000, do: Tick), (at: 3500, do: Tick),
+                (at: 4000, do: Tick), (at: 4500, do: Tick), (at: 5000, do: Tick), (at: 5500, do: Tick), (at: 6000, do: Tick), (at: 6500, do: Tick),
+                (at: 7000, do: Tick), (at: 7500, do: Tick), (at: 8000, do: Tick), (at: 8500, do: Tick), (at: 9000, do: Tick), (at: 9500, do: Tick),
+                (at: 10000, do: Tick), (at: 10500, do: Tick), (at: 11000, do: Tick), (at: 11500, do: Tick), (at: 12000, do: Tick), (at: 12500, do: Tick),
+                (at: 13000, do: Tick), (at: 13500, do: Tick), (at: 14000, do: Tick),
+            ],
+            end: 14500,
+            expect: [],
+        ),
+        (
+            // Played by hand (ticket 3365): headphones unplugged at about 10 s and
+            // plugged back at about 25 s, on a machine with speakers too. A state line
+            // each half second says what the output and the mix did, beside what the
+            // listener heard. `unplug_music` is the same with streamed music.
+            name: "unplug_effect",
+            backends: Some([]),
+            steps: [
+                (at: 0, do: Start(1, "tone_loop", 0.2)),
+                (at: 500, do: Tick), (at: 1000, do: Tick), (at: 1500, do: Tick), (at: 2000, do: Tick), (at: 2500, do: Tick), (at: 3000, do: Tick),
+                (at: 3500, do: Tick), (at: 4000, do: Tick), (at: 4500, do: Tick), (at: 5000, do: Tick), (at: 5500, do: Tick), (at: 6000, do: Tick),
+                (at: 6500, do: Tick), (at: 7000, do: Tick), (at: 7500, do: Tick), (at: 8000, do: Tick), (at: 8500, do: Tick), (at: 9000, do: Tick),
+                (at: 9500, do: Tick), (at: 10000, do: Tick), (at: 10500, do: Tick), (at: 11000, do: Tick), (at: 11500, do: Tick), (at: 12000, do: Tick),
+                (at: 12500, do: Tick), (at: 13000, do: Tick), (at: 13500, do: Tick), (at: 14000, do: Tick), (at: 14500, do: Tick), (at: 15000, do: Tick),
+                (at: 15500, do: Tick), (at: 16000, do: Tick), (at: 16500, do: Tick), (at: 17000, do: Tick), (at: 17500, do: Tick), (at: 18000, do: Tick),
+                (at: 18500, do: Tick), (at: 19000, do: Tick), (at: 19500, do: Tick), (at: 20000, do: Tick), (at: 20500, do: Tick), (at: 21000, do: Tick),
+                (at: 21500, do: Tick), (at: 22000, do: Tick), (at: 22500, do: Tick), (at: 23000, do: Tick), (at: 23500, do: Tick), (at: 24000, do: Tick),
+                (at: 24500, do: Tick), (at: 25000, do: Tick), (at: 25500, do: Tick), (at: 26000, do: Tick), (at: 26500, do: Tick), (at: 27000, do: Tick),
+                (at: 27500, do: Tick), (at: 28000, do: Tick), (at: 28500, do: Tick), (at: 29000, do: Tick), (at: 29500, do: Tick), (at: 30000, do: Tick),
+                (at: 30500, do: Tick), (at: 31000, do: Tick), (at: 31500, do: Tick), (at: 32000, do: Tick), (at: 32500, do: Tick), (at: 33000, do: Tick),
+                (at: 33500, do: Tick), (at: 34000, do: Tick), (at: 34500, do: Tick), (at: 35000, do: Tick), (at: 35500, do: Tick), (at: 36000, do: Tick),
+                (at: 36500, do: Tick), (at: 37000, do: Tick), (at: 37500, do: Tick), (at: 38000, do: Tick), (at: 38500, do: Tick), (at: 39000, do: Tick),
+                (at: 39500, do: Tick), (at: 40000, do: Tick),
+            ],
+            end: 40000,
+            expect: [],
+        ),
+        (
+            name: "unplug_music",
+            backends: Some([]),
+            setup: [Load("music_a")],
+            settle: 1000,
+            steps: [
+                (at: 0, do: Music("music_a", 0.2)),
+                (at: 500, do: Tick), (at: 1000, do: Tick), (at: 1500, do: Tick), (at: 2000, do: Tick), (at: 2500, do: Tick), (at: 3000, do: Tick),
+                (at: 3500, do: Tick), (at: 4000, do: Tick), (at: 4500, do: Tick), (at: 5000, do: Tick), (at: 5500, do: Tick), (at: 6000, do: Tick),
+                (at: 6500, do: Tick), (at: 7000, do: Tick), (at: 7500, do: Tick), (at: 8000, do: Tick), (at: 8500, do: Tick), (at: 9000, do: Tick),
+                (at: 9500, do: Tick), (at: 10000, do: Tick), (at: 10500, do: Tick), (at: 11000, do: Tick), (at: 11500, do: Tick), (at: 12000, do: Tick),
+                (at: 12500, do: Tick), (at: 13000, do: Tick), (at: 13500, do: Tick), (at: 14000, do: Tick), (at: 14500, do: Tick), (at: 15000, do: Tick),
+                (at: 15500, do: Tick), (at: 16000, do: Tick), (at: 16500, do: Tick), (at: 17000, do: Tick), (at: 17500, do: Tick), (at: 18000, do: Tick),
+                (at: 18500, do: Tick), (at: 19000, do: Tick), (at: 19500, do: Tick), (at: 20000, do: Tick), (at: 20500, do: Tick), (at: 21000, do: Tick),
+                (at: 21500, do: Tick), (at: 22000, do: Tick), (at: 22500, do: Tick), (at: 23000, do: Tick), (at: 23500, do: Tick), (at: 24000, do: Tick),
+                (at: 24500, do: Tick), (at: 25000, do: Tick), (at: 25500, do: Tick), (at: 26000, do: Tick), (at: 26500, do: Tick), (at: 27000, do: Tick),
+                (at: 27500, do: Tick), (at: 28000, do: Tick), (at: 28500, do: Tick), (at: 29000, do: Tick), (at: 29500, do: Tick), (at: 30000, do: Tick),
+                (at: 30500, do: Tick), (at: 31000, do: Tick), (at: 31500, do: Tick), (at: 32000, do: Tick), (at: 32500, do: Tick), (at: 33000, do: Tick),
+                (at: 33500, do: Tick), (at: 34000, do: Tick), (at: 34500, do: Tick), (at: 35000, do: Tick), (at: 35500, do: Tick), (at: 36000, do: Tick),
+                (at: 36500, do: Tick), (at: 37000, do: Tick), (at: 37500, do: Tick), (at: 38000, do: Tick), (at: 38500, do: Tick), (at: 39000, do: Tick),
+                (at: 39500, do: Tick), (at: 40000, do: Tick),
+            ],
+            end: 40000,
+            expect: [],
+        ),
+        (
             name: "gain",
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Start(1, "tone_loop", 1.0)),
@@ -185,6 +241,7 @@
             // tone's copies would cancel or not by luck. Each level tells
             // which copy went: stopping the wrong one leaves 0.144, not 0.072.
             name: "copies",
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Start(1, "noise_loop", 1.0)),
@@ -239,29 +296,6 @@
             ],
         ),
         (
-            // Today's fallback where a backend can't pause: the sound runs on
-            // muted. A true pause is `future_pause`.
-            name: "mute",
-            backends: Some(["quad-snd", "quad-snd-web"]),
-            steps: [
-                (at: 0, do: Sound("marker", 1.0)),
-                (at: 500, do: Start(1, "tone_loop", 1.0)),
-                (at: 1100, do: Pause),
-                (at: 1800, do: Resume),
-                (at: 2400, do: Stop(1)),
-            ],
-            end: 2900,
-            expect: [
-                Tone(from: 650, to: 1000, ch: Left, hz: 440.0, amp: 0.5),
-                Silent(from: 1250, to: 1700),
-                Tone(from: 1950, to: 2300, ch: Left, hz: 440.0, amp: 0.5),
-                Silent(from: 2600, to: 2800),
-                Warned("can't pause"),
-                Boundary(at: 1500),
-                Boundary(at: 2500),
-            ],
-        ),
-        (
             name: "wav_44k",
             steps: [(at: 0, do: Sound("wav_44k", 1.0))],
             end: 1900,
@@ -273,6 +307,7 @@
         (
             // Against what a decoder apart from the backend makes of the file.
             name: "ogg_44k",
+            backends: Some(["in-house-web"]),
             steps: [(at: 0, do: Sound("ogg_44k", 1.0))],
             end: 1900,
             expect: [
@@ -282,6 +317,7 @@
         ),
         (
             name: "wav_22k",
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Sound("wav_22k", 1.0)),
@@ -296,6 +332,7 @@
         ),
         (
             name: "ogg_22k",
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Sound("ogg_22k", 1.0)),
@@ -310,6 +347,7 @@
         ),
         (
             name: "wav_48k",
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Sound("wav_48k", 1.0)),
@@ -325,6 +363,7 @@
         ),
         (
             name: "ogg_48k",
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Sound("ogg_48k", 1.0)),
@@ -338,14 +377,12 @@
                 Silent(from: 1700, to: 2000),
             ],
         ),
-        // What a replacement must do that quad-snd can't (ADR-0056, 2902):
-        // expected signals of their own, not today's mute or whole decode.
-        // Their stages add the steps and put themselves in `backends`.
+        // What quad-snd couldn't do (ADR-0056, 2902): expected signals of their own.
         (
             // The tone stops at the pause and goes on from there: 600 ms of it
             // before, 400 ms after, then the file ends; a mute would end early.
             name: "future_pause",
-            backends: Some(["in-house", "in-house-web"]),
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 500, do: Start(1, "tone", 1.0)),
@@ -363,7 +400,7 @@
         (
             // Twice the rate: an octave up, half as long.
             name: "future_rate",
-            backends: Some(["in-house", "in-house-web"]),
+            backends: Some(["in-house-web"]),
             steps: [
                 (at: 0, do: Sound("marker", 1.0)),
                 (at: 400, do: Rate("tone", 2.0)),
@@ -378,10 +415,10 @@
         (
             // `intro_loop.ogg`: the 440 Hz intro once, then the 880 Hz region
             // again and again, with no 440 Hz after the first pass. It comes round
-            // at 2500 and 3500, from its file's own tags (2397); quad-snd loops the
-            // whole file, so the intro comes back at 2500 there.
+            // at 2500 and 3500, from its file's own tags (2397); a backend that
+            // loops the whole file brings the intro back at 2500.
             name: "future_region",
-            backends: Some(["in-house", "in-house-web"]),
+            backends: Some(["in-house-web"]),
             setup: [Load("intro_loop")],
             settle: 500,
             steps: [

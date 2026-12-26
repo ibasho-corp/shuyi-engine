@@ -30,7 +30,7 @@ pub enum EdgeFill {
 /// Kind 6 of ADR-0039: more ways may come, so a `match` on it has a `_` arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
-pub enum CentreFill {
+pub enum CenterFill {
     /// One copy, stretched both ways.
     #[default]
     Stretch,
@@ -87,7 +87,8 @@ impl Borders {
 
 /// A picture drawn in nine slices: its [`Borders`] in the picture's
 /// pixels, how its edges and middle fill, and how many console pixels one
-/// picture pixel is (`zoom`; 0 counts as 1).
+/// picture pixel is (`zoom`; 0 counts as 1), or that and a half
+/// ([`half_step`](Self::half_step): 1.5x from a `zoom` of 1).
 ///
 /// Kind 2 of ADR-0039: build it with [`NineSlice::new`] and its `with_`
 /// methods.
@@ -101,9 +102,41 @@ pub struct NineSlice {
     /// How its edges fill.
     pub edges: EdgeFill,
     /// How its middle fills.
-    pub centre: CentreFill,
+    pub center: CenterFill,
     /// Console pixels per picture pixel.
     pub zoom: u8,
+    /// Drawn half a console pixel per picture pixel bigger than `zoom`,
+    /// on whole screen pixels: each picture pixel is
+    /// [`half_step_zoom`]`(zoom, scale)` screen pixels at a window scale of
+    /// `scale` (3 at scale 2 for a `zoom` of 1: 1.5x). Only the corners
+    /// and the edges' thickness grow; the edges' length and the middle
+    /// fill what they leave.
+    pub half_step: bool,
+}
+
+/// How many screen pixels one picture pixel of a nine-slice is, drawn at
+/// `zoom` and a half ([`NineSlice::half_step`]) at a window scale of
+/// `scale`: the whole number nearest `(zoom + ½) × scale`, a tie rounding
+/// down, and never less than 1. For a `zoom` of 1 (1.5x) that is 1 at
+/// scale 1 (the font's pixel), 3 at scale 2, 4 at scale 3 (4.5 rounds
+/// down) and 6 at scale 4, so a frame is exactly 1.5 times its picture at
+/// an even scale. A `zoom` of 0 counts as 1.
+///
+/// ```
+/// use shuyi_assets::nine_slice::half_step_zoom;
+/// let n: Vec<u32> = (1..=4).map(|scale| half_step_zoom(1, scale)).collect();
+/// assert_eq!(n, [1, 3, 4, 6]);
+/// ```
+pub const fn half_step_zoom(zoom: u32, scale: u32) -> u32 {
+    let zoom = if zoom == 0 { 1 } else { zoom };
+    // (2 zoom + 1) × scale / 2, rounded down: a tie (an odd product) goes
+    // down, and every other value is exact.
+    let n = zoom
+        .saturating_mul(2)
+        .saturating_add(1)
+        .saturating_mul(scale)
+        / 2;
+    if n == 0 { 1 } else { n }
 }
 
 impl NineSlice {
@@ -114,8 +147,9 @@ impl NineSlice {
             picture,
             borders,
             edges: EdgeFill::Stretch,
-            centre: CentreFill::Stretch,
+            center: CenterFill::Stretch,
             zoom: 1,
+            half_step: false,
         }
     }
 
@@ -127,14 +161,32 @@ impl NineSlice {
 
     /// This slice with its middle filled as `centre`.
     #[must_use]
-    pub const fn with_centre(self, centre: CentreFill) -> Self {
-        Self { centre, ..self }
+    pub const fn with_center(self, center: CenterFill) -> Self {
+        Self { center, ..self }
     }
 
     /// This slice drawn at `zoom` console pixels per picture pixel.
     #[must_use]
     pub const fn with_zoom(self, zoom: u8) -> Self {
         Self { zoom, ..self }
+    }
+
+    /// This slice drawn half a step bigger than its zoom, or not
+    /// ([`half_step`](Self::half_step)): `with_zoom(1).with_half_step(true)`
+    /// is 1.5x.
+    #[must_use]
+    pub const fn with_half_step(self, half_step: bool) -> Self {
+        Self { half_step, ..self }
+    }
+
+    /// Screen pixels per picture pixel at a window scale of `scale`: the
+    /// zoom times `scale`, or [`half_step_zoom`] with a half step.
+    pub const fn screen_zoom(&self, scale: u32) -> u32 {
+        if self.half_step {
+            half_step_zoom(self.scale(), scale)
+        } else {
+            self.scale().saturating_mul(scale)
+        }
     }
 
     /// The zoom it is drawn at: [`zoom`](Self::zoom), 0 counting as 1.
@@ -187,9 +239,45 @@ mod tests {
         assert_eq!(slice.with_zoom(0).scale(), 1);
         assert_eq!(slice.with_zoom(3).scale(), 3);
         assert_eq!(
-            slice.with_centre(CentreFill::Empty).centre,
-            CentreFill::Empty
+            slice.with_center(CenterFill::Empty).center,
+            CenterFill::Empty
         );
         assert_eq!(slice.with_edges(EdgeFill::Tile).edges, EdgeFill::Tile);
+    }
+
+    #[test]
+    fn a_half_step_is_the_nearest_whole_screen_pixel_a_tie_down() {
+        // 1.5x: 1.5, 3, 4.5, 6 rounded, the tie at scale 3 down.
+        let n: Vec<u32> = (1..=4).map(|s| half_step_zoom(1, s)).collect();
+        assert_eq!(n, [1, 3, 4, 6]);
+        // 2.5x: 2.5 → 2, 5, 7.5 → 7, 10.
+        let n: Vec<u32> = (1..=4).map(|s| half_step_zoom(2, s)).collect();
+        assert_eq!(n, [2, 5, 7, 10]);
+        // Never less than 1, a zoom of 0 counting as 1.
+        assert_eq!(half_step_zoom(1, 0), 1);
+        assert_eq!(half_step_zoom(0, 2), 3);
+        // A 34-pixel border at 1.5x: 34, 102 and 136 screen pixels.
+        let border: Vec<u32> = (1..=3).map(|s| 34 * half_step_zoom(1, s)).collect();
+        assert_eq!(border, [34, 102, 136]);
+    }
+
+    #[test]
+    fn a_slices_screen_zoom_is_its_zoom_times_the_scale_or_a_half_step() {
+        let table =
+            crate::image::ImageTable::new([("f.png", crate::image::ImageInfo::new(9, 9))].into());
+        let picture = Picture {
+            image: table.id("f.png").unwrap(),
+            rect: crate::image::ImageRect {
+                x: 0,
+                y: 0,
+                w: 9,
+                h: 9,
+            },
+        };
+        let slice = NineSlice::new(picture, Borders::uniform(3)).with_zoom(2);
+        assert!(!slice.half_step);
+        assert_eq!(slice.screen_zoom(3), 6);
+        assert_eq!(slice.with_half_step(true).screen_zoom(3), 7);
+        assert_eq!(slice.with_zoom(1).with_half_step(true).screen_zoom(2), 3);
     }
 }

@@ -3,10 +3,10 @@ id: "2780"
 title: "DOOM on the engine: the shuyi-doom repository (GPL), doomgeneric driven by the engine's steps and actions, painted as a picture, heard through run-time sounds, and played on the desktop with Freedoom"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: todo
-blocked_by: ["2399", "2249", "2137"]
+blocked_by: ["2399", "2249", "2137", "2776"]
 nick_input: setup
 completed:
 ---
@@ -28,7 +28,7 @@ permissive code (`AGENTS.md` rule 7, ADR-0002 §8). So:
   platform gives it a few functions (`DG_Init`, `DG_DrawFrame`,
   `DG_SleepMs`, `DG_GetTicksMs`, `DG_GetKey`, `DG_SetWindowTitle`).
   Nothing of DOOM is rewritten.
-- **It lives in `github.com/Zafnok/shuyi-doom`**, public, under the
+- **It lives in `github.com/ibasho-corp/shuyi-doom`**, public, under the
   GPL. It depends on the engine by a pinned git revision, as the game
   does. The engine is taken under its MIT license. This repository gets
   no GPL code: only the generic pieces DOOM needs (2399, 2249), and
@@ -62,13 +62,24 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
   frame rate. `DG_SleepMs` does nothing.
 - **Steps come from 2137's `TickDriver`**, with its latch, so a press
   between two frames reaches a step, and a session can be recorded as
-  a `TickRecord` (2781 replays them).
+  a `TickRecord` (2781 replays them). It runs `TickSim::step` once per due
+  step, each with its own input (`crates/ui/src/tick.rs`, `update`). So
+  DOOM is stepped inside `step`, never once a frame: a 30 fps frame has
+  two steps, and one call for both would read one input for two.
+- **DOOM must never wait inside a call.** Time stands still during a step
+  and the sleep does nothing, so any loop of DOOM's that waits for the
+  clock never ends. 35 tics fall in 60 steps, so 25 of every 60 steps
+  have none due. Three places are known to wait, from memory and not read
+  here (ADR-0250): the tic runner when no tic is due, the screen melt
+  between levels, and the first tic at start-up. Check each at the pinned
+  commit.
+- **DOOM's state is C globals**, so one process holds one game.
 - **Actions, never keys** (`AGENTS.md` rule 8). The port's actions are
   DOOM's controls: `Forward`, `Back`, `TurnLeft`, `TurnRight`,
   `StrafeLeft`, `StrafeRight`, `Strafe`, `Run`, `Fire`, `Use`,
   `NextWeapon`, `PrevWeapon`, `Weapon1`–`Weapon7`, `Map`, `Menu`,
   `Confirm`, `Cancel`, `Up`, `Down`, `Left`, `Right`. The port turns
-  each frame's actions into the DOOM key events `DG_GetKey` hands out;
+  each step's actions into the DOOM key events `DG_GetKey` hands out;
   its `keymap.ron` holds the defaults, and the player rebinds them on
   the engine's key bindings screen. DOOM's own key settings are
   unused. Its prompts that name keys ("press y or n") are patched in
@@ -95,12 +106,19 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
   through the engine's storage, not `fopen`: `M_WriteFile` and
   `M_ReadFile` are patched to call the port's functions.
 
+Nick put the DOOM tickets after the maze chase (D-2026-11-03.3), so
+`blocked_by` names 2776.
+
+Amended 2026-12-22 (audit): DOOM is stepped inside `TickSim::step` and
+only when a tic is due, its waiting loops are found and tested, one
+process holds one game, and the repository's owner is `ibasho-corp`.
+
 ## Nick input
 
 **Setup:** make the repository, before the work starts.
 
 1. Open `github.com/new`.
-2. Owner `Zafnok`, name `shuyi-doom`, description "DOOM on Shuyi
+2. Owner `ibasho-corp`, name `shuyi-doom`, description "DOOM on Shuyi
    Engine, through doomgeneric".
 3. Choose **Public**. Leave "Add a README", ".gitignore" and "license"
    unticked: the session adds the GPL text and the README.
@@ -108,7 +126,7 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
 
 ## Scope
 
-**In** (all in `Zafnok/shuyi-doom`, unless it says this repository):
+**In** (all in `ibasho-corp/shuyi-doom`, unless it says this repository):
 - **The repository**: `README.md` (what it is, how to build and play,
   the license section above, credits to id Software, doomgeneric,
   Chocolate Doom and Freedoom), `COPYING` (the GPL text), a
@@ -128,12 +146,23 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
   on CI's Windows runner.
 - **The hooks** in Rust (`extern "C"`): `DG_Init`, `DG_DrawFrame` (the
   skin reads the buffer), `DG_GetTicksMs` (from steps), `DG_SleepMs`
-  (nothing), `DG_GetKey` (from the frame's actions), `DG_SetWindowTitle`
-  (ignored: the window's title comes from `AppInfo`). The main loop
-  isn't doomgeneric's: each frame, the port runs `doomgeneric_Tick`
-  once after setting the step count, and DOOM runs the tics due.
+  (nothing), `DG_GetKey` (from the steps' actions), `DG_SetWindowTitle`
+  (ignored: the window's title comes from `AppInfo`).
+- **The loop**: `Doom` implements `TickSim`. Its `step` turns the step's
+  `TickInput` into DOOM key events, adds one to the step count, and calls
+  `doomgeneric_Tick` only when `step * 35 / 60` grew. Key events of a
+  step with no tic wait for the next tic. The main loop isn't
+  doomgeneric's.
+- **No waiting loop is left**: the screen melt is driven by the steps, or
+  skipped, and so is any other loop that waits on the clock. Each patch is
+  in `VENDORED.md`.
+- **One game a process**: a guard refuses a second `Doom`. A test that
+  runs DOOM starts the port's headless program as a child process, so two
+  runs and parallel tests share nothing. A session's `reset` needs a
+  fresh process too: check how the engine's tools reset a game, and if
+  they do it in the same process, refuse it with that reason.
 - **The game**, through the engine's screens: a screen that holds DOOM
-  and passes the frame's actions to it; the engine's key bindings
+  and gives it its steps through `TickDriver`; the engine's key bindings
   screen from DOOM's menu (a patched "Controls" entry) or from a pause
   screen of the engine's on `Menu` held for a second; quit through
   `ctx.platform`.
@@ -145,9 +174,15 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
   position, angle, health, armor, ammunition and weapon, the kills),
   so the MCP tools (`start`, `step`, `scene`, `frame_png`) play DOOM.
 - **This repository**: the PR here moves the ticket to `done/`, adds
-  the port's link to the demos part of `docs/ROADMAP.md`, and names
+  the port's link to the demos part of `docs/ROADMAP.md`, adds a dated
+  note under `docs/decisions.md`'s *Bad Apple and DOOM* that the
+  repository is under `ibasho-corp`, where the engine moved on 2026-11-30
+  (D-2026-11-03.1's own words stay), and names
   every engine ticket the port found it needed (written with the
   `write-ticket` skill, open, in that PR).
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - Rewriting DOOM, in Rust or otherwise, or using its code inside this
@@ -170,10 +205,14 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
    `m_misc.c`.
 2. Check the licenses (doomgeneric's headers, `cc`, Freedoom's
    `COPYING`); decide GPL-2.0-or-later or GPL-2.0-only as the Context
-   says; write `deny.toml`.
+   says; write `deny.toml`. Check that Freedoom Phase 1's maps load within
+   the vanilla limits doomgeneric keeps, before building on it. If one
+   doesn't, raise that limit in the vendored source and list the patch.
 3. Set up the repository, CI and the vendored source with
    `VENDORED.md`.
-4. The hooks and the loop; the memory file layer; the time from steps.
+4. List every loop that waits on the clock, then the hooks and the loop;
+   the memory file layer; the time from steps. Write the watchdog test
+   below before the skin.
 5. The skin; then the actions and `keymap.ron`; then the sound; then
    the saves.
 6. The tools and the CI smoke test.
@@ -183,12 +222,16 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
 
 ## Acceptance criteria
 
-- [ ] `Zafnok/shuyi-doom` builds on Windows (MinGW-w64), Linux and
+- [ ] `ibasho-corp/shuyi-doom` builds on Windows (MinGW-w64), Linux and
       CI's MSVC runner, and its CI passes.
 - [ ] Freedoom Phase 1 plays on the desktop: menus, the first map
       played through, sound effects, saving and loading a game.
 - [ ] Two runs from the same `TickRecord` reach the same scene, at 30,
-      60 and 144 frames a second (DOOM's time is the steps').
+      60 and 144 frames a second (DOOM's time is the steps'), each run in
+      a process of its own.
+- [ ] 60 steps run exactly 35 tics, and every step returns, start-up and a
+      level change included (a test under a watchdog of 10 seconds).
+- [ ] A second `Doom` in one process is refused with a message.
 - [ ] Every control is an action; the key bindings screen rebinds
       them; nothing names a key.
 - [ ] The README states the license choice and why, and credits id
@@ -200,10 +243,11 @@ How DOOM fits the engine's rules (ADR-0002, ADR-0003 §2):
 
 ## Tests required
 
-- Unit (in the port): ticks from steps (`step × 1000 / 60` gives 35
-  tics a second over 60 steps); actions to DOOM key events; the DMX
+- Unit (in the port): which steps have a tic due (35 in 60); actions to
+  DOOM key events, a press in a step with no tic included; the DMX
   lump reader on a hand-made lump; the palette copy.
-- Snapshot / integration (in the port): the CI smoke test; the scene
+- Snapshot / integration (in the port): the watchdog test; the CI smoke
+  test; the scene
   after 1,000 tics of `DEMO1` as a golden; a `frame_png` of tic 500 as
   a golden PNG.
 

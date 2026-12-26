@@ -1,6 +1,6 @@
 ---
 id: "3049"
-title: "The game's identity in every package: the exe's icon and version resource on the GNU toolchain, Info.plist and .icns in the .app, a .desktop file and hicolor icons, web icons, and the web title from the name"
+title: "The game's identity in every package: the exe's icon and version resource on the GNU toolchain, Info.plist and .icns in the .app, and a .desktop file and hicolor icons"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -301,7 +301,7 @@ None.
       `.icns`.
 - [x] On CI's Linux runner `desktop-file-validate` passes on the
       `.desktop` file, and the icons are at their hicolor paths.
-- [x] ~~`shuyi web` on the fixture writes `favicon.ico` and
+- [ ] ~~`shuyi web` on the fixture writes `favicon.ico` and
       `apple-touch-icon.png` and links them. Without an icon it writes
       neither, and no `<link>`. Without `web.title` the page's title is
       `app.name`, escaped; with neither, `web` fails with the message

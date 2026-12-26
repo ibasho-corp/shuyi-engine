@@ -18,6 +18,7 @@ use super::RandomSource;
 /// and appears once), so they are private, and a saved bag is checked as
 /// it loads.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(try_from = "SavedBag<T>")]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Bag<T> {
@@ -60,6 +61,7 @@ impl<T> Bag<T> {
 
 /// A [`Bag`] as saved, before its indices are checked.
 #[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename = "Bag")]
 struct SavedBag<T> {
     items: Vec<T>,

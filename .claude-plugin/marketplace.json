@@ -11,8 +11,8 @@
       "source": "./skills",
       "description": "Agent Skills for making games on Shuyi Engine: start a game, its screens, input and stages, dialogue and cinematics, tests, replays, bots and balance, and shipping it.",
       "license": "MIT OR Apache-2.0",
-      "homepage": "https://github.com/Zafnok/shuyi-engine",
-      "repository": "https://github.com/Zafnok/shuyi-engine",
+      "homepage": "https://github.com/ibasho-corp/shuyi-engine",
+      "repository": "https://github.com/ibasho-corp/shuyi-engine",
       "keywords": ["game-engine", "rust", "2d", "gamedev", "agent-skills"],
       "category": "development",
       "skills": "./"

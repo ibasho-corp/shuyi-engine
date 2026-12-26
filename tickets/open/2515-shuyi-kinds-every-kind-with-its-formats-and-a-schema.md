@@ -3,7 +3,7 @@ id: "2515"
 title: "shuyi kinds: every kind a game's tools register, with its formats, their extensions and a JSON schema of each format's text, as a contract op"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -58,7 +58,7 @@ makes each contract operation an MCP tool. 1134 wrote the skills
 2907 (done) decided one description of a game's types for scripts,
 scenes, schemas and agents: serde, with `schemars` for shapes
 (ADR-0084).
-2230 adds JSON and CSV tables; 2516 adds typed references between
+2230 and 3805 (done) added JSON and CSV tables; 2516 adds typed references between
 assets. 2116 and 2020 walk the format registry too, and 2509 gives the
 contract's errors codes.
 
@@ -72,6 +72,10 @@ Why it matters:
 - **The end goal** (2026-10-19): the most AI-friendly 2D engine in Rust.
   With no editor (2506 and 2507 are parked), this is how an agent sees a
   file's fields.
+
+Amended 2026-12-22 (audit): every standard format that serde reads as
+RON gets a schema, a test holds that, and the wiring names today's
+`dispatch`.
 
 ## Nick input
 
@@ -105,14 +109,16 @@ None.
   - **From 2116 (done):** its guard `missing_rows` in
     `crates/assets/src/format/golden_tests.rs` checks that every id
     `Formats::standard().ids::<K>()` lists for a fixed list of covered
-    kinds has a row `<kind>: <format id>`. Move it onto
-    `Formats::standard().kinds()` and drop the list, so it fails on any
-    standard format with no row; its test
+    kinds has a row `<kind>: <format id>`. Move it onto the `kinds()` of
+    the registry that holds every standard format (`Formats::full()` if
+    it exists, else `Formats::standard()`: a `standard()` that makes its
+    lists on demand would list nothing) and drop the list, so it fails on
+    any standard format with no row; its test
     `the_golden_guard_fails_on_a_format_of_a_covered_kind_with_no_row`
     keeps passing.
-  - **Either order with 2020:** both add a method to the private `Kind`
-    trait. If 2020 is done, put this one beside its fuzz method. If not,
-    2020 puts its method beside this one.
+  - **From 2020 (done):** the private `Kind` trait has its fuzz method,
+    `walk`, and `Formats` a crate-private `kind_ids()` the fuzz module's
+    test reads: put this one beside them, and let `kind_ids()` read it.
 - **`shuyi_assets::format::TextSchema`**, behind a new feature
   `schema = ["std", "dep:schemars"]`:
 
@@ -132,16 +138,24 @@ None.
     `Ron::with_example(text)` so a game can give one. The example field
     and `with_example` are behind the `schema` feature, so the `no_std`
     build has no field it never reads.
-  - the standard RON formats `PaletteRon`, `NamesRon`, `LightingRon`,
-    `AudioManifestRon`, `CreditsRon`, `FontAtlasRon` and `TargetRon`
-    (and, if parked 2408 is done, its `RumbleRon` with
-    `kinds/rumble.ron`, as 2408's *either order with 2515* says),
-    each with the schema of the type its parser reads:
+  - every format of `Formats::standard()` (with the `sfx` feature on)
+    and `Importers::standard()` whose text serde reads as RON:
+    `PaletteRon`, `NamesRon`, `LightingRon`, `AudioManifestRon`,
+    `CreditsRon`, `FontAtlasRon`, `TargetRon`, `ProportionalFontRon`,
+    `PatternMapRon`, `AtlasRon`, `AnimationSetRon`, `SfxDefRon` (and
+    `SfxRon`, if it reads the same text) and `SaveBundleRon` (and, if
+    parked 2408 is done, its `RumbleRon` with `kinds/rumble.ron`, as
+    2408's *either order with 2515* says), each with the schema of the
+    type its parser reads. `SaveBundleRon` is `shuyi-ui`'s
+    (`crates/ui/src/storage/bundle.rs`), so that crate needs the schema
+    there. A test walks the formats that claim `ron` and fails one with
+    no `TextSchema` outside a short list of exceptions. Of the types:
     - a palette and a names table read `BTreeMap<String, String>`, which
       has no type of ours to derive on: their schema is
       `schemars::schema_for!(BTreeMap<String, String>)` with a
       description;
-    - the others read a type that gets
+    - the others read a type that gets (for the formats not named below,
+      the worker finds it in the format's parser)
       `#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]`,
       with every type under it: `RawLight`; the audio manifest's
       `RawFile`, `RawSound`, `RawMusic`, `RawPool`, `RawCredit` and
@@ -208,11 +222,11 @@ None.
     standard kinds, with the limit `import` gives there
     (`crates/cli/src/lib.rs` lines 95 and 137). No new `GameTools`
     method: `kinds` and `import` read the same `Importers`.
-  - The wiring: `runs_the_game` in `crates/cli/src/contract/cli.rs`
-    (line 168) names `kinds`, and `with_game` gets a `"kinds"` arm
-    before its last arm, which sends every other name to `import`. A
-    `kinds` function beside `import` there parses and prints, and the
-    two no-game branches in `lib.rs` take `kinds` as they take `import`.
+  - The wiring: an arm in `contract::dispatch::dispatch` through
+    `with_kinds`, `Op::runs_the_game`, `usage_of` and `answer` in
+    `contract/cli.rs` (and `without_its_game` there, which names
+    `import`), `flags.rs`, `description` and the access table in
+    `mcp.rs`, and `mcp/outputs.rs`.
   - The contract: `Op::Kinds` in `crates/cli/src/contract.rs`
     (`Op::ALL`, `name`, the schema pair in `schemas()`),
     `kinds.input.json` and `kinds.output.json` under
@@ -238,12 +252,14 @@ None.
   `schemars` behind `shuyi-assets`' `schema` feature"). Put this ADR's
   number in it, and check the line agrees with this ADR and ADR-0084
   (2907's).
-- **Either order with 2230:** if 2230 is done, `Json<T>` implements
-  `TextSchema` for `T: JsonSchema` (exact for a JSON file), and
-  `Csv<T, R>` for `R: JsonSchema` (the schema of one row; the
-  description says the file is a header row then one row per line),
-  each when both the `schema` feature and its own are on. If not, 2230
-  does it.
+- **From 2230 (done):** `json::Json<T>` (`crates/assets/src/json.rs`,
+  behind the `json` feature, ADR-0180) is there, without a schema.
+  `Json<T>` implements `TextSchema` for `T: JsonSchema` (exact for a
+  JSON file), when both the `schema` feature and `json` are on.
+- **From 3805 (done):** `csv::Csv<T, R>`
+  implements `TextSchema` for `R: JsonSchema` (the schema of one row; the
+  description says the file is a header row then one row per line), when
+  both the `schema` feature and `csv` are on.
 - **Either order with 2516:** if 2516 is done, `Ref<K>` implements
   `JsonSchema` behind the `schema` feature: a string whose description
   names kind `K`. If not, the ADR notes `Ref<K>` for 2516, which adds it.
@@ -257,8 +273,10 @@ None.
   and `skills/shuyi-ship/SKILL.md`): read the file's shape with `shuyi
   kinds <kind> --json` before writing it. `check-skills` fails a skill
   that names a command `shuyi` lacks, so the line lands with `kinds`.
-- **MCP:** `shuyi mcp` (1133, done) makes its tools from `Op::ALL`; a new operation needs its arm in `mcp::host::one_off` and in `mcp::description`, which the compiler asks for, and is in `contract::cli::runs_the_game` if it runs the game (so it takes `project` and runs in the game's tool program). `kinds` runs the game's importers, so it runs
-  the game.
+- **MCP:** `shuyi mcp` (1133, done) makes its tools from `Op::ALL`; a
+  new operation needs its arms (above), which the compiler asks for.
+  `kinds` runs the game's importers, so `Op::runs_the_game` names it and
+  its tool takes `project`.
 - **Problem codes (2509):** the unknown kind takes `SH0001`
   (`wrong-arguments`), as `import --kind` with no such kind does.
 - **Public types (ADR-0039):** the new public types (`KindFormats`,
@@ -295,21 +313,20 @@ to a follow-up ticket (`write-ticket`), After MVP, and the PR says so.
    `crates/assets/src/ron.rs`, `crates/cli/src/contract/import.rs`,
    `contract.rs` and `contract/cli.rs`, and the standard RON formats'
    parsers named above. Read ADR-0084 (2907's), and check which
-   of 2020, 2230 and 2516 are done.
+   of 2516 is done (2230 and 3805 are).
 2. Write the ADR.
-3. Add `Formats::kinds()` with its tests. Move 2116's guard onto it;
-   do the 2020 part if 2020 is done.
+3. Add `Formats::kinds()` with its tests. Move 2116's guard onto it,
+   beside 2020's `walk` and `kind_ids()`.
 4. Move `schemars` to the workspace. Add the `schema` feature,
    `TextSchema`, `Ron::with_example`, the derives on the raw types,
    `Button`'s schema by hand, the examples and their tests.
 5. Add `Importers::described`, describe the standard formats, and add
    the target profile kind to `Importers::standard()`.
-6. Add the `kinds` op, its wiring in `contract/cli.rs` and `lib.rs`,
-   its arms in `mcp::host::one_off` and `mcp::description`, `SH0001`
-   for an unknown kind, the schemas and the version line.
+6. Add the `kinds` op, its wiring (as above), `SH0001` for an unknown
+   kind, the schemas and the version line.
 7. Describe Hello, Grid's `English`; update `docs/formats.md`,
    `docs/contract.md`, the usage text and 2507's line.
-8. Do the either-order parts whose tickets are done (2230, 2516, 3418), and
+8. Do 2230's and 3805's schemas, and the either-order parts whose tickets are done (2516, 3418), and
    add the `shuyi kinds` line to the three skills (from 1134).
 9. Run the gates.
 
@@ -318,8 +335,11 @@ to a follow-up ticket (`write-ticket`), After MVP, and the PR says so.
 - [ ] `cargo shuyi kinds` in `examples/hello-grid` lists every kind of
       its registry (the standard ones, `target profile`, `map`,
       `keymap` and `english`) with each format's id and extensions.
-- [ ] With `--json` there, `described` is true for the seven standard
-      RON formats and `english`, and false for every other format.
+- [ ] With `--json` there, `described` is true for each standard RON
+      format named in Scope and for `english`, and false for every other
+      format.
+- [ ] A test fails a standard format that claims `ron` with no
+      `TextSchema` and is not on its list of exceptions.
 - [ ] `cargo shuyi kinds palette --json` there answers the palette
       format's schema (a map of strings) and its example, and the
       example decodes with `PaletteRon` (a test).
@@ -344,7 +364,7 @@ to a follow-up ticket (`write-ticket`), After MVP, and the PR says so.
 - Unit: `Formats::kinds()` (order, a replaced format, a kind with two
   formats); `Importers::described` keyed by kind and format; `kinds`
   with no kind, one kind, an unknown kind; `parse_args`; `kinds` among
-  the ops that run the game (the test at `contract/cli.rs` line 288).
+  the ops that run the game (the test of them in `contract/cli.rs`).
 - Fixture: each engine example decodes through its format.
 - Snapshot (insta): each standard format's `text_schema()`, so a change
   to a file's shape shows in review.

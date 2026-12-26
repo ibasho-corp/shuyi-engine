@@ -1,12 +1,14 @@
 # ADR-0099: Ducking: rules in the audio manifest, a voice the device reports, and a straight line in whole milliseconds in shuyi-ui
 
-- **Status:** Accepted; extends ADR-0091 (ducking multiplies into its
-  gains)
+- **Status:** Accepted
 - **Date:** 2026-11-09
 - **Related tickets:** 2343 (this), 2342 and 2258 (the groups), 2255 (the
   device says which voice clip plays), 2725 (a group per voiced
   character, parked), 3030 (a mixer of our own, parked), game#0865 (the
   music dips under a voiced line)
+- **Extends:** ADR-0091 (ducking multiplies into its gains)
+- **Governs:** `crates/ui/src/audio/duck.rs`, `crates/assets/src/audio.rs`,
+  `crates/platform/src/audio.rs`, `crates/ui/src/game.rs`
 
 ## Context
 

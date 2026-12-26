@@ -11,30 +11,25 @@ use shuyi_cli::prelude::BasicTools;
 use crate::assets::{Plan, read_plan};
 use crate::screens::{GardenScreen, Leave, Title};
 
-// ANCHOR: files
 /// The game's files, embedded: its English, its keys, its palette, its
 /// font and its own part.
 // check-text: not player text, a folder
 static FILES: Embedded = shuyi::files!("$CARGO_MANIFEST_DIR/files");
-// ANCHOR_END: files
 
-// ANCHOR: data
 /// The game's data, which its screens share: the engine's part read from
 /// `files/`, with the six moves of `UiAction` as its actions, and the
 /// game's own part, its garden's [`Plan`].
 pub type Data = BasicData<UiAction, Plan>;
-// ANCHOR_END: data
 
-// ANCHOR: app
 /// Who the game is: its name, its id (the player's settings are kept under
 /// it) and its version. `cargo shuyi app-info` writes it from `shuyi.ron`'s
 /// `app`.
 // check-text: not player text, who the game is
 #[rustfmt::skip]
 pub const APP: AppInfo = AppInfo::new("Moon Garden", "com.example.moon-garden", "0.1.0");
-// ANCHOR_END: app
 
-// ANCHOR: game
+// The repository's README shows this region (`cargo xtask check-readme`).
+// ANCHOR: readme
 /// The game: who it is, its files, how its own part is read from them,
 /// its first screen, every screen it can show, and the engine's modules
 /// its features turn on.
@@ -43,8 +38,14 @@ pub fn game() -> BasicGame<UiAction, Plan> {
     let files = Layer::dir("files", FILES);
     BasicGame::with_own(APP, files, read_plan, |_| Box::new(Title))
         .screens(every_screen)
-        .modules(shuyi::enabled_modules)
+        .modules(|_| shuyi::enabled_modules())
 }
+
+/// The game's binary: the engine's macroquad backend runs it in a window.
+pub fn main() {
+    run_game(game());
+}
+// ANCHOR_END: readme
 
 /// Every screen the game can show, for the check that its controls fit
 /// each target.
@@ -55,16 +56,7 @@ fn every_screen(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
         Box::new(Leave),
     ]
 }
-// ANCHOR_END: game
 
-// ANCHOR: main
-/// The game's binary: the engine's macroquad backend runs it in a window.
-pub fn main() {
-    run_game(game());
-}
-// ANCHOR_END: main
-
-// ANCHOR: tools
 /// The game's tool program: `cargo shuyi <command>` runs the engine's
 /// tools in it, with the game's own, here the engine's for a game on the
 /// short path.
@@ -75,7 +67,6 @@ pub fn tool_program() -> ExitCode {
         Some(&tools),
     ))
 }
-// ANCHOR_END: tools
 
 #[cfg(test)]
 mod tests {

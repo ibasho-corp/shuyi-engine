@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The web shell's JS tests</title>
+</head>
+<body>
+<!-- check.py js-tests (ticket 3598) serves this page at /js-tests/ beside
+     the shell's files, which it serves at the root, and reads its console:
+     one `js-test: ok <name>` or `js-test: FAIL <name>: <why>` a case, then
+     `js-test: done`. Plain JS, with no framework: each plugin loads over the
+     stubs below, as the shell's page and the wasm would call it. -->
+<script>
+  "use strict";
+
+  // The wasm's memory, which the plugins read strings and bytes from and
+  // write them into, at a pointer and a length.
+  var wasm_memory = new WebAssembly.Memory({ initial: 1 });
+
+  // miniquad's bundle: the plugins it was given, by name.
+  var plugins = {};
+  function miniquad_add_plugin(plugin) {
+    plugins[plugin.name] = plugin;
+  }
+
+  // The env each plugin adds its functions to, as the bundle hands it.
+  function imports_of(name) {
+    var importObject = { env: {} };
+    plugins[name].register_plugin(importObject);
+    return importObject.env;
+  }
+
+  // A browser's WebSocket, driven by the cases: `open`, `receive` and
+  // `server_close` fire its events; `sent` and `closes` record what the
+  // plugin did. A URL starting `bad:` throws, as a browser's syntax error.
+  function FakeWebSocket(url) {
+    if (url.indexOf("bad:") === 0) {
+      throw new SyntaxError("The URL '" + url + "' is invalid.");
+    }
+    FakeWebSocket.made.push(this);
+    this.url = url;
+    this.readyState = FakeWebSocket.CONNECTING;
+    this.binaryType = "blob";
+    this.bufferedAmount = 0;
+    this.sent = [];
+    this.closes = [];
+    this.send_throws = false;
+  }
+  FakeWebSocket.CONNECTING = 0;
+  FakeWebSocket.OPEN = 1;
+  FakeWebSocket.CLOSING = 2;
+  FakeWebSocket.CLOSED = 3;
+  FakeWebSocket.made = [];
+  FakeWebSocket.prototype.send = function (data) {
+    if (this.send_throws) {
+      throw new DOMException("send failed", "InvalidStateError");
+    }
+    this.sent.push(data);
+  };
+  // Records the call's arguments, as the browser starts its closing.
+  FakeWebSocket.prototype.close = function () {
+    this.closes.push(Array.prototype.slice.call(arguments));
+    this.readyState = FakeWebSocket.CLOSING;
+  };
+  FakeWebSocket.prototype.open = function () {
+    this.readyState = FakeWebSocket.OPEN;
+    this.onopen({});
+  };
+  FakeWebSocket.prototype.receive = function (data) {
+    this.onmessage({ data: data });
+  };
+  FakeWebSocket.prototype.server_close = function (code, reason) {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.onclose({ code: code, reason: reason });
+  };
+  window.WebSocket = FakeWebSocket;
+
+  var encoder = new TextEncoder();
+  var decoder = new TextDecoder("utf-8");
+
+  // Writes `text` as UTF-8 at `pointer` in the memory; gives its length.
+  function put(pointer, text) {
+    var bytes = encoder.encode(text);
+    new Uint8Array(wasm_memory.buffer, pointer, bytes.length).set(bytes);
+    return bytes.length;
+  }
+
+  // The `length` bytes at `pointer` in the memory, copied.
+  function bytes_at(pointer, length) {
+    return new Uint8Array(wasm_memory.buffer, pointer, length).slice();
+  }
+
+  function text_at(pointer, length) {
+    return decoder.decode(bytes_at(pointer, length));
+  }
+
+  // Fails the case unless `actual` is `expected`.
+  function same(actual, expected, what) {
+    if (actual !== expected) {
+      throw new Error(what + ": " + JSON.stringify(actual) + ", not " + JSON.stringify(expected));
+    }
+  }
+
+  function same_bytes(actual, expected, what) {
+    same(Array.prototype.join.call(actual, ","), expected.join(","), what);
+  }
+
+  // Runs a case and logs how it went.
+  function test(name, body) {
+    try {
+      body();
+      console.log("js-test: ok " + name);
+    } catch (error) {
+      console.log("js-test: FAIL " + name + ": " + error.message);
+    }
+  }
+</script>
+<script src="../net.js"></script>
+<!-- mouse.js listens to the shell's canvas, found by its id. -->
+<canvas id="glcanvas"></canvas>
+<script src="../mouse.js"></script>
+<script>
+  "use strict";
+
+  var MiB = 1024 * 1024;
+  // net.js's numbers: the cap on one socket's waiting messages, and what
+  // each message costs beside its bytes.
+  var MAX_QUEUED = 64 * MiB;
+  var MESSAGE_COST = 64;
+  var OVERFLOW_REASON = "over " + MAX_QUEUED + " bytes of messages waiting";
+  // Where the cases put strings for the plugin, and where it writes back.
+  var IN = 0;
+  var OUT = 32 * 1024;
+
+  var net = imports_of("shuyi_net");
+
+  // Opens a socket through the plugin: its id and the fake behind it.
+  function dial(url) {
+    var id = net.shuyi_net_open(IN, put(IN, url || "ws://127.0.0.1:9/"));
+    return { id: id, ws: FakeWebSocket.made[FakeWebSocket.made.length - 1] };
+  }
+
+  function dial_open() {
+    var socket = dial();
+    socket.ws.open();
+    return socket;
+  }
+
+  function close_reason(id, capacity) {
+    var length = net.shuyi_net_close_reason(id, OUT, capacity);
+    return text_at(OUT, Math.min(length, capacity));
+  }
+
+  test("net: the plugin is shuyi_net, version 2", function () {
+    same(plugins.shuyi_net.version, 2, "version");
+  });
+
+  test("net: open dials the URL, binary as array buffers", function () {
+    var socket = dial("ws://example.test:8080/room?é");
+    same(socket.id > 0, true, "an id");
+    same(socket.ws.url, "ws://example.test:8080/room?é", "the URL, from UTF-8");
+    same(socket.ws.binaryType, "arraybuffer", "binaryType");
+    same(dial().id, socket.id + 1, "the next id");
+  });
+
+  test("net: open gives -1 for a URL the browser refuses", function () {
+    var made = FakeWebSocket.made.length;
+    same(dial("bad:url").id, -1, "the id");
+    same(FakeWebSocket.made.length, made, "no socket made");
+  });
+
+  test("net: state follows the socket, closing counts as closed", function () {
+    var socket = dial();
+    same(net.shuyi_net_state(socket.id), 0, "connecting");
+    socket.ws.open();
+    same(net.shuyi_net_state(socket.id), 1, "open");
+    socket.ws.readyState = FakeWebSocket.CLOSING;
+    same(net.shuyi_net_state(socket.id), 2, "closing");
+    socket.ws.readyState = FakeWebSocket.CLOSED;
+    same(net.shuyi_net_state(socket.id), 2, "closed");
+    same(net.shuyi_net_state(9999), 2, "an id that isn't open");
+  });
+
+  test("net: text and binary messages wait in order, with their kinds", function () {
+    var socket = dial_open();
+    same(net.shuyi_net_next_len(socket.id), -1, "none yet");
+    same(net.shuyi_net_next_kind(socket.id), -1, "no kind yet");
+    socket.ws.receive("héllo");
+    socket.ws.receive(new Uint8Array([1, 2, 255]).buffer);
+    socket.ws.receive("");
+    socket.ws.receive(new Blob(["ignored"]));
+
+    same(net.shuyi_net_next_len(socket.id), 6, "the text's length in bytes");
+    same(net.shuyi_net_next_kind(socket.id), 0, "text");
+    same(net.shuyi_net_take(socket.id, OUT, 5), -1, "a buffer too small");
+    same(net.shuyi_net_next_len(socket.id), 6, "it stays");
+    same(net.shuyi_net_take(socket.id, OUT, 64), 6, "taken");
+    same(text_at(OUT, 6), "héllo", "the text");
+
+    same(net.shuyi_net_next_kind(socket.id), 1, "binary");
+    same(net.shuyi_net_take(socket.id, OUT, 3), 3, "taken");
+    same_bytes(bytes_at(OUT, 3), [1, 2, 255], "the bytes");
+
+    same(net.shuyi_net_next_kind(socket.id), 0, "the empty text");
+    same(net.shuyi_net_take(socket.id, OUT, 0), 0, "taken");
+    same(net.shuyi_net_next_len(socket.id), -1, "the blob isn't a message");
+    same(net.shuyi_net_take(socket.id, OUT, 64), -1, "none left");
+    same(net.shuyi_net_take(9999, OUT, 64), -1, "an id that isn't open");
+    same(net.shuyi_net_next_len(9999), -1, "no length for an id that isn't open");
+    same(net.shuyi_net_next_kind(9999), -1, "no kind for an id that isn't open");
+  });
+
+  test("net: 40 MiB of text and 23 MiB of binary stay open", function () {
+    var socket = dial_open();
+    socket.ws.receive("x".repeat(40 * MiB));
+    socket.ws.receive(new ArrayBuffer(23 * MiB));
+    same(net.shuyi_net_state(socket.id), 1, "open");
+    same(socket.ws.closes.length, 0, "no close");
+    same(net.shuyi_net_close_code(socket.id), -1, "no close code");
+    same(net.shuyi_net_next_len(socket.id), 40 * MiB, "the text waits");
+    same(net.shuyi_net_next_kind(socket.id), 0, "first");
+    net.shuyi_net_close(socket.id);
+  });
+
+  test("net: 40 MiB of text and 24 MiB of binary close the socket", function () {
+    var socket = dial_open();
+    socket.ws.receive("x".repeat(40 * MiB));
+    socket.ws.receive(new ArrayBuffer(24 * MiB));
+    same(net.shuyi_net_state(socket.id), 2, "closed");
+    same(socket.ws.closes.length, 1, "one close");
+    same(socket.ws.closes[0].length, 0, "close() with no code");
+    same(net.shuyi_net_close_code(socket.id), 1009, "the close code");
+    same(close_reason(socket.id, 64), OVERFLOW_REASON, "the reason");
+    same(net.shuyi_net_next_len(socket.id), -1, "the queue dropped");
+    socket.ws.receive("late");
+    same(net.shuyi_net_next_len(socket.id), -1, "nothing waits after the drop");
+    same(socket.ws.closes.length, 1, "no second close");
+    same(net.shuyi_net_send(socket.id, IN, put(IN, "hi")), -1, "no send after the drop");
+    socket.ws.server_close(1005, "");
+    same(net.shuyi_net_close_code(socket.id), 1009, "the close event keeps 1009");
+    same(close_reason(socket.id, 64), OVERFLOW_REASON, "and the reason");
+  });
+
+  test("net: 1048576 empty messages fit, and the next closes the socket", function () {
+    var socket = dial_open();
+    var fit = MAX_QUEUED / MESSAGE_COST;
+    same(fit, 1048576, "the count");
+    var empty = new ArrayBuffer(0);
+    for (var i = 0; i < fit; i++) {
+      socket.ws.receive(empty);
+    }
+    same(net.shuyi_net_state(socket.id), 1, "open at the cap");
+    same(net.shuyi_net_next_len(socket.id), 0, "an empty message waits");
+    socket.ws.receive(empty);
+    same(net.shuyi_net_state(socket.id), 2, "closed past it");
+    same(net.shuyi_net_close_code(socket.id), 1009, "the close code");
+  });
+
+  test("net: a message taken gives its cost back", function () {
+    var socket = dial_open();
+    socket.ws.receive(new ArrayBuffer(MAX_QUEUED - MESSAGE_COST));
+    same(net.shuyi_net_state(socket.id), 1, "open at the cap");
+    same(net.shuyi_net_take(socket.id, OUT, 0), -1, "too big to take here");
+    socket.ws.receive(new ArrayBuffer(0));
+    same(net.shuyi_net_state(socket.id), 2, "one more closes it");
+
+    var other = dial_open();
+    other.ws.receive("abc");
+    same(net.shuyi_net_take(other.id, OUT, 3), 3, "taken");
+    other.ws.receive(new ArrayBuffer(MAX_QUEUED - MESSAGE_COST));
+    same(net.shuyi_net_state(other.id), 1, "the taken message's cost is back");
+    net.shuyi_net_close(other.id);
+  });
+
+  test("net: close codes, -1 open, 0 before the open, else the event's", function () {
+    var refused = dial();
+    same(net.shuyi_net_close_code(refused.id), -1, "connecting");
+    refused.ws.server_close(1006, "");
+    same(net.shuyi_net_close_code(refused.id), 0, "closed before the open");
+    same(close_reason(refused.id, 64), "", "no reason");
+
+    var socket = dial_open();
+    same(net.shuyi_net_close_code(socket.id), -1, "open");
+    socket.ws.server_close(4000, "adiós");
+    same(net.shuyi_net_close_code(socket.id), 4000, "the event's code");
+    same(net.shuyi_net_close_reason(socket.id, OUT, 64), 6, "the reason's length in bytes");
+    same(close_reason(socket.id, 64), "adiós", "the reason");
+    put(OUT, "------");
+    same(net.shuyi_net_close_reason(socket.id, OUT, 5), 6, "its length, too small a buffer");
+    same(text_at(OUT, 6), "------", "nothing written");
+    socket.ws.server_close(1000, "again");
+    same(net.shuyi_net_close_code(socket.id), 4000, "the first close holds");
+    same(net.shuyi_net_close_code(9999), -1, "an id that isn't open");
+    same(net.shuyi_net_close_reason(9999, OUT, 64), 0, "no reason for it");
+  });
+
+  test("net: send hands the text over, only while open", function () {
+    var socket = dial();
+    same(net.shuyi_net_send(socket.id, IN, put(IN, "early")), -1, "connecting");
+    socket.ws.open();
+    same(net.shuyi_net_send(socket.id, IN, put(IN, "héllo")), 0, "open");
+    same(socket.ws.sent[0], "héllo", "the text");
+    socket.ws.send_throws = true;
+    same(net.shuyi_net_send(socket.id, IN, put(IN, "x")), -1, "the browser throws");
+    same(net.shuyi_net_send(9999, IN, 1), -1, "an id that isn't open");
+  });
+
+  test("net: send_bytes copies its bytes, only while open", function () {
+    var socket = dial();
+    new Uint8Array(wasm_memory.buffer, IN, 3).set([7, 8, 9]);
+    same(net.shuyi_net_send_bytes(socket.id, IN, 3), -1, "connecting");
+    socket.ws.open();
+    same(net.shuyi_net_send_bytes(socket.id, IN, 3), 0, "open");
+    var sent = socket.ws.sent[0];
+    same(sent instanceof Uint8Array, true, "bytes");
+    same(sent.buffer === wasm_memory.buffer, false, "not a view of the memory");
+    new Uint8Array(wasm_memory.buffer, IN, 3).set([0, 0, 0]);
+    same_bytes(sent, [7, 8, 9], "a copy, unchanged when the memory changes");
+    socket.ws.send_throws = true;
+    same(net.shuyi_net_send_bytes(socket.id, IN, 3), -1, "the browser throws");
+    socket.ws.send_throws = false;
+    socket.ws.readyState = FakeWebSocket.CLOSING;
+    same(net.shuyi_net_send_bytes(socket.id, IN, 3), -1, "closing");
+    same(net.shuyi_net_send_bytes(9999, IN, 3), -1, "an id that isn't open");
+  });
+
+  test("net: buffered is the socket's bufferedAmount, capped to an i32", function () {
+    var socket = dial_open();
+    socket.ws.bufferedAmount = 1234;
+    same(net.shuyi_net_buffered(socket.id), 1234, "the amount");
+    socket.ws.bufferedAmount = 0x100000000;
+    same(net.shuyi_net_buffered(socket.id), 0x7fffffff, "capped");
+    same(net.shuyi_net_buffered(9999), 0, "an id that isn't open");
+  });
+
+  test("net: close closes the socket and forgets its id", function () {
+    var socket = dial_open();
+    socket.ws.receive("waiting");
+    net.shuyi_net_close(socket.id);
+    same(socket.ws.closes.length, 1, "closed");
+    same(net.shuyi_net_state(socket.id), 2, "closed");
+    same(net.shuyi_net_next_len(socket.id), -1, "its queue gone");
+    same(net.shuyi_net_close_code(socket.id), -1, "an id that isn't open");
+    net.shuyi_net_close(socket.id);
+    same(socket.ws.closes.length, 1, "a second close does nothing");
+  });
+
+  // The browser writes both percent-encoded: they reach the plugin as ASCII.
+  test("net: the hash and the query, from the page's location", function () {
+    var page = location.pathname;
+    history.replaceState(null, "", page + "?room=café#link=ws://127.0.0.1:7/é");
+    var hash = "#link=ws://127.0.0.1:7/%C3%A9";
+    var query = "?room=caf%C3%A9";
+    same(location.hash, hash, "the browser's hash");
+    same(location.search, query, "the browser's query");
+    same(net.shuyi_net_hash_len(), encoder.encode(hash).length, "the hash's length");
+    same(net.shuyi_net_hash(OUT, 64), encoder.encode(hash).length, "written");
+    same(text_at(OUT, encoder.encode(hash).length), hash, "the hash");
+    same(net.shuyi_net_query_len(), query.length, "the query's length");
+    put(OUT, "-");
+    same(net.shuyi_net_query(OUT, 3), query.length, "its length, too small a buffer");
+    same(text_at(OUT, 1), "-", "nothing written");
+    same(net.shuyi_net_query(OUT, 64), query.length, "written");
+    same(text_at(OUT, query.length), query, "the query");
+    history.replaceState(null, "", page);
+    same(net.shuyi_net_hash_len(), 0, "no hash");
+    same(net.shuyi_net_query_len(), 0, "no query");
+  });
+
+  var mouse = imports_of("shuyi_mouse");
+  var glcanvas = document.getElementById("glcanvas");
+
+  // Presses `button` on the canvas, or lets it go over the window.
+  function mouse_event(target, type, button) {
+    target.dispatchEvent(new MouseEvent(type, { button: button, bubbles: true }));
+  }
+
+  test("mouse: the plugin is shuyi_mouse, version 1", function () {
+    same(plugins.shuyi_mouse.version, 1, "the version");
+  });
+
+  test("mouse: a back press and release are each reported once", function () {
+    same(mouse.shuyi_mouse_pressed(), 0, "nothing pressed yet");
+    mouse_event(glcanvas, "mousedown", 3);
+    same(mouse.shuyi_mouse_down(), 1, "back down");
+    same(mouse.shuyi_mouse_pressed(), 1, "back pressed");
+    same(mouse.shuyi_mouse_pressed(), 0, "pressed once");
+    same(mouse.shuyi_mouse_released(), 0, "not released yet");
+    mouse_event(document.body, "mouseup", 3);
+    same(mouse.shuyi_mouse_down(), 0, "back up");
+    same(mouse.shuyi_mouse_released(), 1, "back released, off the canvas too");
+    same(mouse.shuyi_mouse_released(), 0, "released once");
+  });
+
+  test("mouse: a tap between two reads is a press and a release", function () {
+    mouse_event(glcanvas, "mousedown", 4);
+    mouse_event(glcanvas, "mouseup", 4);
+    same(mouse.shuyi_mouse_pressed(), 2, "forward pressed");
+    same(mouse.shuyi_mouse_released(), 2, "forward released");
+    same(mouse.shuyi_mouse_down(), 0, "nothing down");
+  });
+
+  test("mouse: losing the focus lets a held button go", function () {
+    mouse_event(glcanvas, "mousedown", 3);
+    same(mouse.shuyi_mouse_pressed(), 1, "back pressed");
+    window.dispatchEvent(new FocusEvent("blur"));
+    same(mouse.shuyi_mouse_down(), 0, "nothing down");
+    same(mouse.shuyi_mouse_released(), 1, "back released");
+    window.dispatchEvent(new FocusEvent("blur"));
+    same(mouse.shuyi_mouse_released(), 0, "released once");
+    mouse_event(glcanvas, "mousedown", 3);
+    same(mouse.shuyi_mouse_pressed(), 1, "the next press counts");
+    mouse_event(glcanvas, "mouseup", 3);
+    same(mouse.shuyi_mouse_released(), 1, "and its release");
+  });
+
+  test("mouse: other buttons, and a press off the canvas, are not read", function () {
+    for (var button = 0; button < 3; button++) {
+      mouse_event(glcanvas, "mousedown", button);
+    }
+    mouse_event(document.body, "mousedown", 3);
+    same(mouse.shuyi_mouse_pressed(), 0, "nothing pressed");
+    same(mouse.shuyi_mouse_down(), 0, "nothing down");
+    mouse_event(document.body, "mouseup", 0);
+    same(mouse.shuyi_mouse_released(), 0, "nothing released");
+  });
+
+  console.log("js-test: done");
+</script>
+</body>
+</html>

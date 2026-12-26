@@ -1,0 +1,17 @@
+// The playtest's checks (`cargo shuyi playtest`): how much each pilot of
+// `src/tools.rs`'s ENTRANTS should eat in a minute (3,600 steps). The
+// checks hold for seeds 0 to 19: the random pilot ate a median of 1 (at
+// most 2), the lookahead pilot a median of 15 (at most 21, and never
+// under 5).
+[
+    // Looking ahead for the food eats more than tapping at random.
+    Median(entrant: "lookahead", measure: "score", want: Higher, than: "random"),
+    // A pilot that looks ahead nearly always eats five; less means the
+    // board or the speed got too hard to steer, which blocks the run.
+    Rate(
+        entrant: "lookahead",
+        success: [(measure: "score", min: Some(5))],
+        band: (min: 80, max: 100),
+        floor: Some(50),
+    ),
+]

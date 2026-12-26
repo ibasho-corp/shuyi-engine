@@ -3,7 +3,7 @@ id: "3098"
 title: "Parked: Research: PICO-8 as a tier 3 target, what a cartridge can hold and how a Shuyi game gets there"
 type: research
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3004", "3011", "3013", "3014", "3015", "3016", "3022", "3026", "3002", "3019", "2225", "2739"]

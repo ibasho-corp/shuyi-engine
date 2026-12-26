@@ -26,9 +26,9 @@ pub const FILE: &str = "NOTICES.txt";
 /// The engine's repository: its crates' `repository`.
 const ENGINE_REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
-/// The engine's license texts, from the repository's root.
-const ENGINE_MIT: &str = include_str!("../../../LICENSE-MIT");
-const ENGINE_APACHE: &str = include_str!("../../../LICENSE-APACHE");
+/// The engine's license texts: this crate's copies of the repository's.
+const ENGINE_MIT: &str = include_str!("../LICENSE-MIT");
+const ENGINE_APACHE: &str = include_str!("../LICENSE-APACHE");
 
 /// What a license file's name starts with, in capitals.
 const LICENSE_FILES: [&str; 6] = [
@@ -68,6 +68,7 @@ impl Section {
 
 /// What a package is built for, as [`FILES`] says which carry a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Build {
     /// The web build: the shell's files beside the page.
     Web,
@@ -78,6 +79,7 @@ pub enum Build {
 /// A file of the engine's that reaches a game's package and isn't a
 /// crate. Every one has its row in `THIRD_PARTY_ASSETS.md` (a test).
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct EngineFile {
     /// The file in the engine's repository, or the folder of the crate it
     /// is compiled in from.
@@ -139,7 +141,10 @@ pub const FILES: [EngineFile; 4] = [
         license: "Zlib",
         text: (
             "crates/app/SDL_GameControllerDB-LICENSE.txt",
-            include_str!("../../app/SDL_GameControllerDB-LICENSE.txt"),
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/SDL_GameControllerDB-LICENSE.txt"
+            )),
         ),
         builds: &[Build::Native],
         within: Some("gilrs"),
@@ -152,7 +157,7 @@ pub const FILES: [EngineFile; 4] = [
         license: "Unicode-3.0",
         text: (
             "crates/assets/src/message/CLDR-LICENSE.txt",
-            include_str!("../../assets/src/message/CLDR-LICENSE.txt"),
+            include_str!(concat!(env!("OUT_DIR"), "/CLDR-LICENSE.txt")),
         ),
         builds: &[Build::Web, Build::Native],
         within: Some("shuyi-assets"),
@@ -529,13 +534,15 @@ fn crate_work(package: &Package) -> Work {
                 .then(|| format!("https://crates.io/crates/{}", package.name))
         })
         .unwrap_or_default();
+    // Each engine crate holds copies of the engine's two (`cargo xtask
+    // check-publish`): the texts are named as the engine's, once for all.
+    if package.repository.as_deref() == Some(ENGINE_REPOSITORY) {
+        work.texts = engine_texts();
+        return work;
+    }
     work.texts = license_files(package);
     if work.texts.is_empty() {
-        work.texts = if package.repository.as_deref() == Some(ENGINE_REPOSITORY) {
-            engine_texts()
-        } else {
-            written_texts(&work.license, &package.authors)
-        };
+        work.texts = written_texts(&work.license, &package.authors);
     }
     work
 }

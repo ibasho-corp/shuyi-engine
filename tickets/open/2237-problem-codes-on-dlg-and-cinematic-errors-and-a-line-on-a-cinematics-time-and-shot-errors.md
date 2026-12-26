@@ -3,7 +3,7 @@ id: "2237"
 title: "Problem codes on .dlg and cinematic errors, and a line on a cinematic's time and shot errors"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -37,6 +37,9 @@ So `skills/shuyi-dialogue/SKILL.md` (*When it fails*: "A `.dlg` problem
 carries no `code` of its own") and `skills/shuyi-cinematic/SKILL.md`
 (*When it fails*: a problem of the times or the shots names the shot)
 teach messages, where every other format's skill teaches codes.
+
+Amended 2026-12-22 (audit): where 3862 is done, the cinematic lines come
+from the parsed tree, not from a text search.
 
 ## Nick input
 
@@ -76,6 +79,11 @@ None.
     `error::line_of` or a helper like the keymap's `line_of_quoted`. A
     problem the game's `ShotCheck` reports for shot *n* goes on shot
     *n*'s line too, with no code. `from_source` calls `check_in`.
+- **Either order with 3862:** if 3862 is done, `check_in` finds its lines
+  with `ron_text`'s `Spans` (the parsed tree), and `line_of_quoted` is
+  gone; if not, write it with `error::line_of` or `line_of_quoted` as
+  above, and 3862 moves it onto `Spans`. A text search is wrong for a
+  section written on one line and for a name quoted earlier in the file.
 - **The docs:** `docs/formats.md`, *Checks after loading*, names the
   codes of the `.dlg` and cinematic checks, and `check_in` beside
   `cinematic::check`. Each code's page in `crates/cli/errors/` already
@@ -98,11 +106,11 @@ None.
   `SH2010` for the rest), and `check_in` places them on their track's
   line. If not, nothing to do (2364 gives its problems codes from this
   ticket's table, by its own clause).
-- **Either order with 2140:** if 2140 is done, its `@var`, `@set` and
-  `@if <test>` parse and check errors get codes too, from the table
-  above (`SH2001` for syntax, `SH2008` for an unknown variable, and so
-  on). If not, nothing to do (2140 gives its errors codes from the
-  content codes as this ticket set them out, by its own clause).
+- **From 2140 (done):** its `@var`, `@set` and `@if <test>` parse and
+  check errors (`dialogue/parse.rs`'s `var`, `set` and `condition`,
+  `check.rs`'s `set` and `test`) get codes too, from the table above
+  (`SH2001` for syntax, `SH2008` for a variable never declared, and so
+  on).
 
 **Out (do not do):**
 - new problem codes: every problem above fits a content code that

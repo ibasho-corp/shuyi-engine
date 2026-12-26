@@ -207,10 +207,11 @@ copy, and runs it. Free, and the fastest loop:
   of the page. 2528 (`shuyi web --serve`, open) will serve the folder
   and reload the page on each change; until then the reader serves `dist/`
   and reloads by hand.
-- **Hot reload of code** (2905, open) would keep the game's moment across
-  the rebuild instead of starting it over; it doesn't change the rebuild's
-  time, which is what the reader waits for. 2905 is to check this when it
-  chooses.
+- **Hot reload of code** (2905, done: ADR-0177) keeps the game's moment
+  across the rebuild instead of starting it over, once its web ticket
+  (3725) is built; it doesn't change the rebuild's time, which is what
+  the reader waits for, nor this page's choice
+  (`docs/research/2905-code-reload.md`, *The code pad*).
 - **The first build** builds the engine: 31 s native, 27 s for the web,
   on 24 cores; CI's 4-core runners take 44–65 s on Linux and 89–154 s on
   Windows for a new game (ADR-0120).
@@ -231,7 +232,7 @@ Way 4, on a machine GitHub runs and the reader's own account pays for,
 opened from a link, with nothing installed. The repository has a dev
 container: `.devcontainer/devcontainer.json` runs `scripts/setup-linux.sh`
 and registers the MCP server. The book's quick start links one
-(`codespaces.new/Zafnok/shuyi-engine?quickstart=1`).
+(`codespaces.new/ibasho-corp/shuyi-engine?quickstart=1`).
 
 ### What it costs, and who pays
 

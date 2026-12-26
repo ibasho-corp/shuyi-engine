@@ -192,10 +192,10 @@ impl CrashReport {
 
     /// The report's text: RON, with `\n` line endings on every OS.
     pub fn to_text(&self) -> String {
-        let config = ron::ser::PrettyConfig::new().indentor(" ").new_line("\n");
+        let config = shuyi_assets::ron::pretty_config().indentor(" ");
         // RON refuses no value a report holds; a hook writes nothing rather
         // than panic.
-        ron::ser::to_string_pretty(self, config).unwrap_or_default()
+        shuyi_assets::ron::to_string_pretty(self, config).unwrap_or_default()
     }
 
     /// The report `text` holds, or why it holds none: text over

@@ -1,11 +1,12 @@
 ---
 id: "2366"
-title: "Parked: Captions for sound effects and music, not speech: a caption key on each cue, a player setting, and a strip the engine paints over every screen"
+title: "Captions for sound effects and music, not speech: a caption key on each cue, a player setting, and a strip the engine paints over every screen"
 type: feature
 milestone: "Engine: accessibility"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: []
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2366 — Captions for sound effects and music, not speech
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need): the game doesn't ask for it, so this waits until after the MVP (`docs/ROADMAP.md`). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): accessibility moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -63,7 +64,7 @@ What Shuyi has today (checked 2026-10-21):
   `crates/cli/src/contract/session.rs:84`) list each one by cue id.
 - `Settings` (`crates/ui/src/settings.rs`) has text speed, fullscreen,
   the theme, two volumes and the layout. Each game saves them in its own
-  form (`GameSettings::to_ron`): the toy, hello-grid and both templates.
+  form (`GameSettings::to_ron`): the toy and hello-grid.
   `layout` is `pub(crate)`, so no game builds `Settings` as a struct
   literal.
 - `GlyphBuffer::print` writes cells but leaves sprites and overlays over
@@ -181,11 +182,10 @@ None.
 - **Saved forms:** every `GameSettings` in the repository saves the
   field, and a saved form without it reads off (`#[serde(default)]`, as
   today): the toy's (`crates/ui/src/toy.rs`), hello-grid's
-  (`examples/hello-grid/src/settings.rs`), the grid template's
-  (`templates/grid/crates/game/src/settings.rs`), and the engine's
+  (`examples/hello-grid/src/settings.rs`), and the engine's
   `impl GameSettings for ()` (`crates/ui/src/settings.rs`, from 2511),
-  which the blank template uses. `cargo fmt --all`
-  doesn't format `templates/`; CI's templates job does.
+  which the template (`templates/shuyi-default`) uses: it has no
+  settings file of its own.
 - **Text:** `options.row.sound_captions` ("Sound captions") and
   `sound_captions.repeat` go in `crates/ui/src/toy/en.ron` and
   `examples/hello-grid/files/en.ron`. **Either order with 2351:** if it
@@ -257,9 +257,6 @@ None.
     `new` leaves `caption` at `None`. **From 2084 (done):** so is
     `MusicCue`, with `MusicCue::new`, which leaves `caption` at `None`
     too.
-  - **2218:** if it is done, its `AudioManifestRon` writer writes
-    `caption` only when it is `Some`, in the implicit-`Some` form, and
-    its round trip covers a captioned cue. If not, 2218 does it.
 - **What changes for the game:**
   - `SoundCue` and `MusicCue` gain a public field. `SoundCue`'s breaks
     no game: it is `#[non_exhaustive]` since 2024, and the game moves
@@ -272,6 +269,9 @@ None.
   - `pack::VERSION` goes up, so a baked pack is baked again.
   - The game's PR that moves the pin follows this one. Whether the game
     captions any cue is the game's choice.
+- **Either order with 2218:** if 2218 is done, its `--print` answers
+  `caption` as the audio manifest writes it, so this ticket writes no
+  writer for it; if not, nothing to do (2218 prints the file's own text).
 
 **Out (do not do):**
 - speech: voice lines are already text in the text box, and the visual
@@ -299,7 +299,7 @@ None.
    `crates/ui/src/game.rs`, `crates/ui/src/ctx.rs`, `settings.rs`,
    `screens/options.rs`, `toy.rs`, `crates/ui/tests/it/audio.rs` (the
    toy's `Beeper` Harness), and hello-grid's `sound.rs`, `screens.rs`,
-   `screens/stage.rs`, `settings.rs` and `lib.rs`. Read 2218,
+   `screens/stage.rs`, `settings.rs` and `lib.rs`. Read
    2322, 2323, 2340, 2342, 2344, 2345, 2351 and 2225, and note which are
    done.
 2. Add the `caption` field, the implicit-`Some` read and the `cc.` rule

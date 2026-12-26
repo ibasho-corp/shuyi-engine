@@ -3,10 +3,10 @@ id: "2507"
 title: "Parked: The editor shell: shuyi edit, the live view with the debug channels, the tree of what is running, and an inspector over settings files"
 type: feature
 milestone: "Engine: editor"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
-blocked_by: ["2506", "2220", "2515", "2907", "2521", "3232", "3416", "3417"]
+blocked_by: ["2506", "2220", "2515", "2907", "2521", "3232", "3416", "3417", "3773"]
 nick_input: sign-off
 completed:
 ---
@@ -65,7 +65,7 @@ comments on how it feels and looks.
     editor asks 3416's live-link `Pick` for the sources there and
     selects that file and pointer in the tree and the inspector.
     Dragging a handle gizmo (3416's `Handles`) writes the value through
-    3417's `patch`, as `shuyi attach --drag` does, and the game shows
+    3773's `patch`, as `shuyi attach --drag` does, and the game shows
     it after hot reload.
 
   Pause, step and going back are actions sent as `act` steps over the
@@ -81,10 +81,10 @@ comments on how it feels and looks.
   a game builds with `Headless::with_scene`). That holds whatever store
   the stage keeps them in: a plain struct behind `TurnRules`, 1119's
   `Arena<T>` or `shuyi-ecs`'s `World` (2107). The tree reads the dump,
-  never a store. **Either order with 2904:** if 2904 is done, its
-  ADR's part on what the tools read says the same, so cite it; if
-  not, nothing changes here (2904's ADR writes the rule down, as its
-  own clause says). The live link doesn't carry `data` (2521's Out),
+  never a store. **From 2904 (done):** ADR-0189 §5 (what the tools
+  read) says the same: saves by id, entity inspection and the editor's
+  tree read a stage's dump and its hash, and a tool lists entities by
+  walking the dump's value tree, with nothing per store; cite it. The live link doesn't carry `data` (2521's Out),
   so 2506 adds it. **Either order with 1120:** if 1120 is done, under
   a stage that has them, its world layers; if not, nothing here (1120
   adds them). Choosing a node turns on the matching channel and, if
@@ -100,9 +100,9 @@ comments on how it feels and looks.
     `shuyi_cli::hints::FieldHints` (3418), and the game's own panels
     come from the `panels` contract operation (3418): the editor draws
     their `Table` and `Properties` bodies and applies a panel's action
-    through 3417's patch operation;
+    through 3773's patch operation;
   - it writes the file back through the contract's `patch` operation
-    (3417), keeping comments and field order, with the hash it read as
+    (3773), keeping comments and field order, with the hash it read as
     `base`, so a file changed on disk since it was opened is refused
     and reloaded;
   - the game reloads it by 2220's hot reload (`Hot<T>`);
@@ -114,7 +114,7 @@ comments on how it feels and looks.
   variants for the drop-downs come from ADR-0084 (2907's: a JSON
   Pointer, and the type's schema in serialize mode). 2506 adds only what the inspector needs beyond them.
 - **Undo and redo** within a session, per **[2506]**: each step is a
-  patch's `inverse` ops (3417).
+  patch's `inverse` ops (3773).
 - A **README** section on `shuyi edit`.
 - **The skill pack. From 1134 (done):** its `shuyi-test` skill
   (`skills/shuyi-test/SKILL.md`) gets a section on `shuyi edit`, beside
@@ -130,8 +130,8 @@ comments on how it feels and looks.
 
 ## Implementation steps
 
-1. Read the ADRs of 2506, 2515, 2907 (ADR-0084), 2904 (what the tools read, if
-   2904 is done) and 2521; the code of 2521, 2315 and 2316; 1129's
+1. Read the ADRs of 2506, 2515, 2907 (ADR-0084), 2904 (ADR-0189 §5,
+   what the tools read) and 2521; the code of 2521, 2315 and 2316; 1129's
    contract and 2220's hot reload; and 3416's `Pick`, `Handles` and
    `--drag`.
 2. Add the contract operations 2506 named, with their JSON and CLI

@@ -5,8 +5,11 @@
 - **Related tickets:** 3438 (this), 3413 (doc aliases and the plain-text
   API), 3442 (one spelling of identifiers), 3520 (the genre kits behind
   features)
-- **Amends:** ADR-0036 §6 (the prelude in `shuyi-platform`: "nothing
-  else")
+- **Amends:** ADR-0036 §6 (the prelude in `shuyi-platform`: "nothing else";
+  the domain preludes beside it)
+- **Governs:** `crates/shuyi/src/lib.rs`, `crates/xtask/src/imports.rs`,
+  `tools/imports.ron`, `crates/core/src/lib.rs`, `crates/cli/src/lib.rs`,
+  `crates/platform/src/lib.rs`
 
 ## Context
 
@@ -92,7 +95,7 @@ taught a deep one.
 - A glob of `shuyi::prelude` brings the four module names (`grid`,
   `text`, `audio`, `test`) into scope; a game's own module of that name
   shadows the glob, as Rust does for every glob.
-- The game (`Zafnok/visions-of-shuyi`) is outside the check: its own code
+- The game (`ibasho-corp/visions-of-shuyi`) is outside the check: its own code
   keeps its paths, all of which still resolve.
 
 ## Alternatives considered

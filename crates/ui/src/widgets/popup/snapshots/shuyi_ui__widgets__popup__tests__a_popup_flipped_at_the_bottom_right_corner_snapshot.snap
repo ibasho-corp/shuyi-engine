@@ -1,0 +1,29 @@
+---
+source: crates/ui/src/widgets/popup/tests.rs
+expression: buf.to_snapshot(&ctx.palette)
+---
+......................
+......................
+......................
+.............┌──────┐.
+.............│ Use  │.
+.............│ Sell │.
+.............│ Drop │.
+.............└──────┘.
+......................
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaabbbbbbbba
+aaaaaaaaaaaaabccccccba
+aaaaaaaaaaaaabddddddba
+aaaaaaaaaaaaabeeeeeeba
+aaaaaaaaaaaaabbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:panel bg:focus
+d = fg:text_dim bg:panel
+e = fg:text bg:panel

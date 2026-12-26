@@ -6,33 +6,70 @@
 //!
 //! A forwarded server is the project's `command` and `mcp` ([`words`]),
 //! run in the project's root with pipes to its stdin, stdout and stderr,
-//! and [`FORWARDED`] set, so it answers every call itself. It gets an
+//! and [`FORWARDED`] set, so it answers every call itself, and
+//! [`super::TOOLS_VAR`] naming the groups of tools this server lists
+//! (`--tools`), so it lists and refuses the same. It gets an
 //! `initialize` without roots as it starts, and its build runs while the
 //! server goes on. It ends when its stdin closes: when the server drops it,
 //! or ends, or is killed.
 //!
 //! [`Forwarding`] is the seam the server starts them and looks up
 //! workspaces through ([`Processes`] for real), so its tests run no cargo.
+//! It also says whether a workspace's server could differ from this one
+//! ([`origin`]): one that can't starts at the first call that needs it.
+
+pub mod origin;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::child::keep_tail;
+pub use origin::Origin;
+
+use super::child::{Grouped, SAID, STOPPING, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
+use crate::progress::Step;
 use crate::project::Project;
 
 /// The environment variable a forwarded server is started with: it hands
 /// nothing on, so a server is never forwarded twice.
 pub const FORWARDED: &str = "SHUYI_MCP_FORWARDED";
+
+/// The groups of tools this server lists: a forwarded server is started
+/// with them in [`super::TOOLS_VAR`], so it lists and refuses the same
+/// ([`hand_on_groups`]).
+static GROUPS: OnceLock<String> = OnceLock::new();
+
+/// Hands `groups` on to every forwarded server this process starts, `all`
+/// too, so a `--tools` here wins over the environment there as it does
+/// here.
+pub(crate) fn hand_on_groups(groups: super::Groups) {
+    let _ = GROUPS.set(groups.to_string());
+}
+
+/// `args` without a `--tools` and the groups after it: a forwarded
+/// server's entry may name its own, and the groups this server hands on
+/// ([`hand_on_groups`]) are the ones it lists.
+fn without_tools(args: &[String]) -> Vec<String> {
+    let mut kept = Vec::with_capacity(args.len());
+    let mut words = args.iter();
+    while let Some(word) = words.next() {
+        if word == "--tools" {
+            words.next();
+        } else {
+            kept.push(word.clone());
+        }
+    }
+    kept
+}
 
 /// The id of the `initialize` request a forwarded server gets.
 const INITIALIZE: u64 = 0;
@@ -61,6 +98,20 @@ pub trait Forward {
     fn response(&mut self, _: u64) -> Option<Result<Value, String>> {
         None
     }
+
+    /// How far it has got with the call sent with the `progressToken`
+    /// `token`: the last `notifications/progress` it sent for it, read as
+    /// [`Self::response`] reads, and forgotten once that call's response
+    /// is read. None if it sent none (the default).
+    fn progress(&self, _token: &str) -> Option<Step> {
+        None
+    }
+
+    /// How long it took from its start to its answer to `initialize`, its
+    /// build included, once it has answered: none before (the default).
+    fn took(&self) -> Option<Duration> {
+        None
+    }
 }
 
 /// Looks up workspaces and starts forwarded servers.
@@ -71,6 +122,14 @@ pub trait Forwarding<'a> {
 
     /// A forwarded server: `words` run in `root`.
     fn spawn(&self, words: &[String], root: &Path) -> Box<dyn Forward + 'a>;
+
+    /// Whether the server of the workspace at `workspace` could answer
+    /// otherwise than this one: then it starts at the roots' answer, so
+    /// its tools and docs are the session's at once; else at the first
+    /// call that needs it (ADR-0223). True unless it says otherwise.
+    fn differs(&self, _workspace: &Path) -> bool {
+        true
+    }
 }
 
 /// The words that start the server of the project at `root`, in the
@@ -166,11 +225,25 @@ fn plain(path: PathBuf) -> PathBuf {
 }
 
 /// Looks up workspaces with cargo and starts forwarded servers as
-/// processes.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Processes;
+/// processes; a workspace's server differs from this one unless git says
+/// it would be built from what this one was built from ([`Origin`]).
+#[derive(Debug, Clone, Default)]
+pub struct Processes {
+    origin: Origin,
+}
+
+impl Processes {
+    /// Forwarding for a server built from `origin`.
+    pub fn new(origin: Origin) -> Self {
+        Self { origin }
+    }
+}
 
 impl<'a> Forwarding<'a> for Processes {
+    fn differs(&self, workspace: &Path) -> bool {
+        self.origin.differs(workspace)
+    }
+
     fn workspace(&self, folder: &Path) -> Option<PathBuf> {
         let cargo = crate::cargo();
         let output = Command::new(cargo)
@@ -216,7 +289,7 @@ impl Forward for Failed {
 pub struct Process {
     /// What it is, for errors: `the project's own server ("…" in …)`.
     named: String,
-    child: Option<Child>,
+    child: Option<Grouped>,
     stdin: Option<Box<dyn Write + Send>>,
     lines: Receiver<String>,
     tail: Arc<Mutex<Vec<u8>>>,
@@ -224,11 +297,24 @@ pub struct Process {
     copied: Option<Receiver<()>>,
     /// Whether it answered `initialize`, once known.
     state: Option<Result<(), String>>,
+    /// When it started: when it was sent `initialize`, or launched.
+    began: Instant,
+    /// When its answer to `initialize` came, as the thread that reads its
+    /// stdout saw it: none until then, or when nothing reads it so (its
+    /// lines given to [`Self::new`]), and its answer is timed as read.
+    answered: Arc<Mutex<Option<Instant>>>,
+    /// How long it took to answer `initialize`, once it has.
+    took: Option<Duration>,
     /// The id of its next request.
     next: u64,
     /// The responses read while waiting for another, by id: a task's,
     /// read while a call waited.
     kept: BTreeMap<u64, Value>,
+    /// The last `notifications/progress` it sent for each call, by its
+    /// `progressToken`.
+    progress: BTreeMap<String, Step>,
+    /// The `progressToken` of each request sent with one, by its id.
+    tokens: BTreeMap<u64, String>,
 }
 
 impl Process {
@@ -248,8 +334,13 @@ impl Process {
             tail,
             copied: None,
             state: None,
+            began: Instant::now(),
+            answered: Arc::default(),
+            took: None,
             next: INITIALIZE + 1,
             kept: BTreeMap::new(),
+            progress: BTreeMap::new(),
+            tokens: BTreeMap::new(),
         };
         process.write(&json!({
             "jsonrpc": "2.0",
@@ -276,30 +367,43 @@ impl Process {
             return Err(format!("{named} has no command"));
         };
         eprintln!("mcp: {} is answered by {named}", root.display());
-        let spawned = Command::new(program)
-            .args(args)
-            .current_dir(root)
-            .env(FORWARDED, "1")
-            // So `cargo` picks the toolchain of the project's checkout.
-            .env_remove("RUSTUP_TOOLCHAIN")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
+        let began = Instant::now();
+        let mut command = Command::new(program);
+        if let Some(groups) = GROUPS.get() {
+            command.env(super::TOOLS_VAR, groups);
+        }
+        // In a group of its own: ending it ends its build too.
+        let spawned = spawn_grouped(
+            command
+                .args(without_tools(args))
+                .current_dir(root)
+                .env(FORWARDED, "1")
+                // So `cargo` picks the toolchain of the project's checkout.
+                .env_remove("RUSTUP_TOOLCHAIN")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        );
         let mut child = match spawned {
             Ok(child) => child,
             Err(e) => return Err(format!("{named} didn't start: {e}")),
         };
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            let _ = child.kill();
+        let (Some(stdin), Some(stdout), Some(stderr)) = child.pipes() else {
+            child.end();
             return Err(format!("{named} started without its pipes"));
         };
         let (sent, lines) = channel();
+        let answered = Arc::new(Mutex::new(None));
+        let heard = Arc::clone(&answered);
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
+                if let Ok(mut heard) = heard.lock()
+                    && heard.is_none()
+                    && answers_initialize(&line)
+                {
+                    *heard = Some(Instant::now());
+                }
                 if sent.send(line).is_err() {
                     break;
                 }
@@ -315,6 +419,8 @@ impl Process {
         let mut process = Self::new(named, Box::new(stdin), lines, tail);
         process.child = Some(child);
         process.copied = Some(copied);
+        process.began = began;
+        process.answered = answered;
         Ok(process)
     }
 
@@ -334,15 +440,14 @@ impl Process {
             return why.clone();
         }
         self.stdin = None;
-        let status = self
-            .child
-            .as_mut()
-            .and_then(|child| child.wait().ok())
-            .and_then(|status| status.code());
-        // Its stderr closes as it ends: let the copy catch up, briefly.
-        if let Some(copied) = &self.copied {
-            let _ = copied.recv_timeout(Duration::from_secs(1));
-        }
+        // A moment to end by itself and say why, then it is ended, with
+        // what it started: aside, so the server goes on. The copy of its
+        // stderr has caught up once it has ended.
+        let status = self.child.take().and_then(|child| {
+            let ended = child.end_aside(self.copied.take(), STOPPING);
+            ended.recv_timeout(SAID).ok().flatten()
+        });
+        let status = status.and_then(|status| status.code());
         let tail = self
             .tail
             .lock()
@@ -365,6 +470,7 @@ impl Process {
     /// that one is asked for.
     fn read_to(&mut self, id: u64, wait: bool) -> Result<Option<Value>, String> {
         if let Some(message) = self.kept.remove(&id) {
+            self.settled(id);
             return Ok(Some(message));
         }
         loop {
@@ -386,12 +492,30 @@ impl Process {
                 continue;
             };
             match message.get("id").and_then(Value::as_u64) {
-                Some(of) if of == id => return Ok(Some(message)),
+                Some(of) if of == id => {
+                    self.settled(id);
+                    return Ok(Some(message));
+                }
                 Some(of) => {
                     self.kept.insert(of, message);
                 }
+                None if message["method"] == "notifications/progress" => {
+                    let params = &message["params"];
+                    if let (Some(token), Some(step)) =
+                        (params["progressToken"].as_str(), step_of_note(params))
+                    {
+                        self.progress.insert(token.to_owned(), step);
+                    }
+                }
                 None => {}
             }
+        }
+    }
+
+    /// Forgets the steps of the request `id`, whose response was read.
+    fn settled(&mut self, id: u64) {
+        if let Some(token) = self.tokens.remove(&id) {
+            self.progress.remove(&token);
         }
     }
 
@@ -407,8 +531,29 @@ impl Process {
         if !self.write(&request) {
             return Err(self.stopped());
         }
+        if let Some(token) = params["_meta"]["progressToken"].as_str() {
+            self.tokens.insert(id, token.to_owned());
+        }
         Ok(id)
     }
+}
+
+/// Whether the output `line` is the answer to `initialize` (its id,
+/// with a result or an error).
+fn answers_initialize(line: &str) -> bool {
+    serde_json::from_str::<Value>(line)
+        .is_ok_and(|message| message.get("id").and_then(Value::as_u64) == Some(INITIALIZE))
+}
+
+/// The step a `notifications/progress`'s `params` say: its message, its
+/// progress and its total.
+fn step_of_note(params: &Value) -> Option<Step> {
+    let message = params["message"].as_str()?;
+    let mut step = Step::new(message).with_done(params["progress"].as_u64().unwrap_or(0));
+    if let Some(total) = params["total"].as_u64() {
+        step = step.with_total(total);
+    }
+    Some(step)
 }
 
 impl Forward for Process {
@@ -419,6 +564,9 @@ impl Forward for Process {
                 Err(why) => Err(why),
                 Ok(Some(answer)) if answer.get("result").is_some() => {
                     self.write(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+                    let heard = self.answered.lock().ok().and_then(|heard| *heard);
+                    let at = heard.unwrap_or_else(Instant::now);
+                    self.took = Some(at.saturating_duration_since(self.began));
                     Ok(())
                 }
                 Ok(Some(answer)) => Err(format!(
@@ -444,21 +592,26 @@ impl Forward for Process {
     fn response(&mut self, id: u64) -> Option<Result<Value, String>> {
         self.read_to(id, false).transpose()
     }
+
+    fn progress(&self, token: &str) -> Option<Step> {
+        self.progress.get(token).cloned()
+    }
+
+    fn took(&self) -> Option<Duration> {
+        self.took
+    }
 }
 
 impl Drop for Process {
-    /// Closes its stdin, which ends it, and makes sure it has ended.
+    /// Closes its stdin, which ends it, and makes sure it has ended, with
+    /// what it started (its process group, on Unix).
     fn drop(&mut self) {
         self.stdin = None;
         if let Some(child) = self.child.as_mut() {
             // A moment to end by itself, as a server does when its stdin
-            // closes; then it is ended.
-            let _ = self
-                .copied
-                .as_ref()
-                .map(|copied| copied.recv_timeout(Duration::from_millis(500)));
-            let _ = child.kill();
-            let _ = child.wait();
+            // closes, ending its own hosts (each in a group of its own).
+            // Then it is ended, with what else its group holds.
+            child.end_after(self.copied.as_ref(), Duration::from_millis(500));
         }
     }
 }

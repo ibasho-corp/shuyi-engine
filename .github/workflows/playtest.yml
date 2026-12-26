@@ -92,6 +92,11 @@ permissions:
   contents: read
 
 env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -192,12 +197,24 @@ jobs:
         uses: ./.github/actions/private-files
         with:
           key: ${{ secrets.PRIVATE_ASSETS_KEY }}
-      - run: rustup show
+      # The game's Rust, from its folder's rust-toolchain.toml, through the
+      # script that tries again through a network blip (ticket 4231): the
+      # caller's own copy at its root, as the template's games have it. A
+      # game made before it has none, and installs in one try.
+      - name: Install the game's Rust
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/scripts/install-rust.sh" ]; then
+            bash "$GITHUB_WORKSPACE/scripts/install-rust.sh"
+          else
+            echo "::notice::no scripts/install-rust.sh at the repository's root: installing Rust in one try (the engine's template has the script)"
+            rustup show
+          fi
       # Nothing that embeds the private files leaves the job (game ADR-0117
       # §4): no step uploads an artifact, and a game with private files
       # caches no build, which a fork's pull request could restore.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
       - name: Install system packages
         if: inputs.system-packages != ''
@@ -205,7 +222,8 @@ jobs:
           PACKAGES: ${{ inputs.system-packages }}
         run: |
           # shellcheck disable=SC2086 # one word a package
-          sudo apt-get update && sudo apt-get install -y $PACKAGES
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
       - name: Build
         if: inputs.build != ''
         env:

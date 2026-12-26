@@ -38,8 +38,8 @@ The code is `shuyi_assets::format` (`crates/assets/src/format.rs`).
   its file names. `Bundle::file`, `DecodeCx::text` and
   `Bundle::test_part`'s text are a `Cow<'static, str>`, `None` when not
   UTF-8, and `load_each` lends each file's text (`LoadFile::text`) for its
-  parse. Every layer today (embedded, a table, `Layer::owned`, a pack)
-  lends its bytes, `Cow::Borrowed`, so nothing is copied; a layer that
+  parse. Every layer today (embedded, a table, `Layer::owned`, a pack
+  opened whole or by its index) lends its bytes, `Cow::Borrowed`, so nothing is copied; a layer that
   reads its files on demand, from a pack too big to keep
   (`pack::Index::into_layer`, below), hands them out owned, `Cow::Owned`,
   for the reader to drop. Paths stay
@@ -47,6 +47,10 @@ The code is `shuyi_assets::format` (`crates/assets/src/format.rs`).
   `load_under` and `load_each`. A value a game keeps for the whole run
   (a font's bits) keeps the borrowed bytes as they are, and leaks only
   owned ones.
+- **A few files of different kinds** come together with
+  `formats.load_all::<(A, B)>(&bundle, [a, b])` (two to four kinds, each
+  found as `load` finds it): all of them, or every file's errors, in the
+  order of the ids (`format::Kinds`, ticket 2298).
 - **A folder's assets** come all or nothing over a tree with
   `formats.load_under::<K>(&bundle, dir)`, or file by file in one folder
   with `formats.load_each::<K>(&bundle, dir)`, each with its asset or its
@@ -86,18 +90,169 @@ The code is `shuyi_assets::format` (`crates/assets/src/format.rs`).
   through its `DecodeCx` (a sidecar's picture, a manifest's sounds, a
   pack's English). A check against another kind of asset runs after,
   on the assets loaded (below).
+- **A map holds a key once.** In a RON file, a key written twice in one
+  map `{ }`, at any depth, is an error at its second place (`SH2009`,
+  ticket 3857): serde alone keeps the last and drops the others without a
+  word. `ron::parse_ron`, `parse_ron_implicit_some` and `parse_ron_seed`
+  check it, so every engine kind, a game's `Ron<T>`, a map's header and an
+  import settings section do. Keys are compared as they are written, the
+  white space and comments in them left out: `(1,8)` repeats `(1, 8)`,
+  but `"a"` beside `r"a"`, or `1` beside `0x1`, is not seen. The read
+  hashes each map's keys as it goes (about a tenth of its time) and walks
+  the text for the place only when two are equal. `parse_ron_value` leaves
+  the check out, for a value a program wrote (a component of a world's
+  dump). A JSON table keeps the last of two equal keys, as JSON readers do.
 - **`meta` is reserved.** No format may claim the extension `meta`:
   `register` and `replace` refuse it (`RegisterError::Reserved`). It is
   the extension of import settings files (below), so no walker over a
   folder reads one as an asset.
 - **Never a panic.** Bytes may come from mods or downloads. Every
   built-in format has a property test that random bytes, and its own
-  fixtures with a few characters changed, never make it panic.
+  fixtures with a few characters changed, never make it panic, and every
+  registered format is fuzzed in CI too ([*Fuzzing*](#fuzzing)).
 - **Watched.** A front end may set one watch of every decode for the
   process, `format::watch_decodes`: told the kind before each decode,
   and its file, size and result after. A debug build of `shuyi-app` tags
   what each decode allocates with its kind this way, in the heap
   counter.
+
+## Untrusted files
+
+Which bytes the engine reads as hostile, and what it promises about them
+([ADR-0172](adr/0172-fuzzing-in-ci-every-registered-format-the-pack-and-the-script-sandbox.md),
+ticket 3552).
+
+**Untrusted:**
+
+- every file a run-time layer brings (a mod, a player's levels: a
+  bundle's layers from outside the binary);
+- a mod's scripts (`shuyi-script`);
+- downloaded content;
+- packs (`.shuyipak`);
+- saves and records a player shares;
+- network messages: lockstep's, from a peer (`shuyi_net::lockstep::wire`,
+  ticket 1140).
+
+**Promised**, for every registered format and the pack:
+
+- no undefined behaviour in the engine's decoders: `unsafe` is forbidden
+  in `shuyi-assets` (the root `Cargo.toml`'s `unsafe_code = "forbid"`);
+- no panic;
+- memory within the documented limits: each format's `max_bytes` and the
+  registry's `Limits` ([*The rules*](#the-rules)), `image::MAX_SIDE`, and
+  the pack's `MAX_FILES`, `MAX_UNPACKED_BYTES` and LZ4 ratio;
+- a decode that ends: the fuzz job allows an input 10 seconds;
+- the same result from the same bytes within a run (across machines:
+  the golden tables of ticket 2116).
+
+And for the script sandbox: any text compiles and runs within its
+`Limits` to a value or a `ScriptError`, the same one each time, never a
+panic, a stack overflow or a hang.
+
+And for lockstep's messages: any bytes from a peer are a message or a
+`WireError`, never a panic, nested no deeper than the form's limit of 128
+(ADR-0218); a
+session that reads them goes on, or stops with why, the same each time,
+holding no more than `MAX_AHEAD` turns ahead of its own and no turn longer
+than `MAX_TURN`.
+
+**Not promised:**
+
+- a pack's authenticity: its checksums catch damage, not attackers
+  ([ADR-0023](adr/0023-the-pack-one-indexed-file-of-baked-assets-proven-equal-to-its-sources.md));
+- which files a mod may replace: that is the game's mod rules;
+- running untrusted native code: a format is a crate compiled in
+  ([ADR-0007](adr/0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md) §2);
+- what a script decides inside the sandbox: what it may change is the
+  game's rules.
+
+**Read, but not fuzzed here**, each with what tests it today:
+
+- the backend's decoders. `shuyi-app` hands PNG bytes to macroquad's
+  `Image::from_file_with_format` (`crates/app/src/render.rs`,
+  `crates/app/src/lib.rs`; `image` 0.24 with `png` 0.17), and sound bytes
+  to `shuyi-sound`'s adapters (`crates/app/src/audio/in_house.rs`; `hound`,
+  `lewton`, `claxon` and `nanomp3`), whose tests hold that a damaged file
+  is an error;
+- the files `shuyi-ui` and `shuyi-core` read from storage:
+  `Profiles::from_ron` (`crates/ui/src/profiles.rs`), the key bindings
+  (`crates/ui/src/input/bindings.rs`) and `SaveHeader`
+  (`crates/core/src/save.rs`), each with its own tests;
+- session records and replays (`crates/cli/src/contract/replay.rs`).
+- an ECS world's dump, read back by `shuyi_ecs::World::load`
+  (`crates/ecs/src/dump.rs`, ticket 2179): a text that isn't a dump, a
+  name no type is registered under, or an allocator, a part or a column
+  order that disagrees is a `LoadError`, never a panic or two entities on
+  one id (`crates/ecs/src/tests/dump.rs`, with a round trip over random
+  worlds).
+
+## Fuzzing
+
+The fuzz job (`.github/workflows/fuzz.yml`, which CI calls on a pull request,
+[ADR-0172](adr/0172-fuzzing-in-ci-every-registered-format-the-pack-and-the-script-sandbox.md))
+runs cargo-fuzz over the targets of the fuzz crate, `fuzz/`, outside the
+workspace, on a dated nightly, on Linux in CI only:
+
+- `formats`: every format of `shuyi_assets::fuzz::registry()` on each
+  input, alone (at `a.<its first extension>`), then, for the formats
+  that read the files a file names (`font-atlas`, `proportional-font`,
+  `bmfont`, `audio-manifest`, `lang-pack`, `atlas`, `animation-set`), inside `fuzz::fixtures()`, each at the path
+  where it finds them. Every input goes through every format, so a kept
+  input still reaches its format after another is registered;
+- `pack`: each input opened as a pack, then read as a plan for one
+  that is written, changed, its checksum made right again, and opened;
+  each file of a pack that opens goes through every format;
+- `script`: each input as a script (`shuyi_script::fuzz::script`),
+  compiled, run and its `main` called in the sandbox, with the
+  dictionary `fuzz/script.dict` of the names a script can call;
+- `net_messages`: each input as a lockstep message
+  (`shuyi_net::fuzz::messages`): decoded with two commands, tic-tac-toe's
+  square and one of many shapes, a message that decodes encoded and
+  decoded again to itself, then sent by a peer whose hello passed to a
+  session of tic-tac-toe, which reads it: the handshake, a command and
+  its state hash, a catch-up's turns and a desync told are all its one
+  `Message`.
+
+Each driver makes its pass twice and fails when the two differ. A pull
+request that changes the crates fuzzed runs each target for 60 seconds,
+from the seeds and the corpus the weekly run kept. The weekly run
+(Sunday, or started by hand) runs each for 15 minutes, then minimizes
+the corpus (`cargo fuzz cmin`) and saves it for the next runs.
+
+The random search is this job's alone. The formats' property tests
+(`crates/assets/src/format/builtin_tests.rs`) run on a fixed seed
+(ticket 2297): their cases are the same on every run, so a failure there
+is its pull request's own.
+
+**A crash** fails the job, which uploads its input. It becomes a bug
+ticket, and its fix's PR keeps the input, minimized with `cargo fuzz
+tmin` when that works, in `crates/assets/tests/fuzz-regressions/formats/`
+or `pack/` (a script's in `crates/script/tests/fuzz-regressions/`): each
+folder's `README.md` says how a file is named. `cargo test --workspace`
+replays them on stable, everywhere. To replay a crash on your machine,
+put the input in its folder and run
+
+```bash
+cargo test -p shuyi-assets --test it fuzz
+cargo test -p shuyi-script --test fuzz   # a script's
+```
+
+**A format joins the fuzz registry** with no fuzz code of its own:
+
+- a format in `Formats::standard()` is there already;
+- a format of a game's types gets a line in `fuzz::registry()`
+  (`crates/assets/src/fuzz.rs`, `register_games`), with a sample type of
+  that module's own;
+- an engine format behind a cargo feature adds that feature to `fuzz`'s
+  list in `crates/assets/Cargo.toml`;
+- a format that reads other files a file names joins `IN_FIXTURES`, the
+  walk inside `fixtures()`, and those files join `fixtures()`;
+- an engine kind the pack bakes (a line of `every_kind()` in
+  `crates/assets/src/pack/tests.rs`) adds its kind to the `baked!` list
+  of `fuzz.rs`.
+
+The fuzz module's tests fail when a standard format's feature or a baked
+kind is left out.
 
 ## The built-in formats
 
@@ -116,13 +271,23 @@ The standard ones, in `Formats::standard()`:
 | audio manifest | `audio::AudioManifest` | `audio::AudioManifestRon` | `audio-manifest` | `ron` | none | 4 MiB |
 | credits | `credits::CreditsFile` | `credits::CreditsRon` | `credits` | `ron` | none | 4 MiB |
 | font atlas | `font::FontAtlasDef` | `font::FontAtlasRon` | `font-atlas` | `ron` | none | 4 MiB |
+| proportional font | `font::ProportionalFont` | `font::ProportionalFontRon` | `proportional-font` | `ron` | none | 4 MiB |
+| proportional font | `font::ProportionalFont` | `font::bmfont::BmFont` (BMFont's text form) | `bmfont` | `fnt` | `info ` | 4 MiB |
 | palette | `palette::PaletteDef` | `palette::PaletteRon` | `palette` | `ron` | none | 4 MiB |
 | pattern map | `onebit::PatternMapDef` | `onebit::PatternMapRon` | `pattern-map` | `ron` | none | 4 MiB |
 | lights | `lighting::Lighting` | `lighting::LightingRon` | `lights` | `ron` | none | 4 MiB |
 | names table | `names::Names` | `names::NamesRon` | `names` | `ron` | none | 4 MiB |
 | target profile | `target::TargetProfile` | `target::TargetRon` | `target-ron` | `ron` | none | 4 MiB |
-| dialogue | `dialogue::DialogueFile` (a file's scenes) | `dialogue::Dlg` | `dlg` | `dlg` | none | 4 MiB |
+| dialogue | `dialogue::DialogueFile` (a file's scenes and story variables) | `dialogue::Dlg` | `dlg` | `dlg` | none | 4 MiB |
 | atlas | `atlas::Atlas` (pages and a table of sprites) | `atlas::AtlasRon` (an `atlas.ron`: every image of a folder, packed) | `atlas` | `ron` | none | 4 MiB |
+| animation set | `anim::AnimationSet` (a picture and its clips by name) | `anim::AnimationSetRon` | `animation-set` | `ron` | none | 4 MiB |
+
+A music track's format is its sound's, read through `audio::Track<F>`
+(`OggVorbisTrack` is `Track<OggVorbis>`, a value `Track(OggVorbis)` or
+`OggVorbisTrack::default()`): the same id, extensions, magic bytes and
+limit, and a sound that must say its length. A game's own sound format
+reads tracks too once it implements `audio::TrackSound`, whose
+`NO_LENGTH` is what a file without a length is told.
 
 With a feature of `shuyi-assets` on, `Formats::standard()` has its
 formats too ([below](#formats-behind-a-feature)):
@@ -154,10 +319,14 @@ The ones a game registers with its own types or rules:
 | part set | `parts::PartsDef`: pictures made of grey-keyed parts, as written (behind the `parts` feature, [below](#part-sets-the-parts-feature)) | `parts::PartsRon` | `parts` | `ron` | nothing; `PartsDef::resolve` takes its image table |
 | keymap | `keymap::KeymapDef<A>` | `keymap::KeymapRon<A>` | `keymap` | `ron` | its actions |
 | cinematic | `cinematic::CinematicFile<S, P>` | `cinematic::CinematicRon<S, P>` | `cinematic` | `ron` | its shots and shared lists |
+| sequence | `sequence::SequenceFile<A>`: an event sequence as written, one a file | `sequence::SequenceRon<A>` | `sequence` | `ron` | its step type; `sequence::check` takes its dialogue scenes and story declarations |
+| quest | `quest::QuestFile`: a list of quests as written | `quest::QuestRon` | `quest` | `ron` | nothing; `quest::check` takes its English text, sequence ids and story declarations |
 | dialogue | `dialogue::DialogueFile<D>` | `dialogue::Dlg<D>` | `dlg` | `dlg` | its directives |
 | language pack | `lang::LangPack` | `lang::LangPackRon` | `lang-pack` | `ron` | its limits, tokens, variants, data-text rules and data text |
 | english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it | `ron::Ron<English>` | `ron` | `ron` | nothing |
 | its own | any type serde reads | `ron::Ron<T>` | `ron`, or its own | `ron`, or its own | the type |
+| its own | any type serde reads, from JSON (behind the `json` feature, [below](#tables-in-json-and-csv)) | `json::Json<T>` (and `Encode`) | `json`, or its own | `json`, or its own | the type |
+| its own | a type made from a list of rows, from CSV (behind the `csv` feature, [below](#tables-in-json-and-csv)) | `csv::Csv<T, R>` | `csv`, `tsv`, or its own | `csv`, `tsv`, or its own | the type, its row type and the delimiter |
 
 A format of `shuyi-ui`, not of `Formats::standard()` (its kind needs the
 storage's keys): `shuyi import` reads it with the standard ones.
@@ -185,6 +354,8 @@ standard one of their kind:
 
 - `PaletteRon::requiring(names)`: the colours the game needs;
 - `FontAtlasRon::requiring(glyphs)`: the glyphs it draws;
+- `ProportionalFontRon::requiring(glyphs)` and `BmFont::requiring(glyphs)`:
+  the glyphs a proportional font must have;
 - `LightingRon::new(light)`: the light of a map that names none (`noon`
   by default);
 - `CreditsRon::new(audio_manifest, private_root)`: how its errors name
@@ -280,7 +451,13 @@ What each one reads:
   samples it renders to. It is `None` for a file left out of the build or
   not found, a WAV with no `data` chunk or a block align or a rate of 0,
   and an OGG with no last page. A manifest built in code measures its
-  sounds with `AudioManifest::measure_sounds(read)`. The `Sound` kind has
+  sounds with `AudioManifest::measure_sounds(read)`; a file it can't
+  measure stays `None`, and a copy of it is never counted by
+  `max_copies` or `max_voices`. The check refuses such a file in a
+  counted cue; a manifest built in code calls
+  `AudioManifest::unmeasured_counted()` after measuring, which lists each
+  counted cue's id and file whose length is unknown, and refuses those
+  itself (ticket 2297). The `Sound` kind has
   the same `length_ms`. The cue rules end a copy of a sound at its start
   plus its file's length (ticket 2378, above); the lengths are measured,
   never written in the manifest.
@@ -298,9 +475,20 @@ What each one reads:
   the tag and the file, and it loops whole. A backend plays a
   millisecond `ms` at frame `ms × rate / 1000`, rounded down
   (`LoopRegion::frames`), and a file's own region at its exact frames.
-  A backend that can only loop whole files (quad-snd) plays the whole
-  track, and the log says so once. The pack holds the two fields since
+  A backend that can only loop whole files plays the whole track, and the log says so once. The pack holds the two fields since
   version 20.
+- **The animation set** reads its picture from its own folder:
+  `anim/water.ron` names `water.png`, the bundle's `anim/water.png`
+  (`AnimationSet::image_path`), as the audio manifest names its sounds.
+  `image` is a path inside the set's folder (no leading `/`, no `..`).
+  A set has at least one clip, each clip at least one frame, each frame
+  at least 1 ms and a rectangle inside the picture, and no clip is
+  `Times(0)`; each error names the set file and the clip, a missing or
+  bad picture names the picture. `direction` (`Forward`, `Reverse`,
+  `PingPong`) and `repeat` (`Loop`, `Once`, `Times(n)`) may be left out:
+  `Forward` and `Loop`. Its writer (`Encode`) writes the RON a person
+  writes, which `import --print` shows. The frame a clip shows at a
+  time is `anim::frame_at`, whose order the module's docs give.
 - **The font atlas** reads the PNG beside its glyph map with the same
   name (`fonts/atlas.ron` and `fonts/atlas.png`). Whether it draws the
   game's text is a check across assets, once both load
@@ -348,6 +536,61 @@ What each one reads:
   combining marks (write `é` as one character, U+00E9), no joining and
   no reordering. Right-to-left and shaped scripts (Arabic, Hebrew, Thai,
   Devanagari) aren't drawn.
+- **A proportional font** (ADR-0178) is text off the cell grid: each
+  glyph a rectangle on one of its pages, an offset from the pen and the
+  line's top, an advance, and kerning between pairs. Its RON form:
+
+  ```ron
+  (
+      line_height: 8,
+      baseline: 7,
+      pages: ["title_0.png"],
+      glyphs: {
+          'A': (page: 0, rect: (x: 0, y: 0, w: 5, h: 7), advance: 6),
+          'V': (page: 0, rect: (x: 11, y: 0, w: 5, h: 7), advance: 6),
+          'g': (page: 0, rect: (x: 6, y: 0, w: 4, h: 8), offset: (0, 2), advance: 5),
+      },
+      kerning: {('A', 'V'): -1},
+  )
+  ```
+
+  Both its formats name their pages by file name, beside the font file
+  (`fonts/title.ron` finds `fonts/title_0.png`), and check each page's PNG
+  header: a page the bundle lacks names the page's path, and a glyph
+  outside its page names the font file (and, in a `.fnt`, the glyph's
+  line). **BMFont's text form** (`.fnt`, as AngelCode's Bitmap Font
+  Generator, Hiero and Littera export it) is read as it is: `common`,
+  `page`, `char` and `kerning`, every other tag and key skipped. A kerning
+  pair naming a character with no `char` line is dropped. It refuses,
+  naming the line, `unicode=0` (ids in another charset), `packed=1`
+  (glyphs packed into colour channels), an
+  `id` that isn't a Unicode scalar value, a page past `common`'s `pages`
+  and a number that doesn't fit its field; the binary and XML forms are
+  refused with a message saying to export the text form. `shuyi import
+  <file>.fnt --print` prints a BMFont in the RON form. Layout reads a font
+  through `ProportionalFont::glyph`, `get` and `kerning` alone, so a
+  shaper can come later (ADR-0178 §7). A TTF or OTF is baked to it at
+  tool time, never read at run time (ADR-0178 §3): `shuyi text-font
+  <font.ttf|.otf> <out-dir> --px <n> [--smooth] [--glyphs <chars>]`
+  writes `<name>.ron` and one page `<name>_0.png`, white with the glyphs'
+  alpha, 256 pixels wide or as wide as its widest glyph, the glyphs in
+  code-point order one pixel apart. It keeps the font's glyphs of the
+  atlas's ranges and of `--glyphs`, and fails if the font lacks one of
+  `--glyphs`. A pixel half covered or more is opaque and the rest clear;
+  `--smooth` keeps the coverage. No kerning is read from the font.
+  **An outline page** (ticket 4128): a font's `outline_pages` names one
+  picture a page (or none), beside the font file and its page's size,
+  where each glyph's outline is ready drawn at its `rect` grown by a
+  pixel on each side, which must fit the page and meet no other glyph's.
+  A run draws an outlined glyph as one sprite of it, the same pixels as
+  the glyph drawn at the eight places a pixel away for a font of alpha 0
+  or 255. Without `--smooth`, each pixel opaque or clear, `text-font`
+  lays the glyphs out two pixels apart and a pixel in from the page's
+  edges, and writes `<name>_0_outline.png`, the page dilated over each
+  pixel's eight neighbours, and its `outline_pages` line; with
+  `--smooth` it writes neither, and lays them one apart from the
+  corner.
+  `font-atlas` cuts a TTF or OTF into cells the same way, with `--px`.
 - **A language pack** is read from its `lang.ron`, in a folder named by
   its BCP 47 tag as BCP 47 writes it (`lang/fr/lang.ron`,
   `lang/pt-BR/lang.ron`, `lang/zh-Hans/lang.ron`; `lang::LangCode`):
@@ -380,7 +623,14 @@ What each one reads:
   wide set it draws from (`Some("zh-Hans")`; with the atlas, one it
   has), and `wide_punctuation`, `true` for `“ ” ‘ ’ … —` wide and drawn
   from that set, as Chinese writes them (`false` by default:
-  `LangInfo::widths`). Its wide characters must be in its set:
+  `LangInfo::widths`), and `name_grid`, the pages of the letter grid a
+  name is spelled on with no keyboard, in order (`[Latin, Accented]`, or
+  a pack's own letters as `Rows(["あいうえお", …])`: at most 8 pages, a
+  `Rows` page 1 to 6 rows of 1 to 13 letters, `-` or `'`, at most 40
+  cells drawn with a space either side of each, none twice;
+  `LangInfo::name_grid`, `GridPage`; none, by default, for the one
+  `Latin` page; `font::undrawn` fails `check` on a cell the atlas doesn't
+  draw). Its wide characters must be in its set:
   `font::undrawn` fails `check` on one that isn't. The source language
   has no `lang.ron`; the game says the same of it in code, where it
   declares it: `SourceLang::with_wide_font` and
@@ -490,11 +740,127 @@ What each one reads:
   `<name>.corners.ron` recipe, a tool's input that no game loads, makes
   them into a PNG from one tile, or from 5 drawn pieces turned
   (`make: Rotated(…)`, a `pieces` list of exactly 5; `shuyi_assets::corners`, behind its
-  `corners` feature, and `shuyi-cli`'s `corners` command; ADR-0160).
-- **`.dlg`, `.map`, keymaps, cinematics and the RON sidecars** read what
-  their parsers read (`dialogue::parse_dlg`, `grid_map::parse`,
-  `KeymapDef::from_source`, `cinematic::parse`, each module's
+  `corners` feature, and `shuyi-cli`'s `corners` command; ADR-0160), or cuts them from a
+  bought kit: a Tiled tileset's tagged corners (`make: Tiled(…)`, ticket 2286), a patch
+  of 3 × 3 tiles and its inside corners (`make: Patch(…)`, a hole of 2 × 2 tiles beside
+  it or an `inside` list of 4), or a quarter kit (`make: Quarters(…)`, `layout: RpgMaker`
+  or `Cells(…)`; ticket 3803). A patch, an inside corner or a kit's cell outside its
+  picture fails naming the recipe's file and line and the picture; a quarter kit's tile
+  has even sides.
+- **`.dlg`, `.map`, keymaps, cinematics, event sequences, quests and the
+  RON sidecars** read what their parsers read (`dialogue::parse_dlg`,
+  `grid_map::parse`, `KeymapDef::from_source`, `cinematic::parse`,
+  `sequence::parse`, `quest::parse`, each module's
   `from_source`), with the file named as the bundle shows it.
+
+### Tables in JSON and CSV
+
+A game's own table may be read from RON (`ron::Ron<T>`), JSON
+(`json::Json<T>`, the `json` feature) or CSV (`csv::Csv<T, R>`, the `csv`
+feature), ticket 2230 and
+[ADR-0180](adr/0180-a-games-own-tables-in-json-and-csv.md). Both
+features are off by default; `json` needs no `std`, `csv` does. They are
+for a game's own kinds only: the engine's kinds keep RON as their text,
+and `Formats::standard()` registers neither.
+
+One kind, read all three ways. Its rows are the type a CSV row reads
+into, and the kind is made from them:
+
+```rust
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+enum Slot { Hand, Head }
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Item { name: String, price: u32, rare: bool, slot: Slot, note: Option<String> }
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)] // a plain list in RON and JSON
+struct Items(Vec<Item>);
+
+impl AssetKind for Items { const NAME: &str = "items"; }
+
+impl From<Vec<Item>> for Items {
+    fn from(rows: Vec<Item>) -> Self { Self(rows) }
+}
+
+formats.register(Ron::<Items>::new())?;
+formats.register(Json::<Items>::new())?;
+formats.register(Csv::<Items, Item>::new())?;
+let items: Items = formats.load(&bundle, "data/items")?;
+```
+
+`data/items.ron`:
+
+```ron
+[
+    (name: "sword", price: 30, rare: false, slot: Hand, note: None),
+    (name: "crown", price: 500, rare: true, slot: Head, note: Some("the king's")),
+]
+```
+
+`data/items.json`:
+
+```json
+[
+  {"name": "sword", "price": 30, "rare": false, "slot": "Hand", "note": null},
+  {"name": "crown", "price": 500, "rare": true, "slot": "Head", "note": "the king's"}
+]
+```
+
+`data/items.csv`:
+
+```text
+name, price, rare, slot, note
+sword, 30, false, Hand,
+crown, 500, true, Head, the king's
+```
+
+Each format claims its own extension, so the three register for one kind
+without a clash. A bundle should hold one of them per table: an id two
+files could be (`data/items` beside `items.ron` and `items.json`) is an
+error naming both.
+
+**JSON.** Reads any type serde reads, up to 4 MiB; `Json::named(id,
+extensions)` gives it a game's own id and extensions. An error is at
+serde_json's line and column, its message without serde_json's own "at
+line" (`data/items.json:2:12: expected value`). Nesting deeper than 128
+is an error, never a stack overflow. Its `Encode` writes pretty JSON (two
+spaces) with a newline at the end, which reads back to the same value,
+floats to the bit. The exceptions are values JSON writes alike: an
+infinite or NaN float is written as `null`, which reads back as `None` in
+an `Option` and as an error otherwise, and `Some(None)` in an
+`Option<Option<T>>` is `null` too, read back as `None`. The pretty text
+is bigger than a compact file, so the round trip holds only while it
+stays within the 4 MiB the format reads. A value JSON can't write (a map
+whose keys aren't strings) gives no bytes; `Encode` has no error to
+report it with.
+
+**CSV.** The rules:
+
+- a header row, then one row per record; each row reads into `R` by the
+  header's names (serde's field names), in any order, and the rows become
+  the kind (`T: From<Vec<R>>`). A column `R` doesn't name is ignored;
+- `Csv::new()` is comma-separated (`.csv`), `Csv::tsv()` tab-separated
+  (`.tsv`), and `Csv::named(id, extensions, delimiter)` a game's own;
+- a cell is flat: an integer, a float, a string, `true` or `false`, a
+  character, an enum variant with no data (its name), or an `Option` (an
+  empty cell is `None`). Cells and headers are trimmed of spaces, and a
+  quoted cell (`"a, b"`) may hold the delimiter;
+- a nested field (a struct, a list, a map, a variant with data) is an
+  error that says to write nested data in RON or JSON;
+- every bad row is an error at its line, naming the column by its header
+  (`` data/items.csv:3: column `price`: invalid digit found in string: `ten` ``),
+  not only the first;
+- a row with more or fewer cells than the header, and a header that names
+  a column twice, are each an error at their line;
+- what a spreadsheet saves reads: a byte-order mark at the start and CRLF
+  line ends;
+- up to 4 MiB, and no writer.
+
+The format reads what the type says: a game's rules use integers
+(ADR-0002 §2), so its tables do too. A table read from JSON or CSV bakes
+into the pack like any kind ([*The pack*](#the-pack)), and `shuyi import`
+reads it once the game registers the format and the kind.
 
 ### Formats behind a feature
 
@@ -506,7 +872,7 @@ source as its `shuyi` line (cargo then turns the feature on for every
 crate of the build):
 
 ```toml
-shuyi-assets = { git = "https://github.com/Zafnok/shuyi-engine", rev = "<its pin>", features = ["jpeg", "flac"] }
+shuyi-assets = { git = "https://github.com/ibasho-corp/shuyi-engine", rev = "<its pin>", features = ["jpeg", "flac"] }
 ```
 
 With it on, `Formats::standard()` registers its formats, so
@@ -531,11 +897,13 @@ reaches them:
   `Backend::load_sound_file` calls on every target. A file that doesn't
   decode is a warning and never reaches the backend, and a WAV is never
   over `audio::MAX_DECODED_BYTES` (256 MiB, about 25 minutes of stereo).
-- **Music.** On native, a FLAC or MP3 track is decoded to that WAV on
-  the music's worker thread; on the web, the browser decodes the file as
-  it is (Web Audio's `decodeAudioData`), off the page's thread. The
-  in-house backend plays them as sounds; its streamed tracks get them
-  with ticket 2275.
+- **Music.** `shuyi-app` streams a FLAC or MP3 track, never decoded
+  whole: `shuyi-sound`'s `FlacSource` and `Mp3Source`
+  (its `flac` and `mp3` features, over the same `claxon` and `nanomp3`)
+  decode a block or a frame at a time ahead of the mix, to the samples
+  `decode_to_wav` makes, and a loop starts the decoder again from the
+  file's start (ticket 2275). Its file's kind is what it starts with:
+  `fLaC`, or an `ID3` tag or a frame's sync.
 
 An MP3 starts and ends with silence its encoder added, and the
 decoders cut it only when a LAME tag says how much; the browser may
@@ -573,8 +941,26 @@ decoders work in integers, with no SIMD, so a picture decodes to the
 same pixels on every target. `jxl-oxide` renders a lossy JPEG XL in
 floats with SIMD it picks at run time (AVX2 and FMA on x64, NEON on
 ARM64): the fixture's pixels are pinned on x64, ARM64 and wasm32, but
-another lossy picture could round a pixel apart on another machine. A
-lossless JPEG XL is exact everywhere. Each format's row in
+another lossy picture could round a pixel apart on another machine. On
+ticket 2901's 15 paintings and portraits at `cjxl -d 1`, every one did:
+natively (x64) and in wasm32 they differed on 0.007 % of the pixels, each
+by one level ([its result](research/2901-better-images.md)). A
+modular lossless JPEG XL (`cjxl -d 0` from a PNG in sRGB) is exact
+everywhere. One whose colour is encoded otherwise (a PNG with a gamma
+of 1.0) is converted to sRGB in floats as it renders, so it is not.
+A JPEG transcoded losslessly to JPEG XL (`cjxl` from a `.jpg`) is not:
+its frame is VarDCT and decodes through the same float paths.
+
+**Lossless where pixels must be exact** (ADR-0181). A picture whose
+pixels a game's rules read (a map painted as a picture, a mask, a
+collision shape), or that a capture or a golden test compares across
+machines, is a modular lossless JPEG XL, a PNG or a QOI, never a
+transcoded JPEG. A lossy JPEG XL is fine
+for what is only looked at: a backdrop, a portrait, a photo. The
+fixture proves the decoder on the fixture, not on every picture, for a
+decoder that picks its SIMD as it runs.
+
+Each format's row in
 `tests/golden/formats.ron` pins what it decodes from its fixture
 (`crates/assets/tests/fixtures/formats/`, our own files, CC0): the
 pixels of the lossy JPEG, WebP and JPEG XL, and of the QOI; the header
@@ -706,9 +1092,9 @@ manifest names it like any sound file:
 
 A part set makes a picture for each of a game's many generated people,
 creatures or things, from parts drawn once (ticket 2260, ADR-0165):
-behind the `parts` feature of `shuyi-assets` (the file and the roll;
-the painting, a feature of `shuyi-ui`, is ticket 2284's). No
-dependency, and it builds without `std`. Hand-drawn pictures stay the
+behind the `parts` feature of `shuyi-assets` (the file and the roll)
+and of `shuyi-ui` (the painting, ticket 2284, which turns the first on).
+No dependency, and both build without `std`. Hand-drawn pictures stay the
 default way ([picture sets](#formats), one file of pictures per named
 person); a game opts in for its crowds, and may show both on one screen.
 
@@ -721,7 +1107,8 @@ person); a game opts in for its crowds, and may show both on one screen.
   on it, a slip of the brush that would show grey in the game, naming
   the image and the pixel.
 - **The file.** `slots` in draw order (first undermost), `keys`,
-  `colours` (keys coloured together: one roll picks a row), `parts` (each
+  `colours` (keys coloured together: one roll picks a row; `colors` is
+  read too, ADR-0170), `parts` (each
   with its `slot`, `image`, `at` and the slots under it that it
   `hides`), and `kinds`, each a list per slot (`None` for nothing, a part
   twice to roll it more often) and optionally a group's own rows. A kind
@@ -740,9 +1127,11 @@ person); a game opts in for its crowds, and may show both on one screen.
 - **Roll, in the skin.** The rules keep a person's seed and kind, and
   what they wear, never pixels or colours. The skin rolls the look,
   `PartSet::appearance(kind, seed, worn)`: a part per slot and a colour
-  per key, which it paints into an RGBA `Painted` picture of the set's
-  size that every painter draws (ADR-0078), again only when the person
-  changes.
+  per key. It paints it with `shuyi_ui::frame::parts::paint` into an
+  RGBA `Painted` picture of the set's size that every painter draws
+  (ADR-0078), again only when the person changes. A picture not RGBA or
+  not the set's size, a look not of the set, or a part whose pixels
+  aren't there is a `PaintError`, and paints nothing.
 - **A mod can add to a set.** Each slot and each colour group rolls from
   a generator of its own, seeded by the FNV hash of the seed and its
   name, so adding a slot or a group changes no other one's roll: every
@@ -781,10 +1170,10 @@ pages ([ADR-0157](adr/0157-sprite-atlas-pages-as-painted-pictures-a-skyline-pack
 | ---- | ---- |
 | `Image` | `image::ImageInfo` (its size, for the image table) and `image::Image` (its pixels) |
 | `Atlas` | `atlas::Atlas` (2222): pages and a table of name to page and rectangle; Aseprite and TexturePacker are its formats in 1123 |
-| `AnimationSet` | ticket 2231's, whose Docs item names its type |
+| `AnimationSet` | `anim::AnimationSet` (2231): a picture and its clips by name, each an `anim::AnimationClip`; `Atlas` is 2222's, and the Aseprite and TexturePacker importers are 1123's |
 | `TileMap` | `grid_map::GridMap<T, F>` for the grid kit's `.map`; Tiled's and LDtk's layered map is ticket 1124's, with both as formats |
 | `Tileset` | `tileset::TerrainTiles`, made from the `terrain-tiles` file (`tileset::TerrainTilesDef`) after loading, or read by a game's own format |
-| `Font` | `font::FontAtlasDef` |
+| `Font` | `font::FontAtlasDef` for the cell grid; `font::ProportionalFont` for text off it (text runs, 2334) |
 | `Sound`, `MusicTrack` | `audio::Sound`, `audio::MusicTrack`; a sound effect's numbers are `sfx::SfxDef` |
 | `DialogueScene` | `dialogue::DialogueFile<D>`: the scenes of one file |
 | `LanguagePack` | `lang::LangPack` |
@@ -812,6 +1201,21 @@ assets loaded, with the functions that were there before the registry:
   with the game's `SceneRules`;
 - a cinematic against the music and the game's shots:
   `cinematic::check`, with the file's stem (`AssetPath::stem`);
+- every event sequence at once (`sequence::check`, ADR-0212), each with
+  its file's stem, its id: against the game's dialogue scene ids and
+  story declarations, and against each other (a `Run` of an unknown id,
+  a cycle of `Run`s, a chain of `Run`s or `If`s past `MAX_DEPTH`), each
+  problem at its step's line. It builds the `EventSequence`s
+  `SequenceRunner::run` takes;
+- every quest at once (`quest::check`, ADR-0216), each file with the path
+  it is shown at: against the English text, the event sequences' ids
+  (the keys `sequence::check` gives) and the story declarations, refusing
+  a second quest of an id (across files too, naming the first), a quest
+  with no objectives, a second objective of an id, a text key, a sequence
+  or a variable the game lacks, a test that doesn't read or fit, a
+  character's id in a test and a `progress` that isn't a number, each at
+  its field's line. It builds the `QuestDef`s, by id, that
+  `QuestLog::update` takes;
 - a voice manifest against the dialogue (`voice::from_source`), a cast
   against who speaks and the game's clip variants
   (`voice::cast_from_source`, with the voice tool's own settings type), tips against the
@@ -941,6 +1345,13 @@ impl Format for TxtImg {
 }
 ```
 
+A text format with no magic bytes (most RON files) implements
+`format::TextFormat` instead and is a `Format` through it: its `id` and
+`read(file, text, cx)`, which gets the file's text already checked to be
+UTF-8 (`SH2002` otherwise). Its extensions are `ron` and its limit
+`TEXT_MAX_BYTES` unless it says otherwise, as the engine's own text
+formats do. `txtimg` sniffs its first bytes, so it stays a `Format`.
+
 - **Errors** name `file.shown()`, the name the bundle shows the file by,
   with a line and column when there is one, and say what is wrong in
   plain words. Report every problem, not the first.
@@ -999,6 +1410,66 @@ impl Encode for TxtImg {
 Decoding what `encode` writes gives an asset equal to the one encoded. A
 property test checks it on random assets the format can hold.
 
+#### Writing a hand-written file back
+
+`Encode` writes an asset whole, as a fresh file. A tool that changes a
+file an author wrote by hand (an autobalance's `--apply`, an agent that
+moves a sign) writes into the file's own text instead, so the author's
+comments and layout stay. For a `.map` file, `MapText::write_back(source,
+&map)` (ticket 2273) parses `source` with the format's own rules,
+compares it with `map`, and rewrites only what differs:
+
+- the header's `name` and `look`, each written whole when it changed,
+  and each `legend` and `features` entry added, changed or taken out, one
+  at a time, through `ron_text`'s `set_field`, `set_entry` and
+  `remove_entry` (below);
+- the tiles: a tile keeps its character while the new legend gives that
+  character the tile's terrain (even one that changed, and when two
+  characters stand for one terrain); any other is written as the
+  legend's first character for its terrain. A row keeps its line ending,
+  and the lines after the last row stay; a new row ends as the separator
+  line does. Two cases differ: when the old last row had no line end (the
+  file's end) and the height changes, the new last row has none either,
+  and the old one gets the separator's; and a row whose last tile is
+  `\r` ends with one more `\r`, as the reader takes one off.
+
+An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
+and the `//` comment after an entry taken out stays: on a line of its
+own where the entry had its line to itself, else where it was (after the
+entry before it on a shared line). Writing back the map `source` parses to gives `source` back, byte
+for byte, and the text written is read back before it is given: it
+reads as `map`, or `write_back` says why not. Every comment of the
+header is checked to be still there: an edit that would take one out
+with what it changes (a comment inside a changed value, or between a
+moved entry's key and value) writes nothing (`WriteError::CommentLost`). A tile whose terrain has no character in `map.legend` is a
+`grid_map::WriteError`: `write_back` never makes one up. `grid_map::print`
+stays the writer of a fresh map.
+
+A `.dlg` file is written back one scene at a time (ticket 3822):
+`dialogue::write_scene::<D>(file, source, &scene)` parses `source`, finds
+the scene with `scene.id`, and lines its old steps up with the new ones by
+their longest common subsequence, compared with their line ids cleared.
+A step that is the same keeps its lines byte for byte, a removed step
+loses its own lines (its line and the lines continuing it; a block's
+every line but its comments and blank lines), a new step is written
+right after the step before it, and an old and a new step left between
+the same two kept steps are a changed step, written where the old one
+was. A `@choice` with as many options, or an `@if` on the same character
+or test, is lined up inside: an option's `* tone: text` line is
+rewritten only if it changed, and `@else` comes and goes with the steps
+under it. Comments, blank lines and the `@delivery` lines between steps
+stay. A written line names its direction only where it differs from the
+`@delivery` in force there, and a line with none under a `@delivery`, or
+one its ( ) can't hold (a `:` in a speech line's, `):` in a narration
+line's), is written between a `@delivery` line of its own and one putting
+the delivery back; `print_scene` writes such a direction so too.
+A scene the file doesn't hold is added at its end after one blank line,
+and `dialogue::remove_scene::<D>(file, source, id)` takes one out with
+the comments inside it. New lines end as the file's first line does.
+Writing back a scene the file holds gives the file back, byte for byte.
+A source that doesn't parse, or a missing scene for `remove_scene`, is a
+`dialogue::WriteError`. `print_scene` stays the writer of a fresh scene.
+
 ### 4. Registering it
 
 ```rust
@@ -1024,7 +1495,9 @@ The toy's tests are the checklist for any format:
   no change to that code;
 - `encode` then `decode` gives the asset back (if it encodes);
 - a property test: random bytes, and text shaped like the format, never
-  panic.
+  panic. A registered format is also fuzzed in CI
+  ([*Fuzzing*](#fuzzing)): an engine format joins the fuzz registry as
+  that part says.
 
 ## Import settings
 
@@ -1173,6 +1646,131 @@ A module that reads the atlas's description again (its `atlas.ron`) changes
 which characters print wide: after files change, the App hands the frame the
 widths of the look's atlas (`Game::set_widths`), and draws it again if they moved.
 
+## Editing a RON file keeping its comments
+
+A tool that writes a hand-written RON file back changes only what it means
+to: `shuyi_assets::ron_text` (`no_std` with `alloc`, ticket 2244). Its
+`parse` reads a text into a tree of spans, where each value, container,
+struct name, field name and item starts and ends, and never rewrites it.
+`Node::at(&["crops", "wheat"])` walks it by field names, and
+`Node::field`, `Node::items`, `Item::span` and `Item::key` read it.
+
+Two edits, keyed by a path of field names from the root (`&[]` for the
+root):
+
+- `append_to_list(text, path, item)` adds `item` as the list's last
+  item. On a one-line list it goes on that line (`[1, 2]` gives
+  `[1, 2, 3]`); on a list across lines, on its own line before the
+  closing bracket's line, at the indentation of the last item (of the
+  list's line plus four spaces when it is empty), with the comma the
+  last item needs and a trailing comma.
+- `set_field(text, path, name, value)` replaces the value of field
+  `name` in the struct at `path`, whatever its spacing; a name inside a
+  string or a comment never matches. A missing field is added after the
+  last one, as `append_to_list` adds an item: `(a: 1)` gives
+  `(a: 1, name: value)`.
+
+Outside the edited span, the output equals the input byte for byte.
+New lines end as the text's first line does (`\r\n` or `\n`). The item
+or value is checked to be one RON value first. An `EditError` says the
+text isn't RON, the piece isn't one value, or the path names no list or
+no struct; nothing changes then. `shuyi new`'s composer (`ron_merge`)
+reads the same tree.
+
+White space is what the `ron` crate reads as white space, and nothing
+else (ticket 3823): space, tab, LF, CR, U+000B, U+000C, U+0085, U+200E,
+U+200F, U+2028 and U+2029, and not U+00A0. One function decides it for
+the reader, a key's text, the trimming of an edit's value
+(`"\u{200E}2"` is `2`), the edits' line rules and the grid map's write
+back, and a test holds it to the pinned `ron`'s set over every `char`.
+Lines still end at `\n` only: U+2028 is white space inside a line.
+
+Nesting stops where the `ron` crate's does (ticket 3818): `parse`
+counts the guards `ron` takes (its `recursion_limit`, 128): one for a
+container, one more for each item, key or field in it, one for `Some`,
+none for `()`. So 64 lists inside each other parse, and 65 are
+`nested deeper than RON reads`, at the bracket where it went too deep;
+128 `Some(…)` parse. Every edit parses through it, an edit's value
+included, so no text, however deep, runs the reader out of stack. A
+property holds it to `ron` over texts nested near the limit with every
+kind of bracket.
+
+Two edits on a map, keyed by an entry's key as RON text (ticket 3417):
+`set_entry(text, path, key, value)` replaces the entry's value or adds
+the entry after the last one, and `remove_entry(text, path, key)` takes
+it out (as `remove` below takes an item). A key matches when its text
+equals `key` with the white space outside strings and characters taken
+out of both: `(1, 8)` matches `(1,8)`. A path with no map, or a map with
+no such entry, is an `EditError`.
+
+`repeated_keys(text)` lists each key written again in its map, at any
+depth, with the byte offsets of its first place and of the repeat: what
+the check of *A map holds a key once* ([*The rules*](#the-rules)) reports.
+`set_entry`, `remove_entry` and `shuyi patch` take the first of two equal
+keys, so removing it is one way to keep one.
+
+### Edits by JSON Pointer, and their undo
+
+`ron_text::apply(text, &edits)` takes a list of `Edit`s at `Pointer`s
+(ticket 3417), RFC 6902's (JSON Patch) with RON values, and applies each
+to the text the one before gave. A `Pointer` is RFC 6901 (`""` the root,
+`~1` a `/`, `~0` a `~`), read as ADR-0084 §5 reads one into a value's
+serde tree; `Node::at_pointer` reads one. Each segment reads the value
+reached so far:
+
+- in a struct, named or not, the field of that name;
+- in a list or a tuple, the item at that index (digits, no leading zero);
+- in a map, the entry whose key's text, with its white space outside
+  strings taken out, equals the segment's (`(1, 8)` is `/features/(1,8)`
+  or `/features/(1, 8)`); or, when none does, the entry whose string or
+  character key, its quotes off, equals it: `'#'` is `/legend/#` (or
+  `/legend/'#'`), and a key `'x'` wins `/'x'` over a key `"'x'"`;
+- a named value with fields (`Won(turn: 3)`): a segment equal to its
+  name selects it, and the next reads its fields (`/outcome/Won/turn`);
+  any other segment reads its fields directly (`/x` in `Hero(x: 1)`), so
+  a field named like its own struct is `/Hero/Hero`;
+- `Some(v)` is looked through: `/hp` names the `5` in `hp: Some(5)`, as
+  serde's tree has no `Some`; the segment `Some` names the `Some(5)`
+  itself (`/hp/Some`), so `add` and `remove` there are refused, as at a
+  value's own name.
+
+The four edits:
+
+| Edit | What it does | What undoes it |
+| ---- | ------------ | -------------- |
+| `Edit::replace(path, value)` | The value's span becomes `value`. One reached through a `Some` is replaced inside it, unless `value` is `None` or a `Some(…)`: then the `Some` is. The root may be replaced. | A `replace` with the old text, at the deepest pointer that names what it wrote, or a value around it (`Some` and all). |
+| `Edit::add(path, value)` | A struct's field is set, or added after the last field as `set_field` adds one. A list's or a tuple's item goes before the index: on a line of its own at its neighbours' indentation when that item starts its line, else on its line; `-` (or the length) adds after the last, as `append_to_list`. A map's entry is set, or added: a new key is the segment when it is a number (`+1` too), a string (raw or bytes too), a character or a value in brackets, else written like the map's keys (`'.'`, a word, or a string); a key that is there, however spelled, is set. | A `remove` where it landed, or a `replace` when it set a value. |
+| `Edit::remove(path)` | The field, item or entry goes, with its comma. Alone on its lines, its lines go too, with a `//` comment after it; the comment lines above it, and one between it and its comma, stay. Removing `/1` from `[a, b]` gives `[a]`. The root can't be removed. | An `add` of the removed value, its map key as the file wrote it; a `replace` of the value around it when an `add` couldn't put it back as it was (`Wall` in a map left empty, `1` beside a `"1"`, `"a"` beside `r"a"`, which `ron` reads as one key whose later entry wins, a field beside another of its name). |
+| `Edit::move_to(from, path)` | A `remove` at `from`, then an `add` of its value at `path`, read after the removal. `path` may not go into the value at `from` (its container is neither that value nor in it), as the text names them (`/#/0` holds `/'#'/0/1`). | A `move_to` back; its two halves' undos when it landed on a value, or when a move back would go into itself (`/0/0` moved to `/0`). |
+
+Every value is checked, before anything changes, to be one RON value
+that the `ron` crate reads too (`@` and `1.2.3` aren't) under the text's
+`#![enable(…)]` lines, as the text reads it, and `apply`
+refuses a text the `ron` crate can't read (`EditError::Parse`), before
+and after each edit, as an undo puts the text's own values back and
+takes the text the edits gave (two values may nest too deep together); `set_field`, `append_to_list` and
+`set_entry` check their values the same way. New lines end as the text's
+first line does. `apply` answers `Applied {
+text, inverse }`: `inverse` lists the edits that undo the whole list, in
+the order to apply them, so `apply(&applied.text, &applied.inverse)`
+gives a text that reads as the same value. A list of `replace` edits
+undoes to the same bytes; an `add` or a `remove` undoes to the same
+value, as a field put back goes last. Each undo names a map's key as
+the text writes it (`/'x'` for `/x`), checked by running the undos once
+on the text `apply` answers, so it names the entry its edit changed
+whatever a later edit of the list put beside it (`"x"` before `'x'`).
+The guard over every undo: `apply` runs the whole `inverse` on the text
+it answers, and refuses the edits (`AtEdit`, at the last) unless that
+gives back a text the `ron` crate reads as the first did. When an edit fails, no edit is kept
+and the error is `EditError::AtEdit`, with its index and why: a pointer
+that isn't one (`BadPointer`), one that names nothing (`NoValue`, with
+the deepest value it reached and what that holds: its fields, its keys or
+its length), or an edit that doesn't fit the value (`WrongKind`: an
+index into a struct, a name into a list, the root removed, an edit whose
+undo couldn't be checked to name what it left). The contract
+operation that edits a game's file this way, checked against its formats
+and its hash, is `shuyi patch` ([`contract.md`](contract.md#patch)).
+
 ## Optimized formats
 
 An optimized format is derived from a text source by a tool and tested
@@ -1204,13 +1802,14 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   let bake = game_bake(); // the same `Bake` its tools give `shuyi bake`
   let mut formats = formats();
   bake.register(&mut formats)?;
-  let pack = Pack::open(PACK, PACK_STAMP)?;
+  let pack = Pack::open_lazy(PACK, PACK_STAMP)?;
   let bundle = Bundle::new(vec![pack.into_layer("pack")]);
   let palette = formats.load::<PaletteDef>(&bundle, "data/palette")?;
   ```
 
   A file the pack keeps as it is borrows the pack's bytes; only a
-  compressed one is unpacked into memory of its own.
+  compressed one is unpacked into memory of its own, on its first read
+  (below, *Read whole, opened by its index*).
 - **What a game bakes.** Its tools' `GameTools::bake(target)` gives a
   `Bake`: each asset as its loaders ask for it, `.asset::<K>(id)` or
   `.under::<K>(dir)`, and the game's **stamp** (its version, say). It also
@@ -1218,7 +1817,8 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   `Serialize + DeserializeOwned + PartialEq + Debug`: every engine kind
   is, and a game's own kinds derive the same. Bake only kinds whose files
   nothing else reads raw: not a PNG the platform draws, nor a sound it
-  plays, nor a picture a font atlas reads beside it.
+  plays, nor a picture a font atlas or a proportional font reads beside
+  it.
 - **In a format of its own.** `.under_as(dir, format)` bakes every file of
   `format`'s kind under `dir`, read with the game's formats, and keeps it
   in `format`'s own bytes (`Encode`), at its path, for whatever reads the
@@ -1302,8 +1902,26 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   backend to log. `pack::InMemory` is a source over bytes the program
   holds (an embedded pack, a test's). The one-bit frame reads a picture
   only where the bundle lends it, so a game over this layer keeps its
-  one-bit pictures as values of its own (ADR-0128 §3). Desktop reads its
-  pack whole, with `Pack::open`, which checks every file.
+  one-bit pictures as values of its own (ADR-0128 §3).
+- **Read whole, opened by its index**
+  ([ADR-0234](adr/0234-a-pack-read-whole-opens-by-its-index.md)), as
+  desktop reads the pack beside the program. `Pack::open_lazy(bytes,
+  stamp)` checks the header, the index and the files' layout alone, and
+  hashes nothing else, so opening a 73 MB pack takes the time of its
+  index. Each file is checked and unpacked the first time it is read
+  (`LazyPack::get`), and kept: a stored file borrows the pack's bytes, a
+  compressed one is unpacked once into memory of its own. A file the game
+  never reads is never checked or unpacked. `LazyPack::into_layer(name)`
+  lends every file it reads, as a pack opened whole does. **When a broken
+  file is found:** on its first read, not at the open. It reads as
+  missing then and every time after, every other file still reads, and
+  `Layer::problems` lists it once: after the frame that read it,
+  `shuyi-app` logs it once at `warn` as `<file>: <why>: bake it again
+  with the game's export`, on desktop and the web (`OpenedPack::into_layer`'s
+  layer, ticket 3846). `Pack::open` still checks every file
+  at once and refuses a broken pack whole: the tools use it (`shuyi
+  export`, `shuyi bake`'s check), so a pack is proven whole when it is
+  written.
 - **It stands for its sources.** The index holds the fingerprint of the
   bundle it was baked from (`PackInfo::content`, `Bundle::fingerprint`),
   and its layer stands for it (`Layer::standing_for`): a bundle of the
@@ -1349,13 +1967,16 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   first bytes, and gives a layer over a source of the pack's whole length
   in the program's memory, one copy. Between frames `shuyi-app` copies
   the chunks the page received into it, in order. A file whose bytes
-  haven't arrived reads as missing for now (`SourceError::NotYet`), so a
-  load in steps that needs a folder returns `Progress::Wait` until
-  `Bundle::arrived(dir)` says it has, and counts it on the card with
-  `Progress::Of`; the folders its first frame reads are the ones it lays
+  haven't arrived reads as missing for now (`SourceError::NotYet`; the
+  loaders say `file not found in asset bundle: a layer has it but can't
+  read it now`), so a load in steps polls `shuyi::platform::Arrivals` before
+  it reads: until each folder and file it names has arrived
+  (`Bundle::arrived`), it counts them on the card (`Progress::Of`) and waits
+  (`Progress::Wait`); the folders its first frame reads are the ones it lays
   first (`Bake::first`). When the fetch fails or the body ends short
   after the game started, the source is failed: a file past what arrived
-  reads as missing, and `Layer::problems` lists it once, and every
+  reads as missing, and `Layer::problems` lists it once, which
+  `shuyi-app` logs once with what the page said, and every
   folder counts as arrived, so a load waiting for one reads it and fails
   with the missing file's error instead of waiting forever. A fetch that
   fails before the index arrives is the error `pack_beside_program`
@@ -1363,7 +1984,11 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
 - **A game on the short path** (`BasicGame`) bakes its English, palette and
   font atlas (`BasicData::bake`), with its id and version as the stamp
   (`AppInfo::pack_stamp`); its keymap, pictures and its stages' files go in
-  as their own bytes. `BasicData::formats` reads either form.
+  as their own bytes. `BasicData::formats` reads either form. On the web
+  its start waits for its whole pack (`Arrivals::whole`), since its load
+  reads every file at once, and its card counts the pack's folders and root
+  files as they arrive; where nothing arrives in time it loads in one step
+  with no count.
 
 Measured on 2026-11-11 on Nick's machine (Windows 11, x86-64), Hello, Grid's
 release builds, embedded against packed. Load is reading every baked asset
@@ -1442,8 +2067,8 @@ pack (embedded, as `include_bytes!` embeds it) and reading from it.
 - **Hello, Grid** bakes every text file it loads: its English, keymap,
   palette, dialogue, map and font atlas. Its two PNG files stay as they are.
   It loads from its pack 2.5× faster natively and 4× faster on the web.
-- **The game's public assets** are Visions of Shuyi's `assets/` folder
-  (122 files) at its commit of 2026-10-20. The game hasn't adopted the
+- **The game's public assets** are the `assets/` folder of a game made
+  with the engine (122 files), as it was on 2026-10-20. The game hasn't adopted the
   pack, so only the kinds the engine reads without the game's own types
   were baked:
   - the palette and three themes, the names, the lights and the credits;

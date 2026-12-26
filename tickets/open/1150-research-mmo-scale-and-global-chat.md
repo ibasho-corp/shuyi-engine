@@ -3,7 +3,7 @@ id: "1150"
 title: "Parked: Research: what MMO-scale play and global chat would take — zones, interest management, persistence, running costs, legal duties"
 type: research
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["1147", "1149"]
@@ -36,6 +36,14 @@ commitment more than a library:
 - **Global chat** needs moderators and a legal process (1149's list).
 
 This ticket gives Nick a costed answer before any of it is built.
+
+**A shared world for dozens exists first** (Nick's decision of
+2026-11-28, `docs/decisions.md`): 2631's ADR and `shuyi_net::world`
+(one server holding the world, commands in order, views per player),
+2632's views, 2633–2634's accounts, 2635's chat and 2636–2637's server
+and files serve delve's dozens of players. This research starts from
+them: zones and interest grids, sharding, and the costs past one free
+VM are what is left.
 
 ## Nick input
 

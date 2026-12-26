@@ -64,7 +64,8 @@ use crate::ron::parse_ron_implicit_some;
 
 pub use decode::{MAX_DECODED_BYTES, decode_to_wav, pcm16_wav, track_length_ms};
 pub use formats::{
-    AudioManifestRon, MAX_SOUND_BYTES, MusicTrack, OggVorbis, OggVorbisTrack, Sound, Wav,
+    AudioManifestRon, MAX_SOUND_BYTES, MusicTrack, OggVorbis, OggVorbisTrack, Sound, Track,
+    TrackSound, Wav,
 };
 #[cfg(feature = "flac")]
 pub use formats::{Flac, FlacTrack};
@@ -148,7 +149,11 @@ impl AudioManifest {
     /// its name in the manifest (`sfx/hit.wav`): for a manifest built in
     /// code, which [`from_source`] didn't check. A file `read` doesn't
     /// find, or whose length can't be told ([`sound_length_ms`]), is
-    /// `None`.
+    /// `None`, without a word: a copy of it ends at once for the cue rules,
+    /// so [`CueRules::max_copies`] and [`max_voices`](Self::max_voices)
+    /// never count it. A manifest built in code calls this, then
+    /// [`unmeasured_counted`](Self::unmeasured_counted), and refuses what
+    /// it lists, as [`from_source`] refuses such a file at its line.
     pub fn measure_sounds(&mut self, read: &dyn Fn(&str) -> Bytes) {
         for cue in self.sounds.values_mut() {
             cue.lengths_ms = cue
@@ -157,6 +162,30 @@ impl AudioManifest {
                 .map(|file| read(file).and_then(|bytes| sound_length_ms(file, &bytes)))
                 .collect();
         }
+    }
+
+    /// Each sound cue (its id) and file whose length is unknown
+    /// ([`SoundCue::length_ms`]) while the cue's copies are counted, by its
+    /// [`max_copies`](CueRules::max_copies) or by the manifest's
+    /// [`max_voices`](Self::max_voices), in the manifest's order: the
+    /// copies those caps would miss. Empty when every counted file is
+    /// measured. For a manifest built in code, after
+    /// [`measure_sounds`](Self::measure_sounds); one read by
+    /// [`from_source`] was refused already.
+    #[must_use]
+    pub fn unmeasured_counted(&self) -> Vec<(&str, &str)> {
+        let all = self.max_voices.is_some();
+        self.sounds
+            .iter()
+            .filter(|(_, cue)| all || cue.rules.max_copies.is_some())
+            .flat_map(|(id, cue)| {
+                cue.files
+                    .iter()
+                    .enumerate()
+                    .filter(|&(i, _)| cue.length_ms(i).is_none())
+                    .map(move |(_, file)| (id.as_str(), file.as_str()))
+            })
+            .collect()
     }
 }
 
@@ -579,6 +608,7 @@ fn yes() -> bool {
 
 /// Who made a sound or a track.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[non_exhaustive]
 pub enum CreditRef {
     /// We made it.
     Own,
@@ -602,6 +632,7 @@ impl CreditRef {
 
 /// One third-party work, for the credits screen (`audio.md` rule 3).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Credit {
     /// The work's title.
     pub title: String,
@@ -776,8 +807,8 @@ pub fn without_extension(file: &str) -> &str {
     }
 }
 
-/// The sample rate every file must have: quad-snd (native) plays at
-/// 44.1 kHz and resamples anything else crudely.
+/// The sample rate every file must have, so that it plays as it was made
+/// wherever the output runs at the same rate.
 pub const SAMPLE_RATE: u32 = 44_100;
 
 /// The end of a sound effect's file name (`sfx/coin.sfx.ron`).
@@ -798,9 +829,9 @@ pub(crate) fn is_sfx(name: &str) -> bool {
 /// WAV (a game's hook decoded or rendered them) is checked as a WAV, and
 /// one whose format's feature is off (`flac`, `mp3`, `sfx`) is told to
 /// turn it on. A `.sfx.ron` file's first problem is given with its line
-/// (`line 3: hz 30000 is over 12000`). quad-snd panics on native, and
-/// never finishes loading on the web, on a file it can't read, so this
-/// runs before any file ships.
+/// (`line 3: hz 30000 is over 12000`). A file the game can't read plays
+/// nothing, with a warning in its log alone, so this runs before any file
+/// ships.
 pub fn format_problem(name: &str, bytes: &[u8]) -> Option<String> {
     if is_sfx(name) {
         return decode::sfx_problem(bytes, decode::SFX_PROBLEM);
@@ -884,7 +915,7 @@ fn wav_chunk(bytes: &[u8], want: [u8; 4]) -> Option<(usize, usize)> {
 /// A WAV's (channels, sample rate), from its `fmt ` chunk.
 fn wav_format(bytes: &[u8]) -> Option<(u16, u32)> {
     let (fmt, _) = wav_chunk(bytes, *b"fmt ")?;
-    // 1 = integer PCM, 3 = float: what quad-snd's decoder reads.
+    // 1 = integer PCM, 3 = float: what the engine's decoder reads.
     let encoding = u16_at(bytes, fmt)?;
     [1, 3]
         .contains(&encoding)
@@ -2144,6 +2175,55 @@ pub(crate) mod tests {
             m.sounds["hit"].lengths_ms,
             [Some(250), Some(2000), None, None]
         );
+        // Its copies aren't counted: nothing escapes a cap.
+        assert_eq!(m.unmeasured_counted(), Vec::<(&str, &str)>::new());
+        // Capped, its two unmeasured files are listed.
+        let hit = m.sounds.get_mut("hit").expect("hit");
+        hit.rules = CueRules::DEFAULT.with_max_copies(Some(2), WhenFull::Skip);
+        assert_eq!(
+            m.unmeasured_counted(),
+            [("hit", "gone.wav"), ("hit", "c.wav")]
+        );
+    }
+
+    #[test]
+    fn a_counted_cues_unmeasured_files_are_listed_and_no_others() {
+        let mut m = AudioManifest::default();
+        let cue = |files: &[&str]| {
+            SoundCue::new(
+                files.iter().map(|f| (*f).to_owned()).collect(),
+                100,
+                CreditRef::Own,
+            )
+        };
+        let capped = CueRules::DEFAULT.with_max_copies(Some(1), WhenFull::Skip);
+        m.sounds
+            .insert("a".into(), cue(&["a.wav", "a2.wav"]).with_rules(capped));
+        m.sounds.insert("b".into(), cue(&["b.wav"]));
+        m.sounds
+            .insert("c".into(), cue(&["c.wav"]).with_rules(capped));
+        // Never measured: every file of a capped cue.
+        assert_eq!(
+            m.unmeasured_counted(),
+            [("a", "a.wav"), ("a", "a2.wav"), ("c", "c.wav")]
+        );
+        // Measured: only the capped cue's file that couldn't be.
+        m.measure_sounds(&|name: &str| match name {
+            "a2.wav" => None,
+            _ => Some(Cow::Owned(wav_of_frames(1, SAMPLE_RATE, 11_025))),
+        });
+        assert_eq!(m.unmeasured_counted(), [("a", "a2.wav")]);
+        // With max_voices, every cue counts: b's file is measured, so
+        // still only a2.
+        m.max_voices = Some(4);
+        assert_eq!(m.unmeasured_counted(), [("a", "a2.wav")]);
+        m.sounds.get_mut("b").expect("b").lengths_ms = vec![None];
+        assert_eq!(m.unmeasured_counted(), [("a", "a2.wav"), ("b", "b.wav")]);
+        // Neither cap: nothing is counted.
+        m.max_voices = None;
+        m.sounds.get_mut("a").expect("a").rules = CueRules::DEFAULT;
+        m.sounds.get_mut("c").expect("c").rules = CueRules::DEFAULT;
+        assert_eq!(m.unmeasured_counted(), Vec::<(&str, &str)>::new());
     }
 
     /// [`FULL`] with the `sting` track's `length_ms` changed.

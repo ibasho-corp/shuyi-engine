@@ -1,19 +1,20 @@
 ---
 id: "2232"
-title: "Parked: Map objects as the game's own types: Tiled and LDtk objects read into a game's enum, checked in shuyi check, and the game's types written to Tiled and checked against LDtk"
+title: "Map objects as the game's own types: Tiled and LDtk objects read into a game's enum, checked in shuyi check, and the game's types written to Tiled and checked against LDtk"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["1119", "1124"]
+status: todo
+blocked_by: ["1124"]
 nick_input: none
 completed:
 ---
 
 # 2232 — Map objects as the game's own types
 
-> **Parked** (Nick, 2026-10-20: "unless these real-time work tickets overlap with visions of shuyi they should be parked until visions of shuyi is complete"): this builds on 1124, which is real-time work, so it waits until Visions of Shuyi launches, unless the game needs it first. The game's ticket 0060 (the army walks around freely) unparks 1119–1125; if the game then draws maps in Tiled or LDtk and places things on them, this comes with 1124. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -44,7 +45,7 @@ What Shuyi has today (read on 2026-10-21):
 - ADR-0004 §2: Tiled and LDtk "names and custom properties become ids".
   They stay strings. ADR-0004 puts the editors' fixture files in
   `crates/assets/tests/fixtures/`.
-- 1124 (parked) imports both editors into one `TileMap`, whose object
+- 1124 (open) imports both editors into one `TileMap`, whose object
   layers are "named boxes and points with properties". Nothing maps
   them to a game's types, nothing checks them, and nothing tells the
   editors what a game's types are.
@@ -162,10 +163,10 @@ None.
       relative to the map file, so it is joined to the map's folder
       (from `file`). A path that leaves the bundle's root is an error
       naming the field;
-    - **`Fx`** (1119): when a field asks for the newtype `Fx` (serde
+    - **`Fx`** (2139, done): when a field asks for the newtype `Fx` (serde
       calls `deserialize_newtype_struct("Fx", ..)`), a `float` gives its
       `Fx`, and an `int` gives that many whole units, never raw bits. If
-      1119's `Fx` doesn't deserialize through that call, change its
+      2139's `Fx` doesn't deserialize through that call, change its
       `Deserialize` so it does, keeping its RON form and its hash
       fixtures;
     - **no floats:** `deserialize_f32` and `deserialize_f64` are an
@@ -375,7 +376,7 @@ variant and the `Op::ALL` slice an entry. **From 2086 (done):** `Op` is
 
 ## Implementation steps
 
-1. Read 1124's `TileMap` (objects, places, properties, levels), 1119's
+1. Read 1124's `TileMap` (objects, places, properties, levels), 2139's
    `Fx` and its serde, ADR-0004 §2, ADR-0019 §5, ADR-0022, 2013's ADR,
    `grid_map.rs` (`MapFeature`), `format.rs` (`claims`, `load`,
    `load_each`), `bundle.rs` (`files_under`, `file`), `game.rs`,

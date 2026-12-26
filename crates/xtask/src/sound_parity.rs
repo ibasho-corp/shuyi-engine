@@ -1,6 +1,5 @@
-//! `cargo xtask sound-parity`: the first gate on leaving quad-snd (ticket
-//! 2573, ADR-0066). `tools/sound-parity/README.md` says how to run it and
-//! what each stage needs.
+//! `cargo xtask sound-parity`: the gates on what the sound backend really emits
+//! (ticket 2573, ADR-0066). `tools/sound-parity/README.md` says how to run them.
 //!
 //! - `corpus` writes the test signals into `--out`, each checked against its
 //!   hash in `tools/sound-parity/corpus.ron`, and with `--oracle` what a
@@ -12,19 +11,26 @@
 //!   platform has real evidence: what a port's output work must pass first.
 //! - `perf <platform> --dir D` judges only that platform's timings: what a job that
 //!   measures again when they are noisy reads, on a machine with no oracle.
+//! - `recordings <platform> --dir D` judges only its scenarios, and lists those that
+//!   failed in [`AGAIN`], which `capture.py --again` records once more.
+//! - `cells --dir D --revision R` writes [`CELLS`], the cells that need no recording:
+//!   the decoders' and the mixer's. `gate` reads them, so it needs none of the engine.
 //! - `decoders --dir D` holds `shuyi-sound`'s adapters to the corpus and the
 //!   oracle under `D`, as `gate` does too ([`decoders`]): no capture needed.
 //! - `mixer` holds `shuyi-sound`'s mixer to expected samples worked out from the
 //!   corpus's numbers, as `gate` does too ([`mixer`]): no capture and no oracle.
-//! - `give-up [--apply]` takes the whole replacement out, on Nick's word alone
-//!   ([`give_up`], ADR-0068).
+//! - `budget --base <rev>` fails a limit of `budget.ron` loosened against the
+//!   base's with no higher `version` and no `raises` entry ([`budget`]).
 
+mod budget;
 mod compare;
 mod corpus;
+#[cfg(feature = "engine")]
 mod decoders;
-mod give_up;
+#[cfg(feature = "engine")]
 mod mixer;
-#[cfg(test)]
+mod speeds;
+#[cfg(all(test, feature = "engine"))]
 mod tests;
 
 use std::collections::BTreeMap;
@@ -41,8 +47,29 @@ use self::corpus::sha256;
 const TOOL: &str = "tools/sound-parity";
 /// A matrix's own version: a reader refuses any other.
 const SCHEMA: u64 = 1;
-/// How many interleaved pairs per workload the performance verdict needs.
-const MIN_PAIRS: usize = 9;
+/// How many timed runs an `own` verdict needs. Seven say what eighteen did: over the 25
+/// stored jobs of each platform, seven of a job's runs had a median past its limit in
+/// one draw of 500 on macOS's CPU and never elsewhere (ADR-0260).
+const MIN_RUNS: usize = 7;
+/// How many decodes and mixes a share needs: no single one of the stored 225 came
+/// within a third of its limit, nor showed less than 1.79 of the doubling.
+const MIN_SHARES: usize = 3;
+/// How many slowed runs `slowdown:cpu_ms` needs.
+const MIN_BURNS: usize = 3;
+/// The least median ratio a measure must show of the doubling the `burn` side
+/// injects, as the mixer's `min_slowdown` (ticket 2068). The least of any stored
+/// slowed run is 1.66, in the browser; natively it is 14.
+const MIN_SLOWDOWN: f64 = 1.5;
+/// What `cells` writes for `gate`, in its `--dir`.
+const CELLS: &str = "cells.json";
+/// What `recordings` writes for `capture.py --again`, in the platform's folder: the
+/// scenarios to record again, one a line.
+const AGAIN: &str = "again.txt";
+/// Where `capture.py --again` keeps a run's first recordings, in the run's folder.
+const FIRST: &str = "first";
+/// What the `burn` side multiplies each phase's time by: `capture.py`'s `BURN` of
+/// 100 percent, a doubling.
+const INJECTED: f64 = 2.0;
 
 /// `tools/sound-parity/corpus.ron`: each file's hash and how it was made.
 #[derive(Debug, Deserialize)]
@@ -70,20 +97,37 @@ struct OggFile {
 #[derive(Debug, Deserialize)]
 pub(crate) struct Budget {
     version: u64,
+    /// Each limit that loosened, with the runs that saw it and the ticket that
+    /// raised it: what `budget --base` reads (ticket 3364).
+    #[serde(default)]
+    raises: Vec<budget::Raise>,
     correctness: Tolerance,
-    /// Each platform's verdicts, by metric.
+    /// The limits of a build against itself, which went with ticket 4222: read for the
+    /// `budget` check's base alone.
+    #[serde(default)]
     performance: BTreeMap<String, BTreeMap<String, Limit>>,
     /// Each platform's decoder limits, by kind of file.
-    decoders: BTreeMap<String, BTreeMap<String, decoders::DecoderLimit>>,
+    decoders: BTreeMap<String, BTreeMap<String, speeds::DecoderLimit>>,
     /// Each platform's limit on a mix's time.
-    mixer: mixer::MixerLimits,
+    mixer: speeds::MixerLimits,
     /// What a stream may hold decoded.
-    mixer_memory: mixer::MixerMemory,
-    /// Each new backend's verdicts against the old one, by metric.
-    old_new: BTreeMap<String, BTreeMap<String, Limit>>,
-    /// How long each new backend with a device to lose may take to be heard again,
+    mixer_memory: speeds::MixerMemory,
+    /// Each platform's limits of its own, by metric (ticket 3942): what holds its
+    /// speed. Missing reads as empty, so that a budget from before it still reads (the
+    /// `budget` check reads the base's): a platform with no row fails its `own` cells
+    /// all the same.
+    #[serde(default)]
+    own: BTreeMap<String, BTreeMap<String, Own>>,
+    /// How long each platform with a device to lose may take to be heard again,
     /// in milliseconds.
     device_loss_ms: BTreeMap<String, f64>,
+    /// How long each platform whose system has a default endpoint to move may take
+    /// to be heard on the new one, in milliseconds (ticket 3365).
+    #[serde(default)]
+    device_move_ms: BTreeMap<String, f64>,
+    /// The values of `PULSE_LATENCY_MSEC` each platform that plays through ALSA's
+    /// `PulseAudio` plugin must be heard under, or say why it isn't (ticket 3350).
+    pulse_latency_ms: BTreeMap<String, Vec<u32>>,
     /// Which platforms a parity claim needs, and who establishes the others.
     platforms: BTreeMap<String, Contract>,
 }
@@ -101,14 +145,31 @@ pub(crate) struct Limit {
     pub(crate) slows: bool,
 }
 
+/// A limit of a platform's own on a metric of its timed workload (ticket 3942),
+/// with the most the interquartile range over the median may be: past it the
+/// verdict is inconclusive, and CI measures it again.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Own {
+    /// The most its median may be over the same job's reference workload's, from
+    /// each pair's runs: what the runner's speed moves, so held as a ratio.
+    Ratio { max_ratio: f64, max_spread: f64 },
+    /// The most its median may be in the metric's own unit: what no runner's clock
+    /// moves, memory and latency.
+    Absolute { max: f64, max_spread: f64 },
+}
+
+/// The metric `own` holds as a ratio to the reference workload: the others are held
+/// in their own unit.
+const OWN_RATIO: &str = "cpu_ms";
+
 #[derive(Debug, Clone, Deserialize)]
 enum Contract {
-    /// Its capture runs in CI: every cell of it is mandatory.
+    /// Its capture runs in CI: every cell of it is mandatory. `NewBackend` was the
+    /// in-house sound's name while quad-snd was recorded beside it (ticket 3079): the
+    /// `budget` check still reads a base's.
+    #[serde(alias = "NewBackend")]
     Captured,
-    /// A new backend, captured in CI beside the one it would replace on the same
-    /// platform: every cell is mandatory, and its speed is held to that one's. The
-    /// decoders and the mixer are measured there, as they are the same code.
-    NewBackend,
     /// Nothing captures it yet: this ticket has to establish that before
     /// that port's output work starts.
     Blocked(String),
@@ -128,6 +189,14 @@ struct Scenario {
     steps: Vec<Step>,
     end: u32,
     expect: Vec<Expect>,
+}
+
+impl Scenario {
+    fn holds_on(&self, backend: &str) -> bool {
+        self.backends
+            .as_ref()
+            .is_none_or(|names| names.iter().any(|name| name == backend))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -151,6 +220,37 @@ struct Meta {
 struct CorpusOptions {
     out: PathBuf,
     oracle: bool,
+}
+
+/// `cargo xtask sound-parity <args>`: arguments it can't read go through
+/// the one refusal (ticket 3787), what failed through `report`.
+pub(crate) fn command(root: &Path, args: &[String]) -> std::process::ExitCode {
+    if !reads(args) {
+        return crate::usage_error(crate::DONT_FIT);
+    }
+    crate::report("sound-parity", &run(root, args), &[])
+}
+
+/// Whether `run` reads `args`: one of its shapes.
+fn reads(args: &[String]) -> bool {
+    let strs: Vec<&str> = args.iter().map(String::as_str).collect();
+    matches!(
+        strs.as_slice(),
+        ["corpus", "--out", _]
+            | ["corpus", "--out", _, "--oracle"]
+            | ["gate" | "cells", "--dir", _, "--revision", _]
+            | ["port-ready", _, "--matrix", _]
+            | ["perf" | "recordings", _, "--dir", _]
+            | ["decoders", "--dir", _]
+            | ["budget", "--base", _]
+            | ["mixer"]
+    )
+}
+
+/// A RON file read as `T`, its path in the error.
+fn read_ron<T: for<'a> Deserialize<'a>>(path: &Path) -> Result<T, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Runs `cargo xtask sound-parity <args>`: what failed, if anything.
@@ -181,20 +281,94 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
             }
         }
         ["perf", platform, "--dir", dir] => perf_failures(root, platform, Path::new(dir)),
+        ["recordings", platform, "--dir", dir] => recordings(root, platform, Path::new(dir)),
+        #[cfg(feature = "engine")]
+        ["cells", "--dir", dir, "--revision", revision] => {
+            write_cells(root, Path::new(dir), revision)
+        }
+        #[cfg(feature = "engine")]
         ["decoders", "--dir", dir] => decoder_failures(root, Path::new(dir)),
+        #[cfg(feature = "engine")]
         ["mixer"] => mixer_failures(root),
-        ["give-up"] => give_up::run(root, false),
-        ["give-up", "--apply"] => give_up::run(root, true),
+        ["budget", "--base", rev] => budget::run(root, rev),
         _ => vec![format!("sound-parity: don't know {args:?}")],
     }
 }
 
-fn read_ron<T: for<'a> Deserialize<'a>>(path: &Path) -> Result<T, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+/// Writes the cells no recording is judged for into `dir/CELLS`, and says each that
+/// didn't pass.
+#[cfg(feature = "engine")]
+fn write_cells(root: &Path, dir: &Path, revision: &str) -> Vec<String> {
+    let budget: Budget = match read_ron(&root.join(TOOL).join("budget.ron")) {
+        Ok(budget) => budget,
+        Err(e) => return vec![e],
+    };
+    let mut cells = match decoder_cells(root, dir, &budget.correctness) {
+        Ok(cells) => cells,
+        Err(e) => return vec![e],
+    };
+    cells.extend(mixer::correctness_cells(budget.mixer_memory));
+    let text = json!({"schema": SCHEMA, "revision": revision, "cells": cells}).to_string();
+    match fs::write(dir.join(CELLS), &text) {
+        Ok(()) => failures(&text),
+        Err(e) => vec![format!("{CELLS}: {e}")],
+    }
+}
+
+/// The cells `write_cells` left under `dir` at `revision`; missing, of another
+/// revision or of a stage that made none, they are one that failed.
+fn read_cells(dir: &Path, revision: &str) -> Vec<Value> {
+    let read = || -> Result<Vec<Value>, String> {
+        let text = fs::read_to_string(dir.join(CELLS)).map_err(|e| e.to_string())?;
+        let made: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        if made["schema"] != json!(SCHEMA) || made["revision"] != json!(revision) {
+            return Err(format!("stale: made at {}", made["revision"]));
+        }
+        let cells = made["cells"].as_array().cloned().unwrap_or_default();
+        for stage in ["decoders", "mixer"] {
+            if !cells.iter().any(|cell| cell["platform"] == stage) {
+                return Err(format!("no cell of the {stage}"));
+            }
+        }
+        Ok(cells)
+    };
+    read().unwrap_or_else(|e| vec![cell("device-free", "cells", true, "failed", &e)])
+}
+
+/// What `recordings` prints: every cell of the platform's scenarios that didn't pass,
+/// whose names it leaves in `AGAIN` for one more recording.
+fn recordings(root: &Path, platform: &str, dir: &Path) -> Vec<String> {
+    let tool = root.join(TOOL);
+    let read = read_ron::<Budget>(&tool.join("budget.ron"))
+        .and_then(|budget| Ok((budget, read_ron::<Plan>(&tool.join("scenarios.ron"))?)));
+    let (budget, plan) = match read {
+        Ok(read) => read,
+        Err(e) => return vec![e],
+    };
+    let base = dir.join(platform);
+    let runs = run_dirs(&base);
+    let Some(meta) = runs.first().and_then(|run| read_meta(run).ok()) else {
+        return vec![format!("no run under {}", base.display())];
+    };
+    let oracle = |file: &str| oracle_samples(dir, file);
+    let (mut again, mut failed) = (String::new(), Vec::new());
+    for scenario in plan.scenarios.iter().filter(|s| s.holds_on(&meta.backend)) {
+        let cells = scenario_cells(platform, scenario, &runs, &oracle, &budget.correctness);
+        let said = failures(&json!({"schema": SCHEMA, "cells": cells}).to_string());
+        if !said.is_empty() {
+            again.push_str(&scenario.name);
+            again.push('\n');
+            failed.extend(said);
+        }
+    }
+    if let Err(e) = fs::write(base.join(AGAIN), again) {
+        failed.push(format!("{AGAIN}: {e}"));
+    }
+    failed
 }
 
 /// The decoder stage's correctness cells, from the corpus and oracle under `dir`.
+#[cfg(feature = "engine")]
 fn decoder_cells(root: &Path, dir: &Path, tolerance: &Tolerance) -> Result<Vec<Value>, String> {
     let manifest: Manifest = read_ron(&root.join(TOOL).join("corpus.ron"))?;
     let names: Vec<&String> = manifest.ogg.keys().collect();
@@ -202,6 +376,7 @@ fn decoder_cells(root: &Path, dir: &Path, tolerance: &Tolerance) -> Result<Vec<V
 }
 
 /// What `decoders` prints: every cell of them that didn't pass.
+#[cfg(feature = "engine")]
 fn decoder_failures(root: &Path, dir: &Path) -> Vec<String> {
     let budget: Budget = match read_ron(&root.join(TOOL).join("budget.ron")) {
         Ok(budget) => budget,
@@ -220,18 +395,22 @@ fn perf_failures(root: &Path, platform: &str, dir: &Path) -> Vec<String> {
         Err(e) => return vec![e],
     };
     let base = dir.join(platform);
-    let mut cells = performance_cells(platform, &base, &budget);
+    let mut cells = performance_cells(platform, &base);
     // Every timing the gate judges of it, so that a noisy one is measured again.
-    if matches!(budget.platforms.get(platform), Some(Contract::NewBackend)) {
-        cells.extend(old_new_cells(platform, &base, &budget));
-    } else {
-        cells.extend(decoder_speed_cells(platform, &base, &budget));
-        cells.extend(mixer_speed_cells(platform, &base, &budget));
-    }
+    cells.extend(speed_cells(platform, &base, &budget));
     failures(&json!({"schema": SCHEMA, "cells": cells}).to_string())
 }
 
+/// A platform's speed beyond its own pairs: its own limits, the decoders and the mixer.
+fn speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+    let mut cells = own_cells(platform, base, budget);
+    cells.extend(decoder_speed_cells(platform, base, budget));
+    cells.extend(mixer_speed_cells(platform, base, budget));
+    cells
+}
+
 /// What `mixer` prints: every cell of it that didn't pass.
+#[cfg(feature = "engine")]
 fn mixer_failures(root: &Path) -> Vec<String> {
     match read_ron::<Budget>(&root.join(TOOL).join("budget.ron")) {
         Ok(budget) => {
@@ -282,7 +461,9 @@ fn write_corpus(root: &Path, options: &CorpusOptions) -> Vec<String> {
         if options.oracle {
             let source = name.replace(".ogg", ".wav");
             let source = sources.iter().find(|(n, _)| *n == source).map(|(_, s)| s);
-            errors.extend(decode_oracle(&dir, &oracle, name, ogg, source, &manifest));
+            errors.extend(decode_oracle(
+                &tool, &dir, &oracle, name, ogg, source, &manifest,
+            ));
         }
     }
     errors
@@ -291,6 +472,7 @@ fn write_corpus(root: &Path, options: &CorpusOptions) -> Vec<String> {
 /// Runs the pinned decoder on `name` and holds what it makes to the manifest:
 /// equal to the hash, and near enough to the lossy file's source.
 fn decode_oracle(
+    tool: &Path,
     dir: &Path,
     oracle: &Path,
     name: &str,
@@ -325,8 +507,16 @@ fn decode_oracle(
             manifest.decoder
         ));
     }
-    let source = source?;
     let decoded = corpus::samples(&bytes);
+    // What the backend's own tests hold each system's decode to, with no `oggdec`.
+    if let Ok(kept) = fs::read(tool.join("corpus").join(format!("{name}.every97")))
+        && !corpus::samples(&kept).iter().eq(decoded.iter().step_by(97))
+    {
+        return Some(format!(
+            "{name}.every97 isn't every 97th sample of its decode"
+        ));
+    }
+    let source = source?;
     let snr = snr_db(&source.samples, &decoded);
     (snr < manifest.lossy_min_snr_db).then(|| {
         format!(
@@ -387,14 +577,13 @@ fn gate(root: &Path, dir: &Path, revision: &str) -> Result<(), Vec<String>> {
         corpus: hash("corpus.ron")?,
         scenarios: hash("scenarios.ron")?,
     };
-    let mut cells = decoder_cells(root, dir, &budget.correctness).map_err(one)?;
-    cells.extend(mixer::correctness_cells(budget.mixer_memory));
+    let mut cells = read_cells(dir, revision);
     for (platform, contract) in &budget.platforms {
         match contract {
             Contract::Blocked(who) => {
                 cells.push(cell(platform, "capture", false, "unsupported", who));
             }
-            Contract::Captured | Contract::NewBackend => {
+            Contract::Captured => {
                 cells.extend(platform_cells(dir, platform, &plan, &budget, &pins));
             }
         }
@@ -517,11 +706,7 @@ fn platform_cells(
     let detail = format!("{backend}: {environment}");
     let mut cells = vec![cell(platform, "capture", true, "passed", &detail)];
     for scenario in &plan.scenarios {
-        let holds = scenario
-            .backends
-            .as_ref()
-            .is_none_or(|names| names.contains(&backend));
-        if !holds {
+        if !scenario.holds_on(&backend) {
             let name = format!("scenario:{}", scenario.name);
             cells.push(cell(platform, &name, false, "unsupported", &backend));
             continue;
@@ -529,21 +714,29 @@ fn platform_cells(
         cells.extend(scenario_cells(
             platform, scenario, &runs, &oracle, tolerance,
         ));
+        cells.extend(again_cell(platform, scenario, &runs));
     }
     cells.extend(fault_cells(platform, plan, &runs[0], &oracle, tolerance));
-    cells.extend(performance_cells(platform, &base, budget));
-    if matches!(budget.platforms.get(platform), Some(Contract::NewBackend)) {
-        cells.extend(old_new_cells(platform, &base, budget));
-        cells.extend(device_loss_cell(platform, &base, budget));
-    } else {
-        cells.extend(decoder_speed_cells(platform, &base, budget));
-        cells.extend(mixer_speed_cells(platform, &base, budget));
-    }
+    cells.extend(performance_cells(platform, &base));
+    cells.extend(speed_cells(platform, &base, budget));
+    cells.extend(device_loss_cell(platform, &base, budget));
+    cells.extend(device_move_cell(platform, &base, budget));
+    cells.extend(pulse_latency_cell(platform, &base, budget));
     cells
 }
 
+/// The least a recording must have run before the moment a device-loss time counts
+/// from, in milliseconds: a sink's first block is late, so a recording that starts at
+/// or after that moment can't see the time the backend took.
+const DEVICE_LOSS_LEAD_MS: f64 = 500.0;
+
 /// Whether a backend came back when its device did, from `base/device-loss.json`: none
-/// for a platform with no device to lose. Evidence that isn't there fails.
+/// for a platform with no device to lose. Evidence that isn't there fails, and so does
+/// a time on a clock that can't see it: the wall clock's (`clock: "wall"`), or a
+/// recording's that ran [`DEVICE_LOSS_LEAD_MS`] before the moment it counts from
+/// (`clock: "recording"`, `lead_ms`) on a backend that built its stream again
+/// (`output.rebuilds`): one whose stream the server moved to another device itself
+/// never saw the loss.
 fn device_loss_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Value> {
     let limit = budget.device_loss_ms.get(platform)?;
     let path = base.join("device-loss.json");
@@ -553,7 +746,21 @@ fn device_loss_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Valu
         .unwrap_or_default();
     let alive = report["still_running"] == json!(true);
     let heard = report["heard_ms"].as_f64();
-    let status = if alive && heard.is_some_and(|ms| ms <= *limit) {
+    let seen = match report["clock"].as_str() {
+        Some("wall") => true,
+        // A stream the server moved itself never tested the backend: it must have
+        // built its stream again.
+        Some("recording") => {
+            report["lead_ms"]
+                .as_f64()
+                .is_some_and(|ms| ms >= DEVICE_LOSS_LEAD_MS)
+                && report["output"]["rebuilds"]
+                    .as_u64()
+                    .is_some_and(|rebuilds| rebuilds >= 1)
+        }
+        _ => false,
+    };
+    let status = if alive && seen && heard.is_some_and(|ms| ms <= *limit) {
         "passed"
     } else {
         "failed"
@@ -562,60 +769,89 @@ fn device_loss_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Valu
     Some(cell(platform, "device-loss", true, status, &detail))
 }
 
-/// A new backend against the old on its platform, from `base/old-new.jsonl`: the same
-/// workload in turn. Nothing here is equal work to the sample, so each metric has a
-/// limit of its own, and a gap in the new one's recording is a failure.
-fn old_new_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
-    let path = base.join("old-new.jsonl");
+/// Whether streamed music was heard on each endpoint the default moved to while it
+/// played, from `base/device-move.json` (ticket 3365): none for a platform with no
+/// limit. Each move is timed on the wall clock from the system's default naming the
+/// new endpoint to its first sound there, and the music must still sound at the end
+/// of the recording of it. Fewer than two moves, a move with an error, a probe that
+/// ended early or a report that isn't there fails: evidence missing is never a pass.
+fn device_move_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Value> {
+    let limit = budget.device_move_ms.get(platform)?;
+    let path = base.join("device-move.json");
+    let report: Value = fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let moves = report["moves"].as_array().map_or(&[][..], Vec::as_slice);
+    let heard = |one: &Value| {
+        one["error"].is_null()
+            && one["heard_ms"].as_f64().is_some_and(|ms| ms <= *limit)
+            && one["kept"] == json!(true)
+    };
+    let alive = report["still_running"] == json!(true) && report["error"].is_null();
+    let status = if alive && moves.len() >= 2 && moves.iter().all(heard) {
+        "passed"
+    } else {
+        "failed"
+    };
+    let detail = format!("{report} from {}, limit {limit} ms", path.display());
+    Some(cell(platform, "device-move", true, status, &detail))
+}
+
+/// The least a play of `onset` under `PULSE_LATENCY_MSEC` must sound to be heard, in
+/// milliseconds: its tone alone lasts a second, and a stream that stalls sounds none.
+const PULSE_LATENCY_HEARD_MS: f64 = 800.0;
+
+/// Whether a backend under each of the budget's `PULSE_LATENCY_MSEC` values was heard,
+/// or said why it was silent, from `base/pulse-latency.jsonl` (ticket 3350): none for
+/// a platform with no values. Silent with nothing said fails, and so does a value not
+/// played or a play that failed: evidence missing is never a pass.
+fn pulse_latency_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Value> {
+    let values = budget.pulse_latency_ms.get(platform)?;
+    let path = base.join("pulse-latency.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    let Some(limits) = budget.old_new.get(platform) else {
-        return vec![cell(platform, "old-new", true, "failed", "no budget")];
-    };
-    if rows.is_empty() {
-        let why = format!("no samples in {}", path.display());
-        return vec![cell(platform, "old-new", true, "failed", &why)];
+    let mut problems = Vec::new();
+    let mut said = Vec::new();
+    for &ms in values {
+        let Some(row) = rows.iter().find(|row| row["latency_ms"] == json!(ms)) else {
+            problems.push(format!("{ms} ms: not played"));
+            continue;
+        };
+        let heard = row["heard_ms"].as_f64().unwrap_or(0.0);
+        let why = row["output"]["silent_because"].as_str();
+        if !row["failed"].is_null() {
+            problems.push(format!("{ms} ms: the play failed: {}", row["failed"]));
+        } else if heard < PULSE_LATENCY_HEARD_MS {
+            match why {
+                Some(why) => said.push(format!("{ms} ms: silent, and said so: {why}")),
+                None => problems.push(format!("{ms} ms: {heard:.0} ms heard, and nothing said")),
+            }
+        }
     }
-    let side = |name: &str, metric: &str| -> Vec<f64> {
-        rows.iter()
-            .filter(|row| row["side"] == name)
-            .filter_map(|row| row["metrics"][metric].as_f64())
-            .collect()
-    };
-    // A stalled stream is heard as a gap is: the track stops while the rest plays on.
-    let gaps: f64 = side("new", "underruns").iter().sum();
-    let stalled: f64 = side("new", "stalled_frames").iter().sum();
-    let status = if gaps == 0.0 && stalled == 0.0 && !side("new", "underruns").is_empty() {
+    let status = if problems.is_empty() {
         "passed"
     } else {
         "failed"
     };
-    let stalls = stalls_of(rows.iter().filter(|row| row["side"] == "new"));
-    let detail = gaps_detail(gaps, &side("new", "dry_callbacks"), stalls.as_ref());
-    let mut cells = vec![cell(platform, "old-new:underruns", true, status, &detail)];
-    for (metric, limit) in limits {
-        let (old, new) = (side("old", metric), side("new", metric));
-        let against = ratios(&old, &new);
-        let detail = format!(
-            "new against old: median ratio {:.3}, spread {:.3}, {} pairs, new {:.2}, old {:.2}",
-            against.median,
-            against.spread,
-            against.pairs,
-            median(&new),
-            median(&old),
-        );
-        cells.push(cell(
-            platform,
-            &format!("old-new:{metric}"),
-            true,
-            judge(&against, *limit),
-            &detail,
-        ));
-    }
-    cells
+    let detail = format!(
+        "{} from {}, heard at least {PULSE_LATENCY_HEARD_MS} ms or said why: {}",
+        problems
+            .iter()
+            .chain(&said)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("; "),
+        path.display(),
+        rows.iter()
+            .map(|row| format!("{}: {} ms", row["latency_ms"], row["heard_ms"]))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    Some(cell(platform, "pulse-latency", true, status, &detail))
 }
 
 /// The verdicts from `base/mixer.jsonl`; no budget for a platform is a failure.
@@ -626,7 +862,7 @@ fn mixer_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
     match budget.mixer.get(platform) {
-        Some(limit) => mixer::speed_cells(platform, &rows, *limit),
+        Some(limit) => speeds::mixer_cells(platform, &rows, *limit),
         None => vec![cell(platform, "mixer-share", true, "failed", "no budget")],
     }
 }
@@ -640,13 +876,13 @@ fn decoder_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Valu
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
     let Some(limits) = budget.decoders.get(platform) else {
-        return vec![cell(platform, "decoder-speed", true, "failed", "no budget")];
+        return vec![cell(platform, "decoder-share", true, "failed", "no budget")];
     };
     if rows.is_empty() {
         let why = format!("no samples in {}", path.display());
-        return vec![cell(platform, "decoder-speed", true, "failed", &why)];
+        return vec![cell(platform, "decoder-share", true, "failed", &why)];
     }
-    decoders::speed_cells(platform, &rows, limits)
+    speeds::decoder_cells(platform, &rows, limits)
 }
 
 /// A platform's numbered runs, in order.
@@ -809,6 +1045,16 @@ fn scenario_cells(
     cells
 }
 
+/// Says a scenario was recorded a second time, its first recording kept: no verdict,
+/// so that a fault that comes and goes still shows in the matrix and the summary.
+fn again_cell(platform: &str, scenario: &Scenario, runs: &[PathBuf]) -> Option<Value> {
+    let kept = |run: &PathBuf| run.join(FIRST).join(format!("{}.pcm", scenario.name));
+    let first = runs.iter().map(kept).find(|path| path.exists())?;
+    let check = format!("again:{}", scenario.name);
+    let detail = format!("its first recording failed: {}", first.display());
+    Some(cell(platform, &check, false, "recorded twice", &detail))
+}
+
 /// The first run against each other, away from where commands land.
 fn repeat_cell(
     platform: &str,
@@ -850,10 +1096,10 @@ fn repeat_cell(
 const FAULTS: [(&str, &str, Fault); 7] = [
     ("silent", "onset", Fault::Silence),
     ("channel", "onset", Fault::SwapChannels),
-    ("rate", "wav_22k", Fault::WrongRate(1.06)),
+    ("rate", "onset", Fault::WrongRate(1.06)),
     ("voice", "crossfade", Fault::Drop(2400, 2950)),
-    ("loop", "loop", Fault::Drop(520, 1500)),
-    ("clipping", "gain", Fault::Clip),
+    ("loop", "wav_44k", Fault::Drop(520, 1200)),
+    ("clipping", "onset", Fault::Clip),
     ("marker", "onset", Fault::MissingMarker),
 ];
 
@@ -927,27 +1173,36 @@ pub(crate) fn ratios(before: &[f64], after: &[f64]) -> Ratios {
     }
 }
 
-/// `passed`, `failed` or `inconclusive`, as a metric's ratios are to its limit.
-pub(crate) fn judge(ratios: &Ratios, limit: Limit) -> &'static str {
-    if ratios.pairs < MIN_PAIRS || ratios.spread > limit.max_spread {
-        "inconclusive"
-    } else if ratios.median > limit.max_ratio {
-        "failed"
-    } else {
-        "passed"
-    }
-}
-
 /// What an `underruns` cell says: the gaps a recording showed and whose they are.
 /// Where the output counts the callbacks that found its buffer empty (`dry`, one
 /// sample a run, ticket 3089), a gap with none isn't the output's. Where the feeder
 /// counts each track's stalled frames (`stalls`, by track, ticket 3320), a stall is
 /// the feeder's, a gap or not: the track stopped while the rest played on. A gap
-/// that is neither's is the loopback's, or what the mix was given.
-fn gaps_detail(gaps: f64, dry: &[f64], stalls: Option<&BTreeMap<String, f64>>) -> String {
+/// that is neither's is the loopback's, or what the mix was given. Beside a gap, what
+/// else the output said (`output`, ticket 3363) is named: a callback silent for the
+/// mix's lock makes it the output's, and its device's overloads and its slowest
+/// callback say whether the system ran it late.
+fn gaps_detail(
+    gaps: f64,
+    dry: &[f64],
+    output: &OutputSaid,
+    stalls: Option<&BTreeMap<String, f64>>,
+) -> String {
     let mut said = vec![format!("{gaps} gaps while everything played")];
     let times: f64 = dry.iter().sum();
-    let output_clear = gaps > 0.0 && !dry.is_empty() && times == 0.0;
+    if gaps > 0.0 && output.silent > 0.0 {
+        said.push(format!(
+            "{} callbacks were silent for the mix's lock, so the output's",
+            output.silent
+        ));
+    }
+    if gaps > 0.0 && output.xruns > 0.0 {
+        said.push(format!("its device ran late {} times", output.xruns));
+    }
+    if let Some(slowest) = output.slowest_ms.filter(|_| gaps > 0.0) {
+        said.push(format!("its slowest callback ran {slowest:.2} ms"));
+    }
+    let output_clear = gaps > 0.0 && !dry.is_empty() && times == 0.0 && output.silent == 0.0;
     let stalled: Vec<String> = stalls
         .into_iter()
         .flatten()
@@ -974,6 +1229,30 @@ fn gaps_detail(gaps: f64, dry: &[f64], stalls: Option<&BTreeMap<String, f64>>) -
     said.join("; ")
 }
 
+/// What the in-house output said over a cell's timings beside their gaps (ticket
+/// 3363): its callbacks silent for the mix's lock and its device's overloads, summed,
+/// and its slowest callback in milliseconds. Zero and `None` where no row says.
+#[derive(Debug, Default)]
+struct OutputSaid {
+    silent: f64,
+    xruns: f64,
+    slowest_ms: Option<f64>,
+}
+
+impl OutputSaid {
+    fn of<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Self {
+        let mut said = Self::default();
+        for metrics in rows.into_iter().map(|row| &row["metrics"]) {
+            said.silent += metrics["silent_callbacks"].as_f64().unwrap_or(0.0);
+            said.xruns += metrics["xruns"].as_f64().unwrap_or(0.0);
+            if let Some(took) = metrics["took_most_ms"].as_f64() {
+                said.slowest_ms = Some(said.slowest_ms.map_or(took, |most| most.max(took)));
+            }
+        }
+        said
+    }
+}
+
 /// Each track's stalled frames over `rows`, the timings' rows, by track: `None` where
 /// no row says (a backend whose feeder doesn't count them).
 fn stalls_of<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Option<BTreeMap<String, f64>> {
@@ -989,18 +1268,15 @@ fn stalls_of<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Option<BTreeMap<S
     counted.then_some(stalls)
 }
 
-/// The performance verdicts from `base/perf.jsonl`: old against old, which
-/// must pass, and old against a slowed old, which must not.
-fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+/// What `base/perf.jsonl` says beside the platform's own limits: no gap and no stall in
+/// a timed run, and that its CPU's measure sees the slowed runs.
+fn performance_cells(platform: &str, base: &Path) -> Vec<Value> {
     let path = base.join("perf.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    let Some(limits) = budget.performance.get(platform) else {
-        return vec![cell(platform, "perf", true, "failed", "no budget")];
-    };
     if rows.is_empty() {
         let why = format!("no samples in {}", path.display());
         return vec![cell(platform, "perf", true, "failed", &why)];
@@ -1026,50 +1302,182 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
     } else {
         "failed"
     };
-    let stalls = stalls_of(
+    let timed = || {
         rows.iter()
-            .filter(|row| row["side"] == "a" || row["side"] == "b"),
-    );
-    let detail = gaps_detail(underruns, &both("dry_callbacks"), stalls.as_ref());
+            .filter(|row| row["side"] == "a" || row["side"] == "b")
+    };
+    let stalls = stalls_of(timed());
+    let output = OutputSaid::of(timed());
+    let detail = gaps_detail(underruns, &both("dry_callbacks"), &output, stalls.as_ref());
     let mut cells = vec![cell(platform, "perf:underruns", true, status, &detail)];
-    for (metric, limit) in limits {
-        let before = side("a", metric);
-        let same = ratios(&before, &side("b", metric));
-        let status = judge(&same, *limit);
-        let detail = format!(
-            "median ratio {:.3}, spread {:.3}, {} pairs, median {:.2}",
-            same.median,
-            same.spread,
-            same.pairs,
-            median(&before),
-        );
-        cells.push(cell(
-            platform,
-            &format!("perf:{metric}"),
-            true,
-            status,
-            &detail,
-        ));
-        if !limit.slows {
-            continue;
-        }
-        let burned = ratios(&before, &side("burn", metric));
-        // Noise is `perf:`'s to judge: a slowdown only has to show above the limit.
-        let caught = burned.pairs >= MIN_PAIRS && burned.median > limit.max_ratio;
-        let detail = format!(
-            "with the injected slowdown: median ratio {:.3}, spread {:.3}",
-            burned.median, burned.spread
-        );
-        let status = if caught { "passed" } else { "failed" };
-        cells.push(cell(
-            platform,
-            &format!("slowdown:{metric}"),
-            true,
-            status,
-            &detail,
-        ));
-    }
+    let (timed, burned) = (both(OWN_RATIO), side("burn", OWN_RATIO));
+    let ratio = median(&burned) / median(&timed).max(f64::MIN_POSITIVE);
+    let caught = !timed.is_empty() && burned.len() >= MIN_BURNS && ratio >= MIN_SLOWDOWN;
+    let detail = format!(
+        "with the injected slowdown: {ratio:.3} of the others' median, {} runs; {}",
+        burned.len(),
+        own_work(&burned, &timed),
+    );
+    let status = if caught { "passed" } else { "failed" };
+    let check = format!("slowdown:{OWN_RATIO}");
+    cells.push(cell(platform, &check, true, status, &detail));
     cells
+}
+
+/// What a `slowdown:` cell says of the slowed runs' own work: the median of `slowed`
+/// without its doubling, against the median of `others`, the runs with none (ticket
+/// 4044). The probe doubles a phase by spinning as long again, so a doubling read as
+/// less than `MIN_SLOWDOWN` is either noise in the pairs or slowed runs that did their
+/// own work faster, as work left to another thread is done in the spin.
+fn own_work(slowed: &[f64], others: &[f64]) -> String {
+    let others = median(others);
+    if slowed.is_empty() || others <= 0.0 {
+        return "no slowed runs to weigh".to_owned();
+    }
+    format!(
+        "the slowed runs' own work {:.3} of the others'",
+        median(slowed) / INJECTED / others
+    )
+}
+
+/// A platform's limits of its own (ticket 3942), from `base/perf.jsonl`'s sides
+/// `a` (and `b`, in a recording from before ticket 4222) pooled: its
+/// memory and latency at most `max` in their own unit, and its CPU at most
+/// `max_ratio` of the reference workload's, run in the same pairs, as a runner's
+/// speed moves both. Past `max_spread` a verdict is inconclusive, and CI measures it
+/// again. No row for the platform, no samples or no reference fails.
+fn own_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+    let Some(limits) = budget.own.get(platform) else {
+        return vec![cell(platform, "own", true, "failed", "no budget")];
+    };
+    let path = base.join("perf.jsonl");
+    let rows: Vec<Value> = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    if rows.is_empty() {
+        let why = format!("no samples in {}", path.display());
+        return vec![cell(platform, "own", true, "failed", &why)];
+    }
+    limits
+        .iter()
+        .map(|(metric, own)| {
+            let (status, detail) = own_verdict(&rows, metric, *own);
+            cell(platform, &format!("own:{metric}"), true, status, &detail)
+        })
+        .collect()
+}
+
+/// One metric's verdict of [`own_cells`], and what it says.
+fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String) {
+    let runs = |side: &str| own_runs(rows, side, metric);
+    let timed: Vec<(u64, f64)> = runs("a").into_iter().chain(runs("b")).collect();
+    if timed.is_empty() {
+        return ("failed", format!("no samples of {metric}"));
+    }
+    match (own, metric == OWN_RATIO) {
+        (
+            Own::Ratio {
+                max_ratio,
+                max_spread,
+            },
+            true,
+        ) => {
+            let reference = runs("reference");
+            if reference.is_empty() {
+                return ("failed", "no reference runs to divide by".to_owned());
+            }
+            let ratios = over_reference(&timed, &reference);
+            let values: Vec<f64> = timed.iter().map(|(_, value)| *value).collect();
+            let against: Vec<f64> = reference.iter().map(|(_, value)| *value).collect();
+            let (middle, spread) = (median(&ratios), relative_spread(&ratios));
+            let detail = format!(
+                "median {middle:.3} of the reference's, spread {spread:.3}, {} runs; \
+                 {:.2} against {:.2}; limits {max_ratio} and {max_spread}",
+                ratios.len(),
+                median(&values),
+                median(&against),
+            );
+            let status = judge_own(ratios.len(), middle, spread, max_ratio, max_spread);
+            (status, detail)
+        }
+        (Own::Absolute { max, max_spread }, false) => {
+            let values: Vec<f64> = timed.iter().map(|(_, value)| *value).collect();
+            let (middle, spread) = (median(&values), relative_spread(&values));
+            let detail = format!(
+                "median {middle:.2}, spread {spread:.3}, {} runs; limits {max} and {max_spread}",
+                values.len(),
+            );
+            (
+                judge_own(values.len(), middle, spread, max, max_spread),
+                detail,
+            )
+        }
+        (Own::Ratio { .. }, false) => (
+            "failed",
+            format!("the budget holds {metric} to `max_ratio`: it is held in its own unit, `max`"),
+        ),
+        (Own::Absolute { .. }, true) => (
+            "failed",
+            format!(
+                "the budget holds {metric} to `max`: it moves with the runner, so `max_ratio` \
+                 over the reference"
+            ),
+        ),
+    }
+}
+
+/// The runs of `side` in `perf.jsonl`'s `rows` that hold `metric`: each its pair and
+/// its value.
+fn own_runs(rows: &[Value], side: &str, metric: &str) -> Vec<(u64, f64)> {
+    rows.iter()
+        .filter(|row| row["side"] == side)
+        .filter_map(|row| Some((row["pair"].as_u64()?, row["metrics"][metric].as_f64()?)))
+        .collect()
+}
+
+/// Each of the `timed` runs over the `reference` run of its own pair.
+fn over_reference(timed: &[(u64, f64)], reference: &[(u64, f64)]) -> Vec<f64> {
+    timed
+        .iter()
+        .filter_map(|(pair, value)| {
+            let (_, against) = reference.iter().find(|(p, _)| p == pair)?;
+            (*against > 0.0).then(|| value / against)
+        })
+        .collect()
+}
+
+/// `passed`, `failed` or `inconclusive`, as an `own` median and spread are to their
+/// limits: too few runs or too wide a spread says nothing.
+fn judge_own(runs: usize, median: f64, spread: f64, max: f64, max_spread: f64) -> &'static str {
+    if runs < MIN_RUNS || spread > max_spread {
+        "inconclusive"
+    } else if median > max {
+        "failed"
+    } else {
+        "passed"
+    }
+}
+
+/// The interquartile range of `values` over their [`median`], its quartiles taken as
+/// [`ratios`] takes them: how far apart the middle half lies, as a share of the
+/// middle. Infinite with no middle to share.
+fn relative_spread(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let at = |numerator: usize| {
+        sorted
+            .get((sorted.len().saturating_sub(1)) * numerator / 4)
+            .copied()
+            .unwrap_or(0.0)
+    };
+    let middle = median(values);
+    if middle > 0.0 {
+        (at(3) - at(1)) / middle
+    } else {
+        f64::INFINITY
+    }
 }
 
 fn median(values: &[f64]) -> f64 {

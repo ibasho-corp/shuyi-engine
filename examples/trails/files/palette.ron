@@ -1,0 +1,41 @@
+// Trails' colours by name: the engine's (its screens and widgets draw with
+// them), and the arena's after them. Flat colours on a pale floor: each
+// seat's rider in its own colour, its trail a darker shade of it.
+{
+    // The engine's.
+    "text": "#ecebe4",
+    "text_dim": "#9a988e",
+    "panel": "#26282e",
+    "border": "#6c7079",
+    "highlight": "#f4c95d",
+    "warning": "#ef7f62",
+    "focus": "#6fb7e6",
+    "background": "#18191d",
+    "accent": "#9bd17f",
+    "bright": "#ffffff",
+    // A key's name in a hint ("{Confirm} ride"): no `key_bg`, so the
+    // cells behind it stay the line's.
+    "key": "#c9a8f2",
+
+    // The arena's: the floor and the walls.
+    "floor": "#e4dccb",
+    "wall": "#4b4f57",
+
+    // Each seat's rider, then its trail. Seat 0 is the player's.
+    "seat0": "#2f6fd6",
+    "trail0": "#1b3f7a",
+    "seat1": "#de4a3c",
+    "trail1": "#7f2a22",
+    "seat2": "#2f9e4a",
+    "trail2": "#1b5a2a",
+    "seat3": "#ee8a1f",
+    "trail3": "#8a4f11",
+    "seat4": "#9852c4",
+    "trail4": "#562e70",
+    "seat5": "#14a39b",
+    "trail5": "#0b5d58",
+    "seat6": "#d43d8f",
+    "trail6": "#7a2352",
+    "seat7": "#7f9a1c",
+    "trail7": "#46560f",
+}

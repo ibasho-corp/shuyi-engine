@@ -1,11 +1,12 @@
 ---
 id: "2551"
-title: "Parked: A template part with online play: a new game that picks lockstep gets a lobby, a two-player mode over the relay and the LAN, and shuyi peers"
+title: "A template part with online play: a new game that picks lockstep gets a lobby, a two-player mode over the relay, and shuyi peers"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2501", "2502", "2529", "1145", "3424"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2551 — A template part with online play
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need, 2529 among them): a follow-up of the parked peers run (2529) and of the parked sessions and lobbies (1145), and a follow-up of parked work is parked. The game doesn't ask for it, so it waits until after the MVP (`docs/ROADMAP.md`) and until both are unparked and done. If the game's ticket 0053 picks an online mode, it may be unparked with them. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): online play moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -31,13 +32,12 @@ What the parked networking work gives `hello-grid` by the time this
 starts:
 
 - 1145: a lobby screen over `SessionBackend` (create a room or join by
-  code, a player list, ready toggles, start), the relay's and the
-  LAN's backends, and a two-player online mode through the lobby,
-  tested by two Harness games in one process.
+  code, a player list, ready toggles, start), the relay's backend, and a
+  two-player online mode through the lobby, tested by two Harness games
+  in one process.
 - 2529, or 1145 if it landed later: `GameTools::peers` through
   `shuyi_net::tools::MemoryPeers`, a `tools` feature that turns on
-  `shuyi-net/tools`, and a CI test of `cargo shuyi peers 2 --net
-  seed=1,loss=10,delay=2`.
+  `shuyi-net/tools`, and a CI test of 2529's *online check*.
 
 A new game gets none of it. 2529's **Out** leaves it here ("A template
 part with online play ... A fresh `shuyi new` game offers no peers"),
@@ -57,6 +57,10 @@ Why it matters:
 - **The game first.** Visions of Shuyi isn't made from the template,
   so nothing changes for it.
 
+Amended 2026-12-22 (audit): the part offers the relay alone, since 1145
+leaves the LAN's backend to a follow-up, which adds it here, and its CI
+runs 2529's *online check*.
+
 ### Rooms on a server, since 2026-11-25
 
 Nick's decision of 2026-11-25 (`docs/decisions.md`) starts a second way
@@ -64,8 +68,8 @@ online, for real-time games: a server that steps the game and seats
 players in rooms, bots in the empty seats, and quick play
 (2614–2616, ADR-0155). 2855 adds a `server` answer to the catalog's
 `online` question and teaches it in the `shuyi-net` skill. This ticket
-stays parked and still builds the `lockstep` part only. When it is
-unparked, its part sits beside a `server` choice: a game made with
+still builds the `lockstep` part only. Its part sits beside a `server`
+choice: a game made with
 `server` copies the trails example (2788–2790: the rules, `impl
 RoomGame`, its server binary and its online screens), not this part's
 lobby. A template part for `server` is not this ticket's; write its
@@ -133,8 +137,8 @@ None.
       call them from both screens; never copy them. If `Stage` or
       `Command` lacks a derive the session needs (`Serialize`), add it
       in the grid part.
-    - The lobby: 1145's lobby screen over the relay's and the LAN's
-      backends, with the relay's address from `files/online.ron`. When
+    - The lobby: 1145's lobby screen over the relay's backend, with the
+      relay's address from `files/online.ron`. When
       the lobby starts the match, `Match` begins at the seat the
       session gives, with the seed the handshake hands over.
     - `online::start(seat, transport)`: the game started straight into
@@ -142,7 +146,7 @@ None.
     - `online::peers(options, count, net)`, in `src/online/tools.rs`
       behind the game's `tools` feature: `MemoryPeers::start(count,
       net, peer, hashes)`. `peer` starts a headless game through
-      `online::start` with its seat and its `MemoryTransport`, the grid
+      `online::start` with its seat and its `MemoryEndpoint`, the grid
       stage's `--seed` read from `options`. `hashes` reads the session
       hashes `Match` keeps. A count other than 2 is the game's error:
       "the online mode is for two players". `shuyi.ron`'s `check_text`
@@ -150,9 +154,8 @@ None.
       manifest.
   - **`crates/game/files/online.ron`:** the relay's address
     (`ws://localhost:<port>`, the port 1141's relay listens on by
-    default). Its comments say how to run the relay
-    (`docs/net-relay.md`) and that two copies on one LAN find each
-    other with no relay.
+    default). Its comments say how to run the relay (the networking page
+    the docs map names).
   - **`crates/game/tests/online.rs`,** a test target of its own, so no
     other part's test file changes: two Harness games over
     `MemorySession` (1145's in-memory backend; if it is test-only in
@@ -216,20 +219,15 @@ None.
   check-modules` passes.
 - **CI:** 2501's `templates` job gains a leg. It runs `shuyi new demo
   --no-input --online lockstep`, then the made game's gates (as for
-  every made game, `tests/online.rs` among its tests), then `cargo
-  shuyi peers 2 --net seed=1,loss=10,delay=2`, which must answer `ok`.
-  It runs `peers` again with one step from each seat, in turn, and a
-  wait longer than the delay between them (in the form 2529's
-  `peers::usage` gives): it must answer `ok` with every peer's `turns`
-  at 2.
+  every made game, `tests/online.rs` among its tests), then 2529's
+  *online check*, which plays a step from each seat and must pass.
 - **Peers through a relay, either order with 2550:** if 2550 is done,
   the part's tools also offer `GameTools::peers_via` for `Direct` and
   `Relay`, through `MemoryPeers::through_relay` for the relay, as
   `hello-grid`'s tools do. `WithPeers` then answers `peers_via` itself
   (`Direct` through the `peers` it is given), never passing it on to
-  the tools it wraps, and the CI leg also runs `cargo shuyi peers 2
-  --via relay --net seed=1,loss=10,delay=2`, which must answer `ok`. If
-  not, nothing to do here (2550 adds it to this part when it lands; its
+  the tools it wraps, and the CI leg also runs 2529's *online check*
+  with `--via relay`, which must pass. If not, nothing to do here (2550 adds it to this part when it lands; its
   clause says so).
 - **The `shuyi-net` skill. From 1134 (done):**
   `skills/shuyi-net/SKILL.md` says how a new game starts with online
@@ -237,8 +235,9 @@ None.
   and shows `cargo shuyi peers` on such a game. Its worked example
   stays on `hello-grid`, and `check-skills` passes.
 - **Docs** (the `document` skill): `docs/templates.md` (the part, its
-  `when`, what it gives, and any merge added here); `docs/net.md`
-  (starting a new game with online play); `docs/contract.md`'s *Peers*
+  `when`, what it gives, and any merge added here); the networking page
+  the docs map names (starting a new game with online play);
+  `docs/contract.md`'s *Peers*
   section (`WithPeers`, for a game's own tools).
 - **For the game:** additive: a new type in `shuyi-cli` and, if (2)
   above adds it, a feature of `shuyi`. If CI's `api` job calls any of
@@ -264,9 +263,9 @@ None.
 - Two sides in the grid part's rules. The two players share the piece.
 - More than two players.
 - Steam's lobbies, accounts, matchmaking and chat. The part offers the
-  relay and the LAN, as `hello-grid`'s online mode does.
-- Running a relay for a game's players: the developer's, as
-  `docs/net-relay.md` says.
+  relay, as `hello-grid`'s online mode does.
+- Running a relay for a game's players: the developer's, as the
+  networking page the docs map names says.
 - Whether a target can play online: the `net` module's `needs` and the
   wizard's check of them (ADR-0013 §5).
 - Recording or replaying an online match.
@@ -280,8 +279,8 @@ None.
    `SessionBackend`, `MemorySession` and `hello-grid`'s online mode and
    its tests; 2529's `contract/peers.rs`, `MemoryPeers` and
    `hello-grid`'s `peers` in `src/tools.rs` and `Cargo.toml`;
-   `docs/templates.md`, `docs/net.md`, `docs/net-relay.md`, ADR-0006,
-   ADR-0009 §4 and ADR-0013. Check whether 2550 is done.
+   `docs/templates.md`, the networking page the docs map names,
+   ADR-0006, ADR-0009 §4 and ADR-0013. Check whether 2550 is done.
 2. Write `WithPeers` and its unit tests.
 3. Settle the game's `tools` feature: (1), or (2) with its ADR.
 4. Write the part: `online.rs` (`Match`, the lobby, `start`),
@@ -302,9 +301,7 @@ None.
       builds and passes its tests in CI: in its `tests/online.rs`, two
       Harness copies meet in the lobby, ready up and play the stage to
       its end through actions only, with equal hashes at every turn.
-- [ ] On that game, CI's `cargo shuyi peers 2 --net
-      seed=1,loss=10,delay=2` answers `ok`, and with one step from each
-      seat in turn it answers `ok` with every peer's `turns` at 2.
+- [ ] On that game, CI's run of 2529's *online check* passes.
 - [ ] `cargo shuyi peers 3` on that game answers the game's error that
       the online mode is for two players, with code `SH3002`.
 - [ ] `shuyi new demo --no-input` (online play `none`) makes the same
@@ -323,8 +320,8 @@ None.
       passes.
 - [ ] `cargo shuyi check-keys` and `check-text` pass on the made game;
       the part's screens react to actions and name no key.
-- [ ] If 2550 is done: CI's `cargo shuyi peers 2 --via relay --net
-      seed=1,loss=10,delay=2` on the made game answers `ok`.
+- [ ] If 2550 is done: CI's run of 2529's *online check* with `--via
+      relay` on the made game passes.
 - [ ] `docs/templates.md` describes the part and any merge added here.
 - [ ] All gates in the `run-gates` skill pass.
 

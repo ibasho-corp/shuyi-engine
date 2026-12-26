@@ -31,7 +31,6 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use core::fmt;
 
-use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
 use shuyi_core::StateHash;
 use shuyi_core::made::{Made, Mismatch};
@@ -115,13 +114,12 @@ impl SessionRecord {
     /// The record's text: RON, one frame per line.
     pub fn to_ron(&self) -> String {
         // Depth 2 is the record's fields and the frames' list: each frame
-        // stays on its line. RON's line ending otherwise follows the OS, and
-        // a record's text is the same everywhere.
-        let config = PrettyConfig::new()
+        // stays on its line. The lines end in `\n`: a record's text is the
+        // same everywhere.
+        let config = shuyi_assets::ron::pretty_config()
             .depth_limit(2)
-            .indentor(" ")
-            .new_line("\n");
-        ron::ser::to_string_pretty(self, config)
+            .indentor(" ");
+        shuyi_assets::ron::to_string_pretty(self, config)
             .unwrap_or_else(|error| panic!("a session record has no value RON refuses: {error}"))
     }
 

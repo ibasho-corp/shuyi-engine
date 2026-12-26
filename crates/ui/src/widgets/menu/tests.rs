@@ -415,7 +415,7 @@ fn a_long_menu_scrolls_to_keep_the_focus_in_its_box() {
 
 #[test]
 fn a_centred_menu_keeps_the_focus_in_the_middle() {
-    let m = long_menu(20).showing(5, Scroll::Centred).focused(10);
+    let m = long_menu(20).showing(5, Scroll::Centered).focused(10);
     let v = m.view();
     assert_eq!((v.first_shown, v.shown), (8, 5));
     assert!(v.shown_items()[2].focused);

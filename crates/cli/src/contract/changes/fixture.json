@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "repo": "https://github.com/ibasho-corp/shuyi-engine",
+  "entries": [
+    {
+      "from": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "to": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+      "version": "0.3.0",
+      "commits": [
+        {
+          "sha": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+          "date": "2026-11-27T12:00:00+00:00",
+          "subject": "[2004] A pause label reads better (#14)",
+          "pr": 14,
+          "ticket": "2004",
+          "tag": null
+        }
+      ],
+      "api": [],
+      "breaking": [],
+      "behaviour": [
+        {
+          "ticket": "2004",
+          "crates": [
+            "shuyi-ui"
+          ],
+          "text": "the pause label reads `Paused`, not `PAUSE`"
+        }
+      ],
+      "migrations": [],
+      "quiet": false
+    },
+    {
+      "from": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+      "to": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "version": "0.3.0",
+      "commits": [
+        {
+          "sha": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+          "date": "2026-11-24T12:00:00+00:00",
+          "subject": "sonar(shuyi-core): three smells (#12)",
+          "pr": 12,
+          "ticket": null,
+          "tag": null
+        },
+        {
+          "sha": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+          "date": "2026-11-25T12:00:00+00:00",
+          "subject": "[2003] The tests read better (#13)",
+          "pr": 13,
+          "ticket": "2003",
+          "tag": null
+        }
+      ],
+      "api": [],
+      "breaking": [],
+      "behaviour": [],
+      "migrations": [],
+      "quiet": true
+    },
+    {
+      "from": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "to": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+      "version": "0.2.0",
+      "commits": [
+        {
+          "sha": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "date": "2026-11-21T12:00:00+00:00",
+          "subject": "[2001] A timer takes a Step (#10)",
+          "pr": 10,
+          "ticket": "2001",
+          "tag": null
+        },
+        {
+          "sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "date": "2026-11-22T12:00:00+00:00",
+          "subject": "[2002] A grid's cell is named (#11)",
+          "pr": 11,
+          "ticket": "2002",
+          "tag": null
+        },
+        {
+          "sha": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+          "date": "2026-11-23T12:00:00+00:00",
+          "subject": "Release 0.2.0",
+          "pr": null,
+          "ticket": null,
+          "tag": "v0.2.0"
+        }
+      ],
+      "api": [
+        {
+          "crate": "shuyi-core",
+          "removed": [
+            "pub fn shuyi_core::timer::Timer::reset(&mut self)"
+          ],
+          "added": [
+            "pub fn shuyi_core::grid::Grid::cell(&self, x: u32, y: u32) -> Option<&T>"
+          ],
+          "changed": [
+            {
+              "path": "shuyi_core::timer::Timer::new",
+              "old": "pub fn shuyi_core::timer::Timer::new(step: u32) -> Self",
+              "new": "pub fn shuyi_core::timer::Timer::new(step: shuyi_core::Step) -> Self"
+            }
+          ]
+        }
+      ],
+      "breaking": [
+        {
+          "ticket": "2001",
+          "crates": [
+            "shuyi-core"
+          ],
+          "text": "`Timer::new`: takes a `Step` instead of a `u32`"
+        }
+      ],
+      "behaviour": [],
+      "migrations": [
+        {
+          "ticket": "2001",
+          "since": "0.2.0",
+          "what": "A timer takes its step as a Step, not a number.",
+          "old": "Timer::new(u32)",
+          "new": "Timer::new(Step)",
+          "before": "let t = Timer::new(60);\n",
+          "after": "let t = Timer::new(Step::from_ticks(60));\n",
+          "find": [
+            "Timer::new(60)"
+          ]
+        }
+      ],
+      "quiet": false
+    },
+    {
+      "from": null,
+      "to": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "version": "0.1.0",
+      "commits": [
+        {
+          "sha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "date": "2026-11-20T12:00:00+00:00",
+          "subject": "[2000] Start (#9)",
+          "pr": 9,
+          "ticket": "2000",
+          "tag": null
+        }
+      ],
+      "api": [],
+      "breaking": [],
+      "behaviour": [],
+      "migrations": [],
+      "quiet": true,
+      "note": "The feed starts here: earlier changes are in the changelog"
+    }
+  ]
+}

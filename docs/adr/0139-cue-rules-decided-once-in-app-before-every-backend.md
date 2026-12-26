@@ -7,9 +7,13 @@
   voice limit, one copy stopped alone), 2379 (parked: pitch), 3017
   (parked: a voice count per target), 3027 and 3030 (parked: the GBA's and
   the in-house mixer's fixed voices), 3029 (the shared player)
-- **Extends:** ADR-0004 §6 (audio: cues by id), ADR-0024 §2 (the
-  platform boundary's `Audio` trait), ADR-0063 (the audio player shared by
-  every backend)
+- **Extends:** ADR-0004 §6 (audio: cues by id; cue rules, decided in `App`),
+  ADR-0024 §2 (the platform boundary's `Audio` trait; a sound request
+  carries the file and volume the cue rules picked), ADR-0063 (the audio
+  player shared by every backend; the player plays the file and volume the
+  cue rules picked, with no picker of its own)
+- **Governs:** `crates/app/src/audio.rs`, `crates/app/src/audio/voice.rs`,
+  `crates/platform/src/`
 
 ## Context
 

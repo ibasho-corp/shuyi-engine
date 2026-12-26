@@ -10,12 +10,13 @@ use serde::Serialize;
 use shuyi_core::state_hash;
 
 use super::builtin_tests::{
-    ATLAS, CREDITS, FILM, LIGHTS, MANIFEST, MAP, NAMES, PALETTE, PATTERN_MAP, PICTURE_SET, SCRIPT,
-    Shot, TABLE, TERRAIN_TILES, Table, bundle, lang_pack, map_text, ogg, ogg_file, pack_files,
-    picture_set, png_file, terrain_tiles, wav,
+    ATLAS, Act, CREDITS, FILM, LIGHTS, MANIFEST, MAP, NAMES, PALETTE, PATTERN_MAP, PICTURE_SET,
+    QUEST, SCRIPT, SEQUENCE, Shot, TABLE, TERRAIN_TILES, TINY_FNT, TINY_RON, Table, bundle,
+    lang_pack, map_text, ogg, ogg_file, pack_files, picture_set, png_file, terrain_tiles, wav,
 };
 use super::codec_tests::{FLAC, JPEG, JPEG_XL, MP3, QOI, WEBP};
 use super::*;
+use crate::anim::{AnimationSet, AnimationSetRon};
 use crate::atlas::{Atlas, AtlasRon};
 use crate::audio::{
     self, AudioManifest, AudioManifestRon, Flac, FlacTrack, Mp3, Mp3Track, MusicTrack, OggVorbis,
@@ -27,7 +28,8 @@ use crate::cinematic::{CinematicFile, CinematicRon};
 use crate::credits::{CreditsFile, CreditsRon};
 use crate::dialogue::tests::Cue;
 use crate::dialogue::{DialogueFile, Dlg, NoDirective};
-use crate::font::{FontAtlasDef, FontAtlasRon};
+use crate::font::bmfont::BmFont;
+use crate::font::{FontAtlasDef, FontAtlasRon, ProportionalFont, ProportionalFontRon};
 use crate::golden::Golden;
 use crate::grid_map::{GridMap, NoFeature};
 use crate::image::{
@@ -40,7 +42,9 @@ use crate::lighting::{Lighting, LightingRon};
 use crate::names::{Names, NamesRon};
 use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
+use crate::quest::{QuestFile, QuestRon};
 use crate::ron::Ron;
+use crate::sequence::{SequenceFile, SequenceRon};
 use crate::sfx::{SfxDef, SfxDefRon, SfxRon};
 use crate::target::{TargetProfile, TargetRon};
 
@@ -102,6 +106,7 @@ fn missing_rows(formats: &Formats, rows: &BTreeSet<String>) -> Vec<String> {
     kind::<AudioManifest>(formats, rows, &mut missing);
     kind::<CreditsFile>(formats, rows, &mut missing);
     kind::<FontAtlasDef>(formats, rows, &mut missing);
+    kind::<ProportionalFont>(formats, rows, &mut missing);
     kind::<PaletteDef>(formats, rows, &mut missing);
     kind::<PatternMapDef>(formats, rows, &mut missing);
     kind::<Lighting>(formats, rows, &mut missing);
@@ -112,9 +117,12 @@ fn missing_rows(formats: &Formats, rows: &BTreeSet<String>) -> Vec<String> {
     kind::<GridMap<u8, NoFeature>>(formats, rows, &mut missing);
     kind::<KeymapDef<sample::Action>>(formats, rows, &mut missing);
     kind::<CinematicFile<Shot>>(formats, rows, &mut missing);
+    kind::<SequenceFile<Act>>(formats, rows, &mut missing);
+    kind::<QuestFile>(formats, rows, &mut missing);
     kind::<LangPack>(formats, rows, &mut missing);
     kind::<Table>(formats, rows, &mut missing);
     kind::<Atlas>(formats, rows, &mut missing);
+    kind::<AnimationSet>(formats, rows, &mut missing);
     missing
 }
 
@@ -129,7 +137,12 @@ fn check_binary_rows(rows: &mut Rows) {
     rows.format(&Dithered, "a.png", &picture, None);
     rows.format(&Wav, "a.wav", &wav(1, rate, 1), None);
     rows.format(&OggVorbis, "a.ogg", &ogg(2, rate), None);
-    rows.format(&OggVorbisTrack, "a.ogg", &ogg_file(rate, 88_200), None);
+    rows.format(
+        &OggVorbisTrack::default(),
+        "a.ogg",
+        &ogg_file(rate, 88_200),
+        None,
+    );
     // Ticket 2203's formats, on their fixtures: the lossy ones for the
     // pictures but QOI, so a decoder's rounding is pinned.
     rows.format(&JpegInfo, "a.jpg", JPEG, None);
@@ -141,14 +154,48 @@ fn check_binary_rows(rows: &mut Rows) {
     rows.format(&JpegXlInfo, "a.jxl", JPEG_XL, None);
     rows.format(&JpegXl, "a.jxl", JPEG_XL, None);
     rows.format(&Flac, "a.flac", FLAC, None);
-    rows.format(&FlacTrack, "a.flac", FLAC, None);
+    rows.format(&FlacTrack::default(), "a.flac", FLAC, None);
     rows.format(&Mp3, "a.mp3", MP3, None);
-    rows.format(&Mp3Track, "a.mp3", MP3, None);
+    rows.format(&Mp3Track::default(), "a.mp3", MP3, None);
     let coin = crate::sfx::preset_source("coin")
         .unwrap_or_default()
         .as_bytes();
     rows.format(&SfxRon, "sfx/coin.sfx.ron", coin, None);
     rows.format(&SfxDefRon, "sfx/coin.sfx.ron", coin, None);
+}
+
+/// Checks the row of the animation set, beside its picture.
+fn check_animation_row(rows: &mut Rows) {
+    let animations = super::builtin_tests::ANIMATIONS;
+    let water = bundle(vec![
+        ("anim/water.ron", animations.into()),
+        ("anim/water.png", png_header(32, 32)),
+    ]);
+    rows.format(
+        &AnimationSetRon,
+        "anim/water.ron",
+        animations.as_bytes(),
+        Some(water),
+    );
+}
+
+/// Checks the rows of the story formats a game registers with its own
+/// types, and the quests over its story: cinematics, event sequences and
+/// quests.
+fn check_story_rows(rows: &mut Rows) {
+    rows.format(
+        &CinematicRon::<Shot>::new(),
+        "films/title.ron",
+        FILM.as_bytes(),
+        None,
+    );
+    rows.format(
+        &SequenceRon::<Act>::new(),
+        "sequences/gate.ron",
+        SEQUENCE.as_bytes(),
+        None,
+    );
+    rows.format(&QuestRon, "quests/gate.ron", QUEST.as_bytes(), None);
 }
 
 /// Checks every row of `formats.ron` but the guard's, and returns them.
@@ -187,6 +234,11 @@ fn check_rows() -> Rows {
         ATLAS.as_bytes(),
         Some(font),
     );
+    let tiny = bundle(super::builtin_tests::tiny_font_files());
+    let (source, bmfont) = (TINY_RON.as_bytes(), TINY_FNT.as_bytes());
+    let proportional = ProportionalFontRon::default();
+    rows.format(&proportional, "fonts/tiny.ron", source, Some(tiny));
+    rows.format(&BmFont::default(), "fonts/tiny.fnt", bmfont, Some(tiny));
     rows.format(&PaletteRon::default(), "p.ron", PALETTE.as_bytes(), None);
     rows.format(&PatternMapRon, "p@onebit.ron", PATTERN_MAP.as_bytes(), None);
     rows.format(&LightingRon::default(), "l.ron", LIGHTS.as_bytes(), None);
@@ -202,6 +254,7 @@ fn check_rows() -> Rows {
     let sprites = crate::atlas::tests::sprites();
     let spec = sprites.bytes("sprites/atlas.ron").unwrap_or_default();
     rows.format(&AtlasRon::new(), "sprites/atlas.ron", &spec, Some(sprites));
+    check_animation_row(&mut rows);
     rows.format(&map_text(), "maps/field.map", MAP.as_bytes(), None);
     rows.format(
         &terrain_tiles(),
@@ -217,16 +270,26 @@ fn check_rows() -> Rows {
     );
     let keymap = KeymapRon::<sample::Action>::new();
     rows.format(&keymap, "keymap.ron", sample::SOURCE.as_bytes(), None);
-    rows.format(
-        &CinematicRon::<Shot>::new(),
-        "films/title.ron",
-        FILM.as_bytes(),
-        None,
-    );
+    check_story_rows(&mut rows);
     let pack = bundle(pack_files().into());
     let info = pack.bytes("lang/xx/lang.ron").unwrap_or_default();
     rows.format(&lang_pack(), "lang/xx/lang.ron", &info, Some(pack));
     rows.format(&Ron::<Table>::new(), "t.ron", TABLE.as_bytes(), None);
+    // A game's own table in JSON and CSV (ticket 2230): the RON row's value.
+    #[cfg(feature = "json")]
+    rows.format(
+        &crate::json::Json::<Table>::new(),
+        "t.json",
+        br#"{"rows": [1, 2]}"#,
+        None,
+    );
+    #[cfg(feature = "csv")]
+    rows.format(
+        &crate::csv::Csv::<Table, super::builtin_tests::TableRow>::new(),
+        "t.csv",
+        b"row\n1\n2\n",
+        None,
+    );
     // The fixed bundle's fingerprint (ticket 2111), which a game's stamps
     // carry.
     let fingerprint = crate::bundle::fixed_fingerprint_bundle().fingerprint();

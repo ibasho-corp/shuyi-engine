@@ -5,8 +5,9 @@
 //! every screen it can show, the modules it installs and its record of
 //! its play for a crash report. From it come
 //! its data ([`BasicGame::data`]), its context ([`BasicGame::ctx`]), its
-//! [`Game`] and how a backend starts it ([`BasicGame::start`]), and its
-//! dialogue preview for a writer ([`BasicGame::preview_start`]).
+//! [`Game`] and how a backend starts it ([`BasicGame::start`]), and, with
+//! the `dialogue` feature, its dialogue preview for a writer
+//! (`BasicGame::preview_start`).
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
@@ -18,14 +19,17 @@ use shuyi_assets::keymap::ActionSet;
 use shuyi_assets::pack::Bake;
 use shuyi_core::Made;
 use shuyi_ui::basic::{BasicData, BasicReload, Own};
+#[cfg(feature = "dialogue")]
 use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::module::{Module, ModuleError};
-use shuyi_ui::settings::Background;
+use shuyi_ui::settings::{Background, GameSettings};
 use shuyi_ui::{Ctx, Game, GameData, GameHooks, Screen};
 
-use crate::app::{Card, CrashRecord, Start, SystemHook};
+use crate::app::{Card, CrashRecord, Progress, Start, SystemHook};
 use crate::app_info::AppInfo;
+use crate::arrivals::Arrivals;
 use crate::platform::Look;
 
 /// The screen a game on the short path starts on, made on its context.
@@ -35,15 +39,82 @@ pub type First<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Box<dyn Screen<BasicData
 /// for the check that its controls fit each target.
 pub type Screens<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Vec<Box<dyn Screen<BasicData<A, T>>>>;
 
-/// The modules a game on the short path installs, made each time its
-/// [`Game`] is: `shuyi::enabled_modules`, for those its features turn on.
-pub type Modules<A, T> = fn() -> Vec<Box<dyn Module<BasicData<A, T>>>>;
+/// The modules a game on the short path installs, made on its context
+/// each time its [`Game`] is, so a module can be made from the game's own
+/// part (`ctx.game.own`): `|_| shuyi::enabled_modules()`, for those its
+/// features turn on.
+pub type Modules<A, T> = fn(&Ctx<BasicData<A, T>>) -> Vec<Box<dyn Module<BasicData<A, T>>>>;
 
 /// The console of a game that doesn't say: 48 × 24 cells of 8 × 16 pixels.
 pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
 
 /// A game on the short path: its data is a [`BasicData`] of actions `A`
 /// and its own part `T`, read from one layer of files.
+///
+/// # Example
+///
+/// A game described once: who it is, its files, its first screen and every
+/// screen it can show. Its binary runs it (`shuyi_app::run_game`); its
+/// tools and its tests read the same description.
+///
+/// ```
+/// use shuyi_platform::prelude::*;
+///
+/// type Data = BasicData<UiAction>;
+///
+/// /// A line of the game's text, until the player cancels.
+/// struct Hello;
+///
+/// impl Screen<Data> for Hello {
+///     fn name(&self) -> &'static str {
+///         "hello"
+///     }
+///     fn actions(&self) -> Option<Vec<UiAction>> {
+///         Some(vec![UiAction::Cancel])
+///     }
+///     fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+///         if input.actions.contains(&UiAction::Cancel) {
+///             Transition::Quit
+///         } else {
+///             Transition::None
+///         }
+///     }
+///     fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+///         let ink = ctx.palette.engine(EngineColor::Text);
+///         let paper = ctx.palette.engine(EngineColor::Panel);
+///         buf.print(1, 1, ctx.text("title.subtitle"), ink, paper);
+///     }
+/// }
+///
+/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
+/// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
+/// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
+/// # const PALETTE: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/palette.ron");
+/// // The game's files, by path: its English, font, keys and palette.
+/// static FILES: &[(&str, &[u8])] = &[
+///     ("en.ron", EN),
+///     ("font/atlas.png", ATLAS_PNG),
+///     ("font/atlas.ron", ATLAS_RON),
+///     ("keymap.ron", KEYMAP),
+///     ("palette.ron", PALETTE),
+/// ];
+///
+/// /// Who the game is: its name, its id and its version.
+/// const APP: AppInfo = AppInfo::new("Hello", "com.example.hello", "0.1.0");
+///
+/// fn game() -> BasicGame<UiAction> {
+///     BasicGame::new(APP, Layer::table("files", FILES), |_| Box::new(Hello))
+///         .screens(|_| vec![Box::new(Hello)])
+///         .console(ConsoleSpec::text(40, 20))
+/// }
+///
+/// assert_eq!(game().name(), "Hello");
+/// // Its files read, and its context made from them.
+/// let ctx = game().ctx().unwrap();
+/// assert_eq!(ctx.text("title.subtitle"), "made with Shuyi Engine");
+/// assert_eq!(ctx.console, ConsoleSpec::text(40, 20));
+/// ```
 pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     app: AppInfo,
     files: Layer,
@@ -64,13 +135,39 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     record_in_release: bool,
     /// What it does without focus, if it says.
     background: Option<Background>,
+    /// How its frame fills the window until the player picks, if it says.
+    scale: Option<ScaleMode>,
     /// Its hook for the system's events, if it has one.
     on_system: Option<SystemHook<BasicData<A, T>>>,
+    /// The screen over which a lost focus opens the pause menu, if it
+    /// names one.
+    pause_over: Option<&'static str>,
+    /// Whether it takes a controller.
+    controller: bool,
 }
 
 /// What a game on the short path is painted with: its font and pictures.
 fn look<A: ActionSet, T: Debug + 'static>(data: &BasicData<A, T>) -> Look<'_> {
     Look::new(&data.font, &data.images)
+}
+
+/// The steps of a load of the files in `bundle`: they wait until every one
+/// has arrived ([`Arrivals::whole`]), the card counting them, then `load`
+/// runs whole, in one step. Where nothing arrives in time that step is the
+/// first, and gives no count.
+fn once_arrived<G: GameData>(
+    bundle: Bundle,
+    load: impl FnOnce() -> Result<Game<G>, String>,
+) -> impl FnMut() -> Progress<G> {
+    let mut arrivals = Arrivals::whole(&bundle);
+    let mut load = Some(load);
+    move || {
+        if let Some(wait) = arrivals.poll(&bundle) {
+            return wait;
+        }
+        let past = || Err("the game's load ran past its end".to_owned());
+        Progress::done(load.take().map_or_else(past, |load| load()))
+    }
 }
 
 impl<A: ActionSet> BasicGame<A> {
@@ -100,7 +197,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             crash_record: None,
             record_in_release: false,
             background: None,
+            scale: None,
             on_system: None,
+            pause_over: None,
+            controller: true,
         }
     }
 
@@ -115,12 +215,54 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self
     }
 
+    /// The same game, its frame filling the window by `mode` until the
+    /// player picks ([`OptionRow::scale`]): its loading card, its first
+    /// frame and "Restore defaults". Until said, `()`'s
+    /// [`GameSettings::DEFAULT_SCALE`], a whole scale
+    /// ([`ScaleMode::Integer`]). Its `shuyi.ron`'s targets say the same
+    /// `scale`.
+    ///
+    /// [`OptionRow::scale`]: shuyi_ui::screens::options::OptionRow::scale
+    /// [`GameSettings::DEFAULT_SCALE`]: shuyi_ui::settings::GameSettings::DEFAULT_SCALE
+    #[must_use]
+    pub fn scale(mut self, mode: ScaleMode) -> Self {
+        self.scale = Some(mode);
+        self
+    }
+
     /// The same game, with `hook` its hook for the system's events
     /// ([`Start::on_system`]; none until said): on
     /// [`FocusLost`](crate::SystemEvent::FocusLost) it may open a pause menu.
     #[must_use]
     pub fn on_system(mut self, hook: SystemHook<BasicData<A, T>>) -> Self {
         self.on_system = Some(hook);
+        self
+    }
+
+    /// The same game, where the window losing focus while the screen named
+    /// `screen` is on top (its stage) opens the engine's pause menu over it
+    /// ([`Start::pause_on_focus_lost`]; nothing until said). The screen
+    /// reads the menu's [`RunChoice`] as it is uncovered.
+    ///
+    /// [`RunChoice`]: shuyi_ui::screens::run::RunChoice
+    #[must_use]
+    pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
+        self.pause_over = Some(screen);
+        self
+    }
+
+    /// The same game, taking no controller: one played with a mouse and
+    /// keys alone ([`GameData::takes_controller`], which its data then
+    /// answers `false`). Where the platform has a keyboard, help text
+    /// names keys, the Key bindings screen has no controller side and
+    /// leaving it needs only a key for each required action. `shuyi check
+    /// --target` refuses it a target with no keyboard (`SH3027`). A button
+    /// its keymap file still binds keeps acting.
+    ///
+    /// [`GameData::takes_controller`]: shuyi_ui::GameData::takes_controller
+    #[must_use]
+    pub fn no_controller(mut self) -> Self {
+        self.controller = false;
         self
     }
 
@@ -139,8 +281,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self
     }
 
-    /// The same game, with the modules `modules` makes installed in its
-    /// [`Game`] (none until said).
+    /// The same game, with the modules `modules` makes on its context
+    /// installed in its [`Game`] (none until said).
     #[must_use]
     pub fn modules(mut self, modules: Modules<A, T>) -> Self {
         self.modules = Some(modules);
@@ -185,6 +327,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// The name its saves are kept under.
     pub fn storage_name(&self) -> &'static str {
         self.app.storage
+    }
+
+    /// How its frame fills the window until the player picks
+    /// ([`scale`](Self::scale)).
+    pub fn scale_mode(&self) -> ScaleMode {
+        self.scale.unwrap_or(<() as GameSettings>::DEFAULT_SCALE)
     }
 
     /// The console it starts on.
@@ -238,22 +386,25 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         if let Some(why) = self.unreadable {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
-        BasicData::load(self.bundle(), self.console, self.own)
+        let data = BasicData::load(self.bundle(), self.console, self.own)?;
+        let data = data.scale(self.scale_mode());
+        Ok(if self.controller {
+            data
+        } else {
+            data.no_controller()
+        })
     }
 
-    /// Its context, in its keymap file's first layout; or every problem
-    /// of its files, one per line.
+    /// Its context, in its keymap file's first layout
+    /// ([`BasicData`]'s [default layout](shuyi_ui::GameData::default_layout));
+    /// or every problem of its files, one per line.
     pub fn ctx(&self) -> Result<Ctx<BasicData<A, T>>, String> {
         let data = self.data().map_err(|errors| {
             let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
             lines.join("\n")
         })?;
-        let mut ctx = Ctx::new(data)
-            .map_err(|missing| format!("the palette lacks colours: {}", missing.join(", ")))?;
-        if let Some(layout) = ctx.game.keymap_def().first_layout() {
-            ctx.use_layout(layout);
-        }
-        Ok(ctx)
+        Ctx::new(data)
+            .map_err(|missing| format!("the palette lacks colours: {}", missing.join(", ")))
     }
 
     /// The game on `ctx`, at its first screen, with its
@@ -268,12 +419,13 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     ) -> Result<Game<BasicData<A, T>>, ModuleError> {
         let reload = shuyi_ui::DEBUG_TOOLS && ctx.debug_tools;
         let first = (self.first)(&mut ctx);
+        let modules = self.modules.map(|modules| modules(&ctx));
         let mut game = Game::new(ctx, first, GameHooks::default());
         if reload {
             game = game.with_module(BasicReload::new(self.first))?;
         }
-        match self.modules {
-            Some(modules) => game.with_modules(modules()),
+        match modules {
+            Some(modules) => game.with_modules(modules),
             None => Ok(game),
         }
     }
@@ -312,27 +464,41 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     }
 
     /// How a backend starts it: a card with its name, then its context on
-    /// the platform and its first screen. A file that doesn't load, or a
+    /// the platform and its first screen. Where its files arrive in time (a
+    /// release build for the web, whose page streams the pack), the card
+    /// stays until all of them have, a bar counting its folders and root
+    /// files ([`Arrivals::whole`]). A file that doesn't load, or a
     /// module that can't be installed, is the load's error, which the
     /// platform shows in place of the game. A session record of it carries
     /// its [`made`](Self::made), and each frame's hash the state hash of its
     /// screens ([`Screen::state_hash`]). A crash report carries its
     /// [`crash_record`](Self::crash_record), if it has one; the start, its
-    /// [`background`](Self::background) policy and its
-    /// [`on_system`](Self::on_system) hook, if it says them.
+    /// [`background`](Self::background) policy, its [`scale`](Self::scale),
+    /// its [`on_system`](Self::on_system) hook and the screen it
+    /// [pauses over](Self::pause_on_focus_lost), if it says them.
     pub fn start(self) -> Start<BasicData<A, T>> {
         let made = self.made();
-        let (crash_record, background, on_system) =
-            (self.crash_record, self.background, self.on_system);
-        let mut start = Start::new(Card::text(self.app.name), look::<A, T>, move |setup| {
-            let ctx = self.ctx()?;
-            self.game(setup.ctx(ctx)).map_err(|e| e.to_string())
+        let (crash_record, background, scale, on_system, pause_over) = (
+            self.crash_record,
+            self.background,
+            self.scale,
+            self.on_system,
+            self.pause_over,
+        );
+        let card = Card::text(self.app.name);
+        let mut start = Start::in_steps(card, look::<A, T>, move |setup| {
+            once_arrived(self.bundle(), move || {
+                let ctx = self.ctx()?;
+                self.game(setup.ctx(ctx)).map_err(|e| e.to_string())
+            })
         })
         .made(made)
         .state_hash(Game::state_hash);
         start.crash_record = crash_record;
         start.background = background;
+        start.scale = scale;
         start.on_system = on_system;
+        start.pause_over = pause_over;
         start
     }
 
@@ -341,6 +507,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// when one changes ([`DialogueFolder`] over `folder`). Its
     /// [`modules`](Self::modules) are installed, and no debug screen: it is
     /// a writer's program. Or why a module could not be installed.
+    #[cfg(feature = "dialogue")]
     pub fn preview_game<P: PreviewGame<BasicData<A, T>>>(
         &self,
         ctx: Ctx<BasicData<A, T>>,
@@ -348,9 +515,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         preview: P,
     ) -> Result<Game<BasicData<A, T>>, ModuleError> {
         let root = DialoguePreview::new(&ctx, preview);
+        let modules = self.modules.map(|modules| modules(&ctx));
         let game = Game::new(ctx, Box::new(root), GameHooks::default()).with_debug_screens(false);
-        let game = match self.modules {
-            Some(modules) => game.with_modules(modules())?,
+        let game = match modules {
+            Some(modules) => game.with_modules(modules)?,
             None => game,
         };
         game.with_module(DialogueFolder::new(folder))
@@ -358,7 +526,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// How a backend starts its dialogue preview
     /// ([`preview_game`](Self::preview_game)) over `folder`, as
-    /// [`start`](Self::start) starts the game: its card, then the preview.
+    /// [`start`](Self::start) starts the game: its card, until its files
+    /// have arrived, then the preview.
     /// A folder that couldn't be read (its `Err`, what went wrong), a file
     /// of the game's that doesn't load, or a module that can't be
     /// installed, is the load's error, which the platform shows in place of
@@ -366,19 +535,25 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// ([`drop_scenes`](shuyi_ui::dialogue::preview::drop_scenes)): on the
     /// web, which has no folders, `folder` is an empty layer the writer
     /// drops their scenes in.
+    #[cfg(feature = "dialogue")]
     pub fn preview_start<P: PreviewGame<BasicData<A, T>>>(
         self,
         folder: Result<Layer, String>,
         preview: P,
     ) -> Start<BasicData<A, T>> {
         let made = self.made();
-        let start = Start::new(Card::text(self.app.name), look::<A, T>, move |setup| {
-            let folder = folder?;
-            let ctx = self.ctx()?;
-            self.preview_game(setup.ctx(ctx), folder, preview)
-                .map_err(|e| e.to_string())
+        let scale = self.scale_mode();
+        let card = Card::text(self.app.name);
+        let start = Start::in_steps(card, look::<A, T>, move |setup| {
+            once_arrived(self.bundle(), move || {
+                let folder = folder?;
+                let ctx = self.ctx()?;
+                self.preview_game(setup.ctx(ctx), folder, preview)
+                    .map_err(|e| e.to_string())
+            })
         })
         .made(made)
+        .scale(scale)
         .state_hash(Game::state_hash);
         #[cfg(feature = "std")]
         let start = start.on_system(dropped_scenes::<A, T>);
@@ -391,7 +566,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// # Panics
     ///
     /// As [`harness`](Self::harness).
-    #[cfg(any(test, feature = "harness"))]
+    #[cfg(all(any(test, feature = "harness"), feature = "dialogue"))]
     pub fn preview_harness<P: PreviewGame<BasicData<A, T>>>(
         &self,
         folder: Layer,
@@ -427,9 +602,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     }
 
     /// `game`, one of its [`game`](Self::game)s, in the test Harness, with
-    /// its [`background`](Self::background) policy and its
-    /// [`on_system`](Self::on_system) hook as [`start`](Self::start) gives
-    /// them a device.
+    /// its [`background`](Self::background) policy, its
+    /// [`on_system`](Self::on_system) hook and the screen it
+    /// [pauses over](Self::pause_on_focus_lost) as [`start`](Self::start)
+    /// gives them a device.
     #[cfg(any(test, feature = "harness"))]
     pub fn harness_on(
         &self,
@@ -442,13 +618,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         if let Some(hook) = self.on_system {
             harness = harness.with_system_hook(hook);
         }
+        if let Some(screen) = self.pause_over {
+            harness = harness.with_pause_on_focus_lost(screen);
+        }
         harness
     }
 }
 
 /// The dialogue preview's hook for the system's events: the `.dlg` files
 /// of a drop join its folder ([`drop_scenes`](shuyi_ui::dialogue::preview::drop_scenes)).
-#[cfg(feature = "std")]
+#[cfg(all(feature = "std", feature = "dialogue"))]
 fn dropped_scenes<A: ActionSet, T: Debug + 'static>(
     game: &mut Game<BasicData<A, T>>,
     event: crate::SystemEvent,

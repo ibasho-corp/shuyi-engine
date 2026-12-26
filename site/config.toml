@@ -8,7 +8,10 @@ description = "An open-source 2D game engine in Rust, built so that you and your
 default_language = "en"
 
 compile_sass = false
-build_search_index = false
+# The site's search (ticket 2893): Zola writes `search_index.en.js` and
+# `elasticlunr.min.js` into the build's root, and `static/search.js` loads
+# both when the menu's box is first focused. Every page is in it, whole.
+build_search_index = true
 # Only News has a feed (its `_index.md`).
 generate_feeds = false
 feed_filenames = ["atom.xml"]
@@ -27,13 +30,16 @@ highlight_theme = "css"
 extra_syntaxes_and_themes = ["syntaxes"]
 external_links_no_referrer = true
 
+[search]
+index_format = "elasticlunr_javascript"
+
 [link_checker]
 # `zola check --skip-external-links` in CI: no network.
 internal_level = "error"
 
 [extra]
-repo = "https://github.com/Zafnok/shuyi-engine"
+repo = "https://github.com/ibasho-corp/shuyi-engine"
 # The book's Codespace (ticket 2837, ADR-0126 §1): the book's dev container,
 # on a 2-core machine, which each step's page links. `cargo xtask llms`
 # writes the same into the steps' twins (its `CODESPACE`).
-codespace = "https://codespaces.new/Zafnok/shuyi-engine?devcontainer_path=.devcontainer/book/devcontainer.json&machine=basicLinux32gb"
+codespace = "https://codespaces.new/ibasho-corp/shuyi-engine?devcontainer_path=.devcontainer/book/devcontainer.json&machine=basicLinux32gb"

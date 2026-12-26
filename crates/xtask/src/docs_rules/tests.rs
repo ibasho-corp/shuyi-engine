@@ -137,6 +137,26 @@ fn the_books_rules_name_the_folders_of_the_apis_book_rule() {
 }
 
 #[test]
+fn the_skills_rules_name_the_folder_of_the_apis_skills_rule() {
+    let rules: Vec<_> = real_rules()
+        .into_iter()
+        .filter(|rule| rule.mark == "Skills:")
+        .collect();
+    let Some(_) = rules.first() else {
+        panic!("no rule of tools/docs-rules.ron has the mark `Skills:`");
+    };
+    for rule in &rules {
+        for dir in crate::api::SKILLS_DIRS {
+            assert!(
+                rule.homes.iter().any(|glob| shown(glob) == *dir),
+                "rule `{}` lacks {dir}",
+                rule.name
+            );
+        }
+    }
+}
+
+#[test]
 fn a_glob_that_matches_no_tracked_file_fails() {
     let mut rules = vec![rule("contract-skills")];
     rules[0].homes.push("skils/**".to_owned());
@@ -291,6 +311,25 @@ fn a_ticket_not_done_fails_saying_so() {
     assert!(
         why.starts_with("ticket 2100 is not in tickets/done/, so it has no `Skills:` line."),
         "{why}"
+    );
+}
+
+#[test]
+fn a_crew_pin_pr_changes_the_home_as_it_has_no_ticket_to_waive_it() {
+    let changed = files(&["templates/shuyi-default/template.ron"]);
+    let pin = PrKind::CrewPin {
+        from: "0.1.0".to_owned(),
+        to: "0.2.0".to_owned(),
+    };
+    let outcome = check(&real_rules(), &pin, &changed, &no_ticket, true);
+    assert_ne!(outcome.errors, Vec::<String>::new());
+    assert!(
+        outcome
+            .errors
+            .iter()
+            .all(|e| e.contains("a Crew pin PR has no ticket")),
+        "{:?}",
+        outcome.errors
     );
 }
 

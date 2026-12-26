@@ -23,6 +23,7 @@ use shuyi::prelude::*;
 use shuyi::ui::text::StyledText;
 
 use crate::Data;
+use crate::stages::Action;
 
 #[cfg(feature = "tools")]
 pub use tools::{OPTIONS, Tools, playtest_plan, seed_of};
@@ -125,7 +126,7 @@ impl StageScreen {
         Self {
             board: Board::new(),
             cursor: Pos::new(SIZE / 2, SIZE / 2),
-            seed: ctx.game.own.next_seed(),
+            seed: ctx.game.own.top_down_grid.next_seed(),
             commands: Vec::new(),
             pending: None,
             events: Vec::new(),
@@ -199,22 +200,27 @@ impl Screen<Data> for StageScreen {
     }
 
     /// The cursor's four moves, Confirm to mark and Cancel to go back.
-    fn actions(&self) -> Option<Vec<UiAction>> {
-        Some(UiAction::ALL.to_vec())
+    fn actions(&self) -> Option<Vec<Action>> {
+        Some(
+            UiAction::ALL
+                .iter()
+                .filter_map(|&ui| Action::for_ui(ui))
+                .collect(),
+        )
     }
 
-    fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+    fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<Action>) -> Transition<Data> {
         for &action in &input.actions {
             match action {
-                UiAction::Up => self.step(0, -1),
-                UiAction::Down => self.step(0, 1),
-                UiAction::Left => self.step(-1, 0),
-                UiAction::Right => self.step(1, 0),
-                UiAction::Confirm if self.board.outcome().is_some() => {
+                Action::Up => self.step(0, -1),
+                Action::Down => self.step(0, 1),
+                Action::Left => self.step(-1, 0),
+                Action::Right => self.step(1, 0),
+                Action::Confirm if self.board.outcome().is_some() => {
                     return Transition::Replace(Box::new(StageScreen::new(ctx)));
                 }
-                UiAction::Confirm => self.send(Command::Place(self.cursor)),
-                UiAction::Cancel => return Transition::Pop,
+                Action::Confirm => self.send(Command::Place(self.cursor)),
+                Action::Cancel => return Transition::Pop,
                 _ => {}
             }
         }

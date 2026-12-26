@@ -1,0 +1,58 @@
+// What an agent reads whole before it touches code, and the most bytes of
+// each (ticket 3513, ADR-0220). `cargo xtask check-context`
+// (crates/xtask/src/context.rs) measures every file with CRLF read as LF, and
+// CI's `tickets` job runs it on every PR.
+//
+// - The 5 % rule: a cap is at most its file's bytes times 1.05, rounded up to
+//   the next 100. A PR that shrinks a file lowers its cap to the number the
+//   check prints, so the saving is kept, as tools/compile-budget.ron's count
+//   of crates is (ADR-0049). The total is held the same way.
+// - A raise carries a comment on its row saying why the text is needed in
+//   the file every session reads, and not in a file read when it is needed
+//   (the run-gates skill's reference/, a skill's own files). Before raising,
+//   trim (docs/research/2925-skills-as-glue.md): cut a line that changes
+//   nothing a model does, prefer a sharp test of done to a list of steps, and
+//   keep one source per meaning.
+// - `report` rows are printed with their size and never fail: files read in
+//   part, or searched.
+// - `game`: a new game's text, as `shuyi new --template <template>` makes it,
+//   read by a stranger's agent before its first line of a game.
+//
+// Sizes when these caps were set (2026-12-14), for the next retro's growth:
+// AGENTS.md 18,045; CLAUDE.md 84; docs/README.md 45,519; tickets/README.md
+// 19,925; work-ticket 40,827; run-gates 7,984; write-ticket 19,774;
+// document 2,813. A new `grid` game: below.
+Budget(
+    files: [
+        (path: "AGENTS.md", read_by: "every session (CLAUDE.md imports it)", max_bytes: 10900),
+        (path: "CLAUDE.md", read_by: "every Claude Code session", max_bytes: 100),
+        // 43,000 until 4247: ten published crates got a README for their
+        // crates.io page, and `check-docs` wants the map to link each file.
+        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 43500),
+        (path: "tickets/README.md", read_by: "write-ticket; work-ticket §0.4, the open questions", max_bytes: 21000),
+        (path: ".claude/skills/work-ticket/SKILL.md", read_by: "every ticket", max_bytes: 42900),
+        // At most 8,000 bytes since the table of gates was generated (ticket
+        // 3513): each job's detail is in its reference/ file.
+        (path: ".claude/skills/run-gates/SKILL.md", read_by: "every push (work-ticket §4)", max_bytes: 8000),
+        (path: ".claude/skills/write-ticket/SKILL.md", read_by: "any follow-up ticket", max_bytes: 20800),
+        (path: ".claude/skills/document/SKILL.md", read_by: "any public change (work-ticket §5)", max_bytes: 3000),
+    ],
+    total: 150700,
+    report: [
+        (path: "docs/decisions.md", read_by: "searched before asking Nick (work-ticket §0.4)"),
+        // Read first by work-ticket §0, but written only by the adr-index bot
+        // on main (ticket 3917), so no PR could keep it under a cap.
+        (path: "docs/standing-rules.md", read_by: "work-ticket §0, read first; written by the bot on main"),
+        (path: ".claude/skills/run-gates/reference", read_by: "a file, when its gate or CI job fails"),
+    ],
+    // A new `grid` game's AGENTS.md and crates/rules/AGENTS.md together
+    // (7,893 bytes on 2026-12-15; 8,054 with 4002's line on `verify
+    // --complete`), and the largest SKILL.md of its pack
+    // (`shuyi-ship`, 21,967). The pack's skills are each read for their own
+    // task, so its total (194,330) is printed, not capped.
+    game: (
+        template: "grid",
+        agents: 8300,
+        largest_skill: 23100,
+    ),
+)

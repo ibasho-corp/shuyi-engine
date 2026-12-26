@@ -3,7 +3,7 @@
 
 use super::{CELL_PX, Layout, TILE_W_CELLS};
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, Rect, SortKey};
 use crate::grid::layout::px_rect;
 use crate::grid::scene::{CursorStyle, CursorView};
 
@@ -22,6 +22,7 @@ pub const LARGE_CORNER_ARM: i32 = 4;
 /// how many pixels at a tile's foot its lower arms keep clear of (a game's
 /// HP bar).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CursorInk {
     /// At full brightness.
     pub color: Rgb,
@@ -65,7 +66,7 @@ pub fn draw_cursor(
     let view = px_rect(view);
     for r in corner_arms(x, y, arm, ink.foot_px) {
         if let Some(r) = r.intersect(&view) {
-            buf.add_overlay(Overlay::new(r, fg, Layer::Over));
+            buf.add_overlay(Overlay::new(r, fg, Layer::Over).with_sort(SortKey::UI));
         }
     }
 }

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "sh scripts/guard-hook.sh cargo run -q -p shuyi-guard",
+        "timeout": 300,
+        "failClosed": true
+      }
+    ]
+  }
+}

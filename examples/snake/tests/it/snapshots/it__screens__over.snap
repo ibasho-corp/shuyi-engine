@@ -4,34 +4,34 @@ expression: h.snapshot()
 ---
  Score 1                                 Length 4 
 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
-▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
-▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
-▓▓· · ·┌──────────────────────────────────┐ · · ▓▓
-▓▓· · ·│            Game over             │ · · ▓▓
-▓▓· · ·│                                  │ · · ▓▓
-▓▓· · ·│        Score 1 · length 4        │ · · ▓▓
-▓▓· · ·│                                  │ · · ▓▓
-▓▓· · ·│Enter play again · Backspace title│ · · ▓▓
-▓▓· · ·└──────────────────────────────────┘ · · ▓▓
-▓▓· · · · · · · · · ()· · · · · · · · · · · · · ▓▓
-▓▓· · · · · · · · · ()· · · · · · · · · · · · · ▓▓
-▓▓· · · · · · · · · ▼▼· · · · · · · · · · · · · ▓▓
+▓▓· · · ┌────────────────────────────────┐· · · ▓▓
+▓▓· · · │           Game over            │· · · ▓▓
+▓▓· · · │                                │· · · ▓▓
+▓▓· · · │       Score 1 · length 4       │· · · ▓▓
+▓▓· · · │     ┌───────────────────┐      │· · · ▓▓
+▓▓· · · │     │ Play again        │      │· · · ▓▓
+▓▓· · · │     │ Back to the title │      │· · · ▓▓
+▓▓· · · │     └───────────────────┘      │· · · ▓▓
+▓▓· · · │ Enter choose · Backspace title │· · · ▓▓
+▓▓· · · └────────────────────────────────┘· · · ▓▓
+▓▓· · · · · · ()· · · · · · · · · · · · · · · · ▓▓
+▓▓· · · · · · ▼▼· · · · · · · · · · · · · · · · ▓▓
 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 --- colours ---
 abbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccca
 dddddddddddddddddddddddddddddddddddddddddddddddddd
-ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeffffffffffffffffffffffffffffffffffffeeeeedd
-ddeeeeefaaaaaaaaaaaabbbbbbbbbaaaaaaaaaaaaafeeeeedd
-ddeeeeefaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaafeeeeedd
-ddeeeeefaaaaaaaaccccccccccccccccccaaaaaaaafeeeeedd
-ddeeeeefaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaafeeeeedd
-ddeeeeefggggghhhhhhhhhhhhhhggggggggghhhhhhfeeeeedd
-ddeeeeeffffffffffffffffffffffffffffffffffffeeeeedd
-ddeeeeeeeeeeeeeeeeeeiieeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeeeeeeeeeeeeeeiieeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeeeeeeeeeeeeeejjeeeeeeeeeeeeeeeeeeeeeeeeeedd
+ddeeeeeeffffffffffffffffffffffffffffffffffeeeeeedd
+ddeeeeeefcccccccccccbbbbbbbbbccccccccccccfeeeeeedd
+ddeeeeeefccccccccccccccccccccccccccccccccfeeeeeedd
+ddeeeeeefccccccccccccccccccccccccccccccccfeeeeeedd
+ddeeeeeefcccccfffffffffffffffffffffccccccfeeeeeedd
+ddeeeeeefcccccfgggggggggggggggggggfccccccfeeeeeedd
+ddeeeeeefcccccfcccccccccccccccccccfccccccfeeeeeedd
+ddeeeeeefcccccfffffffffffffffffffffccccccfeeeeeedd
+ddeeeeeefchhhhhiiiiiiiiiihhhhhhhhhiiiiiicfeeeeeedd
+ddeeeeeeffffffffffffffffffffffffffffffffffeeeeeedd
+ddeeeeeeeeeeeejjeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
+ddeeeeeeeeeeeekkeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 dddddddddddddddddddddddddddddddddddddddddddddddddd
 --- legend ---
 a = fg:panel bg:panel
@@ -40,7 +40,8 @@ c = fg:text bg:panel
 d = fg:wall_fg bg:wall_bg
 e = fg:floor_fg bg:panel
 f = fg:border bg:panel
-g = fg:key bg:panel
-h = fg:text_dim bg:panel
-i = fg:body bg:panel
-j = fg:head bg:panel
+g = fg:panel bg:focus
+h = fg:key bg:panel
+i = fg:text_dim bg:panel
+j = fg:body bg:panel
+k = fg:head bg:panel

@@ -23,12 +23,13 @@
 use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use alloc::borrow::Cow;
 use alloc::collections::BTreeMap;
 
 use crate::bitmap::Bitmap;
 use crate::bundle::Bundle;
 use crate::error::ContentError;
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats};
+use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, read_now};
 
 #[cfg(any(
     feature = "jpeg",
@@ -251,8 +252,10 @@ impl ImageId {
     }
 }
 
-/// A rectangle of an image, in image pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A rectangle of an image, in image pixels. Ordered by `x`, `y`, `w`,
+/// then `h`, to be a map's key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ImageRect {
     /// Left edge.
     pub x: u32,
@@ -299,6 +302,35 @@ pub struct ImageTable {
     pub images: BTreeMap<&'static str, ImageInfo>,
 }
 
+/// The file at `path` of `bundle` with its bytes, or `None` with its error
+/// in `unread` when the bundle can't read it now. One file at a time: a
+/// pack's pictures are never all in memory at once.
+fn read_or_note(
+    bundle: &Bundle,
+    path: &'static str,
+    unread: &mut Vec<ContentError>,
+) -> Option<(&'static str, Cow<'static, [u8]>)> {
+    match read_now(bundle, path) {
+        Ok(bytes) => Some((path, bytes)),
+        Err(e) => {
+            unread.push(e);
+            None
+        }
+    }
+}
+
+/// `table`, or the errors of the files that couldn't be read, then its own.
+fn with_unread(
+    table: Result<ImageTable, Vec<ContentError>>,
+    mut unread: Vec<ContentError>,
+) -> Result<ImageTable, Vec<ContentError>> {
+    if unread.is_empty() {
+        return table;
+    }
+    unread.extend(table.err().unwrap_or_default());
+    Err(unread)
+}
+
 impl ImageTable {
     /// The table of `images`, their sizes by path.
     #[must_use]
@@ -310,12 +342,14 @@ impl ImageTable {
     /// `skip` (e.g. a font atlas, checked on its own), reporting every bad
     /// file.
     pub fn load(bundle: &Bundle, skip: &[&str]) -> Result<Self, Vec<ContentError>> {
+        let mut unread = Vec::new();
         let files = bundle
             .files_under("")
             .into_iter()
             .filter(|path| is_png(path) && !skip.contains(path))
-            .map(|path| (path, bundle.bytes(path).unwrap_or_default()));
-        Self::from_files(bundle, files)
+            .filter_map(|path| read_or_note(bundle, path, &mut unread));
+        let table = Self::from_files(bundle, files);
+        with_unread(table, unread)
     }
 
     /// Like [`ImageTable::load`], with the image formats of `formats`:
@@ -328,12 +362,14 @@ impl ImageTable {
         formats: &Formats,
         skip: &[&str],
     ) -> Result<Self, Vec<ContentError>> {
+        let mut unread = Vec::new();
         let files = bundle
             .files_under("")
             .into_iter()
             .filter(|path| formats.claims::<ImageInfo>(path) && !skip.contains(path))
-            .map(|path| (path, bundle.bytes(path).unwrap_or_default()));
-        Self::from_files_with(bundle, formats, files)
+            .filter_map(|path| read_or_note(bundle, path, &mut unread));
+        let table = Self::from_files_with(bundle, formats, files);
+        with_unread(table, unread)
     }
 
     /// Like [`ImageTable::from_files`], each file read by the image
@@ -419,7 +455,7 @@ fn is_png(path: &str) -> bool {
 /// The size in PNG file `bytes`, or in one-bit picture file `bytes` the
 /// size of the PNG it was made from, or what is wrong with it in plain
 /// words.
-fn read_info(bytes: &[u8]) -> Result<ImageInfo, String> {
+pub(crate) fn read_info(bytes: &[u8]) -> Result<ImageInfo, String> {
     if Bitmap::is_bitmap(bytes) {
         crate::bitmap::source_info(bytes)
     } else {

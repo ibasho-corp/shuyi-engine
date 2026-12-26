@@ -7,44 +7,78 @@
       {
         "hooks": [
           {
-            "command": "cargo xtask pr-size --hook",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/guard-hook.sh\" cargo run -q --manifest-path \"$CLAUDE_PROJECT_DIR/Cargo.toml\" -p shuyi-guard",
+            "statusMessage": "Checking the command against the floor's guards",
+            "timeout": 300,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask-process pr-size --hook",
             "if": "Bash(git commit*)",
             "statusMessage": "Measuring the PR's size",
             "timeout": 180,
             "type": "command"
           },
           {
-            "command": "cargo xtask pr-size --hook",
+            "command": "cargo xtask-process pr-size --hook",
             "if": "Bash(git push*)",
             "statusMessage": "Measuring the PR's size",
             "timeout": 180,
             "type": "command"
           },
           {
-            "command": "cargo xtask pr-size --hook",
+            "command": "cargo xtask-process pr-size --hook",
             "if": "Bash(gh pr create*)",
             "statusMessage": "Measuring the PR's size",
             "timeout": 180,
             "type": "command"
           },
           {
-            "command": "cargo xtask pr-size --hook",
+            "command": "cargo xtask-process pr-size --hook",
             "if": "PowerShell(git commit*)",
             "statusMessage": "Measuring the PR's size",
             "timeout": 180,
             "type": "command"
           },
           {
-            "command": "cargo xtask pr-size --hook",
+            "command": "cargo xtask-process pr-size --hook",
             "if": "PowerShell(git push*)",
             "statusMessage": "Measuring the PR's size",
             "timeout": 180,
             "type": "command"
           },
           {
-            "command": "cargo xtask pr-size --hook",
+            "command": "cargo xtask-process pr-size --hook",
             "if": "PowerShell(gh pr create*)",
             "statusMessage": "Measuring the PR's size",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask-process pr-title --hook",
+            "if": "Bash(gh pr create*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask-process pr-title --hook",
+            "if": "Bash(gh pr edit*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask-process pr-title --hook",
+            "if": "PowerShell(gh pr create*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask-process pr-title --hook",
+            "if": "PowerShell(gh pr edit*)",
+            "statusMessage": "Checking the PR's title",
             "timeout": 180,
             "type": "command"
           }

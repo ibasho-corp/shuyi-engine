@@ -3,7 +3,7 @@ id: "2908"
 title: "Parked: Research: right-to-left and shaped scripts (Arabic, Hebrew, Thai, Devanagari) on the cell console and in text runs: what a cell holds, reordering, joining, line breaks, mirroring and the cost per target"
 type: research
 milestone: "Engine: localization"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2301"]
@@ -41,7 +41,7 @@ cell, with nothing joined or reordered:
   `glyph: char` and is `Copy`, `Eq` and `Hash`. `GlyphBuffer::print`
   (line 631) puts one character in each cell, left to right.
 - `shuyi_assets::lang::text_width` (`crates/assets/src/lang.rs`, lines
-  53 to 58) is `text.chars().count()`. `print_centred` and `print_cut`
+  53 to 58) is `text.chars().count()`. `print_centered` and `print_cut`
   (`crates/ui/src/frame/draw.rs`) count the same way.
 - `shuyi_assets::text::word_wrap` (`crates/assets/src/text.rs`),
   re-exported as `shuyi_ui::widgets::word_wrap`, breaks at spaces only
@@ -226,8 +226,8 @@ measurements where they matter, and a recommendation. The ADR decides.
    U+06FF), its presentation forms (U+FB50 to U+FDFF, U+FE70 to U+FEFF)
    and Thai (U+0E00 to U+0E7F) to `ATLAS_RANGES`, bake the atlas
    with `font-atlas`, print the lines into a `GlyphBuffer`, and draw it
-   with `Painter::new` and `Painter::render`. If 2334 is done, the same
-   lines as text runs too. Each picture is compared by eye with the same
+   with `Painter::new` and `Painter::render`, and the same lines as
+   text runs too (2334). Each picture is compared by eye with the same
    text in the same font in a web browser, which shapes and reorders it.
 8. **Outputs:**
    - a report, `docs/research/2908-right-to-left-and-shaped-scripts.md`,

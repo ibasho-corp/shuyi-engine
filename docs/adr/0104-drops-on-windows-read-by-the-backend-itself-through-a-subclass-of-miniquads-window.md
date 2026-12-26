@@ -1,8 +1,10 @@
 # ADR-0104: Drops on Windows, read by the backend itself through a subclass of miniquad's window
 
-- **Status:** Accepted; amends ADR-0103 §4
+- **Status:** Accepted
 - **Date:** 2026-11-10
 - **Related tickets:** 3307, 3092
+- **Amends:** ADR-0103 §4
+- **Governs:** `crates/app/src/drops/windows.rs`, `crates/app/src/drops.rs`
 
 ## Context
 

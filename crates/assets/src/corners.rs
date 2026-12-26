@@ -43,6 +43,14 @@
 //! (`(x, y)` to `(n − 1 − y, x)`, so a piece is square) and for the mix's
 //! bits (8 to 4 to 1 to 2 to 8): 8 turns to 4, 1 and 2; 12 to 5, 3 and
 //! 10; 9 to 6; 14 to 13, 7 and 11. Mix 15 is its piece as drawn.
+//!
+//! # Cut from a bought kit
+//!
+//! A kit drawn as tiles has the 15 pictures already, laid out its own way.
+//! A [`recipe`] cuts them from a Tiled tileset whose tiles' corners are
+//! tagged, a patch of 3 × 3 tiles and its inside corners, or a kit of
+//! quarter tiles joined the RPG Maker way ([`recipe::Make`]), into the
+//! same sheet.
 
 use crate::prelude::*;
 
@@ -56,9 +64,12 @@ use shuyi_core::TerrainId;
 use crate::tileset::{CornerLayer, MIXES};
 
 mod field;
+#[cfg(test)]
+mod kit_tests;
 pub mod recipe;
 #[cfg(test)]
 mod tests;
+mod tsx;
 
 use field::Lattice;
 
@@ -134,9 +145,10 @@ pub enum RimSide {
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Rim {
-    /// Its colour, written `#RRGGBB` in a recipe.
-    #[serde(deserialize_with = "hex")]
-    pub colour: [u8; 3],
+    /// Its colour, written `#RRGGBB` in a recipe, under `colour` (or
+    /// `color`).
+    #[serde(rename = "colour", alias = "color", deserialize_with = "hex")]
+    pub color: [u8; 3],
     /// How many pixels wide it is, measured in the field: one pixel is
     /// `2 / (w + h)` of it, a pixel across a straight edge on a square
     /// tile. 1 in [`new`](Self::new); 0 draws none.
@@ -148,9 +160,9 @@ pub struct Rim {
 impl Rim {
     /// A rim of `colour` on `side`, one pixel wide.
     #[must_use]
-    pub const fn new(colour: [u8; 3], side: RimSide) -> Self {
+    pub const fn new(color: [u8; 3], side: RimSide) -> Self {
         Self {
-            colour,
+            color,
             width: 1,
             side,
         }
@@ -241,7 +253,11 @@ pub fn sheet_layer(of: BTreeSet<TerrainId>, image: ImageId, tile_px: (u32, u32))
 
 /// The size of `tile`, if it can be a tile.
 fn tile_size(tile: &Image) -> Result<(u32, u32), CornersError> {
-    let size = (tile.width, tile.height);
+    tile_size_of((tile.width, tile.height))
+}
+
+/// `size`, if a tile can be of it.
+fn tile_size_of(size: (u32, u32)) -> Result<(u32, u32), CornersError> {
     if size.0 == 0 || size.1 == 0 {
         return Err(CornersError::Empty(size));
     }
@@ -354,7 +370,7 @@ fn pixel(tile: &Image, at: (u32, u32), over: i64, rim: Option<Rim>) -> [u8; 4] {
     let near = |rim: &Rim| over.abs() * (w + h) < i64::from(rim.width) * 16 * w * h;
     let edged = rim.filter(|rim| near(rim) && (rim.side == RimSide::Inside) == (over > 0));
     if let Some(rim) = edged {
-        let [red, green, blue] = rim.colour;
+        let [red, green, blue] = rim.color;
         return [red, green, blue, 255];
     }
     if over <= 0 {

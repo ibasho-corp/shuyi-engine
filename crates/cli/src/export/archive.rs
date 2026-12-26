@@ -12,6 +12,7 @@ use flate2::{Compression, GzBuilder};
 
 /// A file to put in an archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Entry {
     /// Its name in the archive, with `/` between folders.
     pub name: String,

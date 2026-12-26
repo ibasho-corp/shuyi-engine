@@ -1,0 +1,519 @@
+// The public structs and enums left exhaustive, each with its kind
+// (ticket 2096, ADR-0039). `cargo xtask api`
+// (crates/xtask/src/api/exhaustive.rs) reads it.
+//
+// - A struct or an enum without `#[non_exhaustive]` breaks every game that
+//   builds or matches it when it grows. Each one the head's listing shows is
+//   listed here, under its crate, at each of its paths (a re-export is
+//   listed at each), under its kind:
+//   - `plain`: ADR-0039 kind 1, a value whose fields are its whole meaning
+//     (`Pos`, `Rgb`), a newtype, or a unit struct;
+//   - `closed`: kind 6's closed sets (`Dir`'s four directions);
+//   - `private`: kind 8, a private field the listing doesn't show (or shows
+//     as `_`), so no game builds it by literal;
+//   - `open`: a type that may grow and hasn't moved yet. Before its crate's
+//     first release each one moves under ADR-0039, or is argued `plain`,
+//     `closed` or `private` (ADR-0195, ticket 3556 and the tickets it split
+//     off, one a crate); the last of them takes the kind away. This list
+//     only shrinks: the check fails an `open` path the base's file lacks.
+// - Each `plain`, `closed` or `private` path sits under a `//` comment
+//   saying why it can't grow, in words a reader can check: its fields are
+//   its whole meaning, the set is closed, no game builds it (ADR-0195 §1).
+//   The check fails one that doesn't (`exhaustive::reasons`, ADR-0209): a
+//   block of `//` lines, each starting its line, covers every path after
+//   it up to the next block, a blank line or the list's `]`, so one reason
+//   may head a group of like types. A comment at a line's end covers
+//   nothing.
+// - `// Not argued yet` marks the paths argued before ADR-0195 asked for a
+//   reason, and names the ticket that gives them one (3934 to 3938). It is
+//   no reason, and its paths only shrink: the check fails a path under it
+//   that the base's file gave a reason, listed `open` or didn't list.
+// - A new type that may grow is `#[non_exhaustive]` with a constructor, and
+//   stays out of this file. A `private` type's constructors are held to
+//   ADR-0151 as a `#[non_exhaustive]` type's are (tools/constructors.ron).
+// - The check fails a path the listing shows `#[non_exhaustive]`, or
+//   doesn't show at all: take a moved or removed type out.
+// - The paths are as `cargo public-api --simplified` names them, with each
+//   crate's features of `API_CRATES` (crates/xtask/src/api.rs), without
+//   generics or tuple fields. Several paths may share a line.
+(
+    crates: {
+        "shuyi-core": (
+            plain: [
+                // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
+                "shuyi_core::ActionId", "shuyi_core::Angle", "shuyi_core::CharacterId", "shuyi_core::ContentHash",
+                "shuyi_core::Fixed", "shuyi_core::FxRect", "shuyi_core::FxVec2", "shuyi_core::angle::Angle",
+                "shuyi_core::fx::Fixed", "shuyi_core::fx::FxRect", "shuyi_core::fx::FxVec2",
+                "shuyi_core::prelude::Angle", "shuyi_core::prelude::FxRect", "shuyi_core::prelude::FxVec2",
+                "shuyi_core::GridSizeError", "shuyi_core::HashError", "shuyi_core::NoSuchPoint", "shuyi_core::Pos",
+                "shuyi_core::StateHash", "shuyi_core::TerrainId", "shuyi_core::Unordered", "shuyi_core::Weights",
+                "shuyi_core::bots::Unordered", "shuyi_core::bots::Weights", "shuyi_core::bots::playtest::Band",
+                "shuyi_core::bots::rollout::Unordered", "shuyi_core::bots::weigh::Weights",
+                "shuyi_core::character::CharacterId", "shuyi_core::grid::GridSizeError", "shuyi_core::grid::Pos",
+                "shuyi_core::grid::TerrainId", "shuyi_core::hash::HashError", "shuyi_core::hash::StateHash",
+                "shuyi_core::history::NoSuchPoint", "shuyi_core::made::ContentHash", "shuyi_core::made::NotAHash",
+                "shuyi_core::prelude::ActionId", "shuyi_core::prelude::ContentHash", "shuyi_core::prelude::Pos",
+                "shuyi_core::prelude::StateHash", "shuyi_core::prelude::TerrainId", "shuyi_core::prelude::Unordered",
+                "shuyi_core::prelude::tick::ActionId", "shuyi_core::tick::ActionId",
+                // A perspective marker is a unit struct with no field: it names a kind of
+                // stage in a type and holds nothing, so it has nothing to grow (ADR-0009 §3).
+                "shuyi_core::perspective::TopDown", "shuyi_core::perspective::TopDownGrid",
+            ],
+            closed: [
+                // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
+                "shuyi_core::Dir", "shuyi_core::Part", "shuyi_core::Solve", "shuyi_core::bots::playtest::GapVerdict",
+                "shuyi_core::bots::playtest::MedianVerdict", "shuyi_core::bots::playtest::Want",
+                "shuyi_core::grid::Dir", "shuyi_core::made::Part", "shuyi_core::prelude::Dir",
+                "shuyi_core::prelude::Solve", "shuyi_core::search::Solve", "shuyi_core::story::Cmp",
+                "shuyi_core::text::Part",
+                "shuyi_core::toy::DotEvent",
+                // 2117: the eight directions of a square grid, the four of `Dir`
+                // and the four diagonals between them; a square has no others.
+                "shuyi_core::Dir8", "shuyi_core::grid::Dir8", "shuyi_core::prelude::Dir8",
+
+                // A dead-end check's answer (ticket 2171): every reachable
+                // state was made and none is a dead end, one was proven, or
+                // a limit cut the search with none proven. A search answers
+                // one of the three; there is no fourth.
+                "shuyi_core::Liveness", "shuyi_core::prelude::Liveness", "shuyi_core::search::Liveness",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
+                "shuyi_core::Arena", "shuyi_core::Id", "shuyi_core::arena::Arena", "shuyi_core::arena::Id",
+                "shuyi_core::arena::Ids", "shuyi_core::arena::Iter", "shuyi_core::arena::IterMut",
+                "shuyi_core::prelude::Arena", "shuyi_core::prelude::Id",
+                "shuyi_core::Bag", "shuyi_core::Countdown", "shuyi_core::Every", "shuyi_core::GoalDistance",
+                "shuyi_core::Grid", "shuyi_core::History", "shuyi_core::PlanSearch", "shuyi_core::RandomBot",
+                "shuyi_core::Reach", "shuyi_core::Rollout", "shuyi_core::RolloutSearch", "shuyi_core::SaveHeader",
+                "shuyi_core::ScriptedRng", "shuyi_core::SimRng", "shuyi_core::Solver", "shuyi_core::Threats",
+                "shuyi_core::TileSet", "shuyi_core::TurnPlan", "shuyi_core::bots::PlanSearch",
+                "shuyi_core::bots::RandomBot", "shuyi_core::bots::Rollout", "shuyi_core::bots::RolloutSearch",
+                "shuyi_core::bots::TurnPlan", "shuyi_core::bots::plan::PlanSearch", "shuyi_core::bots::plan::TurnPlan",
+                "shuyi_core::bots::rollout::Rollout", "shuyi_core::bots::rollout::RolloutSearch",
+                "shuyi_core::bots::tick::LookaheadPilot", "shuyi_core::bots::tick::RandomPilot",
+                "shuyi_core::grid::Grid", "shuyi_core::grid::TileSet", "shuyi_core::history::History",
+                "shuyi_core::path::Reach", "shuyi_core::prelude::Bag", "shuyi_core::prelude::Countdown",
+                "shuyi_core::prelude::Every", "shuyi_core::prelude::Grid", "shuyi_core::prelude::History",
+                "shuyi_core::prelude::LookaheadPilot", "shuyi_core::prelude::RandomPilot",
+                "shuyi_core::prelude::RandomBot", "shuyi_core::prelude::Reach", "shuyi_core::prelude::Rollout",
+                "shuyi_core::prelude::SaveHeader", "shuyi_core::prelude::ScriptedRng", "shuyi_core::prelude::SimRng",
+                "shuyi_core::prelude::Solver", "shuyi_core::rng::Bag", "shuyi_core::rng::ScriptedRng",
+                "shuyi_core::rng::SimRng", "shuyi_core::save::SaveHeader", "shuyi_core::search::Solver",
+                "shuyi_core::threat::GoalDistance", "shuyi_core::threat::Threats", "shuyi_core::timer::Countdown",
+                "shuyi_core::timer::Every", "shuyi_core::toy::Dot",
+            ],
+            open: [
+                "shuyi_core::Balanced", "shuyi_core::Horizon", "shuyi_core::Persona", "shuyi_core::Ranked",
+                "shuyi_core::Replayed", "shuyi_core::Report", "shuyi_core::Stop", "shuyi_core::Threat",
+                "shuyi_core::UnknownFeature", "shuyi_core::Weighted", "shuyi_core::bots::Balanced",
+                "shuyi_core::bots::Horizon", "shuyi_core::bots::Persona", "shuyi_core::bots::Ranked",
+                "shuyi_core::bots::Report", "shuyi_core::bots::Stop", "shuyi_core::bots::UnknownFeature",
+                "shuyi_core::bots::Weighted", "shuyi_core::bots::balance::Balanced", "shuyi_core::bots::balance::Stop",
+                "shuyi_core::bots::order::Ranked", "shuyi_core::bots::playtest::EntrantTries",
+                "shuyi_core::bots::playtest::Judged", "shuyi_core::bots::playtest::MedianTarget",
+                "shuyi_core::bots::playtest::PlaytestReport", "shuyi_core::bots::playtest::Tried",
+                "shuyi_core::bots::rollout::Horizon", "shuyi_core::bots::weigh::Persona",
+                "shuyi_core::bots::weigh::UnknownFeature", "shuyi_core::bots::weigh::Weighted",
+                "shuyi_core::history::Replayed", "shuyi_core::prelude::Horizon", "shuyi_core::prelude::Report",
+                "shuyi_core::prelude::tick::Run", "shuyi_core::threat::Threat", "shuyi_core::tick::Run",
+            ],
+        ),
+        "shuyi-assets": (
+            plain: [
+                // 2231: a frame is what it shows and for how long, its whole
+                // meaning; the set's format is a unit struct.
+                "shuyi_assets::anim::AnimationSetRon", "shuyi_assets::anim::ClipFrame",
+                // 2180: the quest format is a unit struct, with nothing to
+                // add.
+                "shuyi_assets::quest::QuestRon",
+                // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
+                "shuyi_assets::ContentErrors", "shuyi_assets::atlas::Placed", "shuyi_assets::audio::AudioManifestRon",
+                "shuyi_assets::audio::Flac", "shuyi_assets::audio::Mp3", "shuyi_assets::audio::OggVorbis",
+                "shuyi_assets::audio::Track", "shuyi_assets::audio::Wav", "shuyi_assets::bitmap::OneBitFile",
+                "shuyi_assets::bitmap::OneBitInfo", "shuyi_assets::bitmap::dither::Dithered",
+                "shuyi_assets::bundle::NotText", "shuyi_assets::dialogue::NoTokens", "shuyi_assets::error::Code",
+                "shuyi_assets::error::ContentErrors", "shuyi_assets::font::InkBox",
+                "shuyi_assets::image::Image", "shuyi_assets::image::ImageRect", "shuyi_assets::image::Jpeg",
+                "shuyi_assets::image::JpegInfo", "shuyi_assets::image::JpegXl", "shuyi_assets::image::JpegXlInfo",
+                "shuyi_assets::image::Picture", "shuyi_assets::image::Png", "shuyi_assets::image::PngInfo",
+                "shuyi_assets::image::Qoi", "shuyi_assets::image::QoiInfo", "shuyi_assets::image::WebP",
+                "shuyi_assets::image::WebPInfo", "shuyi_assets::keymap::Chord", "shuyi_assets::lang::English",
+                "shuyi_assets::lighting::Light", "shuyi_assets::names::NameToken", "shuyi_assets::names::NamesRon",
+                "shuyi_assets::nine_slice::Borders", "shuyi_assets::onebit::PatternMapRon",
+                "shuyi_assets::parts::PartsRon", "shuyi_assets::sfx::SfxDefRon", "shuyi_assets::sfx::SfxRon",
+                "shuyi_assets::sfx::Step", "shuyi_assets::sfx::Vibrato", "shuyi_assets::target::FrameRate",
+                "shuyi_assets::target::Insets", "shuyi_assets::target::Size", "shuyi_assets::target::TargetRon",
+            ],
+            closed: [
+                // 2231: a clip's orders (forward, reverse, ping-pong) and its
+                // repeats (for ever, once, n times), the sets ADR-0004 §3 names.
+                "shuyi_assets::anim::Direction", "shuyi_assets::anim::Repeat",
+                // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
+                "shuyi_assets::cinematic::Length", "shuyi_assets::dialogue::NoDirective",
+                "shuyi_assets::dialogue::Present", "shuyi_assets::dialogue::Side", "shuyi_assets::grid_map::NoFeature",
+                "shuyi_assets::lang::LineText", "shuyi_assets::lang::MadeBy", "shuyi_assets::onebit::Severity",
+                "shuyi_assets::pack::Content", "shuyi_assets::voice::MadeBy",
+            ],
+            private: [
+                // Their one field is private, set only by a `FontTable`: no
+                // game builds one by literal, and a field can be added
+                // behind it (2334).
+                "shuyi_assets::font::FontId", "shuyi_assets::font::FontTable",
+                // A format's marker of the game's step type, with one private
+                // field and built by `new`: nothing to add, and no game
+                // builds it by literal (2178).
+                "shuyi_assets::sequence::SequenceRon",
+                // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
+                "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
+                "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
+                "shuyi_assets::atlas::Page", "shuyi_assets::bitmap::Bitmap", "shuyi_assets::bitmap::OneBitPicture",
+                "shuyi_assets::bitmap::convert::Rgba", "shuyi_assets::bundle::Bundle", "shuyi_assets::bundle::Embedded",
+                "shuyi_assets::bundle::OwnedFiles", "shuyi_assets::cinematic::CinematicRon",
+                "shuyi_assets::credits::CreditsRon", "shuyi_assets::csv::Csv",
+                "shuyi_assets::dialogue::Dlg", "shuyi_assets::dialogue::LineId",
+                "shuyi_assets::dialogue::ScriptsCheck", "shuyi_assets::fnv::Hasher", "shuyi_assets::font::CellWidths",
+                "shuyi_assets::font::FontAtlasRon", "shuyi_assets::font::GlyphRef",
+                "shuyi_assets::font::ProportionalFontRon", "shuyi_assets::font::bmfont::BmFont",
+                "shuyi_assets::format::AssetPath", "shuyi_assets::format::Formats",
+                "shuyi_assets::golden::Golden", "shuyi_assets::grid_map::MapText", "shuyi_assets::hot::Hot",
+                "shuyi_assets::image::ImageId", "shuyi_assets::json::Json",
+                "shuyi_assets::keymap::ButtonChord", "shuyi_assets::keymap::KeymapRon",
+                "shuyi_assets::keymap::Layout", "shuyi_assets::lang::Lang", "shuyi_assets::lang::LangCode",
+                "shuyi_assets::lang::LangPack", "shuyi_assets::lang::LangPackRon",
+                "shuyi_assets::lighting::LightingRon", "shuyi_assets::message::Message",
+                "shuyi_assets::onebit::Pattern", "shuyi_assets::pack::Bake", "shuyi_assets::pack::InMemory",
+                "shuyi_assets::pack::Pack", "shuyi_assets::pack::Packed", "shuyi_assets::pack::SourceFiles",
+                "shuyi_assets::palette::PaletteRon", "shuyi_assets::picture_set::PictureSetRon",
+                "shuyi_assets::ron::Ron", "shuyi_assets::tileset::TerrainTilesRon", "shuyi_assets::voice::Playable",
+            ],
+        ),
+        "shuyi-ui": (
+            plain: [
+                // A won level counted from 0, and nothing else: a newtype, its one
+                // field its whole meaning (4123).
+                "shuyi_ui::screens::levels::LevelWon",
+
+                // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
+                "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
+                "shuyi_ui::dialogue::Plain", "shuyi_ui::dialogue::player::Plain", "shuyi_ui::frame::Cell",
+                "shuyi_ui::frame::ConsoleSpec", "shuyi_ui::frame::Rect", "shuyi_ui::frame::Rgb",
+                "shuyi_ui::frame::WidgetKey", "shuyi_ui::frame::color::Rgb", "shuyi_ui::frame::console::ConsoleSpec",
+                "shuyi_ui::frame::console::Factor", "shuyi_ui::frame::console::Layout",
+                "shuyi_ui::frame::console::Placement", "shuyi_ui::frame::glyph_buffer::Cell",
+                "shuyi_ui::frame::glyph_buffer::Rect", "shuyi_ui::frame::hit::WidgetKey", "shuyi_ui::frame::SortKey",
+                "shuyi_ui::frame::glyph_buffer::SortKey", "shuyi_ui::grid::Ends",
+                "shuyi_ui::grid::Gait", "shuyi_ui::grid::MapEdges", "shuyi_ui::grid::NoUnits",
+                "shuyi_ui::grid::RangeName", "shuyi_ui::grid::scene::Ends", "shuyi_ui::grid::scene::MapEdges",
+                "shuyi_ui::grid::scene::RangeName", "shuyi_ui::grid::skin::NoUnits", "shuyi_ui::grid::walk::Gait",
+                "shuyi_ui::perf::Spread", "shuyi_ui::storage::bundle::SaveBundleRon", "shuyi_ui::toy::Gallery",
+                "shuyi_ui::toy::Menu", "shuyi_ui::toy::grid::Letters", "shuyi_ui::toy::grid::Terrain",
+            ],
+            closed: [
+                // The four edges of a rectangular screen: a set that can't grow.
+                "shuyi_ui::frame::transition::Edge",
+
+                // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
+                "shuyi_ui::FileDrops", "shuyi_ui::FilePicker", "shuyi_ui::IdleMotion", "shuyi_ui::KeyPrompt",
+                "shuyi_ui::Keyboard", "shuyi_ui::ctx::IdleMotion", "shuyi_ui::ctx::KeyPrompt",
+                "shuyi_ui::ctx::Keyboard", "shuyi_ui::dialogue::Step", "shuyi_ui::dialogue::text_box::Step",
+                "shuyi_ui::grid::Facing", "shuyi_ui::grid::threat::Start", "shuyi_ui::grid::walk::Facing",
+                "shuyi_ui::input::ChordWait", "shuyi_ui::input::TextKey", "shuyi_ui::input::fixed::TextKey",
+                "shuyi_ui::input::keymap::ChordWait", "shuyi_ui::platform_facts::FileDrops",
+                "shuyi_ui::platform_facts::FilePicker", "shuyi_ui::screens::key_bindings::Side",
+                "shuyi_ui::screens::options::LeaveChoice", "shuyi_ui::screens::profiles::DeleteChoice",
+                "shuyi_ui::screens::profiles::NamePurpose", "shuyi_ui::screens::profiles::RowKind",
+                "shuyi_ui::system_keyboard::TextAnswer", "shuyi_ui::text::Label", "shuyi_ui::toy::LobbyChoice",
+                "shuyi_ui::toy::Theme", "shuyi_ui::toy::Voice", "shuyi_ui::widgets::MenuEvent",
+                "shuyi_ui::widgets::NameEvent", "shuyi_ui::widgets::menu::Label", "shuyi_ui::widgets::menu::MenuEvent",
+                "shuyi_ui::widgets::name_entry::NameEvent",
+            ],
+            private: [
+                // Its fields are private, set by `LevelSelect::new`, `with_options`
+                // and `kept_as`: no game builds one by literal (4123).
+                "shuyi_ui::screens::levels::LevelSelect",
+                // Its one field is private, set only by the frame that drew the
+                // run: no game builds one by literal (2334).
+                "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",
+                // Its one field is private, a number below `MaskId::COUNT` set
+                // only by `MaskId::new`: no game builds one by literal (4127).
+                "shuyi_ui::frame::MaskId", "shuyi_ui::frame::glyph_buffer::MaskId",
+                // Its one field is private, filled by `TileMotion::insert` and
+                // `from_set`: no game builds one by literal (2359).
+                "shuyi_ui::grid::TileMotion", "shuyi_ui::grid::motion::TileMotion",
+                // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
+                "shuyi_ui::BasicData", "shuyi_ui::Ctx", "shuyi_ui::FrameInput", "shuyi_ui::Game",
+                "shuyi_ui::HurryClock", "shuyi_ui::ScreenResult", "shuyi_ui::ScreenStack",
+                "shuyi_ui::audio::AudioQueue", "shuyi_ui::audio::DuckState", "shuyi_ui::audio::Gain",
+                "shuyi_ui::audio::Gains", "shuyi_ui::audio::GroupGains", "shuyi_ui::audio::MusicState",
+                "shuyi_ui::audio::Samples", "shuyi_ui::audio::SoundGroups", "shuyi_ui::audio::SoundId",
+                "shuyi_ui::audio::duck::DuckState", "shuyi_ui::audio::groups::Gains",
+                "shuyi_ui::audio::groups::GroupGains", "shuyi_ui::audio::groups::SoundGroups",
+                "shuyi_ui::audio::loudness::Gain", "shuyi_ui::basic::BasicData", "shuyi_ui::basic::BasicReload",
+                "shuyi_ui::cinematic::CinematicPlayer", "shuyi_ui::cinematic::Timeline", "shuyi_ui::ctx::Ctx",
+                "shuyi_ui::debug::Channel", "shuyi_ui::debug::DebugEntry", "shuyi_ui::debug::DebugMenuScreen",
+                "shuyi_ui::debug::DebugView", "shuyi_ui::debug::DebugViewScreen", "shuyi_ui::debug::Gizmos",
+                "shuyi_ui::debug::GlyphSamplerScreen", "shuyi_ui::debug::SceneCameraScreen",
+                "shuyi_ui::debug::camera::SceneCameraScreen", "shuyi_ui::debug::gizmo::Channel",
+                "shuyi_ui::debug::gizmo::DebugView", "shuyi_ui::debug::gizmo::Gizmos",
+                "shuyi_ui::debug::view::DebugViewScreen", "shuyi_ui::dialogue::DialoguePlayer",
+                "shuyi_ui::dialogue::Named", "shuyi_ui::dialogue::TextBox",
+                "shuyi_ui::dialogue::player::DialoguePlayer", "shuyi_ui::dialogue::player::Named",
+                "shuyi_ui::dialogue::preview::DialogueFiles", "shuyi_ui::dialogue::preview::DialogueFolder",
+                "shuyi_ui::dialogue::preview::DialoguePreview", "shuyi_ui::dialogue::preview::folder::DialogueFiles",
+                "shuyi_ui::dialogue::preview::folder::DialogueFolder", "shuyi_ui::dialogue::text_box::TextBox",
+                "shuyi_ui::frame::Backdrop", "shuyi_ui::frame::GlyphBuffer", "shuyi_ui::frame::KeyCaps",
+                "shuyi_ui::frame::LabelText", "shuyi_ui::frame::PaintedId", "shuyi_ui::frame::PaintedTable",
+                "shuyi_ui::frame::Palette", "shuyi_ui::frame::color::Palette", "shuyi_ui::frame::gizmo::LabelText",
+                "shuyi_ui::frame::glyph_buffer::Backdrop", "shuyi_ui::frame::glyph_buffer::GlyphBuffer",
+                "shuyi_ui::frame::key_cap::KeyCaps", "shuyi_ui::frame::onebit::Font", "shuyi_ui::frame::onebit::Image",
+                "shuyi_ui::frame::onebit::OneBitFrame", "shuyi_ui::frame::onebit::PatternMap",
+                "shuyi_ui::frame::onebit::RowMask", "shuyi_ui::frame::painted::PaintedId",
+                "shuyi_ui::frame::painted::PaintedTable", "shuyi_ui::frame::raster::Painter",
+                "shuyi_ui::frame_cap::CapRequest", "shuyi_ui::game::Game", "shuyi_ui::grid::SpriteSkin",
+                "shuyi_ui::grid::Tints", "shuyi_ui::grid::corners::Shown", "shuyi_ui::grid::glyph::Layout",
+                "shuyi_ui::grid::scene::Tints", "shuyi_ui::grid::sprite::SpriteSkin", "shuyi_ui::hurry::HurryClock",
+                "shuyi_ui::input::ButtonSet", "shuyi_ui::input::Crank", "shuyi_ui::input::FrameInput",
+                "shuyi_ui::input::HelpKeys", "shuyi_ui::input::InputState", "shuyi_ui::input::Keymap",
+                "shuyi_ui::input::LayoutBindings", "shuyi_ui::input::PadBindings", "shuyi_ui::input::Pads",
+                "shuyi_ui::input::PlayerKeys", "shuyi_ui::input::Pointer", "shuyi_ui::input::bindings::LayoutBindings",
+                "shuyi_ui::input::bindings::PadBindings", "shuyi_ui::input::bindings::PlayerKeys",
+                "shuyi_ui::input::crank::Crank", "shuyi_ui::input::fit::GameControls",
+                "shuyi_ui::input::frame::FrameInput", "shuyi_ui::input::help_keys::HelpKeys",
+                "shuyi_ui::input::keymap::Keymap", "shuyi_ui::input::pad::ButtonSet", "shuyi_ui::input::pad::Pads",
+                "shuyi_ui::input::pointer::Pointer", "shuyi_ui::input::state::InputState", "shuyi_ui::log::LogFilter",
+                "shuyi_ui::log::LogRing", "shuyi_ui::module::Install", "shuyi_ui::perf::FakeClock",
+                "shuyi_ui::perf::PerfRing", "shuyi_ui::profiles::ProfileId", "shuyi_ui::profiles::ProfileStore",
+                "shuyi_ui::profiles::Profiles", "shuyi_ui::screen::FrameInput", "shuyi_ui::screen::ScreenResult",
+                "shuyi_ui::screen::ScreenStack", "shuyi_ui::screens::key_bindings::KeyBindingsScreen",
+                "shuyi_ui::screens::layout_picker::LayoutPickerScreen", "shuyi_ui::screens::options::NumberBox",
+                "shuyi_ui::screens::options::OptionsScreen", "shuyi_ui::screens::profiles::ProfilesScreen",
+                "shuyi_ui::screens::run::PauseMenu", "shuyi_ui::screens::run::RunOver",
+                "shuyi_ui::settings::Settings", "shuyi_ui::settings::Volumes", "shuyi_ui::storage::FaultyStorage",
+                "shuyi_ui::storage::KeyFiles", "shuyi_ui::storage::MemoryStorage", "shuyi_ui::storage::bundle::Checks", "shuyi_ui::storage::bundle::FormatCheck",
+                "shuyi_ui::system_keyboard::SystemKeyboard", "shuyi_ui::text::StyledText", "shuyi_ui::tick::TickDriver",
+                "shuyi_ui::tips::TipsSeen", "shuyi_ui::toy::Toy", "shuyi_ui::widgets::Ask",
+                "shuyi_ui::widgets::ListCursor", "shuyi_ui::widgets::Menu", "shuyi_ui::widgets::NameBox",
+                "shuyi_ui::widgets::NameEntry", "shuyi_ui::widgets::ask::Ask", "shuyi_ui::widgets::list::ListCursor",
+                "shuyi_ui::widgets::menu::Menu", "shuyi_ui::widgets::name_entry::NameBox",
+                "shuyi_ui::widgets::name_entry::NameEntry",
+                // A bitset kept in a private field, built only by
+                // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
+                // literal (ADR-0213).
+                "shuyi_ui::input::ActionBits", "shuyi_ui::input::pointer::ActionBits",
+            ],
+        ),
+        "shuyi-platform": (
+            plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_platform::Millis", "shuyi_platform::Silent", "shuyi_platform::audio::Silent",
+                "shuyi_platform::audio::player::Unsupported", "shuyi_platform::platform::Millis",
+            ],
+            closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_platform::FrameOutcome", "shuyi_platform::app::FrameOutcome",
+                "shuyi_platform::prelude::test::Stamps", "shuyi_platform::session::Stamps",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_platform::App", "shuyi_platform::BasicGame", "shuyi_platform::app::App",
+                "shuyi_platform::audio::CopyId", "shuyi_platform::audio::cues::CopyId",
+                "shuyi_platform::audio::cues::Cues", "shuyi_platform::audio::player::Player",
+                "shuyi_platform::audio::player::PlayerDevice", "shuyi_platform::basic::BasicGame",
+                "shuyi_platform::capture::Plan", "shuyi_platform::harness::Harness",
+                "shuyi_platform::headless::HeadlessPlatform", "shuyi_platform::headless::ScriptedKeyboard",
+                "shuyi_platform::headless::Speaker", "shuyi_platform::link::Server",
+                "shuyi_platform::prelude::BasicGame", "shuyi_platform::prelude::test::Harness",
+                "shuyi_platform::session::Playback", "shuyi_platform::tick::TickClock",
+            ],
+            open: [
+                "shuyi_platform::headless::Presented",
+            ],
+        ),
+        "shuyi-app": (
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_app::OpenedPack", "shuyi_app::capture::Report", "shuyi_app::pads::PadInput",
+                "shuyi_app::net::WsClient", "shuyi_app::render::Renderer", "shuyi_app::storage::FileStorage",
+            ],
+        ),
+        "shuyi-cli": (
+            plain: [
+                // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.
+                "shuyi_cli::GameArg", "shuyi_cli::app_info::Icon", "shuyi_cli::check_text::Hit",
+                "shuyi_cli::contract::SchemaFile", "shuyi_cli::contract::VersionLine",
+                "shuyi_cli::contract::changes::Curl", "shuyi_cli::contract::doctor::ThisMachine", "shuyi_cli::contract::export::FileSize",
+                "shuyi_cli::contract::lint::ThisMachine", "shuyi_cli::contract::playtest::Spread",
+                "shuyi_cli::contract::replay::Difference", "shuyi_cli::contract::replay::Record",
+                "shuyi_cli::export::FileSize", "shuyi_cli::export::playdate::PlaydateExporter",
+                "shuyi_cli::game::GameArg", "shuyi_cli::mcp::NoInput", "shuyi_cli::mcp::child::Cargo",
+                "shuyi_cli::prelude::GameArg", "shuyi_cli::prelude::Record",
+                "shuyi_cli::project::AllowedUpload", "shuyi_cli::project::CopyOut",
+                "shuyi_cli::template::Answers",
+                "shuyi_cli::toy::ToyTools",
+                // A concern's id and its answer's id, the pair a module's metadata
+                // names (ADR-0041): another field would make another type.
+                "shuyi_cli::catalog::Answered",
+                // A skill is a folder: its name and every file in it, by path. What
+                // it says of itself is in those files (its SKILL.md), not here.
+                "shuyi_cli::skills::Skill",
+            ],
+            closed: [
+                // RFC 6902's operations the scene's patch uses: add, remove, replace.
+                "shuyi_cli::contract::diff::PatchOp",
+                // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.
+                "shuyi_cli::contract::export::Ci", "shuyi_cli::contract::target::Level", "shuyi_cli::export::InCi",
+                "shuyi_cli::export::disclosure::Panic", "shuyi_cli::mcp::ShownScene", "shuyi_cli::prelude::Level",
+                "shuyi_cli::private_assets::Mode",
+                "shuyi_cli::project::WasmOptRule", "shuyi_cli::template::Pick", "shuyi_cli::template::When",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.
+                "shuyi_cli::BasicTools", "shuyi_cli::basic::BasicTools", "shuyi_cli::contract::attach::serve::Bridge",
+                "shuyi_cli::contract::clip::Pick",
+                "shuyi_cli::contract::docs::index::Index",
+                "shuyi_cli::contract::import::Importers", "shuyi_cli::contract::session::Headless",
+                "shuyi_cli::font_atlas::AtlasChars", "shuyi_cli::frame_png::Painter",
+                "shuyi_cli::mcp::attached::Attached", "shuyi_cli::mcp::forward::Process", "shuyi_cli::mcp::host::Host",
+                "shuyi_cli::mcp::host::InProcess", "shuyi_cli::mcp::server::Server", "shuyi_cli::prelude::BasicTools",
+                "shuyi_cli::prelude::Headless", "shuyi_cli::prelude::Importers", "shuyi_cli::prelude::Painter",
+                "shuyi_cli::toy::link::LinkHost",
+                // Built only through their functions: what the running server
+                // was built from, recorded at its start, and the forwarding
+                // that carries it (ADR-0223).
+                "shuyi_cli::mcp::forward::Origin", "shuyi_cli::mcp::forward::origin::Origin",
+                "shuyi_cli::mcp::forward::Processes",
+            ],
+        ),
+        "shuyi-sound": (
+            plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_sound::mix::Full",
+            ],
+            closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_sound::Channels", "shuyi_sound::pcm::Channels",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_sound::Pcm", "shuyi_sound::PcmSource", "shuyi_sound::SharedSource",
+                "shuyi_sound::flac::FlacSource", "shuyi_sound::mix::Mixer", "shuyi_sound::mix::Region",
+                "shuyi_sound::mix::SoundId", "shuyi_sound::mix::StreamId", "shuyi_sound::mix::VoiceId",
+                "shuyi_sound::mix::queue::Inbox", "shuyi_sound::mix::queue::Remote", "shuyi_sound::mix::stream::Feed",
+                "shuyi_sound::mix::stream::Feeder", "shuyi_sound::mix::stream::LoopedRegion",
+                "shuyi_sound::mp3::Mp3Source", "shuyi_sound::pcm::Pcm", "shuyi_sound::source::PcmSource",
+                "shuyi_sound::source::SharedSource", "shuyi_sound::vorbis::VorbisSource", "shuyi_sound::wav::WavSource",
+            ],
+        ),
+        "shuyi-sound-out": (
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_sound_out::HandOut", "shuyi_sound_out::HandTo", "shuyi_sound_out::Output",
+                "shuyi_sound_out::convert::Boundary",
+            ],
+        ),
+        "shuyi-playdate": (
+            closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_playdate::audio::Clip", "shuyi_playdate::audio::Playing",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_playdate::Driver", "shuyi_playdate::Playdate", "shuyi_playdate::audio::FileClip",
+                "shuyi_playdate::audio::Speaker", "shuyi_playdate::backend::Playdate",
+                "shuyi_playdate::display::Screen", "shuyi_playdate::driver::Driver", "shuyi_playdate::input::PadInput",
+                "shuyi_playdate::storage::SdkStorage", "shuyi_playdate::text::FixedText",
+            ],
+        ),
+        "shuyi-alloc-count": (
+            plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_alloc_count::Untagged",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_alloc_count::CountingAlloc", "shuyi_alloc_count::Tagged",
+            ],
+        ),
+        "shuyi-embed": (
+            plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_embed::Entry",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_embed::Table",
+            ],
+            open: [
+                "shuyi_embed::Walk", "shuyi_embed::Written",
+            ],
+        ),
+        "shuyi-script": (
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_script::Runtime", "shuyi_script::Script",
+            ],
+            open: [
+                "shuyi_script::Value",
+            ],
+        ),
+        "shuyi-net": (
+            plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_net::PeerId", "shuyi_net::director::RoomId", "shuyi_net::room::Full",
+                "shuyi_net::room::testing::Dot", "shuyi_net::room::testing::Dots",
+                // A newtype: a seat's number is its whole meaning.
+                "shuyi_net::lockstep::Seat",
+            ],
+            closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_net::Channel", "shuyi_net::room::testing::DotEvent",
+                // The set is closed: a seat's step of a roll is to commit, then to
+                // reveal, and commit-reveal has no third.
+                "shuyi_net::lockstep::reveal::Step",
+            ],
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_net::MemoryEndpoint", "shuyi_net::MemoryNetwork", "shuyi_net::director::Director",
+                "shuyi_net::room::Room", "shuyi_net::room::RoomClient",
+                // Their fields are private: no game builds one by literal, only
+                // through its functions.
+                "shuyi_net::lockstep::Exchange", "shuyi_net::lockstep::LockstepSession",
+                "shuyi_net::lockstep::reveal::Commitment", "shuyi_net::lockstep::reveal::Roll",
+                "shuyi_net::lockstep::reveal::Secret", "shuyi_net::lockstep::testing::TicTacToe",
+            ],
+            open: [
+                "shuyi_net::room::testing::DotsSim", "shuyi_net::room::wire::Roster",
+            ],
+        ),
+        "shuyi-ecs": (
+            private: [
+                // An entity's fields are private: only the world's allocator
+                // hands one out, or `Entity::from_bits` reads one back.
+                "shuyi_ecs::Entity",
+                // Filters and fetches named only as types, never built: a
+                // private `PhantomData` field each.
+                "shuyi_ecs::Added", "shuyi_ecs::Changed", "shuyi_ecs::Has", "shuyi_ecs::With",
+                "shuyi_ecs::Without",
+                // Built by their constructors alone (`World::new`,
+                // `Schedule::builder`), over private fields.
+                "shuyi_ecs::World", "shuyi_ecs::Schedule", "shuyi_ecs::ScheduleBuilder",
+                // Lent to a system for one run, or by a query: the crate
+                // builds each over private fields, and no game does.
+                "shuyi_ecs::Query", "shuyi_ecs::Commands", "shuyi_ecs::Res", "shuyi_ecs::ResMut",
+                "shuyi_ecs::Local", "shuyi_ecs::Mut",
+            ],
+        ),
+        "shuyi-procgen": (
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_procgen::Noise", "shuyi_procgen::noise::Noise",
+            ],
+        ),
+        "shuyi-server": (
+            private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
+                "shuyi_server::Handle", "shuyi_server::Server",
+            ],
+        ),
+    },
+)

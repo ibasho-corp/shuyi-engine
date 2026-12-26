@@ -103,10 +103,10 @@ pub(crate) fn load(path: &Path) -> Result<Option<Ledger>, ExportError> {
         .map_err(|e| ExportError::Setup(format!("{}: {e}", path.display())))
 }
 
-/// The ledger as text.
+/// The ledger as text, its lines ended by `\n` on every system.
 pub(crate) fn text(ledger: &Ledger) -> String {
-    let pretty = ron::ser::PrettyConfig::new().struct_names(false);
-    let body = ron::ser::to_string_pretty(ledger, pretty).unwrap_or_default();
+    let pretty = shuyi_assets::ron::pretty_config().struct_names(false);
+    let body = shuyi_assets::ron::to_string_pretty(ledger, pretty).unwrap_or_default();
     format!("// {FILE}: written by `shuyi export --recipient`; signed in {SIGNATURE}.\n{body}\n")
 }
 

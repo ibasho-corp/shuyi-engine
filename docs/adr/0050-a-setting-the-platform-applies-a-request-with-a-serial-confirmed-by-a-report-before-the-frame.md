@@ -5,6 +5,10 @@
 - **Related tickets:** 2321 (this, the frame cap), 2518 (session
   records), 3010 (the Playdate), 3043 (fewer frames in the background),
   2316 and 2325 (the debug readout and profiler)
+- **Extends:** ADR-0024; ADR-0039 §3
+- **Governs:** `crates/ui/src/frame_cap.rs`, `crates/app/src/pacing.rs`,
+  `crates/platform/src/app.rs`, `docs/platform-backends.md`,
+  `crates/ui/src/ctx.rs`
 
 ## Context
 

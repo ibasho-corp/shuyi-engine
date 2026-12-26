@@ -21,8 +21,8 @@
 //!   `app-info` writes is up to date ([`crate::app_info`]; [`app`]). The
 //!   same on every target.
 //!
-//! The engine's profiles are the files of `targets/` at the repository's
-//! root, embedded; a game's own (`shuyi.ron`'s `target_profiles`) add to
+//! The engine's profiles are `shuyi-assets`' own
+//! ([`shuyi_assets::target::BUILTIN`]); a game's own (`shuyi.ron`'s `target_profiles`) add to
 //! them, or replace one by its id.
 
 use std::collections::BTreeMap;
@@ -32,7 +32,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::onebit::{self, Severity};
-use shuyi_assets::target::{Size, TargetProfile, TargetRon};
+use shuyi_assets::target::{BUILTIN, Size, TargetProfile, TargetRon};
 use shuyi_assets::{AssetPath, ContentError, DecodeCx, Format};
 use shuyi_ui::input::fit::{FitProblem, FitRule};
 
@@ -42,10 +42,6 @@ use crate::game::OneBitSkin;
 use crate::project::{Config, FILE, Scale, TargetSetting};
 use shuyi_ui::frame::console;
 pub use shuyi_ui::frame::console::Factor;
-
-/// The engine's target profiles, embedded.
-/// `build.rs` writes their table.
-static TARGETS: &[(&str, &[u8])] = shuyi_embed::files!("targets");
 
 /// What `--target all` asks for: every target in the game's `shuyi.ron`.
 pub const ALL: &str = "all";
@@ -83,16 +79,18 @@ pub enum TargetCheck {
 /// A problem of the game on one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct TargetProblem {
     /// An error or a warning.
     pub level: Level,
     /// The check that found it.
     pub check: TargetCheck,
     /// The game's setting it is about: in `shuyi.ron`
-    /// (`targets."playdate".frame`), the keymap file's table for the
-    /// target (`keymap targets."playdate"`), a screen's declaration
-    /// (`screen "title"`), or the skin's pattern map
-    /// (`files/palette@onebit.ron`).
+    /// (`targets."playdate".frame`; `targets."playdate"` for a target a
+    /// game that takes no controller can't be played on), the keymap
+    /// file's table for the target (`keymap targets."playdate"`), a
+    /// screen's declaration (`screen "title"`), or the skin's pattern
+    /// map (`files/palette@onebit.ron`).
     pub setting: String,
     /// What is wrong, with the numbers.
     pub message: String,
@@ -137,6 +135,7 @@ impl TargetProblem {
 /// What `check --target` found on one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct TargetReport {
     /// The target's id.
     pub target: String,
@@ -156,6 +155,7 @@ impl TargetReport {
 
 /// A target profile and the file it came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Profile {
     /// Its file, as messages show it.
     pub file: String,
@@ -171,12 +171,11 @@ fn decode(shown: &str, bytes: &[u8]) -> Result<TargetProfile, Vec<ContentError>>
 
 /// The engine's profiles, by id.
 pub fn engine_profiles() -> Result<BTreeMap<String, Profile>, Vec<ContentError>> {
-    // The files of `targets/` itself, not of a folder in it.
-    let files = TARGETS
-        .iter()
-        .filter(|(path, _)| !path.contains('/'))
-        .map(|(path, bytes)| (format!("targets/{path}"), bytes.to_vec()));
-    read_all(files)
+    read_all(
+        BUILTIN
+            .iter()
+            .map(|(id, source)| (format!("targets/{id}.ron"), source.as_bytes().to_vec())),
+    )
 }
 
 /// Whether the file shown as `shown` is a profile's: a `.ron` file.
@@ -377,7 +376,9 @@ pub fn check_target(
 
 /// What the controls' check found on target `id` ([`FitProblem`]s), as
 /// target problems: errors, but for a screen that doesn't declare its
-/// actions, a warning.
+/// actions, a warning. Each is about the keymap file's table for the
+/// target, but a screen's declaration and, for a game that takes no
+/// controller, the target itself, which `shuyi.ron` lists.
 pub fn controls(id: &str, found: Vec<FitProblem>) -> Vec<TargetProblem> {
     found
         .into_iter()
@@ -389,6 +390,7 @@ pub fn controls(id: &str, found: Vec<FitProblem>) -> Vec<TargetProblem> {
             };
             let setting = match (p.rule, p.screen) {
                 (FitRule::Undeclared, Some(screen)) => format!("screen \"{screen}\""),
+                (FitRule::NoKeyboard, _) => format!("targets.\"{id}\""),
                 _ => format!("keymap targets.\"{id}\""),
             };
             TargetProblem {

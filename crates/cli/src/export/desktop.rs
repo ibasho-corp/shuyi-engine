@@ -1,9 +1,8 @@
 //! The desktop exporters, which all check the `desktop` profile: `windows`
 //! (`x86_64-pc-windows-gnu`, a zip), `linux` (`x86_64-unknown-linux-gnu`,
 //! a `tar.gz`; CI builds it in the Steam Linux Runtime's sniper SDK, whose
-//! glibc is the floor) and `macos` (one universal program, `lipo` of
-//! `aarch64-apple-darwin` and `x86_64-apple-darwin`, in an ad-hoc signed
-//! `.app`). Each builds on its own system: the linker, the system
+//! glibc is the floor) and `macos` (`aarch64-apple-darwin` alone, for Apple
+//! silicon from macOS [`MACOS_FLOOR`] on, in an ad-hoc signed `.app`). Each builds on its own system: the linker, the system
 //! libraries and the tools are that system's. What ships beside the program
 //! goes beside it in the package; in a `.app`, a folder goes in
 //! `Contents/Resources`, where the engine's backend looks for it and the
@@ -15,6 +14,7 @@ use std::process::Command;
 
 use super::disclosure::{FileKind, Shipped};
 use super::identity::{self, Identity};
+use super::launcher;
 use super::{
     ExportCx, ExportError, ExportReport, Exporter, Host, InCi, RunCx, Signing, archive, fresh,
     tool, tool_in, write,
@@ -42,8 +42,13 @@ pub static LINUX: Desktop = Desktop {
 pub static MACOS: Desktop = Desktop {
     id: "macos",
     system: System::MacOs,
-    triples: &["aarch64-apple-darwin", "x86_64-apple-darwin"],
+    triples: &["aarch64-apple-darwin"],
 };
+
+/// The oldest macOS a macOS package starts on: Apple silicon only, the M1
+/// and later, every one of which runs it, and CPAL's sound needs it. The build's deployment target and
+/// the `.app`'s `LSMinimumSystemVersion`, so an older Mac says so.
+pub const MACOS_FLOOR: &str = "14.2";
 
 /// The image CI builds the Linux package in: Valve's Steam Linux Runtime 3.0
 /// ("sniper") SDK, whose glibc 2.31 (Debian 11's) is the package's floor
@@ -90,12 +95,21 @@ pub enum System {
 
 impl System {
     /// The system this tool runs on, if a desktop one.
-    fn here() -> Option<Self> {
+    pub(super) fn here() -> Option<Self> {
         match std::env::consts::OS {
             "windows" => Some(Self::Windows),
             "linux" => Some(Self::Linux),
             "macos" => Some(Self::MacOs),
             _ => None,
+        }
+    }
+
+    /// Its name.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Windows => "Windows",
+            Self::Linux => "Linux",
+            Self::MacOs => "macOS",
         }
     }
 
@@ -119,6 +133,12 @@ pub struct Desktop {
 }
 
 impl Exporter for Desktop {
+    /// Those that select lld: its builds run [`ExportCx::build`], which
+    /// keeps them.
+    fn lld_flags(&self, cx: &ExportCx, triple: &str) -> Vec<String> {
+        cx.lld_flags(triple)
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }
@@ -178,12 +198,8 @@ impl Exporter for Desktop {
         }
         let mut report = match self.system {
             System::MacOs => {
-                let slices = self
-                    .triples
-                    .iter()
-                    .map(|triple| cx.build(triple, false, None))
-                    .collect::<Result<Vec<_>, _>>()?;
-                pack_macos(cx, &slices)
+                let program = cx.build(self.triples[0], false, None)?;
+                pack_macos(cx, &program)
             }
             system => {
                 let resource = if system == System::Windows {
@@ -199,8 +215,9 @@ impl Exporter for Desktop {
         Ok(report)
     }
 
-    /// The program, its notices and the players' note, all written here, and
-    /// on macOS the bundle's files; the debug file beside them.
+    /// The program, its notices and the players' note, all written here, on
+    /// Linux the launcher, and on macOS the bundle's files; the debug file
+    /// beside them.
     fn shipped(&self, cx: &ExportCx, report: &ExportReport) -> Shipped {
         let tree = cx.out.join(&report.folder);
         let archive = (report.package != report.folder).then(|| cx.out.join(&report.package));
@@ -215,7 +232,12 @@ impl Exporter for Desktop {
                 for entry in entries.unwrap_or_default() {
                     shipped.source(entry.name, FileKind::Written, "written by the export");
                 }
-                cx.bin.clone()
+                shipped.source(
+                    cx.bin.clone(),
+                    FileKind::Written,
+                    "the launcher, written by the export",
+                );
+                launcher::program_name(&cx.bin)
             }
             System::MacOs => {
                 let contents = format!("{}/Contents", app_folder(cx));
@@ -267,7 +289,7 @@ impl Exporter for Desktop {
             self.system,
             &folder,
             &report.folder,
-            std::ffi::OsStr::new(&name),
+            &executables(self.system, &name),
             &cx.out.join(&report.package),
         )
     }
@@ -278,8 +300,17 @@ impl Exporter for Desktop {
         cx.release
     }
 
+    /// Starts what a player starts: the program, and on Linux its launcher.
     fn run(&self, cx: &RunCx) -> Result<(), ExportError> {
         let program = cx.report.sizes.get(1).map(|size| cx.out.join(&size.file));
+        // `<bin>.bin`'s launcher is `<bin>` beside it.
+        let program = program.map(|program| {
+            if self.system == System::Linux {
+                program.with_extension("")
+            } else {
+                program
+            }
+        });
         let (Some(program), Some(_)) = (program, System::here().filter(|s| *s == self.system))
         else {
             return Err(ExportError::NoRunStep(format!(
@@ -308,11 +339,7 @@ impl Exporter for Desktop {
 impl Desktop {
     /// Its system's name.
     fn name(&self) -> &'static str {
-        match self.system {
-            System::Windows => "Windows",
-            System::Linux => "Linux",
-            System::MacOs => "macOS",
-        }
+        self.system.name()
     }
 }
 
@@ -321,7 +348,8 @@ impl Desktop {
 /// `NOTICES.txt` and on Windows the players' note, then its zip or
 /// `tar.gz`. In a release build the program keeps its symbols and line
 /// tables in `<base>.debug`, and the package's copy is stripped of both
-/// (`objcopy --strip-all`).
+/// (`objcopy --strip-all`). On Linux the program is `<bin>.bin`, and `<bin>`
+/// beside it is the launcher players start ([`launcher`], ADR-0193).
 pub fn pack(
     cx: &ExportCx,
     system: System,
@@ -332,7 +360,9 @@ pub fn pack(
     let folder = cx.out.join(&base);
     fresh(&folder)?;
     let name = program.file_name().unwrap_or_default();
-    let shipped = folder.join(name);
+    let file = name.to_string_lossy();
+    let names = executables(system, &file);
+    let shipped = folder.join(program_file(system, &file));
     let debug = if cx.release {
         let debug = format!("{base}.debug");
         copy(program, &cx.out.join(&debug))?;
@@ -347,6 +377,9 @@ pub fn pack(
         None
     };
     cx.search(&shipped)?;
+    if system == System::Linux {
+        write_launcher(cx, &folder.join(name), &shipped)?;
+    }
     let pack = cx.place_pack(&folder)?;
     cx.native_notices(triple, &folder)?;
     if system == System::Windows {
@@ -369,7 +402,7 @@ pub fn pack(
         format!("{base}.tar.gz")
     };
     let written = cx.out.join(&package);
-    archive_folder(system, &folder, &base, name, &written)?;
+    archive_folder(system, &folder, &base, &names, &written)?;
     let sizes = vec![cx.size(&written)?, cx.size(&shipped)?];
     let mut report = cx.report(&package, sizes, Signing::None, debug);
     report.beside = beside;
@@ -377,25 +410,17 @@ pub fn pack(
     Ok(report)
 }
 
-/// Writes the macOS package of the program's `slices`: the folder
-/// `<base>/` with the `.app` ([`app_folder`]: the slices joined by `lipo`,
-/// its `Info.plist` and its icon from the game's identity, its pack in
+/// Writes the macOS package of the program `built`: the folder `<base>/`
+/// with the `.app` ([`app_folder`]: the program, its `Info.plist` and its icon from the game's identity, its pack in
 /// `Contents/Resources` if it is packed, signed ad hoc), `NOTICES.txt` and
 /// the players' note.
-fn pack_macos(cx: &ExportCx, slices: &[std::path::PathBuf]) -> Result<ExportReport, ExportError> {
+fn pack_macos(cx: &ExportCx, built: &Path) -> Result<ExportReport, ExportError> {
     let base = cx.base();
     let folder = cx.out.join(&base);
     fresh(&folder)?;
     let app = folder.join(app_folder(cx));
     let contents = app.join("Contents");
-    let macos = contents.join("MacOS");
-    fs::create_dir_all(&macos)
-        .map_err(|e| ExportError::Build(format!("create {}: {e}", macos.display())))?;
-    let program = macos.join(&cx.bin);
-    let mut lipo: Vec<&Path> = vec![Path::new("-create"), Path::new("-output"), &program];
-    lipo.extend(slices.iter().map(std::path::PathBuf::as_path));
-    let xcode = "install Xcode's command line tools: `xcode-select --install`";
-    tool("lipo", &lipo, xcode)?;
+    let program = place_program(built, &contents.join("MacOS"), &cx.bin)?;
     cx.search(&program)?;
     let warnings = bundle_identity(cx, &contents)?;
     cx.native_notices(MACOS.triples[0], &folder)?;
@@ -416,6 +441,22 @@ fn pack_macos(cx: &ExportCx, slices: &[std::path::PathBuf]) -> Result<ExportRepo
     report.pack = pack;
     report.warnings = warnings;
     Ok(report)
+}
+
+/// Copies the program `built` into the `.app`'s folder `macos` (made if
+/// missing) as `bin`, and returns its path there.
+pub(super) fn place_program(built: &Path, macos: &Path, bin: &str) -> Result<PathBuf, ExportError> {
+    fs::create_dir_all(macos)
+        .map_err(|e| ExportError::Build(format!("create {}: {e}", macos.display())))?;
+    let program = macos.join(bin);
+    fs::copy(built, &program).map_err(|e| {
+        ExportError::Build(format!(
+            "copy {} to {}: {e}",
+            built.display(),
+            program.display()
+        ))
+    })?;
+    Ok(program)
 }
 
 /// Writes the `.app`'s `Info.plist` into its `contents` folder, and with an
@@ -565,17 +606,61 @@ fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), ExportError> {
     fs::write(path, bytes).map_err(|e| ExportError::Build(format!("write {}: {e}", path.display())))
 }
 
+/// The file the Windows or Linux program built as `file` is in its package:
+/// on Linux `<file>.bin`, beside the launcher ([`launcher::program_name`]).
+fn program_file(system: System, file: &str) -> String {
+    if system == System::Linux {
+        launcher::program_name(file)
+    } else {
+        file.to_owned()
+    }
+}
+
+/// The files of the package's root that are programs, for the program built
+/// as `file`: it, and on Linux its launcher, `file` itself.
+fn executables(system: System, file: &str) -> Vec<String> {
+    let program = program_file(system, file);
+    if program == file {
+        vec![program]
+    } else {
+        vec![file.to_owned(), program]
+    }
+}
+
+/// Writes the Linux launcher at `at` (ADR-0193), as runnable as the
+/// program `program` beside it (its permissions, which the build and the
+/// umask gave it): the game's name (its `app` part's, else its program's),
+/// `program`'s file name, and the loader `program` names.
+fn write_launcher(cx: &ExportCx, at: &Path, program: &Path) -> Result<(), ExportError> {
+    let game = cx.app.as_ref().map_or_else(
+        || cx.bin.clone(),
+        |part| Identity::of(part, &cx.root, &cx.version).name,
+    );
+    let bytes = fs::read(program)
+        .map_err(|e| ExportError::Build(format!("read {}: {e}", program.display())))?;
+    let file = program.file_name().unwrap_or_default().to_string_lossy();
+    let loader = launcher::interpreter(&bytes);
+    write(at, &launcher::text(&game, &file, loader.as_deref()))?;
+    let runnable = fs::metadata(program)
+        .and_then(|meta| fs::set_permissions(at, meta.permissions()))
+        .map_err(|e| ExportError::Build(format!("make {} runnable: {e}", at.display())));
+    runnable?;
+    cx.search(at)
+}
+
 /// Writes the zip (Windows) or `tar.gz` of `folder`, named `<base>/` in it,
-/// to `written`, its program `name` executable.
+/// to `written`, the files named `names` executable.
 fn archive_folder(
     system: System,
     folder: &Path,
     base: &str,
-    name: &std::ffi::OsStr,
+    names: &[String],
     written: &Path,
 ) -> Result<(), ExportError> {
     let entries = archive::entries(folder, &format!("{base}/"), &|path| {
-        path.file_name() == Some(name)
+        names
+            .iter()
+            .any(|name| path.file_name() == Some(std::ffi::OsStr::new(name)))
     })
     .map_err(ExportError::Build)?;
     if system == System::Windows {

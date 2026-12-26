@@ -92,11 +92,11 @@ pub struct Golden {
 impl Golden {
     /// The table at `path` (what reports name it), from its `text`: a RON
     /// map from row name to value, both strings. A text that doesn't
-    /// parse is reported by [`finish`](Self::finish), with its line.
+    /// parse, or that writes a row twice, is reported by [`finish`](Self::finish), with its line.
     pub fn new(path: &'static str, text: &str) -> Self {
-        let table = ::ron::from_str::<BTreeMap<String, String>>(text).map_err(|e| {
-            let at = e.span.end;
-            format!("{path}:{}:{}: {}", at.line, at.col, e.code)
+        let table = crate::ron::parse_ron::<BTreeMap<String, String>>(path, text).map_err(|e| {
+            let (line, column) = (e.line.unwrap_or(1), e.column.unwrap_or(1));
+            format!("{path}:{line}:{column}: {}", e.message)
         });
         Self {
             path,
@@ -288,7 +288,7 @@ fn ron_string(s: &str) -> String {
 /// The golden table at `$path`, under the calling crate's folder
 /// (`CARGO_MANIFEST_DIR`), read at compile time with `include_str!`: a
 /// [`Golden`](crate::golden::Golden) to check rows against. The file must
-/// exist; a new table starts as `{}` ([module docs](crate::golden)).
+/// exist; a new table starts as `{}` ([module docs](mod@crate::golden)).
 ///
 /// ```ignore
 /// let mut golden = shuyi_assets::golden!("tests/golden/formats.ron");

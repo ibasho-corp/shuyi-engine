@@ -18,15 +18,18 @@
     "stage.score": "Score {score}",
     "stage.length": "Length {length}",
 
-    // The pause menu.
+    // The engine's pause menu, its help naming the keys for Confirm and
+    // Cancel as {confirm} and {cancel}.
     "pause.title": "Paused",
     "pause.resume": "Resume",
     "pause.quit": "Back to the title",
-    "pause.help": "{Confirm} choose · {Cancel} resume",
+    "pause.help": "{confirm} choose · {cancel} resume",
 
-    // The end of a run.
+    // The engine's end of a run: its title and line are the game's.
     "over.died": "Game over",
     "over.filled": "You filled the board!",
     "over.score": "Score {score} · length {length}",
-    "over.help": "{Confirm} play again · {Cancel} title",
+    "over.again": "Play again",
+    "over.title": "Back to the title",
+    "over.help": "{confirm} choose · {cancel} title",
 }

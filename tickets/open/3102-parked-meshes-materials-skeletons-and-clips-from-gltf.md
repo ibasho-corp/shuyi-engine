@@ -2,8 +2,9 @@
 id: "3102"
 title: "Parked: Meshes, materials, skeletons and clips as asset kinds, loaded from glTF 2.0, with OBJ as a second format"
 type: feature
-milestone: "Parked: 3D"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: 3D"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2201", "3101"]
@@ -13,7 +14,13 @@ completed:
 
 # 3102 — Meshes, materials, skeletons and clips from glTF
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after the 2D work already planned (`docs/decisions.md`, 2026-10-17). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.4): 3D is "still a ways out". Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **From 4007 (done):** `shuyi blender run` checks each `.glb` or `.gltf` a script promises for glTF 2.0 only (`gltf_2` in `crates/cli/src/contract/blender.rs`, `SH3026`, ADR-0227 §4). This ticket replaces that check with a load as its meshes, under the same code, and drops the answer's limit that names 3102.
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the 3D slice's second ticket. Meshes made by Blender scripts come through 4007.
+
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -29,9 +36,13 @@ static props. Both give the same asset kinds:
   flag for pixel-art textures;
 - `Skeleton` and `Clip3`: bones and their keys over time.
 
-Gameplay never reads a bone (ADR-0011 §4). Skeletons and clips are used
-only in drawing, so they keep their values as the file gives them.
+Skeletons and clips keep their values as the file gives them. 3104 writes
+the one clip sampler, in `Fx12`, and turns the keys into `Fx12` with
+`fx12_from_f32_bits`, so the rules may read a pose too.
 Positions feed collision (3105), so they are integers.
+
+Amended 2026-12-22 (audit): the rules may read a pose, through 3104's
+`Fx12` sampler.
 
 It builds on 2201 (`Format`, the registry, `AssetPath`, `DecodeCx`) and
 3101 (`Fx12`, `FxVec3`, the crate).
@@ -117,11 +128,12 @@ None.
 **Out (do not do):**
 - **an optimized mesh format.** It is derived at bake time in 2204's
   pack and tested equal to its glTF (ADR-0011 §4, ADR-0007 §4): 3111;
-- glTF's node tree and scenes (a level with many placed meshes). Write
-  a ticket if 3108 needs one;
+- glTF's node tree and scenes (a level with many placed meshes): 3115;
 - glTF cameras and lights (they come from the scene, 3103);
-- more than one UV set;
-- drawing (3103, 3104).
+- more than one UV set (3118 reads the second, for lightmaps);
+- drawing (3103, 3104);
+- metallic-roughness, normal, occlusion and emissive maps, shading
+  models and blend modes: 3116.
 
 ## Implementation steps
 

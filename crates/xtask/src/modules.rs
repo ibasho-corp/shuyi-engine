@@ -59,16 +59,31 @@ pub const DEFAULT_CRATES: [&str; 9] = [
 ];
 
 /// The members under `crates/` that are neither default crates nor
-/// modules: the front door, this tool, and what only the sound replacement
-/// uses until a backend does (ADR-0066, ADR-0068).
+/// modules: the front door, this tool, and the sound `shuyi-app` plays through
+/// (ADR-0066).
 const NOT_MODULES: [&str; 4] = ["shuyi", "xtask", "shuyi-sound", "shuyi-sound-out"];
 
 /// The heading of the catalog's table of backends, which answer no concern
 /// and are no feature of the front door.
 const BACKENDS: &str = "## Platform backends";
 
-/// The features of the front door that are the default engine's, no modules.
-const ENGINE_FEATURES: [&str; 5] = ["default", "std", "app", "schema", "system-languages"];
+/// The features of the front door that are the default engine's, no modules:
+/// its own, and the default engine's kits (`grid`, `dialogue`, `cinematic`
+/// and `bots`, ADR-0173), parts of the default crates behind a default-on
+/// feature, which have no crate and so no row; and `in-house-sound`, which
+/// does nothing and whose name stays for good (ADR-0252).
+const ENGINE_FEATURES: [&str; 10] = [
+    "default",
+    "std",
+    "app",
+    "in-house-sound",
+    "schema",
+    "system-languages",
+    "grid",
+    "dialogue",
+    "cinematic",
+    "bots",
+];
 
 /// `docs/modules.ron`, as the check reads it (`shuyi_cli::catalog` reads
 /// all of it).
@@ -225,7 +240,8 @@ fn under_crates(member: &Member) -> bool {
 }
 
 /// The modules of `graph`: the crates under `crates/` that are neither
-/// default crates, nor backends, nor the front door and this tool.
+/// default crates, nor backends, nor the front door and this tool, nor a
+/// tool of the repository ([`crate::layers::TOOLS`]).
 fn modules_of<'a>(graph: &'a Graph, backends: &BTreeSet<String>) -> BTreeMap<&'a str, &'a Member> {
     graph
         .members
@@ -234,6 +250,7 @@ fn modules_of<'a>(graph: &'a Graph, backends: &BTreeSet<String>) -> BTreeMap<&'a
             under_crates(member)
                 && !DEFAULT_CRATES.contains(&name.as_str())
                 && !NOT_MODULES.contains(&name.as_str())
+                && !crate::layers::TOOLS.contains(&name.as_str())
                 && !backends.contains(name.as_str())
         })
         .map(|(name, member)| (name.as_str(), member))

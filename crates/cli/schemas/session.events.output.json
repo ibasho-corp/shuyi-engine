@@ -269,7 +269,7 @@
       "type": "object",
       "properties": {
         "events": {
-          "description": "What happened since the start, in frame order, then the game's own\nevents.",
+          "description": "What happened since the start, in frame order, then the game's own\nevents; with `answer: \"new\"`, those since the last answer that\ncarried them.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Event"
@@ -281,8 +281,33 @@
           "format": "uint32",
           "minimum": 0
         },
+        "new_problems": {
+          "description": "The warnings and errors in the log since the last answer that\ncarried it: the limits name the first.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
+        },
+        "run": {
+          "description": "The session's run: it rises by one at each `start` and `reset`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "since": {
+          "description": "With `answer: \"new\"`, the frames run at the last answer that\ncarried the events.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "sounds": {
-          "description": "The sound cues asked for since the start, in order.",
+          "description": "The sound cues asked for since the start, in order (with `answer:\n\"new\"`, the new ones).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Sound"
@@ -294,6 +319,15 @@
           "items": {
             "$ref": "#/$defs/AddedSound"
           }
+        },
+        "unframed": {
+          "description": "The session's changes that no frame counts since its run started:\nit rises by one at each `step` that played a `debug` step or\nstopped part way. `expect` it with `run` and `frames`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         }
       },
       "additionalProperties": false,

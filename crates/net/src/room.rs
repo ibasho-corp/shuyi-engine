@@ -12,6 +12,16 @@
 //! [`RoomClient`]: it follows the frames behind a jitter buffer, checks
 //! the hash, and asks for a catch-up when its sim differs.
 //!
+//! A catch-up holds the whole round so far, so the room bounds them per
+//! peer: at most one per [`HASH_EVERY`] steps (a resync sooner waits),
+//! and at most [`CATCH_UPS`] resyncs answered a round past the join's,
+//! each counted in the round it arrives in. The next resync in that round
+//! lets the peer go: the room can't tell a client whose sim
+//! isn't deterministic from one that asks to cost the server, and treats
+//! both alike. A client bounds its own queue at [`FAR_BEHIND`] steps and
+//! resyncs past it, and tells its game at its [`CATCH_UPS`]-th resync of
+//! a round ([`Advance::Desynced`]).
+//!
 //! The room is pure: no I/O, no clock, no floats. A host (a server's
 //! socket loop, or a test over [`MemoryNetwork`](crate::MemoryNetwork))
 //! calls [`Room::step`] `STEPS_PER_SECOND` times a second, and sends what
@@ -49,11 +59,28 @@ pub mod testing;
 pub mod wire;
 
 pub use client::{Advance, RoomClient};
+pub(crate) use host::draw_seed;
 pub use host::{Outbox, Room, RoomStats};
 
 /// Every this many steps of a round, a step's frame carries the sim's
-/// hash, which each client checks against its own.
+/// hash, which each client checks against its own. A room sends a peer
+/// at most one catch-up per this many steps of its own.
 pub const HASH_EVERY: u32 = 15;
+
+/// The resyncs ([`ClientMsg::Resync`](wire::ClientMsg::Resync)) a room
+/// answers a peer in a round with a catch-up, past the one its join
+/// gets: at the next in the same round, the room lets the peer go. A
+/// resync counts in the round it arrives in, even when its catch-up
+/// waits into the next round, so a peer may get one more catch-up in a
+/// round than this, never more than one per [`HASH_EVERY`] steps. A
+/// client tells its game at the last one ([`Advance::Desynced`]).
+pub const CATCH_UPS: u32 = 4;
+
+/// The most steps a [`RoomClient`] keeps waiting: past them it drops its
+/// queue and asks for a catch-up ([`Advance::Resync`]), which reaches
+/// the room's step at once, instead of crawling up to it two steps a
+/// tick.
+pub const FAR_BEHIND: u32 = HASH_EVERY * 4;
 
 /// What a game gives a room: its sim, its seats and timings, and its bot.
 ///
@@ -78,6 +105,16 @@ pub trait RoomGame {
 
     /// The steps between a round's end and the next round's start.
     const PAUSE_STEPS: u32;
+
+    /// How many actions the game has: its ids are `0..ACTIONS`, as
+    /// `shuyi_ui::tick::ActionIds` numbers an action set's (the length of
+    /// its `ActionSet::ALL`). Before it steps the sim and sends a step,
+    /// the room keeps each list of a seat's input, a player's and a
+    /// bot's, to these ids, each once, in the order given (and to its
+    /// first 255): an id at or past `ACTIONS`, and a repeat, are dropped,
+    /// so a client can't make every peer's step frame longer with ids the
+    /// game never reads. A game of more actions than 16 says so.
+    const ACTIONS: u16 = 16;
 
     /// The build's stamp, which a handshake compares.
     fn made(&self) -> Made;

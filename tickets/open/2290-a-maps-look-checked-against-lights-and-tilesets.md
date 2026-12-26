@@ -3,7 +3,8 @@ id: "2290"
 title: "A map's look checked against the lights and the tilesets: a light that isn't one, a prop no look draws, each at its place in the header"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -18,7 +19,7 @@ completed:
 A request from the game.
 
 1. **The game ticket:** game#1409, the game's map checks on these
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1409-map-look-checks-from-the-engine.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1409-map-look-checks-from-the-engine.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** report every map whose header names a
    light the game doesn't have, or places a prop on a tile that its
@@ -61,6 +62,12 @@ None.
 - The two methods, `check_looks`, their errors at the header's place,
   and docs; `MapLook::props`' doc points to them.
 - Nothing changes for a game that doesn't call them.
+- **Either order with 3862:** if 3862 is done, `check_looks` places the light
+  and each prop with `Spans` (`look.light`, and the prop's key in
+  `look.props`); if not, use `header_position` as step 1 says, and 3862
+  moves it. `header_position` (`crates/assets/src/grid_map.rs:612`) gives the
+  first text that matches, so a map named like its light is reported at its
+  name.
 
 **Out (do not do):**
 - Checking a map's terrain or legend (already the map format's).

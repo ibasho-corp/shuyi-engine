@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::dialogue::{SkipView, TextView, WaitView};
+use crate::frame::Cell;
 use crate::frame::color::tests::engine_palette;
 use crate::widgets::menu::MenuItemView;
 
@@ -10,7 +11,7 @@ const PLACE: BoxPlace = BoxPlace {
     frame: Rect::new(0, 10, 40, 7),
     text_x: 3,
     text_y: 12,
-    narration: NarrationAlign::Centred,
+    narration: NarrationAlign::Centered,
 };
 
 fn text(lines: &[&str]) -> TextView {
@@ -214,4 +215,59 @@ fn left_narration_starts_at_text_x_and_a_lone_line_sits_on_the_first_row() {
     assert_eq!(cells(&buf, 12, 3, 4), "One.");
     assert_eq!(cells(&buf, 13, 3, 4), "Two.");
     assert_eq!(cells(&buf, 14, 3, 6), "Three.");
+}
+
+#[test]
+fn the_games_hook_frames_the_text_box_and_plates_its_speaker() {
+    let c = crate::toy::framed();
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(40, 20, Cell::new('x', black, black));
+    paint(&c, &mut buf, PLACE, &text(&["Hello."]), Some("Ann"));
+    let kind = crate::toy::kind_tile(PanelKind::TextBox);
+    assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
+    // The name keeps its place, three cells in, on its plate: the plate's
+    // caps (a pixel each) either side of the name's three cells.
+    assert_eq!(cells(&buf, 10, 3, 5), " Ann ");
+    let cell_w = i32::from(buf.spec().cell_w);
+    let plate = Rect::new(
+        4 * cell_w - 1,
+        10 * i32::from(buf.spec().cell_h),
+        3 * cell_w + 2,
+        4,
+    );
+    let dests: Vec<Rect> = buf
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            crate::frame::Item::Sprite(s) => Some(s.dest),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        dests.iter().any(|d| d.x == plate.x && d.y == plate.y),
+        "{dests:?}"
+    );
+    // No speaker, no plate: only the frame.
+    let mut alone = GlyphBuffer::new(40, 20, Cell::new('x', black, black));
+    paint(&c, &mut alone, PLACE, &text(&["Hello."]), None);
+    assert!(alone.items().len() < buf.items().len());
+}
+
+#[test]
+fn the_text_prints_on_the_background_the_hook_gives() {
+    let mut c = crate::toy::ctx();
+    let game = core::mem::take(&mut c.game);
+    c.game = game.with_panel_look(crate::toy::recolored);
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(40, 20, Cell::new('x', black, black));
+    let mut view = text(&["Hello.", "Again."]);
+    view.choices = Some(replies(&["Yes", "No"], 0));
+    paint(&c, &mut buf, PLACE, &view, Some("Ann"));
+    let (frame, _) = box_rect(PLACE, &view);
+    for y in frame.y..frame.y + frame.h {
+        for x in frame.x..frame.x + frame.w {
+            let bg = buf.get(x, y).unwrap().bg;
+            assert_eq!(bg, crate::toy::RECOLORED, "({x}, {y})");
+        }
+    }
 }

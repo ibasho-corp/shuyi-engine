@@ -46,12 +46,17 @@ Template(
     },
     parts: [
         // Every game: the title, the short path, the project file, the
-        // rules for agents and CI with the gates.
+        // rules for agents and CI with the gates. Its flow is written into
+        // a game with two stages or more, to move between them, and its
+        // door where a move between two has no part: the action `Travel`
+        // takes it (the engine's ADR-0013 §4).
         Part(
             id: "base",
             when: Always,
             files: "base",
             targets: ["desktop", "web"],
+            flow: Some("flow"),
+            door: Some("door"),
         ),
         // A top-down grid stage, with a rules crate over `TurnRules`.
         Part(

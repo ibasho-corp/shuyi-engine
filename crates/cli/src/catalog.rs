@@ -8,7 +8,9 @@
 //!   `[package.metadata.shuyi]`, read with its crate into a
 //!   [`ModuleCrate`];
 //! - [`Catalog`]: the two read from an engine checkout, with its skill
-//!   pack, and [`engine_root`], which finds the checkout a game builds with;
+//!   pack, or from the copy of them the `shuyi` package on crates.io holds
+//!   ([`PACKAGED`]), and [`engine_root`], which finds the one a game builds
+//!   with;
 //! - a game's `Cargo.toml`: the `shuyi` features it has on
 //!   ([`features_on`]), and one more turned on ([`turn_on`]);
 //! - a module's package folder: the first paragraph of its README
@@ -17,6 +19,7 @@
 //! A module's feature of the `shuyi` crate is its crate's name without
 //! `shuyi-` ([`feature_of`]).
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -30,6 +33,16 @@ use crate::template::Pick;
 
 /// The concerns, from the engine's root.
 pub const CONCERNS: &str = "docs/modules.ron";
+
+/// Where the `shuyi` crate's package keeps its copy of the catalog, laid out
+/// as a checkout is: its concerns, and each module's manifest, README and
+/// skill (`cargo xtask package-files` makes it, ADR-0261). A checkout's own
+/// copy is never read.
+pub const PACKAGED: &str = ".package";
+
+/// A module's `Cargo.toml` in [`PACKAGED`]: under its own name it would
+/// keep its folder out of the package.
+pub const PACKAGED_MANIFEST: &str = "package.toml";
 
 /// Where a game keeps its agent's skills, from its folder.
 pub const SKILLS: &str = ".claude/skills";
@@ -51,6 +64,7 @@ pub const DEFAULT_CRATES: [&str; 7] = [
 /// The concerns a game answers, `docs/modules.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Concerns {
     /// Each concern, in the catalog's order.
     pub concerns: Vec<Concern>,
@@ -103,6 +117,7 @@ impl Concern {
 /// One answer to a concern.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Choice {
     /// What a module's metadata names (`rigid-body`).
     pub id: String,
@@ -130,6 +145,9 @@ pub enum Status {
     Planned,
     /// Not started until the plan says.
     Parked,
+    /// Its crate begun and usable, its example not passing CI yet. Last,
+    /// so the variants before it keep their discriminants.
+    Building,
 }
 
 impl Status {
@@ -139,6 +157,7 @@ impl Status {
             Status::Ready => "ready",
             Status::Planned => "planned",
             Status::Parked => "parked",
+            Status::Building => "building",
         }
     }
 }
@@ -147,7 +166,7 @@ impl Concerns {
     /// The concerns of the engine this `shuyi` was built from, as it
     /// embeds them.
     pub fn embedded() -> Result<Self, String> {
-        Self::parse(include_str!("../../../docs/modules.ron"))
+        Self::parse(include_str!(concat!(env!("OUT_DIR"), "/modules.ron")))
     }
 
     /// `docs/modules.ron`'s text, read.
@@ -187,6 +206,10 @@ impl Concerns {
 /// what it is built for, and what it sits beside.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+// Read from a manifest, or built with `default()` and its fields assigned:
+// it grows (parked 3017 gives it `needs`), so `#[non_exhaustive]` (ADR-0039
+// kinds 4 and 5).
+#[non_exhaustive]
 pub struct ModuleInfo {
     /// The concerns it answers, and how: one module may answer several
     /// (`[{ concern = "bodies", answer = "rigid-body" }]`).
@@ -217,6 +240,7 @@ pub struct Answered {
 
 /// A module's crate: its name, its package folder and its metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ModuleCrate {
     /// Its package's name (`shuyi-physics`).
     pub name: String,
@@ -249,7 +273,12 @@ impl ModuleCrate {
     /// The module whose package folder is `dir`, or `None` for a crate
     /// with no `[package.metadata.shuyi]`.
     pub fn read(dir: &Path) -> Result<Option<Self>, String> {
-        let path = dir.join("Cargo.toml");
+        Self::read_manifest(dir, "Cargo.toml")
+    }
+
+    /// [`ModuleCrate::read`], from the manifest named `manifest` in `dir`.
+    fn read_manifest(dir: &Path, manifest: &str) -> Result<Option<Self>, String> {
+        let path = dir.join(manifest);
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let manifest: Manifest =
             toml_edit::de::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -283,23 +312,28 @@ pub fn module_of(feature: &str) -> String {
     format!("{PREFIX}{feature}")
 }
 
-/// What the tools know of an engine checkout: its concerns, the modules
+/// What the tools know of an engine, from its checkout or from the copy in
+/// its `shuyi` package ([`PACKAGED`]): its concerns, the modules
 /// it builds and its skill pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Catalog {
-    /// The checkout's folder (the one holding `crates/`).
+    /// The folder holding `crates/`: the checkout's, or [`PACKAGED`] in the
+    /// `shuyi` package's.
     pub root: PathBuf,
     /// Its `docs/modules.ron`.
     pub concerns: Concerns,
     /// Its modules: every crate under `crates/` with
     /// `[package.metadata.shuyi]`, by name.
     pub modules: Vec<ModuleCrate>,
-    /// Its skill pack, `skills/` (empty in a checkout without one).
+    /// Its skill pack, `skills/` (empty in a checkout without one; the
+    /// modules' skills alone in a package).
     pub skills: Pack,
 }
 
 impl Catalog {
-    /// The catalog of the engine checkout at `root`.
+    /// The catalog of the engine at `root`, a checkout or a package's copy
+    /// ([`engine_root`]).
     pub fn read(root: &Path) -> Result<Self, String> {
         let path = root.join(CONCERNS);
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -309,8 +343,10 @@ impl Catalog {
         let mut modules = Vec::new();
         for entry in entries.flatten() {
             let dir = entry.path();
-            if dir.join("Cargo.toml").is_file()
-                && let Some(module) = ModuleCrate::read(&dir)?
+            if let Some(manifest) = ["Cargo.toml", PACKAGED_MANIFEST]
+                .into_iter()
+                .find(|name| dir.join(name).is_file())
+                && let Some(module) = ModuleCrate::read_manifest(&dir, manifest)?
                 && !DEFAULT_CRATES.contains(&module.name.as_str())
             {
                 modules.push(module);
@@ -334,7 +370,10 @@ impl Catalog {
         Ok(Self {
             root: PathBuf::new(),
             concerns,
-            modules: modules_of_features(include_str!("../../shuyi/Cargo.toml"))?,
+            modules: modules_of_features(include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shuyi-features.toml"
+            )))?,
             skills: Pack::embedded(),
         })
     }
@@ -387,11 +426,7 @@ pub fn modules_of_features(manifest: &str) -> Result<Vec<ModuleCrate>, String> {
 /// `[dependencies]`.
 fn shuyi_entry(doc: &mut DocumentMut) -> Option<&mut Item> {
     // Looked at first: `Item::get_mut` adds a key that is missing.
-    let in_workspace = doc
-        .get("workspace")
-        .and_then(|w| w.get("dependencies"))
-        .and_then(|d| d.get("shuyi"))
-        .is_some();
+    let in_workspace = in_workspace(doc);
     let in_dependencies = doc
         .get("dependencies")
         .and_then(|d| d.get("shuyi"))
@@ -405,6 +440,14 @@ fn shuyi_entry(doc: &mut DocumentMut) -> Option<&mut Item> {
     } else {
         None
     }
+}
+
+/// Whether [`shuyi_entry`] is the workspace's.
+fn in_workspace(doc: &DocumentMut) -> bool {
+    doc.get("workspace")
+        .and_then(|w| w.get("dependencies"))
+        .and_then(|d| d.get("shuyi"))
+        .is_some()
 }
 
 /// The text of a `Cargo.toml` that has no `shuyi` entry, as an error.
@@ -466,10 +509,11 @@ pub fn turn_on(manifest: &str, feature: &str) -> Result<Option<String>, String> 
     Ok(Some(doc.to_string()))
 }
 
-/// The engine checkout the game at `game` builds with: the folder above
-/// the `shuyi` crate its `Cargo.toml` names by path, or else the one
-/// cargo resolved it to (`cargo metadata`, run through the `CARGO`
-/// variable).
+/// The engine the game at `game` builds with, where [`Catalog::read`] reads
+/// it. It is found from the `shuyi` crate its `Cargo.toml` names by path, or
+/// else the one cargo resolved it to (`cargo metadata`, run through the
+/// `CARGO` variable): the checkout around that crate, or, for a crate alone
+/// in its folder (crates.io's), the copy its package holds ([`PACKAGED`]).
 pub fn engine_root(game: &Path) -> Result<PathBuf, String> {
     let path = game.join("Cargo.toml");
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -482,25 +526,53 @@ pub fn engine_root(game: &Path) -> Result<PathBuf, String> {
         .map(|dir| game.join(dir));
     let shuyi = match by_path {
         Some(dir) => dir,
-        None => resolved_shuyi(game)?,
+        None => resolved_shuyi(game, in_workspace(&doc))?,
     };
-    shuyi
-        .parent()
-        .and_then(Path::parent)
+    let checkout = shuyi.parent().and_then(Path::parent);
+    let packaged = shuyi.join(PACKAGED);
+    // A checkout's own copy may be stale: the checkout is read whenever
+    // there is one.
+    if packaged.join(CONCERNS).is_file()
+        && !checkout.is_some_and(|root| root.join("crates/shuyi/Cargo.toml").is_file())
+    {
+        return Ok(packaged);
+    }
+    checkout
         .map(Path::to_path_buf)
         .ok_or_else(|| format!("{}: no engine checkout above it", shuyi.display()))
 }
 
-/// The folder cargo resolved the game's `shuyi` crate to.
-fn resolved_shuyi(game: &Path) -> Result<PathBuf, String> {
+/// The folder cargo resolved the game's own `shuyi` dependency to: the
+/// root package's, or the workspace members' for an entry `in_workspace`.
+/// Another crate may bring another `shuyi`, whose modules aren't the
+/// game's; two among the members are refused, as `add` edits one entry.
+fn resolved_shuyi(game: &Path, in_workspace: bool) -> Result<PathBuf, String> {
     #[derive(Deserialize)]
     struct Metadata {
         packages: Vec<Package>,
+        workspace_members: Vec<String>,
+        resolve: Resolve,
     }
     #[derive(Deserialize)]
     struct Package {
+        id: String,
         name: String,
         manifest_path: PathBuf,
+    }
+    #[derive(Deserialize)]
+    struct Resolve {
+        nodes: Vec<Node>,
+        root: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Node {
+        id: String,
+        deps: Vec<Dependency>,
+    }
+    #[derive(Deserialize)]
+    struct Dependency {
+        name: String,
+        pkg: String,
     }
     let cargo = crate::cargo();
     let output = Command::new(cargo)
@@ -516,12 +588,38 @@ fn resolved_shuyi(game: &Path) -> Result<PathBuf, String> {
     }
     let metadata: Metadata = serde_json::from_slice(&output.stdout)
         .map_err(|e| format!("cargo metadata's output: {e}"))?;
-    metadata
+    let users = match metadata.resolve.root {
+        Some(root) if !in_workspace => vec![root],
+        _ => metadata.workspace_members,
+    };
+    let ids: BTreeSet<&str> = metadata
+        .resolve
+        .nodes
+        .iter()
+        .filter(|node| users.contains(&node.id))
+        .flat_map(|node| &node.deps)
+        .filter(|dependency| dependency.name == "shuyi")
+        .map(|dependency| dependency.pkg.as_str())
+        .collect();
+    let folders: Vec<&Path> = metadata
         .packages
-        .into_iter()
-        .find(|p| p.name == "shuyi")
-        .and_then(|p| p.manifest_path.parent().map(Path::to_path_buf))
-        .ok_or_else(|| "cargo metadata names no `shuyi` package for the game".to_owned())
+        .iter()
+        .filter(|p| p.name == "shuyi" && ids.contains(p.id.as_str()))
+        .filter_map(|p| p.manifest_path.parent())
+        .collect();
+    match folders.as_slice() {
+        [folder] => Ok(folder.to_path_buf()),
+        [] => Err("cargo metadata names no `shuyi` package for the game".to_owned()),
+        several => Err(format!(
+            "the game's crates depend on {} different `shuyi` packages: {}",
+            several.len(),
+            several
+                .iter()
+                .map(|folder| folder.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
 }
 
 /// The first paragraph of the README in package folder `dir`, after its
@@ -555,6 +653,7 @@ pub fn skill_of(dir: &Path, name: &str) -> Option<PathBuf> {
 
 /// What [`copy_skill`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SkillCopy {
     /// It copied the skill to this folder.
     Copied(PathBuf),

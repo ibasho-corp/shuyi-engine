@@ -173,3 +173,33 @@ fn the_glyph_look_records_its_box_and_each_row_shown() {
     assert_eq!(buf.hit_at(20, 50).and_then(|h| h.item()), Some(3));
     assert_eq!(buf.hit_at(9, 50).and_then(|h| h.item()), None);
 }
+
+/// A pointer over `hit` with the wheel turned `notches`.
+fn wheel(hit: Hit, notches: i32) -> PointerInput {
+    let mut p = still(hit);
+    p.wheel = notches;
+    p
+}
+
+#[test]
+fn the_wheel_scrolls_a_menu_showing_fewer_rows_than_it_has() {
+    use crate::widgets::list::Scroll;
+    let mut m = menu(&[true; 10]).showing(3, Scroll::KeepInView);
+    assert_eq!(m.view().first_shown, 0);
+    // A notch toward the player shows the next row; the focus follows in.
+    assert_eq!(m.point(Some(&wheel(row(0, Hit::AREA), -1))), None);
+    assert_eq!((m.view().first_shown, m.focus()), (1, 1));
+    assert_eq!(sounds(&mut m, &[wheel(row(0, 2), -2)]), ["tick"]);
+    assert_eq!((m.view().first_shown, m.focus()), (3, 3));
+    // Away from the player: earlier rows, the focus still in view.
+    m.point(Some(&wheel(row(0, 4), 1)));
+    assert_eq!((m.view().first_shown, m.focus()), (2, 3));
+    // Over another widget, or with no pointer: nothing.
+    m.point(Some(&wheel(row(1, 0), -1)));
+    m.point(None);
+    assert_eq!((m.view().first_shown, m.focus()), (2, 3));
+    // A menu that shows every row ignores the wheel.
+    let mut all = menu(&[true; 4]);
+    all.point(Some(&wheel(row(0, 0), -1)));
+    assert_eq!((all.view().first_shown, all.focus()), (0, 0));
+}

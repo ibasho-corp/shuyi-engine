@@ -6,7 +6,7 @@
       "version": "0.1.0",
       "license": "MIT OR Apache-2.0",
       "license_file": null,
-      "repository": "https://github.com/Zafnok/shuyi-engine",
+      "repository": "https://github.com/ibasho-corp/shuyi-engine",
       "source": null,
       "authors": [],
       "manifest_path": "%ROOT%/game-web/Cargo.toml"

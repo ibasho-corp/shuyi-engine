@@ -3,7 +3,7 @@ id: "3232"
 title: "Text fields share one editing core: a caret, a selection, undo, and the platform's copy and paste"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2346", "3230"]
@@ -34,7 +34,7 @@ editing, and none with a caret or a clipboard:
   is inline in the screen (`type_number`, line 875: `push` and `pop`, at most
   `MAX_DIGITS` = 3).
 - The dialogue preview's go-to-line box (`crates/ui/src/dialogue/preview.rs`,
-  `type_line`, line 644; from 2586, done) is a third copy: digits only,
+  `type_line`, line 744; from 2586, done) is a third copy: digits only,
   at most 6, `push` and `pop`.
 - 2356 (open) plans a fourth: the debug console's input line, "as in
   `NameBox::handle`" (its step on `ConsoleScreen`).
@@ -55,8 +55,8 @@ parked) and the editor's inspector (2507, parked). 1149 and 2507 both
 plan their own paste today. A farming game's "name your farm" box and
 a puzzle game's "enter a level code" box are the same widget.
 
-**What this builds on.** 2346 (open, a blocker) makes the name box
-take any letter the font draws, adds `Ctx::takes_text` (the IME on only
+**What this builds on.** 2346 (done) made the name box
+take any letter the font draws, and added `Ctx::takes_text` (the IME on only
 while a box takes text), `Frame::typing`, and the buffer's text caret
 (`GlyphBuffer::set_text_caret`). This ticket puts the caret where the
 field's caret is, not always at the end. 3230 (open, the other
@@ -68,6 +68,10 @@ Rule 8: no game action is bound to these keys; they are a text box's
 own fixed keys, like `Enter` and `Backspace` today, and the platform's
 own shortcuts, like the fullscreen shortcut in `crates/app/src/keys.rs`
 (`fullscreen_shortcut`).
+
+Amended 2026-12-22 (audit): the go-to-line box keeps 4601's rule that
+typed keys are the box's, not the frame's actions, and chat's box is
+3272's, on `TextField`.
 
 ## Nick input
 
@@ -159,10 +163,10 @@ None.
      name being typed may end in a space), which `accepts` calls; if
      not, add `NameRules::allows_text` here, from `allows`, and 2380's
      `accepts` calls it.
-   - `TypingView` gains the caret and the selection. It is not
-     `#[non_exhaustive]` and the game builds one in a test, so it
-     becomes `#[non_exhaustive]` with `TypingView::new(title, typed,
-     hint)` in the same change: a `Breaking:` line.
+   - `TypingView` gains the caret and the selection, additively:
+     **from 2096 (done)** it is `#[non_exhaustive]`, built with
+     `TypingView::new(title, typed, hint)`; `new` starts the caret at the
+     end of `typed`, with nothing selected.
    - `paint_typing` draws the caret and selection as `text_field::glyph`
      does.
    - The name grid (`NameEntry`) keeps appending and deleting at the
@@ -170,7 +174,20 @@ None.
    - The volume box (`NumberBox`) and the go-to-line box hold an
      `end_only` `TextField` with a digits check and their limits (3 and
      6). Their pad stepping stays. Their views (`ValueView::NumberBox`
-     and the preview's) don't change.
+     and the preview's) don't change. **Either order with 4134:** if
+     4134 is done, the volume box's pointer hits (`◄`, `►`, Done,
+     Cancel) and its click outside stay on the box this ticket gives the
+     volume row; if not, nothing to do (4134 builds them on that box
+     when it lands).
+   - **Either order with 4601:** if 4601 is done, the go-to-line box
+     takes Confirm and Cancel from the frame's actions only when no key
+     went down, and the cursor's steps only when no text was typed: keep
+     that rule and its Harness test when the box moves onto `TextField`.
+     If not, add both here. Why: the template, the examples and the
+     tutorial bind Cancel to `Backspace` and `x`, and `type_line`
+     (`crates/ui/src/dialogue/preview.rs`, lines 744-753) reads actions
+     first, so Backspace closes the box. The existing tests send chords
+     with no actions, so "its tests pass unchanged" keeps the bug.
 7. **Either order with 2356:** if 2356 is done, its console's input
    line becomes a `TextField` (printable ASCII, at most 120 characters,
    not `end_only`), and its own `push` and `pop` go; if not, nothing to
@@ -196,16 +213,15 @@ None.
    it; copied text goes out after the frame, as `Ctx::offer_file` does.
 
 **For the game** (pins `50472bbc`): `gh search code --repo
-Zafnok/visions-of-shuyi NameBox` finds `crates/ui/src/screens/lead_select.rs`;
+ibasho-corp/visions-of-shuyi NameBox` finds `crates/ui/src/screens/lead_select.rs`;
 `TypingView` finds its lead-select view and a test in
 `crates/ui/src/widgets/name_entry/playdate.rs` that builds
 `TypingView { title, typed, hint }` (line 131). The game re-exports the
 engine's `name_entry` (`crates/ui/src/widgets/mod.rs`). So:
-- `TypingView` breaks (step 6): the game's test uses
-  `TypingView::new`, and its Playdate `paint_typing` still prints
-  `typed` with `_` (the caret at the end looks as before). The PR has
-  a `Breaking:` line and a `migration` block, and the game's PR that
-  moves its pin follows it.
+- `TypingView` grows (step 6), additively: the game's test builds it
+  with `TypingView::new` once its pin passes 2096, and its Playdate
+  `paint_typing` still prints `typed` with `_` (the caret at the end
+  looks as before).
 - `Behaviour:` lines for the name box (the arrow keys now move a caret
   while typing; a paste and the shortcuts work), and for the volume box
   (it takes a paste).
@@ -213,20 +229,19 @@ engine's `name_entry` (`crates/ui/src/widgets/mod.rs`). So:
   reads, doesn't change.
 
 **Out (do not do):**
-- Multi-line fields (a sign's text, chat history): a follow-up ticket
-  if a game asks.
+- Multi-line fields (a sign's text, chat history): 3268.
 - The IME's composing text drawn in the field: miniquad 0.4.11 has
   none, and it comes with the winit backend's IME work.
-- The pointer placing the caret or dragging a selection: keys answer a
-  text box, as 2409's Out says of the name box.
+- The pointer placing the caret or dragging a selection: 4136, which
+  waits for this ticket.
 - Grapheme clusters: the caret moves by `char`. 2346's letters are
   single precomposed characters.
 - Help text for the new keys: the box's help line keeps naming `Enter`,
   `Backspace` and `Escape` (`text_key_names`).
 - Copy and paste on a pad, or a system keyboard's paste (2380's
   `TextAsk`): there is no field typing there.
-- Building chat's box (1149, parked) or the editor's inspector boxes
-  (2507, parked): neither exists yet.
+- Building chat's box (3272 does it, on `TextField`) or the editor's
+  inspector boxes (2507, parked).
 - A `TextField` widget in `.ui.ron`: 2330's widget list is its own.
 
 **Estimated size:** about 1,400 lines (code 650, tests 550, docs 200).
@@ -315,6 +330,9 @@ field then takes the chord edit keys only.
 - [ ] The name grid, the volume box's pad stepping and the go-to-line
       box's stepping behave as before (their existing tests pass
       unchanged).
+- [ ] In the go-to-line box, a Harness test with the template's keymap
+      presses real keys: `1`, `2`, `Backspace` leave `1` in the box,
+      still open.
 - [ ] The ADR is written and listed in `docs/adr/README.md`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.

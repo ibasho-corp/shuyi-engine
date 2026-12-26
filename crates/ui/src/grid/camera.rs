@@ -9,6 +9,7 @@ use shuyi_core::Pos;
 /// blank.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[doc(alias = "Camera2D")]
+#[non_exhaustive]
 pub struct Camera {
     /// Top-left tile of the viewport.
     pub origin: Pos,
@@ -20,7 +21,7 @@ impl Camera {
 
     /// A camera with `target` as near the centre of a viewport of `view`
     /// tiles (across, down) as the map allows, on a `map_w × map_h` map.
-    pub fn centred_on(target: Pos, map_w: u16, map_h: u16, view: (i32, i32)) -> Self {
+    pub fn centered_on(target: Pos, map_w: u16, map_h: u16, view: (i32, i32)) -> Self {
         let origin = Pos::new(
             clamp_axis(target.x - view.0 / 2, map_w, view.0),
             clamp_axis(target.y - view.1 / 2, map_h, view.1),
@@ -96,7 +97,7 @@ mod tests {
             assert_eq!(followed(cam(5, 9), target, 14, 8), Pos::new(-10, -11));
         }
         assert_eq!(
-            Camera::centred_on(Pos::new(0, 0), 14, 8, VIEW),
+            Camera::centered_on(Pos::new(0, 0), 14, 8, VIEW),
             cam(-10, -11)
         );
         // Exactly viewport-sized: origin 0.
@@ -129,7 +130,7 @@ mod tests {
             followed(cam(-5, 99), Pos::new(10, 20), w, h),
             Pos::new(0, 10)
         );
-        let centred = |x, y| Camera::centred_on(Pos::new(x, y), w, h, VIEW);
+        let centred = |x, y| Camera::centered_on(Pos::new(x, y), w, h, VIEW);
         assert_eq!(centred(63, 39), cam(29, 10));
         assert_eq!(centred(0, 0), cam(0, 0));
         assert_eq!(centred(32, 20), cam(15, 5));
@@ -162,7 +163,7 @@ mod tests {
     fn the_view_size_is_the_callers() {
         // A 17 × 15 view (a skin with bigger tiles) on a 64 × 40 map.
         let view = (17, 15);
-        let centred = |x, y, w, h| Camera::centred_on(Pos::new(x, y), w, h, view);
+        let centred = |x, y, w, h| Camera::centered_on(Pos::new(x, y), w, h, view);
         assert_eq!(centred(32, 20, 64, 40), cam(24, 13));
         assert_eq!(centred(63, 39, 64, 40), cam(47, 25));
         assert_eq!(centred(0, 0, 64, 40), cam(0, 0));
@@ -171,7 +172,7 @@ mod tests {
         assert_eq!(centred(3, 5, 14, 8), cam(-1, -3));
         // Across and down are separate.
         assert_eq!(
-            Camera::centred_on(Pos::new(32, 20), 64, 40, (10, 4)),
+            Camera::centered_on(Pos::new(32, 20), 64, 40, (10, 4)),
             cam(27, 18)
         );
         let mut c = cam(0, 0);

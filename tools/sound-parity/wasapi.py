@@ -37,6 +37,10 @@ TAG_FLOAT = 3
 TAG_EXTENSIBLE = 0xFFFE
 E_RENDER = 0
 ROLE_CONSOLE = 0
+# eConsole, eMultimedia and eCommunications: a default set for one role alone leaves
+# the others where they were.
+ROLES = (0, 1, 2)
+DEVICE_STATE_ACTIVE = 1
 CLSCTX_ALL = 23
 COINIT_MULTITHREADED = 0
 STREAMFLAGS_LOOPBACK = 0x00020000
@@ -91,15 +95,62 @@ def coinit() -> None:
         pass
 
 
+def enumerator() -> ctypes.c_void_p:
+    """An IMMDeviceEnumerator."""
+    made = ctypes.c_void_p()
+    ole32.CoCreateInstance(
+        byref(Guid.of(CLSID_ENUMERATOR)), None, CLSCTX_ALL, byref(Guid.of(IID_ENUMERATOR)), byref(made)
+    )
+    return made
+
+
 def default_endpoint() -> ctypes.c_void_p:
     """The default render endpoint: its IMMDevice. No endpoint raises."""
-    enumerator = ctypes.c_void_p()
-    ole32.CoCreateInstance(
-        byref(Guid.of(CLSID_ENUMERATOR)), None, CLSCTX_ALL, byref(Guid.of(IID_ENUMERATOR)), byref(enumerator)
-    )
     device = ctypes.c_void_p()
-    call(enumerator, 4, (c_int32, c_int32, POINTER(ctypes.c_void_p)), E_RENDER, ROLE_CONSOLE, byref(device))
+    call(enumerator(), 4, (c_int32, c_int32, POINTER(ctypes.c_void_p)), E_RENDER, ROLE_CONSOLE, byref(device))
     return device
+
+
+def endpoint_id(device: ctypes.c_void_p) -> str:
+    """An IMMDevice's id (`IMMDevice::GetId`)."""
+    identifier = ctypes.c_wchar_p()
+    call(device, 5, (POINTER(ctypes.c_wchar_p),), byref(identifier))
+    return identifier.value or ""
+
+
+def default_id() -> str:
+    """The default render endpoint's id. No endpoint raises."""
+    return endpoint_id(default_endpoint())
+
+
+def render_endpoints() -> list[str]:
+    """Every active render endpoint's id (`IMMDeviceEnumerator::EnumAudioEndpoints`)."""
+    collection = ctypes.c_void_p()
+    call(enumerator(), 3, (c_int32, c_uint32, POINTER(ctypes.c_void_p)), E_RENDER, DEVICE_STATE_ACTIVE, byref(collection))
+    count = c_uint32()
+    call(collection, 3, (POINTER(c_uint32),), byref(count))
+    ids = []
+    for index in range(count.value):
+        device = ctypes.c_void_p()
+        call(collection, 4, (c_uint32, POINTER(ctypes.c_void_p)), index, byref(device))
+        ids.append(endpoint_id(device))
+    return ids
+
+
+def policy() -> ctypes.c_void_p:
+    """The undocumented `IPolicyConfig`, which only this tool, on a runner, calls."""
+    made = ctypes.c_void_p()
+    ole32.CoCreateInstance(byref(Guid.of(CLSID_POLICY)), None, CLSCTX_ALL, byref(Guid.of(IID_POLICY)), byref(made))
+    return made
+
+
+def set_default(identifier: str) -> None:
+    """Makes the endpoint `identifier` the default for every role, as the Sound panel's
+    Set Default does (`IPolicyConfig::SetDefaultEndpoint`): what a system does when
+    headphones go in or come out of a jack (ticket 3365)."""
+    config = policy()
+    for role in ROLES:
+        call(config, 13, (ctypes.c_wchar_p, c_int32), identifier, role)
 
 
 def extensible(rate: int, bits: int, floats: bool) -> ctypes.Array:
@@ -110,19 +161,13 @@ def extensible(rate: int, bits: int, floats: bool) -> ctypes.Array:
     return (ctypes.c_ubyte * len(raw)).from_buffer_copy(raw)
 
 
-def set_endpoint_rate(rate: int) -> None:
-    """Sets the default endpoint's format, as its Advanced tab does: CI's virtual
-    endpoint starts at 48 kHz, and a sample-exact comparison needs no resampling on
-    the way. `IPolicyConfig` isn't documented; only this tool, on a runner, calls it."""
-    device = default_endpoint()
-    identifier = ctypes.c_wchar_p()
-    call(device, 5, (POINTER(ctypes.c_wchar_p),), byref(identifier))
-    policy = ctypes.c_void_p()
-    ole32.CoCreateInstance(
-        byref(Guid.of(CLSID_POLICY)), None, CLSCTX_ALL, byref(Guid.of(IID_POLICY)), byref(policy)
-    )
+def set_endpoint_rate(rate: int, identifier: str | None = None) -> None:
+    """Sets an endpoint's format, the default's unless `identifier` names another, as
+    its Advanced tab does: CI's virtual endpoint starts at 48 kHz, and a sample-exact
+    comparison needs no resampling on the way."""
     endpoint, mix = extensible(rate, 16, False), extensible(rate, 32, True)
-    call(policy, 6, (ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p), identifier.value, endpoint, mix)
+    named = identifier or default_id()
+    call(policy(), 6, (ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p), named, endpoint, mix)
 
 
 class Client:
@@ -284,6 +329,9 @@ class Loopback:
         self.ready = threading.Event()
         self.thread = threading.Thread(target=self.pump, daemon=True)
         self.chunks: list[bytes] = []
+        # When each chunk was read, on the monotonic clock, as it was read: a reader
+        # of `chunks` that looks late still knows when each came (ticket 3365).
+        self.arrivals: list[float] = []
         self.thread.start()
         self.ready.wait(10)
         if self.failure is not None:
@@ -332,11 +380,13 @@ class Loopback:
             None,
         )
         size = frames.value * self.form.frame_bytes
+        arrived = time.monotonic()
         if flags.value & BUFFER_SILENT:
             self.chunks.append(bytes(size))
             self.silences.append((self.frames, frames.value))
         else:
             self.chunks.append(ctypes.string_at(data, size))
+        self.arrivals.append(arrived)
         # The first packet after a start says so, and means nothing was lost.
         if flags.value & BUFFER_DISCONTINUITY and self.frames > 0:
             lost = position.value - self.position if self.position is not None else 0

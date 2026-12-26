@@ -22,12 +22,10 @@ fn font() -> (FontAtlasDef, Image) {
 }
 
 fn palette() -> PaletteDef {
-    PaletteDef {
-        colors: BTreeMap::from([
-            ("ink".to_owned(), [200, 0, 0]),
-            ("paper".to_owned(), [0, 0, 100]),
-        ]),
-    }
+    PaletteDef::new(BTreeMap::from([
+        ("ink".to_owned(), [200, 0, 0]),
+        ("paper".to_owned(), [0, 0, 100]),
+    ]))
 }
 
 fn tile(glyphs: &str, bg: Option<&str>) -> GlyphTile {

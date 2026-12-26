@@ -1,11 +1,12 @@
 ---
 id: "3111"
-title: "Parked: 3D meshes in the pack: meshes, materials, skeletons and clips baked as postcard sections and proven equal to their glTF"
+title: "3D meshes in the pack: meshes, materials, skeletons and clips baked as postcard sections and proven equal to their glTF"
 type: feature
-milestone: "Parked: 3D"
-model: sonnet-5 / gpt-6.1-terra
+milestone: "Engine: 3D"
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["3102"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3111 — 3D meshes in the pack
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after the 2D work already planned (`docs/decisions.md`, 2026-10-17). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

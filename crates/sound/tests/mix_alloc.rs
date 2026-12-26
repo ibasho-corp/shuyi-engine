@@ -1,6 +1,7 @@
 //! `render` allocates nothing and frees nothing, whatever it plays, and a stream
-//! costs the same memory however long it is. One test: the counter is the whole
-//! process's, so nothing runs beside it.
+//! costs the same memory however long it is. A render's calls are this thread's
+//! own (`global::thread_reading`): the test harness's thread allocates beside it
+//! (ticket 3929).
 
 use shuyi_alloc_count::{global, tags};
 use shuyi_sound::mix::stream::{LoopedRegion, feed};
@@ -13,8 +14,7 @@ const RING: usize = 4096;
 const BLOCK: usize = 512;
 
 fn format(channels: Channels) -> PcmFormat {
-    PcmFormat::new(44_100, u32::from(channels.count()), &Limits::default())
-        .unwrap_or_else(|e| panic!("{e}"))
+    PcmFormat::new(44_100, channels, &Limits::default()).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// `frames` frames of stereo that aren't silence.
@@ -54,9 +54,10 @@ fn peak_of_a_stream(frames: usize, name: &'static str) -> u64 {
         .map_or(0, |row| row.peak_bytes)
 }
 
-/// The heap's counts: only a build that counts runs this test.
-fn counts() -> shuyi_alloc_count::Counts {
-    global::reading().unwrap_or_else(|| panic!("this build doesn't count"))
+/// This thread's calls to the heap since the last reading: only a build that
+/// counts runs this test.
+fn calls() -> shuyi_alloc_count::ThreadCalls {
+    global::thread_reading().unwrap_or_else(|| panic!("this build doesn't count"))
 }
 
 #[cfg_attr(not(debug_assertions), ignore = "only a debug build counts the heap")]
@@ -107,15 +108,12 @@ fn render_allocates_nothing_and_a_stream_costs_the_same_however_long() {
             .fill_from(&mut source)
             .unwrap_or_else(|e| panic!("{e}"));
         assert!(remote.set_volume(paused, UNITY).is_ok());
-        let before = counts();
+        calls();
         inbox.apply(&mut mixer);
         mixer.render(&mut out);
-        let after = counts();
-        assert_eq!(after.allocs, 0, "a render allocated");
-        assert_eq!(
-            after.live_bytes, before.live_bytes,
-            "a render allocated or freed"
-        );
+        let render = calls();
+        assert_eq!(render.allocs, 0, "a render allocated");
+        assert_eq!(render.frees, 0, "a render freed");
     }
     assert!(
         !mixer.is_playing(ended),

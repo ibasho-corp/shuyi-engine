@@ -3,11 +3,11 @@
 
 use shuyi::assets::lighting::Lighting;
 use shuyi::prelude::*;
+use shuyi::ui::screens::levels::LevelSelect;
 
 use crate::Data;
 use crate::board::Board;
 use crate::level::{self, Level};
-use crate::levels::LevelMenu;
 
 /// The stages' ids, in order.
 pub fn names() -> &'static [&'static str] {
@@ -34,15 +34,24 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
 }
 // ANCHOR_END: own
 
-/// What the title starts: the level menu.
-pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
-    Some(Box::new(LevelMenu::new(ctx)))
+/// The engine's level select: as many levels as the list has, each played
+/// on a board.
+pub fn levels() -> LevelSelect<Data> {
+    LevelSelect::new(
+        |ctx| ctx.game.own.levels.len(),
+        |ctx, n| Box::new(Board::new(ctx, n)),
+    )
+}
+
+/// What the title starts: the level select.
+pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+    Some(Box::new(levels()))
 }
 
 /// Every screen the game can show past the title, for the check that its
 /// controls fit each target.
 pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
-    vec![Box::new(LevelMenu::new(ctx)), Box::new(Board::new(ctx, 0))]
+    vec![Box::new(levels()), Box::new(Board::new(ctx, 0))]
 }
 
 /// The game's tools: the engine's, for a game on the short path.

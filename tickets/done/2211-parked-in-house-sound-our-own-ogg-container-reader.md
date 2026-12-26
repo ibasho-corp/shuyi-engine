@@ -77,11 +77,11 @@ None.
 
 ## Acceptance criteria
 
-- [x] ~~The fixture's packets come out whole, in order, with the granule positions its pages carry.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~A page with a wrong CRC is skipped and reported, and the next good page is read.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~No input panics.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~The PR body says the code was written from RFC 3533.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~The fixture's packets come out whole, in order, with the granule positions its pages carry.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~A page with a wrong CRC is skipped and reported, and the next good page is read.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~No input panics.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~The PR body says the code was written from RFC 3533.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
 
 ## Tests required
 

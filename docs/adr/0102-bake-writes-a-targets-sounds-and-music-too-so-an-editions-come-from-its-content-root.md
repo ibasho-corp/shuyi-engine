@@ -1,8 +1,12 @@
 # ADR-0102: `bake` writes a target's sounds and music too, so an edition's come from its content root
 
-- **Status:** Accepted; amends ADR-0101
+- **Status:** Accepted
 - **Date:** 2026-11-10
 - **Related tickets:** 3306, 3304
+- **Amends:** ADR-0101
+- **Governs:** `crates/cli/src/contract/bake.rs`,
+  `crates/cli/src/contract/bake/`, `crates/cli/src/export.rs`,
+  `crates/cli/src/export/playdate.rs`
 
 ## Context
 

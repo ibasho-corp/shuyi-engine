@@ -1,11 +1,12 @@
 ---
 id: "2715"
-title: "Parked: RTS AI, part 2: commanders with influence maps, utility scores, build orders and difficulty as data"
+title: "RTS AI, part 2: commanders with influence maps, utility scores, build orders and difficulty as data"
 type: feature
 milestone: "Engine: real-time strategy"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["2714", "2733"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2715 — RTS AI, part 2: commanders
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -40,6 +41,9 @@ forking the module.
 The economy part needs workers that gather and buildings that produce.
 That simulation is 2733, the RTS economy, which must be done first.
 
+Amended 2026-12-22 (audit): an unchanged unit costs the influence maps
+nothing.
+
 ## Nick input
 
 None.
@@ -55,7 +59,9 @@ None.
     unit value nearby), **value** (resources and buildings seen);
   - updated in buckets: each seen unit whose `UnitId` index falls in
     this step's bucket takes off its old contribution and adds its new
-    one, as 2713 stamps vision. An enemy that is no longer seen keeps
+    one, as 2713 stamps vision. A unit whose contribution hasn't changed
+    (its cell, damage, range and value) does nothing, as in 2713. An
+    enemy that is no longer seen keeps
     its last contribution until it is seen again or known dead. Never
     rebuilt whole.
 - **Utility, `shuyi_rts::ai::utility`:**

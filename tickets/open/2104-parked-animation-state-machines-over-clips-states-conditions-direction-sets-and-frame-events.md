@@ -1,19 +1,24 @@
 ---
 id: "2104"
-title: "Parked: Animation state machines over clips: states, conditions on parameters, exits when a clip ends, direction sets and frame events, as data"
+title: "Animation state machines over clips: states, conditions on parameters, exits when a clip ends, direction sets and frame events, as data"
 type: feature
 milestone: "Engine: animation"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
-blocked_by: ["1119", "2231", "2335"]
+status: todo
+blocked_by: ["2231", "2005"]
 nick_input: none
 completed:
 ---
 
 # 2104 — Animation state machines over clips
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): the game doesn't need it, so this waits until after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after 1119, 2231 and 2335. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
+
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
+
+> **From 2359 (done):** the grid kit's `UnitClips` (`crates/ui/src/grid/walk.rs`) is a unit's idle and walk clips as data, one clip each, facing no way. A clip per facing and which clip plays when are this ticket's; its machine may pick `UnitClips`' clips or replace them.
 
 ## Context
 
@@ -33,14 +38,14 @@ a **direction set**. Mixing poses is for bones (2105).
 
 The rule from [ADR-0004](../../docs/adr/0004-assets-standard-files-in-the-engines-own-data-out-and-a-deterministic-movement-kit.md)
 §3 holds: the frame shown is a pure function of the data and the time.
-A tick simulation (1119) stores a small `AnimState` per thing, so
+A tick simulation (2137, done) stores a small `AnimState` per thing, so
 replays are exact.
 
-No code here uses 1119: `AnimState` and `step` take a plain step
-number, which a game counts from `FrameInput::ticks()`, and the toy
-needs no tick simulation. 1119 stays in `blocked_by` only because the
-Parked note names it: whoever unparks this ticket before 1119 is done
-drops it from both.
+`AnimState` and `step` take a plain step number, which a game counts
+from `FrameInput::ticks()`, and the toy needs no tick simulation.
+
+Amended 2026-12-22 (audit): 2335 leaves `blocked_by`, as the `Angle` it
+was wanted for came with 2139 (done).
 
 ## Nick input
 
@@ -55,8 +60,9 @@ None.
     `Formats::register_standard`, with a property test that random
     bytes never panic it;
   - **parameters**, named, each `Bool`, `Int` (`i32`), `Trigger` (used
-    up by the transition that reads it) or `Dir` (2335's `Angle`, or
-    none while still). The game sets them each step.
+    up by the transition that reads it) or `Dir` (2139's
+    `shuyi_core::Angle` (done), or none while still). The game sets them
+    each step.
   - **states**, named, each one of:
     - `Clip(clip id)`;
     - `Dirs { param, clips: [(Angle, clip id)] }`: the clip whose angle
@@ -124,11 +130,15 @@ None.
 - editing the graph as boxes and wires: the graph panel part above only
   shows it (a follow-up if a game asks).
 
+**Estimated size:** about 1,500 lines (code 700, tests 550, docs 250).
+
+**Split:** past 1,000 lines, split off the direction sets and the frame events into a new ticket; the states and transitions stay.
+
 ## Implementation steps
 
-1. Read ADR-0004 §3, 2231's `anim` module, 2335's `Angle` and 2364's
-   rule for marks between two times. Check whether 2364 and 2105
-   are done.
+1. Read ADR-0004 §3, 2231's `anim` module, 2139's `shuyi_core::Angle`
+   (done) and 2364's rule for marks between two times. Check whether
+   2364 and 2105 are done.
 2. Write the types and the checks, with fixtures.
 3. Write `step` and `frame`, with unit and property tests. If neither
    2364 nor 2105 is done, write `crossed` first, with its tests.

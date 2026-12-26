@@ -1,11 +1,12 @@
 ---
 id: "2320"
-title: "Parked: 3D in the debug view: bones, colliders and the camera, drawn as lines in the 3D view"
+title: "3D in the debug view: bones, colliders and the camera, drawn as lines in the 3D view"
 type: feature
-milestone: "Parked: 3D"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: 3D"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2315", "3102", "3103", "3105"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2320 — 3D in the debug view: bones, colliders, the camera
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"): a follow-up of the parked 3D tickets 3102, 3103 and 3105, so it starts after they are unparked and done, and after the debug view (2315). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -75,7 +76,7 @@ None.
 - HD-2D's diorama skin (3107): its stage is 2D, so 2315–2318's
   channels cover it, and 3107 places their gizmos through its camera;
 - the DS's hardware 3D (3025);
-- a free-fly debug camera (3106 leaves it to a later ticket);
+- a free-fly debug camera (3122, parked);
 - editing anything in 3D.
 
 ## Implementation steps

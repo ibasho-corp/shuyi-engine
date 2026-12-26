@@ -1,11 +1,12 @@
 ---
 id: "2723"
-title: "Parked: Visual novel conveniences: text speed, auto, skip read text, the backlog and going back"
+title: "Visual novel conveniences: text speed, auto, skip read text, the backlog and going back"
 type: feature
 milestone: "Engine: visual novels"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2722", "2405"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2723 — Visual novel conveniences
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -31,6 +32,9 @@ Every convenience is an action in the player's keymap (`AGENTS.md`
 rule 8, the `input-actions` skill), and every screen must fit each
 target's controls ([ADR-0008](../../docs/adr/0008-export-targets-profiles-as-data-platform-backends-controls-that-fit-one-bit-and-budgets.md)
 §3, ticket 3002). Read the `input-actions` skill first.
+
+Amended 2026-12-22 (audit): says what a reworded line does to what has
+been read.
 
 ## Nick input
 
@@ -76,7 +80,8 @@ None.
 - **What has been read**, `ReadLines` in `shuyi_vn::conv`: a sorted set
   of line ids per player profile and story, saved under its own storage
   key. A line is marked read when it is shown in full. The scene's text
-  box gets its `read` flag from it.
+  box gets its `read` flag from it. A line id is a hash of the speaker
+  and the text, so a line reworded in a patch counts as unread.
 - **The driver**, `Conveniences` in `shuyi_vn::conv`, outside
   `VnState`. Each frame it may ask `VnStage` to send `Advance`:
   - **auto**: once the reveal is done and the pause has passed. 2725

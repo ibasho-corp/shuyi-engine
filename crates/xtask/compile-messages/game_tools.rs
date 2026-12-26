@@ -1,7 +1,7 @@
 //~ `Tools` is not a game's tools
 //~ write `impl GameTools for Tools`, or use the engine's `BasicTools`
 //~ only `frame_options`, `frame` and `lang` are required
-//~ https://zafnok.github.io/shuyi-engine/learn/book/tools-for-agents/
+//~ https://shuyi.dev/learn/book/tools-for-agents/
 //! A game's code with its tool program, its `impl GameTools` missing (ticket 2510).
 
 use std::process::ExitCode;

@@ -1,0 +1,20 @@
+---
+source: crates/xtask/src/changes/tests.rs
+expression: text
+---
+{
+  "commit": "dddddddddddddddddddddddddddddddddddddddd",
+  "crates": {
+    "shuyi-core": [
+      "pub mod shuyi_core::timer",
+      "pub fn shuyi_core::timer::Timer::new(step: shuyi_core::Step) -> Self",
+      "pub fn shuyi_core::timer::Timer::left(&self) -> u32",
+      "impl core::clone::Clone for shuyi_core::timer::Timer",
+      "impl core::fmt::Debug for shuyi_core::timer::Timer"
+    ],
+    "shuyi-new": [
+      "pub mod shuyi_new",
+      "pub fn shuyi_new::g()"
+    ]
+  }
+}

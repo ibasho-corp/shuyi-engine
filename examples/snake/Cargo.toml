@@ -33,8 +33,8 @@ default = ["window"]
 window = ["shuyi/app", "shuyi/system-languages"]
 # `tools`: the engine's tools for the game (`snake::tools`) and its
 # Harness, for its tool program and its tests; the scene's data describes
-# its shape for `scene --shape`.
-tools = ["dep:shuyi-cli", "shuyi/schema", "dep:schemars"]
+# its shape for `scene --shape`, and the engine's pilots play its playtest.
+tools = ["dep:shuyi-cli", "shuyi/schema", "shuyi/bots", "dep:schemars"]
 # `link`: the live link, so `cargo shuyi attach` reaches the game running
 # in its window: `SHUYI_LINK=0 cargo run -p snake --features link`, in a
 # debug build. Off by default.
@@ -42,8 +42,8 @@ link = ["window", "shuyi-app/link"]
 
 [dependencies]
 # The engine, by its front door: the short path (`shuyi::prelude`), the
-# grid kit and the tick rules.
-shuyi = { path = "../../crates/shuyi", default-features = false, features = ["std"] }
+# grid kit (`grid`, ADR-0173) and the tick rules.
+shuyi = { path = "../../crates/shuyi", default-features = false, features = ["std", "grid"] }
 # The engine's tools, which turn on the Harness.
 shuyi-cli = { path = "../../crates/cli", optional = true }
 # The macroquad backend, already under `shuyi`, named for its `link`

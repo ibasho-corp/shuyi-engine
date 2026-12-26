@@ -3,7 +3,7 @@ id: "3342"
 title: The bench budgets the start-up's instructions, and shuyi run --perf can measure optimized code
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -79,6 +79,8 @@ measure start-up on their devices.
 
 A ticket of the export-targets block: it guards the targets' budgets
 (ADR-0008 §6).
+
+**Either order with 3384:** if 3384 is done, its opt-level findings set the profiles `shuyi run --perf` compares; if not, 3384 may use this ticket's measurement.
 
 ## Nick input
 
@@ -167,12 +169,12 @@ None.
 - **For the game:** the engine's profiles gain a budget the game's
   `bench` job then gates. Before the PR merges, read the game's latest
   `bench-report.json` from its CI. Fetch the artifact by id
-  (`gh api repos/Zafnok/visions-of-shuyi/actions/artifacts`), not
+  (`gh api repos/ibasho-corp/visions-of-shuyi/actions/artifacts`), not
   `gh run download`. Check its runs' `start_instructions` against the
   new budgets, and put the numbers in the PR. If one is over, stop and
   say so in the PR: the budget's derivation is wrong, or the game's
   start is. Never raise a budget to fit. The game pins `50472bbc` today.
-  `gh search code --repo Zafnok/visions-of-shuyi 'shuyi bench'` finds
+  `gh search code --repo ibasho-corp/visions-of-shuyi 'shuyi bench'` finds
   its `bench/` scenarios, gated in CI, `docs/targets.md` and
   `scripts/bench-known-over.sh`. The game's PR that moves the pin
   follows this one. The completion notes get `Behaviour:` lines: the
@@ -181,7 +183,7 @@ None.
   breaks. `Budgets` gains a field on a `#[non_exhaustive]` type, and
   `bench`'s types are `pub(crate)`.
 - **Either order with 3319:** if 3319 is done, add each run's
-  `start_instructions` to its `--baseline` comparison, with the same
+  `start_instructions` to its `bench --compare` comparison, with the same
   margin, as a `rises` entry named `<scenario> (start)`. If not, nothing
   to do (3319 compares it).
 

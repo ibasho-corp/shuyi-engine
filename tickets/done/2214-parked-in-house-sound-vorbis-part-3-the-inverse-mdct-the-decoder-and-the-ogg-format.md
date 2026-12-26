@@ -95,12 +95,12 @@ None.
 
 ## Acceptance criteria
 
-- [x] ~~Each fixture decodes to the same number of frames as its expected output, and every sample is within ±2 of it (rounding differences between float paths).~~ (not done: original codec work dropped by 2902.)
-- [x] ~~`decode_into` with output buffers of random sizes gives the same samples as `decode_all`.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~`rewind` then decoding again gives the same samples.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~`shuyi-sound` still builds without `std`.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~The PR body says the code was written from the Vorbis I specification.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~Each fixture decodes to the same number of frames as its expected output, and every sample is within ±2 of it (rounding differences between float paths).~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~`decode_into` with output buffers of random sizes gives the same samples as `decode_all`.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~`rewind` then decoding again gives the same samples.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~`shuyi-sound` still builds without `std`.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~The PR body says the code was written from the Vorbis I specification.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
 
 ## Tests required
 

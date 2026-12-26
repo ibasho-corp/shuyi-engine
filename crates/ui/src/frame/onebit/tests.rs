@@ -10,7 +10,7 @@ use shuyi_assets::image::ImageId;
 
 use super::*;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, Layer, Overlay, Rect, Sprite};
+use crate::frame::glyph_buffer::{Blend, Cell, Layer, Overlay, Rect, Sprite};
 use crate::prelude::*;
 
 /// A test font of 8 × 16 cells: `X` a 2 × 2 block (columns 3–4, rows
@@ -806,6 +806,32 @@ fn a_backdrop_shows_behind_see_through_cells() {
     );
 }
 
+/// A half-size backdrop is drawn as at zoom 1, from the same scene pixel,
+/// by both renderers.
+#[test]
+fn a_half_size_backdrop_is_drawn_1_to_1_from_its_origin() {
+    let mut scene = buf(4, 2);
+    scene.print(1, 1, "X", c(Swatch::Black), c(Swatch::White));
+    let scene = Rc::new(scene);
+    let mut half = buf(3, 2);
+    half.fill_rect(half.bounds(), Cell::see_through(' ', c(Swatch::Black)));
+    let mut whole = half.clone();
+    let clip = Rect::new(0, 0, 3, 2);
+    half.set_backdrop_scaled(
+        Rc::clone(&scene),
+        clip,
+        (3.0, 5.0),
+        crate::frame::BackdropScale::Half,
+    );
+    whole.set_backdrop(scene, clip, (3.0, 5.0), 1);
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let mut slow = Box::new([0u8; FRAME_BYTES]);
+    reference::render(&half, &font, &(), &test_map(), &mut slow);
+    assert_eq!(*draw(&half), *draw(&whole));
+    assert_eq!(*slow, *draw(&whole));
+}
+
 /// The scene of `b`'s backdrop.
 fn scene_of(b: &GlyphBuffer) -> Rc<GlyphBuffer> {
     Rc::new(b.backdrop().unwrap().scene().clone())
@@ -1017,4 +1043,321 @@ fn a_help_lines_key_is_drawn_in_its_key_roles() {
     );
     // The space between them is the panel's.
     assert_eq!(text(&frame, 8, 5, 8, 1), ["........"]);
+}
+
+/// The tests' proportional font's page as its one-bit picture: each
+/// glyph's rectangle white and drawn.
+struct FontPage(Vec<u8>);
+
+impl Images for FontPage {
+    fn image(&self, id: ImageId) -> Option<Image<'_>> {
+        let page = crate::frame::text::test_font::face().pages[0];
+        let (w, h) = crate::frame::text::test_font::PAGE_SIZE;
+        (id == page)
+            .then(|| Image::new(w, h, &self.0, Some(&self.0)))
+            .flatten()
+    }
+}
+
+/// A text run drawn by the one-bit renderer: `AV` (its `V` kerned a pixel
+/// closer, so the two boxes touch) white, from (2, 2), on a grey ground,
+/// with a black outline one pixel all round.
+#[test]
+fn an_outlined_run_draws_its_glyphs_and_its_outline() {
+    use crate::frame::text::{TextStyle, test_font};
+    let mut b = buf(2, 1);
+    b.fill_rect(
+        b.bounds(),
+        Cell::new(' ', c(Swatch::Black), c(Swatch::Grey)),
+    );
+    let face = test_font::face();
+    let (_, id) = test_font::fonts();
+    let mut style = TextStyle::new(id);
+    style.color = Some(c(Swatch::White));
+    style.outline = Some(c(Swatch::Black));
+    assert!(b.add_text(&face, "AV", (2, 2), &style).is_some());
+    let frame = draw_with(&b, &FontPage(test_font::page_bits()));
+    // Both 4 × 6 boxes: x 2 to 9, y 2 to 7.
+    let glyph = |x: i32, y: i32| (2..10).contains(&x) && (2..8).contains(&y);
+    let outline = |x: i32, y: i32| (1..11).contains(&x) && (1..9).contains(&y);
+    let expected: Vec<String> = (0..10)
+        .map(|y| {
+            (0..12)
+                .map(|x| match (glyph(x, y), outline(x, y)) {
+                    (true, _) => '.',
+                    (false, true) => '#',
+                    // The grey checker.
+                    _ if (x + y) % 2 == 0 => '#',
+                    _ => '.',
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(text(&frame, 0, 0, 12, 10), expected);
+}
+
+/// A frame of grey cells, a black `X` on a white one and a black one at
+/// its top-left, and a black rectangle, under `veil`.
+fn veiled(veil: Option<crate::frame::Veil>) -> GlyphBuffer {
+    let mut b = buf(50, 15);
+    b.fill_rect(
+        b.bounds(),
+        Cell::new(' ', c(Swatch::Black), c(Swatch::Grey)),
+    );
+    b.set(0, 0, Cell::new('X', c(Swatch::Black), c(Swatch::White)));
+    b.set(1, 0, Cell::new(' ', c(Swatch::Black), c(Swatch::Black)));
+    b.add_overlay(Overlay::new(
+        Rect::new(9, 3, 5, 4),
+        c(Swatch::Black),
+        Layer::Over,
+    ));
+    b.set_veil(veil);
+    b
+}
+
+/// The frame's veil (ADR-0230) dithers in the Bayer order sprites fade
+/// in, in both renderers alike; at alpha 0 it is no veil.
+#[test]
+fn a_veil_dithers_alike_in_both_renderers() {
+    use crate::frame::Veil;
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let plain = draw(&veiled(None));
+    for swatch in [Swatch::Black, Swatch::White, Swatch::Invert] {
+        for alpha in [0, 64, 128, 255] {
+            let b = veiled(Some(Veil::new(c(swatch), alpha)));
+            let fast = draw(&b);
+            let mut slow = Box::new([0u8; FRAME_BYTES]);
+            reference::render(&b, &font, &(), &test_map(), &mut slow);
+            assert_eq!(*fast, *slow, "{swatch:?} at {alpha}");
+            assert_eq!(*fast == *plain, alpha == 0, "{swatch:?} at {alpha}");
+        }
+    }
+    let full = draw(&veiled(Some(Veil::new(c(Swatch::Black), 255))));
+    assert!(
+        full.chunks(ROW_BYTES)
+            .all(|row| row[..50].iter().all(|&b| b == 0))
+    );
+}
+
+/// A frame whose veil changed is drawn again whole.
+#[test]
+fn a_changed_veil_redraws_the_whole_screen() {
+    use crate::frame::Veil;
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let old = veiled(None);
+    let new = veiled(Some(Veil::new(c(Swatch::White), 128)));
+    let mut frame = draw(&old);
+    render_changed(&old, &new, &font, &(), &test_map(), &mut frame);
+    assert_eq!(*frame, *draw(&new));
+}
+
+/// The pixels of the frame's top-left under a black and a white veil at
+/// alpha 128.
+#[test]
+fn a_black_and_a_white_veil_at_half() {
+    use crate::frame::Veil;
+    let pixels = |swatch| {
+        let frame = draw(&veiled(Some(Veil::new(c(swatch), 128))));
+        text(&frame, 0, 0, 16, 8).join("\n")
+    };
+    insta::assert_snapshot!(format!(
+        "black\n{}\n\nwhite\n{}",
+        pixels(Swatch::Black),
+        pixels(Swatch::White)
+    ));
+}
+
+/// A veil is dithered inside the clip only, its first and last bytes in
+/// part; an empty clip is left alone, whatever the alpha.
+#[test]
+fn a_veil_dithers_only_inside_its_clip() {
+    let mut frame = Box::new([u8::MAX; FRAME_BYTES]);
+    let black = Pen::Paint(Shade::rows([0; 8]));
+    let mut target = Target {
+        frame: &mut frame,
+        clip: Clip {
+            x0: 3,
+            y0: 1,
+            x1: 13,
+            y1: 2,
+        },
+    };
+    target.dither(black, u8::MAX);
+    assert_eq!(
+        text(&frame, 0, 0, 16, 3),
+        ["................", "...##########...", "................"]
+    );
+    let before = frame.clone();
+    let mut target = Target {
+        frame: &mut frame,
+        clip: Clip {
+            x0: 0,
+            y0: 5,
+            x1: WIDTH,
+            y1: 2,
+        },
+    };
+    target.dither(black, u8::MAX);
+    assert_eq!(frame, before);
+}
+
+#[test]
+fn a_sprite_that_reads_a_mask_isnt_drawn_and_one_that_makes_one_is() {
+    use crate::frame::glyph_buffer::{MaskId, Masking};
+    let mask = MaskId::new(0).unwrap();
+    let grey = sprite_frame(|s| s.painted(Paint::Solid(c(Swatch::Grey))), false);
+    let plain = sprite_frame(|s| s, false);
+    let edits: [fn(Sprite) -> Sprite; 2] = [
+        |s| s.masked(Masking::Inside(MaskId::new(0).unwrap())),
+        |s| s.masked(Masking::Edge(MaskId::new(0).unwrap(), 1)),
+    ];
+    for edit in edits {
+        // The cell's grey, as if no sprite were there.
+        let none = sprite_frame(|s| edit(s.painted(Paint::Solid(c(Swatch::Grey)))), false);
+        assert_eq!(none, grey);
+        assert_ne!(sprite_frame(edit, false), plain);
+    }
+    assert_eq!(
+        sprite_frame(|s| s.masked(Masking::Marks(mask)), false),
+        plain
+    );
+}
+
+/// Added, a sprite draws only its white pixels, and its black ones leave
+/// the cell's grey; multiplied, only its black ones. Tinted, it is its
+/// image, as one-bit has no colours.
+#[test]
+fn an_added_sprite_lightens_and_a_multiplied_one_darkens() {
+    let grey = ["#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#"];
+    assert_eq!(sprite_frame(|s| s.blended(Blend::Add), false), {
+        // White over the grey at the picture's white pixels (0, 2 of row 0).
+        ["..#...#.", "...#...#", grey[2], grey[3]]
+    });
+    assert_eq!(
+        sprite_frame(|s| s.blended(Blend::Multiply), false),
+        ["#.###.##", ".###.###", "###.#.#.", "##.#.#.#"]
+    );
+    // Added black, or multiplied white, leaves the frame as it was.
+    let black = |s: Sprite| s.painted(Paint::Solid(c(Swatch::Black)));
+    let white = |s: Sprite| s.painted(Paint::Solid(c(Swatch::White)));
+    assert_eq!(sprite_frame(|s| black(s).blended(Blend::Add), false), grey);
+    assert_eq!(
+        sprite_frame(|s| white(s).blended(Blend::Multiply), false),
+        grey
+    );
+    let tint = Paint::Tinted(Rgb::new(200, 60, 30));
+    assert_eq!(
+        sprite_frame(|s| s.painted(tint), false),
+        sprite_frame(|s| s, false)
+    );
+}
+
+/// A rectangle of `swatch` over a cell of `under`, at `opacity` and
+/// `blend`, in both renderers, which agree.
+fn rect_frame(under: Swatch, swatch: Swatch, (opacity, blend): (u8, Blend)) -> Vec<String> {
+    let mut b = buf(1, 1);
+    b.fill_rect(b.bounds(), Cell::new(' ', c(Swatch::Black), c(under)));
+    let rect = Overlay::new(Rect::new(0, 0, 8, 4), c(swatch), Layer::Over);
+    b.add_overlay(rect.with_opacity(opacity).blended(blend));
+    let fast = draw(&b);
+    let (def, bits) = test_font();
+    let font = Font::new(&def, &bits).unwrap();
+    let mut slow = Box::new([0; FRAME_BYTES]);
+    reference::render(&b, &font, &(), &test_map(), &mut slow);
+    assert_eq!(*fast, *slow);
+    text(&fast, 0, 0, 8, 4)
+}
+
+/// A rectangle at opacity 128 dithers as a sprite at 128 does; added, it
+/// draws only its white pixels, multiplied only its black ones.
+#[test]
+fn a_rectangles_opacity_dithers_and_its_blend_lightens_or_darkens() {
+    let half = rect_frame(Swatch::White, Swatch::Black, (128, Blend::Alpha));
+    for (y, row) in (0..).zip(&half) {
+        for (x, pixel) in (0..).zip(row.chars()) {
+            assert_eq!(pixel == '#', shows(128, x, y), "({x}, {y})");
+        }
+    }
+    let solid = rect_frame(Swatch::White, Swatch::Black, (u8::MAX, Blend::Alpha));
+    assert!(solid.iter().all(|row| row == "########"));
+    let grey = rect_frame(Swatch::Grey, Swatch::Grey, (0, Blend::Alpha));
+    assert_eq!(
+        rect_frame(Swatch::Grey, Swatch::Black, (u8::MAX, Blend::Add)),
+        grey
+    );
+    assert_eq!(
+        rect_frame(Swatch::Grey, Swatch::White, (u8::MAX, Blend::Multiply)),
+        grey
+    );
+    let white = rect_frame(Swatch::Grey, Swatch::White, (u8::MAX, Blend::Add));
+    assert!(white.iter().all(|row| row == "........"));
+    let black = rect_frame(Swatch::Grey, Swatch::Black, (u8::MAX, Blend::Multiply));
+    assert!(black.iter().all(|row| row == "########"));
+    // Added at half: the grey, lightened where it shows.
+    let faint = rect_frame(Swatch::Grey, Swatch::White, (128, Blend::Add));
+    for (y, (row, under)) in (0..).zip(faint.iter().zip(&grey)) {
+        for (x, (pixel, was)) in (0..).zip(row.chars().zip(under.chars())) {
+            let want = if shows(128, x, y) { '.' } else { was };
+            assert_eq!(pixel, want, "({x}, {y})");
+        }
+    }
+}
+
+/// A frame of white cells with a black block at cell `(1, 1)`, shaken by
+/// `(dx, dy)` pixels.
+fn shaken(dx: i32, dy: i32) -> GlyphBuffer {
+    let mut b = buf(50, 15);
+    b.set(1, 1, Cell::new(' ', c(Swatch::Black), c(Swatch::Black)));
+    b.set_shake(dx, dy);
+    b
+}
+
+/// A shaken frame is drawn moved by whole pixels, the edge it leaves bare
+/// in the white ground, alike in both renderers, under an invert veil too.
+#[test]
+fn a_shaken_frame_moves_alike_in_both_renderers() {
+    use crate::frame::Veil;
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    // The block at (8, 16) moves to (5, 18); the frame's first two rows
+    // are left white.
+    let moved = draw(&shaken(-3, 2));
+    let (line, block) = ("..........", ".########.");
+    assert_eq!(text(&moved, 4, 17, 10, 3), [line, block, block]);
+    assert_eq!(text(&moved, 4, 33, 10, 3), [block, line, line]);
+    assert_eq!(text(&moved, 0, 0, 50, 2), [".".repeat(50), ".".repeat(50)]);
+    for (dx, dy) in [(0, 0), (-3, 2), (5, -7), (400, 0)] {
+        for veil in [None, Some(Veil::new(c(Swatch::Invert), 128))] {
+            let mut b = shaken(dx, dy);
+            b.set_veil(veil);
+            let mut slow = Box::new([0u8; FRAME_BYTES]);
+            reference::render(&b, &font, &(), &test_map(), &mut slow);
+            assert_eq!(*draw(&b), *slow, "{dx},{dy} {veil:?}");
+        }
+    }
+    // A full invert veil flips every pixel of the moved frame.
+    let mut b = shaken(-3, 2);
+    b.set_veil(Some(Veil::new(c(Swatch::Invert), 255)));
+    let flipped = draw(&b);
+    let (line, block) = ("##########", "#........#");
+    assert_eq!(text(&flipped, 4, 33, 10, 3), [block, line, line]);
+}
+
+/// A frame whose shake changed is drawn again whole; one with the same
+/// shake only where it changed, moved alike.
+#[test]
+fn a_changed_shake_redraws_the_whole_screen() {
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let old = shaken(0, 0);
+    let new = shaken(3, -1);
+    let mut frame = draw(&old);
+    render_changed(&old, &new, &font, &(), &test_map(), &mut frame);
+    assert_eq!(*frame, *draw(&new));
+    let mut changed = new.clone();
+    changed.set(4, 2, Cell::new('X', c(Swatch::Black), c(Swatch::White)));
+    render_changed(&new, &changed, &font, &(), &test_map(), &mut frame);
+    assert_eq!(*frame, *draw(&changed));
 }

@@ -73,7 +73,7 @@ fn holding_a_cursor_key_pans_by_the_pixel_to_the_edge() {
     let origin = h.game().buffer().backdrop().unwrap().origin_px();
     assert!((origin.0 - 86.0).abs() < 0.05, "{origin:?}");
     assert!((origin.1 - 44.0).abs() < 0.05, "{origin:?}");
-    assert!((camera(&h).centre().0 - 110.0).abs() < 0.05);
+    assert!((camera(&h).center().0 - 110.0).abs() < 0.05);
     // The window stops at the picture's edge.
     h.hold("Left", 5.0).hold("Down", 5.0);
     assert_eq!(

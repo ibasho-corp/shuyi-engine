@@ -1,0 +1,84 @@
+---
+source: crates/xtask/src/changes/tests.rs
+expression: text
+---
+# Shuyi Engine: the change feed
+
+What a game sees change in the engine, as it lands on `main`: an entry per build of the site, newest first. An entry covers a range of first-parent commits of `main`, and holds the public API's lines changed, removed and added (`cargo public-api --simplified`), each ticket's `Breaking:` and `Behaviour:` lines, and its migration blocks: what a game's code was, and what it becomes. [changes.json](https://example.org/shuyi/changes/changes.json) holds every entry, with each field; an entry with nothing a game sees is one line here.
+
+To find what is new to a game, search this file for the first 12 characters of your `Cargo.lock`'s engine commit; every entry above it is new to you. The entry that holds it may hold changes you have already: its commits after yours are new.
+
+## `000000000000..dddddddddddd`, 0.2.0: [#11](https://github.com/ibasho-corp/shuyi-engine/pull/11), [#12](https://github.com/ibasho-corp/shuyi-engine/pull/12), [#13](https://github.com/ibasho-corp/shuyi-engine/pull/13), [#14](https://github.com/ibasho-corp/shuyi-engine/pull/14)
+
+<a id="dddddddddddd"></a>
+
+- `aaaaaaaaaaaa` 2026-11-25 [2001] A timer takes a Step (#11)
+- `bbbbbbbbbbbb` 2026-11-26 [2002] A label reads better (#12)
+- `cccccccccccc` 2026-11-27 sonar(shuyi-core): three smells (#13)
+- `dddddddddddd` 2026-11-28 Release 0.2.0 (#14) (tag `v0.2.0`)
+
+### API of `shuyi-core`
+
+Changed:
+
+```diff
+- pub fn shuyi_core::timer::Timer::new(step: u32) -> Self
++ pub fn shuyi_core::timer::Timer::new(step: shuyi_core::Step) -> Self
+```
+
+Removed:
+
+```diff
+- pub fn shuyi_core::timer::Timer::reset(&mut self)
+```
+
+Added:
+
+```diff
++ impl core::fmt::Debug for shuyi_core::timer::Timer
+```
+
+### API of `shuyi-gone`
+
+Removed:
+
+```diff
+- pub fn shuyi_gone::f()
+```
+
+### API of `shuyi-new`
+
+Added:
+
+```diff
++ pub mod shuyi_new
++ pub fn shuyi_new::g()
+```
+
+### Breaking
+
+- shuyi-core, shuyi-ui: `Timer::new`: takes a `Step` instead of a `u32` (ticket 2001)
+
+### Behaviour
+
+- shuyi-ui: the pause label reads `Paused` <not `PAUSE`> & stays "on" (ticket 2002)
+
+### Migrations
+
+#### A timer takes its step as a Step, not a number. (ticket 2001)
+
+Before:
+
+```rust
+let t = Timer::new(60);
+```
+
+After:
+
+```rust
+let t = Timer::new(Step::from_ticks(60));
+```
+
+- `000000000000`, 0.1.0: nothing a game sees; commits `000000000000`. The feed starts here: earlier changes are in the changelog.
+
+That is every entry; [changes.json](https://example.org/shuyi/changes/changes.json) holds them with every field.

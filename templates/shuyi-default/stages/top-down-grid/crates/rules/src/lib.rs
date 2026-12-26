@@ -10,8 +10,11 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+use shuyi_assets::ContentError;
 use shuyi_assets::grid_map::{self, GridMap, MapFeature, MapFormat};
-use shuyi_core::prelude::{Dir, Grid, Pos, RandomSource, Sides, SimRng, TerrainId, TurnRules};
+use shuyi_core::prelude::{
+    Dir, Grid, Pos, RandomSource, Sides, SimRng, TerrainId, TerrainNames, TurnRules,
+};
 
 /// Floor: anyone walks it.
 pub const FLOOR: TerrainId = TerrainId(0);
@@ -21,13 +24,7 @@ pub const WALL: TerrainId = TerrainId(1);
 pub const GOAL: TerrainId = TerrainId(2);
 
 /// Each terrain's id in a `.map` legend, by [`TerrainId`].
-pub const TERRAIN_NAMES: [&str; 3] = ["floor", "wall", "goal"];
-
-/// The terrain a legend's id names.
-pub fn terrain_named(name: &str) -> Option<TerrainId> {
-    let index = TERRAIN_NAMES.iter().position(|&n| n == name)?;
-    u16::try_from(index).ok().map(TerrainId)
-}
+pub const TERRAIN_NAMES: TerrainNames = TerrainNames::new(&["floor", "wall", "goal"]);
 
 /// What a `.map` tile may hold besides its terrain: where the pieces
 /// start.
@@ -44,12 +41,17 @@ impl MapFeature for Feature {}
 /// The `.map` format of a stage: one tile look, at most 32 tiles a side.
 pub const FORMAT: MapFormat<'static> = MapFormat::new(&[grid_map::DEFAULT_TILES], 32);
 
-/// Reads stage map `source` (errors name it `file`).
-pub fn parse_map(file: &str, source: &str) -> Result<GridMap<TerrainId, Feature>, String> {
-    grid_map::parse(file, source, &FORMAT, terrain_named).map_err(|errors| {
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
-        errors.join("\n")
-    })
+/// Reads stage map `source`: its errors name it `file`, each with its
+/// line when it has one.
+///
+/// # Errors
+///
+/// Every problem of the map, as `grid_map::parse` finds them.
+pub fn parse_map(
+    file: &str,
+    source: &str,
+) -> Result<GridMap<TerrainId, Feature>, Vec<ContentError>> {
+    grid_map::parse(file, source, &FORMAT, |n| TERRAIN_NAMES.named(n))
 }
 
 /// What you ask for.
@@ -316,7 +318,8 @@ mod tests {
         source.push_str(&features.join(", "));
         source.push_str(" })\n---\n");
         source.push_str(&tiles);
-        Stage::new(&parse_map("t.map", &source)?, seed)
+        let map = parse_map("t.map", &source).map_err(|errors| format!("{errors:?}"))?;
+        Stage::new(&map, seed)
     }
 
     const OPEN: &str = "#######\n#@...>#\n#.....#\n#...&.#\n#######";
@@ -328,8 +331,8 @@ mod tests {
         assert!(no_goal.contains("0 goal tiles"), "{no_goal}");
         let no_wanderer = stage("####\n#@>#\n####", 0).unwrap_err();
         assert!(no_wanderer.contains("0 Wanderer tiles"), "{no_wanderer}");
-        assert_eq!(terrain_named("wall"), Some(WALL));
-        assert_eq!(terrain_named("lava"), None);
+        assert_eq!(TERRAIN_NAMES.named("wall"), Some(WALL));
+        assert_eq!(TERRAIN_NAMES.named("lava"), None);
     }
 
     #[test]

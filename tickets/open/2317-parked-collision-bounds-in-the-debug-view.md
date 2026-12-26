@@ -1,11 +1,12 @@
 ---
 id: "2317"
-title: "Parked: Collision bounds in the debug view: solid tiles, boxes, triggers and what each mover hit"
+title: "Collision bounds in the debug view: solid tiles, boxes, triggers and what each mover hit"
 type: feature
 milestone: "Engine: real time"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2315", "1122"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2317 — Collision bounds in the debug view
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): a follow-up of the parked collision kit (1122), so it starts after 1122 is unparked and done, and after the debug view (2315). Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -23,7 +24,7 @@ data, channels turned on from the debug menu, and a read-only rule.
 1122 built the collision kit in `shuyi_core::collide`:
 
 - `TileCollision` (solid, empty, one-way-up);
-- `Aabb`;
+- `FxRect`;
 - a uniform-grid broad phase;
 - `Mover::move_x` and `move_y`, which return what they hit;
 - `Trigger` enter and leave events.
@@ -45,7 +46,7 @@ None.
   - `tile_gizmos(&TileCollision, view, to_px, &mut Gizmos)`: an
     outline per solid tile in the view (`Solid`), and a line on the top
     edge of each one-way tile (`Solid`);
-  - `box_gizmos(&[Aabb], to_px, &mut Gizmos)` (`Bounds`);
+  - `box_gizmos(&[FxRect], to_px, &mut Gizmos)` (`Bounds`);
   - `trigger_gizmos(&[Trigger], to_px, &mut Gizmos)` (`Trigger`), with
     the trigger's name as a label when it has one;
   - `hit_gizmos(&MoveResult, to_px, &mut Gizmos)`: a cross on the

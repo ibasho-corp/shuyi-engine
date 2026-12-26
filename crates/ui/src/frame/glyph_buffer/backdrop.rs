@@ -1,8 +1,8 @@
 //! A buffer's [`Backdrop`]: a second glyph picture, the *scene*,
-//! seen through a window of console cells at a pixel offset and a whole
-//! zoom. `app` draws it behind the cells marked
-//! [`Cell::see_through`](super::Cell::see_through); every other cell draws
-//! over it as usual.
+//! seen through a window of console cells at a pixel offset and a
+//! [`BackdropScale`]: a whole zoom, or half size. `app` draws it behind
+//! the cells marked [`Cell::see_through`](super::Cell::see_through); every
+//! other cell draws over it as usual.
 
 #[cfg(not(feature = "std"))]
 use crate::float::Float;
@@ -15,6 +15,41 @@ use crate::frame::console::ConsoleSpec;
 /// of the scene's pixels covers the same number of screen pixels.
 pub const MAX_ZOOM: u8 = 4;
 
+/// How big a backdrop's scene is drawn, against the console it is shown
+/// in.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+#[non_exhaustive]
+pub enum BackdropScale {
+    /// Each scene pixel is this many console pixels big: 1 to
+    /// [`MAX_ZOOM`] (other values are clamped when the backdrop is set).
+    Times(u8),
+    /// Half size: each scene pixel is half a console pixel, so a scene
+    /// twice the window's size shows whole. Nearest pixel, no smoothing:
+    /// the raster and the window show the top-left pixel of each 2 × 2
+    /// block of the scene drawn at [`Times(1)`](Self::Times) over a window
+    /// twice the size. The one-bit renderer draws it at 1:1 from the same
+    /// origin instead ([`zoom`](Backdrop::zoom) 1).
+    Half,
+}
+
+impl BackdropScale {
+    /// The same scale with a zoom held within 1 to [`MAX_ZOOM`].
+    fn clamped(self) -> Self {
+        match self {
+            Self::Times(zoom) => Self::Times(zoom.clamp(1, MAX_ZOOM)),
+            other => other,
+        }
+    }
+
+    /// Console pixels per scene pixel.
+    fn per_px(self) -> f32 {
+        match self {
+            Self::Times(zoom) => f32::from(zoom),
+            Self::Half => 0.5,
+        }
+    }
+}
+
 /// A scene shown through a window of a [`GlyphBuffer`]'s cells.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Backdrop {
@@ -23,7 +58,7 @@ pub struct Backdrop {
     console: ConsoleSpec,
     clip: Rect,
     origin_px: (f32, f32),
-    zoom: u8,
+    scale: BackdropScale,
 }
 
 impl Backdrop {
@@ -35,7 +70,7 @@ impl Backdrop {
         console: ConsoleSpec,
         clip: Rect,
         origin_px: (f32, f32),
-        zoom: u8,
+        scale: BackdropScale,
     ) -> Self {
         let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
         Self {
@@ -43,7 +78,7 @@ impl Backdrop {
             console,
             clip,
             origin_px: (finite(origin_px.0), finite(origin_px.1)),
-            zoom: zoom.clamp(1, MAX_ZOOM),
+            scale: scale.clamped(),
         }
     }
 
@@ -79,19 +114,45 @@ impl Backdrop {
         self.origin_px
     }
 
-    /// Console pixels per scene pixel: 1 to [`MAX_ZOOM`].
+    /// How big the scene is drawn: a whole zoom (1 to [`MAX_ZOOM`]) or
+    /// [`Half`](BackdropScale::Half).
+    pub fn scale(&self) -> BackdropScale {
+        self.scale
+    }
+
+    /// Console pixels per scene pixel, as a whole step: 1 to
+    /// [`MAX_ZOOM`]. At [`Half`](BackdropScale::Half) it is 1, the
+    /// nearest whole step; [`scale`](Self::scale) tells the two apart.
     pub fn zoom(&self) -> u8 {
-        self.zoom
+        match self.scale {
+            BackdropScale::Times(zoom) => zoom,
+            _ => 1,
+        }
     }
 
     /// Where the scene's top-left pixel is drawn, in window pixels right
     /// of and below the window's top-left, when a console pixel is `scale`
-    /// window pixels: the origin times `zoom × scale`, rounded to whole
-    /// window pixels so that glyphs stay sharp. Every renderer places the
-    /// scene with this, and draws a scene pixel `zoom × scale` pixels big.
+    /// window pixels: the origin times the scene pixel's size in window
+    /// pixels (`zoom × scale`, or `scale / 2` at
+    /// [`Half`](BackdropScale::Half)), rounded to whole window pixels (half
+    /// a pixel away from zero) so that glyphs stay sharp. The raster and
+    /// the window place the scene with this; the one-bit renderer, which
+    /// draws a half-size scene at 1:1, with its whole zoom's placing.
     pub fn scene_offset(&self, scale: u32) -> (i64, i64) {
-        #[allow(clippy::cast_precision_loss)] // zoom × scale is small
-        let per_px = (u32::from(self.zoom) * scale) as f32;
+        self.offset_at(self.scale.per_px(), scale)
+    }
+
+    /// [`scene_offset`](Self::scene_offset) as if the scene were drawn at
+    /// its whole [`zoom`](Self::zoom): where a renderer that draws no
+    /// [`Half`](BackdropScale::Half) places it (the one-bit renderer).
+    pub(crate) fn whole_offset(&self, scale: u32) -> (i64, i64) {
+        self.offset_at(f32::from(self.zoom()), scale)
+    }
+
+    /// The origin times `per_px × scale`, rounded to whole window pixels.
+    fn offset_at(&self, per_px: f32, scale: u32) -> (i64, i64) {
+        #[allow(clippy::cast_precision_loss)] // the scale is small
+        let per_px = per_px * scale as f32;
         // Saturating: an origin far outside any scene shows nothing.
         #[allow(clippy::cast_possible_truncation)]
         let whole = |v: f32| (-v * per_px).round() as i64;

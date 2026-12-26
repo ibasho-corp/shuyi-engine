@@ -3,10 +3,11 @@ id: "3255"
 title: "Every screen can be found on the stack: as_any and as_any_mut come from a blanket supertrait, not a copy in each screen"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["4114"]
 nick_input: none
 completed:
 ---
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1416, which deletes the game's copies once
    this lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1416-screens-found-without-as-any.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1416-screens-found-without-as-any.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** a test or a system hook finds a screen of
    a given type on the stack (`ScreenStack::find::<T>()`,
@@ -65,6 +66,13 @@ search the engine, its examples and the game for one first, and name
 the result in the completion notes (the game's pin 230080d has none:
 every screen is boxed into the stack). The ticket's `Breaking:` line
 goes in the completion notes (ADR-0038 §6).
+
+**Done by 4114, whose PR moves this file to `done/`.** Nobody works this
+ticket on its own. 4114 does the same job without `AsAny`: Rust 1.100.0
+upcasts `&dyn Screen<G>` to `&dyn Any` (stable since 1.86), and it counts
+the copies as they are now (54, not 22). This file stays open until then
+because game#1416 waits for engine#3255: moved earlier, the game would
+read its blocker as done with nothing changed.
 
 **Out (do not do):**
 - Any other change to the `Screen` trait.

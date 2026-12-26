@@ -1,0 +1,62 @@
+// Trails' default keys and buttons (`shuyi_assets::keymap`). Screens only
+// see the action names on the left; the player rebinds each from the
+// options (Key bindings), keeping up to 3 chords per action. Esc always
+// cancels and Delete empties a key slot, so neither may appear here.
+(
+    layouts: [
+        (
+            id: "Arrows",
+            name: "layout.arrows",
+            keys: {
+                // A turn is a press: a rider never sees a key's repeats.
+                "Up": ["Up", "w"],
+                "Down": ["Down", "s"],
+                "Left": ["Left", "a"],
+                "Right": ["Right", "d"],
+                "Confirm": ["Enter", "Space", "z"],
+                "Cancel": ["Backspace", "x"],
+            },
+        ),
+    ],
+    // The game starts in its one layout, so this table only fills the
+    // format's slot for a game that has a layout picker.
+    layout_picker: {
+        "Up": ["Up"],
+        "Down": ["Down"],
+        "Confirm": ["Enter"],
+    },
+    // Buttons by their place on an Xbox-shaped pad.
+    pad: {
+        "Up": ["DpadUp", "LeftStickUp"],
+        "Down": ["DpadDown", "LeftStickDown"],
+        "Left": ["DpadLeft", "LeftStickLeft"],
+        "Right": ["DpadRight", "LeftStickRight"],
+        "Confirm": ["South"],
+        "Cancel": ["East"],
+    },
+    // Each target's own buttons, named after its profile
+    // (`targets/<id>.ron`): `cargo shuyi check --target` checks that every
+    // screen's actions fit them.
+    targets: {
+        // The Playdate's d-pad, A (`East`) and B (`West`).
+        "playdate": {
+            "Up": ["DpadUp"],
+            "Down": ["DpadDown"],
+            "Left": ["DpadLeft"],
+            "Right": ["DpadRight"],
+            "Confirm": ["East"],
+            "Cancel": ["West"],
+        },
+        // The Deck's gamepad, as `pad`.
+        "steam-deck": {
+            "Up": ["DpadUp", "LeftStickUp"],
+            "Down": ["DpadDown", "LeftStickDown"],
+            "Left": ["DpadLeft", "LeftStickLeft"],
+            "Right": ["DpadRight", "LeftStickRight"],
+            "Confirm": ["South"],
+            "Cancel": ["East"],
+        },
+    },
+    repeat: (delay_ms: 300, interval_ms: 70),
+    stick: (press_percent: 50, release_percent: 35),
+)

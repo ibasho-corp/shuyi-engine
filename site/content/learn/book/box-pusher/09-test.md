@@ -41,7 +41,7 @@ whether a person runs them from a terminal or a coding assistant calls them.
 {% end %}
 
 Your `Tools` is
-[in this step's `tools.rs`](https://github.com/Zafnok/shuyi-engine/blob/main/site/tutorial/09-test/crates/game/src/tools.rs).
+[in this step's `tools.rs`](https://github.com/ibasho-corp/shuyi-engine/blob/main/site/tutorial/09-test/crates/game/src/tools.rs).
 Most of its functions just pass the call on to `self.basic()`. This page shows the parts that aren't that.
 
 In `lib.rs`, the module is only part of a build with the tools in it, so it never ends up in the game you ship:
@@ -100,12 +100,12 @@ Then, in the same file:
 
 {{ snippet(step="09-test", file="crates/game/src/rules.rs", anchor="sides") }}
 
-This bot doesn't think while it plays. Before the first move, it asks the engine's level solver, `solve`, for the
-way through. `solve` tries every line of steps from the level's start, the shortest first, until one wins:
+This bot doesn't think while it plays. Before the first move, it asks the engine's level solver, `solve_keyed`, for
+the way through. It tries every line of steps from the level's start, the shortest first, until one wins:
 
 {{ snippet(step="09-test", file="crates/game/src/tools.rs", anchor="bot") }}
 
-`solve` answers one of three. `Solve::Solved` holds a shortest winning line. `Solve::Exhausted` means every line was
+It answers one of three. `Solve::Solved` holds a shortest winning line. `Solve::Exhausted` means every line was
 tried and none wins, and since `legal_commands` lists every step the puzzle allows, that proves the level can't be won.
 `Solve::LimitReached` means the search stopped at its limit first, `Limits::DEFAULT`'s 100 000 states, which proves
 nothing. The puzzle has no luck, so the line found wins every time it's played.
@@ -118,16 +118,24 @@ that gave `None`, try this".
 
 When the line is used up, the bot makes any legal step, and the turn limit will end the play.
 
-Why `with_states(1_000_000)`? Remember the turn you just added to the state. Two states the same but for their turn aren't
-equal, so the solver can't tell it has been somewhere before by another way, and it keeps far more states than there are
-places to stand. Level 5's line is 30 steps, and finding it takes 165 280 states, more than the default keeps. The turn
-stays, because `play` reads it to know when its turn limit is up, so the bot gets a higher limit instead.
+Why `solve_keyed`, and not plain `solve`? Remember the turn you just added to the state. Two states the same but for
+their turn aren't equal, so `solve`, which compares whole states, can't tell it has been somewhere before by another
+way, and it keeps far more states than there are places to stand. Level 5's line is 30 steps, and `solve` takes 165 280
+states to find it, more than the default limit's 100 000. The turn stays, because `play` reads it to know when its turn
+limit is up. So the puzzle tells the solver what to compare instead, its *key*: where you stand and where the boxes
+are. Add this under `Sides`, in `rules.rs`:
+
+{{ snippet(step="09-test", file="crates/game/src/rules.rs", anchor="key") }}
+
+The key leaves out what the rules never read (the turn) and what never changes (the tiles). It must keep everything
+else: two states with the same key must allow the same steps and end the same way, because the solver keeps only the
+first of them. A game with luck keeps its RNG in the key too, and when that changes every turn, a key saves nothing.
 
 Why does this matter? Here's the test:
 
 {{ snippet(step="09-test", file="crates/game/tests/tools.rs", anchor="test_bot") }}
 
-It asks `solve` for each level's line, plays it, and checks it wins. **So every level is proven winnable, every time you run
+It asks the solver for each level's line, plays it, and checks it wins. **So every level is proven winnable, every time you run
 your tests.** Edit a level so it can't be won, and this test fails, and says which one. For a puzzle game, that's the most valuable test there is.
 
 To run the bot by hand:

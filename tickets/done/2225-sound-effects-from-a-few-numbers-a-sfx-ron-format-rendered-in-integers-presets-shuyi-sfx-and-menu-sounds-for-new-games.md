@@ -1,6 +1,6 @@
 ---
 id: "2225"
-title: "Sound effects from a few numbers: a .sfx.ron format of the Sound kind rendered in integers at load, presets, shuyi sfx, and menu sounds for new games"
+title: "Sound effects from a few numbers: a .sfx.ron format of the Sound kind rendered in integers at load, presets, and menu sounds for new games"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -456,10 +456,10 @@ number, which adds them.
       gets the message that names the feature (a unit test).
 - [x] `shuyi import x.sfx.ron --kind "sound effect" --print` prints the
       file's text.
-- [x] ~~Hello, Grid's `src/sound.rs` has no float and no `#[allow]`; its
+- [ ] ~~Hello, Grid's `src/sound.rs` has no float and no `#[allow]`; its
       tests, `check --baked` and its web build pass.~~ (not done: split
       off to 2277, step 7)
-- [x] ~~`shuyi sfx coin --out x.sfx.ron --wav x.wav --json` matches its
+- [ ] ~~`shuyi sfx coin --out x.sfx.ron --wav x.wav --json` matches its
       schema and writes both files; `x.sfx.ron` reads back to the same
       `SfxDef`; `shuyi sfx nope` answers an error that lists the
       presets.~~ (not done: split off to 2277, step 8)

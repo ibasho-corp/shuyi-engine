@@ -526,6 +526,35 @@ fn leaving_without_a_change_writes_nothing() {
 }
 
 #[test]
+fn leaving_is_blocked_while_a_required_action_off_the_screen_has_no_key() {
+    // A screen without Cursor down's and Cancel's rows, as `all` lists a
+    // set that labels neither: both still keep the screen open.
+    let mut c = ctx();
+    let rows: Vec<_> = KEY_ROWS
+        .iter()
+        .copied()
+        .filter(|&(a, ..)| a != CursorDown && a != Cancel)
+        .collect();
+    let mut s = KeyBindingsScreen::listing(&c, Cow::Owned(rows));
+    bind(&mut s, &mut c, Info, 1, "d");
+    bind(&mut s, &mut c, Info, 2, "Down");
+    sounds(&mut c);
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    let hidden = Action::ALL
+        .into_iter()
+        .find(|&a| a == CursorDown || a == Cancel)
+        .unwrap();
+    // No row to label it: the message names it by its keymap name.
+    assert_eq!(
+        s.message(),
+        Some(format!("Give {} a key first", hidden.name()).as_str())
+    );
+    assert_eq!(sounds(&mut c), [cue(MenuSound::Denied)]);
+    assert!(!c.player_keys().is_custom(RIGHT_HANDED));
+}
+
+#[test]
 fn leaving_is_blocked_while_a_required_action_has_no_key() {
     let mut c = ctx();
     let mut s = KeyBindingsScreen::new(&c, &KEY_ROWS);
@@ -1070,6 +1099,95 @@ fn with_no_keyboard_only_the_controller_side_shows() {
     assert_eq!(s.side(), Side::Keyboard);
 }
 
+/// ADR-0246: in a game that takes no controller the screen is the keys
+/// alone: no switch (up from the first row is Restore defaults), no button
+/// slot, and a missing button never blocks leaving.
+#[test]
+fn in_a_game_that_takes_no_controller_only_the_keys_show() {
+    let mut c = ctx();
+    c.game.controller = false;
+    assert!(!c.shows_controller());
+    // No required action has a button: the game binds none.
+    let mut none = c.pad_bindings();
+    for &(action, ..) in &KEY_ROWS {
+        for slot in 0..SLOTS {
+            none.clear(action, slot);
+        }
+    }
+    c.set_pad_bindings(none.clone()).unwrap();
+    let mut s = screen(&c);
+    assert!(s.is_keyboard_only() && !s.is_controller_only());
+    assert_eq!(s.side(), Side::Keyboard);
+    let view = s.view(&c);
+    assert_eq!(view.switch, None);
+    assert_eq!(view.groups[0].heading, "Must have a key");
+    assert_eq!(view.columns, ["Key 1", "Key 2", "Key 3"]);
+    // Up from the first row is Restore defaults: there is no switch.
+    s.update(&mut c, &act(&[CursorUp]));
+    assert!(!s.is_on_switch());
+    assert_eq!(s.focus(), None, "Restore defaults");
+    s.update(&mut c, &act(&[CursorDown]));
+    assert_eq!(s.focus(), Some((CursorUp, 0)));
+    // Left and right move between slots, never to a controller side.
+    s.update(&mut c, &act(&[CursorRight, CursorRight, CursorRight]));
+    assert_eq!(s.side(), Side::Keyboard);
+    // A key is bound as ever, and leaving needs keys only.
+    bind(&mut s, &mut c, Info, 1, "F9");
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "Pop");
+    assert_eq!(c.keymap.action(chord("F9")), Some(Info));
+    // The buttons are left as they were.
+    assert_eq!(c.pad_bindings(), none);
+}
+
+/// ADR-0246: such a game's player is still held while a required action
+/// has no key, and the same bindings hold a game that takes a controller
+/// for its missing buttons.
+#[test]
+fn a_game_that_takes_no_controller_still_needs_a_key_for_each_required_action() {
+    let mut c = ctx();
+    c.game.controller = false;
+    let mut none = c.pad_bindings();
+    for &(action, ..) in &KEY_ROWS {
+        for slot in 0..SLOTS {
+            none.clear(action, slot);
+        }
+    }
+    c.set_pad_bindings(none).unwrap();
+    let mut s = screen(&c);
+    focus_on(&mut s, &mut c, Cancel, 0);
+    s.update(&mut c, &press("Delete"));
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    assert_eq!(s.side(), Side::Keyboard);
+    assert_eq!(s.message(), Some("Give Cancel a key first"));
+    // The same bindings in a game that takes one: the buttons are asked for.
+    c.game.controller = true;
+    let mut s = screen(&c);
+    assert!(!s.is_keyboard_only() && s.view(&c).switch.is_some());
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    assert_eq!(s.side(), Side::Controller);
+    assert_eq!(s.message(), Some("Give Cursor up a button first"));
+}
+
+/// ADR-0246: the screen opens on the keys whatever was pressed last, and
+/// a platform with no keyboard shows the buttons whatever the game says.
+#[test]
+fn a_game_that_takes_no_controller_opens_on_the_keys_unless_there_are_none() {
+    let mut c = pad_ctx();
+    c.game.controller = false;
+    let s = KeyBindingsScreen::new(&c, &KEY_ROWS);
+    assert_eq!(s.side(), Side::Keyboard);
+    assert!(s.is_keyboard_only());
+    c.platform.keyboard = Keyboard::Absent;
+    assert!(c.shows_controller());
+    let s = KeyBindingsScreen::new(&c, &KEY_ROWS);
+    assert_eq!(s.side(), Side::Controller);
+    assert!(s.is_controller_only() && !s.is_keyboard_only());
+    assert_eq!(s.view(&c).switch, None);
+}
+
 /// Ticket 1045: a game's own painter paints the same view instead.
 #[test]
 fn a_game_may_paint_the_view_its_own_way() {
@@ -1567,4 +1685,210 @@ fn only_the_row_after_the_actions_is_restore_defaults() {
     assert_eq!(s.focus(), None);
     assert!(!s.is_on_switch());
     assert!(s.view(&c).restore.focused);
+}
+
+#[test]
+fn the_focused_slot_is_handed_to_the_game() {
+    let c = crate::toy::marked();
+    let black = c
+        .palette
+        .engine(crate::frame::color::EngineColor::Background);
+    let spec = ConsoleSpec::text(100, 32);
+    let mut buf = GlyphBuffer::with_spec(
+        spec,
+        crate::frame::glyph_buffer::Cell::new(' ', black, black),
+    );
+    screen(&c).draw(&c, &mut buf);
+    let marked = crate::toy::marked_rows(&buf);
+    assert_eq!(marked.len(), 1, "{marked:?}");
+    assert_eq!(marked[0].0, crate::frame::draw::PanelKind::KeyBindings);
+}
+
+#[test]
+fn the_games_hook_frames_the_key_bindings_panel_by_its_kind() {
+    let c = crate::toy::framed();
+    let black = c
+        .palette
+        .engine(crate::frame::color::EngineColor::Background);
+    let spec = ConsoleSpec::text(100, 32);
+    let mut buf = GlyphBuffer::with_spec(
+        spec,
+        crate::frame::glyph_buffer::Cell::new(' ', black, black),
+    );
+    screen(&c).draw(&c, &mut buf);
+    let kind = crate::toy::kind_tile(crate::frame::draw::PanelKind::KeyBindings);
+    assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
+}
+
+/// A frame where `keys` were let go.
+fn let_go(keys: &[&str]) -> FrameInput {
+    act(&[]).with_released_keys(keys.iter().map(|k| chord(k).key).collect())
+}
+
+#[test]
+fn a_bare_modifier_goes_in_the_slot_when_let_go_alone() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    assert!(s.is_capturing(), "waiting for the key it may shift");
+    // Another key let go meanwhile changes nothing.
+    s.update(&mut c, &let_go(&["g"]));
+    assert!(s.is_capturing());
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Shift")));
+}
+
+#[test]
+fn a_modifier_tapped_within_one_frame_goes_in_the_slot() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Ctrl").with_released_keys(vec![Key::Ctrl]));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Ctrl")));
+}
+
+#[test]
+fn a_key_after_the_modifier_is_captured_and_drops_it() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    s.update(&mut c, &press("Shift+z"));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Shift+z")));
+    // Ctrl then z puts plain z in the slot: a chord has only Shift.
+    focus_on(&mut s, &mut c, CursorUp, 1);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Ctrl"));
+    s.update(&mut c, &press("z"));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[1], Some(chord("z")));
+    // Its release after the capture ends binds nothing more.
+    let after = s.bindings().clone();
+    s.update(&mut c, &let_go(&["Ctrl"]));
+    assert_eq!(s.bindings(), &after);
+}
+
+#[test]
+fn a_key_down_in_the_frame_the_modifier_is_let_go_wins() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Alt"));
+    s.update(&mut c, &press("g").with_released_keys(vec![Key::Alt]));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("g")));
+}
+
+#[test]
+fn a_second_modifier_drops_the_first() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    s.update(&mut c, &press("Ctrl"));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(s.is_capturing(), "Ctrl went down after Shift");
+    s.update(&mut c, &let_go(&["Ctrl"]));
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Ctrl")));
+}
+
+#[test]
+fn a_modifier_held_before_the_capture_is_not_taken_on_its_release() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &press("Shift"));
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(s.is_capturing());
+}
+
+#[test]
+fn a_resume_forgets_the_waiting_modifier() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    // Shift let go and pressed again while suspended: its release after
+    // the resume is a press the screen never saw.
+    s.update(&mut c, &act(&[]).with_resumed(true));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Up")));
+}
+
+/// A set whose actions answer `all_rows`' three questions differently: one
+/// required, two optional, one the player can't rebind and one with no
+/// label, listed with an optional first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Mixed {
+    Map,
+    Jump,
+    Pause,
+    Debug,
+    Unlabelled,
+}
+
+impl ActionSet for Mixed {
+    type Group = ();
+    const ALL: &[Self] = &[
+        Self::Map,
+        Self::Jump,
+        Self::Pause,
+        Self::Debug,
+        Self::Unlabelled,
+    ];
+    fn name(self) -> &'static str {
+        match self {
+            Self::Map => "Map",
+            Self::Jump => "Jump",
+            Self::Pause => "Pause",
+            Self::Debug => "Debug",
+            Self::Unlabelled => "Unlabelled",
+        }
+    }
+    fn is_repeatable(self) -> bool {
+        false
+    }
+    fn is_required(self) -> bool {
+        self == Self::Jump
+    }
+    fn is_rebindable(self) -> bool {
+        self != Self::Debug
+    }
+    fn group(self) {}
+    fn ui(self) -> Option<UiAction> {
+        None
+    }
+    fn fixed_keys() -> &'static [(Chord, Self)] {
+        &[]
+    }
+    fn label_key(self) -> Option<&'static str> {
+        match self {
+            Self::Map => Some("map"),
+            Self::Jump => Some("jump"),
+            Self::Pause => Some("pause"),
+            Self::Debug => Some("debug"),
+            Self::Unlabelled => None,
+        }
+    }
+}
+
+#[test]
+fn all_lists_the_labelled_rebindable_actions_the_required_first() {
+    assert_eq!(
+        all_rows::<Mixed>(),
+        [
+            (Mixed::Jump, "jump", RowGroup::Required),
+            (Mixed::Map, "map", RowGroup::Optional),
+            (Mixed::Pause, "pause", RowGroup::Optional),
+        ]
+    );
+    // A set written by hand labels nothing, so `all` lists none of it.
+    assert_eq!(all_rows::<Action>(), []);
+    let c = ctx();
+    assert_eq!(KeyBindingsScreen::all(&c).view(&c).groups, []);
 }

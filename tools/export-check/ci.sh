@@ -3,7 +3,8 @@
 # CI's `export` job hands it as its `check` script, run from the
 # repository's root: check.sh on the package (ticket 3004), then the same
 # input gives the same exposure report (ticket 3081): every hash in it, the
-# program's and the archive's too. Then recipient.sh: two recipients' copies of
+# program's and the archive's too. In between, a desktop package is started
+# with no window (`shuyi try-package`, ticket 4808). Then recipient.sh: two recipients' copies of
 # the package, and the detector over them and over it (ticket 3302). Then
 # identity.sh: the fixture game's identity in its desktop package (ticket
 # 3049).
@@ -18,6 +19,20 @@ out="$game/dist/export/$target"
 here=$(cd "$(dirname "$0")" && pwd)
 
 bash "$here/check.sh" "$target" "$out"
+
+# The package started as players get it, with no window and, on Linux, no
+# display (ticket 4808): its report names the version and the pack.
+case "$target" in
+  windows|linux|macos)
+    package="$out/$(sed -n 's/^  "package": "\(.*\)",\{0,1\}\r\{0,1\}$/\1/p' "$out/export-report.json" | head -n 1)"
+    tried=$(env -u DISPLAY -u WAYLAND_DISPLAY cargo shuyi try-package "$package" | tr -d '\r') || failed=1
+    printf '%s\n' "$tried"
+    [ -z "${failed:-}" ] || { echo "ci: $package didn't start"; exit 1; }
+    for line in 'result: passed' 'pack: hello-grid.pack, stamp ' 'version: [0-9]' 'screen: [a-z]'; do
+      printf '%s\n' "$tried" | grep -q "^$line" || { echo "ci: the report has no \"$line\""; exit 1; }
+    done
+    ;;
+esac
 
 first="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/exposure-report.json"
 cp "$out/exposure-report.json" "$first"

@@ -6,7 +6,7 @@ use shuyi::assets::Formats;
 use shuyi::assets::format::AssetKind;
 use shuyi::assets::grid_map::{self, GridMap, MapFeature, MapFormat, MapText};
 use shuyi::assets::ron::Ron;
-use shuyi::core::TerrainId;
+use shuyi::core::{TerrainId, TerrainNames};
 use shuyi::prelude::*;
 
 use crate::rules::Puzzle;
@@ -20,13 +20,7 @@ pub const WALL: TerrainId = TerrainId(1);
 pub const TARGET: TerrainId = TerrainId(2);
 
 /// Each terrain's id in a level's legend, by [`TerrainId`].
-pub const TERRAIN_NAMES: [&str; 3] = ["floor", "wall", "target"];
-
-/// The terrain a legend's id names.
-pub fn terrain_named(name: &str) -> Option<TerrainId> {
-    let index = TERRAIN_NAMES.iter().position(|&n| n == name)?;
-    u16::try_from(index).ok().map(TerrainId)
-}
+pub const TERRAIN_NAMES: TerrainNames = TerrainNames::new(&["floor", "wall", "target"]);
 
 /// What a tile may hold besides its terrain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,7 +46,8 @@ pub const FORMAT: MapFormat<'static> = MapFormat::new(&[grid_map::DEFAULT_TILES]
 pub fn formats() -> Formats {
     let mut formats = Formats::standard();
     // The first format of its kind: never refused.
-    let _ = formats.register(MapText::<TerrainId, Feature>::new(FORMAT, terrain_named));
+    let levels = MapText::<TerrainId, Feature>::new(FORMAT, |n| TERRAIN_NAMES.named(n));
+    let _ = formats.register(levels);
     let _ = formats.register(Ron::<LevelList>::new());
     formats
 }
@@ -75,7 +70,8 @@ impl AssetKind for LevelList {
     const NAME: &'static str = "level list";
 }
 
-/// Reads every level the list in `levels.ron` names.
+/// Reads every level the list in `levels.ron` names: at least one, since
+/// the game starts on the first.
 pub fn read_all(bundle: &Bundle) -> Result<Vec<Level>, Vec<ContentError>> {
     // check-text: not player text, a file name
     let list = formats().load::<LevelList>(bundle, "levels.ron")?;
@@ -87,6 +83,12 @@ pub fn read_all(bundle: &Bundle) -> Result<Vec<Level>, Vec<ContentError>> {
             Err(problems) => errors.extend(problems),
         }
     }
+    if list.0.is_empty() {
+        errors.push(ContentError::new(
+            bundle.display_path("levels.ron"),
+            "the level list is empty: name at least one level",
+        ));
+    }
     if errors.is_empty() {
         Ok(levels)
     } else {
@@ -94,3 +96,23 @@ pub fn read_all(bundle: &Bundle) -> Result<Vec<Level>, Vec<ContentError>> {
     }
 }
 // ANCHOR_END: list
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use shuyi::assets::bundle::Layer;
+
+    use super::*;
+
+    /// A level list that names no level is the file's problem, not a
+    /// game with nothing to start on.
+    #[test]
+    fn an_empty_level_list_is_an_error_naming_its_file() {
+        let files = BTreeMap::from([("levels.ron".to_owned(), b"[]".to_vec())]);
+        let bundle = Bundle::new(vec![Layer::owned("files".to_owned(), files).unwrap()]);
+        let errors = read_all(&bundle).unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].to_string().contains("levels.ron"), "{errors:?}");
+    }
+}

@@ -192,6 +192,7 @@ impl Look {
 
 /// One layer of a [`Look`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Layer {
     /// Pictures between tiles.
     Corners(CornerLayer),
@@ -259,6 +260,7 @@ impl CornerLayer {
 
 /// A picture on each tile of some terrains.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TileLayer {
     /// The terrains that get the picture.
     pub of: BTreeSet<TerrainId>,
@@ -273,6 +275,34 @@ pub struct TileLayer {
 }
 
 impl TileLayer {
+    /// The picture `tile` on each tile of the terrains `of`, the same
+    /// whatever its neighbours: no terrain [`beside`](Self::beside) and no
+    /// [`sides`](Self::sides).
+    #[must_use]
+    pub const fn new(of: BTreeSet<TerrainId>, tile: ImageRect) -> Self {
+        Self {
+            of,
+            tile,
+            beside: BTreeSet::new(),
+            sides: [None; MIXES],
+        }
+    }
+
+    /// This layer, its picture changed to `sides[mix]` where the
+    /// [`mix`] of the tile's four neighbours being of `beside` has one.
+    #[must_use]
+    pub fn with_sides(
+        self,
+        beside: BTreeSet<TerrainId>,
+        sides: [Option<ImageRect>; MIXES],
+    ) -> Self {
+        Self {
+            beside,
+            sides,
+            ..self
+        }
+    }
+
     /// The picture of a tile whose neighbours mix as `sides`.
     pub fn picture(&self, sides: u8) -> ImageRect {
         let at = usize::from(sides);

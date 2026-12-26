@@ -10,6 +10,12 @@
 //! [`glyph::paint`] draws that view in a box over whatever is under it.
 //! A farming game's "Sell all 12 turnips?" and a platformer's "Restart the
 //! level?" are the same widget.
+//!
+//! The pointer answers too ([`Ask::point`], beside the keys): hover moves
+//! the focus, a click on an answer gives it. [`glyph::paint`] records the
+//! box and each answer as hit areas under the question's key
+//! ([`Ask::keyed`]); a game's own painter records the same (its module
+//! says how). A yes/no shows no answers and takes no pointer.
 
 pub mod glyph;
 pub mod view;
@@ -23,7 +29,9 @@ use shuyi_assets::keymap::{ActionSet, UiAction};
 use super::list::ListCursor;
 use crate::audio::{AudioQueue, MenuSound};
 use crate::ctx::{Ctx, GameData};
+use crate::frame::hit::{Hit, WidgetKey};
 use crate::input::help_keys::HelpKeys;
+use crate::input::pointer::PointerInput;
 
 /// A question and its answers, each a `T` the screen acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +47,8 @@ pub struct Ask<T> {
     /// The text key of the line naming the keys that answer, shown instead
     /// of the answers (a yes/no).
     keys: Option<&'static str>,
+    /// The key its skin records its hit areas under.
+    widget: WidgetKey,
 }
 
 impl<T: Copy + PartialEq> Ask<T> {
@@ -58,7 +68,23 @@ impl<T: Copy + PartialEq> Ask<T> {
             answers,
             cancel: None,
             keys: None,
+            widget: WidgetKey::default(),
         }
+    }
+
+    /// The same question with the widget key `widget` (0 by default): its
+    /// skin records its box and its answers under it, so a screen tells
+    /// the pointer's hits on it from those on its rows. A screen gives
+    /// each question a key other than its rows'.
+    #[must_use]
+    pub fn keyed(mut self, widget: WidgetKey) -> Self {
+        self.widget = widget;
+        self
+    }
+
+    /// Its widget key ([`keyed`](Self::keyed)).
+    pub fn widget(&self) -> WidgetKey {
+        self.widget
     }
 
     /// The same question focused on `answer` (on the first while it isn't
@@ -111,6 +137,47 @@ impl<T: Copy + PartialEq> Ask<T> {
         None
     }
 
+    /// Takes this frame's pointer ([`FrameInput::pointer`]), beside the
+    /// actions ([`handle`](Self::handle)). On a frame the pointer moved
+    /// over one of this question's answers the focus goes there, with the
+    /// menu's move sound on `audio` when it moved (a pointer that stays
+    /// still never takes the focus back from the keys). A click on an
+    /// answer moves the focus there and gives that answer, as Confirm
+    /// does; its sound is the screen's, as for [`handle`](Self::handle).
+    /// A click anywhere else gives nothing: a question is closed by its
+    /// answers or by Cancel. A yes/no ([`Ask::yes_no`]) shows no answers,
+    /// and ignores the pointer. An answer is this question's when its hit
+    /// area has the question's key ([`keyed`](Self::keyed)).
+    ///
+    /// [`FrameInput::pointer`]: crate::input::FrameInput::pointer
+    pub fn point<V>(
+        &mut self,
+        pointer: Option<&PointerInput>,
+        audio: &mut AudioQueue<V>,
+    ) -> Option<T> {
+        let pointer = pointer?;
+        if let Some(i) = self.answer_at(pointer.clicked) {
+            self.cursor = core::mem::take(&mut self.cursor).at(i);
+            return self.focus();
+        }
+        if pointer.moved
+            && let Some(i) = self.answer_at(pointer.over)
+            && i != self.cursor.focus()
+        {
+            self.cursor = core::mem::take(&mut self.cursor).at(i);
+            audio.menu(MenuSound::Move);
+        }
+        None
+    }
+
+    /// The answer of this question at `hit`, if it is one; never for a
+    /// yes/no, which shows none.
+    fn answer_at(&self, hit: Option<Hit>) -> Option<usize> {
+        let hit = hit.filter(|h| h.widget == self.widget && self.keys.is_none())?;
+        let i = usize::try_from(hit.item()?).ok()?;
+        (i < self.answers.len()).then_some(i)
+    }
+
     /// Moves the focus one answer on (`forward`) or back, wrapping.
     fn step<V>(&mut self, forward: bool, audio: &mut AudioQueue<V>) {
         if self.cursor.step(forward, true, |_| true) {
@@ -153,6 +220,7 @@ impl<T: Copy + PartialEq> Ask<T> {
             keys: self
                 .keys
                 .map(|key| ctx.text_styled_with_keys(key, keys, &[], &[])),
+            widget: self.widget,
         }
     }
 }
@@ -172,3 +240,6 @@ impl Ask<bool> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pointer_tests;

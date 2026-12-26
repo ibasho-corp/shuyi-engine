@@ -371,12 +371,12 @@ refuses a screenshot on such a signal was found. None was tried here either.
 
 **Where the materials are.** Ticket 2093 moved `tools/research/` out of
 the engine, with its history, to
-[`shuyi-engine-research`](https://github.com/Zafnok/shuyi-engine-research)
+[`shuyi-engine-research`](https://github.com/ibasho-corp/shuyi-engine-research)
 (this study is its
-[`2915/`](https://github.com/Zafnok/shuyi-engine-research/tree/main/2915)).
+[`2915/`](https://github.com/ibasho-corp/shuyi-engine-research/tree/main/2915)).
 The paths below are as they were in the engine: they run in a checkout of
 the engine's commit
-[`f4b902f8`](https://github.com/Zafnok/shuyi-engine/tree/f4b902f89e317504bcf1a4fc3544517923ca1c77/tools/research),
+[`f4b902f8`](https://github.com/ibasho-corp/shuyi-engine/tree/f4b902f89e317504bcf1a4fc3544517923ca1c77/tools/research),
 the last that has them, or with that repository cloned into
 `tools/research/`.
 

@@ -11,6 +11,11 @@
 //! I/O, no clock, no threads and no floats, so the same sends, and the
 //! same faults' seed, give the same deliveries on every target.
 //!
+//! **A server isn't for the open internet yet.** A client that leaves and
+//! joins again, or opens links again and again, can make a server send a
+//! round's whole history each step. Keep a server off the open internet
+//! until the release that fixes this.
+//!
 //! ```
 //! use shuyi_net::{Channel, MemoryNetwork, NetEvent, Transport};
 //!
@@ -71,16 +76,38 @@
 //! seats players and bots, steps the real sim, and sends every step's
 //! inputs, encoded by [`room::wire`], so each client steps its own copy
 //! with exactly those. A game gives it its rules through
-//! [`room::RoomGame`].
+//! [`room::RoomGame`]. [`director`] is quick play over rooms: a
+//! [`director::Director`] seats each player who asks to play in a room
+//! with a free seat, and opens rooms up to a cap.
+//!
+//! [`lockstep`] plays a turn game between peers: each runs the same
+//! [`TurnRules`](shuyi_core::TurnRules) from the same seed, sends only its
+//! commands with the state's hash after each, and checks every peer's
+//! against its own. Its handshake refuses another build, a peer that comes
+//! back is sent the history, and a hash that differs stops the match at
+//! the first command whose result differs. With the `commit-reveal`
+//! feature, `lockstep::reveal` makes rolls no one peer chooses.
+//!
+//! The `fuzz` feature's `fuzz` module is the engine's own fuzz driver of
+//! lockstep's messages (ADR-0172); no game turns it on.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![forbid(unsafe_code)]
 // No floats anywhere: delivery is in whole steps, chances in per mille.
 #![cfg_attr(not(test), deny(clippy::float_arithmetic))]
 
+pub mod director;
 mod faults;
+// The engine's own fuzz driver (ADR-0172): semver doesn't cover it.
+#[cfg(feature = "fuzz")]
+#[doc(hidden)]
+pub mod fuzz;
+pub mod lockstep;
 mod memory;
 pub mod room;
+mod stats;
 mod transport;
 
 pub use faults::Faults;
 pub use memory::{MemoryEndpoint, MemoryNetwork};
-pub use transport::{Channel, DisconnectReason, NetEvent, NetStats, PeerId, SendError, Transport};
+pub use stats::{Counts, NetRates, NetStats, PeerStats, Rate, RoundTrip};
+pub use transport::{Channel, DisconnectReason, NetEvent, PeerId, SendError, Transport};

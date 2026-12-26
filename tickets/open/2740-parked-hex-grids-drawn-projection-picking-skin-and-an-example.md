@@ -1,11 +1,12 @@
 ---
 id: "2740"
-title: "Parked: Hex grids drawn: a hex projection with picking, the glyph skin in offset rows, and a small hex example with its guide"
+title: "Hex grids drawn: a hex projection with picking, the glyph skin in offset rows, and a small hex example with its guide"
 type: feature
 milestone: "Engine: hex grids"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2121", "2511", "3039"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2740 — Hex grids drawn: projection, picking, skin and an example
 
-> **Parked** (Nick, 2026-10-20, choosing hex grids as a kind of game the engine serves; Visions of Shuyi is "the first game I want to be launched with the engine"): like real-time strategy, visual novels and detective games, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Waits with the other new genres** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): hex grids are a planned direction (`docs/guides/README.md`), and new directions start once Shuyi Crew and Shuyi Studio are fully ready. 2121 is the first hex ticket and blocks this one; nobody starts either before Nick unparks hex grids. It is tier 2 since 2026-11-28 (*parity with the other engines is tier 2*).
 
 ## Context
 
@@ -42,6 +43,14 @@ What Shuyi has today:
   `GlyphStyle::view_tiles` and `GlyphStyle::layout` count
   `TILE_W_CELLS` cells to a tile. `GlyphSkin` has public fields and a
   `const fn new`; the toy and Hello, Grid build it in `const` items.
+- The ranges (`crates/ui/src/grid/ranges.rs`): both skins ask
+  `RangeShow` how a range's tiles look. `overlays` draws an outline or a
+  slab's shadow from a tile's four square neighbours, its top and bottom
+  sides a full tile wide, and `spread_at` counts a Manhattan distance.
+  All of it is public and takes no projection. On offset rows a tile's
+  top and bottom each touch two tiles, half a tile wide each, so an
+  outline would run through a range or miss half an edge. The default,
+  `RangeShow::TINT`, uses neither, so a plain snapshot wouldn't show it.
 - The path arrow (`crates/ui/src/grid/path.rs`) draws straight legs
   between four-way neighbours: `segment` and `arrowhead` match on
   `(1, _)`, `(-1, _)`, `(_, 1)` and the rest. The threat arrows
@@ -96,6 +105,9 @@ Why it matters:
 - **The end goal** (2026-10-19): an agent asked for "a hex strategy
   game" starts from this example and its guide.
 
+Amended 2026-12-22 (audit): adds range outlines, slabs and spread on hex rows, builds the grid without two number pairs in a row (ADR-0151), names the split, says it waits with the other new genres, and
+covers 4622 removing `glyph::Layout`.
+
 ## Nick input
 
 None.
@@ -127,9 +139,11 @@ None.
     tile, origin: Pos, dx, dy)` and make `Grid::tile_px` and
     `Grid::rect_at` call it with the grid's origin; `place` keeps its
     signature and calls it with the origin `(0, 0)`;
-  - `Grid::hex(origin, corner, tile, tiles, scale, projection:
-    HexProjection)`, a `const fn` beside `Grid::top_down`.
-    `Grid::bounds`, pointy top: `tiles.0 × tile.w + tile.w / 2` across
+  - `Grid::hex(origin, tile, projection: HexProjection)`, a `const fn`
+    beside `Grid::top_down` that takes the same two parts; the corner,
+    the tiles and the zoom come from today's `with_corner`,
+    `with_tiles` and `with_scale` (no constructor takes two pairs,
+    ADR-0151). `Grid::bounds`, pointy top: `tiles.0 × tile.w + tile.w / 2` across
     and `(tiles.1 − 1) × step + tile.h` down, empty for no tiles; flat
     top swaps them. `Grid::at_art_size` divides `step` by the zoom as
     it does the tile;
@@ -180,6 +194,17 @@ None.
     threat arrows and 2405's pointer follow it;
   - both cursor looks (`CursorLook::Pulse` and `Flat`) draw on the
     shifted cells;
+  - **the ranges** (`ranges.rs`): `RangeShow` gets new methods beside
+    `overlays`, `strength` and `spread_at` that also take the map's
+    projection (from `Layout::grid`), and `draw_tiles_shown` calls them.
+    Today's three keep their signatures and their square answers (the
+    sprite skin and a game call them), so this is additive. On pointy
+    rows a tile has six sides: left and right as today, and a top and a
+    bottom of two half-width stretches each, open when the tile that
+    stretch touches is in no range. The outline and a slab's lower
+    shadow follow those sides. The spread, a `RangeLook::Fill`'s
+    included, counts `HexLayout::distance`. `Relief::Tiles` and the
+    waves don't change;
   - **the path arrow** (`path.rs`): a step between two rows (`dy` of
     ±1, `dx` of −1, 0 or 1) is a line `LINE_W` pixels wide between the
     two tiles' middles. The first step's line starts where it leaves
@@ -197,14 +222,31 @@ None.
     so its `match` tests `dy` first (no change on a square map, where
     one of the two is always 0);
   - every square-map snapshot stays as it is.
+- **Either order with 4622:** if 4622 is done, there is no
+  `glyph::Layout` and no `tile_to_cell`: `GlyphStyle::grid` gives the
+  `Grid`, so it alone returns `Grid::hex` for hex rows (the skin's
+  `hex_rows` reaches it), `cell_of` gives a shifted tile's cell with no
+  change, and `Layout::with_hex_rows`, `Layout::cells` and `Layout::grid`
+  in this ticket (the glyph-skin and perspective bullets, step 3 and the
+  `cell_of` unit test) are not written, nor is Context's account of
+  `Layout` still true; if not, as written here.
 - **The cursor and steering need no change** (2121's ADR). A test
   steers a path across rows on a hex map with the four directional
   actions alone, the cheapest path coming from `find_path` with
   `PathOptions::default().with_topology(Topology::Hex(layout))`.
-- **The perspective marker.** **Either order with 1120:** if 1120 is
-  done, add `HexGrid` to `shuyi_core::perspective` (ADR-0009 §3), with
-  `Projection::Hex` as its projection in `shuyi-ui`. If not, nothing
-  here: 1120 adds it (its clause says so).
+- **The perspective marker.** Add `HexGrid` to `shuyi_core::perspective`
+  (ADR-0009 §3; 2184 wrote the module), a unit struct implementing
+  `Perspective` with `NAME` its catalog id (`hex-grid`) and listed in
+  `tools/exhaustive.ron` beside `TopDownGrid`, and implement
+  `shuyi_ui::frame::perspective::Perspective2d` for it. Its
+  `PROJECTION` is one constant per marker, but `Projection::Hex`
+  carries the map's `HexProjection` (its layout and row offset, set
+  per map by `Layout::with_hex_rows`), which no constant can hold.
+  So the hex drawing reads its projection from the map
+  (`Layout::grid`), never from `P::PROJECTION`, for every offset
+  `with_hex_rows` accepts; this ticket changes `Perspective2d` to say
+  so (a method that takes the map's layout, or a projection kind in
+  place of the value) and 1120's world layers read it the same way.
 - **`examples/hello-hex`**, a turn game written the short way 2511's
   minimal template writes a game (its prelude and `run_game`), on the
   `shuyi` crate alone, drawn
@@ -265,10 +307,15 @@ None.
 - **What changes for the game:** additive. `Projection` gains a
   variant and `GlyphSkin` a field, and both are `#[non_exhaustive]`
   since 2082. No game snapshot changes.
-- **Size:** if the PR passes about 600 changed lines without fixtures
-  and snapshots, move the example and the guide, with their acceptance
-  criteria, to a follow-up ticket, parked with this one (the
-  `write-ticket` skill), and say so in the PR.
+
+**Estimated size:** about 1,600 lines (code 700, tests 650, docs 250),
+an estimate from the steps, not a count.
+
+**Split:** past 900 lines, split off steps 5 and 6 (`examples/hello-hex`,
+the guide and the catalog's answer, with their acceptance criteria)
+into a new ticket blocked by this one, and put its id in place of 2740
+in 2771's `blocked_by`. The estimate is past that, so write that ticket
+before starting.
 
 **Out (do not do):**
 - a hex sprite skin: a picture per tile, tints and a cursor in the
@@ -291,18 +338,19 @@ None.
 
 1. Read 2121's ADR and `shuyi_core::hex`, 2013's ADR,
    `crates/ui/src/grid/layout.rs`, `glyph.rs`, `glyph/style.rs`,
-   `glyph/cursor.rs`, `path.rs` and `threat.rs`, and 2405's picking
+   `glyph/cursor.rs`, `ranges.rs`, `path.rs` and `threat.rs`, and
+   2405's picking
    (`tile_at` in `layout.rs` and `skin.rs`).
 2. Write `HexProjection`, `place_at`, `Grid::hex`, `bounds`,
    `at_art_size` and the picking, with unit and property tests.
 3. Add `GlyphSkin::with_hex_rows` and `Layout::with_hex_rows`, move
-   `draw_tiles` onto `tile_to_cell`, and lay the tiles, the cursor and
-   the path on hex maps, with snapshots. Check every square snapshot is
-   unchanged.
+   `draw_tiles` onto `tile_to_cell`, and lay the tiles, the ranges, the
+   cursor and the path on hex maps, with snapshots. Check every square
+   snapshot is unchanged.
 4. Give 2405's picking its hex case, then do the either-order items
    (1126, 1120, 2336, 2374).
-5. Write `examples/hello-hex` with its tests and pictures, and add it
-   to CI's `wasm` job, the `run-gates` skill and Pages.
+5. Write `examples/hello-hex` with its tests, pictures and card, and its
+   two lines in the gates' `wasm` gate. No workflow changes.
 6. Write the guide, do the 2003 and 2004 items, and run the gates.
 
 ## Acceptance criteria
@@ -316,12 +364,16 @@ None.
 - [ ] On a hex map, no two tiles of the glyph skin share a cell, and the
       tiles whose cells share an edge with a tile's cells are exactly
       its drawn neighbours (property test over small maps).
+- [ ] With `RangeShow::TINT.outlined()` on a hex map, a stretch of
+      outline is drawn exactly where a tile in a range meets a tile in
+      none or the view's edge (property test over small maps and random
+      ranges).
 - [ ] A path steered across rows with the four directional actions is
       drawn from middle to middle, and its snapshot is reviewed.
 - [ ] Every existing snapshot passes unchanged (the glyph and sprite
       skins, the toy, Hello, Grid).
-- [ ] `cargo xtask api` reports no break of `Projection` or
-      `GlyphSkin`.
+- [ ] `cargo xtask api` reports no break of `Projection`, `GlyphSkin`
+      or `RangeShow`.
 - [ ] The example's playthrough, bot, replay and `frame-png` pictures
       pass in CI, and CI's `wasm` job builds its web build and runs its
       `check --target all`.
@@ -338,9 +390,9 @@ None.
   row's end and outside the map; `tile_to_cell` on shifted and
   unshifted rows, and `cell_of(&layout.grid(), tile) ==
   tile_to_cell(tile, &layout)` on a hex map.
-- Property: the picking, camera and shared-edge criteria above.
+- Property: the picking, camera, shared-edge and outline criteria above.
 - Snapshot / integration: a hex map in the glyph skin with a range, the
-  cursor in both looks, a path and a threat arrow; the example's
+  same with an outline and a slab, one spreading, the cursor in both looks, a path and a threat arrow; the example's
   Harness playthrough, bot, replay and pictures.
 
 ## Completion notes

@@ -1,19 +1,20 @@
 ---
 id: "2386"
-title: "Parked: Split screen per seat: a view for each player, cameras that follow, a HUD rectangle, the spare quarter, flashes in one view, and a check that views fit the target"
+title: "Split screen per seat: a view for each player, cameras that follow, a HUD rectangle, the spare quarter, flashes in one view, and a check that views fit the target"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
-blocked_by: ["1120", "2385", "2406", "2339", "2340", "2018", "2392"]
+status: todo
+blocked_by: ["1120", "2385", "2406", "2339", "2340", "4153", "2018", "2392"]
 nick_input: none
 completed:
 ---
 
 # 2386 — Split screen per seat
 
-> **Parked** (Nick, 2026-10-24: "These will be parked since they're not needed for Visions of Shuyi"): local split screen waits until Nick unparks it. Visions of Shuyi is turn-based and plays hotseat on one shared view, so nothing here is for the game. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): split screen moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -106,7 +107,7 @@ None. Unparking is Nick's call, as for every parked ticket.
   - **A flash in one view**: `SplitScreen::flash(seat, Flash)` (2340's
     `Flash`) shows on that seat's view only: the veil (2339) drawn
     clipped to the view's rectangle, by every painter. The player's
-    flashing settings and 2340's photosensitivity rules apply to it as
+    flashing settings and 4153's photosensitivity rules apply to it as
     to a whole-frame flash: a flash in one view counts toward the same
     limits, so four views flashing in turn don't pass what one may.
     1120's shake per camera already moves one view only.

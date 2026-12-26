@@ -1,9 +1,9 @@
 ---
 name: shuyi-dialogue
-description: Write a game's talk on Shuyi Engine in `.dlg` files (scenes, speakers placed left and right, narration, reply choices, `@if` blocks, music changes), read them through the format registry, check them against the game's rules, and play them one text box at a time in the engine's text box. Use when adding or changing a scene of dialogue, a choice the player answers, the screen that plays a talk, or the checks a game's scenes keep to. Not for a timed sequence of shots with no reading (shuyi-cinematic), or for a screen with no talk in it (shuyi-screen).
+description: Use when adding or changing a scene of dialogue, a choice the player answers, the screen that plays a talk, or the checks a game's scenes keep to. Covers `.dlg` files (speakers, narration, replies, `@if`, story variables, music) and the text box. Not for timed shots with no reading (shuyi-cinematic) or a screen with no talk (shuyi-screen).
 license: MIT OR Apache-2.0
 metadata:
-  version: "1.0"
+  version: "1.2"
 ---
 
 # Dialogue
@@ -80,9 +80,15 @@ scout: I'll keep watch.
   shown. Every reply rejoins the scene after the block.
 - `@if <id>` … `@else` … `@endif`: lines that play only while that
   character is there (`Present`), and the lines played instead.
+- `@var $name <default>`, `@set $name = <value>` and `@if <test>`: the
+  story's variables (below).
 - Text holds any character but a control character. `check` names a
   character the font atlas can't draw, with its file and key; `font-atlas`
-  adds it if the font has it.
+  adds it if the font has it. A game whose text keeps to plain ASCII says
+  so in its limits, `.with_text_chars(TextChars::Ascii)`: each other
+  character of a line, a reply, a caption or a direction is then an error
+  at its column, with its ASCII spelling (`’` is `'`, `…` is `...`).
+  Comments are not checked.
 
 Every speech, narration and reply line has a line id,
 `<scene id>_<8 hex>`, a hash of who says it and its English. Translations
@@ -103,7 +109,9 @@ map) with a type that implements `Directive`: the parser hands it every
 
    `import` reads it through the engine's `.dlg` format: every syntax
    and structure error (an unknown line, a bad id, a block left open, a
-   missing `@end`, text that isn't ASCII), each with its line.
+   missing `@end`, a control character in text), each with its line. A
+   game that keeps its text ASCII registers the format so:
+   `formats.replace(Dlg::<Cue>::new().with_text_chars(TextChars::Ascii))`.
 
 2. **Read it into the game's data.** On the short path the game's own
    part of its data is a stage's `Own`, which its `own` function reads
@@ -113,13 +121,15 @@ map) with a type that implements `Directive`: the parser hands it every
    pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
        let file = Formats::standard().load::<DialogueFile>(bundle, TALK)?;
        let scripts = scripts_from_parsed([file], &Rules)?;
-       Ok(Own { scenes: scripts.table })
+       Ok(Own { scenes: scripts.table, story: scripts.story })
    }
    ```
 
-   `scripts_from_parsed` runs `check_scene` on each scene, then the
+   `scripts_from_parsed` runs `check_scene_in` on each scene (against
+   every file's story variables), then the
    game's own `SceneRules::scene_problems`, then `check_duplicates`
-   across files. `scripts.table` is a `DialogueTable`: `get(id)` gives a
+   across files. `scripts.story` is the files' story variables (below).
+   `scripts.table` is a `DialogueTable`: `get(id)` gives a
    scene. Every problem reaches `cargo shuyi check`.
 
 3. **Give the game's rules** with a type that implements `SceneRules`.
@@ -128,8 +138,13 @@ map) with a type that implements `Directive`: the parser hands it every
    - `limits`: a `DialogueLimits`, the cells per line of the box
      (`box_width`), its lines per page (`box_lines`), the longest line
      (`max_text`) and reply (`max_option`), how many replies a choice
-     offers (`min_options`, `max_options`), and the most lines in one
-     reaction (`max_reaction_texts`);
+     offers (`min_options`, `max_options`), the most lines in one
+     reaction (`max_reaction_texts`), and the characters text may hold
+     (`text_chars`: `TextChars::Any`, or `TextChars::Ascii`). Build it in a `const` with
+     `DialogueLimits::new(box_width, box_lines)`, which takes the rest
+     from the box (a line fills one page, a reply 30 cells, 2 to 4
+     replies, 3 lines a reaction), and change any with its `with_<field>`
+     (`.with_max_text(200)`);
    - `tokens`: the game's own `{tokens}` in text (`NoTokens` for none);
    - and if it wants: `can_speak`, `expression_problem`,
      `speech_problem`, `music_problem` and `scene_problems`.
@@ -138,6 +153,17 @@ map) with a type that implements `Directive`: the parser hands it every
    expressions the game doesn't know, text too long for the box, replies
    too many or too few, an `@if` that leaves the screen different either
    way, music cues the game lacks, and two lines whose ids would clash.
+
+   A check of the game's own (in `scene_problems`) walks the scene with
+   `parsed.walk(|at| …)`: every step once, in file order, inside replies
+   and both parts of each `@if` block, with its line (`at.line`), its
+   `depth`, whether it is `in_reply` or `in_if`, and which `part` of the
+   block around it it is in (a reply's place, or 0 for an `@if`'s first
+   part and 1 for its `@else`); a block's `parts` give each reply's line.
+   `scene.texts_mut(|text| …)` changes every text a player reads
+   (captions, lines, replies) in place; `scene.texts_with_ids_mut(|id,
+   text| …)` does too, with each line's id (`None` for a caption), for a
+   pass that keeps something per line.
 
 4. **Play it** in a screen ([`example/talk.rs`](example/talk.rs) is a
    whole one):
@@ -165,7 +191,7 @@ map) with a type that implements `Directive`: the parser hands it every
      test, a switch each; `parsed.text_boxes(&present, &replies)` lists
      each text box's source line and step, and `parsed.text_box_at(line,
      &present, &replies)` which one a typed line falls in. A preview
-     program reads its folder with `shuyi_app::read_watched_folder`, so
+     program reads its folder with `shuyi::app::read_watched_folder`, so
      an optimized build plays each file the writer saves.
    - `TextBox::new(&text, width, lines, ctx.widths())` pages and types
      a line out, wrapped in cells (a wide character is two; Japanese
@@ -186,6 +212,190 @@ map) with a type that implements `Directive`: the parser hands it every
    --frames 1` answers with the frame as text (`/result/frame`), and
    `frame-png` draws it. The MCP session's `step` and `frame_png` do the
    same between calls.
+
+## Story variables
+
+What the story remembers (the player paid the toll, has 3 keys, saw the
+festival) is a variable: `$`, then a lowercase id. Declare each at a
+file's top, before its first scene, with its default, whose type is the
+variable's: `true`/`false`, a whole number, or `"text"` (ASCII; no
+fractions).
+
+```text
+@var $festival_done false
+@var $visits 0
+
+@scene shop
+@left keeper calm
+@set $visits = $visits + 1
+keeper: Seeds, tools, a bite to eat?
+@choice
+* earnest: How was the festival?
+  @set $festival_done = true
+  keeper: Loud. Lanterns everywhere.
+* wry: Just looking.
+@endchoice
+@if $festival_done and $visits > 0
+keeper: Come back for the harvest.
+@else
+keeper: Mind the step.
+@endif
+@end
+```
+
+- `@set $name = <value>` sets one when the scene reaches the line, read
+  or skipped. A value is a literal, a variable, `+` and `-` on numbers
+  (they stop at the `i64` bounds), or a test.
+- `@if <test>` is tested when the scene reaches it, after the `@set`
+  lines before it: `not`, `and`, `or`, parentheses, `== != < <= > >=`,
+  at most 16 levels. A bare id in a test is "this character is there"
+  (`@if scout and $trust > 2`). `@if scout` alone is settled when the
+  scene starts, as always: any one word that reads as an id names a
+  character, `@if true` too, so a test of one word goes in parentheses
+  (`@if (true)`).
+- One name declared in two files with two defaults is an error naming
+  both. `check` names a variable set or read but never declared, and a
+  value of the wrong type (`$gold == true`), each with its line.
+
+The game keeps the story in its own save, as plain data:
+
+- `StoryDecls` (`shuyi::core::prelude`) is every declaration:
+  `scripts.story` from `scripts_from_parsed`, or built in code with
+  `StoryDecls::new().bool("$met", false).int("$keys", 0)`. A new game's
+  story is `decls.start()`.
+- `StoryState` goes in the save type (`story: StoryState`). After loading,
+  call `story.reconcile(&decls)` and log what it returns (`Reconciled`,
+  which prints as `added $met; reset $keys; dropped $door`): it adds the
+  variables declared since the save was written at their defaults,
+  resets a value whose type the `@var` line changed (`$keys` was
+  `false`, now `0`) to its default, and drops a variable no longer
+  declared. A new, retyped or cut variable needs no new save version.
+  Carrying a value across a type change, or a rename, is the game's own
+  code under a new `SaveFormat::VERSION`. (`complete` only adds, and
+  leaves a retyped value that every test then reads as false.)
+- Play a scene over it with `DialoguePlayer::with_story(&scene, hooks,
+  &present, &story)` (`new` plays over no variables). When the scene
+  ends, `player.story_changes()` is what it set: a turn game sends them
+  as one command, whose rules call `story.apply(&changes)`.
+- `from_text_box_with`, `text_boxes_with` and `text_box_at_with` take the
+  story too; a preview has a switch for each true-or-false variable a
+  scene's tests read.
+- In a game's own code, `Test::parse("$keys >= 3")` and
+  `test.holds(&story, &|who| here(who))` (`shuyi::core::story`) test the
+  same way.
+
+## A scene inside a sequence
+
+A scene that is one step of more ("the mayor walks to the square, gives
+his speech, and the stalls open from then on") is an event sequence
+(`shuyi::core::sequence`): steps the rules run one at a time, which may
+wait. A sequence that runs a scene and sets a variable after it:
+
+```rust
+use shuyi::core::sequence::{EventSequence, EventStep};
+use shuyi::core::story::{Expr, VarName};
+
+/// The game's own steps: what a cue asks the game to do.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+enum Act {
+    WalkTo(String),
+}
+
+fn festival() -> Option<EventSequence<Act>> {
+    Some(EventSequence::new(
+        "festival",
+        vec![
+            EventStep::Await(Act::WalkTo("square".to_owned())),
+            EventStep::Dialogue("festival_speech".to_owned()),
+            EventStep::set(VarName::new("$stalls_open")?, Expr::Bool(true)),
+        ],
+    ))
+}
+```
+
+- The rules keep a `SequenceRunner` (`shuyi::core::prelude`) beside the
+  `StoryState`, and call `runner.run(&sequences, &mut story, &mut cues)`:
+  it runs until a step waits, setting the story's variables, and pushes a
+  `Cue` for each step the game does. On `Cue::Dialogue(scene)`, play that
+  scene (`DialoguePlayer::with_story`). When it ends, check that the
+  runner still waits on that scene (`runner.waiting() ==
+  Some(&Waiting::Dialogue(scene))`, `shuyi::core::sequence::Waiting`):
+  only then apply `player.story_changes()` and call `runner.finish()`,
+  then `run` again. A scene that outlived its wait (the runner was
+  loaded or replaced meanwhile) changes nothing.
+- `Await` waits on `finish()` too (an actor arrived). `Wait(n)` waits on
+  `runner.advance(k)`, `k` the turns or steps that passed: call
+  `advance(1)` once a turn or a step, never `advance(n)` once. In a turn
+  game each of these is a command.
+- After loading a save, `runner.pending(&sequences)` is the cue it still
+  waits on, if any: start that scene or walk again, since the save holds
+  the runner but not the game's work on it.
+- A sequence's tests (`EventStep::If`) read story variables only, never
+  who is there.
+
+A game writes its sequences in files, one a file, its id the file's name
+(`sequences/festival.ron` is `festival`): the format
+`shuyi::assets::sequence::SequenceRon::<Act>`, registered at start-up,
+reads each as written, and `sequence::check` checks them all at load
+and builds the sequences `run` takes. `Act` derives `Deserialize` (it
+owns its text), and `Clone` for the check.
+
+```ron
+(
+    steps: [
+        Await(WalkTo("square")),
+        Dialogue("festival_speech"),
+        Set(var: "$stalls_open", value: "true"),
+        If(when: "$gold >= 3", then: [Run("stalls_open")]),
+    ],
+)
+```
+
+```rust
+use shuyi::assets::format::AssetPath;
+use shuyi::assets::sequence::{self, SequenceFile, SequenceSource};
+
+let files = formats.load_under::<SequenceFile<Act>>(&bundle, "sequences")?;
+let paths: Vec<AssetPath> = files.keys().map(|p| AssetPath::in_bundle(&bundle, p)).collect();
+let sources: Vec<_> = paths
+    .iter()
+    .zip(files.values())
+    .map(|(path, file)| SequenceSource::new(path.shown(), path.stem(), file))
+    .collect();
+let sequences = sequence::check(&sources, &scene_ids, &decls)?;
+```
+
+`check` gets the ids of the game's scenes and its story declarations,
+and names each problem's file and step's line: a `Run` of an id no file
+has, a cycle of `Run`s, a chain of `Run`s or `If`s more than 16 deep,
+`Wait(0)`, a scene the game lacks, a test or a value that doesn't read
+or whose type is wrong, a variable never declared, and a character's id
+in a test or a value. A `Set`'s value and an `If`'s test are text in the
+story language; `otherwise` may be left out.
+
+## Quests a scene starts
+
+A quest ("bring the mayor's letter to the smith") is objectives over the
+story's variables: a scene sets one with `@set`, and a quest that tests
+it starts, or an objective is done. The quest counts nothing itself.
+The rules keep a `QuestLog` (`shuyi::core::prelude`) beside the
+`StoryState`, and call `log.update(&quests, &story)` when a game
+starts or loads (after `story.reconcile(&decls)`), and after anything
+that changes the story (a scene's changes applied, a sequence's `run`):
+it gives back each `QuestEvent` once. A worked quest, and what to do
+with its events, is in [references/quests.md](references/quests.md).
+
+The quests are built in code, or written in files
+(`quests/farm.ron`, a list `(quests: [...])` a file): the format
+`shuyi::assets::quest::QuestRon`, registered at start-up, reads each,
+and `quest::check(&files, &english, &sequence_ids, &decls)` checks them
+all at load and gives the `Vec<QuestDef>` `update` takes. A quest's
+fields are `id`, `title`, `summary` (text keys), `starts_when`,
+`objectives`, and optionally `fails_when` and `sequence`; an
+objective's are `id`, `text`, `done_when`, and optionally `optional:
+true`, `shown_when` and `progress: (var: "$wolves", target: 5)`. Tests
+are text, as an `@if`'s; an optional field is its value, never
+`Some(…)`. Each problem names its file and line.
 
 ## A preview for your writer
 
@@ -245,6 +455,9 @@ over the scene), so the game's keymap needs nothing new.
 - A game on the short path has its English only (`files/en.ron`). The
   line ids are what a language pack's dialogue text and voice clips
   attach to, in a game whose data gives packs.
+- Voice clips from Qwen3-TTS, an outside program: `shuyi voice setup`
+  once, the tools' `voices`, then `voice make`
+  ([references/voices.md](references/voices.md)).
 - `@music` lines play only in a game with music (its own `GameData` and
   audio manifest): the player keeps the last one reached for
   `take_music()`.
@@ -272,3 +485,13 @@ line, the narration, both replies, the first reply's reaction, and the
 title again after the second. It drops the `@endchoice`, and `import`
 names line 9. It makes a line too long for the box, and `check` names
 line 11. Fixed, every gate passes.
+
+[`example-story.ron`](example-story.ron) plays a farming game's
+shopkeeper ([`example/shop.dlg`](example/shop.dlg)) in the same screen:
+asked about the festival, the reply's `@set` makes the `@if` after the
+choice play its first part, and just looking plays the `@else`. It reads
+a variable never declared, and `check` names line 18; it sets the
+true-or-false to `1`, and `check` names line 14. Its test
+[`example/old_save.rs`](example/old_save.rs) loads the RON text of an
+older save, with `$visits` saved as a true-or-false, a cut `$lantern`
+and no `$festival_done`, and reconciles it with the shop's declarations.

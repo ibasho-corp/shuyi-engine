@@ -3,7 +3,8 @@ id: "2152"
 title: "What threatens a piece if it stood on a tile: each other piece searched once, searched again only when the moved piece could change its moves"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2151"]
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1420, which puts the game's threat planner
    on this once it lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1420-threat-planner-on-the-engines-threat-queries.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1420-threat-planner-on-the-engines-threat-queries.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** while the player hovers a move's
    destination, show which enemy pieces could strike the piece there,

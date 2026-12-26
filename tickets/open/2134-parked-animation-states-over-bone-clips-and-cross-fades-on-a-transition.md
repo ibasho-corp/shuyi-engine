@@ -1,11 +1,12 @@
 ---
 id: "2134"
-title: "Parked: Animation states over bone clips: the state machine picks the skeletal module's clips and cross-fades them on a transition"
+title: "Animation states over bone clips: the state machine picks the skeletal module's clips and cross-fades them on a transition"
 type: feature
 milestone: "Engine: animation"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2104", "2105", "2109", "2231"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2134 — Animation states over bone clips
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): a follow-up of the parked state machines over clips (2104) and the parked skeletal module (2105), and a follow-up of parked work is parked, so it starts after both are unparked and done (and after 2109 and 2231, which they wait for too). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -172,9 +173,9 @@ None.
 
 **Out (do not do):**
 - layers (an upper body on one graph over legs on another) and additive
-  poses: a follow-up if a game needs one;
+  poses: 2159 (parked);
 - blends of more than two clips at once by a parameter (Godot's
-  `BlendSpace2D` over poses): a follow-up if a game needs one;
+  `BlendSpace2D` over poses): 2159 (parked);
 - fades between frame clips: 2104 draws frames, which can't be mixed;
 - a fade written once per pair of states (Spine's `setMix`): here each
   transition has its own; a follow-up if graphs repeat themselves;

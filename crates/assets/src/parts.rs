@@ -70,7 +70,10 @@
 //! So adding a slot or a colour group to a set changes no other slot's
 //! roll: a mod that adds earrings leaves every face of a saved game as
 //! it was. The skin paints the [`Appearance`] it gives into a painted
-//! picture (ADR-0078), and paints it again when the person changes.
+//! picture (ADR-0078) with `shuyi_ui::frame::parts::paint`, behind
+//! `shuyi-ui`'s `parts` feature (which turns this one on), and paints it
+//! again when the person changes. A headless build rolls without
+//! painting.
 //!
 //! [`picture_set`]: crate::picture_set
 
@@ -83,10 +86,10 @@ use shuyi_core::rng::SimRng;
 
 use crate::error::{ContentError, codes};
 use crate::fnv::Hasher;
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, join, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat, join};
 use crate::image::{Image, ImageId, ImageInfo, ImageRect, ImageTable};
 use crate::palette::parse_hex;
-use crate::ron::parse_ron_implicit_some;
+use crate::ron::parse_ron_repeats_implicit_some;
 
 mod check;
 #[cfg(test)]
@@ -128,9 +131,9 @@ pub struct PartsDef {
     /// Each key grey and what it stands for, in the file's order.
     #[serde(with = "entries")]
     pub keys: Vec<(u8, String)>,
-    /// The colour groups, by name.
-    #[serde(default)]
-    pub colours: BTreeMap<String, ColourGroupDef>,
+    /// The colour groups, by name: the file's `colours` (or `colors`).
+    #[serde(default, rename = "colours", alias = "colors")]
+    pub colors: BTreeMap<String, ColorGroupDef>,
     /// The parts, by name.
     pub parts: BTreeMap<String, PartDef>,
     /// The kinds, by name.
@@ -141,7 +144,7 @@ pub struct PartsDef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
-pub struct ColourGroupDef {
+pub struct ColorGroupDef {
     /// The keys it colours, by what they stand for.
     pub keys: Vec<String>,
     /// The rows, each a `#RRGGBB` colour per key.
@@ -176,9 +179,10 @@ pub struct KindDef {
     /// base's.
     #[serde(default)]
     pub slots: BTreeMap<String, Vec<Option<String>>>,
-    /// Each colour group's rows, replacing the set's or the base's.
-    #[serde(default)]
-    pub colours: BTreeMap<String, Vec<Vec<String>>>,
+    /// Each colour group's rows, replacing the set's or the base's: the
+    /// file's `colours` (or `colors`).
+    #[serde(default, rename = "colours", alias = "colors")]
+    pub colors: BTreeMap<String, Vec<Vec<String>>>,
 }
 
 impl AssetKind for PartsDef {
@@ -189,8 +193,9 @@ impl PartsDef {
     /// Parses `source`, the file shown as `file`, and checks it alone.
     /// Reports every problem, each at its line when the file shows it.
     pub fn from_source(file: &str, source: &str) -> Result<Self, Vec<ContentError>> {
-        let def: Self = parse_ron_implicit_some(file, source).map_err(|e| vec![e])?;
-        let errors = check::problems(&def, file, source);
+        let (def, repeats): (Self, _) =
+            parse_ron_repeats_implicit_some(file, source).map_err(|e| vec![e])?;
+        let errors = check::problems(&def, file, source, &repeats);
         if errors.is_empty() {
             Ok(def)
         } else {
@@ -257,7 +262,7 @@ impl PartsDef {
             return Err(errors);
         }
         let groups: Vec<ColourGroup> = self
-            .colours
+            .colors
             .iter()
             .map(|(name, group)| ColourGroup {
                 name: name.clone(),
@@ -314,12 +319,12 @@ impl PartsDef {
             })
             .collect();
         let rows = self
-            .colours
+            .colors
             .iter()
             .map(|(group, def)| {
                 let rows = chain
                     .iter()
-                    .find_map(|k| k.colours.get(group))
+                    .find_map(|k| k.colors.get(group))
                     .unwrap_or(&def.rows);
                 rows.iter()
                     .map(|row| {
@@ -342,28 +347,19 @@ impl PartsDef {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PartsRon;
 
-impl Format for PartsRon {
+impl TextFormat for PartsRon {
     type Asset = PartsDef;
 
     fn id(&self) -> &'static str {
         "parts"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        source: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<PartsDef, Vec<ContentError>> {
-        let source = text(file, bytes)?;
         PartsDef::from_source(file.shown(), source)
     }
 }
@@ -429,23 +425,25 @@ pub struct Appearance {
     /// The part in each slot, by slot, `None` for nothing.
     pub parts: Vec<Option<String>>,
     /// The colour of each key, by key grey. A key no group colours has
-    /// none, and keeps its grey.
-    pub colours: BTreeMap<u8, [u8; 3]>,
+    /// none, and keeps its grey. Written `colours` (and read as `colors`
+    /// too).
+    #[serde(rename = "colours", alias = "colors")]
+    pub colors: BTreeMap<u8, [u8; 3]>,
 }
 
 impl Appearance {
-    /// The look of `kind` with `parts` (by slot) and `colours` (by key
+    /// The look of `kind` with `parts` (by slot) and `colors` (by key
     /// grey).
     #[must_use]
     pub const fn new(
         kind: String,
         parts: Vec<Option<String>>,
-        colours: BTreeMap<u8, [u8; 3]>,
+        colors: BTreeMap<u8, [u8; 3]>,
     ) -> Self {
         Self {
             kind,
             parts,
-            colours,
+            colors,
         }
     }
 
@@ -460,7 +458,7 @@ impl Appearance {
                 None => hash.word(u64::MAX),
             }
         }
-        for (&key, &[r, g, b]) in &self.colours {
+        for (&key, &[r, g, b]) in &self.colors {
             hash.bytes(&[key, r, g, b]);
         }
         hash.finish()

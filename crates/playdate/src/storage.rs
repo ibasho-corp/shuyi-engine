@@ -7,205 +7,146 @@
 //! UTF-8) to `<key>.ron.bak` and flushes that, then renames the `.tmp` onto the
 //! `.ron`. A read of a `.ron` that is missing, empty, all zero bytes or not
 //! UTF-8 beside a good `.bak` reads the `.bak`. Where the SDK won't move a file
-//! onto another, the old `.ron` goes first: its `.bak` holds it meanwhile.
+//! onto another, the old `.ron` goes first: its `.bak` holds it meanwhile. The
+//! rules are `shuyi_ui`'s [`KeyFiles`]; this module puts its calls on the SDK.
 
-use alloc::borrow::ToOwned;
-use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use shuyi_ui::storage::{Storage, StorageError, conformance_suite, is_valid_key};
+use shuyi_ui::storage::{
+    FileOps, KeyFiles, RenameFallback, Storage, StorageError, conformance_suite, is_valid_key,
+};
 
 use crate::sdk::{Sdk, backend};
 
 /// A [`Storage`] of one file per key in the game's data folder.
 #[derive(Debug)]
-pub struct SdkStorage<S> {
-    sdk: S,
-    /// The folder of the data folder its files are in: `""` for the data
-    /// folder itself, else ending in `/`.
-    folder: String,
-    /// Whether a write has removed the `.tmp` files a crash left.
-    swept: bool,
-}
+pub struct SdkStorage<S>(KeyFiles<DataFolder<S>>);
 
 impl<S: Sdk> SdkStorage<S> {
     /// The game's storage on `sdk`'s files.
     pub fn new(sdk: S) -> Self {
-        Self {
-            sdk,
-            folder: String::new(),
-            swept: false,
-        }
+        Self::at(sdk, String::new())
     }
 
     /// The storage in `folder` (a name without `/`) of the game's data
     /// folder, which a write makes.
     pub fn in_folder(sdk: S, folder: &str) -> Self {
-        Self {
-            sdk,
-            folder: format!("{folder}/"),
-            swept: false,
+        Self::at(sdk, format!("{folder}/"))
+    }
+
+    /// The SDK won't always move a file onto another: a failed rename
+    /// removes the old `.ron` and tries again.
+    fn at(sdk: S, folder: String) -> Self {
+        Self(KeyFiles::new(
+            DataFolder { sdk, folder },
+            RenameFallback::RemoveThenRename,
+        ))
+    }
+}
+
+/// [`SdkStorage`]'s [`FileOps`]: a folder of the game's data folder.
+#[derive(Debug)]
+struct DataFolder<S> {
+    sdk: S,
+    /// The folder of the data folder its files are in: `""` for the data
+    /// folder itself, else ending in `/`.
+    folder: String,
+}
+
+impl<S: Sdk> DataFolder<S> {
+    fn path(&self, name: &str) -> String {
+        format!("{}{name}", self.folder)
+    }
+}
+
+impl<S: Sdk> FileOps for DataFolder<S> {
+    fn read(&self, name: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        let path = self.path(name);
+        if !self.sdk.is_file(&path) {
+            return Ok(None);
         }
+        self.sdk
+            .read_data(&path)
+            .map(Some)
+            .map_err(|e| backend(&path, &e))
     }
 
-    fn path(&self, key: &str) -> String {
-        format!("{}{key}.ron", self.folder)
+    fn write_synced(&mut self, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+        let path = self.path(name);
+        self.sdk
+            .write_data(&path, bytes)
+            .map_err(|e| backend(&path, &e))
     }
 
-    fn tmp_path(&self, key: &str) -> String {
-        format!("{}{key}.ron.tmp", self.folder)
+    fn rename(&mut self, from: &str, to: &str) -> Result<(), StorageError> {
+        let to = self.path(to);
+        self.sdk
+            .rename_data(&self.path(from), &to)
+            .map_err(|e| backend(&to, &e))
     }
 
-    fn bak_path(&self, key: &str) -> String {
-        format!("{}{key}.ron.bak", self.folder)
+    fn remove(&mut self, name: &str) -> Result<(), StorageError> {
+        let path = self.path(name);
+        if self.sdk.is_file(&path) {
+            self.sdk
+                .remove_data(&path)
+                .map_err(|e| backend(&path, &e))?;
+        }
+        Ok(())
     }
 
-    /// The names in its folder.
     fn names(&self) -> Result<Vec<String>, StorageError> {
         let folder = self.folder.trim_end_matches('/');
         self.sdk.data_names(folder).map_err(|e| backend(folder, &e))
     }
 
-    /// The backup's text, if it is a good copy.
-    fn good_backup(&self, key: &str) -> Option<String> {
-        let bak = self.bak_path(key);
-        if !self.sdk.is_file(&bak) {
-            return None;
+    /// A folder not made yet holds no keys: in a folder, one the SDK won't
+    /// list is `None`.
+    fn listed_names(&self) -> Result<Option<Vec<String>>, StorageError> {
+        if self.folder.is_empty() {
+            return self.names().map(Some);
         }
-        let bytes = self.sdk.read_data(&bak).ok()?;
-        if is_good(&bytes) {
-            String::from_utf8(bytes).ok()
-        } else {
-            None
-        }
+        Ok(self.names().ok())
     }
 
-    /// Removes the `.tmp` files a crash left.
-    fn sweep(&self) -> Result<(), StorageError> {
-        for name in self.names()?.iter().filter(|n| n.ends_with(".ron.tmp")) {
-            self.remove_if_there(&format!("{}{name}", self.folder))?;
+    /// Until a write has swept it, as the sweep needs it.
+    fn make_folder(&mut self, unswept: bool) -> Result<(), StorageError> {
+        let folder = self.folder.trim_end_matches('/');
+        if unswept && !folder.is_empty() && self.sdk.data_names(folder).is_err() {
+            self.sdk
+                .make_data_folder(folder)
+                .map_err(|e| backend(folder, &e))?;
         }
         Ok(())
     }
 
-    fn remove_if_there(&self, path: &str) -> Result<(), StorageError> {
-        if self.sdk.is_file(path) {
-            self.sdk.remove_data(path).map_err(|e| backend(path, &e))?;
-        }
-        Ok(())
+    fn error(&self, name: &str, message: &str) -> StorageError {
+        backend(&self.path(name), message)
     }
 
-    /// Moves the `.tmp` onto the `.ron`, the old one going first where the
-    /// SDK won't move a file onto another.
-    fn replace(&self, tmp: &str, dest: &str) -> Result<(), StorageError> {
-        if self.sdk.rename_data(tmp, dest).is_ok() {
-            return Ok(());
-        }
-        self.remove_if_there(dest)?;
-        self.sdk
-            .rename_data(tmp, dest)
-            .map_err(|e| backend(dest, &e))
-    }
-}
-
-/// Whether a file's bytes are a good copy of a value: not empty, not all
-/// zero bytes (what a power cut can leave), and UTF-8.
-fn is_good(bytes: &[u8]) -> bool {
-    !bytes.is_empty() && bytes.iter().any(|&b| b != 0) && core::str::from_utf8(bytes).is_ok()
-}
-
-fn check_key(key: &str) -> Result<(), StorageError> {
-    if is_valid_key(key) {
-        Ok(())
-    } else {
-        Err(StorageError::InvalidKey(key.to_owned()))
+    /// A key, and no file the game keeps beside them.
+    fn lists(&self, key: &str) -> bool {
+        is_valid_key(key)
     }
 }
 
 impl<S: Sdk> Storage for SdkStorage<S> {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-        check_key(key)?;
-        let path = self.path(key);
-        let main = if self.sdk.is_file(&path) {
-            Some(self.sdk.read_data(&path).map_err(|e| backend(&path, &e))?)
-        } else {
-            None
-        };
-        if !main.as_deref().is_some_and(is_good)
-            && let Some(backup) = self.good_backup(key)
-        {
-            return Ok(Some(backup));
-        }
-        main.map(String::from_utf8)
-            .transpose()
-            .map_err(|e| backend(&path, &format!("{e}")))
+        self.0.read(key)
     }
 
     fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
-        check_key(key)?;
-        if !self.swept {
-            let folder = self.folder.trim_end_matches('/');
-            if !folder.is_empty() && self.sdk.data_names(folder).is_err() {
-                self.sdk
-                    .make_data_folder(folder)
-                    .map_err(|e| backend(folder, &e))?;
-            }
-            self.sweep()?;
-            self.swept = true;
-        }
-        let tmp = self.tmp_path(key);
-        self.sdk
-            .write_data(&tmp, value.as_bytes())
-            .map_err(|e| backend(&tmp, &e))?;
-        let dest = self.path(key);
-        let bak = self.bak_path(key);
-        if is_good(value.as_bytes()) {
-            let old = if self.sdk.is_file(&dest) {
-                Some(self.sdk.read_data(&dest).map_err(|e| backend(&dest, &e))?)
-            } else {
-                None
-            };
-            if let Some(old) = old.filter(|old| is_good(old)) {
-                self.sdk
-                    .write_data(&bak, &old)
-                    .map_err(|e| backend(&bak, &e))?;
-            }
-        } else {
-            self.remove_if_there(&bak)?;
-        }
-        self.replace(&tmp, &dest)
+        self.0.write(key, value)
     }
 
     fn delete(&mut self, key: &str) -> Result<(), StorageError> {
-        check_key(key)?;
-        self.remove_if_there(&self.bak_path(key))?;
-        self.remove_if_there(&self.path(key))
+        self.0.delete(key)
     }
 
     fn list(&self) -> Result<Vec<String>, StorageError> {
-        let names = if self.folder.is_empty() {
-            self.names()?
-        } else {
-            // A folder not made yet holds no keys.
-            self.names().unwrap_or_default()
-        };
-        let mut keys = BTreeSet::new();
-        for name in &names {
-            if let Some(key) = name.strip_suffix(".ron") {
-                if is_valid_key(key) {
-                    keys.insert(key.to_owned());
-                }
-            } else if let Some(key) = name.strip_suffix(".ron.bak")
-                && is_valid_key(key)
-                && !names.contains(&format!("{key}.ron"))
-                && self.good_backup(key).is_some()
-            {
-                keys.insert(key.to_owned());
-            }
-        }
-        Ok(keys.into_iter().collect())
+        self.0.list()
     }
 }
 

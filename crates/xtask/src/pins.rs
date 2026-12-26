@@ -16,7 +16,21 @@
 //!    `.github/dependabot.yml`;
 //! 4. a crate that the root's `[workspace.dependencies]` and a template's
 //!    both name, with a different version requirement in each. `shuyi-*`
-//!    entries (placeholders) are skipped; an entry must keep to one line.
+//!    entries (placeholders) are skipped; an entry must keep to one line;
+//! 5. `macroquad` (the root's `[workspace.dependencies]`) or `sapp-jsutils`
+//!    (`crates/app/Cargo.toml`) without an exact (`=`)
+//!    requirement, or pinned at another version than the vendored JS in
+//!    `crates/cli/web` is from: its `Pinned:` line in that folder's README,
+//!    and for the bundle and `sapp_jsutils.js` their rows in
+//!    `crates/cli/src/notices.rs` (ticket 3346);
+//! 6. `crates/app/WORKAROUNDS.md` out of step with the files: a row whose
+//!    file lacks its marker, a `crates/cli/web/*.js` that calls
+//!    `miniquad_add_plugin` with no plugin row (or a row whose file no
+//!    longer does), or a `.rs` under `crates/` that names the `sapp_jsutils`
+//!    crate and isn't a plugin row's Rust side marked as passing its objects;
+//! 7. a workflow matrix whose `include` adds back a combination its
+//!    `exclude` drops, or whose `exclude` expression it can't read
+//!    (ticket 3928).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -25,6 +39,9 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::links::{display_path, is_skipped_dir};
+
+mod backend;
+mod matrix;
 
 /// Dependabot's configuration, from the repository's root.
 pub const DEPENDABOT: &str = ".github/dependabot.yml";
@@ -58,6 +75,9 @@ pub fn run(root: &Path) -> Vec<String> {
             Err(e) => errors.push(format!("{display}: {e}")),
         }
     }
+    for (display, text) in &texts {
+        errors.extend(matrix::check(display, text));
+    }
     errors.extend(check_workflows(&texts));
 
     let folders = workflow_folders(
@@ -84,11 +104,14 @@ pub fn run(root: &Path) -> Vec<String> {
         }
         Err(e) => errors.push(format!("Cargo.toml: {e}")),
     }
+
+    let displays: Vec<String> = files.iter().map(|file| display_path(root, file)).collect();
+    errors.extend(backend::check(root, &displays));
     errors
 }
 
 /// Every file under `dir`, but in the folders `check-links` skips too.
-fn all_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+pub(crate) fn all_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -104,7 +127,7 @@ fn all_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result
 }
 
 /// Whether `display`, a path from the root, is a workflow file.
-fn is_workflow(display: &str) -> bool {
+pub(crate) fn is_workflow(display: &str) -> bool {
     let Some((folder, name)) = display.rsplit_once('/') else {
         return false;
     };
@@ -152,7 +175,7 @@ fn has_pin(text: &str) -> bool {
 
 /// The engine's own reusable workflows, as a template calls them: `shuyi
 /// new` fills the ref.
-const ENGINE_CALL: &str = "Zafnok/shuyi-engine/.github/workflows/";
+const ENGINE_CALL: &str = "ibasho-corp/shuyi-engine/.github/workflows/";
 
 /// A template's ref for the engine's commit (`{{engine_ref}}`).
 const ENGINE_REF: &str = "@{{engine_ref}}";
@@ -430,7 +453,8 @@ mod tests {
 
     #[test]
     fn the_engines_workflow_at_the_templates_ref_is_skipped_and_moves_no_pin() {
-        let call = "Zafnok/shuyi-engine/.github/workflows/playtest.yml@{{engine_ref}} # the engine";
+        let call =
+            "ibasho-corp/shuyi-engine/.github/workflows/playtest.yml@{{engine_ref}} # the engine";
         assert_eq!(parse_uses(call), Ok(None));
         assert!(!has_pin(&format!("    uses: {call}\n")));
         assert!(has_pin(&format!("  - uses: actions/checkout@{SHA} # v7\n")));
@@ -631,7 +655,7 @@ updates:
 members = [\"crates/*\"]
 
 [workspace.dependencies]
-macroquad = { version = \"0.4\", features = [\"audio\"] }
+macroquad = { version = \"=0.4.16\", features = [\"audio\"] }
 # A comment.
 ron = { version = \"0.12\", default-features = false }
 include_dir = \"0.7\"
@@ -650,7 +674,7 @@ unsafe_code = \"forbid\"
             vec![
                 Requirement {
                     name: "macroquad",
-                    version: Some("0.4"),
+                    version: Some("=0.4.16"),
                     line: 5
                 },
                 Requirement {
@@ -708,7 +732,7 @@ unsafe_code = \"forbid\"
         let template = "\
 [workspace.dependencies]
 shuyi-app = \"{{engine.app}}\"
-macroquad = { version = \"0.4\", features = [\"audio\"] }
+macroquad = { version = \"=0.4.16\", features = [\"audio\"] }
 ron = \"0.12\"
 serde = { version = \"1\", features = [\"derive\"] }
 ";
@@ -738,6 +762,35 @@ serde = { version = \"1\", features = [\"derive\"] }
         );
     }
 
+    /// The files rules 5 and 6 read, as the repository keeps them.
+    const BACKEND_FILES: [(&str, &str); 6] = [
+        (
+            "crates/app/Cargo.toml",
+            "[dependencies]\nsapp-jsutils = \"=0.1.7\"\n",
+        ),
+        (
+            "crates/cli/src/notices.rs",
+            "file: \"crates/cli/web/mq_js_bundle.js\",\n version: \"0.4.16\",\n\
+             file: \"crates/cli/web/sapp_jsutils.js\",\n version: \"0.1.7\",\n",
+        ),
+        (
+            "crates/cli/web/README.md",
+            "- Pinned: `macroquad = \"=0.4.16\"`.\n\
+             - Pinned: `sapp-jsutils = \"=0.1.7\"`.\n",
+        ),
+        (
+            "crates/app/WORKAROUNDS.md",
+            "## Workarounds\n\n| File | Marker |\n|---|---|\n| `Cargo.toml` | `macroquad` |\n\n\
+             ## Plugins\n\n| Plugin | Rust | Passes |\n|---|---|---|\n\
+             | `crates/cli/web/storage.js` | `crates/app/src/storage/web.rs` | no |\n",
+        ),
+        (
+            "crates/cli/web/storage.js",
+            "miniquad_add_plugin({ name: 'storage' });\n",
+        ),
+        ("crates/app/src/storage/web.rs", "// Bytes at a pointer.\n"),
+    ];
+
     fn temp_repo(unique: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(
             "xtask-check-pins-test-{unique}-{}",
@@ -753,6 +806,10 @@ serde = { version = \"1\", features = [\"derive\"] }
             fs::create_dir_all(root.join(dir)).unwrap();
         }
         fs::write(root.join("Cargo.toml"), ROOT_TOML).unwrap();
+        for (path, text) in BACKEND_FILES {
+            fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+            fs::write(root.join(path), text).unwrap();
+        }
         fs::write(
             root.join("templates/grid/Cargo.toml"),
             "[workspace.dependencies]\nron = \"0.12\"\n",
@@ -828,6 +885,26 @@ serde = { version = \"1\", features = [\"derive\"] }
                     .to_string(),
                 "templates/blank/Cargo.toml.tmpl:2: `include_dir` requires \"0.6\", but the root's \
                  Cargo.toml:8 requires \"0.7\""
+                    .to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_tree_reports_a_loose_macroquad_and_a_stale_register() {
+        let root = temp_repo("backend");
+        fs::write(root.join("Cargo.toml"), ROOT_TOML.replace("=0.4.16", "0.4")).unwrap();
+        fs::remove_file(root.join("crates/app/src/storage/web.rs")).unwrap();
+        let errors = run(&root);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            errors,
+            vec![
+                "Cargo.toml:5: `macroquad` requires \"0.4\"; pin it exactly (\"=x.y.z\"): the \
+                 vendored JS in crates/cli/web/ is one version's, and a game's own lock would \
+                 take another"
+                    .to_string(),
+                "crates/app/WORKAROUNDS.md:11: `crates/app/src/storage/web.rs` doesn't exist"
                     .to_string(),
             ]
         );

@@ -3,7 +3,7 @@ id: "3338"
 title: Each target says how far its support goes, and a Supported target has run on its device
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -107,19 +107,19 @@ None.
   three statuses and what each promises) and ADR-0081 §5 (the bench
   gates every status but `Planned`). Both old ADRs' `Status:` lines
   name it, and the index gets its row.
-- **The texts that make the claim:** the README's **Targets**
-  paragraph, the book's *Targets and export* chapter
+- **The texts that make the claim:** the book's *Targets and export* chapter
   (`site/content/learn/book/targets-and-export.md`), the "Cross
   platform" card in `site/data/features.toml`, and
   `docs/targets/README.md`. Today `docs/targets/README.md` says the
   bench checks "each `Supported` target"; that becomes every target not
-  `Planned`. Each text says which status each engine target has, or
+  `Planned`. **From 2843 (done):** the README has no *Targets* paragraph
+  any more; it says only what the first release is for. Each text says which status each engine target has, or
   links the table that does.
 - **No break.** The new variant is additive. The completion notes get
   `Behaviour:` lines: a profile may say `Preview` (`shuyi-assets`);
   `shuyi bench` gates `Preview` targets, and `check --target` gives a
   limits line for one (`shuyi-cli`). The game uses no `target::Status`
-  in code (`gh search code --repo Zafnok/visions-of-shuyi
+  in code (`gh search code --repo ibasho-corp/visions-of-shuyi
   'target::Status'`: no hits; the game pins engine
   `50472bbcd3084555a61728a5d07518f720bd6514`). A game whose `shuyi.ron`
   lists `playdate` or `steam-deck` is still gated there.
@@ -193,7 +193,7 @@ those two lines).
    `playdate` an `## On the device` section, as the Scope says. Write the
    Deck Verified note on `steam-deck.md`.
 6. The ADR (`write-adr`), and the two `Status:` lines.
-7. The README, the book chapter, `site/data/features.toml` and
+7. The book chapter, `site/data/features.toml` and
    `docs/targets/README.md`, as the Scope says.
 
 ## Acceptance criteria

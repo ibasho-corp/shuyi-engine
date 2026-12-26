@@ -1,6 +1,6 @@
 ---
 name: shuyi-screen
-description: Add or change a screen of a game on Shuyi Engine — a screen is logic (update to a Transition), a view (plain data the tests read) and a skin (draw paints the view), with its text by key and its actions declared. Covers the Screen trait, the screen stack, overlays, a screen that answers the one below (PopWith), sprites or a picture the skin paints at run time, the engine's ready-made screens and widgets, and putting a screen on the game's list so `check --target` sees it. Use when adding a menu, a title, a question, a results screen or any other screen, or when a screen's text, look or controls change. Not for the keys a screen reacts to (shuyi-input), a turn-based grid stage (shuyi-stage-grid) or a screen's tests in depth (shuyi-test).
+description: Use when adding a menu, a title, a question, a results screen or any other screen, or when a screen's text, look or controls change. Covers the Screen trait (logic, view, skin), the stack, overlays, PopWith, sprites, ready-made screens and widgets. Not for its keys (shuyi-input), a turn-based grid stage (shuyi-stage-grid) or its tests (shuyi-test).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -143,7 +143,7 @@ with the player's own key for it.
 
 The skin paints the view into the `GlyphBuffer`, a console of glyph
 cells: `fill_rect`, `draw_box`, `print` (it returns how many cells it
-used), `set`, and the prelude's `print_centred`. Colours come from the
+used), `set`, and the prelude's `print_centered`. Colours come from the
 palette by role, never as numbers: `ctx.palette.engine(EngineColor::Text)`
 (`Background`, `Panel`, `Border`, `Text`, `TextDim`, `Highlight`,
 `Focus`, `Warning`, `Accent`, `Bright`), or `ctx.palette.lookup(name)`
@@ -155,6 +155,35 @@ painters in a module of their own (a `skin.rs`), each taking a view.
 A picture from the game's image files is a **sprite**
 (`buf.add_sprite`): art made before the game runs, as tiles, units and
 portraits are. Use sprites whenever the pixels are in a file.
+
+Inside its layer (`Under` or `Over` the glyphs) a sprite, a rectangle
+or a painted picture (an atlas sprite too) is drawn by its `SortKey`:
+`z` (a band), then `y`, then `order`; lower is behind, and equal keys
+keep the order added. The bands are named: `SortKey::GROUND` (the
+default, 0), `UNITS` (100), `EFFECTS` (200) and `UI` (300), with room
+between them for the game's own (`SortKey::band(150)`). For "lower on
+screen in front", key a unit by its foot instead of sorting the units
+yourself: `Sprite::new(..).with_sort(SortKey::UNITS).sorted_by_foot()`
+(the bottom row of its `base`, else of its `dest`), or
+`atlas::sprite(..)` with the same two calls (the bottom row of its
+`dest`). The game sorts the frame once after the screens draw; a test
+that draws into a buffer itself calls `buf.seal()` before reading
+`buf.items()`. An `Over` health bar beside keyed `Over` units goes in
+`EFFECTS`, or `UI` for a mark of the interface. The engine's own `Over`
+marks (the grid's cursor marks and threat tints, the key caps' arrows)
+are in `UI`, so the units stay under them. A unit's hit area takes its
+key too, so a click picks the unit drawn in front:
+`buf.add_hit(Hit::new(rect, widget, n).drawn_as(layer, sprite.sort))`.
+
+One white or grey picture drawn in many colours (a bullet, a pickup, an
+icon by its state, a colour pulse) is one sprite
+`.painted(Paint::Tinted(color))`: each pixel times the colour, free to
+change every frame, where `Paint::Shaded` makes a copy of the image for
+each light. `.blended(Blend::Add)` lights what is under it (fire, sparks,
+a glow) and `.blended(Blend::Multiply)` darkens it (a shadow, a stain).
+A rectangle (`Overlay`) takes `.with_opacity(n)` and `.blended(..)` too.
+A one-bit screen draws an added item's white pixels and a multiplied
+one's black ones only.
 
 When the skin makes the pixels while the game runs (a decoded video
 frame, an emulator's screen, a software renderer's view, a minimap of
@@ -185,6 +214,27 @@ revision moved. A one-bit target dithers an RGBA or indexed picture as
 it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.
+
+A picture that is costly to make isn't made just to compare it: tag it
+with the bytes it was made from, and ask for the picture of those
+bytes. `buf.pictures_mut().tagged_or_insert_with(MINIMAP, &made_from,
+|| paint(..))` returns the table's picture when its tag is `made_from`
+and runs the closure only otherwise (an empty tag always runs it). The
+tag (`Painted::tag`) is copied with the picture, isn't in the snapshot,
+and holds the inputs themselves, not a hash of them.
+
+### A frame shown small
+
+To show a whole frame the game builds (a picture-in-picture of the
+level, a replay's thumbnail, a live preview) inside a window of the
+screen, make it a backdrop at half size:
+`buf.set_backdrop_scaled(Rc::new(scene), window, (0.0, 0.0),
+BackdropScale::Half)`. Mark the window's cells see-through
+(`Cell::see_through`); a scene twice the window's size then shows
+whole, its cells, glyphs and sprites each at half size, nearest pixel.
+`set_backdrop` takes a whole zoom (1 to 4) instead. A frame has one
+backdrop, and its scene's own backdrop isn't drawn. The one-bit target
+draws a half-size backdrop at 1:1, from the same origin.
 
 ## A screen that answers the one below
 
@@ -244,13 +294,49 @@ Before writing one, look for it in the engine:
   settings, one per row), `KeyBindingsScreen` (rebinding),
   `LayoutPickerScreen` (the first-launch layout choice) and
   `ProfilesScreen` (the people who share a computer). Each takes the
-  game's rows or legend.
+  game's rows or legend. The engine's own settings are ready-made rows:
+  `OptionRow::scale()` lets the player pick sharp pixels or a filled
+  screen, its text keys `options.row.scale`, `options.value.sharp` and
+  `options.value.fill` in `files/en.ron`. Until they pick, the game's own
+  holds: `BasicGame::scale(ScaleMode::Fit)`, or `DEFAULT_SCALE` in its
+  `GameSettings`.
+- **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
+  `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
+  to the title; Cancel resumes) and `RunOver` (a title and the game's
+  lines, as `Label`s, then play again or the title; Cancel for the
+  title). Don't write a pause menu or a game-over screen by hand: push
+  one, and read its `RunChoice` in the stage's `uncovered`
+  (`result.and_then(ScreenResult::take::<RunChoice>)`). Their text keys
+  go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
+  `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
+  name the keys as `{confirm}` and `{cancel}`). To open the pause menu
+  when the window loses focus during a run, name the stage:
+  `BasicGame::pause_on_focus_lost("stage")`.
+- **Levels** (`shuyi::ui::screens::levels`): `LevelSelect::new(count,
+  open)` lists every level (`count`, a `fn(&Ctx<G>) -> usize`), those
+  past the furthest reached disabled, and opens one with `open` (a
+  `fn(&mut Ctx<G>, usize) -> Box<dyn Screen<G>>`); `.with_options(rows)`
+  adds an Options row. A level's screen pops with `LevelWon(n)` when
+  won, and the select opens the next level and keeps the furthest in
+  the player's storage (`LevelProgress`, key `progress`, or
+  `.kept_as("key")`). Don't write a level menu or a progress save by
+  hand. Its text keys go in `files/en.ron`: `levels.title`,
+  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
+  help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
   `ListCursor` (a list's focus), `Ask` (a question over the screen),
-  `NameEntry` (a name typed or spelled on a letter grid) and
+  `NameEntry` (a name typed or spelled on a letter grid: any letter the
+  font draws, the grid's pages from the language's `lang.ron`,
+  `name_grid`) and
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
-  characters, never before `。` or after `「`; Chinese never splits `……`). Each says what it shows
-  as a view, and a skin paints it.
+  characters, never before `。` or after `「`; Chinese never splits `……`),
+  `wrap_hanging` (a marker such as `"- "` on the first line, later lines
+  hung under its text), and for columns in cells, where a Chinese
+  character is two: `column_width` (the widest), `pad_cells` and
+  `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
+  which counts characters) and `clip_cells` (the start that fits, no
+  `…`; `frame::draw::cut` adds one). Each says what it shows as a view,
+  and a skin paints it.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).

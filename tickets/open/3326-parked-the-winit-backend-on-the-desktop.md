@@ -3,7 +3,7 @@ id: "3326"
 title: "Parked: The winit backend on the desktop, behind shuyi-app's winit feature: the window, the loop and its pacing, the frame painted through shuyi-gpu, the window record and the capture mode"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["3325"]
@@ -38,7 +38,7 @@ None.
   - `winit` turns on winit 0.30 (ADR-0136 §4's features), `shuyi-gpu`
     and `pollster`.
   - With both on, winit wins.
-  - Both names stay for good (ADR-0068 §8; ADR-0136 §12). The feature
+  - Both names stay for good (ADR-0252 §2; ADR-0136 §12). The feature
     docs in `crates/app/Cargo.toml` say so.
 - **`src/winit/`** (the backend; its `Platform` is `Winit`), with
   `ApplicationHandler`:
@@ -59,6 +59,10 @@ None.
     glyphs (wide and bold as `render.rs`), and the `Over` items;
   - `ImageTextures` and `PaintedTextures` over `TextureId`, with
     recoloured copies as today;
+  - the sprites' masks (`Masking`) and the gizmo runs, as `render.rs` and
+    `render/masks.rs` draw them: a buffer starts with empty masks, the
+    backdrop's scene has its own, and marks go in a marks pass before the
+    quads that read them;
   - the loading card and the errors in the backend's own font, as the
     macroquad backend shows them.
 - **The entries keep their signatures:** `run_app`, `run_game`,
@@ -81,8 +85,10 @@ None.
   - Fix it, or put Vulkan before DX12 on Windows in `shuyi-gpu`'s order
     and amend ADR-0136 §3 in this PR.
 - **No GPU** (ADR-0136 §3): the log file and stderr name each backend
-  tried, and the process exits 1. On Windows a `MessageBoxW` says it,
-  beside `window/win32.rs`'s calls.
+  tried, and the process exits 1. The macroquad backend already tells the
+  player with a dialog (4614 does it, in
+  `crates/app/src/start_failure.rs`): call its `tell` with this backend's
+  error, and add no second message box.
 - **The log sinks' seconds** come from the backend's clock
   (`std::time::Instant`) in place of `miniquad::date::now()`.
 - **The capture mode** (`capture` feature, ADR-0052) on winit:
@@ -96,6 +102,11 @@ None.
   - on lavapipe (`mesa-vulkan-drivers`);
   - again with `WGPU_BACKEND=gl` on llvmpipe;
   - each compared with the raster, as the macroquad run is.
+- **Either order with 2326** (3237's screen effect passes on `shuyi-gpu`):
+  if 2326 is done, `paint.rs` runs a frame's `effects` through its passes,
+  by 3237's drop rules (`optional`, `flashing`, `screen_effects`), and the
+  `render` job's winit run takes 3237's capture plans; if not, nothing to
+  do (2326 does both).
 
 **Out (do not do):**
 - Keys, text, the mouse, touch, focus, the idle cursor, drops and the

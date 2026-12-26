@@ -30,10 +30,7 @@ fn main() {
     println!("cargo:rerun-if-changed={files}");
     println!("cargo:rustc-env=SHUYI_FILES={files}");
     let root = Path::new(&here).join("../..");
-    let private = match content {
-        Some(_) => None,
-        None => private_files(&root),
-    };
+    let private = content.is_none().then(|| private_files(&root)).flatten();
     let private = private.unwrap_or_else(no_private_files);
     println!("cargo:rustc-env=SHUYI_PRIVATE_FILES={}", private.display());
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH");

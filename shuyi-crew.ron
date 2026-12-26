@@ -1,0 +1,38 @@
+// Shuyi Engine's profile for Shuyi Crew (tickets 3772 and 3775): which of the
+// engine's commands answer Shuyi Crew's questions, in the schema the release
+// `tools/crew/Cargo.toml` pins reads (Shuyi Crew's `docs/shuyi-crew-ron.md`,
+// version 1). It moves with the pin (docs/crew-pins.md), and CI's `crew` job
+// runs the pinned program on it.
+(
+    version: 1,
+    commands: (
+        items: "cargo xtask-process tickets ready",
+        items_none: Some("No ticket is ready."),
+        footprint: "cargo xtask-process tickets footprint {id} --json",
+        conflicts: "cargo xtask-process tickets conflicts {ids} --json",
+        doubts: Some("cargo xtask-process tickets doubt --json"),
+        new_id: Some("cargo xtask-process next-id ticket {block}"),
+        // The standing rules every ticket keeps, short (ticket 4046).
+        charter: Some("cargo xtask-process charter"),
+        checks: ["cargo xtask gates --fast"],
+        // Every open ticket, ready or not: what a course unfolds a goal
+        // through, and each ticket's model and effort (ticket 4063).
+        graph: Some("cargo xtask-process tickets graph --json"),
+    ),
+    land: (
+        to: PullRequest,
+    ),
+    // `land`'s push runs the pre-push hook (`gates --fast`): 20 s idle, and
+    // over the default limit of 60 on a busy machine (ticket 4088).
+    deadlines: (network_git_secs: 300),
+    context: Some((
+        // The ticket as Shuyi Crew's item (ticket 4046).
+        item: Some("cargo xtask-process tickets show {id} --json"),
+        decisions: Some("cargo xtask-process adrs-for {paths}"),
+        // The paths' items and headings with their lines, the paths on
+        // stdin (ticket 4047).
+        outlines: Some("cargo xtask-process outline"),
+        // The docs search's hits for the ticket's title (ticket 4047).
+        docs: Some("cargo xtask-process tickets docs {id}"),
+    )),
+)

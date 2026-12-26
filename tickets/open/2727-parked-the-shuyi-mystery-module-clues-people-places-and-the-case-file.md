@@ -1,11 +1,12 @@
 ---
 id: "2727"
-title: "Parked: The shuyi-mystery module: clues, people and places as data, the case file and its screen"
+title: "The shuyi-mystery module: clues, people and places as data, the case file and its screen"
 type: feature
 milestone: "Engine: detective games"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["2722", "2116"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2727 — The shuyi-mystery module and the case file
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -44,6 +45,9 @@ are plugins (ADR-0007); a module ships with what ADR-0009 §4 lists;
 actions, never keys (`input-actions` skill). Nothing from Visions of
 Shuyi and nothing from existing detective games goes into the crate or
 its fixtures.
+
+Amended 2026-12-22 (audit): `VnSave` is generic over its snapshots' state
+too.
 
 ## Nick input
 
@@ -143,8 +147,9 @@ None.
     trait that says whether a command is a choice, so both modules
     share it, with tests in `shuyi-vn`.
   - **Saves**: a case saves as its `MysteryCommand`s. If 2724 is done,
-    make `VnSave` generic over the command type (each command keeps its
-    `at_line` id), so a case uses it unchanged. If 2724 isn't done,
+    make `VnSave` generic over the command type and the state its
+    snapshots hold (each command keeps its `at_line` id), so a case uses
+    it unchanged. If 2724 isn't done,
     2724 does it when it lands (its scope says so).
   - `Event`s: `ClueFound`, `ClueUpdated`, `PersonMet`, `PersonUpdated`,
     plus the story's own.

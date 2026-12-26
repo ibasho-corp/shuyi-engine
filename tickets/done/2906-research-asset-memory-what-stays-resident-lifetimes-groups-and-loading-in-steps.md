@@ -1,6 +1,6 @@
 ---
 id: "2906"
-title: "Research: asset memory: measure what stays resident, decide lifetimes, asset groups and loading in steps in an ADR, and write the build tickets the numbers call for"
+title: "Research: asset memory: measure what stays resident"
 type: research
 milestone: MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -366,12 +366,12 @@ ticket that only adds stays after the MVP.
 - [x] `cargo run -p hello-grid --example asset_memory --release`
       prints the native numbers again, and the document says how to run
       it on the game's assets.
-- [x] ~~The ADR decides all seven points, each with its numbers.~~ (not
+- [ ] ~~The ADR decides all seven points, each with its numbers.~~ (not
       done: moved to 2919 by the size rule)
-- [x] ~~Each trigger the numbers cross has a build ticket in
+- [ ] ~~Each trigger the numbers cross has a build ticket in
       `tickets/open/`; each one not crossed is in the ADR with its
       number.~~ (not done: moved to 2919 by the size rule)
-- [x] ~~2207, 2220, 2222, 2228, 3008, 3010 and 3011 match the ADR, or
+- [ ] ~~2207, 2220, 2222, 2228, 3008, 3010 and 3011 match the ADR, or
       the completion notes say why one needs no change.~~ (not done:
       moved to 2919 by the size rule)
 - [x] The program uses 3064's counting allocator

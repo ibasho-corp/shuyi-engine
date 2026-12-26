@@ -2,9 +2,11 @@
 //! stamp, the rules' events of a session, and a check that finds what its
 //! files lack.
 
-use shuyi::prelude::{BasicGame, ContentError, Layer, UiAction};
-use shuyi_cli::prelude::{GameArg, GameTools};
-use snake::tools::{Tools, events, lines, seed_of};
+use shuyi::prelude::test::Harness;
+use shuyi::prelude::{BasicGame, Layer, UiAction};
+use shuyi_cli::prelude::{GameArg, GameTools, Script, Shot};
+use snake::Data;
+use snake::tools::tools_of;
 
 use crate::{at_title, tools};
 
@@ -18,11 +20,15 @@ fn arg(flag: &str, value: Option<&str>) -> GameArg {
 
 #[test]
 fn the_seed_is_1_unless_said_and_a_wrong_option_is_named() {
-    assert_eq!(seed_of(&[]), Ok(1));
-    assert_eq!(seed_of(&[arg("--seed", Some("5"))]), Ok(5));
-    let wrong = seed_of(&[arg("--seed", Some("five"))]).unwrap_err();
+    let seed = |h: Harness<Data>| h.ctx().game.own.seed;
+    assert_eq!(tools().harness().map(seed), Ok(1));
+    assert_eq!(tools().harness_seeded(5).map(seed), Ok(5));
+    let frame = |options: &[GameArg]| -> Result<Shot, String> {
+        tools().frame(options, &Script::default(), None)
+    };
+    let wrong = frame(&[arg("--seed", Some("five"))]).unwrap_err();
     assert_eq!(wrong, "--seed five: not a number");
-    let unknown = seed_of(&[arg("--stage", None)]).unwrap_err();
+    let unknown = frame(&[arg("--stage", None)]).unwrap_err();
     assert_eq!(unknown, "unknown option --stage");
 }
 
@@ -54,14 +60,16 @@ fn its_one_bit_look_is_the_palette_and_its_pattern_map() {
 #[test]
 fn a_sessions_events_are_the_rules_events_in_order() {
     let mut h = at_title(1);
-    let none = events(&h);
+    let none = tools().events_of(&h);
     assert!(none.is_empty(), "{none:?}");
     h.act(UiAction::Confirm);
     h.wait(0.3);
-    let said = events(&h);
-    assert_eq!(said.len(), 2, "{said:?}");
+    let said = tools().events_of(&h);
+    // The first food is right ahead, so the first move eats it.
+    assert_eq!(said.len(), 3, "{said:?}");
     assert_eq!(said[0], "Moved { head: Pos { x: 7, y: 7 } }");
-    assert_eq!(said[1], "Moved { head: Pos { x: 8, y: 7 } }");
+    assert_eq!(said[1], "Ate { score: 1 }");
+    assert_eq!(said[2], "Moved { head: Pos { x: 8, y: 7 } }");
 }
 
 #[test]
@@ -71,14 +79,13 @@ fn check_finds_each_file_a_game_lacks_one_a_line() {
     let broken = BasicGame::with_own(snake::app_info::APP, empty, snake::own, |_| {
         Box::new(snake::screens::Title)
     });
-    let errors = Tools::new(broken).check().unwrap_or_else(|e| panic!("{e}"));
+    let errors = tools_of(broken).check().unwrap_or_else(|e| panic!("{e}"));
     let files: Vec<&str> = errors.iter().map(|e| e.file.as_str()).collect();
     for file in ["files/board.map", "files/tuning.ron", "files/keymap.ron"] {
         assert!(files.contains(&file), "{files:?}");
     }
-    let shown = lines(&[
-        ContentError::new("a.ron", "one"),
-        ContentError::new("b.ron", "two"),
-    ]);
-    assert_eq!(shown, "a.ron: one\nb.ron: two");
+    // Each as `check` prints it, one a line.
+    let shown = tools_of(broken).lang().unwrap_err();
+    let printed: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert_eq!(shown.lines().collect::<Vec<_>>(), printed);
 }

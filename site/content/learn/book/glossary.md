@@ -28,16 +28,24 @@ as the notes in the pages say.
 | Determinism, deterministic | Making games | The same state and command always give the same result, on every computer | [Step 5](@/learn/book/box-pusher/05-undo.md#history), [chapter 5](@/learn/book/rules-as-commands.md#determinism-and-the-hash) |
 | Seed | Making games | The number a game's luck starts from: the same seed gives the same luck | [Chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
 | Stream | Making games | One named run of the seed's luck, one per purpose, so a draw for one never changes another | [Chapter 5](@/learn/book/rules-as-commands.md#luck) |
+| Story variable | Making games | A value a dialogue scene declares, sets and tests (`@var`, `@set`, `@if`), kept in the game's save so later scenes remember | [Chapter 6](@/learn/book/games-and-screens.md#a-preview-for-your-writer) |
+| Event sequence | Making games | Steps the rules run one at a time, where a step may wait (for an actor to arrive, a scene to end, some turns), kept in the state so it saves and replays | [Chapter 5](@/learn/book/rules-as-commands.md#scenes-that-wait) |
+| Quest | Making games | Objectives whose state comes from the story's variables: it starts, is done or fails as tests over them say, and the quest log reports each change once | [Chapter 5](@/learn/book/rules-as-commands.md#quests-over-the-story) |
 | Outcome | Making games | How a game ends: a question asked of the state | [Step 4](@/learn/book/box-pusher/04-push.md#winning), [chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
 | Tween, ease curve | Making games | A value moving from one place to another over time; how fast it goes on the way | [Chapter 2](@/learn/book/frame-and-skins.md#things-that-move) |
 | Pixel | Making games | One dot of a picture | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
+| Sort key, band | Making games | Where a picture is drawn among the others of its layer: its band (`GROUND`, `UNITS`, `EFFECTS`, `UI`, or one of the game's own between them), then the row of its foot, then a tie-break; lower is behind | [Chapter 2](@/learn/book/frame-and-skins.md#what-is-drawn-in-front) |
 | Sprite atlas | Making games | Many small pictures packed onto a few big ones, its pages, so the graphics card holds one picture for many sprites | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
+| Text run, proportional font | Making games | A string drawn anywhere in pixels, its letters each their own width (a proportional font's), with an outline or a shadow if wanted | [Chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid), [chapter 3](@/learn/book/assets-and-formats.md) |
 | Nine slices | Making games | A picture cut into its four corners, four edges and middle, so it frames a rectangle of any size: the corners kept, the edges and middle stretched or repeated | [Chapter 2](@/learn/book/frame-and-skins.md#the-frame) |
 | Sound effect | Making games | A sound written as a few numbers in a `.sfx.ron` file: a wave, a pitch, how loud | [Step 8](@/learn/book/box-pusher/08-polish.md#sounds), [chapter 3](@/learn/book/assets-and-formats.md) |
 | Dither | Making games | Turn colors into patterns of black and white dots | [Chapter 3](@/learn/book/assets-and-formats.md#a-target-s-own-files) |
 | Bot | Making games | A player made of code | [Step 9](@/learn/book/box-pusher/09-test.md#a-bot), [chapter 8](@/learn/book/testing.md#bots) |
+| Pilot | Making games | A bot for a game that steps in time: it gives one player's input every step | [Chapter 8](@/learn/book/testing.md#bots) |
+| Dead end | Making games | A place the game hasn't ended from which the level can no longer be won, like a box pushed into a corner | [Chapter 8](@/learn/book/testing.md#proving-a-level-has-no-dead-end) |
 | Test | Programming | A small program that plays part of your game and checks what happened | [Step 1](@/learn/book/box-pusher/01-new.md#run-it), [chapter 8](@/learn/book/testing.md) |
 | Record, replay | Making games | A level and its commands, and playing it again | [Step 9](@/learn/book/box-pusher/09-test.md#a-replay), [chapter 8](@/learn/book/testing.md#records-and-replays) |
+| Fixed point, fixed-point | Programming | A number with a fraction kept as a whole number underneath (an `Fx` counts in steps of 1/256 of a pixel), so every computer adds and multiplies it the same | [Chapter 5](@/learn/book/rules-as-commands.md#positions-and-angles) |
 | Hash | Programming | A short number worked out from a whole value, which changes if any of it does | [Step 9](@/learn/book/box-pusher/09-test.md#a-replay), [chapter 5](@/learn/book/rules-as-commands.md#determinism-and-the-hash) |
 | Property test, property | Programming | Something that should hold for any input, tried on hundreds of random ones | [Chapter 8](@/learn/book/testing.md#the-rules) |
 | Flake | Programming | A test that passes one run and fails the next | [Chapter 8](@/learn/book/testing.md#the-rules) |
@@ -63,9 +71,9 @@ as the notes in the pages say.
 | Result, `uncovered` | Shuyi | The value a screen hands the one below when it pops | [Step 6](@/learn/book/box-pusher/06-levels.md#a-result), [chapter 6](@/learn/book/games-and-screens.md#asking-the-screen-below) |
 | `Ctx`, context | Shuyi | What a screen is given to reach everything: text, colors, saves, data | [Step 1](@/learn/book/box-pusher/01-new.md#what-it-shows), [chapter 6](@/learn/book/games-and-screens.md#the-context) |
 | Stage | Shuyi | What the game is really about, which the title starts | [Step 2](@/learn/book/box-pusher/02-board.md#joining-it-up) |
-| `BasicData`, `BasicGame`, short path | Shuyi | The short path: what the engine reads from your files, and your game | [Step 1](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs), [chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
+| `BasicData`, `BasicGame`, short path | Shuyi | The short path: what the engine reads from your files, and your game | [Step 1](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) |
 | Template | Shuyi | What `shuyi new` starts a game from: `blank` or `grid` | [Chapter 1](@/learn/book/quick-start.md#make-a-game) |
-| Tool program | Shuyi | The game's `examples/tools.rs`, which the engine's tools run | [Chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
+| Tool program | Shuyi | The game's `examples/tools.rs`, which the engine's tools run | [Step 1](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files), [chapter 10](@/learn/book/tools-for-agents.md) |
 | `Own` | Shuyi | The game's own part of its data | [Step 2](@/learn/book/box-pusher/02-board.md#joining-it-up), [chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path) |
 | View | Shuyi | What's on a screen, as plain data | [Step 1](@/learn/book/box-pusher/01-new.md#what-it-shows), [chapter 2](@/learn/book/frame-and-skins.md#the-view) |
 | Skin | Shuyi | What decides how a view or scene looks | [Step 2](@/learn/book/box-pusher/02-board.md#the-skin), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
@@ -75,11 +83,14 @@ as the notes in the pages say.
 | Palette | Shuyi | The game's colors, by name | [Step 1](@/learn/book/box-pusher/01-new.md#the-colors-palette-ron) |
 | Debug view, channel, gizmo, role | Shuyi | What your logic works with, drawn over the running game; one thing it can show; a shape it draws; what a gizmo shows, which picks its color | [Chapter 2](@/learn/book/frame-and-skins.md#seeing-what-the-game-sees) |
 | Picture set | Shuyi | A file of named pictures for one id: a person's faces, a card's front and back | [Chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
+| Parts, part set, key, kind | Shuyi | Pictures made of pieces drawn once in grey; the file of them; a grey that stands for something (skin, hair) and is painted in a colour rolled from a seed; a people or species, which says what its pictures roll | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
 | Readout | Shuyi | A few lines about the top screen's state, drawn in a corner by the debug view | [Chapter 2](@/learn/book/frame-and-skins.md#stopping-on-the-frame-that-goes-wrong) |
 | Widget | Shuyi | A piece of a screen the engine gives you, such as a menu | [Step 6](@/learn/book/box-pusher/06-levels.md#the-menu), [chapter 6](@/learn/book/games-and-screens.md#the-engine-s-own-screens-and-widgets) |
 | Action | Shuyi | Something a player can ask for, like Confirm | [Step 1](@/learn/book/box-pusher/01-new.md#the-keys-keymap-ron), [chapter 4](@/learn/book/actions.md#reacting-to-an-action) |
 | Keymap | Shuyi | The file saying which keys give which actions | [Step 1](@/learn/book/box-pusher/01-new.md#the-keys-keymap-ron), [chapter 4](@/learn/book/actions.md#the-keymap-file) |
 | Chord, layout | Shuyi | A key with any keys held with it, such as `Shift+a`; one complete set of keys for a player to pick | [Chapter 4](@/learn/book/actions.md#the-keymap-file) |
+| Button chord | Shuyi | Two controller buttons pressed together, with an action of their own, such as `East+West` | [Chapter 4](@/learn/book/actions.md#the-keymap-file) |
+| Layer button | Shuyi | A controller button that, held, gives the buttons it is in a chord with the chord's action, and tapped alone does its own | [Chapter 4](@/learn/book/actions.md#the-keymap-file) |
 | `UiAction`, `ActionSet` | Shuyi | The engine's six moves; the trait for a game's own actions | [Step 5](@/learn/book/box-pusher/05-undo.md#the-game-s-own-actions), [chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own) |
 | Asset, bundle, embedded | Shuyi | A file the game reads; the game's files; built into its program | [Step 2](@/learn/book/box-pusher/02-board.md#reading-it-level-rs), [chapter 3](@/learn/book/assets-and-formats.md) |
 | Kind, format, registry | Shuyi | What you want from a file; what reads it; what finds the format | [Step 2](@/learn/book/box-pusher/02-board.md#reading-it-level-rs), [chapter 3](@/learn/book/assets-and-formats.md#reading-it-through-the-registry) |
@@ -90,6 +101,7 @@ as the notes in the pages say.
 | Folder | Shuyi | A group of the pack's assets, which a game can name to load first | [Chapter 3](@/learn/book/assets-and-formats.md#the-pack) |
 | Grid kit, scene, camera | Shuyi | The engine's map painter; the plain data it paints; which part is in view | [Step 2](@/learn/book/box-pusher/02-board.md#the-skin), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
 | `TurnRules` | Shuyi | The trait of a turn game's rules: `check`, `apply`, `legal_commands`, `outcome` | [Step 3](@/learn/book/box-pusher/03-walk.md#the-rules), [chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
+| Arena | Shuyi | Where a real-time game keeps its things, each named by an id that never names another thing once it is removed | [Chapter 5](@/learn/book/rules-as-commands.md#many-things-at-once) |
 | `History` | Shuyi | The first state and every command since | [Step 5](@/learn/book/box-pusher/05-undo.md#history), [chapter 5](@/learn/book/rules-as-commands.md#history-and-undo) |
 | `Menu` | Shuyi | The engine's menu widget | [Step 6](@/learn/book/box-pusher/06-levels.md#the-menu), [chapter 6](@/learn/book/games-and-screens.md#the-engine-s-own-screens-and-widgets) |
 | Storage | Shuyi | Where saves go, whatever the machine | [Step 7](@/learn/book/box-pusher/07-save.md#where-saves-go), [chapter 7](@/learn/book/saves-and-settings.md#storage) |
@@ -102,13 +114,18 @@ as the notes in the pages say.
 | Snapshot | Shuyi | A frame as text | [Step 9](@/learn/book/box-pusher/09-test.md#a-frame), [chapter 8](@/learn/book/testing.md#a-look) |
 | Session | Shuyi | A game the tools start and play, a step at a time | [Chapter 10](@/learn/book/tools-for-agents.md#the-mcp-server) |
 | Session record | Shuyi | Everything the platform gave the whole game, frame by frame, to play it again | [Chapter 8](@/learn/book/testing.md#recording-a-session) |
+| Play guide | Shuyi | A game's `play.ron`: what it is, how it is won and lost, and its scenarios; `cargo shuyi verify --guide` prints it with the controls | [Chapter 8](@/learn/book/testing.md#the-game-s-scenarios) |
+| Scenario, scenarios | Shuyi | A name, the steps a script plays and what must hold after them, which `cargo shuyi verify` plays in a fresh game and judges | [Chapter 8](@/learn/book/testing.md#the-game-s-scenarios) |
+| Ship bar | Shuyi | What a finished game has (a title, pause, settings, a win and a loss, music, credits…), `play.ron`'s `ship:`, which `cargo shuyi verify --complete` checks part by part | [Chapter 8](@/learn/book/testing.md#when-is-it-finished) |
 | Id | Shuyi | What says which game this is; its saves are kept under it | [Step 10](@/learn/book/box-pusher/10-ship.md#who-it-is), [chapter 9](@/learn/book/targets-and-export.md#who-the-game-is) |
 | Platform backend | Shuyi | The part of the engine that talks to a machine's window, files and sound | [Chapter 9](@/learn/book/targets-and-export.md) |
 | Reveal kit | Shuyi | What shows which art and clips are yours and when they existed, made before a game is first shown | [Chapter 9](@/learn/book/targets-and-export.md#before-the-reveal) |
 | Tool contract, contract | Shuyi | The operations the engine's tools offer, the same from the command line and to an agent | [Chapter 10](@/learn/book/tools-for-agents.md#the-tool-contract) |
 | Agent | Programming | An AI that writes code by reading your files and running commands | [Chapter 10](@/learn/book/tools-for-agents.md) |
+| Resource | Programming | A document an MCP server lets an agent list and read by its address, such as a page of this book | [Chapter 10](@/learn/book/tools-for-agents.md#the-mcp-server) |
 | Exit code | Programming | The number a program ends with, saying how it went | [Chapter 10](@/learn/book/tools-for-agents.md#the-tool-contract) |
 | JSON Schema, JSON Pointer | Programming | A description of every key a JSON document may have; a path of keys to one value in it | [Chapter 10](@/learn/book/tools-for-agents.md#the-tool-contract) |
+| JSON Patch | Programming | A list of edits to a document, each at a JSON Pointer: replace, add, remove or move a value | [Chapter 10](@/learn/book/tools-for-agents.md#changing-a-data-file) |
 | MCP | Shuyi | The way an agent calls the tools of the contract | [Chapter 10](@/learn/book/tools-for-agents.md#the-mcp-server) |
 | Skill pack | Shuyi | The engine's instructions for a coding agent, shipped with each game | [Chapter 10](@/learn/book/tools-for-agents.md#the-skills) |
 | Problem code | Shuyi | A stable code on every error the tools give, such as `SH0001`, with a page saying how to fix it | [Chapter 3](@/learn/book/assets-and-formats.md#when-a-file-is-wrong), [chapter 10](@/learn/book/tools-for-agents.md#problem-codes) |
@@ -123,11 +140,11 @@ as the notes in the pages say.
 | rust-analyzer | Rust | What shows Rust's complaints in your editor as you type | [Before you start](@/learn/book/before-you-start.md#a-text-editor) |
 | Compiler, compiling, Cargo | Programming, Rust | What turns code into a program; doing it; the tool that runs it for you | [Before you start](@/learn/book/before-you-start.md#what-you-are-about-to-do), [chapter 1](@/learn/book/quick-start.md#install-rust) |
 | Container | Programming | A computer of its own inside another, such as the one a Codespace gives you | [Chapter 1](@/learn/book/quick-start.md#try-it-with-nothing-installed) |
-| Commit, repository | Programming | One saved version of a project's code; its folder with the history of every change | [Chapter 1](@/learn/book/quick-start.md#make-a-game), [chapter 1](@/learn/book/quick-start.md#on-github) |
-| Data, code | Programming | What a program reads and keeps, such as a level or the game's text; the instructions that work on it | [Step 2](@/learn/book/box-pusher/02-board.md#the-level-s-file), [chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
-| Crate, workspace, dependency | Rust | A package of code; crates built together; code yours is built on | [Step 1](@/learn/book/box-pusher/01-new.md#the-folder-from-the-outside-in), [chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
-| RON | Rust | A simple text format for data, which the game's files are written in | [Chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
-| Reverse-DNS | Programming | A web address backwards, `com.example.moon-garden`: a name no one else has | [Chapter 1](@/learn/book/quick-start.md#what-it-is-made-of), [chapter 9](@/learn/book/targets-and-export.md#who-the-game-is) |
+| Commit, repository | Programming | One saved version of a project's code; its folder with the history of every change | [Chapter 1](@/learn/book/quick-start.md#make-a-game), [chapter 9](@/learn/book/targets-and-export.md#on-github) |
+| Data, code | Programming | What a program reads and keeps, such as a level or the game's text; the instructions that work on it | [Step 2](@/learn/book/box-pusher/02-board.md#the-level-s-file) |
+| Crate, workspace, dependency | Rust | A package of code; crates built together; code yours is built on | [Step 1](@/learn/book/box-pusher/01-new.md#the-folder-from-the-outside-in) |
+| RON | Rust | A simple text format for data, which the game's files are written in | [Step 1](@/learn/book/box-pusher/01-new.md#the-game-s-data-three-files-to-play-with) |
+| Reverse-DNS | Programming | A web address backwards, `com.example.moon-garden`: a name no one else has | [Step 1](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files), [chapter 9](@/learn/book/targets-and-export.md#who-the-game-is) |
 | Comment | Programming | A note for people in the code, after `//`, which the computer ignores | [Step 1](@/learn/book/box-pusher/01-new.md#the-game-s-data-three-files-to-play-with) |
 | Function, `fn`, call, return | Rust | A named list of instructions; running it; what it gives back. The last value with no `;` | [Step 1](@/learn/book/box-pusher/01-new.md#your-first-rust-main-rs) |
 | `use`, `::` | Rust | A shortcut to a name; walking down modules | [Step 1](@/learn/book/box-pusher/01-new.md#your-first-rust-main-rs) |
@@ -158,9 +175,9 @@ as the notes in the pages say.
 | Iterator chain, chaining | Rust | Calling one thing after another with `.`, as in `.map(...).filter(...).collect()` | [Step 1](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs), [step 3](@/learn/book/box-pusher/03-walk.md#the-rules) |
 | `*`, `_` | Rust | The value a reference points to; "anything else" | [Step 3](@/learn/book/box-pusher/03-walk.md#the-rules) |
 | Ownership, `clone` | Rust | Each value has one owner; a copy | [Step 5](@/learn/book/box-pusher/05-undo.md#history) |
-| Range, `Vec`, vector, indexing | Rust | `0..n`; a list that can grow; `list[2]` | [Step 6](@/learn/book/box-pusher/06-levels.md#the-menu), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
+| Range, `Vec`, vector, indexing | Rust | `0..n`; a list that can grow; `list[2]` | [Step 6](@/learn/book/box-pusher/06-levels.md#the-list), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
 | Match guard, guard | Rust | An arm with `if` | [Step 6](@/learn/book/box-pusher/06-levels.md#a-result), [chapter 6](@/learn/book/games-and-screens.md#asking-the-screen-below) |
-| `let ... else`, let-else | Rust | This must match, or else do this | [Step 7](@/learn/book/box-pusher/07-save.md#what-is-kept) |
+| `let ... else`, let-else | Rust | This must match, or else do this | [Step 8](@/learn/book/box-pusher/08-polish.md#sounds), [chapter 7](@/learn/book/saves-and-settings.md#a-save) |
 | Tuple | Rust | Values side by side, `("n", 1)` | [Step 8](@/learn/book/box-pusher/08-polish.md#a-moves-counter), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
 | JSON | Programming | The most common format for programs to exchange data | [Step 9](@/learn/book/box-pusher/09-test.md#the-scene-what-a-program-can-read), [chapter 10](@/learn/book/tools-for-agents.md#one-value-of-the-game) |
 | Feature, `#[cfg]` | Rust | An optional part of a crate; including code only if it's on | [Step 9](@/learn/book/box-pusher/09-test.md#the-game-s-own-tools), [chapter 6](@/learn/book/games-and-screens.md#modules) |

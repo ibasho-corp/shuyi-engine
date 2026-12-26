@@ -319,6 +319,76 @@ fn the_first_line_must_be_a_hello_with_the_token_or_the_link_closes() {
     assert_eq!(s.handle(&long, &app), Handled::Close(None));
 }
 
+/// The bridge's `detached` drops the client's play and the requests behind
+/// it, and the server waits for a new hello, as a native listener's new
+/// server does.
+#[test]
+fn detached_makes_the_server_wait_for_a_new_hello() {
+    let mut b = toy_build();
+    let play = Request::Play {
+        steps: vec![keys("f f f"), wait(30)],
+    };
+    assert_eq!(b.send(&play.to_line()), Handled::Later);
+    assert_eq!(b.send(&Request::Status.to_line()), Handled::Later);
+    let detached = Request::Detached.to_line();
+    assert_eq!(detached, r#"{"op":"detached"}"#);
+    assert_eq!(b.send(&detached), Handled::Detached);
+    for _ in 0..40 {
+        b.frame();
+    }
+    assert_eq!(b.sent, Vec::<String>::new(), "the old client's answers");
+    assert!(b.inputs.iter().all(Vec::is_empty), "the play went on");
+    // A request is no hello: it closes the next client.
+    assert_eq!(b.send(&Request::Status.to_line()), Handled::Close(None));
+    let mut b = toy_build();
+    let _ = b.send(&detached);
+    assert!(matches!(b.send(&hello(VERSION)), Handled::Answer(_)));
+    assert!(matches!(
+        b.send(&Request::Status.to_line()),
+        Handled::Answer(_)
+    ));
+    // Before any hello, it changes nothing.
+    let app = App::running(toy::game());
+    let mut s = Server::new(TOKEN.to_owned(), "Toy".to_owned());
+    assert_eq!(s.handle(&detached, &app), Handled::Detached);
+    assert!(matches!(
+        s.handle(&hello(VERSION), &app),
+        Handled::Answer(_)
+    ));
+}
+
+/// The page's own messages round-trip as JSON, tagged by `page`, and an
+/// answer line is none of them.
+#[test]
+fn a_pages_messages_are_tagged_by_page_and_answers_are_not_ones() {
+    let hello = Page::Hello {
+        token: TOKEN.to_owned(),
+        link: VERSION,
+        game: "Toy".to_owned(),
+    };
+    let line = hello.to_line();
+    assert_eq!(
+        line,
+        format!(r#"{{"page":"hello","token":"{TOKEN}","link":{VERSION},"game":"Toy"}}"#)
+    );
+    assert_eq!(Page::from_line(&line), Some(hello));
+    assert_eq!(Page::Close.to_line(), r#"{"page":"close"}"#);
+    assert_eq!(Page::Detached.to_line(), r#"{"page":"detached"}"#);
+    assert_eq!(Page::from_line("{\"page\":\"close\"}\n"), Some(Page::Close));
+    for other in [
+        Answer::Busy.to_line(),
+        Answer::Hello {
+            link: VERSION,
+            game: "Toy".into(),
+        }
+        .to_line(),
+        r#"{"page":"bye"}"#.to_owned(),
+        "not json".to_owned(),
+    ] {
+        assert_eq!(Page::from_line(&other), None, "{other}");
+    }
+}
+
 #[test]
 fn a_step_that_cant_be_played_is_refused_at_once_naming_it() {
     let mut b = toy_build();

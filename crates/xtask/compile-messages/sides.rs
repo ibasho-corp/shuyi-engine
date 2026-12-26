@@ -1,7 +1,7 @@
 //~ `Stage` doesn't say whose move it is
 //~ write `impl Sides for Stage`
 //~ `side_to_move` and `turn`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/rules-as-commands/
+//~ https://shuyi.dev/learn/book/rules-as-commands/
 //! A game's code with its rules, their `impl Sides` missing (ticket 2510).
 
 use shuyi::core::TurnRules;

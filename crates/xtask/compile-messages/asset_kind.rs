@@ -1,7 +1,7 @@
 //~ `Table` is not a kind of asset
 //~ write `impl AssetKind for Table`
 //~ one constant, `NAME`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/assets-and-formats/
+//~ https://shuyi.dev/learn/book/assets-and-formats/
 //! A game's code with its table, its `impl AssetKind` missing (ticket 2510).
 
 use shuyi::assets::{AssetPath, ContentError, DecodeCx, Format};

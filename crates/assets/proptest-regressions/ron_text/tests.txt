@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 38283f94f99690ca6868bb6832cba65473b6ca34efdc817865244117ecb2eed3 # shrinks to shape = Struct("a", [("ß", Int(0))]), struct_names = false

@@ -6,8 +6,8 @@
 
 Floors made anew for each run from a seed, explored a turn at a time,
 with what the player can see limited by walls. A module, `shuyi-procgen`,
-will hold noise in integers (ticket 2118) and level generators over a
-grid (ticket 2119). An example and template, a small roguelike with
+holds noise in integers (ticket 2118), and will hold level generators
+over a grid (ticket 2119). An example and template, a small roguelike with
 generated floors, field of view and runs from a seed (ticket 2735),
 writes this guide in full.
 

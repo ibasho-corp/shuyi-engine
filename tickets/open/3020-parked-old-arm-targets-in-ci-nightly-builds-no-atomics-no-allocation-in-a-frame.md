@@ -3,7 +3,7 @@ id: "3020"
 title: "Parked: Old ARM targets in CI: pinned-nightly builds for thumbv4t and armv5te, no atomics, no allocation in a steady frame, and emulator cycle counts in shuyi bench"
 type: infra
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3018", "3005", "3008", "2012", "3017"]
@@ -47,6 +47,26 @@ BIOS or firmware file. The provisional budgets (ADR-0012 §7):
 
 The `gba` and `nds` profiles exist as `planned` (3017).
 
+**What needs compare-and-swap today** (read in the code on 2026-12-22;
+grep for more, no build was tried):
+
+- `shuyi_ui::dialogue::player` holds its names and its scene in an `Arc`,
+  and `Named::new(Arc<Names>)` is public. It is behind the `dialogue`
+  feature;
+- `once_cell::race::OnceBox` in `shuyi-assets`: `bundle.rs` (two
+  statics), `format.rs:549`, `pack/lazy.rs:16` and `pack/source.rs`;
+- `AtomicBool::swap` in `Flag::replace` (`bundle.rs:1187`) and at
+  `pack/source.rs:230`.
+
+`crates/ui/src/audio/samples.rs` and `crates/sound/src/mix.rs` already
+choose `Arc` or `Rc` by `target_has_atomic = "ptr"`: that is the pattern
+to follow. The `no-std` gate can't see any of this, because it builds for
+`thumbv7em-none-eabihf` alone, which has compare-and-swap.
+
+Amended 2026-12-22 (audit): an early build on stable checks for atomics in
+place of a clippy list, which would have refused the right pattern, and
+the places to fix are named.
+
 ## Nick input
 
 None.
@@ -61,18 +81,31 @@ None.
   - `cargo +<nightly> build -Z build-std=core,alloc --target
     thumbv4t-none-eabi --no-default-features -p shuyi-core -p shuyi-ui
     -p shuyi-platform -p shuyi-assets` (the pack reader's features only,
-    2204);
+    2204), and `shuyi-ui` once more with `--features dialogue`;
   - the same for `armv5te-none-eabi`;
   - the backends `shuyi-gba` and `shuyi-nds` join their target's build
     in their own tickets (3021, 3024). This ticket leaves a comment in
     the job where they go.
 
   Everything else stays on stable.
-- **No atomics, said early.** A `clippy.toml` `disallowed-types` entry
-  for `alloc::sync::Arc` and `core::sync::atomic::*` in those crates, so
-  the stable build names the rule with a clear message. The nightly
-  build is the real enforcement. A type that needs shared ownership uses
-  `Rc`.
+- **No compare-and-swap, checked early on stable.** The `no-std` gate
+  (`crates/xtask/src/gates.rs`, `ci.yml` and the `run-gates` skill) also
+  builds the same crates and features for `thumbv6m-none-eabi`. Stable
+  has that target ready-made, and it has no compare-and-swap either
+  (3064 built `shuyi-alloc-count` for it). The nightly builds stay the
+  real enforcement (ADR-0012 §6), and may refuse more: check with `rustc
+  --print cfg` whether the two old targets have even an atomic load and
+  store.
+  - Shared ownership in these crates goes through the `Arc`-or-`Rc`
+    choice of `samples.rs`. On today's targets `Named::new` still takes an
+    `Arc`, so no game changes.
+  - `OnceBox` needs a replacement where there is no compare-and-swap. A
+    cell of one thread in a `static` needs `unsafe impl Sync`, and the
+    workspace forbids `unsafe` (`Cargo.toml`), so `shuyi-assets` can't
+    hold it. Choose, and say why in the PR: a cell in a crate that may
+    have `unsafe`, as `shuyi-alloc-count` does for its counts, or a
+    `once_cell` feature for such targets, its provider and license
+    checked. The two `swap`s take the same cell.
 - **Allocations per frame.** The counting allocator
   (`shuyi-alloc-count`, 3064's) also counts calls to `alloc`,
   `alloc_zeroed` and `realloc`. `shuyi bench` reports `allocs_per_frame`
@@ -125,6 +158,8 @@ None.
   `.github/dependabot.yml`. `cargo xtask check-toolchain` compares only
   the root and `templates/` pins, so that folder needs no exception
   there.
+- **Either order with 4028:** nothing to do in either case: this ticket
+  adds no `disallowed-types` entry.
 
 **Out (do not do):**
 - the backends (3021, 3024);
@@ -137,11 +172,11 @@ None.
 
 ## Implementation steps
 
-1. Add `ci/old-arm/rust-toolchain.toml` with the pinned nightly, and
-   the two CI builds. Fix what breaks in the four crates; list each
+1. Add the `thumbv6m-none-eabi` builds to the `no-std` gate, and fix what
+   breaks: the places the Context names, and what a dependency brings.
+2. Add `ci/old-arm/rust-toolchain.toml` with the pinned nightly, and
+   the two CI builds. Fix what still breaks in the four crates; list each
    change in the PR.
-2. Add the `disallowed-types` entries, and replace any `Arc` in those
-   crates with `Rc` or a design without shared ownership.
 3. Use 3064's allocation counting (`take_allocs`) and add the
    stage-start marker. Add the two budget fields and their values in
    the two profiles.
@@ -157,9 +192,12 @@ None.
 
 - [ ] CI builds the four crates for `thumbv4t-none-eabi` and
       `armv5te-none-eabi` on the pinned nightly, on every PR.
-- [ ] A fixture crate that uses `Arc` fails the `thumbv4t-none-eabi`
-      build (a CI step that expects the failure), and fails the
-      `disallowed-types` lint on stable.
+- [ ] The `no-std` gate builds the four crates, and `shuyi-ui` with
+      `dialogue`, for `thumbv6m-none-eabi` on stable.
+- [ ] A fixture crate that uses `Arc` fails both the `thumbv6m-none-eabi`
+      and the `thumbv4t-none-eabi` builds (CI steps that expect the
+      failure), and one that chooses `Arc` or `Rc` by
+      `target_has_atomic` passes both.
 - [ ] A fixture scenario that allocates once per frame after its first
       frame fails on `gba`, naming the scenario and the frame; one that
       allocates only in its first frame passes.

@@ -1,0 +1,60 @@
+---
+source: crates/ui/src/screens/run/tests.rs
+expression: "PauseMenu::new().view(&c)"
+---
+PauseMenuView {
+    title: "Paused",
+    menu: MenuView {
+        items: [
+            MenuItemView {
+                label: Key {
+                    key: "pause.resume",
+                    args: [],
+                },
+                suffix: None,
+                note: None,
+                enabled: true,
+                focused: true,
+            },
+            MenuItemView {
+                label: Key {
+                    key: "pause.quit",
+                    args: [],
+                },
+                suffix: None,
+                note: None,
+                enabled: true,
+                focused: false,
+            },
+        ],
+        first_shown: 0,
+        shown: 2,
+        widget: WidgetKey(
+            0,
+        ),
+    },
+    help: StyledText {
+        spans: [
+            TextSpan {
+                text: "f",
+                role: Some(
+                    Key,
+                ),
+            },
+            TextSpan {
+                text: " choose · ",
+                role: None,
+            },
+            TextSpan {
+                text: "d",
+                role: Some(
+                    Key,
+                ),
+            },
+            TextSpan {
+                text: " resume",
+                role: None,
+            },
+        ],
+    },
+}

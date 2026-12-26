@@ -131,8 +131,8 @@ Expected size: about 700–900 changed lines with tests.
       third write leaves every key as it was (a test with a failing
       storage).
 - [x] The power-cut case passes.
-- [x] ~~`shuyi check` reads a `.ron` bundle file and reports a broken one.~~
-      (not done as written: `check` takes no file, it checks the game's
+- [ ] ~~`shuyi check` reads a `.ron` bundle file and reports a broken one.~~
+      (not done: as written, `check` takes no file, it checks the game's
       own content; `shuyi import <file>` is the operation that reads one
       file, and it reads a bundle and reports a broken one with its line,
       as the notes say)

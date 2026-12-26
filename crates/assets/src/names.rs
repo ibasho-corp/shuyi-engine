@@ -13,17 +13,27 @@ use core::cmp::Reverse;
 use shuyi_core::text::{Part, split_tokens};
 
 use crate::dialogue::char_problem;
-use crate::error::{ContentError, line_of};
+use crate::error::{ContentError, codes, line_of};
 use crate::font::CellWidths;
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::lang::text_width;
-use crate::ron::parse_ron;
+use crate::ron::{TextPlace, parse_ron_repeats};
 
 /// Every display name, by name id.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Names {
     /// Display names by id.
     pub names: BTreeMap<String, String>,
+}
+
+impl Names {
+    /// The display names `names`, by id. They aren't checked: a file is
+    /// ([`from_source`]).
+    #[must_use]
+    pub const fn new(names: BTreeMap<String, String>) -> Self {
+        Self { names }
+    }
 }
 
 impl AssetKind for Names {
@@ -34,28 +44,20 @@ impl AssetKind for Names {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NamesRon;
 
-impl Format for NamesRon {
+impl TextFormat for NamesRon {
     type Asset = Names;
 
     fn id(&self) -> &'static str {
         "names"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<Names, Vec<ContentError>> {
-        from_source(file.shown(), text(file, bytes)?)
+        from_source(file.shown(), text)
     }
 }
 
@@ -295,8 +297,18 @@ pub fn with_part(
 /// name is checked with the rest of the text
 /// ([`undrawn`](crate::font::undrawn)). Reports every problem found.
 pub fn from_source(file: &str, source: &str) -> Result<Names, Vec<ContentError>> {
-    let names: BTreeMap<String, String> = parse_ron(file, source).map_err(|e| vec![e])?;
-    let mut errors = Vec::new();
+    let (names, repeats): (BTreeMap<String, String>, _) =
+        parse_ron_repeats(file, source).map_err(|e| vec![e])?;
+    let mut errors: Vec<ContentError> = repeats
+        .iter()
+        .map(|repeat| {
+            let at = TextPlace::of(source, repeat.second());
+            let message = format!("name id {} is listed more than once", repeat.key());
+            ContentError::new(file, message)
+                .at(at.line, Some(at.column))
+                .with_code(codes::DUPLICATE)
+        })
+        .collect();
     let mut err = |id: &str, message: String| {
         let e = ContentError::new(file, message);
         errors.push(match line_of(source, &format!("\"{id}\":")) {
@@ -311,15 +323,6 @@ pub fn from_source(file: &str, source: &str) -> Result<Names, Vec<ContentError>>
                 id,
                 format!("\"{id}\" is not a valid name id; use lowercase letters, digits, _ and ."),
             );
-        }
-        let key = format!("\"{id}\":");
-        if source
-            .lines()
-            .filter(|l| l.trim_start().starts_with(&key))
-            .count()
-            > 1
-        {
-            err(id, format!("name id \"{id}\" is listed more than once"));
         }
         if name.trim().is_empty() {
             err(id, format!("name \"{id}\" is empty"));

@@ -1,5 +1,5 @@
 //! The scene camera: a
-//! picture (a whole map, [`MapPicture`](crate::grid::MapPicture)) as a
+//! picture (a whole map, the grid kit's `grid::MapPicture`) as a
 //! backdrop behind a window of the console, panned by the pixel
 //! and zoomed in whole steps, with a caption and a text box over it. For
 //! checking by eye that a renderer keeps the scene sharp and seamless.
@@ -14,15 +14,16 @@ use alloc::rc::Rc;
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
+use super::{help_line, key_span};
 use crate::audio::MenuSound;
 use crate::cinematic::PanFrame;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::cinema::{self, MAX_ZOOM};
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
-use crate::grid::picture::pixel_size;
-use crate::input::help_keys::{cursor_keys_name, help_line, key_name};
+use crate::frame::glyph_buffer::{GlyphBuffer, Rect, pixel_size};
+use crate::input::help_keys::{cursor_keys_styled, key_name};
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::text::StyledText;
 
 /// How fast a held cursor key pans, in scene pixels a second.
 pub const PAN_SPEED: f32 = 60.0;
@@ -33,6 +34,7 @@ pub const BOX_TEXT: [&str; 3] = ["A text box drawn", "over the scene", "hides it
 
 /// Where the scene camera's window and text box go on the console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CameraLayout {
     /// The cells the scene shows through.
     pub window: Rect,
@@ -41,16 +43,24 @@ pub struct CameraLayout {
     pub text_box: Rect,
 }
 
+impl CameraLayout {
+    /// The scene through `window`, and the text box at `text_box`.
+    pub const fn new(window: Rect, text_box: Rect) -> Self {
+        Self { window, text_box }
+    }
+}
+
 /// What the scene camera shows.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct SceneCameraView {
     /// Its title.
     pub title: String,
     /// The line under it: the zoom and where the window starts, or what
     /// is missing.
     pub info: String,
-    /// The help line.
-    pub help: String,
+    /// The help line, each key in a key span.
+    pub help: StyledText,
     /// Where the window and the text box go.
     pub layout: CameraLayout,
     /// The picture behind the window, and where it is; `None` without
@@ -122,7 +132,7 @@ impl SceneCameraScreen {
     }
 
     /// The scene pixel in the middle of the window.
-    pub fn centre(&self) -> (f32, f32) {
+    pub fn center(&self) -> (f32, f32) {
         self.centre
     }
 
@@ -159,10 +169,10 @@ impl SceneCameraScreen {
     /// What the camera shows, naming the keys of the device used last.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>) -> SceneCameraView {
         let km = ctx.help_keys();
-        let key = |ui| G::Action::for_ui(ui).map(|a| key_name(km, a));
+        let key = |ui| G::Action::for_ui(ui).map(|a| key_span(&key_name(km, a)));
         // check-text: not player text (debug tools are English only)
         let help = help_line(&[
-            (Some(cursor_keys_name(km)), "pan (hold)"),
+            (Some(cursor_keys_styled(km)), "pan (hold)"),
             (key(UiAction::Confirm), "zoom"),
             (key(UiAction::Cancel), "back"),
         ]);

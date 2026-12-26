@@ -1,0 +1,195 @@
+// The repository's shared resources as data (ticket 3567): the files two
+// concurrent PRs can't both change without a conflict, or without one of
+// them re-blessing after the other lands. `cargo xtask tickets footprint
+// NNNN` predicts which of them a ticket touches; `cargo xtask tickets
+// conflicts NNNN MMMM` (3568) scores a pair of tickets with it.
+//
+// Each resource:
+// - `id`: `registry:`, `golden:`, `snapshot:`, `index:` or `area:`, then a
+//   name. A ticket's `touches:` list may name it.
+// - `kind`: `Exclusive` (two tickets touching it never run together),
+//   `Append` (each adds a line; they conflict only at the same place), or
+//   `Ordinary(p)`: two tickets touching it conflicted in p of 1,000 pairs.
+// - `paths`: globs over tracked files (`*` within a segment, `**` any
+//   segments). Each matches a tracked file, or the ticket lint fails.
+// - `words`: words or phrases whose naming in a ticket's text means it
+//   touches the resource (whole words, case folded). Never one of
+//   `lift_words`.
+// - `implies`: the resources a change to this one moves too.
+//
+// The rates are the study of 2026-11-28: the pairs of concurrent PRs that
+// both touched the file, and how many of them conflicted
+// (docs/research/2923-studio-architecture.md, §3.3). `cargo xtask
+// conflict-report` (3571) measures them again. Its weights
+// (tools/conflict-weights.ron, 3599 and 3941) give the files', the words'
+// and the resources' rates `tickets conflicts` reads before these: an
+// `Ordinary(p)` here is the seeded rate, read only when the weights don't
+// measure the resource (support of at least 4 pairs). A kind stays as
+// written here, whatever the weights measure.
+(
+    resources: [
+        (
+            // versions.json conflicted in 8 of 8 pairs, contract.rs in 7 of 8.
+            id: "registry:contract-version",
+            kind: Exclusive,
+            paths: [
+                "crates/cli/src/contract.rs",
+                "crates/cli/schemas/versions.json",
+                "docs/contract.md",
+            ],
+            // A new operation changes the schema and so the version.
+            words: ["contract version", "contract op", "mcp op"],
+            implies: [],
+        ),
+        (
+            // pack.rs conflicted in 7 of 9 pairs.
+            id: "registry:pack-version",
+            kind: Exclusive,
+            paths: ["crates/assets/src/pack.rs", "crates/assets/src/pack/**"],
+            words: ["pack version", "pack format"],
+            implies: ["snapshot:pack"],
+        ),
+        (
+            // The pinned pack snapshots conflicted in 6 of 8 pairs.
+            id: "snapshot:pack",
+            kind: Exclusive,
+            paths: ["crates/assets/src/pack/snapshots/**"],
+            words: [],
+            implies: [],
+        ),
+        (
+            // The formats' golden tables: 330 permille.
+            id: "golden:formats",
+            kind: Ordinary(330),
+            paths: ["crates/assets/tests/golden/**"],
+            words: ["golden table", "golden tables"],
+            implies: [],
+        ),
+        (
+            // The template's plans: 500 permille. Every change to the
+            // template re-blesses them (plans.golden's header).
+            id: "golden:template-plans",
+            kind: Ordinary(500),
+            paths: ["crates/cli/src/template/plans.golden"],
+            words: ["template plans"],
+            implies: [],
+        ),
+        (
+            // The public API's listing: each crate's items, rewritten by
+            // `cargo xtask api`. Exclusive by its kind, as the registries.
+            id: "registry:api-listing",
+            kind: Exclusive,
+            paths: ["crates/xtask/src/api.rs", "crates/xtask/src/api/**"],
+            words: ["api listing"],
+            implies: [],
+        ),
+        (
+            // The gates and CI's jobs: 110 permille.
+            id: "registry:gates",
+            kind: Ordinary(110),
+            paths: [
+                ".github/workflows/ci.yml",
+                "crates/xtask/src/gates.rs",
+                ".claude/skills/run-gates/**",
+            ],
+            words: ["ci job", "ci jobs"],
+            implies: [],
+        ),
+        (
+            // xtask's dependencies: one manifest every new check edits.
+            // Exclusive by its kind, as the registries.
+            id: "registry:xtask-deps",
+            kind: Exclusive,
+            paths: ["crates/xtask/Cargo.toml"],
+            words: [],
+            implies: [],
+        ),
+        (
+            // The ADR index: 128 of 221 conflicting pairs before ADR-0182's
+            // bot wrote its table. Each PR adds a row.
+            id: "index:adr",
+            kind: Append,
+            paths: ["docs/adr/README.md"],
+            words: [],
+            implies: [],
+        ),
+        (
+            // Touched by 36% of PRs; outside its index, it conflicted in
+            // none of 141 pairs.
+            id: "index:roadmap",
+            kind: Append,
+            paths: ["docs/ROADMAP.md"],
+            words: ["roadmap"],
+            implies: [],
+        ),
+        (
+            // The lock file: each dependency change adds its entries, and
+            // two concurrent PRs almost never conflicted in it (the
+            // recount of 2026-12-01, docs/research/2923-studio-architecture.md
+            // §3.1).
+            id: "index:cargo-lock",
+            kind: Append,
+            paths: ["Cargo.lock"],
+            words: [],
+            implies: [],
+        ),
+        (
+            // The skill pack: a change moves crates/cli in 0.76 of commits.
+            // 100 unmeasured: read until the weights measure it.
+            id: "area:skills",
+            kind: Ordinary(100),
+            paths: ["skills/**"],
+            words: ["skill pack"],
+            implies: [],
+        ),
+        (
+            // The template: a change moves crates/cli (P = 1.00) and
+            // re-blesses its plans. 100 unmeasured: read until the weights
+            // measure it.
+            id: "area:template",
+            kind: Ordinary(100),
+            paths: ["templates/shuyi-default/**"],
+            words: [],
+            implies: ["golden:template-plans"],
+        ),
+        (
+            // The knock-on areas: 100 unmeasured, read until the weights
+            // measure them, as for area:skills and area:template.
+            id: "area:hello-grid",
+            kind: Ordinary(100),
+            paths: ["examples/hello-grid/**"],
+            words: ["hello-grid"],
+            implies: [],
+        ),
+        (
+            id: "area:site",
+            kind: Ordinary(100),
+            paths: ["site/**"],
+            words: [],
+            implies: [],
+        ),
+    ],
+    // Words whose naming in both tickets of a pair raised its conflict rate
+    // above the base rate (the study, §3.3): the lift in permille of the
+    // base rate, over `support` pairs, and the pairs' rate `p_permille`,
+    // the lift times the study's base rate (about 78.6 permille). 3568
+    // reads them as a reason to hold a pair apart, never the whole
+    // prediction (each word's recall is at most 0.26). Broad topics (book,
+    // sound, map, MCP) didn't lift, so they are not here.
+    lift_words: [
+        (word: "sprite", lift_permille: 4800, support: 13, p_permille: 377),
+        (word: "skin", lift_permille: 3100, support: 16, p_permille: 244),
+        (word: "schema", lift_permille: 2800, support: 18, p_permille: 220),
+        (word: "golden", lift_permille: 2300, support: 11, p_permille: 181),
+        (word: "contract", lift_permille: 2100, support: 72, p_permille: 165),
+        (word: "pack", lift_permille: 2000, support: 100, p_permille: 157),
+    ],
+    // `cargo xtask tickets conflicts` (3568) holds two tickets apart when
+    // both say a lift word whose lift is at least `hold_lift_permille`
+    // (sprite and skin: about 29 of the history's 762 pairs), and else
+    // when their score, 1000 − Π(1000 − p) over what they share, is at
+    // least `hold_at_permille`. A session that reads `cargo xtask
+    // conflict-report` (3571) may tune both, with its backtest in the PR.
+    hold_at_permille: 500,
+    hold_lift_permille: 3000,
+)

@@ -7,14 +7,27 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-sound-out"
+readme = "README.md"
+keywords = ["audio", "output", "wasm", "game"]
+categories = ["multimedia::audio", "game-development"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = []
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 # The workspace lints (`[workspace.lints]` in the root Cargo.toml), copied because
 # one differs, as `shuyi-app`'s are (ADR-0021 §6): `unsafe_code` is `deny` here, and
-# `src/sys.rs` alone allows it. A test in `lib.rs` keeps the rest equal.
+# `src/sys.rs` alone allows it. `cargo xtask lint-copy` keeps the rest
+# equal, `undocumented_unsafe_blocks` aside (ticket 3261).
 [lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)', 'cfg(docsrs)'] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
@@ -34,10 +47,12 @@ undocumented_unsafe_blocks = "warn"
 shuyi-sound = { workspace = true, features = ["default"] }
 thiserror.workspace = true
 
-# Windows' output (ADR-0066): none of its features, so no ASIO. Linux and macOS come
-# with ticket 3032; until then they have only the output that discards.
-[target.'cfg(windows)'.dependencies]
+# The system's output (ADR-0066): none of its features, so no ASIO, JACK or PipeWire.
+# On Linux it is ALSA's default device; on macOS, Core Audio's.
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 cpal = { version = "0.18.2", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
 # The audio thread's priority (ticket 3089): CPAL's own needs its `realtime` feature,
 # whose crate is MPL-2.0. The same `windows` CPAL already builds on.
 windows = { version = "0.62.2", default-features = false, features = ["Win32_Foundation", "Win32_System_Threading"] }

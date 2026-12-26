@@ -1,10 +1,12 @@
 //! The glyph look of the debug screens: the debug menu ([`paint`]), the
-//! glyph sampler ([`sampler`]), the scene camera ([`paint_camera`]), the
-//! Debug key's hint ([`paint_hint`]), the debug view's screen
+//! glyph sampler ([`sampler`]), the scene camera (`paint_camera`, with
+//! the `cinematic` feature), the Debug key's hint ([`paint_hint`]), the debug view's screen
 //! ([`paint_view`]) and its gizmos over the frame ([`paint_gizmos`]).
 
+#[cfg(feature = "cinematic")]
 use alloc::rc::Rc;
 
+#[cfg(feature = "cinematic")]
 use super::camera::SceneCameraView;
 use super::gizmo::{Gizmo, Gizmos};
 use super::view::DebugViewView;
@@ -12,10 +14,15 @@ use super::{DebugMenuView, SamplePanels};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Palette};
 use crate::frame::console::ConsoleSpec;
+#[cfg(feature = "cinematic")]
+use crate::frame::draw::PanelLook;
 use crate::frame::gizmo::{GizmoItem, GizmoShape, LabelText};
-use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+#[cfg(feature = "cinematic")]
+use crate::frame::glyph_buffer::BoxStyle;
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::prelude::*;
-use crate::screens::{centre_x, print_centred};
+use crate::screens::{center_x, print_centered, print_centered_styled};
+use crate::text::StyledText;
 use crate::widgets::menu;
 
 /// Row of the debug menu's title.
@@ -28,12 +35,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &DebugMenuView, buf: &mut GlyphBuf
     let black = c(EngineColor::Background);
     buf.fill_rect(buf.bounds(), Cell::new(' ', c(EngineColor::Text), black));
     let hi = c(EngineColor::Highlight);
-    print_centred(buf, MENU_TITLE_ROW, &view.title, hi, black);
+    print_centered(buf, MENU_TITLE_ROW, &view.title, hi, black);
     let (w, _) = menu::glyph::size(ctx, &view.menu);
-    let x = centre_x(buf, usize::try_from(w).unwrap_or(0));
+    let x = center_x(buf, usize::try_from(w).unwrap_or(0));
     menu::glyph::paint(ctx, &view.menu, buf, x, MENU_TITLE_ROW + 2);
     let bottom = i32::from(buf.height()) - 1;
-    print_centred(buf, bottom, &view.help, c(EngineColor::TextDim), black);
+    let colors = ctx.palette.text_colors_on(c(EngineColor::TextDim), black);
+    print_centered_styled(buf, bottom, &view.help, colors);
 }
 
 /// Paints the "Debug view" screen's `view` over the whole of `buf`, as
@@ -46,16 +54,17 @@ pub fn paint_view<G: GameData>(ctx: &Ctx<G>, view: &DebugViewView, buf: &mut Gly
     let dim = c(EngineColor::TextDim);
     buf.fill_rect(buf.bounds(), Cell::new(' ', c(EngineColor::Text), black));
     let hi = c(EngineColor::Highlight);
-    print_centred(buf, MENU_TITLE_ROW, &view.title, hi, black);
-    print_centred(buf, MENU_TITLE_ROW + 1, &view.status, dim, black);
+    print_centered(buf, MENU_TITLE_ROW, &view.title, hi, black);
+    let colors = || ctx.palette.text_colors_on(dim, black);
+    print_centered_styled(buf, MENU_TITLE_ROW + 1, &view.status, colors());
     let (w, h) = menu::glyph::size(ctx, &view.menu);
-    let x = centre_x(buf, usize::try_from(w).unwrap_or(0));
+    let x = center_x(buf, usize::try_from(w).unwrap_or(0));
     menu::glyph::paint(ctx, &view.menu, buf, x, MENU_TITLE_ROW + 2);
     if let Some(empty) = &view.empty {
-        print_centred(buf, MENU_TITLE_ROW + 3 + h, empty, dim, black);
+        print_centered(buf, MENU_TITLE_ROW + 3 + h, empty, dim, black);
     }
     let bottom = i32::from(buf.height()) - 1;
-    print_centred(buf, bottom, &view.help, dim, black);
+    print_centered_styled(buf, bottom, &view.help, colors());
 }
 
 /// Adds the debug view's `gizmos` to `buf` (ADR-0085), in the order
@@ -108,11 +117,13 @@ pub fn paint_gizmos(palette: &Palette, gizmos: &Gizmos, buf: &mut GlyphBuffer) {
 }
 
 /// Left column of the scene camera's title and the lines under it.
+#[cfg(feature = "cinematic")]
 const CAMERA_LEFT: i32 = 2;
 
 /// Paints the scene camera's `view` over the whole of `buf`: the title,
 /// the zoom and the help line; the picture through the window in a frame,
 /// the caption over it and the text box over its corner.
+#[cfg(feature = "cinematic")]
 pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBuffer) {
     let c = |e| palette.engine(e);
     let (black, text, hi) = (
@@ -124,7 +135,12 @@ pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBu
     buf.print(CAMERA_LEFT, 0, &view.title, hi, black);
     let bottom = i32::from(buf.height()) - 1;
     let dim = c(EngineColor::TextDim);
-    buf.print(CAMERA_LEFT, bottom, &view.help, dim, black);
+    buf.print_styled(
+        CAMERA_LEFT,
+        bottom,
+        &view.help,
+        palette.text_colors_on(dim, black),
+    );
     buf.print(CAMERA_LEFT, 2, &view.info, text, black);
     let Some((picture, frame)) = &view.shown else {
         return;
@@ -132,7 +148,8 @@ pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBu
 
     let window = view.layout.window;
     let border = Rect::new(window.x - 1, window.y - 1, window.w + 2, window.h + 2);
-    buf.draw_box(border, BoxStyle::Single, c(EngineColor::Border), black);
+    let edge = PanelLook::new(BoxStyle::Single, text, black).with_border(c(EngineColor::Border));
+    buf.panel(border, &edge, None);
     buf.fill_rect(window, Cell::see_through(' ', text));
     buf.set_backdrop(Rc::clone(picture), window, frame.origin_px, frame.zoom);
     // Glyphs over the scene, with no box behind them.
@@ -140,28 +157,25 @@ pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBu
 
     let text_box = view.layout.text_box;
     let panel = c(EngineColor::Panel);
-    buf.fill_rect(text_box, Cell::new(' ', text, panel));
-    buf.draw_box(text_box, BoxStyle::Double, c(EngineColor::Focus), panel);
+    let look = PanelLook::new(BoxStyle::Double, text, panel).with_border(c(EngineColor::Focus));
+    buf.panel(text_box, &look, None);
     for (row, line) in (text_box.y + 1..).zip(&view.box_text) {
         buf.print(text_box.x + 2, row, line, text, panel);
     }
 }
 
 /// Prints `hint` (a screen's view holds the [`hint`](super::hint))
-/// right-aligned on row `y`, one cell in from the edge, unless those cells
-/// or the one before them already hold text.
-pub fn paint_hint(palette: &Palette, hint: &str, buf: &mut GlyphBuffer, y: i32) {
-    let len = buf.text_cells(hint);
+/// right-aligned on row `y`, one cell in from the edge, its key a key cap
+/// where `buf` draws caps, unless those cells or the one before them
+/// already hold text.
+pub fn paint_hint(palette: &Palette, hint: &StyledText, buf: &mut GlyphBuffer, y: i32) {
+    let len = i32::try_from(hint.width(buf.widths())).unwrap_or(i32::MAX);
     let x = i32::from(buf.width()) - 1 - len;
     let free = (x - 1..x + len).all(|cx| buf.get(cx, y).is_some_and(|c| c.glyph == ' '));
     if free {
-        buf.print(
-            x,
-            y,
-            hint,
-            palette.engine(EngineColor::TextDim),
-            palette.engine(EngineColor::Background),
-        );
+        let dim = palette.engine(EngineColor::TextDim);
+        let colors = palette.text_colors_on(dim, palette.engine(EngineColor::Background));
+        buf.print_styled(x, y, hint, colors);
     }
 }
 

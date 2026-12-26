@@ -26,6 +26,11 @@
         "alsa-sys",
         "coreaudio-rs",
         "coreaudio-sys",
+        // CPAL's Core Audio crates on macOS (ticket 3032).
+        "objc2-audio-toolbox",
+        "objc2-avf-audio",
+        "objc2-core-audio",
+        "objc2-core-audio-types",
         "oboe",
         "symphonia",
         "lewton",
@@ -85,6 +90,10 @@
                 "jxl-oxide-common",
                 "claxon",
                 "nanomp3",
+                // A game's own tables in JSON and CSV, each behind its
+                // feature (ticket 2230).
+                "serde_json",
+                "csv",
             ]),
             devices: false,
             floats: true,
@@ -169,9 +178,56 @@
             // The transport trait and the in-memory network (ADR-0155), a
             // module: pure, with no I/O, no clock and no threads; the
             // sockets are the backends'. Its faults draw from the core's
-            // `SimRng` (2620).
+            // `SimRng` (2620). Its lockstep's `net` channel of the debug
+            // view draws (its `debug` feature, 1140).
+            engine: ["shuyi-core", "shuyi-ui"],
+            outside: Only([
+                // Lockstep's messages carry the game's command, its own
+                // serde type, in a binary form of the crate's own
+                // (ADR-0218).
+                "serde",
+                // Commit-reveal's commitments (its `commit-reveal`
+                // feature): SHA-256, which no one inverts (ADR-0215).
+                "sha2",
+            ]),
+            devices: false,
+            floats: false,
+        ),
+        "shuyi-server": (
+            // The headless server backend (ADR-0155 §5): tokio, sockets and
+            // the clock around `shuyi-net`'s director and rooms, never the
+            // rules and never a window, so no edge to `shuyi-app`,
+            // `shuyi-ui` or macroquad. Its steps are counted in whole
+            // nanoseconds, no float.
+            engine: ["shuyi-core", "shuyi-net"],
+            outside: Any,
+            devices: false,
+            floats: false,
+        ),
+        "shuyi-ecs": (
+            // The opt-in ECS (ADR-0189), a module: pure, with no I/O, no
+            // clock and no floats, and no `unsafe`. The world's dump (2179)
+            // writes and reads its RON through `shuyi-assets`
+            // (`ron::to_string_pretty`, `ron_text::parse`, `parse_ron`), so
+            // it needs no `ron` of its own, and hashes it with
+            // `shuyi-core`'s `state_hash`.
+            engine: ["shuyi-core", "shuyi-assets"],
+            outside: Only([
+                // A component is any serde type, saved by the name given at
+                // registration (ADR-0189 §2, ADR-0084 §3).
+                "serde",
+            ]),
+            devices: false,
+            floats: false,
+        ),
+        "shuyi-procgen": (
+            // Maps made from a seed (ADR-0185), a module: noise in integers,
+            // pure, over the core's `Pos`, `Grid` and `mix_at`.
             engine: ["shuyi-core"],
-            outside: Only([]),
+            outside: Only([
+                // The settings as data, by their serde derives (ADR-0009 §4).
+                "serde",
+            ]),
             devices: false,
             floats: false,
         ),
@@ -193,10 +249,11 @@
         ),
         "shuyi-sound": (
             // Decoded sound, apart from the rest of the engine (ADR-0066), for
-            // a backend and for the tools alike. `hound` and `lewton` read bytes
-            // and touch no device, behind features that are off by default; they
-            // are on the `devices` list only so that a game's rules can't reach
-            // them. Its one float is a float WAV's sample on the way in (`wav`).
+            // a backend and for the tools alike. `hound`, `lewton`, `claxon` and
+            // `nanomp3` read bytes and touch no device, behind features that are
+            // off by default; the first two are on the `devices` list only so that
+            // a game's rules can't reach them. Its one float is a float WAV's
+            // sample on the way in (`wav`).
             engine: [],
             outside: Only([
                 // Typed errors (ADR-0002 §9).
@@ -204,6 +261,9 @@
                 // The optional adapters.
                 "hound",
                 "lewton",
+                // FLAC and MP3 (ticket 2275), the versions `shuyi-assets` reads.
+                "claxon",
+                "nanomp3",
             ]),
             devices: false,
             readers: ["lewton", "hound"],
@@ -211,7 +271,8 @@
         ),
         "shuyi-sound-out": (
             // Hands a mix to the system (ADR-0066, ADR-0021 §4), apart from the rest of
-            // the engine: CPAL on Windows, a plugin of its own in the browser.
+            // the engine: CPAL on Windows, Linux and macOS, a plugin of its own in the
+            // browser.
             engine: ["shuyi-sound"],
             outside: Any,
             devices: true,
@@ -231,10 +292,20 @@
             readers: ["lewton", "hound"],
             floats: true,
         ),
+        "shuyi-guard": (
+            // The floor's command guard (ticket 3741): a harness's hook runs
+            // it on every shell command, so it builds alone, whatever else
+            // doesn't compile. No engine crate; its one outside crate reads
+            // the hook's JSON.
+            engine: [],
+            outside: Only(["serde_json"]),
+            devices: false,
+            floats: true,
+        ),
         "shuyi": (
             // The front door (ADR-0009 §6): the default engine's crates,
             // the backend among them, and each module behind its feature.
-            engine: ["shuyi-core", "shuyi-assets", "shuyi-ui", "shuyi-platform", "shuyi-app", "shuyi-script", "shuyi-net"],
+            engine: ["shuyi-core", "shuyi-assets", "shuyi-ui", "shuyi-platform", "shuyi-app", "shuyi-script", "shuyi-net", "shuyi-procgen", "shuyi-ecs"],
             outside: Only([]),
             devices: true,
             floats: true,

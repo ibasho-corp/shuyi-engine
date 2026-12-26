@@ -2,7 +2,7 @@
 // checks read only what the prompt names (evals/README.md).
 (
     id: "tic-tac-toe",
-    prompt: "Make me a tic-tac-toe game with Shuyi Engine, with a web build. This folder holds a new game made with `shuyi new --template grid`: turn its stage into tic-tac-toe for two players on one keyboard or pad. The game still opens on its title, where Confirm starts a game. X goes first. Keep the actions named `Up`, `Down`, `Left`, `Right` (move the cursor) and `Confirm` (put a mark where the cursor is). The cursor starts on the middle cell, stops at the edges, and stays where it is after a mark. `cargo shuyi scene --json` shows the board, which stays on screen when the game ends, and the scene's data has `turn` (`\"x\"` or `\"o\"`) and `winner` (`\"\"` until the game ends, then `\"x\"`, `\"o\"` or `\"draw\"`). Done means: the gates in `AGENTS.md` pass, `cargo shuyi check --target all` passes, `cargo shuyi export web` builds the web package (and on Linux `cargo shuyi export linux` the Linux one), and `cargo shuyi playtest --tries 5` plays it, with records that `cargo shuyi replay` replays.",
+    prompt: "Make me a tic-tac-toe game with Shuyi Engine, with a web build. This folder holds a new game made with `shuyi new --template grid`: turn its stage into tic-tac-toe for two players on one keyboard or pad. The game still opens on its title, where Confirm starts a game. X goes first. Keep the actions named `Up`, `Down`, `Left`, `Right` (move the cursor) and `Confirm` (put a mark where the cursor is). The cursor starts on the middle cell, stops at the edges, and stays where it is after a mark. A mark on a taken cell changes nothing: the same player is still to move. `cargo shuyi scene --json` shows the board, which stays on screen when the game ends, and the scene's data has `turn` (`\"x\"` or `\"o\"`) and `winner` (`\"\"` until the game ends, then `\"x\"`, `\"o\"` or `\"draw\"`). Done means: the gates in `AGENTS.md` pass, `cargo shuyi check --target all` passes, `cargo shuyi export web` builds the web package (and on Linux `cargo shuyi export linux` the Linux one), and `cargo shuyi playtest --tries 5` plays it, with records that `cargo shuyi replay` replays.",
     template: "grid",
     name: "Tic-tac-toe",
     time_box_minutes: 60,
@@ -31,6 +31,41 @@
             ],
             has: [("/winner", Some("x"))],
         ),
+        // A mark on a taken cell: X marks the middle, then Confirm again
+        // there, and O is still to move.
+        Scene(steps: [Act("Confirm"), Act("Confirm"), Act("Confirm")], has: [("/turn", Some("o")), ("/winner", Some(""))]),
+        // A draw: X middle, O top-left, X top-right, O bottom-left, X
+        // middle-left, O middle-right, X top-middle, O bottom-middle, X
+        // bottom-right.
+        Scene(
+            steps: [
+                Act("Confirm"),
+                Act("Confirm"),
+                Act("Up"), Act("Left"), Act("Confirm"),
+                Act("Right"), Act("Right"), Act("Confirm"),
+                Act("Left"), Act("Left"), Act("Down"), Act("Down"), Act("Confirm"),
+                Act("Up"), Act("Confirm"),
+                Act("Right"), Act("Right"), Act("Confirm"),
+                Act("Up"), Act("Left"), Act("Confirm"),
+                Act("Down"), Act("Down"), Act("Confirm"),
+                Act("Right"), Act("Confirm"),
+            ],
+            has: [("/winner", Some("draw"))],
+        ),
+        // A win for O: X middle, O top-left, X top-middle, O middle-left, X
+        // bottom-right, O bottom-left.
+        Scene(
+            steps: [
+                Act("Confirm"),
+                Act("Confirm"),
+                Act("Up"), Act("Left"), Act("Confirm"),
+                Act("Right"), Act("Confirm"),
+                Act("Left"), Act("Down"), Act("Confirm"),
+                Act("Right"), Act("Right"), Act("Down"), Act("Confirm"),
+                Act("Left"), Act("Left"), Act("Confirm"),
+            ],
+            has: [("/winner", Some("o"))],
+        ),
     ],
     reference: Overlay("evals/references/tic-tac-toe"),
     waits_for: [],
@@ -38,6 +73,5 @@
         // The grid template lists no Playdate target (its frame is taller
         // than the Playdate's screen); 2504 gives new games one.
         ("a Playdate build", ["2504"]),
-        ("an agent's own time against the hour", ["2525"]),
     ],
 )

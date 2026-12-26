@@ -1,469 +1,742 @@
 //! `cargo xtask`: this repository's own tools, never shipped (ticket 2002).
 //!
-//! - `cargo xtask ticket-lint [--pr-branch <branch>] [--pr-title <title>] [--base <rev>] [--game-repo <path>]`
+//! - `cargo xtask help` lists them, `cargo xtask <command> --help` says what
+//!   one does, and an argument a command can't read is named with that
+//!   command's usage alone (`usage`, ticket 3787)
+//! - `cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--crew-repo <path>] [--wip]`
+//! - `cargo xtask roadmap [--check | --untouched <base-ref>]`
+//! - `cargo xtask tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo <path>]`
+//! - `cargo xtask tickets graph [--json] [--game-repo <path>] [--crew-repo <path>]`
+//! - `cargo xtask tickets footprint <NNNN> [--json]`
+//! - `cargo xtask tickets conflicts <NNNN> <MMMM>... [--open] [--json]`
+//! - `cargo xtask tickets doubt [<NNNN>...] [--json]`
+//! - `cargo xtask tickets peers [--me <session>] [--json] [--all-repositories]`
 //! - `cargo xtask check-links`
 //! - `cargo xtask check-docs`
+//! - `cargo xtask adrs [--write | --check | --untouched <base-ref>]` (alias `adr-index`)
+//! - `cargo xtask adrs-for <path>...`
 //! - `cargo xtask check-paths`
+//! - `cargo xtask check-install [--release]`
+//! - `cargo xtask check-readme`
+//! - `cargo xtask cli-notices --target <triple> --out <dir>`
+//! - `cargo xtask check-doc-examples`
 //! - `cargo xtask check-merges [--base <rev>] [--head <rev>]`
 //! - `cargo xtask mend-merges`
+//! - `cargo xtask check-license-text [--base <rev>]`
 //! - `cargo xtask check-book`
-//! - `cargo xtask next-id ticket <block>` | `cargo xtask next-id adr`
+//! - `cargo xtask next-id (ticket <block> | adr) [--count <n>] [--dry-run]` | `cargo xtask next-id reserve (ticket | adr) <n> [--for <owner>/<repo>:<branch>]`
+//! - `cargo xtask fix (key <gate> [--from <file>] | claim <key>... --why <text> | who <key>... | wontfix <key>... --why <text> | release <key> (--landed <sha> | --gave-up) | wait <key>... | renew [<key>...])`
 //! - `cargo xtask check-no-std`
 //! - `cargo xtask check-layers`
+//! - `cargo xtask check-platform-facts`
+//! - `cargo xtask check-games`
 //! - `cargo xtask check-imports`
+//! - `cargo xtask lint-copy`
+//! - `cargo xtask check-siblings`
+//! - `cargo xtask check-bpy`
+//! - `cargo xtask crew [--check]`
+//! - `cargo xtask crew-pin --check`
 //! - `cargo xtask check-targets`
+//! - `cargo xtask check-lld`
 //! - `cargo xtask check-publish [--order | --index]`
 //! - `cargo xtask check-modules`
+//! - `cargo xtask check-guides`
 //! - `cargo xtask check-pins`
+//! - `cargo xtask check-workflows`
 //! - `cargo xtask check-toolchain`
 //! - `cargo xtask check-devcontainers`
 //! - `cargo xtask book-pad [--out <dir>] [--no-build]`
 //! - `cargo xtask contract [--base <rev>]`
 //! - `cargo xtask api [--base <rev>] [--pr-branch <branch>] [--pr-title <title>] [--summary <file>] [--verdict <file>]`
-//! - `cargo xtask api-text (--out <dir> | --check)`
+//! - `cargo xtask docs-rs [<crate>...] | --features-flag`
+//! - `cargo xtask api-text (--out <dir> [--plain <dir>] | --plain <dir> | --check)`
 //! - `cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]`
 //! - `cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]`
-//! - `cargo xtask eval-reference (<id> | --all) [--out <dir>] [--template-only]`
+//! - `cargo xtask eval-prompt <task.ron>`
+//! - `cargo xtask eval-problems <report>`
+//! - `cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>] [--template-only | --with-template [--template-out <dir>]]`
+//! - `cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]`
+//! - `cargo xtask eval-run --task <id> --agent <id> --runs <k> --out <dir>`
+//! - `cargo xtask eval-record <results.json> --planned <matrix> [<eval-run.json>...]`
 //! - `cargo xtask compile-messages`
 //! - `cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]`
 //! - `cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]`
-//! - `cargo xtask gates [--base <rev>] [--fast] [--list]`
+//! - `cargo xtask gates [--base <rev>] [--fast] [--list] [--wip]`
 //! - `cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes]`
 //! - `cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]`
+//! - `cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)`
+//! - `cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
-//! - `cargo xtask flaky rerun|report|calibration …`
-//! - `cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--base <rev>]`
+//! - `cargo xtask ticket-commands (--write | --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>])`
+//! - `cargo xtask flaky rerun|report|calibration|sightings …`
+//! - `cargo xtask game-green <commit> [--repo <owner>/<name>]`
+//! - `cargo xtask ci-jobs (--check | --measure [--runs N] [--branch B])`
+//! - `cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--release <X.Y.Z> [--archives <version>]] [--base <rev>]`
+//! - `cargo xtask changes --previous <dir> --listings <dir> --out <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask llms --public <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>`
 //! - `cargo xtask site-data --site <dir>`
 //! - `cargo xtask tutorial-tries [--check] [<name>...]`
 //! - `cargo xtask exercises [--copy] [<step>...]`
+//! - `cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)`
+//! - `cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]`
 //! - `cargo xtask golden --bless`
 //! - `cargo xtask seed-target --into <worktree>`
+//! - `cargo xtask tools-reuse <game>`
 //! - `cargo xtask sound-parity corpus --out <dir> [--oracle]`
 //! - `cargo xtask sound-parity gate --dir <dir> --revision <sha>`
 //! - `cargo xtask sound-parity port-ready <platform> --matrix <file>`
-//! - `cargo xtask sound-parity give-up [--apply]`
+//! - `cargo xtask sound-parity budget --base <rev>`
 
+mod adr_index;
+mod adrs;
 mod api;
 mod api_text;
 mod book;
 mod book_pad;
 mod changelog;
+mod changes;
+mod charter;
+mod ci_jobs;
 mod compile_messages;
+#[cfg(feature = "engine")]
 mod compile_times;
 mod compress;
+mod conflict_report;
+mod context;
 mod contract;
+mod crew;
+mod decisions;
 mod devcontainers;
+mod doc_examples;
 mod docs;
+mod docs_rs;
 mod docs_rules;
+#[cfg(feature = "engine")]
 mod eval;
 mod exercises;
+mod fix;
 mod flaky;
+mod game_green;
 mod gates;
+mod generated;
 mod golden;
 mod guides;
+mod how_to;
+// Ticket 3929's guard: a test, so only built for tests.
+#[cfg(test)]
+mod heap_counts;
 mod ids;
+#[cfg(feature = "engine")]
 mod imports;
+mod install_lines;
 mod layers;
+mod license_text;
 mod links;
+mod lint_copy;
+mod lld;
 mod llms;
+// The kept locks: `update-locks` and `tutorial-steps --locks` read them.
+#[cfg(feature = "engine")]
+mod locks;
 mod merges;
 mod modules;
+mod no_bpy;
 mod no_std;
+mod outline;
+// Ticket 4242's guard: a test, so only built for tests.
+#[cfg(feature = "engine")]
+mod package_files;
+#[cfg(test)]
+mod pacman;
 mod paths;
 mod pins;
+mod platform_facts;
+mod pr_base;
+mod pr_body;
 mod pr_size;
+mod pr_title;
 mod publish;
+mod readme;
+mod refs;
 mod rustdoc_index;
+#[cfg(feature = "engine")]
 mod script;
+mod siblings;
 mod site_data;
+#[cfg(feature = "engine")]
 mod skills;
 mod sound_parity;
 mod targets;
+#[cfg(feature = "engine")]
 mod template_lines;
+mod ticket_commands;
 mod tickets;
 mod toolchain;
+#[cfg(feature = "engine")]
+mod tools_reuse;
 mod tries;
+#[cfg(feature = "engine")]
 mod trim;
+#[cfg(feature = "engine")]
+mod tutorial_steps;
+mod unnamed;
+#[cfg(feature = "engine")]
+mod update_locks;
+mod usage;
+// A program a test writes and runs: `shuyi-cli`'s helper (ticket 3931).
+#[cfg(test)]
+#[path = "../../cli/src/test_exe.rs"]
+mod test_exe;
+mod workflows;
+// A scan of the tests alone, run as one (ticket 3978).
+#[cfg(test)]
+mod workspace_builds;
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "\
-usage:
-  cargo xtask ticket-lint [--pr-branch <branch>] [--pr-title <title>] [--base <rev>] [--game-repo <path>]
-      Check tickets/open and tickets/done (tickets/README.md). `game#NNNN` ids
-      are checked against the game's checkout at <path>, or on GitHub with `gh`.
-      With --pr-branch, check the PR's ticket, read from <title> first
-      (`[NNNN] …` is in done/; `Ticket NNNN: …` changes only tickets, against
-      <rev>, by default where HEAD left origin/main); tickets/README.md,
-      *Pull requests*.
-      Warns, without failing, on a clause in an open ticket that waits on a
-      done one (\"if NNNN is done\"): settle it (the work-ticket skill, §5).
-  cargo xtask check-links
-      Check that every relative link in the Markdown files resolves, and
-      every docs/ path a Rust comment under crates/ or examples/ names.
-  cargo xtask check-docs
-      Check that the docs map (docs/README.md) links every Markdown file, and
-      that no two ADRs, or two rows of docs/adr/README.md, share a number.
-  cargo xtask check-paths
-      Check that no tracked path is over 150 characters: Cargo's git checkout
-      on Windows adds about 80, and libgit2 stops at 260 (ticket 2071).
-  cargo xtask check-merges [--base <rev>] [--head <rev>]
-      Check that no merge commit in <base>..<head> (origin/main..HEAD) changes
-      more than resolving its two parents needs (`git show --remerge-diff`):
-      a file git merged without a conflict, or a line outside a conflict,
-      fails, named (ticket 2065).
-  cargo xtask mend-merges
-      Split each merge check-merges refuses, among the branch's commits no
-      remote has, into the merge alone and a commit of its own changes, with
-      the same files at the end, so a plain push follows (ticket 3532). The
-      post-commit hook runs it after every merge.
-  cargo xtask check-book
-      Check the marks saying who a passage of Learn is for (ADR-0090 §5): an
-      audience of the four, a topic, closed, not nested, on lines of their
-      own, and no callout left in the old form (`> **Rust:**`); and that each
-      term the book bolds has a row in its glossary (ticket 2852).
-  cargo xtask next-id ticket <block>
-  cargo xtask next-id adr
-      Print the next ticket id in <block> (its two digits, tickets/README.md)
-      or the next ADR number that neither origin/main, this checkout nor an
-      open PR (`gh pr list`) has taken. Without `gh`, warns that it read
-      origin/main and this checkout only.
-  cargo xtask check-no-std
-      Check that shuyi-core, shuyi-ui and shuyi-platform use no `std::` path
-      outside `cfg(feature = \"std\")` (ADR-0008 §5).
-  cargo xtask check-layers
-      Check the crates' layers against tools/layers.ron (ADR-0032): which
-      engine crate depends on which, the outside crates of the pure ones,
-      no device crate below them and the float ban in the simulations.
-  cargo xtask check-imports
-      Check that the template, the examples, the book's snippets and the
-      skills' worked examples name an engine item only through a prelude, or
-      through a deeper path tools/imports.ron allows with why (ADR-0161).
-  cargo xtask check-targets
-      Check that no two workspace packages build a binary, or an example, of
-      the same name: their outputs are one file (ticket 2056).
-  cargo xtask check-publish [--order | --index]
-      Check that the engine crates are the publish list (ticket 3510,
-      ADR-0152): each takes the workspace's version and `publish`, every
-      other member says `publish = false` itself, an engine crate's normal
-      and build dependencies on engine crates come from
-      [workspace.dependencies] pinned to `=` the workspace's version, its
-      dev-dependencies on them are path-only, none depends on an unpublished
-      member, and they make no cycle. --order prints the engine crates in
-      the order they publish, one per line. --index also asks crates.io's
-      sparse index for each name (needs the network and `curl`), and fails
-      a name that isn't held.
-  cargo xtask check-modules
-      Check the modules against docs/modules.md and docs/modules.ron (ADR-0009):
-      no default crate depends on one, each has a README, its metadata and a
-      row, answers the concerns list, alternatives name each other, and each
-      feature of the shuyi crate names a row. And the guides, docs/guides/
-      (ticket 2004): each answer of perspective, kind and world-drawing (but
-      flat) has one, each answer they name is in docs/modules.ron, their
-      links and tickets exist, a planned one names an open ticket, and the
-      README lists each.
-  cargo xtask check-pins
-      Check that every workflow's actions are pinned by commit SHA, one SHA per
-      action, every template's workflows in .github/dependabot.yml, and the
-      templates' requirements equal to the root's (ADR-0037).
-  cargo xtask check-toolchain
-      Check that the pinned Rust is the same everywhere (the bump-rust skill):
-      the root's exact channel, the templates' channels, every workspace's
-      rust-version, the members' inherited one and Dependabot's folders.
-  cargo xtask check-devcontainers
-      Check that the book's dev container (.devcontainer/book/) builds every
-      step of site/tutorial/, no more, in order, and keeps the root's image,
-      setup and remoteEnv (ticket 2837).
-  cargo xtask book-pad [--out <dir>] [--no-build]
-      Serve the book from its Codespace (ticket 2840): build the site as CI
-      does into <dir> (~/book-site), at the Codespace's forwarded port 4000
-      (http://127.0.0.1:4000/ outside one), and serve it on 127.0.0.1:4000,
-      each step's play/ from its own dist/web/. A step whose crates/ or
-      Cargo.toml changes is built again (`cargo shuyi web`), and its page
-      follows it (GET /pad/build/<step>). With --no-build, serve the site
-      already in <dir>. A port already taken: says the book is served.
-  cargo xtask api[--base <rev>] [--pr-branch <branch>] [--pr-title <title>] [--summary <file>] [--verdict <file>]
-      Show the public API change of the engine's crates, against <rev> (by
-      default `git merge-base HEAD main`): the listing diff (cargo-public-api)
-      and the breaks (cargo-semver-checks), appending the Markdown to <file>.
-      With --pr-branch, a break needs a `Breaking:` line in the PR's
-      ticket (ADR-0038), read from --pr-title first, and a change that
-      changes no file under site/content/learn/ or site/snippets/ a `Book:`
-      line saying why the book needs none (ticket 2815). A change to the
-      contract's schemas that breaks a client raises its VERSION
-      (crates/cli/src/contract.rs) by exactly one over <rev>'s, any other
-      leaves it, and each break is a finding of shuyi-cli (ticket 2052,
-      ADR-0150). With --verdict, write `none`, `added` or `breaking`
-      to <file>, for the PR's `api:` label.
-  cargo xtask contract [--base <rev>]
-      List what in the contract's schemas breaks a client against <rev>'s
-      (origin/main), and check that contract::VERSION rose by one for a
-      break and stayed for anything else (ADR-0150): the api job's rule,
-      without its tools.
-  cargo xtask api-text (--out <dir> | --check)
-      Write <dir>/<crate>.txt for each crate of site/data/api.toml: its
-      public items, a line each (cargo-public-api's), with the first doc
-      sentence, the doc aliases and the deprecation from rustdoc's JSON, on
-      the api check's nightly (ticket 3413). --check writes nothing, and
-      fails on a path of site/data/engine-terms.toml that names no public
-      item, an alias of it an item lacks, a doc(alias) it lacks, or a
-      \"none yet\" row whose ticket is done.
-  cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]
-      Run the worked example of each skill of the skill pack (skills/, ADR-0043)
-      on a fresh `shuyi new` game in target/skill-examples/, or of the skills
-      named, or of every <n>th from the <i>th: a verdict per step. The games
-      build in target/skill-examples-build with no incremental cache, `shuyi
-      new` in this repository's target folder, unless CARGO_TARGET_DIR is set.
-  cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]
-      Grade the game in <project> against an eval task (evals/tasks/, ticket
-      2524): each check through the tool contract or cargo, run in its folder,
-      and with --base (a fresh `shuyi new` of the task's template and name)
-      its lines over it, by `git diff --no-index`. Writes <file> (by default
-      eval-result.json). Exits 0 when every check passed, 1 when one failed,
-      2 when it couldn't grade.
-  cargo xtask eval-reference (<id> | --all) [--out <dir>] [--template-only]
-      Grade a task's reference solution, or with --all every task's that has
-      one (and list the ones that wait), with eval-grade, over a base: two
-      games `shuyi new` makes in target/eval/, one the reference is laid over
-      (a whole project is graded where it is), the other the base. Writes
-      <dir>/<id>.json (by default eval-results/). With --template-only, grade
-      the plain template instead, to show the checks can fail. The games build
-      in target/eval-build with no incremental cache unless CARGO_TARGET_DIR
-      is set. Exits as eval-grade, its worst over the tasks.
-  cargo xtask compile-messages
-      Check that the compiler tells a game what it misses (ticket 2510): each
-      fixture in crates/xtask/compile-messages/ misses one impl of an engine
-      trait, and its `//~ <text>` lines at the top are text the compiler's
-      output for it must hold. Checked as one package in
-      target/compile-messages/, with none of the caller's RUSTFLAGS.
-  cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]
-      Time a new `grid` game's clean build, its rebuild after a one-line change
-      in main.rs and the same for `cargo check`, a fixed reference build, and
-      count a new `blank` game's crates, on games made in <dir>
-      (target/compile-times); the table names the CPU and its cores. With
-      --budget, fail over its numbers (tools/compile-budget.ron); with
-      --summary, append the table's Markdown to <file>; with --out, write the
-      JSON to <file>. With --count-only, only count the crates
-      (and hold the count to the budget): seconds, not minutes.
-  cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]
-      Count the lines a game's author owns (ticket 2512): code, tests, data and
-      setup, in the game the template makes for each short name (`blank`,
-      `grid`, composed, none written) and each folder under examples/, or the
-      short names or game folders given. With --json, every file's path, kind
-      and lines too; with --summary, append the table's Markdown to <file>.
-      With --check, fail when the capped template's code is over
-      tools/line-budget.ron's cap, or 10 or more under it.
-  cargo xtask gates [--base <rev>] [--fast] [--list]
-      Run the local gates the diff from <rev> (by default origin/main's merge
-      base) needs, fast to slow, stopping at the first failure (ticket 2054).
-      Which apply comes from .github/workflows/changes.yml's rules; the
-      commands are the run-gates skill's. Prints a summary block for the PR's
-      body on stdout: HEAD, each gate's result, each gate left to CI and why.
-      With --fast, only the quick gates (the pre-push hook's); with --list,
-      say what would run and run nothing. Locally (not with CI set), a full run
-      that passes ends with `trim-targets` with its defaults, in one line; a
-      --fast run that passes starts it in the background, at most once a day
-      (its log in .git/shuyi-trim/). SHUYI_NO_TRIM=1 turns both off.
-  cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes] [--log <file>]
-      Free the disk of this repository's other worktrees' target/, keeping
-      every worktree (ticket 2076): in each one idle (no build in N days, by
-      default 3) and not locked (no cargo running), delete the `incremental`
-      folder of each profile folder of target/, target/gates/games,
-      target/tutorial and target/skill-examples*. With --merged, all of
-      target/ of a worktree whose branch is merged into origin/main or whose
-      PR is merged (`gh`). With --stale-hashes (ticket 2092), also the older
-      hashes of a crate in those profile folders' deps/ that no build read in
-      the N days before the worktree's last build, keeping the newest-read
-      one; skipped, said in the summary, where last-access updates are off.
-      With --dry-run, list each with its target's size and delete nothing.
-      With --log, write the lines to <file> instead of stdout (the background
-      trim after `gates --fast`, ADR-0167).
-  cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]
-      Count the PR's changed lines (added + removed) from <rev>'s merge base
-      (by default origin/main's) to the working tree, untracked files
-      included (ticket 2053): code, tests, docs and hand-written data, with
-      snapshots, golden tables, schemas, lock files and generated files left
-      out and totalled apart, as the tickets are. Past 1,000 lines it warns;
-      past 1,500 the PR's done ticket needs a `Size:` line with the measured
-      number and why it wasn't split. With --ticket <file>, or --pr-branch
-      (and --pr-title, CI), a missing or wrong `Size:` line fails; otherwise
-      it warns. --hook answers a Claude Code PreToolUse hook (its JSON on
-      stdin) with a warning before git commit, git push or gh pr create, or
-      nothing.
-  cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]
-      Check the docs map's rows as rules (tools/docs-rules.ron, ticket 3534):
-      each rule whose trigger paths changed from <rev>'s merge base (by
-      default origin/main's) to <head> (by default the working tree,
-      untracked files included), and none of whose homes did, needs a line
-      starting with its mark (`Skills: none, <why>`) in the `## Completion
-      notes` of the PR's done ticket. With --pr-branch (and --pr-title, CI)
-      a missing line fails; otherwise it warns, and the ticket may still be
-      in tickets/open/. A ticket-only, bot, Sonar or game PR is reported,
-      not failed. A glob of the rules that matches no tracked file fails.
-  cargo xtask flaky rerun --failures <file> --attempt <n> --decision <file>
-  cargo xtask flaky report --failures <file> --attempt <n>
-  cargo xtask flaky calibration --job <name> --jobs <file> --dir <dir> --revision <sha> --summary <file>
-      The flaky gates' ledger, tools/flaky.ron (ticket 2064). `rerun` judges a
-      failed CI attempt's jobs (scripts/flaky-failures.sh's JSON) and writes
-      `none`, `failed` or a job's id to <file>: a first attempt whose every
-      failure is a listed cell is re-run once. `report` warns what attempt <n>
-      failed on, for its re-run. `calibration` writes a calibration run's table
-      (.github/workflows/calibrate.yml) to <file>.
-  cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--base <rev>]
-      Write the changelog from tickets/done/ and the first-parent history
-      (ticket 2804): Markdown on stdout; with --site, Zola pages (changelog.md
-      and a post for each release, in news/generated/) in <content dir>; with
-      --format keep-a-changelog, the shape of CHANGELOG.md. Needs the tags and
-      the whole history (a full clone). Fails a migration block, in a ticket
-      added to tickets/done/ since <rev> (default: where HEAD left
-      origin/main, else main), whose `since` is not the workspace version
-      (ticket 2058).
-  cargo xtask llms --public <dir> --base-url <url> --commit <sha>
-      After `zola build` into <dir> at <url>, write the docs for agents there
-      (ticket 2808): a Markdown twin of each Learn page (its URL + index.md),
-      llms.txt, llms-full.txt and the contract's schemas, and check them: each
-      twin's page built, no shortcode left, every llms.txt link resolving, and
-      llms-full.txt under its budget.
-  cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>
-      Write llms-full.txt alone into <dir>, for a release to attach.
-  cargo xtask site-data --site <dir>
-      Write <dir>/data/tickets.toml (ticket 2815): the status of each feature
-      card of <dir>/data/features.toml that names `tickets`, Ready when all
-      are in tickets/done/, In progress when some are, Planned when none is,
-      and its link text when it has none. Fails on a card with both `tickets`
-      and `status`, or naming a ticket in neither tickets/open/ nor done/.
-      Then copy docs/guides/ into <dir>/content/learn/book/guides/ (ticket
-      2004), the README as its _index.md, with front matter and the links
-      made the site's.
-  cargo xtask tutorial-tries [--check] [<name>...]
-      Render the tutorial's and the book's pictures from
-      site/tutorial/tries.toml (tickets 2818, 2819), or those named: each game
-      as it is and, for a try with edits, a copy of it with them made, built
-      and run. Writes them to
-      site/static/tutorial-tries/; with --check, compares with those kept and
-      fails on a stale one. Fails on an edit that isn't exactly once in its
-      file and, for the whole list, on an orphan or a try no page shows.
-  cargo xtask exercises [--copy] [<step>...]
-      Copy each step of site/tutorial/, or those named, to target/exercises/,
-      with site/exercises/'s checks of its page's exercises compiled into its
-      binary (ticket 2828, ADR-0117), and check them: each page's exercises
-      against its step's checks, and in each copy fmt, Clippy and the checks'
-      tests. With --copy, only make the copies, for the steps' web builds.
-  cargo xtask golden --bless
-      Write the golden tables (shuyi_assets::golden, ticket 2116): run every
-      test with `golden` in its name with SHUYI_BLESS=1, write each table a
-      failed test printed (never outside the repository), show `git diff
-      --stat` over them, and run the tests again: they must pass. A changed
-      or removed row needs a `Breaking:` line in the ticket.
-  cargo xtask seed-target --into <worktree>
-      Run in a warm worktree (usually the main one): start <worktree>'s
-      target/ from this one's target/debug (ticket 2078). Third-party output
-      is hard-linked, what cargo rewrites is copied, what <worktree> already
-      built is kept, and the workspace's crates are left to build fresh with
-      their own paths. Refuses while a build runs in either, and across
-      volumes.
-  cargo xtask sound-parity corpus --out <dir> [--oracle]
-      Write the sound gates' test signals into <dir>/corpus, each checked
-      against tools/sound-parity/corpus.ron; with --oracle, what `oggdec` makes
-      of each Ogg file into <dir>/oracle, checked too (ticket 2573).
-  cargo xtask sound-parity gate --dir <dir> --revision <sha>
-      Hold what tools/sound-parity/capture.py recorded under <dir> to the
-      scenarios and budget, write <dir>/matrix.json, and fail unless every
-      mandatory cell passed.
-  cargo xtask sound-parity port-ready <platform> --matrix <file>
-      Fail unless <platform> has passed capture evidence: what a port's new
-      output work needs first.
-  cargo xtask sound-parity give-up [--apply]
-      Check that tools/sound-parity/footprint.ron covers all the sound
-      replacement added; with --apply, take it all out. Only on Nick's word:
-      the give-up-sound-replacement skill says what else that session does.";
+/// What a command's own parser says of arguments it couldn't read.
+const DONT_FIT: &str = "these arguments don't fit its usage";
+
+/// The one answer to arguments a command can't read (ticket 3787): the
+/// command, what was wrong and the arguments, then that command's usage
+/// alone, on stderr; and a failure.
+fn usage_error(what: &str) -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    eprintln!("{}", usage::refusal(&args, what));
+    refused(&args)
+}
+
+/// A refusal's exit code: 1, but the eval commands' "couldn't grade", 2,
+/// which their usage documents apart from a failed check.
+fn refused(args: &[String]) -> ExitCode {
+    match args.first().map(String::as_str) {
+        #[cfg(feature = "engine")]
+        Some("eval-grade" | "eval-reference") => ExitCode::from(eval::grade::UNGRADED),
+        #[cfg(feature = "engine")]
+        Some("eval-run") => ExitCode::from(eval::run::REFUSED),
+        _ => ExitCode::FAILURE,
+    }
+}
+
+/// `help`, `--help`, a command this build leaves out, and every argument
+/// a command's synopsis can't read, answered before any command runs;
+/// `None` when the command may run. A light build refuses an engine
+/// command whatever its arguments, but answers its `--help`.
+fn answer_before_running(args: &[String]) -> Option<ExitCode> {
+    let stop = usage::check(args);
+    if !matches!(stop, Some(usage::Stop::Help(_)))
+        && let Some(line) = engine_refusal(args)
+    {
+        eprintln!("{line}");
+        return Some(ExitCode::from(NEEDS_THE_ENGINE));
+    }
+    Some(match stop? {
+        usage::Stop::Help(text) => {
+            match writeln!(std::io::stdout().lock(), "{}", text.trim_end()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
+        }
+        usage::Stop::Refused(text) => {
+            eprintln!("{}", text.trim_end());
+            refused(args)
+        }
+    })
+}
+
+/// A command's run: the repository's root and the arguments after its
+/// name.
+type Command = fn(&Path, &[String]) -> ExitCode;
+
+/// What a command reads when it takes no arguments (`usage::check`
+/// refused any already).
+fn bare(rest: &[String], run: impl FnOnce() -> ExitCode) -> ExitCode {
+    if rest.is_empty() {
+        run()
+    } else {
+        usage_error(DONT_FIT)
+    }
+}
+
+/// The exit code of a command this build left out: 2, apart from a
+/// failed check's 1.
+const NEEDS_THE_ENGINE: u8 = 2;
+
+/// The one line a light build (`cargo xtask-process`, no `engine`
+/// feature) answers a command `usage.txt` marks `| engine` with, or `None`
+/// when this build runs it (ticket 3963).
+fn engine_refusal(args: &[String]) -> Option<String> {
+    if cfg!(feature = "engine") {
+        return None;
+    }
+    let command = usage::needs_engine(args)?;
+    Some(format!(
+        "this command needs the engine: run `cargo xtask {command}`"
+    ))
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = answer_before_running(&args) {
+        return code;
+    }
     let root = repo_root();
-    match args.first().map(String::as_str) {
-        Some("ticket-lint") => ticket_lint(&root, &args[1..]),
-        Some("check-links") if args.len() == 1 => report("check-links", &links::run(&root), &[]),
-        Some("check-docs") if args.len() == 1 => {
-            let mut errors = docs::run(&root);
-            errors.extend(ids::duplicate_adrs(&root));
-            report("check-docs", &errors, &[])
+    // `usage::check` refused every other command already.
+    let name = args.first().map_or("", String::as_str);
+    if let Some(found) = check(name) {
+        return bare(&args[1..], || report(name, &found(&root), &[]));
+    }
+    match command(name) {
+        Some(run) => run(&root, &args[1..]),
+        None => usage_error("no command reads these"),
+    }
+}
+
+/// The command `name` runs, or `None` for a name this build doesn't run:
+/// an unknown one, or one of the engine's in a light build.
+fn command(name: &str) -> Option<Command> {
+    light_command(name).or_else(|| engine_command(name))
+}
+
+/// A check that takes no arguments: what it found in the repository.
+type Check = fn(&Path) -> Vec<String>;
+
+/// The checks `name` runs with no arguments, reported under its name, or
+/// `None` for any other name; `check-imports` is the engine's.
+fn check(name: &str) -> Option<Check> {
+    Some(match name {
+        "check-links" => links::run,
+        "check-paths" => paths::run,
+        "check-readme" => readme::run,
+        "check-doc-examples" => doc_examples::run,
+        "check-book" => book::run,
+        "check-no-std" => no_std::run,
+        "check-layers" => layers::run,
+        "check-platform-facts" => platform_facts::run_repo,
+        "check-games" => game_green::check,
+        "lint-copy" => lint_copy::run,
+        "check-siblings" => siblings::run,
+        "check-bpy" => no_bpy::run,
+        "check-targets" => targets::run,
+        "check-lld" => lld::run,
+        "check-pins" => pins::run,
+        "check-workflows" => workflows::run,
+        "check-toolchain" => toolchain::run,
+        "compile-messages" => compile_messages::run,
+        "check-modules" => modules::run,
+        // The guides against the modules' concerns (ticket 2004), apart from
+        // the modules: they name tickets and link docs, so `tickets` runs
+        // them on every push (ticket 4239).
+        "check-guides" => guides::run_repo,
+        "check-devcontainers" => |root| {
+            let mut errors = devcontainers::run(root);
+            errors.extend(devcontainers::run_features(root));
+            errors
+        },
+        #[cfg(feature = "engine")]
+        "check-imports" => imports::run,
+        _ => return None,
+    })
+}
+
+/// Whether this build runs `name`: a command, or a check.
+#[cfg(test)]
+fn runs(name: &str) -> bool {
+    command(name).is_some() || check(name).is_some()
+}
+
+/// The commands every build runs.
+fn light_command(name: &str) -> Option<Command> {
+    let run: Command = match name {
+        "ticket-lint" => ticket_lint,
+        "roadmap" => roadmap,
+        "tickets" => tickets_command,
+        "check-docs" => |root, rest| bare(rest, || check_docs(root)),
+        "check-context" => check_context,
+        "adrs" | "adr-index" => adrs_command,
+        "adrs-for" => adrs_for,
+        "charter" => charter,
+        "outline" => outline,
+        "check-merges" => check_merges,
+        "check-license-text" => check_license_text,
+        "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
+        "next-id" => next_id,
+        "fix" => fix_command,
+        "crew" => |root, rest| crew(root, "crew", rest),
+        "crew-pin" => |root, rest| crew(root, "crew-pin", rest),
+        "check-install" => check_install,
+        "check-publish" => check_publish,
+        "book-pad" => book_pad,
+        "api" => api,
+        "api-text" => api_text,
+        "docs-rs" => docs_rs,
+        "contract" => contract_check,
+        // Built light for its table, which `pr-body` and `check-context`
+        // read, but refused there before it runs: its trim is the engine's
+        // (`usage.txt` marks it `| engine`, ticket 3963).
+        "gates" => gates,
+        "pr-size" => pr_size,
+        "conflict-report" => conflict_report,
+        "pr-title" => |_, rest| pr_title(rest),
+        "pr-body" => pr_body,
+        "docs-rules" => docs_rules,
+        "ticket-commands" => ticket_commands_command,
+        "game-green" => |root, rest| game_green(root, rest),
+        "ci-jobs" => ci_jobs_command,
+        "flaky" => flaky_command,
+        "changelog" => changelog,
+        "changes" => changes,
+        "llms" => llms,
+        "site-data" => site_data,
+        // `usage.txt` marks its `cells`, `decoders` and `mixer` the engine's.
+        "sound-parity" => sound_parity::command,
+        "tutorial-tries" => tutorial_tries,
+        "exercises" => exercises,
+        "golden" => |root, rest| {
+            if rest == ["--bless"] {
+                bless(root)
+            } else {
+                usage_error("needs --bless")
+            }
+        },
+        _ => return None,
+    };
+    Some(run)
+}
+
+/// The commands that need the engine's crates: `usage.txt` marks each
+/// `| engine` (ticket 3963).
+#[cfg(feature = "engine")]
+fn engine_command(name: &str) -> Option<Command> {
+    let run: Command = match name {
+        "cli-notices" => cli_notices,
+        "package-files" => |root, rest| bare(rest, || package_files_command(root)),
+        "skill-examples" => skill_examples,
+        // Their parsers' words go through the one path; they parse again.
+        "eval-grade" => eval_grade,
+        "eval-reference" => eval_reference,
+        "eval-prompt" => |_, rest| eval_prompt(rest),
+        "eval-problems" => |_, rest| eval_problems(rest),
+        "eval-plan" => eval_plan,
+        "eval-run" => eval_run,
+        "eval-record" => |_, rest| eval_record(rest),
+        "compile-times" => compile_times,
+        "template-lines" => template_lines,
+        "trim-targets" => trim_targets,
+        "tutorial-steps" => tutorial_steps,
+        "update-locks" => update_locks,
+        "seed-target" => seed_target,
+        "tools-reuse" => |_, rest| tools_reuse_command(rest),
+        _ => return None,
+    };
+    Some(run)
+}
+
+/// `package-files` (tickets 4247 and 4249).
+#[cfg(feature = "engine")]
+fn package_files_command(root: &Path) -> ExitCode {
+    match package_files::run(root) {
+        Ok(count) => {
+            eprintln!("{count} files in crates/cli/.package/ and crates/shuyi/.package/");
+            report("package-files", &[], &[])
         }
-        Some("check-paths") if args.len() == 1 => report("check-paths", &paths::run(&root), &[]),
-        Some("check-merges") => check_merges(&root, &args[1..]),
-        Some("mend-merges") => mend_merges(&root),
-        Some("check-book") if args.len() == 1 => report("check-book", &book::run(&root), &[]),
-        Some("next-id") => next_id(&root, &args[1..]),
-        Some("check-no-std") if args.len() == 1 => report("check-no-std", &no_std::run(&root), &[]),
-        Some("check-layers") if args.len() == 1 => report("check-layers", &layers::run(&root), &[]),
-        Some("check-imports") if args.len() == 1 => {
-            report("check-imports", &imports::run(&root), &[])
+        Err(error) => report("package-files", &[error], &[]),
+    }
+}
+
+/// A light build runs none of the engine's commands.
+#[cfg(not(feature = "engine"))]
+fn engine_command(_: &str) -> Option<Command> {
+    None
+}
+
+/// `eval-grade <task.ron> <project> …`; its parser's words go through the
+/// one refusal before it parses again to grade.
+#[cfg(feature = "engine")]
+fn eval_grade(root: &Path, args: &[String]) -> ExitCode {
+    if let Err(e) = eval::grade::Options::parse(args) {
+        return usage_error(&e);
+    }
+    ExitCode::from(eval::grade::command(root, args, &script::System::default()))
+}
+
+/// `eval-prompt <task.ron>`: what an unattended agent is sent first, the
+/// task's prompt and the run line (ticket 3951).
+#[cfg(feature = "engine")]
+fn eval_prompt(args: &[String]) -> ExitCode {
+    let [task] = args else {
+        return usage_error("needs one task file");
+    };
+    match eval::task::Task::read(Path::new(task)) {
+        Ok(task) => {
+            let message = eval::run_line::first_message(&task);
+            match writeln!(std::io::stdout().lock(), "{message}") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
         }
-        Some("check-targets") if args.len() == 1 => {
-            report("check-targets", &targets::run(&root), &[])
-        }
-        Some("check-publish") => check_publish(&root, &args[1..]),
-        Some("check-modules") if args.len() == 1 => {
-            // The modules, then the guides against the same concerns
-            // (ticket 2004).
-            let mut errors = modules::run(&root);
-            errors.extend(guides::run_repo(&root));
-            report("check-modules", &errors, &[])
-        }
-        Some("check-pins") if args.len() == 1 => report("check-pins", &pins::run(&root), &[]),
-        Some("check-toolchain") if args.len() == 1 => {
-            report("check-toolchain", &toolchain::run(&root), &[])
-        }
-        Some("check-devcontainers") if args.len() == 1 => {
-            let mut errors = devcontainers::run(&root);
-            errors.extend(devcontainers::run_features(&root));
-            report("check-devcontainers", &errors, &[])
-        }
-        Some("book-pad") => book_pad(&root, &args[1..]),
-        Some("api") => api(&root, &args[1..]),
-        Some("api-text") => api_text(&root, &args[1..]),
-        Some("contract") => contract_check(&root, &args[1..]),
-        Some("skill-examples") => skill_examples(&root, &args[1..]),
-        Some("eval-grade") => ExitCode::from(eval::grade::command(
-            &root,
-            &args[1..],
-            &script::System::default(),
-        )),
-        Some("eval-reference") => {
-            let env_target = std::env::var_os("CARGO_TARGET_DIR").is_some();
-            let (maker, runner) = skills::runners(&root, eval::reference::BUILD, env_target);
-            ExitCode::from(eval::reference::command(&root, &args[1..], &maker, &runner))
-        }
-        Some("compile-messages") if args.len() == 1 => {
-            report("compile-messages", &compile_messages::run(&root), &[])
-        }
-        Some("compile-times") => compile_times(&root, &args[1..]),
-        Some("template-lines") => template_lines(&root, &args[1..]),
-        Some("gates") => gates(&root, &args[1..]),
-        Some("pr-size") => pr_size(&root, &args[1..]),
-        Some("docs-rules") => docs_rules(&root, &args[1..]),
-        Some("trim-targets") => trim_targets(&root, &args[1..]),
-        Some("flaky") => {
-            let (errors, warnings) = flaky::run(&root, &args[1..]);
-            report("flaky", &errors, &warnings)
-        }
-        Some("changelog") => changelog(&root, &args[1..]),
-        Some("llms") => llms(&root, &args[1..]),
-        Some("site-data") => site_data(&root, &args[1..]),
-        Some("tutorial-tries") => tutorial_tries(&root, &args[1..]),
-        Some("exercises") => exercises(&root, &args[1..]),
-        Some("golden") if args[1..] == ["--bless"] => bless(&root),
-        Some("sound-parity") => report("sound-parity", &sound_parity::run(&root, &args[1..]), &[]),
-        Some("seed-target") => seed_target(&root, &args[1..]),
-        _ => {
-            eprintln!("{USAGE}");
+        Err(e) => {
+            eprintln!("eval-prompt: {e}");
             ExitCode::FAILURE
         }
     }
+}
+
+/// `eval-problems <report>`: the kinds an agent's `PROBLEMS.md` names on
+/// its first line, comma-separated, or `none` (ticket 3951).
+#[cfg(feature = "engine")]
+fn eval_problems(args: &[String]) -> ExitCode {
+    let [report] = args else {
+        return usage_error("needs one report file");
+    };
+    match std::fs::read_to_string(report) {
+        Ok(text) => {
+            let kinds = eval::run_line::kinds(&text);
+            let words: Vec<&str> = kinds.iter().map(|k| k.word()).collect();
+            let line = if words.is_empty() {
+                "none".to_owned()
+            } else {
+                words.join(", ")
+            };
+            match writeln!(std::io::stdout().lock(), "{line}") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
+        }
+        Err(e) => {
+            eprintln!("eval-problems: {report}: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-plan --results <file> [--task <id>] [--runs <k>]`: the agent
+/// runs one workflow run may spend (ticket 2525), its matrix on stdout.
+#[cfg(feature = "engine")]
+fn eval_plan(root: &Path, args: &[String]) -> ExitCode {
+    match eval::plan::command(root, args) {
+        Ok(out) => match writeln!(std::io::stdout().lock(), "{out}") {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
+        Err(e) => {
+            eprintln!("eval-plan: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-run --task <id> --agent <id> --runs <k> --out <dir>`: a real
+/// agent's runs of a task (ticket 2525). Refused, with exit code 2,
+/// unless `GITHUB_ACTIONS` is `true`, before anything starts, and off
+/// Linux.
+#[cfg(feature = "engine")]
+fn eval_run(root: &Path, args: &[String]) -> ExitCode {
+    if let Some(why) = eval::run::refusal(std::env::var("GITHUB_ACTIONS").ok().as_deref()) {
+        eprintln!("eval-run: {why}");
+        return ExitCode::from(eval::run::REFUSED);
+    }
+    let options = match eval::run::Options::parse(args) {
+        Ok(options) => options,
+        Err(e) => {
+            eprintln!("eval-run: {e}");
+            return ExitCode::from(eval::run::REFUSED);
+        }
+    };
+    #[cfg(unix)]
+    {
+        match eval::run::process::command(root, &options) {
+            Ok(code) => ExitCode::from(code),
+            Err((code, e)) => {
+                eprintln!("eval-run: {e}");
+                ExitCode::from(code)
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (root, options);
+        eprintln!("eval-run: runs on Linux only (CI's container)");
+        ExitCode::from(eval::run::REFUSED)
+    }
+}
+
+/// `eval-record <results.json> --planned <matrix> <eval-run.json>...`: the
+/// runs appended to the data branch's results (ticket 2525).
+#[cfg(feature = "engine")]
+fn eval_record(args: &[String]) -> ExitCode {
+    match eval::record::command(args) {
+        Ok(out) => {
+            eprintln!("{out}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("eval-record: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-reference (<id> | --all …)`, as `eval_grade`.
+#[cfg(feature = "engine")]
+fn eval_reference(root: &Path, args: &[String]) -> ExitCode {
+    if let Err(e) = eval::reference::Options::parse(args) {
+        return usage_error(&e);
+    }
+    let env_target = std::env::var_os("CARGO_TARGET_DIR").is_some();
+    let (maker, runner) = skills::runners(root, eval::reference::BUILD, env_target);
+    ExitCode::from(eval::reference::command(root, args, &maker, &runner))
+}
+
+/// `flaky <subcommand> …`: what it can't read, before it runs.
+fn flaky_command(root: &Path, args: &[String]) -> ExitCode {
+    if let Some(what) = flaky::unreadable(args) {
+        return usage_error(&what);
+    }
+    let (errors, warnings) = flaky::run(root, args);
+    report("flaky", &errors, &warnings)
+}
+
+/// `ci-jobs (--check | --measure …)`: the CI jobs' list and their times.
+fn ci_jobs_command(root: &Path, args: &[String]) -> ExitCode {
+    if let Err(e) = ci_jobs::parse_args(args) {
+        return usage_error(&e);
+    }
+    report(
+        "ci-jobs",
+        &ci_jobs::run(root, args).err().unwrap_or_default(),
+        &[],
+    )
+}
+
+/// `check-docs`: the docs map, the crates' docs, the ADRs' numbers, the games
+/// readers' pages don't name (ticket 4725), and the bot's blocks held to the
+/// PR's base (tickets 3565, 3906).
+fn check_docs(root: &Path) -> ExitCode {
+    let mut errors = docs::run(root);
+    errors.extend(docs::crate_docs(root));
+    errors.extend(ids::duplicate_adrs(root));
+    errors.extend(adrs::lint_repo(root));
+    errors.extend(decisions::lint_repo(root));
+    errors.extend(unnamed::run(root, &changelog::system_git(root)));
+    let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
+        let mut errors = adr_index::run(root, &adr_index::Mode::Untouched(base.into()));
+        errors.extend(tickets::roadmap_guard::untouched(root, base));
+        errors
+    });
+    errors.extend(guard_errors);
+    report("check-docs", &errors, &warnings)
+}
+
+/// `check-context [--write | --game]`: the text an agent reads whole, held
+/// to `tools/context-budget.ron`, and the `run-gates` skill's table of gates
+/// to `gates.rs` (ticket 3513); `--write` writes the table first. `--game`
+/// checks a new game's rows alone, which read only code paths, for CI's
+/// reused `checks` job (ticket 4239).
+fn check_context(root: &Path, args: &[String]) -> ExitCode {
+    match args {
+        [] => {}
+        [flag] if flag == "--game" => {
+            let outcome = context::run_game(root);
+            let _ = write!(std::io::stdout().lock(), "{}", outcome.table);
+            return report("check-context", &outcome.errors, &outcome.warnings);
+        }
+        [flag] if flag == "--write" => match context::write(root) {
+            Ok(true) => eprintln!("wrote the table of gates in {}", context::SKILL),
+            Ok(false) => {}
+            Err(e) => return report("check-context", &[e], &[]),
+        },
+        _ => return usage_error(DONT_FIT),
+    }
+    let outcome = context::run(root);
+    let _ = write!(std::io::stdout().lock(), "{}", outcome.table);
+    report("check-context", &outcome.errors, &outcome.warnings)
+}
+
+/// `roadmap [--check | --untouched <base-ref>]`: the list *Left before the
+/// release* and the `(done)` marks in `docs/ROADMAP.md` (tickets 2099, 3514),
+/// written by the adr-index bot on `main` (ticket 3906).
+fn roadmap(root: &Path, args: &[String]) -> ExitCode {
+    let errors: Vec<String> = match args {
+        [] => tickets::release::run(root).err().into_iter().collect(),
+        [flag] if flag == "--check" => tickets::release::check(root).unwrap_or_else(|e| vec![e]),
+        [flag, base] if flag == "--untouched" => tickets::roadmap_guard::untouched(root, base),
+        _ => {
+            return usage_error(DONT_FIT);
+        }
+    };
+    report("roadmap", &errors, &[])
+}
+
+/// `adrs [--write | --check | --untouched <base-ref>]`, alias `adr-index`
+/// (tickets 3565, 3516): the lint, then the mode; with no flag, the guard
+/// `check-docs` runs.
+fn adrs_command(root: &Path, args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        let mut errors = adrs::lint_repo(root);
+        errors.extend(decisions::lint_repo(root));
+        let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
+            adr_index::run(root, &adr_index::Mode::Untouched(base.into()))
+        });
+        errors.extend(guard_errors);
+        return report("adrs", &errors, &warnings);
+    }
+    let Some(mode) = adr_index::Mode::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let mut errors = adr_index::run(root, &mode);
+    if mode != adr_index::Mode::Write {
+        errors.extend(adrs::lint_repo(root));
+        errors.extend(decisions::lint_repo(root));
+    }
+    report("adrs", &errors, &[])
+}
+
+/// `adrs-for <path>...` (ticket 3516).
+fn adrs_for(root: &Path, args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        return usage_error(DONT_FIT);
+    }
+    match adrs::adrs_for_repo(root, args) {
+        Ok(text) => {
+            let _ = write!(std::io::stdout().lock(), "{text}");
+            ExitCode::SUCCESS
+        }
+        Err(errors) => report("adrs-for", &errors, &[]),
+    }
+}
+
+/// `charter [--check]` (ticket 4046): the rules on stdout, and with
+/// `--check` its cap and comments.
+fn charter(root: &Path, args: &[String]) -> ExitCode {
+    let check = match args {
+        [] => false,
+        [flag] if flag == "--check" => true,
+        _ => return usage_error(DONT_FIT),
+    };
+    match charter::run(root, check) {
+        Ok((text, errors)) => {
+            if !check {
+                let _ = write!(std::io::stdout().lock(), "{text}");
+                return ExitCode::SUCCESS;
+            }
+            report("charter", &errors, &[])
+        }
+        Err(error) => report("charter", &[error], &[]),
+    }
+}
+
+/// `check-install [--release]` (tickets 3562 and 4724).
+fn check_install(root: &Path, args: &[String]) -> ExitCode {
+    let errors = match args {
+        [] => install_lines::run(root),
+        [flag] if flag == "--release" => install_lines::release(root),
+        _ => return usage_error(DONT_FIT),
+    };
+    report("check-install", &errors, &[])
 }
 
 /// `check-publish [--order | --index]` (ticket 3510).
@@ -472,11 +745,7 @@ fn check_publish(root: &Path, args: &[String]) -> ExitCode {
         [] => None,
         [flag] if flag == "--order" || flag == "--index" => Some(flag.as_str()),
         _ => {
-            return report(
-                "check-publish",
-                &["usage: cargo xtask check-publish [--order | --index]".to_owned()],
-                &[],
-            );
+            return usage_error(DONT_FIT);
         }
     };
     let workspace = match publish::read(root) {
@@ -514,23 +783,25 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// `seed-target --into <worktree>`: seeds `<worktree>`'s `target/` from
-/// this one's (`shuyi_cli::worktrees::seed`).
+/// `seed-target [--keep-lock] --into <worktree>`: seeds `<worktree>`'s
+/// `target/` from this one's (`shuyi_cli::worktrees::seed`).
+///
+/// `--keep-lock` changes nothing: `cargo metadata` always runs with
+/// `--locked`. The post-checkout hook passes it so that an older program,
+/// which could rewrite the donor's `Cargo.lock`, refuses the flag before it
+/// runs (ticket 3982).
+#[cfg(feature = "engine")]
 fn seed_target(root: &Path, args: &[String]) -> ExitCode {
     use shuyi_cli::worktrees::seed;
+    let args = match args {
+        [keep, rest @ ..] if keep == "--keep-lock" => rest,
+        all => all,
+    };
     let [flag, into] = args else {
-        return report(
-            "seed-target",
-            &["usage: cargo xtask seed-target --into <worktree>".to_owned()],
-            &[],
-        );
+        return usage_error("needs --into <worktree>");
     };
     if flag != "--into" {
-        return report(
-            "seed-target",
-            &[format!("unknown flag {flag}: use --into <worktree>")],
-            &[],
-        );
+        return usage_error("needs --into <worktree>");
     }
     let packages = match seed::path_packages_of(root) {
         Ok(packages) => packages,
@@ -545,6 +816,15 @@ fn seed_target(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+/// `tools-reuse <game>` (`tools_reuse::run`).
+#[cfg(feature = "engine")]
+fn tools_reuse_command(args: &[String]) -> ExitCode {
+    let [game] = args else {
+        return usage_error("needs one game folder");
+    };
+    report("tools-reuse", &tools_reuse::run(Path::new(game)), &[])
+}
+
 fn check_merges(root: &Path, args: &[String]) -> ExitCode {
     let mut base = "origin/main";
     let mut head = "HEAD";
@@ -554,12 +834,25 @@ fn check_merges(root: &Path, args: &[String]) -> ExitCode {
             ("--base", Some(value)) => base = value,
             ("--head", Some(value)) => head = value,
             _ => {
-                eprintln!("{USAGE}");
-                return ExitCode::FAILURE;
+                return usage_error(DONT_FIT);
             }
         }
     }
     report("check-merges", &merges::run(root, base, head), &[])
+}
+
+fn check_license_text(root: &Path, args: &[String]) -> ExitCode {
+    let base = match args {
+        [] => None,
+        [flag, value] if flag == "--base" => Some(value.as_str()),
+        _ => return usage_error(DONT_FIT),
+    };
+    let errors = license_text::run(root, base);
+    let code = report("check-license-text", &errors, &[]);
+    if !errors.is_empty() {
+        eprintln!("{}", license_text::ADVICE);
+    }
+    code
 }
 
 fn mend_merges(root: &Path) -> ExitCode {
@@ -577,51 +870,349 @@ fn mend_merges(root: &Path) -> ExitCode {
 
 fn ticket_lint(root: &Path, args: &[String]) -> ExitCode {
     let mut pr_branch = None;
+    let mut pr_head_repo = None;
     let mut pr_title = None;
     let mut base = None;
     let mut game_repo = None;
+    let mut crew_repo = None;
+    let mut wip = false;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
+        if arg == "--wip" {
+            wip = true;
+            continue;
+        }
         match (arg.as_str(), rest.next()) {
             ("--pr-branch", Some(value)) => pr_branch = Some(value.as_str()),
+            // Empty outside a PR's event: then `origin`'s repository.
+            ("--pr-head-repo", Some(value)) => {
+                pr_head_repo = Some(value.as_str()).filter(|v| !v.is_empty());
+            }
             ("--pr-title", Some(value)) => pr_title = Some(value.as_str()),
             ("--base", Some(value)) => base = Some(value.as_str()),
             ("--game-repo", Some(value)) => game_repo = Some(PathBuf::from(value)),
+            ("--crew-repo", Some(value)) => crew_repo = Some(PathBuf::from(value)),
             _ => {
-                eprintln!("{USAGE}");
-                return ExitCode::FAILURE;
+                return usage_error(DONT_FIT);
             }
         }
     }
-    let game = match &game_repo {
-        Some(path) => tickets::GameSource::Checkout(path),
-        None => tickets::GameSource::GitHub,
-    };
+    let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
     let pr = pr_branch.map(|branch| tickets::Pr {
         branch,
         title: pr_title,
     });
-    let found = tickets::run(root, pr, base, &game);
+    let mut found = tickets::run(root, pr, base, &sources);
+    // A work-in-progress push (the pre-push hook's `SHUYI_WIP_PUSH=1`,
+    // ticket 3741) skips only the check that the branch's still open
+    // ticket is done; CI never passes `--wip`.
+    if wip && let Some(branch) = pr_branch {
+        tickets::work_in_progress(root, branch, &mut found);
+    }
+    // Each new number reserved for the PR (ticket 3564).
+    let (errors, warnings) = tickets::reserved::check(root, base, pr_head_repo, pr_branch);
+    found.errors.extend(errors);
+    found.warnings.extend(warnings);
     report("ticket-lint", &found.errors, &found.warnings)
 }
 
-fn next_id(root: &Path, args: &[String]) -> ExitCode {
-    let Some(kind) = ids::Kind::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+/// `tickets footprint <NNNN> [--json]` (ticket 3567), `tickets conflicts
+/// <NNNN> <MMMM>… [--open] [--json]` (ticket 3568), `tickets doubt
+/// [<NNNN>…] [--json]` (ticket 3570) and `tickets peers` (ticket 3754).
+fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
+    let usage = || usage_error(DONT_FIT);
+    let Some((command, rest)) = args.split_first() else {
+        return usage();
     };
-    match ids::run(root, &kind) {
-        Ok((next, warnings)) => {
-            for warning in &warnings {
+    if command == "peers" {
+        return tickets_peers(root, rest);
+    }
+    if command == "ready" || command == "graph" {
+        return tickets_ready(root, command, rest).unwrap_or_else(usage);
+    }
+    if command == "docs" {
+        return tickets_docs(root, rest).unwrap_or_else(usage);
+    }
+    let json = rest.iter().any(|a| a == "--json");
+    let open = rest.iter().any(|a| a == "--open");
+    let ids: Vec<String> = rest
+        .iter()
+        .filter(|a| a.as_str() != "--json" && a.as_str() != "--open")
+        .cloned()
+        .collect();
+    let four_digits = |id: &String| id.len() == 4 && id.bytes().all(|b| b.is_ascii_digit());
+    let (name, found) = match command.as_str() {
+        "footprint" if !open && ids.len() == 1 => (
+            "tickets footprint",
+            tickets::footprint::run(root, &ids[0], json),
+        ),
+        "conflicts" if ids.iter().all(four_digits) && ids.len() >= if open { 1 } else { 2 } => {
+            let open_prs = || ids::gh_open_prs(root);
+            (
+                "tickets conflicts",
+                tickets::conflicts::run(root, &ids, open, json, &open_prs),
+            )
+        }
+        "doubt" if !open && ids.iter().all(four_digits) => {
+            ("tickets doubt", tickets::doubt::run(root, &ids, json))
+        }
+        "show" if !open && ids.len() == 1 && four_digits(&ids[0]) => {
+            ("tickets show", tickets::show::run(root, &ids[0], json))
+        }
+        _ => return usage(),
+    };
+    match found {
+        Ok((out, warnings)) => {
+            for warning in warnings {
                 eprintln!("warning: {warning}");
             }
-            if writeln!(std::io::stdout().lock(), "{next}").is_ok() {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
+            match std::io::stdout().write_all(out.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => report(name, &[format!("stdout: {e}")], &[]),
             }
         }
-        Err(errors) => report("next-id", &errors, &[]),
+        Err(e) => report(name, &[e], &[]),
+    }
+}
+
+/// `tickets docs <NNNN> [--limit N]` (ticket 4047): the docs search's
+/// hits for the ticket's title; `None` on arguments it doesn't take.
+fn tickets_docs(root: &Path, args: &[String]) -> Option<ExitCode> {
+    let mut id = None;
+    let mut limit = tickets::docs::DEFAULT_LIMIT;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--limit" => limit = rest.next()?.parse().ok()?,
+            word if id.is_none() && word.len() == 4 && word.bytes().all(|b| b.is_ascii_digit()) => {
+                id = Some(word);
+            }
+            _ => return None,
+        }
+    }
+    Some(match tickets::docs::run(root, id?, limit, &api::System) {
+        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report("tickets docs", &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report("tickets docs", &[e], &[]),
+    })
+}
+
+/// `outline [<path>…]` (ticket 4047): each file's items or headings with
+/// their line ranges; with no path, the paths one a line on stdin.
+fn outline(root: &Path, args: &[String]) -> ExitCode {
+    if args.iter().any(|a| a.starts_with("--")) {
+        return usage_error(DONT_FIT);
+    }
+    let mut paths = args.to_vec();
+    if paths.is_empty() {
+        let mut input = String::new();
+        if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
+            return report("outline", &[format!("stdin: {e}")], &[]);
+        }
+        paths = input
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
+    match std::io::stdout().write_all(outline::run(root, &paths).as_bytes()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => report("outline", &[format!("stdout: {e}")], &[]),
+    }
+}
+
+/// `tickets peers [--me <session>] [--json] [--all-repositories]`, the
+/// sessions on stdin (ticket 3754).
+fn tickets_peers(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = tickets::peers::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let mut input = String::new();
+    if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
+        return report("tickets peers", &[format!("stdin: {e}")], &[]);
+    }
+    match tickets::peers::run(root, &input, &options, &api::System) {
+        Ok((out, warnings)) => {
+            for warning in warnings {
+                eprintln!("warning: {warning}");
+            }
+            match std::io::stdout().write_all(out.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => report("tickets peers", &[format!("stdout: {e}")], &[]),
+            }
+        }
+        Err(e) => report("tickets peers", &[e], &[]),
+    }
+}
+
+/// `tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo
+/// <path>]` (tickets 3514, 3770, 3771), and `tickets graph [--json]` with
+/// the same repositories (ticket 4063); `None` on arguments it doesn't
+/// take.
+fn tickets_ready(root: &Path, command: &str, args: &[String]) -> Option<ExitCode> {
+    let graph = command == "graph";
+    let mut all = false;
+    let mut json = false;
+    let mut game_repo = None;
+    let mut crew_repo = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--all" if !graph => all = true,
+            "--json" => json = true,
+            "--game-repo" => game_repo = Some(PathBuf::from(rest.next()?)),
+            "--crew-repo" => crew_repo = Some(PathBuf::from(rest.next()?)),
+            _ => return None,
+        }
+    }
+    let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
+    let name = if graph {
+        "tickets graph"
+    } else {
+        "tickets ready"
+    };
+    let answer = if graph {
+        tickets::graph::run(root, json, &sources)
+    } else {
+        tickets::ready::run(root, all, json, &sources)
+    };
+    Some(match answer {
+        Ok((out, unread)) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) if !unread.is_empty() => {
+                eprint!("\n{unread}");
+                ExitCode::SUCCESS
+            }
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report(name, &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report(name, &[e], &[]),
+    })
+}
+
+fn next_id(root: &Path, args: &[String]) -> ExitCode {
+    let Some(request) = ids::Request::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let open_prs = || ids::gh_open_prs(root);
+    let repo = ids::Repo {
+        root,
+        open_prs: &open_prs,
+    };
+    match request {
+        ids::Request::Next {
+            kind,
+            count,
+            dry_run,
+        } => {
+            let out = ids::run(&repo, &kind, count, dry_run, ids::checkout_owner(root));
+            if !ids::print(
+                &out,
+                &mut std::io::stdout().lock(),
+                &mut std::io::stderr().lock(),
+            ) {
+                return ExitCode::FAILURE;
+            }
+            if out.errors.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                report("next-id", &out.errors, &[])
+            }
+        }
+        ids::Request::Reserve {
+            kind,
+            number,
+            owner,
+        } => {
+            let owner = match owner.map_or_else(|| ids::checkout_owner(root), Ok) {
+                Ok(owner) => owner,
+                Err(e) => return report("next-id reserve", &[e], &[]),
+            };
+            match ids::reserve(&repo, kind, number, &owner) {
+                Ok((said, warnings)) => {
+                    for warning in &warnings {
+                        eprintln!("warning: {warning}");
+                    }
+                    eprintln!("next-id reserve: {said}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => report("next-id reserve", &[e], &[]),
+            }
+        }
+    }
+}
+
+/// `fix …` (ticket 3755): a shared failure's claim on `origin`. Every
+/// subcommand but `key`, `renew` and `release` renews this branch's
+/// claims first, and warns of one another branch took over.
+fn fix_command(root: &Path, args: &[String]) -> ExitCode {
+    let request = match fix::Request::parse(args) {
+        Ok(request) => request,
+        Err(e) => return usage_error(&e),
+    };
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |t| t.as_secs())
+    };
+    let repo = fix::Repo {
+        root,
+        run: &api::System,
+        now: &now,
+        me: ids::checkout_owner(root),
+    };
+    let mut warnings = Vec::new();
+    if !matches!(
+        request,
+        fix::Request::Key { .. } | fix::Request::Renew { .. } | fix::Request::Release { .. }
+    ) {
+        warnings = fix::renew(&repo, &[]).warnings;
+    }
+    let said = match &request {
+        fix::Request::Key { gate, from } => {
+            let mut output = String::new();
+            let read = match from {
+                Some(file) => std::fs::read_to_string(file)
+                    .map(|text| output = text)
+                    .map_err(|e| format!("{file}: {e}")),
+                None => std::io::Read::read_to_string(&mut std::io::stdin(), &mut output)
+                    .map(drop)
+                    .map_err(|e| format!("stdin: {e}")),
+            };
+            if let Err(e) = read {
+                return report("fix key", &[e], &[]);
+            }
+            fix::key(gate, &output, &fix::Places::of(root))
+        }
+        fix::Request::Claim { keys, why } => fix::claim(&repo, keys, why),
+        fix::Request::Who { keys } => fix::who(&repo, keys),
+        fix::Request::WontFix { keys, why } => fix::wontfix(&repo, keys, why),
+        fix::Request::Release { key, landed } => fix::release(&repo, key, landed.as_deref()),
+        fix::Request::Wait { keys } => fix::wait(&repo, keys, &mut std::thread::sleep),
+        fix::Request::Renew { keys } => Ok(fix::renew(&repo, keys)),
+    };
+    let said = match said {
+        Ok(said) => said,
+        Err(e) => return report("fix", &[e], &warnings),
+    };
+    warnings.extend(said.warnings);
+    let mut stdout = std::io::stdout().lock();
+    if said
+        .out
+        .iter()
+        .any(|line| writeln!(stdout, "{line}").is_err())
+    {
+        return ExitCode::FAILURE;
+    }
+    for warning in &warnings {
+        eprintln!("warning: {warning}");
+    }
+    if said.taken {
+        ExitCode::from(fix::TAKEN)
+    } else {
+        ExitCode::SUCCESS
     }
 }
 
@@ -630,8 +1221,7 @@ fn contract_check(root: &Path, args: &[String]) -> ExitCode {
         [] => "origin/main",
         [flag, value] if flag == "--base" => value,
         _ => {
-            eprintln!("{USAGE}");
-            return ExitCode::FAILURE;
+            return usage_error(DONT_FIT);
         }
     };
     let checked = contract::check(root, base, &api::System);
@@ -646,8 +1236,7 @@ fn contract_check(root: &Path, args: &[String]) -> ExitCode {
 
 fn api(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = api::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let outcome = api::run(root, &options, &api::System);
     let mut errors = outcome.errors;
@@ -663,10 +1252,28 @@ fn api(root: &Path, args: &[String]) -> ExitCode {
     report("api", &errors, &outcome.warnings)
 }
 
+/// `docs-rs [<crate>...] | --features-flag` (ticket 2872).
+fn docs_rs(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = docs_rs::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    if options.features_flag {
+        return match docs_rs::workspace_features(root) {
+            Ok(flag) if writeln!(std::io::stdout().lock(), "{flag}").is_ok() => ExitCode::SUCCESS,
+            Ok(_) => ExitCode::FAILURE,
+            Err(error) => report("docs-rs", &[error], &[]),
+        };
+    }
+    report(
+        "docs-rs",
+        &docs_rs::run(root, &options.crates, &api::System),
+        &[],
+    )
+}
+
 fn api_text(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = api_text::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let errors = api_text::run(root, &options, &api::System)
         .err()
@@ -682,16 +1289,12 @@ fn bless(root: &Path) -> ExitCode {
     report("golden", &outcome.errors, &[])
 }
 
+#[cfg(feature = "engine")]
 fn skill_examples(root: &Path, args: &[String]) -> ExitCode {
     let options = match skills::Options::parse(args) {
         Ok(options) => options,
         Err(e) => {
-            eprintln!(
-                "skill-examples: {e}
-
-{USAGE}"
-            );
-            return ExitCode::FAILURE;
+            return usage_error(&e);
         }
     };
     let env_target = std::env::var_os("CARGO_TARGET_DIR").is_some();
@@ -701,10 +1304,10 @@ fn skill_examples(root: &Path, args: &[String]) -> ExitCode {
     report("skill-examples", &outcome.errors, &[])
 }
 
+#[cfg(feature = "engine")]
 fn compile_times(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = compile_times::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     // The budget is read first: a wrong one fails before minutes of builds.
     let budget = match &options.budget {
@@ -775,10 +1378,10 @@ fn compile_times(root: &Path, args: &[String]) -> ExitCode {
     report("compile-times", &verdict.errors, &verdict.warnings)
 }
 
+#[cfg(feature = "engine")]
 fn template_lines(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = template_lines::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let mut all = match template_lines::run(root, &options) {
         Ok(all) => all,
@@ -842,8 +1445,7 @@ fn template_lines(root: &Path, args: &[String]) -> ExitCode {
 
 fn gates(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = gates::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     match gates::run(root, &options) {
         Ok((summary, passed)) => {
@@ -858,12 +1460,12 @@ fn gates(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+#[cfg(feature = "engine")]
 fn trim_targets(root: &Path, args: &[String]) -> ExitCode {
     let Some((log, options)) =
         trim::split_log(args).and_then(|(log, rest)| Some((log, trim::parse(&rest)?)))
     else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let mut out: Box<dyn std::io::Write> = match &log {
         Some(log) => match std::fs::File::create(log) {
@@ -878,10 +1480,47 @@ fn trim_targets(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+/// `crew [--check]` and `crew-pin --check` (tickets 3772 and 3775).
+fn crew(root: &Path, command: &str, args: &[String]) -> ExitCode {
+    if command == "crew-pin" {
+        if args != ["--check"] {
+            return usage_error(DONT_FIT);
+        }
+        return report(command, &crew::check_ledger(root), &[]);
+    }
+    let Some(options) = crew::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    match crew::run(root, &options) {
+        // The path alone on stdout, for a script to take.
+        Ok(program) => match writeln!(std::io::stdout().lock(), "{}", program.display()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report(command, &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report(command, &[e], &[]),
+    }
+}
+
+fn game_green(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = game_green::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let games = match game_green::read_games(root) {
+        Ok(games) => games,
+        Err(e) => return report("game-green", &[e], &[]),
+    };
+    let outcome = game_green::run(&options, &games, &game_green::gh_api);
+    let mut stdout = std::io::stdout().lock();
+    for note in &outcome.notes {
+        // A line that can't be printed leaves the verdict as it is.
+        let _ = writeln!(stdout, "{note}");
+    }
+    report("game-green", &outcome.errors, &outcome.warnings)
+}
+
 fn pr_size(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = pr_size::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     if options.hook {
         let mut stdin = String::new();
@@ -901,10 +1540,72 @@ fn pr_size(root: &Path, args: &[String]) -> ExitCode {
     report("pr-size", &outcome.errors, &outcome.warnings)
 }
 
+/// `conflict-report` (ticket 3571).
+fn conflict_report(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = conflict_report::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    match conflict_report::run(root, &options) {
+        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report("conflict-report", &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report("conflict-report", &[e], &[]),
+    }
+}
+
+fn pr_title(args: &[String]) -> ExitCode {
+    let Some(options) = pr_title::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    if options.hook {
+        let mut stdin = String::new();
+        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+        let answer = pr_title::hook_answer(&stdin);
+        // Silence is the answer a hook can't print: the command runs.
+        let _ = write!(std::io::stdout().lock(), "{answer}");
+        return ExitCode::SUCCESS;
+    }
+    let branch = options
+        .branch
+        .or_else(|| pr_title::current_branch(Path::new(".")))
+        .unwrap_or_default();
+    let Some(title) = options.title else {
+        // `--note`: a note, never a refusal.
+        if let Some(note) = pr_title::note(&branch) {
+            eprintln!("{note}");
+        }
+        return ExitCode::SUCCESS;
+    };
+    let errors: Vec<String> = pr_title::check(&title, &branch).err().into_iter().collect();
+    report("pr-title", &errors, &[])
+}
+
+fn pr_body(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = pr_body::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let body = if options.file == "-" {
+        let mut stdin = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin).map(|_| stdin)
+    } else {
+        std::fs::read_to_string(&options.file)
+    };
+    let errors = match body {
+        Ok(body) => pr_body::run(
+            root,
+            &body,
+            options.base.as_deref(),
+            options.head.as_deref(),
+        ),
+        Err(e) => vec![format!("{}: {e}", options.file)],
+    };
+    report("pr-body", &errors, &[])
+}
+
 fn docs_rules(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = docs_rules::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     // The checkout it is run in, as `pr-size` reads it.
     let here = pr_size::repo_of(Path::new(".")).unwrap_or_else(|_| root.to_path_buf());
@@ -914,10 +1615,34 @@ fn docs_rules(root: &Path, args: &[String]) -> ExitCode {
     report("docs-rules", &outcome.errors, &outcome.warnings)
 }
 
+/// `ticket-commands (--write | --check …)` (ticket 3770).
+fn ticket_commands_command(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = ticket_commands::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    // The checkout it is run in, as `docs-rules` reads it.
+    let here = pr_size::repo_of(Path::new(".")).unwrap_or_else(|_| root.to_path_buf());
+    match options {
+        ticket_commands::Options::Write => match ticket_commands::write(&here) {
+            Ok(written) => {
+                for path in &written {
+                    eprintln!("ticket-commands: wrote {path}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => report("ticket-commands", &[e], &[]),
+        },
+        ticket_commands::Options::Check(options) => {
+            let outcome = ticket_commands::run_check(&here, &options);
+            let _ = write!(std::io::stdout().lock(), "{}", outcome.report);
+            report("ticket-commands", &outcome.errors, &outcome.warnings)
+        }
+    }
+}
+
 fn changelog(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = changelog::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let git = changelog::system_git(root);
     match changelog::run(root, &options, &git) {
@@ -940,40 +1665,61 @@ fn changelog(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+fn changes(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = changes::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let git = changelog::system_git(root);
+    let mut warnings = Vec::new();
+    let errors: Vec<String> = changes::run(root, &options, &git)
+        .and_then(|written| {
+            // A note that can't be printed leaves the verdict as it is.
+            let _ = writeln!(std::io::stdout().lock(), "{}", written.note);
+            warnings.extend(written.warning.clone());
+            changes::write(&options.out, &written)
+        })
+        .err()
+        .into_iter()
+        .collect();
+    report("changes", &errors, &warnings)
+}
+
 fn llms(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = llms::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let date = llms::git_date(root);
     let env = llms::Env {
         date: &date,
         budget: llms::FULL_BUDGET_BYTES,
+        margin: llms::FULL_MARGIN_BYTES,
     };
     let outcome = llms::run(root, &options, &env);
-    let mut stdout = std::io::stdout().lock();
-    for note in &outcome.notes {
-        // A note that can't be printed leaves the check's verdict as it is.
-        let _ = writeln!(stdout, "{note}");
+    {
+        let mut stdout = std::io::stdout().lock();
+        for note in &outcome.notes {
+            // A note that can't be printed leaves the check's verdict as it is.
+            let _ = writeln!(stdout, "{note}");
+        }
     }
-    report("llms", &outcome.errors, &[])
+    report("llms", &outcome.errors, &outcome.warnings)
 }
 
 fn site_data(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = site_data::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
-    // The feature cards' statuses, then the book's guides (ticket 2004).
+    // The feature cards' statuses, then the book's guides (ticket 2004),
+    // then the how-to pages from the skill pack (ticket 2843).
     let mut errors = site_data::run(root, &options).err().unwrap_or_default();
     errors.extend(guides::write_site(root, &options.site).err());
+    errors.extend(how_to::write_site(root, &options.site).err());
     report("site-data", &errors, &[])
 }
 
 fn book_pad(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = book_pad::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     let errors: Vec<String> = book_pad::run_pad(root, &options)
         .err()
@@ -984,16 +1730,64 @@ fn book_pad(root: &Path, args: &[String]) -> ExitCode {
 
 fn exercises(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = exercises::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     report("exercises", &exercises::run(root, &options), &[])
 }
 
+#[cfg(feature = "engine")]
+fn tutorial_steps(root: &Path, args: &[String]) -> ExitCode {
+    let Some(mode) = tutorial_steps::Mode::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    report("tutorial-steps", &tutorial_steps::run(root, &mode), &[])
+}
+
+/// `update-locks -p <spec> [--precise <version>] [--allow-others]`: one
+/// crate moved in every kept lock.
+#[cfg(feature = "engine")]
+fn update_locks(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = update_locks::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    match update_locks::run(root, &options) {
+        Ok(done) => {
+            for line in done {
+                eprintln!("{line}");
+            }
+            report("update-locks", &[], &[])
+        }
+        Err(errors) => report("update-locks", &errors, &[]),
+    }
+}
+
+/// `cli-notices --target <triple> --out <dir>`: `NOTICES.txt` for the
+/// release build of `shuyi` for `triple`, written into `dir`.
+#[cfg(feature = "engine")]
+fn cli_notices(root: &Path, args: &[String]) -> ExitCode {
+    use shuyi_cli::notices;
+    let [target_flag, triple, out_flag, out] = args else {
+        return usage_error(DONT_FIT);
+    };
+    if target_flag != "--target" || out_flag != "--out" {
+        return usage_error(DONT_FIT);
+    }
+    let build = ["build", "-p", "shuyi-cli", "--target", triple, "--release"].map(str::to_owned);
+    let written =
+        notices::built_crates(root, "shuyi-cli", triple, &build, None).and_then(|mut works| {
+            works.extend(notices::engine_files(notices::Build::Native, &works));
+            notices::write(&root.join(out), "shuyi", &works)
+        });
+    report(
+        "cli-notices",
+        &written.err().into_iter().collect::<Vec<_>>(),
+        &[],
+    )
+}
+
 fn tutorial_tries(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = tries::Options::parse(args) else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+        return usage_error(DONT_FIT);
     };
     report("tutorial-tries", &tries::run(root, &options), &[])
 }
@@ -1031,6 +1825,19 @@ fn annotation(warning: &str) -> String {
         .replace('\n', "%0A");
     format!("::warning::{text}")
 }
+
+// The retitle's re-run (ticket 3927): tests of a script and workflows only.
+#[cfg(test)]
+mod pr_title_rerun;
+
+// What starts CI's sound gate (ticket 3908): tests of a script only.
+#[cfg(test)]
+mod ci_changes;
+
+// A docs-only push reusing its pull request's last run (ticket 3991): tests
+// of a script only.
+#[cfg(test)]
+mod ci_reuse;
 
 #[cfg(test)]
 mod tests {

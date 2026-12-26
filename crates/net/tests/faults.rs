@@ -1,6 +1,7 @@
 //! The in-memory network's faults: `Reliable` untouched, `Unreliable` hit
-//! at the rates asked, delays within bounds, and the same deliveries for
-//! the same seed on every target (CI runs this file on wasm32 too).
+//! at the rates asked, delays within bounds, the same deliveries for the
+//! same seed on every target (CI runs this file on wasm32 too), and stalls
+//! and cuts that change nothing while off.
 
 use proptest::prelude::*;
 use shuyi_net::{Channel, Faults, MemoryEndpoint, MemoryNetwork, NetEvent, PeerId, Transport};
@@ -154,6 +155,99 @@ proptest! {
                 );
                 before = arrival.arrived;
             }
+        }
+    }
+}
+
+/// `faults` with stalls and cuts as asked: `stall` per mille for `steps`,
+/// and `cut` per mille.
+fn rough(faults: Faults, stall: u16, steps: u32, cut: u16) -> Faults {
+    faults.with_stall(stall, steps).with_cut(cut)
+}
+
+/// Sends `script` from `a` to `b` as [`run`] does, under stalls and cuts:
+/// what `b` received, and whether it was told the link was cut. Sends
+/// after a cut fail, and are not sent.
+fn run_rough(faults: Faults, script: &[Vec<Channel>]) -> (Vec<Arrival>, bool) {
+    let (mut net, mut a, mut b) = pair(faults);
+    let mut number = 0;
+    let mut got = Vec::new();
+    let mut cut = false;
+    let take = |b: &mut MemoryEndpoint, step: u64, got: &mut Vec<Arrival>, cut: &mut bool| {
+        for event in b.poll() {
+            match event {
+                NetEvent::Message { channel, bytes, .. } => {
+                    let (number, sent) = read(&bytes);
+                    got.push(Arrival {
+                        channel,
+                        number,
+                        sent,
+                        arrived: step,
+                    });
+                }
+                NetEvent::Disconnected { .. } => *cut = true,
+                other => panic!("no {other:?} here"),
+            }
+        }
+    };
+    for channels in script {
+        for &channel in channels {
+            let _ = a.send(b.id(), channel, &stamp(number, net.steps()));
+            number += 1;
+        }
+        net.step();
+        take(&mut b, net.steps(), &mut got, &mut cut);
+    }
+    let drain = u64::from(faults.delay_max().max(faults.delay_min()))
+        + u64::from(faults.stall_steps())
+        + u64::from(number)
+        + 2;
+    for _ in 0..drain {
+        net.step();
+        take(&mut b, net.steps(), &mut got, &mut cut);
+    }
+    (got, cut)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    /// With stalls and cuts off (no chance, or a stall of no steps), a
+    /// seed's deliveries are the ones it gave before they existed.
+    #[test]
+    fn stalls_and_cuts_off_change_no_delivery(
+        faults in heavy(),
+        script in script(),
+        steps in 0u32..20,
+        chance in 0u16..1_000,
+    ) {
+        let got = run(faults, &script);
+        prop_assert_eq!(&run(rough(faults, 0, steps, 0), &script), &got);
+        prop_assert_eq!(&run(rough(faults, chance, 0, 0), &script), &got);
+    }
+
+    /// With stalls and cuts on: every `Reliable` message on a link that
+    /// isn't cut arrives once and in order; on one cut, the ones that
+    /// arrived are the first ones sent, in order.
+    #[test]
+    fn reliable_arrives_in_order_through_stalls_and_none_lost_but_to_a_cut(
+        faults in heavy(),
+        script in script(),
+        stall in 1u16..1_000,
+        steps in 1u32..12,
+        cut in 0u16..40,
+    ) {
+        let (got, was_cut) = run_rough(rough(faults, stall, steps, cut), &script);
+        let reliable: Vec<u32> = got
+            .iter()
+            .filter(|a| a.channel == Channel::Reliable)
+            .map(|a| a.number)
+            .collect();
+        let sent = sent_on(&script, Channel::Reliable);
+        if was_cut {
+            prop_assert!(sent.starts_with(&reliable), "{reliable:?} of {sent:?}");
+        } else {
+            prop_assert_eq!(reliable, sent);
         }
     }
 }

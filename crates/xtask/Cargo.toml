@@ -18,20 +18,38 @@ serde_norway = "0.9"
 pulldown-cmark = { version = "0.13", default-features = false }
 # `check-layers`: `tools/layers.ron` and `cargo metadata`'s JSON.
 serde.workspace = true
-serde_json = "1"
+# The ticket commands' answers' JSON Schemas (`ticket-commands`, ticket 3770).
+schemars = { workspace = true, features = ["std"] }
+# `changes`: a previous entry of the feed is kept as it was written.
+serde_json = { version = "1", features = ["raw_value"] }
 ron = { workspace = true, features = ["std"] }
 # `llms`: the Learn pages' front matter, and the manifests' versions and
 # names. Parsing only.
 toml = { version = "1.1", default-features = false, features = ["parse", "serde", "std"] }
+# `docs-rs`: each crate's manifest made the root of its own workspace, its
+# comments kept (ticket 2872). The version `shuyi-cli` already uses.
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
 
-# `sound-parity`: the SHA-256 that pins the corpus and the evidence.
+# `sound-parity`: the SHA-256 that pins the corpus and the evidence; `fix`: the
+# one that keys a shared failure (ticket 3755).
 sha2 = { version = "0.11", default-features = false }
 # `sound-parity`'s decoder stage: the adapters held to the corpus (ticket 2210).
-shuyi-sound = { path = "../sound", features = ["wav", "vorbis"] }
+shuyi-sound = { path = "../sound", features = ["wav", "vorbis"], optional = true }
 # `seed-target` and `trim-targets`: the seed and the trim themselves are
 # `shuyi_cli::worktrees`, which a game's `cargo shuyi` shares (tickets 2078
 # and 2076).
-shuyi-cli = { path = "../cli" }
+shuyi-cli = { path = "../cli", optional = true }
+# `tutorial-steps`: the walk of a step's folder (ticket 2858).
+shuyi-embed = { workspace = true, optional = true }
+
+[features]
+default = ["engine"]
+# The commands that need the engine's crates (ticket 3963): those whose
+# entry in `src/usage.txt` says `| engine`. Without it, `cargo
+# xtask-process` builds every other command, and none of the engine:
+# the ticket lint, the roadmap, the ADRs, `pr-size`, `pr-title`, the
+# merges' checks, `next-id` and the ticket commands (ADR-0236).
+engine = ["dep:shuyi-cli", "dep:shuyi-sound", "dep:shuyi-embed"]
 
 [dev-dependencies]
 # `llms`'s snapshots of the fixture site.

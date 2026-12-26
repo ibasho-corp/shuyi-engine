@@ -8,68 +8,79 @@
 // - Each entry names its open ticket, and `ticket-lint` fails one whose ticket
 //   is done: fixing a flake removes its entry.
 // - A cell: `Job("<job>")` is any failure of that job; `Test(job, name)` one
-//   test `cargo test` reports FAILED in it; `Matrix(platform, check)` a
+//   test `cargo test` reports FAILED (or nextest FAIL) in it, by its path
+//   without the binary; `Matrix(platform, check)` a
 //   mandatory cell that didn't pass in the `matrix.json` of a job `matrices`
-//   names. Jobs are named as the jobs API names them (a reusable workflow's
-//   job is `<caller> / <job>`).
+//   names; `Log(job, text)` a failure of that job whose log holds a line
+//   containing `text` and names no failed test; `Step(job, step)` a failure
+//   of that job in that step (its first step that failed, or with none, its
+//   first that never finished: a lost runner), naming no failed test. Jobs
+//   are named as the jobs API names them (a reusable workflow's job is
+//   `<caller> / <job>`).
+// - A job that gives up its own runner (one it found bad, which a fresh
+//   runner fixes and no ticket can) has no entry: it prints
+//   `::error title=runner given up::runner given up: <why>`, and a failure
+//   whose log holds that line and names no failed test is re-run once as a
+//   listed cell is, with a warning naming the job and the line (ticket 4234).
+//   `flaky sightings` counts these apart, under *Runners given up*.
 // - `rate` is what the runs named beside it measured (a calibration run,
-//   .github/workflows/calibrate.yml). A second sighting of a flake gets an
-//   entry and a ticket (the run-gates skill, *When CI fails but local passes*).
+//   .github/workflows/calibrate.yml, or CI's history). A second sighting of a
+//   flake gets an entry and a ticket: the weekly flaky-sightings.yml finds it
+//   (`cargo xtask flaky sightings`) and keeps an issue labelled `flaky` open
+//   until a ticket-only PR lists it (the run-gates skill, *When CI fails but
+//   local passes*).
 (
     matrices: [
-        // The sound gate (sound-parity.yml) judges every platform's cells, and
-        // Windows' from what its own job recorded (3089).
+        // The sound gate (sound-parity.yml) judges every platform's cells from
+        // what that platform's own job recorded (3089, 3360, 4261).
         (
             job: "sound-parity / sound-parity",
             artifact: "sound-parity",
-            recorded: [(platforms: "windows", job: "sound-parity / sound-parity-windows")],
+            recorded: [
+                (platforms: "linux", job: "sound-parity / sound-parity-linux"),
+                (platforms: "browser", job: "sound-parity / sound-parity-browser"),
+                (platforms: "windows", job: "sound-parity / sound-parity-windows"),
+                (platforms: "macos", job: "sound-parity / sound-parity-macos"),
+            ],
         ),
         // End of the sound gate's matrix.
     ],
     entries: [
-        // The sound gate's timing cells (2068).
+        // Each rate: the first attempts that failed on the cell, in the runs CI's
+        // history of 2026-12-03 to 17 holds (`flaky sightings` over it, 3958),
+        // against the attempts in which the job ran, passed or failed, in the days
+        // from its first sighting to its last (to 2026-12-17 when it was seen near
+        // then), plus the calibrations named. A test's entry names the Windows
+        // tests' leg it runs in (3990), and their one job before 3990 split it on
+        // 2026-12-16, which the weekly sightings read until 2026-12-30.
+
+        // A corrupt `.profraw` stops the merge (3910 drops one instead). A failed
+        // test beside it is a real failure, which this doesn't explain.
         (
-            cell: Matrix(platform: "browser-chromium", check: "perf:cpu_ms"),
-            ticket: "2068",
-            seen: "2026-11-08",
-            rate: (failed: 1, runs: 20),
-            runs: ["CI run 42507044770 (2050's calibration), job 2: median 1.051 over 1.05"],
+            cell: Log(job: "coverage", text: "invalid instrumentation profile data"),
+            ticket: "3910", seen: "2026-12-04", rate: (failed: 9, runs: 285),
+            runs: [
+                "47249330131", "47457909805", "47507048999", "48738083687", "48854251082",
+                "48989152658 (main)", "49138905302 (main)", "49154914838",
+                "49174868937 (attempt 2)",
+            ],
+        ),
+        // The compile-time ratio over its budget by noise (3968).
+        (
+            cell: Job("compile-times / compile-times (windows-latest)"),
+            ticket: "3968", seen: "2026-12-04", rate: (failed: 7, runs: 975),
+            runs: [
+                "47282684451", "48916695438", "49086979282", "49156628795 (main)",
+                "49408692305", "49480421592", "49978473657",
+            ],
         ),
         (
-            cell: Matrix(platform: "windows-in-house", check: "old-new:cpu_ms"),
-            ticket: "2068",
-            seen: "2026-11-08",
-            rate: (failed: 1, runs: 20),
-            runs: ["CI run 42507044770 (2050's calibration), job 13: median 4.093 over 4.0"],
+            cell: Job("compile-times / compile-times (ubuntu-latest)"),
+            ticket: "3968", seen: "2026-12-14", rate: (failed: 1, runs: 1062),
+            runs: ["49198236046"],
         ),
-        (
-            cell: Matrix(platform: "browser-chromium", check: "perf:file_io_ms"),
-            ticket: "2068",
-            seen: "2026-11-08",
-            rate: (failed: 1, runs: 20),
-            runs: ["CI run 42507044770 (2050's calibration), job 15: median 1.333 over 1.25"],
-        ),
-        (
-            cell: Matrix(platform: "linux-native", check: "perf:peak_kib"),
-            ticket: "2068",
-            seen: "2026-11-12",
-            rate: (failed: 2, runs: 20),
-            runs: ["CI run 43131815627 (3089's baseline), jobs 3 and 14: medians 1.056 and 1.057"],
-        ),
-        (
-            cell: Matrix(platform: "browser-in-house", check: "perf:file_io_ms"),
-            ticket: "2068",
-            seen: "2026-11-12",
-            rate: (failed: 1, runs: 20),
-            runs: ["CI run 43143877256 (3089's calibration), job 8: median 1.316"],
-        ),
-        (
-            cell: Matrix(platform: "windows-in-house", check: "perf:cpu_ms"),
-            ticket: "2068",
-            seen: "2026-11-12",
-            rate: (failed: 1, runs: 20),
-            runs: ["CI run 43143877256 (3089's calibration), job 10: median 1.195 over 1.15"],
-        ),
-        // End of the sound gate's timing cells.
+        // The sound gate's jobs and cells (sound-parity.yml). (A macOS runner the job gives up,
+        // 4228, needs none: it prints `runner given up`, 4234.)
+        // End of the sound gate's entries.
     ],
 )

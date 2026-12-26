@@ -2,7 +2,8 @@
 //! labels and which one is focused, and its widget key, no cells or
 //! positions. A screen puts
 //! the [`MenuView`] in its own view and its skin paints it
-//! ([`super::glyph::paint`] today).
+//! ([`super::glyph::paint`] on the cell grid, [`super::text::paint`] in
+//! pixels).
 
 use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
@@ -64,6 +65,7 @@ impl MenuView {
 
 /// One item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MenuItemView {
     /// Its text, as the menu holds it: the skin puts a key in the player's
     /// language when it paints ([`Ctx::label`](crate::Ctx::label)).
@@ -80,11 +82,44 @@ pub struct MenuItemView {
     pub focused: bool,
 }
 
+impl MenuItemView {
+    /// An item showing `label`, enabled, without the cursor, with nothing
+    /// after its label and no note: assign the rest (ADR-0039, kind 3).
+    pub fn new(label: Label) -> Self {
+        Self {
+            label,
+            suffix: None,
+            note: None,
+            enabled: true,
+            focused: false,
+        }
+    }
+}
+
 /// What the text after an item's label is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SuffixKind {
     /// A warning: why the item can't be chosen, or that it is broken.
     Warning,
     /// A detail aside, such as what it costs.
     Aside,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An item a game's skin tests build, through its constructor.
+    #[test]
+    fn an_item_starts_enabled_without_the_cursor() {
+        let literal = MenuItemView {
+            label: Label::Text("Load".to_owned()),
+            suffix: None,
+            note: None,
+            enabled: true,
+            focused: false,
+        };
+        assert_eq!(MenuItemView::new(Label::Text("Load".to_owned())), literal);
+    }
 }

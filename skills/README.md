@@ -16,6 +16,9 @@ open [Agent Skills](https://agentskills.io) format. Each skill is a folder:
 
 ## Getting them
 
+- **To read:** each skill is also a page of the website's
+  [How-to](https://shuyi.dev/learn/how-to/), written from its `SKILL.md`
+  at each build, for a person to follow by hand.
 - **In a new game:** `shuyi new` copies the pack into the game's
   `.claude/skills/`, all but the skills of the engine's modules. `shuyi
   add <module>` copies a module's skill when it turns the module on.
@@ -23,13 +26,17 @@ open [Agent Skills](https://agentskills.io) format. Each skill is a folder:
   (`.claude-plugin/marketplace.json`), and its plugin is this folder:
 
   ```text
-  /plugin marketplace add Zafnok/shuyi-engine
+  /plugin marketplace add ibasho-corp/shuyi-engine
   /plugin install shuyi@shuyi-engine
   ```
 
 - **With another agent:** each skill is a `skills/<name>/SKILL.md`
   folder at this repository's root, the layout skill installers read.
   Copy the folders you want into your agent's skills folder.
+- **From the MCP server:** `shuyi mcp` serves the pack it was built with
+  through MCP's skills extension, so a game's agent also gets the skills
+  of the engine the game pins (`shuyi:shuyi-input` in Claude Code),
+  beside the game's own copy (`docs/contract.md`, *The MCP server*).
 
 ## Checking them
 
@@ -69,6 +76,13 @@ runs on a new game, and every other check still holds for it.
   [`shuyi-perf`](shuyi-perf/SKILL.md),
   [`shuyi-balance-bots`](shuyi-balance-bots/SKILL.md).
 - Shipping: [`shuyi-ship`](shuyi-ship/SKILL.md).
-- A module's: [`shuyi-net`](shuyi-net/SKILL.md), online play.
+- A module's: [`shuyi-net`](shuyi-net/SKILL.md), online play;
+  [`shuyi-procgen`](shuyi-procgen/SKILL.md), maps made from a seed.
 
-Each skill's description, in its frontmatter, says what it is for.
+Each skill's description, in its frontmatter, opens with when to use it
+(`Use when …`), then one clause of what it covers, then when not
+(`Not for …`), in at most 350 characters: a harness may cut a longer one
+in its list of skills, and an agent picks a skill from that list. What
+the skill covers in full is in its body. `shuyi check-skills` fails a
+description of this pack that keeps neither rule, and warns about one of
+a game's own skills.

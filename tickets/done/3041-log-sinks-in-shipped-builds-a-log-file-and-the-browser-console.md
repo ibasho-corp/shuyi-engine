@@ -1,6 +1,6 @@
 ---
 id: "3041"
-title: "Log sinks in shipped builds: a log file with the last three runs kept, the panic message in it, the browser console on the web, and a SHUYI_LOG filter"
+title: "Log sinks in shipped builds: a log file with the last three runs kept, the panic message in it, and the browser console on the web"
 type: feature
 milestone: MVP
 model: sonnet-5 / gpt-6.1-terra
@@ -306,7 +306,7 @@ None.
       `previous-3.log`, oldest last (test).
 - [x] Past the cap, a `Warn` line is not written and an `Error` line is,
       up to the second limit (test).
-- [x] ~~`LogFilter::parse` takes `info`, `warn,audio=debug` and
+- [ ] ~~`LogFilter::parse` takes `info`, `warn,audio=debug` and
       `gilrs=warn`, and refuses `loud` and `audio=loud` with a reason
       (test).~~ (not done: moved to 3324 by the **Size** rule)
 - [x] With no filter, a `Debug` line with target `gilrs` is not allowed

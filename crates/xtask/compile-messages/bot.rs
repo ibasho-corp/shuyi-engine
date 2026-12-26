@@ -1,7 +1,7 @@
 //~ `Chase` is not a bot of `Stage`
 //~ write `impl Bot<Stage> for Chase`
 //~ one method, `choose`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/rules-as-commands/
+//~ https://shuyi.dev/learn/book/rules-as-commands/
 //! A game's code with its bot, its `impl Bot` missing (ticket 2510).
 
 use shuyi::core::{Bot, Sides, TurnRules};

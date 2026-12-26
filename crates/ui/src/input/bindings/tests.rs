@@ -255,7 +255,10 @@ fn arb_op() -> impl Strategy<Value = Op> {
         (action.clone(), slot.clone(), key, any::<bool>()).prop_map(|(a, i, key, shift)| Op::Bind(
             a,
             i,
-            Chord { key, shift }
+            Chord {
+                key,
+                shift: shift && key.takes_shift()
+            }
         )),
         (action, slot).prop_map(|(a, i)| Op::Clear(a, i)),
     ]
@@ -385,6 +388,8 @@ fn saved_keys_round_trip() {
     );
     assert!(!text.contains("RightHanded"), "{text}");
     assert!(!text.contains("Debug"), "{text}");
+    // Its lines end in `\n` on every system (ticket 3575).
+    assert!(!text.contains('\r'), "{text:?}");
     assert_eq!(PlayerKeys::from_ron(&text, &def), (keys, vec![]));
 }
 
@@ -902,19 +907,20 @@ fn unreadable_buttons_give_the_defaults_for_everything() {
 /// Ticket 1106: a file saved by the build before input became generic
 /// (custom keys in both layouts, custom buttons; written by `main`'s
 /// `PlayerKeys::to_ron` at 2f10b42d) loads without a fix and saves back
-/// byte for byte. `ron` ends lines as the platform does (CRLF on
-/// Windows), and the repository keeps the file with LF, so the file is
-/// compared in this platform's line endings.
+/// byte for byte, its lines ended by `\n`. `ron` then ended lines as the
+/// platform does, so a file saved on Windows has CRLF: it reads the same,
+/// and is saved back with LF (ticket 3575).
 #[test]
 fn a_file_saved_before_input_was_generic_round_trips_byte_for_byte() {
     let lf = include_str!("saved_before_1106.ron").replace("\r\n", "\n");
-    let saved = if cfg!(windows) {
-        lf.replace('\n', "\r\n")
-    } else {
-        lf
-    };
-    let saved = saved.as_str();
+    let crlf = lf.replace('\n', "\r\n");
     let def = def();
+    assert_eq!(
+        PlayerKeys::from_ron(&crlf, &def),
+        PlayerKeys::from_ron(&lf, &def),
+        "a file saved on Windows reads the same"
+    );
+    let saved = lf.as_str();
     let (keys, warnings) = PlayerKeys::from_ron(saved, &def);
     assert_eq!(warnings, Vec::<String>::new());
     assert!(keys.is_custom(RIGHT_HANDED) && keys.is_custom(LEFT_HANDED));

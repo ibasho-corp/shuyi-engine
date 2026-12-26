@@ -201,6 +201,10 @@ ask = ["online", "multiplayer", "network", "lockstep"]
 go = "skill/shuyi-net"
 
 [[row]]
+ask = ["noise", "seed", "procedural", "roguelike", "generated map"]
+go = "skill/shuyi-procgen"
+
+[[row]]
 ask = ["worktree", "worktrees"]
 go = "skill/shuyi-worktrees"
 

@@ -145,33 +145,54 @@ fn each_capture_flag_alone_or_wrong_is_an_error() {
 
 #[test]
 fn a_capture_is_checked_against_its_caps() {
-    assert_eq!(Capture::new(3, 8), Ok(Capture { every: 3, count: 8 }));
+    assert_eq!(Capture::new(8), Ok(Capture { every: 1, count: 8 }));
     assert_eq!(
-        Capture::new(2000, 2),
+        Capture::new(8).and_then(|c| c.every(3)),
+        Ok(Capture { every: 3, count: 8 })
+    );
+    assert_eq!(
+        Capture::new(2).and_then(|c| c.every(2000)),
         Ok(Capture {
             every: 2000,
             count: 2
         })
     );
     assert_eq!(
-        Capture::new(40, 51),
+        Capture::new(51).and_then(|c| c.every(40)),
         Ok(Capture {
             every: 40,
             count: 51
         })
     );
-    assert!(Capture::new(40, 52).is_err());
-    assert!(Capture::new(0, 2).is_err());
-    assert!(Capture::new(2001, 1).is_err());
-    assert!(Capture::new(1, 0).is_err());
-    assert!(Capture::new(1, MAX_CAPTURES + 1).is_err());
-    let capture = Capture::new(3, 8).unwrap();
+    assert!(Capture::new(52).and_then(|c| c.every(40)).is_err());
+    assert!(Capture::new(2).and_then(|c| c.every(0)).is_err());
+    assert!(Capture::new(1).and_then(|c| c.every(2001)).is_err());
+    assert!(Capture::new(0).and_then(|c| c.every(1)).is_err());
+    assert!(
+        Capture::new(MAX_CAPTURES + 1)
+            .and_then(|c| c.every(1))
+            .is_err()
+    );
+    // A count set by hand after `new` is checked again by `every`: a zero
+    // would underflow the span, and one over the cap would pass a small one.
+    for count in [0, MAX_CAPTURES + 1] {
+        let mut set = Capture::new(2).unwrap();
+        set.count = count;
+        assert_eq!(
+            set.every(1),
+            Err(format!("count: 1 to {MAX_CAPTURES}, not {count}"))
+        );
+    }
+    let capture = Capture::new(8).and_then(|c| c.every(3)).unwrap();
     assert_eq!(capture.frame_of(5), 15);
     // 64 frames is 1066.67 ms: rounded down.
     assert_eq!(
         (
             capture.millis_of(1),
-            Capture::new(64, 2).unwrap().millis_of(1)
+            Capture::new(2)
+                .and_then(|c| c.every(64))
+                .unwrap()
+                .millis_of(1)
         ),
         (50, 1066)
     );
@@ -387,7 +408,7 @@ fn the_toys_frames_are_the_defaults() {
         value: None,
     }];
     let script = Script::new(vec![Step::Keys("Down Down f".into())]);
-    let capture = Capture::new(2, 6).unwrap();
+    let capture = Capture::new(6).and_then(|c| c.every(2)).unwrap();
     let own = ToyTools.frames(&lobby, &script, Some(1), capture).unwrap();
     let default = ByDefault.frames(&lobby, &script, Some(1), capture).unwrap();
     assert_eq!(own.len(), 6);

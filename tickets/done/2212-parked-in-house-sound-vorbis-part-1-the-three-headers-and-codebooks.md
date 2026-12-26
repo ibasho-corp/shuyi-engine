@@ -86,11 +86,11 @@ None.
 
 ## Acceptance criteria
 
-- [x] ~~Every fixture's three headers parse, with the rate, channels, block sizes and comments its encoder was given.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~Each codebook in the fixtures decodes every one of its entries back from its own codeword (a test that encodes each entry's codeword by hand from the lengths, then decodes it).~~ (not done: original codec work dropped by 2902.)
-- [x] ~~No input panics.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~The PR body says the code was written from the Vorbis I specification.~~ (not done: original codec work dropped by 2902.)
-- [x] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~Every fixture's three headers parse, with the rate, channels, block sizes and comments its encoder was given.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~Each codebook in the fixtures decodes every one of its entries back from its own codeword (a test that encodes each entry's codeword by hand from the lengths, then decodes it).~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~No input panics.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~The PR body says the code was written from the Vorbis I specification.~~ (not done: original codec work dropped by 2902.)
+- [ ] ~~All gates in the `run-gates` skill pass.~~ (not done: original codec work dropped by 2902.)
 
 ## Tests required
 

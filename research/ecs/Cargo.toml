@@ -1,0 +1,69 @@
+# The ECS research harness of ticket 2904 (and, reused, 2705's). Outside
+# the engine's workspace: the root `Cargo.toml` lists it under `exclude`,
+# and the empty `[workspace]` below makes it a workspace of its own with
+# its own `Cargo.lock`, so no candidate enters the engine's lock. 2705's
+# last commit deletes this folder and its `exclude` line (README.md).
+[package]
+name = "shuyi-ecs-research"
+description = "Ticket 2904's harness: one workload over an arena, hecs, bevy_ecs and an ECS of our own, for determinism, text, no_std, size and speed"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+# The bench prints its table.
+print_stdout = "allow"
+
+# One feature per candidate, each module behind its own, so one broken
+# candidate never stops another building. Every dependency has its
+# default features off (ADR-0004 §7); `std` turns theirs on.
+[features]
+default = ["std", "arena"]
+# The test, the bench, the RON text. Without it the library is `no_std` +
+# `alloc`: the rule-3 probe is
+# `cargo build --lib --no-default-features --features <candidate> --target thumbv7em-none-eabihf`.
+std = ["dep:ron", "dep:shuyi-assets", "serde/std", "hecs?/std", "bevy_ecs?/std"]
+# The baseline: plain structs in a generational arena, a stand-in for
+# 2139's `Arena<T>` (written here, src/arena/).
+arena = []
+hecs = ["dep:hecs"]
+bevy = ["dep:bevy_ecs"]
+own = []
+# bevy_ecs's multi-threaded executor and `par_iter` (std only).
+parallel = ["std", "bevy", "bevy_ecs/multi_threaded"]
+# The ADR's sketches of what a world needs beyond a store (src/sketches/).
+sketches = ["std", "arena"]
+
+[dependencies]
+shuyi-core = { path = "../../crates/core", default-features = false }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+ron = { version = "0.12", optional = true }
+# Its RON writer ends lines with a line feed on Windows too (ticket 3575):
+# `to_ron` in src/lib.rs.
+shuyi-assets = { path = "../../crates/assets", optional = true }
+# `row-serialize` (implies `serde`): `Entity` is `Serialize`, for the raw
+# hash, and the text dump goes through `hecs::serialize::row`.
+hecs = { version = "0.11.2", optional = true, default-features = false, features = ["row-serialize"] }
+# Without `bevy_reflect` (ADR-0084 would use it so), `async_executor` and
+# `backtrace`; `serialize`: `Entity` is `Serialize`, for the raw hash.
+bevy_ecs = { version = "0.20.1", optional = true, default-features = false, features = ["serialize"] }
+
+[[bin]]
+name = "bench"
+required-features = ["std"]
+
+[[test]]
+name = "determinism"
+required-features = ["std", "arena"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

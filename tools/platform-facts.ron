@@ -1,0 +1,287 @@
+// What each device crate a backend is built on calls on each system, the vendor's
+// documentation of it, and what holds each behavior the backend relies on (ticket
+// 3365, ADR-0202). `cargo xtask check-layers` checks it, and CI's `layers` job runs
+// it: every crate of `tools/layers.ron`'s `devices` in `Cargo.lock` has an entry; a
+// crate `Read` is read at the version locked, so a crate that moves is read again
+// for what the new version calls; each fact links the vendor's documentation and
+// names guards that are there (a test by its function's name, a sound gate's cell,
+// a sign-off by its ticket); and what isn't read yet names the open ticket that
+// reads it.
+//
+// A library's own documentation is where reading starts, not where it ends: where it
+// leaves a behavior open, the system's documentation of what it calls decides
+// (ADR-0202). CPAL's says a stream on the default device "may follow it or may be
+// lost"; Microsoft's says what CPAL 0.18's default device is.
+(
+    crates: {
+        "cpal": Read(
+            version: "0.18.2",
+            facts: [
+                (
+                    system: "windows",
+                    calls: "`default_output_device()` is DEVINTERFACE_AUDIO_RENDER, activated through ActivateAudioInterfaceAsync: the default as a device of its own, which Windows routes to whichever endpoint is the default (automatic stream routing, Windows 10 1607 on). CPAL ends its stream on a default change with StreamInvalidated, and with DeviceNotAvailable when there is none: for every stream on the default device it registers an IMMNotificationClient (IMMDeviceEnumerator::RegisterEndpointNotificationCallback), refuses the stream's build where that fails, and wakes the stream's thread at OnDefaultDeviceChanged (eConsole), or at OnDeviceStateChanged and OnDeviceRemoved when no default is left, which Microsoft's page says OnDefaultDeviceChanged doesn't report. Read in cpal 0.18.2's host/wasapi/stream.rs and device.rs (ticket 3376).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/coreaudio/automatic-stream-routing",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-activateaudiointerfaceasync",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immnotificationclient-ondefaultdevicechanged",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdeviceenumerator-registerendpointnotificationcallback",
+                    ],
+                    relied_on: "A stream the system ended is built again on the default, and heard within a second. The output's watch doesn't ask for the default for a stream on the default device: the system's word is what moves it (every move of 3376's profile came so). Microsoft's own test of routing is the sign-off's: play on speakers, plug headphones in, unplug them.",
+                    guards: [
+                        Test("a_new_default_moves_a_stream_whether_told_or_looked_for"),
+                        Cell("device-loss"),
+                        Cell("device-move"),
+                        SignOff("3365"),
+                    ],
+                ),
+                (
+                    system: "windows",
+                    calls: "Just after a jack goes in or out, activating DEVINTERFACE_AUDIO_RENDER is refused for seconds with RPC_E_CHANGED_MODE (\"Cannot change thread mode after it is set\"), on a Realtek machine with headphones and speakers, while the endpoint itself opens through IMMDevice::Activate. The documentation names no such refusal: it is what was seen (ticket 3365).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-activateaudiointerfaceasync",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdevice-activate",
+                    ],
+                    relied_on: "A stream the default device refused opens on the endpoint that is the default now, found by its id, and a stream that didn't open is tried again a tenth of a second later, not at every turn.",
+                    guards: [
+                        Test("a_stream_the_default_refused_opens_on_the_endpoint_itself"),
+                        Test("a_stream_that_did_not_open_is_tried_again_after_a_while"),
+                        Cell("device-move"),
+                        SignOff("3365"),
+                    ],
+                ),
+                (
+                    system: "windows",
+                    calls: "CPAL calls back on WASAPI's buffer event, which comes only once the endpoint runs. PortCls powers an audio device down after its INF's idle time (ConservationIdleTime, PerformanceIdleTime, to IdlePowerState, D3 by default) and up again at the next access, a stream's open and start. Neither page says how long the power-up takes: on a Realtek laptop's S/PDIF output, idle a minute, the stream took about 0.9 s to open and its first event came about 0.6 s after, against 75 ms warm (ticket 3369). `default_output_config()` activates an audio client on the device too (its GetMixFormat), and waited as long: 0.56 to 2.5 s after a quiet minute, 0.17 to 0.43 s warm (ticket 3370).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-device-class-inactivity-timer-implementation",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-start",
+                    ],
+                    relied_on: "A stream that has made no callback since it started waits FIRST_CALL for its first before it counts as stalled, so a device waking isn't built a stream again; the player's clocks wait for the output to take a play, so a track started before the first callback counts from it; and the output answers its open before its first stream is built, on its own thread, while the in-house backend asks no device for its rate on Windows, so the game's thread never waits on the wake.",
+                    guards: [
+                        Test("a_stream_waits_longer_for_its_first_callback_on_windows"),
+                        Test("the_musics_clock_waits_for_an_output_that_calls_back_late"),
+                        Test("the_open_answers_before_its_first_stream"),
+                        Test("the_musics_clock_waits_for_an_output_that_opened_before_its_stream"),
+                        SignOff("3369"),
+                        SignOff("3370"),
+                    ],
+                ),
+                (
+                    system: "windows",
+                    calls: "CPAL initializes each output stream in shared mode with AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM and AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, so the audio engine takes a stream at a rate other than its mix format's and converts it with its own resampler, at the default quality. A stream at 44,100 Hz on the Realtek S/PDIF endpoint, whose mix format is 48,000 Hz, opened and played (ticket 3370).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/coreaudio/audclnt-streamflags-xxx-constants",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-initialize",
+                    ],
+                    relied_on: "On Windows the in-house mix runs at 44,100 Hz, the corpus's own rate, without asking the device's, and the stream asks for that rate: the system converts it, not the output's boundary.",
+                    guards: [SignOff("3370")],
+                ),
+                (
+                    system: "windows",
+                    calls: "CPAL fills a stream's whole buffer at its first callback, before IAudioClient::Start, as Microsoft's example of rendering a stream loads it, so a sound asked for before the stream started is in its first frame. Now and then the audio engine fades that first pass in, from nothing to full over its 10 ms: 3 of 720 in-house recordings of CI run 49484649929, on the runner's virtual endpoint, had their first 441 frames at 44,100 Hz so faded and the rest of the sound equal to a clean run's sample for sample. The documentation names no such fade: it is what was seen (ticket 3996).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/coreaudio/rendering-a-stream",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-start",
+                    ],
+                    relied_on: "Every stream the output builds, the first and each one built again, starts with 10 ms of written silence before its mix, so whatever the engine does to its first pass falls on silence; the mix is delayed, never cut.",
+                    guards: [
+                        Test("a_windows_stream_starts_with_one_engine_pass_of_silence"),
+                        Test("a_stream_starts_with_silence_and_then_the_whole_mix"),
+                        Test("the_ogg_marker_with_its_first_pass_faded_is_ci_s_0_948_and_a_pass_of_silence_keeps_it"),
+                    ],
+                ),
+                (
+                    system: "windows",
+                    calls: "In shared mode CPAL asks IAudioClient::Initialize for the duration of `BufferSize::Fixed`'s frames, the whole buffer, and none (the system's least, about 22 ms: 970 frames at 44,100 Hz on the runner's endpoint) for `Default`; the engine still signals the stream's event once a pass, each 10 ms (GetDevicePeriod), and CPAL fills the whole room at each callback and hands it over only when the callback returns (IAudioRenderClient::ReleaseBuffer). For a software stack CPAL reports one period as the buffer's range, its stand-in for a range it can't read. The engine now and then takes a stream's periods early, into its own pipeline, and gives the time back by skipping a pass: on one or two runners in seventeen, two periods between callbacks that came on time 40 to 105 times a minute, the playback ahead unchanged (CI runs 49726412012 and 49738004272), and once three, which emptied the 22 ms and left 8 ms of silence (49484649929). The documentation names no such pull: it is what was seen (ticket 3999).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-initialize",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getdeviceperiod",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer",
+                    ],
+                    relied_on: "A Windows stream asks for a whole buffer of 32 ms, three passes and 2 ms, without reading CPAL's range (decision D-2026-12-16.7), so the engine can take three periods at once and find them; the probe's `output` line says the least the buffer held as a callback came, and the callbacks that led to it.",
+                    guards: [
+                        Test("a_windows_buffer_holds_three_engine_passes"),
+                        Test("only_a_callback_given_the_whole_buffer_after_the_first_ran_dry"),
+                        Test("the_least_margin_is_kept_with_its_gap_and_the_run_before_it"),
+                    ],
+                ),
+                (
+                    system: "windows",
+                    calls: "A stream opened on an endpoint itself isn't moved by Windows when the default changes, and CPAL watches no default for it: the system tells a client of a new default through IMMNotificationClient::OnDefaultDeviceChanged.",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/coreaudio/device-events",
+                        "https://learn.microsoft.com/en-us/windows/win32/coreaudio/automatic-stream-routing",
+                    ],
+                    relied_on: "For a stream on an endpoint itself, the output's watch compares the default endpoint's id with its stream's each 200 ms, and builds a stream on the new default after two looks that differ.",
+                    guards: [
+                        Test("a_new_default_moves_a_stream_whether_told_or_looked_for"),
+                        Cell("device-move"),
+                        SignOff("3365"),
+                    ],
+                ),
+                (
+                    system: "linux",
+                    calls: "`default_output_device()` is always ALSA's PCM named `default`, never none, and its id is that name whatever stands behind it. A stream opens it with snd_pcm_open (playback, SND_PCM_NONBLOCK), which resolves the name from the configuration then: the plug plugin over card 0's hw device, unless the configuration names another, as a sound server's plugin does. ALSA tells a client of no new default; a sound server moves a stream whose sink went away to another itself (PulseAudio's module-rescue-streams, and its core since 14.0 when the default sink changes). Read 2026-12-05 (ticket 3366).",
+                    documented: [
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/pcm.html",
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m.html#ga8340c7dc0ac37f37afe5e7c21d6c528b",
+                        "https://wiki.freedesktop.org/Software/PulseAudio/Documentation/User/Modules/",
+                    ],
+                    relied_on: "The watch never sees the default move on Linux, as there is one id: a stream the server moved plays on, and one it ended errs or stops calling back, and is built again on `default`, heard within a second.",
+                    guards: [Cell("device-loss"), Test("a_stream_that_stops_calling_back_stalls")],
+                ),
+                (
+                    system: "linux",
+                    calls: "CPAL waits on the PCM's poll descriptors (snd_pcm_poll_descriptors_revents). POLLHUP or POLLNVAL, the state SND_PCM_STATE_DISCONNECTED (\"does not accept any I/O calls\") or -ENODEV is the device removed, which CPAL reports as DeviceNotAvailable before its thread ends. -EPIPE is an xrun, which CPAL recovers from with snd_pcm_prepare; -ESTRPIPE a suspend, resumed with snd_pcm_resume, or prepared where the hardware can't resume: the recovery ALSA's PCM interface gives. Any other error (-EBADFD, -EIO) is CPAL's BackendError, and its thread goes on.",
+                    documented: [
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/pcm.html",
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m.html#ga7e561f305702c6f52dab49b6c84f7df7",
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m.html#ga788d05de75f2d536f8443cb0306754d0",
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m.html#ga13083ce2209aab9ea73831610bc61ab1",
+                    ],
+                    relied_on: "A device removed builds a stream again at the next look. An xrun or a suspend is recovered under the stream, which plays on, counted. An unnamed error passes, as ALSA's plugin for PulseAudio says one early in a stream that plays (snd_pcm_avail_delay), and a stream it did end stops calling back and is built again.",
+                    guards: [
+                        Test("a_glitch_or_a_reroute_plays_on"),
+                        Test("an_unnamed_error_passes_only_where_it_should"),
+                        Test("a_stream_that_stops_calling_back_stalls"),
+                        Cell("device-loss"),
+                    ],
+                ),
+                (
+                    system: "linux",
+                    calls: "A stream asked for BufferSize::Fixed(n) gets a period of n frames and a buffer of two (snd_pcm_hw_params_set_period_size_near, snd_pcm_hw_params_set_buffer_size_near): the nearest the device allows, not the exact value (ALSA's current reference gives these two setters no entry: its PCM interface page says what the ring buffer, its periods and the hardware parameters are). With the system's own choice, ALSA's plugin for a sound server can take a buffer of seconds.",
+                    documented: [
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/pcm.html",
+                        "https://www.alsa-project.org/alsa-doc/alsa-lib/group___p_c_m___h_w___params.html",
+                    ],
+                    relied_on: "The output asks for about 20 ms a callback, and for at most half of PULSE_LATENCY_MSEC under it, which played at each value CI tried; then it clamps the request to the device's range, so a device whose least period is longer than that half gets its least.",
+                    guards: [
+                        Test("a_fixed_buffer_is_20_ms_inside_the_devices_range"),
+                        Test("under_pulse_latency_a_block_is_at_most_half_of_it"),
+                        Cell("pulse-latency"),
+                    ],
+                ),
+                (
+                    system: "macos",
+                    calls: "`default_output_device()` reads the system object's kAudioHardwarePropertyDefaultOutputDevice, and its id is that endpoint's kAudioDevicePropertyDeviceUID. A stream on it is not that endpoint's: CPAL builds it on Core Audio's default output unit (kAudioUnitSubType_DefaultOutput), which Apple describes as sending to the user-designated default output, and listens to the default (AudioObjectAddPropertyListener) to report DeviceChanged when another endpoint is the default, and DeviceNotAvailable, the stream paused, when none is. Apple's pages don't say whether a stream already playing follows the move; on 3360's runner the sound came back only with the stream built again, 337 to 511 ms after the move, in each of 20 runs. Read 2026-12-05 (ticket 3366).",
+                    documented: [
+                        "https://developer.apple.com/library/archive/documentation/MusicAudio/Conceptual/CoreAudioOverview/SystemAudioUnits/SystemAudioUnits.html",
+                        "https://developer.apple.com/documentation/coreaudio/kaudiohardwarepropertydefaultoutputdevice",
+                        "https://developer.apple.com/documentation/coreaudio/kaudiodevicepropertydeviceuid",
+                        "https://developer.apple.com/documentation/coreaudio/audioobjectaddpropertylistener(_:_:_:_:)",
+                    ],
+                    relied_on: "DeviceChanged is not acted on: the output's watch compares the default endpoint's UID with its stream's each 200 ms, and builds a stream on the new default after two looks that differ, whether or not the unit followed. DeviceNotAvailable builds one again once there is a default.",
+                    guards: [Cell("device-loss"), Test("a_glitch_or_a_reroute_plays_on")],
+                ),
+                (
+                    system: "macos",
+                    calls: "CPAL listens to the endpoint's kAudioDeviceProcessorOverload and reports it as an xrun, re-registered on each new default. Core Audio calls the unit's render callback with a block of its own size each time.",
+                    documented: [
+                        "https://developer.apple.com/documentation/coreaudio/kaudiodeviceprocessoroverload",
+                        "https://developer.apple.com/documentation/audiotoolbox/aurendercallback",
+                    ],
+                    relied_on: "An overload is counted and the stream plays on. A callback's size says nothing of how full the device is, so dry callbacks are counted on Windows alone (ADR-0142).",
+                    guards: [Test("a_glitch_or_a_reroute_plays_on")],
+                ),
+            ],
+        ),
+        // CPAL's own systems' crates: their facts are CPAL's.
+        "alsa": Through("cpal"),
+        "alsa-sys": Through("cpal"),
+        "coreaudio-rs": Through("cpal"),
+        "objc2-audio-toolbox": Through("cpal"),
+        "objc2-avf-audio": Through("cpal"),
+        "objc2-core-audio": Through("cpal"),
+        "objc2-core-audio-types": Through("cpal"),
+        // The window and graphics wgpu and winit will replace.
+        "macroquad": Retiring("3333"),
+        "miniquad": Retiring("3333"),
+        // `shuyi-app` reads every connected pad's state each frame from gilrs'
+        // `gamepads()` (`crates/app/src/pads`), never its events: a pad that arrives,
+        // goes or comes back is one listed, left out or listed again, and `Pads` says
+        // what changed. gilrs-core is built with gilrs' default `wgi`, so Windows is
+        // Windows.Gaming.Input, not XInput; and macOS is IOKit's HID manager, not the
+        // Game Controller framework. What each system is called for is gilrs-core's;
+        // gilrs, over it, keeps the connected pads' states, and its one fact is
+        // where that layer meets a system (ticket 3367).
+        "gilrs": Read(
+            version: "0.11.2",
+            facts: [
+                (
+                    system: "windows",
+                    calls: "gilrs-core lists RawGameController.RawGameControllers at Gilrs::new and every 8 ms on a thread of its own, and hears RawGameControllerAdded and RawGameControllerRemoved. Microsoft: the list \"is initially empty and will not list raw game controllers even if they are already connected\", and is complete after a short period. A pad plugged in before the game started arrives after it.",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/uwp/api/windows.gaming.input.rawgamecontroller.rawgamecontrollers",
+                        "https://learn.microsoft.com/en-us/uwp/api/windows.gaming.input.rawgamecontroller.rawgamecontrolleradded",
+                    ],
+                    relied_on: "No pad is expected at the first frame: one first listed on a later frame is heard as a pad plugged in then. A press heard before its pad's RawGameControllerAdded makes gilrs 0.11.2 index a pad it hasn't made, and panic (ticket 3368).",
+                    guards: [Test("a_pad_first_listed_after_the_start_is_heard_as_one_plugged_in")],
+                ),
+            ],
+        ),
+        "gilrs-core": Read(
+            version: "0.6.8",
+            facts: [
+                (
+                    system: "windows",
+                    calls: "RawGameControllerRemoved marks the pad not connected, and gilrs' gamepads() leaves it out. A controller added again whose NonRoamableId is a known pad's takes that pad's slot back, with a fresh state. Microsoft: the id \"will never change\" while connected, outlives the connection, and holds across reboots only on the same USB port: a pad back on another port, or on another link, may be a new pad.",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/uwp/api/windows.gaming.input.rawgamecontroller.rawgamecontrollerremoved",
+                        "https://learn.microsoft.com/en-us/uwp/api/windows.gaming.input.rawgamecontroller.nonroamableid",
+                    ],
+                    relied_on: "A pad a frame's list leaves out is let go of and removed; a pad back, under its old id or a new one, holds nothing until pressed. A pad gone and back between two frames is never left out, so it isn't removed: its fresh state lets go of what it held.",
+                    guards: [
+                        Test("a_pad_lost_and_back_between_two_frames_is_let_go_of"),
+                        Test("a_pad_lost_and_back_under_its_id_is_let_go_then_heard_afresh"),
+                        Test("a_pad_back_under_a_new_id_is_a_new_pad"),
+                    ],
+                ),
+                (
+                    system: "windows",
+                    calls: "Microsoft's pages on Windows.Gaming.Input say nothing of a desktop window out of focus: whether it hears the pads is not documented.",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/uwp/gaming/input-practices-for-games",
+                    ],
+                    relied_on: "Nothing: a window without focus hears no pad (ADR-0076 §4), whatever the system delivers, and a button held across the change counts once pressed again.",
+                    guards: [
+                        Test("losing_focus_lets_go_of_buttons_and_stick_directions_and_presses_none"),
+                        Test("a_button_held_across_the_change_counts_once_let_go_and_pressed_again"),
+                    ],
+                ),
+                (
+                    system: "linux",
+                    calls: "gilrs-core lists the udev devices of subsystem input with ID_INPUT_JOYSTICK=1, then hears udev_monitor_new_from_netlink(\"udev\")'s add and remove on a thread of its own (under Flatpak, or with GILRS_DISABLE_UDEV, inotify on /dev/input instead). It opens each /dev/input/eventN with O_NONBLOCK and reads struct input_event. A pad's loss is the monitor's remove only: the kernel's pages say nothing of a read on a removed device, and gilrs-core reads a failed read as nothing to read. A pad back with the same bus, vendor, product and version takes the slot of a lost pad that matches, with a fresh state.",
+                    documented: [
+                        "https://docs.kernel.org/input/input.html",
+                        "https://www.freedesktop.org/software/systemd/man/latest/udev_monitor_new_from_netlink.html",
+                        "https://www.freedesktop.org/software/systemd/man/latest/udev_monitor_receive_device.html",
+                    ],
+                    relied_on: "A pad a frame's list leaves out is let go of and removed, and a pad back holds nothing until pressed; one gone and back between two frames is let go of by its fresh state. With no udev, Gilrs::new fails, and the game plays without pads.",
+                    guards: [
+                        Test("a_pad_lost_and_back_between_two_frames_is_let_go_of"),
+                        Test("a_pad_lost_and_back_under_its_id_is_let_go_then_heard_afresh"),
+                        Test("a_pad_back_under_a_new_id_is_a_new_pad"),
+                        Test("starting_and_reading_never_panics"),
+                    ],
+                ),
+                (
+                    system: "macos",
+                    calls: "gilrs-core opens an IOHIDManager matching generic desktop joysticks, game pads and multi-axis controllers, scheduled on its own thread's run loop, with a device matching callback (devices \"current and future\") and a removal callback (\"In most cases ... when a device is unplugged\"). A matched device takes a new slot unless a connected pad has its registry entry id: a pad back is always a new pad. Apple's pages don't say whether a device back keeps its registry entry or location id.",
+                    documented: [
+                        "https://developer.apple.com/documentation/iokit/1438399-iohidmanagerregisterdevicematchi",
+                        "https://developer.apple.com/documentation/iokit/1438376-iohidmanagerregisterdeviceremova",
+                        "https://developer.apple.com/documentation/iokit/1438369-iohidmanageropen",
+                    ],
+                    relied_on: "A pad back under a new id is a new pad, and the old one was let go of at its removal.",
+                    guards: [
+                        Test("a_pad_back_under_a_new_id_is_a_new_pad"),
+                        Test("a_pad_lost_and_back_under_its_id_is_let_go_then_heard_afresh"),
+                    ],
+                ),
+            ],
+        ),
+        "quad-rand": NoSystem("Random numbers from a seed: it calls nothing of a system."),
+        "lewton": NoSystem("A Vorbis decoder: it reads bytes and calls nothing of a system."),
+        "hound": NoSystem("A WAV reader and writer: it reads and writes bytes and calls nothing of a system."),
+    },
+)

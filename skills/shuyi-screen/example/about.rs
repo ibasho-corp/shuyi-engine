@@ -65,10 +65,10 @@ impl Screen<Data> for About {
         let bg = c(EngineColor::Background);
         buf.fill_rect(buf.bounds(), Cell::new(' ', bg, bg));
         let view = Self::view(ctx);
-        print_centred(buf, 8, &view.heading, c(EngineColor::Highlight), bg);
-        print_centred(buf, 10, &view.line, c(EngineColor::Text), bg);
+        print_centered(buf, 8, &view.heading, c(EngineColor::Highlight), bg);
+        print_centered(buf, 10, &view.line, c(EngineColor::Text), bg);
         let last = i32::from(buf.height()) - 1;
-        print_centred(buf, last, &view.help, c(EngineColor::TextDim), bg);
+        print_centered(buf, last, &view.help, c(EngineColor::TextDim), bg);
     }
 
     fn as_any(&self) -> Option<&dyn Any> {

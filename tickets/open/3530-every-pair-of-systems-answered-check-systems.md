@@ -3,7 +3,7 @@ id: "3530"
 title: Every pair of engine systems says how they work together, and a new system lands only with an answer for each one before it
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -53,6 +53,19 @@ until it has them. An answer is one of three things:
 - it is planned, by a named open ticket;
 - there is none, and the answer says why.
 
+The seed list below names 30 systems, so 30 x 29 / 2 = 435 pairs. To
+keep the file short enough to read, one `none` may name every system its
+reason holds for. No system may go unnamed.
+
+A test of one value can mark a broken seam as wired:
+`crates/platform/src/app/tests/reloaded_atlas.rs` passes, while the audit of
+2026-12-22 found the window's own copy of the glyph map staying old after a
+reload.
+
+Amended 2026-12-22 (audit): a `none` answer may group systems under one
+reason, a cross-cutting system asks each later one its question, and a
+reload or settings seam is proven on the whole frame.
+
 ## Nick input
 
 None.
@@ -65,16 +78,31 @@ None.
   system has:
   - an `id`, a `name`, and what it is made of: crates, modules or
     `modules.ron` answers. Each piece belongs to exactly one system.
-  - `with`: one entry for **each system listed before it**. The order
-    of the list is the order they were added, so a new system goes at
-    the end and answers for all the others. Each entry is one of:
-    - `wired(test: "<crate>::<path>::<test fn>", what: "…")`;
-    - `planned(ticket: "NNNN", what: "…")`;
-    - `none(why: "…")`;
-    - `unreviewed`, allowed only under the ratchet below.
+  - `with`: entries that together name **each system listed before it**
+    once. The order of the list is the order they were added, so a new
+    system goes at the end and answers for all the others. Each entry is
+    one of:
+    - `wired(with: "<id>", test: "<crate>::<path>::<test fn>", what: "…")`.
+      For hot reload, a language, a profile's switch and the settings, the
+      test compares the whole frame after the change with the frame of a
+      game started with the change in place, not only the value that
+      changed. A copy kept in `shuyi-app` (`PadInput`'s stick thresholds,
+      `crates/app/src/backend.rs`) can't be seen from a test in
+      `crates/platform`, since `shuyi-app` depends on it: such a seam names
+      a test of `shuyi-app`;
+    - `planned(with: "<id>", ticket: "NNNN", what: "…")`;
+    - `none(with: ["<id>", …], why: "…")`: one reason that holds for
+      each system it names;
+    - `unreviewed(with: ["<id>", …])`, allowed only under the ratchet
+      below.
+  - optionally `asks: "…"`, for a system nearly every other one touches:
+    the question each later system answers in an entry of its own, never
+    in a `none` that names others too. The worker picks these, and the
+    ADR says why. Candidates: pause and background, reduced motion and
+    flashing, saves, replays and state hashes, the headless harness.
 - **`cargo xtask check-systems`** fails when:
-  1. a system lacks an entry for some earlier system, or has one for a
-     later one;
+  1. a system leaves an earlier system unnamed, names one twice or names
+     a later one, or answers an `asks` in a grouped `none`;
   2. a `wired` test isn't found: no `fn <name>` under `#[test]` in that
      crate's `src/` or `tests/` (a plain text search, as `check-skills`
      does);
@@ -82,9 +110,9 @@ None.
      `tickets/done/` fails with "wire it or say why not": the PR that
      closes a ticket flips the seams it planned;
   4. a `none` has an empty `why`;
-  5. there are more `unreviewed` entries than the count in
-     `tools/systems-unreviewed.txt`. That count only goes down, so a new
-     system can never add one;
+  5. more pairs are `unreviewed` (each system an entry names counts one)
+     than the count in `tools/systems-unreviewed.txt`. That count only
+     goes down, so a new system can never add one;
   6. an engine crate in `tools/layers.ron`, or a `ready` answer in
      `docs/modules.ron`, belongs to no system.
 - **Where it runs:** beside `check-modules`, in `cargo xtask gates`
@@ -138,8 +166,8 @@ None.
 **Estimated size:** about 1,400 lines (code 450, tests 350, the seeded
 data 450, the ADR and skills 150).
 
-**Split:** past 1,000 lines, leave the seed entries that need a search
-`unreviewed`, and raise the ratchet count to match: 3531 settles them.
+**Split:** past 1,000 lines, leave the seed pairs that need a search
+`unreviewed`, and set the ratchet count to match: 3531 settles them.
 
 ## Implementation steps
 
@@ -165,11 +193,12 @@ data 450, the ADR and skills 150).
       every earlier one; `cargo xtask check-systems` passes on it.
 - [ ] A test fixture fails each of checks 1–6, with a message naming
       the system, the entry and the fix.
-- [ ] Adding a system at the end without entries fails, naming each
-      missing earlier system.
+- [ ] Adding a system at the end that leaves out earlier systems fails,
+      naming each one left out, also when a grouped `none` names the
+      rest.
 - [ ] A `planned` entry whose ticket is moved to `tickets/done/` fails.
 - [ ] Raising `tools/systems-unreviewed.txt`, or adding an `unreviewed`
-      entry past it, fails.
+      pair past it, fails.
 - [ ] A crate added to `tools/layers.ron` and belonging to no system
       fails.
 - [ ] The check runs in `cargo xtask gates` and CI's `modules` job,

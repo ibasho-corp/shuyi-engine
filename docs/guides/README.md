@@ -17,13 +17,15 @@ its town top-down and fight its battles on a grid.
 - **Perspective.** How is the world seen and walked: a top-down grid,
   top-down and free, isometric, from the side, on hexes, or in 3D from
   the eyes, from behind or from above?
-- **Bodies and motion.** How do things move: the engine's movers and
-  drawn clips, rigid-body physics, or procedural animation?
+- **Bodies and motion.** How do things move: the engine's movers,
+  rigid-body physics, or procedural animation? (Drawn clips are the
+  default engine's, ready in flat 2D.)
 - **Online play.** None, or lockstep, rollback or a referee server.
 - **World drawing.** Flat 2D, a diorama (2D sprites in a 3D world, HD-2D)
   or full 3D.
 - **Kind of game.** Tactics, real-time strategy, a visual novel, a
-  mystery, a roguelike, a dungeon crawler, a party RPG or an action RPG.
+  mystery, a roguelike, a dungeon crawler, a party RPG, an action RPG,
+  or an idle or management game played on panels.
   Unlike the others, these can share a stage: a tactics game can tell its
   story as a visual novel.
 - **Scripted rules.** Rules in Rust, or in scripts.
@@ -81,6 +83,8 @@ Planned, by kind of game:
 - [Roguelike](roguelike.md)
 - [Party RPG](party-rpg.md)
 - [Action RPG](action-rpg.md)
+- [Idle or management, played on panels](idle.md): all menus, panels
+  and numbers, with no board, map or stage.
 
 Moves between directions, planned:
 

@@ -7,7 +7,7 @@
 //! volume ([`RowValue::Volume`]), or something Confirm does
 //! ([`RowValue::Action`]). The engine's own settings come as rows ready
 //! made ([`OptionRow::text_speed`], [`OptionRow::fullscreen`],
-//! [`OptionRow::frame_cap`], a volume per sound group
+//! [`OptionRow::frame_cap`], [`OptionRow::scale`], a volume per sound group
 //! ([`OptionRow::volumes`]), [`OptionRow::language`],
 //! [`OptionRow::restore_defaults`]). A change of the language shows on
 //! every screen at once, and Discard puts it back.
@@ -28,6 +28,15 @@
 //! bought UI pack, another device's screen) is another painter of the same
 //! view. Tests of what happened read the view or the settings; only the
 //! painters' tests read cells.
+//!
+//! **The pointer** works beside the keys, never instead of them
+//! (ADR-0134): hover moves the focus to a row, a click on a row does what
+//! Confirm does there, and a click on the `◄` or `►` round a focused
+//! value does what Left or Right does. The question asked on leaving
+//! takes it too ([`Ask::point`]); the yes/no questions and the volume box
+//! are answered with their keys. [`glyph::paint`] records the rows' hit
+//! areas (its module says which, and under which key), and a game's own
+//! painter records the same.
 
 pub mod glyph;
 pub mod view;
@@ -43,10 +52,13 @@ use super::text_keys_help;
 use crate::audio::MenuSound;
 use crate::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use crate::ctx::{Ctx, GameData};
+use crate::frame::console::ScaleMode;
 use crate::frame::glyph_buffer::GlyphBuffer;
+use crate::frame::hit::{Hit, WidgetKey, grid_cell};
 use crate::input::fixed::{TextKey, text_key};
+use crate::input::pointer::PointerInput;
 use crate::screen::{FrameInput, Screen, Transition};
-use crate::settings::{GameSettings, MAX_VOLUME, TextSpeed};
+use crate::settings::{GameSettings, MAX_SHAKE_STRENGTH, MAX_VOLUME, Motion, TextSpeed};
 use crate::widgets::{Ask, ListCursor};
 
 /// Text key ([`Ctx::text`]) of the screen title.
@@ -79,6 +91,8 @@ pub const HELP_LEAVE: &str = "options.help.leave";
 pub const HELP_OPEN: &str = "options.help.open";
 /// Text key of the Frame rate row's label ([`OptionRow::frame_cap`]).
 pub const FRAME_CAP_ROW: &str = "options.row.frame_cap";
+/// Text key of the Picture row's label ([`OptionRow::scale`]).
+pub const SCALE_ROW: &str = "options.row.scale";
 /// Text key of the Language row's label ([`OptionRow::language`]).
 pub const LANGUAGE_ROW: &str = "options.row.language";
 
@@ -87,8 +101,14 @@ pub const LANGUAGE_ROW: &str = "options.row.language";
 pub const VOLUME_STEP: u8 = 5;
 /// The most digits the volume box takes.
 const MAX_DIGITS: usize = 3;
+/// The widget key of the rows' hit areas: the default one.
+const ROWS_WIDGET: WidgetKey = WidgetKey(0);
+/// The widget key of the question asked on leaving ([`LeaveChoice::ask`]):
+/// another than the rows'.
+pub const LEAVE_WIDGET: WidgetKey = WidgetKey(1);
 
 /// One row of an options screen, as the game gives it.
+#[non_exhaustive]
 pub struct OptionRow<G: GameData> {
     /// The text key of its label; also what names the row (the focus).
     pub key: &'static str,
@@ -238,6 +258,7 @@ impl<G: GameData> RowValue<G> {
 }
 
 /// What Confirm on an [`RowValue::Action`] row does.
+#[non_exhaustive]
 pub enum RowAction<G: GameData> {
     /// Opens a screen over the options.
     Open(Box<dyn Screen<G>>),
@@ -250,6 +271,7 @@ pub enum RowAction<G: GameData> {
 
 /// A yes/no question asked before something that can't be taken back with
 /// one key ([`Ask::yes_no`] while it is open).
+#[non_exhaustive]
 pub struct Question<G: GameData> {
     /// The text key of the question; also what names it
     /// ([`OptionsScreen::asking`]).
@@ -274,6 +296,11 @@ impl<G: GameData> fmt::Debug for Question<G> {
 }
 
 impl<G: GameData> Question<G> {
+    /// The question of the text key `key`, doing `yes` on a yes.
+    pub const fn new(key: &'static str, yes: fn(&mut Ctx<G>) -> &'static str) -> Self {
+        Self { key, yes }
+    }
+
     /// The question as it is asked: yes on Confirm, no on Cancel, its keys
     /// named under it ([`QUESTION_ANSWERS`]).
     pub fn ask(&self) -> Ask<bool> {
@@ -353,6 +380,32 @@ impl<G: GameData> OptionRow<G> {
                     ctx.preview_settings(|s| s.frame_cap = cap.unwrap_or(s.frame_cap))
                 },
                 |ctx| ctx.settings().frame_cap.name(ctx),
+            ),
+        )
+    }
+
+    /// How the frame fills the window ([`ScaleMode`], in the settings),
+    /// labelled Picture ([`SCALE_ROW`]): sharp pixels at a whole scale, or
+    /// the whole screen filled. It shows the one in use
+    /// ([`Ctx::scale_mode`]). Stepping to the game's own
+    /// ([`GameData::default_scale`]) is no pick, so the settings are then
+    /// as they were ([`Settings::scale`](crate::settings::Settings::scale)
+    /// is `None`). A device that shows its display 1:1 has no use for the
+    /// row.
+    pub fn scale() -> Self {
+        Self::new(
+            SCALE_ROW,
+            RowValue::choice(
+                |_| ScaleMode::ALL.map(ScaleMode::key).to_vec(),
+                |ctx| {
+                    let mode = ctx.scale_mode();
+                    ScaleMode::ALL.iter().position(|&m| m == mode).unwrap_or(0)
+                },
+                |ctx, i| {
+                    let own = ctx.game.default_scale();
+                    let picked = ScaleMode::ALL.get(i).copied();
+                    ctx.preview_settings(|s| s.scale = picked.filter(|&m| m != own))
+                },
             ),
         )
     }
@@ -497,6 +550,50 @@ impl<G: GameData> OptionRow<G> {
             RowValue::Volume {
                 get: |ctx| ctx.volume(VOICE),
                 set: |ctx, v| ctx.preview_volume(VOICE, v),
+            },
+        )
+    }
+
+    /// How much the frame moves on its own ([`Motion`], in the settings):
+    /// Full or Reduced.
+    pub fn motion() -> Self {
+        Self::new(
+            "options.row.motion",
+            RowValue::choice(
+                |_| Motion::ALL.map(Motion::key).to_vec(),
+                |ctx| {
+                    let motion = ctx.settings().motion;
+                    Motion::ALL.iter().position(|&m| m == motion).unwrap_or(0)
+                },
+                |ctx, i| {
+                    let motion = Motion::ALL.get(i).copied();
+                    ctx.preview_settings(|s| s.motion = motion.unwrap_or(s.motion))
+                },
+            ),
+        )
+    }
+
+    /// How strongly the frame shakes, 0 to
+    /// [`MAX_SHAKE_STRENGTH`] (in the settings): a slider, as a volume's.
+    pub fn shake_strength() -> Self {
+        Self::new(
+            "options.row.shake_strength",
+            RowValue::Volume {
+                get: |ctx| ctx.settings().shake_strength,
+                set: |ctx, v| {
+                    ctx.preview_settings(|s| s.shake_strength = v.min(MAX_SHAKE_STRENGTH))
+                },
+            },
+        )
+    }
+
+    /// Whether the frame may flash at full strength (in the settings).
+    pub fn flashing() -> Self {
+        Self::new(
+            "options.row.flashing",
+            RowValue::Toggle {
+                get: |ctx| ctx.settings().flashing,
+                set: |ctx, on| ctx.preview_settings(|s| s.flashing = on),
             },
         )
     }
@@ -662,12 +759,14 @@ impl LeaveChoice {
     }
 
     /// The question asked on leaving with changes ([`LEAVE_QUESTION`]):
-    /// every answer, focused on staying, which Cancel answers too.
+    /// every answer, focused on staying, which Cancel answers too, keyed
+    /// [`LEAVE_WIDGET`].
     pub fn ask() -> Ask<LeaveChoice> {
         let answers = LeaveChoice::ALL.map(|choice| (choice, choice.key()));
         Ask::new(LEAVE_QUESTION, answers)
             .focused_on(LeaveChoice::Back)
             .cancelled_by(LeaveChoice::Back)
+            .keyed(LEAVE_WIDGET)
     }
 }
 
@@ -1082,16 +1181,22 @@ impl<G: GameData> OptionsScreen<G> {
         let Some(choice) = ask.handle(action, &mut ctx.audio) else {
             return (Transition::None, false);
         };
+        (self.leave_with(ctx, choice), true)
+    }
+
+    /// `choice`, answered to the question asked on leaving (by a key or
+    /// the pointer), which closes.
+    fn leave_with(&mut self, ctx: &mut Ctx<G>, choice: LeaveChoice) -> Transition<G> {
         self.leaving = None;
         match choice {
             LeaveChoice::Keep => {
                 if ctx.keep_settings().is_err() {
                     self.message = Some(NOT_SAVED_MESSAGE);
                     ctx.audio.menu(MenuSound::Denied);
-                    return (Transition::None, true);
+                    return Transition::None;
                 }
                 ctx.audio.menu(MenuSound::Select);
-                (Transition::Pop, true)
+                Transition::Pop
             }
             LeaveChoice::Discard => {
                 if let Some(opened) = self.opened_with.clone() {
@@ -1101,13 +1206,61 @@ impl<G: GameData> OptionsScreen<G> {
                     self.put_back_unsaved(ctx);
                 }
                 ctx.audio.menu(MenuSound::Cancel);
-                (Transition::Pop, true)
+                Transition::Pop
             }
             LeaveChoice::Back => {
                 ctx.audio.menu(MenuSound::Cancel);
-                (Transition::None, true)
+                Transition::None
             }
         }
+    }
+
+    /// This frame's pointer, before its actions: the question asked on
+    /// leaving takes it while it is open; with no box or question open,
+    /// hover focuses a row, a click on a row does what Confirm does on it
+    /// (as from the keys), and one on its arrows what Left or Right does.
+    /// Returns the transition when what it did ends the frame's input (an
+    /// answer, or a click that opened a box, a question or a screen).
+    fn point(&mut self, ctx: &mut Ctx<G>, pointer: Option<&PointerInput>) -> Option<Transition<G>> {
+        let pointer = pointer?;
+        if let Some(ask) = &mut self.leaving {
+            let choice = ask.point(Some(pointer), &mut ctx.audio)?;
+            return Some(self.leave_with(ctx, choice));
+        }
+        // (The volume box takes the frame before the pointer: `update`.)
+        if self.asking.is_some() {
+            return None;
+        }
+        let keys: Vec<_> = self.rows(ctx).iter().map(|r| r.key).collect();
+        let at = |hit: Option<Hit>| {
+            let hit = hit.filter(|h| h.widget == ROWS_WIDGET)?;
+            let (i, part) = grid_cell(hit.item)?;
+            Some((*keys.get(i)?, part))
+        };
+        if let Some((key, part)) = at(pointer.clicked) {
+            self.row = Some(key);
+            match part {
+                0 => {
+                    let transition = self.confirm(ctx, false);
+                    let opened = self.asking.is_some() || self.typing.is_some();
+                    if opened || !matches!(transition, Transition::None) {
+                        return Some(transition);
+                    }
+                }
+                1 | 2 => self.change(ctx, part == 2, false),
+                _ => {}
+            }
+            return None;
+        }
+        if pointer.moved
+            && let Some((key, _)) = at(pointer.over)
+            && key != self.focus(ctx)
+        {
+            self.row = Some(key);
+            self.message = None;
+            ctx.audio.menu(MenuSound::Move);
+        }
+        None
     }
 
     /// Puts each row that isn't a setting back as it was when the screen
@@ -1172,6 +1325,9 @@ impl<G: GameData> Screen<G> for OptionsScreen<G> {
             self.type_number(ctx, input);
             return Transition::None;
         }
+        if let Some(transition) = self.point(ctx, input.pointer()) {
+            return transition;
+        }
         for &action in &input.actions {
             if self.leaving.is_some() {
                 let (transition, closed) = self.answer_leave(ctx, action);
@@ -1229,3 +1385,6 @@ impl<G: GameData> Screen<G> for OptionsScreen<G> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pointer_tests;

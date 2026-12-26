@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
+use std::sync::LazyLock;
 
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::keymap::{Button, Layout, UiAction};
@@ -19,30 +20,16 @@ use shuyi_ui::frame::color::Rgb;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::screen::{FrameInput, Screen, Transition};
 
-const EN: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/en.ron");
-const KEYMAP: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
-const PALETTE: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/palette.ron");
-const ATLAS_RON: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
-const ATLAS_PNG: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
+include!("../../../ui/src/basic/template_files.rs");
+
 /// The top-down grid stage's map, which its own part reads.
 const MAP: &[u8] = include_bytes!(
     "../../../../templates/shuyi-default/stages/top-down-grid/crates/game/files/stage.map"
 );
 
 /// The blank template's files, with the stage's map.
-static FILES: &[(&str, &[u8])] = &[
-    ("en.ron", EN),
-    ("font/atlas.png", ATLAS_PNG),
-    ("font/atlas.ron", ATLAS_RON),
-    ("keymap.ron", KEYMAP),
-    ("palette.ron", PALETTE),
-    ("stage.map", MAP),
-];
+static FILES: LazyLock<Vec<(&str, &[u8])>> =
+    LazyLock::new(|| GOOD.iter().copied().chain([("stage.map", MAP)]).collect());
 
 /// The stage's map as its own part reads it: its lines after the
 /// header, which must hold a wall.
@@ -119,7 +106,7 @@ impl Screen<Data> for Counter {
 /// The game, its files on disk in `disk` over the embedded ones.
 fn game(disk: Layer) -> BasicGame<UiAction, Stage> {
     let app = AppInfo::new("Reloads", "com.example.reloads", "0.1.0");
-    BasicGame::with_own(app, Layer::table("files", FILES), OWN, |_| {
+    BasicGame::with_own(app, Layer::table("files", FILES.as_slice()), OWN, |_| {
         Box::new(Counter::default())
     })
     .over(disk)

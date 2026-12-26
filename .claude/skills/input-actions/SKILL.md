@@ -38,7 +38,12 @@ listed in its `key_files`, with the reason.
 
 1. **A new `UiAction` only if every game's widgets need it**, and with an
    ADR. A game that needs more input adds an action to its own
-   `ActionSet`.
+   `ActionSet`: written by `shuyi::action_set!` (`crates/shuyi/src/action_set_macro.rs`,
+   ADR-0237), or by hand, the long form. The macro's six answer as
+   `UiAction`'s impl does (a test in `crates/shuyi/tests/action_set.rs`
+   holds them to it), so a change to what the six do changes both. A
+   template part or an example that adds actions to the six uses the
+   macro; `examples/hello-grid` keeps its impl as the long form's example.
 2. **An engine example's defaults live in its own keymap file.** The
    engine never picks a game's keys.
 3. **The input types are generic over a game's actions**: `Keymap<A>`,
@@ -49,9 +54,15 @@ listed in its `key_files`, with the reason.
    it and `controls_fit` never sees it. It is never the only way: a
    screen that takes the pointer takes the same keys as before. Its
    painter records its hit areas (`GlyphBuffer::hit`). Pointer buttons
-   as game actions, stick axes and the pointer in `TickInput` are
+   as game actions in `TickInput`, stick axes and the pointer there are
    parked ticket 1121's: rebindable actions and axes, quantized to
    integers for deterministic records.
+5. **The other mouse buttons and the modifiers are `Key`s** (ADR-0213):
+   `shuyi-app`'s pointer reader sends `MouseRight` and the rest as
+   `Down`/`Up` by the primary's rules, its key reader `Shift`, `Ctrl` and
+   `Alt`, always plain chords. A click carries the actions held as it went
+   down (`PointerInput::held`, an `ActionBits`); engine code never reads a
+   modifier any other way.
 
 ## Tests
 

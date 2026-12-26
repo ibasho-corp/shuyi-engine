@@ -6,14 +6,16 @@
 # still read. Typos's regex has no look-ahead, so no length is required
 # (ticket 2069).
 # Nick's words, quoted verbatim in docs/decisions.md (2026-11-08,
-# 2026-11-24 and 2026-11-25, the last also in ticket 3430): those phrases
-# alone, so the words stay typos anywhere else.
+# 2026-11-24, 2026-11-25, the last also in ticket 3430, and 2026-12-15):
+# those phrases alone, so the words stay typos anywhere else.
 extend-ignore-re = [
     '\b[0-9a-f]{16}\b',
     '\b[0-9a-f]*[0-9][0-9a-f]*\b',
     'in depth comparsion on rhai',
     'adds final build storeage req',
     'save folder locaiton manually',
+    'I cna see them rug',
+    'rm coderabbit altogehter',
 ]
 
 [default.extend-words]
@@ -25,6 +27,8 @@ seh = "seh"
 # Shepperd's method: a quaternion from a rotation matrix, named after
 # Stanley W. Shepperd (ticket 3112).
 shepperd = "shepperd"
+# Serde's serializer modules, as in `ron::ser::PrettyConfig` (ticket 3575).
+ser = "ser"
 # The `flate2` crate, which `shuyi export`'s archives deflate with.
 flate = "flate"
 # `lune-caf`, the crate name `shuyi new` makes of "Lune Café", the
@@ -33,9 +37,15 @@ caf = "caf"
 # DOOM's own name for its per-tic sync check, misspelled in its source
 # (`consistancy` in `g_game.c`, ticket 2781).
 consistancy = "consistancy"
-# quad-snd's ALSA output's underrun line, "Underrun occured", misspelled in its
-# source, which the sound gate's recorder matches (ticket 2048).
+# quad-snd's own spelling in its underrun line, "Underrun occured", which the
+# done ticket 2048 quotes.
 occured = "occured"
+# The numerator of macOS's `mach_timebase_info_data_t`, by its field's name, which
+# the sound gate's loopback device reads (ticket 3348).
+numer = "numer"
+# A TrueType font's `loca` table (where each glyph is in `glyf`), which the
+# fixture font of `font-atlas --px` and `text-font` writes (ticket 3804).
+loca = "loca"
 
 [files]
 extend-exclude = [

@@ -3,7 +3,7 @@ id: "3354"
 title: "The game's identity on the web: its icons beside the page, and the page's title from app.name"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3049"]
@@ -76,6 +76,8 @@ None.
   icons are there and `index.html` links them.
 - A `Breaking:` line for `Web::title`'s type, for code that builds a
   `Web` by hand; a `shuyi.ron` with `web.title` reads as before.
+
+- **Either order with 3496** (Remix a game; written 2026-11-28): 3496 builds beside this ticket and its scope says what it takes from here. If 3496 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3496 does its part when it lands).
 
 **Out (do not do):**
 - a web app manifest and an install script;

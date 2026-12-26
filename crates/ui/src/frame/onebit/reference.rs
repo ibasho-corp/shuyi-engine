@@ -12,7 +12,9 @@ use super::{
     Base, Font, Frame, HEIGHT, Image, Images, Pattern, Phase, Placed, ROW_BYTES, Shade, Shades,
     WIDTH, alpha_drawn, darken,
 };
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Paint, PxRect, Rect, Sprite};
+use crate::frame::glyph_buffer::{
+    Blend, Cell, GlyphBuffer, Item, Layer, Paint, PxRect, Rect, Sprite,
+};
 use crate::frame::painted::{PaintedKind, PaintedSprite, PaintedTable};
 
 /// Draws `buf` into `out` exactly as [`render`](super::render) does.
@@ -41,14 +43,16 @@ pub fn render_marked(
         frame: out,
         clip: Clip::SCREEN,
     };
+    // Moved by the shake; the edge it leaves bare stays the white ground.
+    let (dx, dy) = buf.shake();
     let place = Place {
-        x: 0,
-        y: 0,
+        x: i64::from(dx),
+        y: i64::from(dy),
         scale: 1,
     };
     if let Some(backdrop) = buf.backdrop() {
         let window = place.screen(backdrop.clip_px());
-        let (dx, dy) = backdrop.scene_offset(1);
+        let (dx, dy) = backdrop.whole_offset(1);
         let mut scene = Target {
             frame: &mut *target.frame,
             clip: Clip::SCREEN.within(window),
@@ -64,6 +68,21 @@ pub fn render_marked(
     mark(Phase::Backdrop);
     let look = (font, images, shades, buf.pictures());
     draw_layers(&mut target, buf, place, look, mark);
+    if let Some(veil) = buf.veil() {
+        let shade = shades.shape(veil.color);
+        let pen = if shade.flips {
+            Pen::Flip
+        } else {
+            Pen::Paint(shade)
+        };
+        for y in 0..i64::from(HEIGHT) {
+            for x in 0..i64::from(WIDTH) {
+                if shows(veil.alpha, x, y) {
+                    target.run(y, x, 1 << 63, pen);
+                }
+            }
+        }
+    }
 }
 
 /// The eight pixels of screen row `y` that `shade` paints in a byte.
@@ -213,6 +232,16 @@ impl Target<'_> {
         }
     }
 
+    /// Pixel `(x, y)` drawn `white` or black as `blend` says: laid over,
+    /// only white added, only black multiplied.
+    fn meet(&mut self, x: i64, y: i64, white: bool, blend: Blend) {
+        match blend {
+            Blend::Add if !white => {}
+            Blend::Multiply if white => {}
+            _ => self.set(x, y, white),
+        }
+    }
+
     fn set(&mut self, x: i64, y: i64, white: bool) {
         let byte = &mut self.frame[byte_index(x, y)];
         let bit = 0x80 >> (x & 7);
@@ -294,8 +323,25 @@ fn draw_items<I: Images, S: Shades>(
         match item {
             Item::Rect(o) => {
                 let shade = look.2.shape(o.color);
-                if !shade.flips {
-                    target.fill(at.screen(o.rect), Pen::Paint(shade));
+                if shade.flips {
+                    continue;
+                }
+                let rect = at.screen(o.rect).within(target.clip);
+                for y in rect.y0..rect.y1 {
+                    for x in rect.x0..rect.x1 {
+                        if shows(o.opacity, x, y) {
+                            #[allow(clippy::cast_possible_truncation)] // screen pixels
+                            let white = shade.is_white(x as i32, y as i32);
+                            target.meet(x, y, white, o.blend);
+                        }
+                    }
+                }
+            }
+            // A half-step nine-slice's part, laid out in screen pixels.
+            Item::Sprite(s) if s.band.is_some() => {
+                let unscaled = Place { scale: 1, ..at };
+                for part in s.on_screen(u32::try_from(at.scale).unwrap_or(1)) {
+                    draw_sprite(target, &part, unscaled, look);
                 }
             }
             Item::Sprite(s) => draw_sprite(target, s, at, look),
@@ -373,6 +419,9 @@ fn draw_sprite<I: Images, S: Shades>(
     at: Place,
     look: Look<'_, I, S>,
 ) {
+    if !super::drawn_in_one_bit(sprite) {
+        return;
+    }
     let shown = at.screen(sprite.clip).within(target.clip);
     let Some(image) = look.1.image(sprite.image) else {
         target.fill(shown, Pen::Paint(grey()));
@@ -457,7 +506,7 @@ fn draw_one_bit(
     let (dest_w, dest_h) = (i64::from(dest.w), i64::from(dest.h));
     let solid = match sprite.paint {
         Paint::Solid(color) => Some(shades.shape(color)),
-        Paint::Image | Paint::Dimmed | Paint::Shaded(_) => None,
+        Paint::Image | Paint::Dimmed | Paint::Shaded(_) | Paint::Tinted(_) => None,
     };
     for y in shown.y0..shown.y1 {
         let dy = (y - at.y).div_euclid(at.scale) - i64::from(dest.y);
@@ -495,7 +544,7 @@ fn draw_one_bit(
                 (None, Paint::Dimmed) => white || grey().is_white(x as i32, y as i32),
                 (None, _) => white,
             };
-            target.set(x, y, white);
+            target.meet(x, y, white, sprite.blend);
         }
     }
 }

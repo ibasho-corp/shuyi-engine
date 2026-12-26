@@ -130,10 +130,14 @@ pub fn run(repo_root: &Path) -> Vec<String> {
     };
     let graph = metadata(repo_root).and_then(|json| parse_graph(&json));
     match (layers, graph) {
-        (Ok(layers), Ok(graph)) => check(&layers, &graph, |name| {
-            let member = graph.members.get(name)?;
-            fs::read_to_string(member.dir.join("src").join("lib.rs")).ok()
-        }),
+        (Ok(layers), Ok(graph)) => {
+            // The platform facts name tickets, which a docs push changes:
+            // `check-platform-facts` holds them, in `tickets` (ticket 4239).
+            check(&layers, &graph, |name| {
+                let member = graph.members.get(name)?;
+                fs::read_to_string(member.dir.join("src").join("lib.rs")).ok()
+            })
+        }
         (layers, graph) => layers.err().into_iter().chain(graph.err()).collect(),
     }
 }
@@ -306,8 +310,20 @@ pub fn is_engine(name: &str) -> bool {
     name == "shuyi" || name.starts_with("shuyi-")
 }
 
+/// The `shuyi-*` members that are tools of this repository and of a game's
+/// machine, installed from git: never published, never a game's
+/// dependency, so no part of the API a game builds on. Their layers are
+/// still checked. `shuyi-guard`, the floor's command guard (ticket 3741).
+pub const TOOLS: &[&str] = &["shuyi-guard"];
+
+/// Whether `name` is an engine crate a game builds on and the engine
+/// publishes: [`is_engine`], and not one of [`TOOLS`].
+pub fn is_shipped(name: &str) -> bool {
+    is_engine(name) && !TOOLS.contains(&name)
+}
+
 /// Whether `name` is one of `devices` (a trailing `*` is a prefix).
-fn is_device(name: &str, devices: &[String]) -> bool {
+pub fn is_device(name: &str, devices: &[String]) -> bool {
     devices.iter().any(|device| match device.strip_suffix('*') {
         Some(prefix) => name.starts_with(prefix),
         None => name == device,

@@ -1,0 +1,123 @@
+---
+source: crates/xtask/src/changes/tests.rs
+expression: text
+---
+{
+  "schema": 1,
+  "repo": "https://github.com/ibasho-corp/shuyi-engine",
+  "entries": [
+    {
+      "from": "0000000000000000000000000000000000000000",
+      "to": "dddddddddddddddddddddddddddddddddddddddd",
+      "version": "0.2.0",
+      "commits": [
+        {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "date": "2026-11-25T12:00:00+00:00",
+          "subject": "[2001] A timer takes a Step (#11)",
+          "pr": 11,
+          "ticket": "2001",
+          "tag": null
+        },
+        {
+          "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "date": "2026-11-26T12:00:00+00:00",
+          "subject": "[2002] A label reads better (#12)",
+          "pr": 12,
+          "ticket": "2002",
+          "tag": null
+        },
+        {
+          "sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "date": "2026-11-27T12:00:00+00:00",
+          "subject": "sonar(shuyi-core): three smells (#13)",
+          "pr": 13,
+          "ticket": null,
+          "tag": null
+        },
+        {
+          "sha": "dddddddddddddddddddddddddddddddddddddddd",
+          "date": "2026-11-28T12:00:00+00:00",
+          "subject": "Release 0.2.0 (#14)",
+          "pr": 14,
+          "ticket": null,
+          "tag": "v0.2.0"
+        }
+      ],
+      "api": [
+        {
+          "crate": "shuyi-core",
+          "removed": [
+            "pub fn shuyi_core::timer::Timer::reset(&mut self)"
+          ],
+          "added": [
+            "impl core::fmt::Debug for shuyi_core::timer::Timer"
+          ],
+          "changed": [
+            {
+              "path": "shuyi_core::timer::Timer::new",
+              "old": "pub fn shuyi_core::timer::Timer::new(step: u32) -> Self",
+              "new": "pub fn shuyi_core::timer::Timer::new(step: shuyi_core::Step) -> Self"
+            }
+          ]
+        },
+        {
+          "crate": "shuyi-gone",
+          "removed": [
+            "pub fn shuyi_gone::f()"
+          ],
+          "added": [],
+          "changed": []
+        },
+        {
+          "crate": "shuyi-new",
+          "removed": [],
+          "added": [
+            "pub mod shuyi_new",
+            "pub fn shuyi_new::g()"
+          ],
+          "changed": []
+        }
+      ],
+      "breaking": [
+        {
+          "ticket": "2001",
+          "crates": [
+            "shuyi-core",
+            "shuyi-ui"
+          ],
+          "text": "`Timer::new`: takes a `Step` instead of a `u32`"
+        }
+      ],
+      "behaviour": [
+        {
+          "ticket": "2002",
+          "crates": [
+            "shuyi-ui"
+          ],
+          "text": "the pause label reads `Paused` <not `PAUSE`> & stays \"on\""
+        }
+      ],
+      "migrations": [
+        {
+          "ticket": "2001",
+          "since": "0.2.0",
+          "what": "A timer takes its step as a Step, not a number.",
+          "old": "Timer::new(u32)",
+          "new": "Timer::new(Step)",
+          "before": "let t = Timer::new(60);\n",
+          "after": "let t = Timer::new(Step::from_ticks(60));\n",
+          "find": [
+            "Timer::new(60)"
+          ]
+        }
+      ],
+      "quiet": false
+    },
+    {"from": null, "to": "0000000000000000000000000000000000000000", "version": "0.1.0",
+     "commits": [{"sha": "0000000000000000000000000000000000000000", "date": "2026-11-20T00:00:00Z",
+       "subject": "[2000] Start", "pr": 10, "ticket": "2000", "tag": null}],
+     "api": [], "breaking": [], "behaviour": [], "migrations": [], "quiet": true,
+     "note": "The feed starts here: earlier changes are in the changelog"}
+  ]
+}

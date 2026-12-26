@@ -2,13 +2,22 @@
 //! in both generations of the protocol, and the session.
 //!
 //! - **The old protocol** ([`PROTOCOL_VERSIONS`]): `initialize`, `ping`,
-//!   `tools/list` and `tools/call`, for a client that starts with
-//!   `initialize` and sends no version in a request's `_meta`.
+//!   `resources/list`, `resources/read`, `tools/list` and `tools/call`, for
+//!   a client that starts with `initialize` and sends no version in a
+//!   request's `_meta`.
 //! - **2026-07-28** (`STATELESS`): a request whose `params._meta` holds
 //!   `io.modelcontextprotocol/protocolVersion`. `server/discover`,
-//!   `tools/list`, `tools/call` and `subscriptions/listen`; each result
-//!   carries `resultType` and the server's `serverInfo`, and a version the
-//!   server doesn't know is `-32022`.
+//!   `skills/list` and `skills/get` (MCP's skills extension),
+//!   `resources/list`, `resources/read`, `tools/list`, `tools/call` and
+//!   `subscriptions/listen`; each result carries `resultType` and the
+//!   server's `serverInfo`, and a version the server doesn't know is
+//!   `-32022`.
+//!
+//! The skills and the resources are the engine's docs as the server embeds
+//! them ([`super::resources`]); a server whose session folder is in
+//! another workspace answers that workspace's server's, once it is ready
+//! and while it answers no task's call, so they are the game's pinned
+//! engine's.
 //!
 //! The session (`start` … `stop`) is the process's on both: on stdio one
 //! client has the process, so it needs no handle.
@@ -25,7 +34,9 @@
 //! `input_required` with a `roots/list` to fill in, once. A call whose project
 //! is in another cargo workspace than the server's goes to that
 //! workspace's own server ([`super::forward`]), and the tools the server
-//! lists follow the session folder's.
+//! lists follow the session folder's. That server starts at the roots'
+//! answer when its build could differ from this one's, else at the first
+//! call that needs it (ADR-0223).
 //!
 //! On 2026-07-28, a long tool's call from a client that declared MCP's
 //! tasks extension answers a task at once (`mcp::tasks`): the host's
@@ -33,20 +44,30 @@
 //! has no game until `start`'s task completes (ADR-0159). A call another
 //! workspace's server answers is a task too, its call sent once that
 //! server is ready (ADR-0162).
+//!
+//! A task says how far it has got: its host's last step and
+//! the time it has run are its `statusMessage`, and a call with a
+//! `progressToken` hears each new step as `notifications/progress`. A long
+//! tool's call with a `progressToken` from a client that asked for no task
+//! (any client of the old protocol) is answered the same way, as a task
+//! kept apart whose response is sent when it ends, so the server answers
+//! other requests and sends the notifications meanwhile.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
 use super::attached::Attached;
 use super::forward::{Forward, Forwarding, path_of_uri};
-use super::host::{Reply, Request, failed, no_session, one_off};
+use super::host::{Reply, Request, failed, no_session};
 use super::tasks::{EXTENSION, State, Tasks};
-use super::{StartInput, takes_project, tasked, tool, tools};
+use super::{Expect, Groups, StartInput, group, not_listed, takes_project, tasked, tool, tools_in};
 use crate::contract::codes::{self, Code};
+use crate::contract::dispatch::dispatch;
 use crate::contract::{Op, VERSION};
+use crate::progress::{Built, Step};
 use crate::project::Project;
 
 /// The versions of the old MCP protocol, the one `initialize` starts,
@@ -59,12 +80,22 @@ pub const PROTOCOL_VERSIONS: [&str; 4] = ["2025-06-18", "2025-11-25", "2025-03-2
 const INSTRUCTIONS: &str = "Shuyi Engine's tool contract on a game. Each operation is a tool; \
     the tools that run the game take `project`, the game's folder. To play a game and look at \
     it: `start` (with `project`), then `step`, `scene`, `frame_png` and `events` (`perf` for \
-    the frames' times), `reset` to start over, `stop` at the end; call `start` again after changing the game's code. `start` \
+    the frames' times), `reset` to start over, `stop` at the end; call `start` again after changing the game's code. \
+    Step with `answer: \"new\"` and `expect` (the last answer's `run`, `frames` and `unframed`): each answer \
+    then carries only what is new since the last, and a step on a game that moved is refused; \
+    `new_problems` counts the log's new warnings and errors. `start` \
     with `link` attaches the session to a debug build running in its window instead. A failed \
     answer is an error result with a `code` (`SH0001`): branch on it, and `explain` says what \
-    it means. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
+    it means; a failed `step` with a `result` stopped part way and answers what played: take \
+    it as the last answer (its news, its `expect`), or read `scene` with `answer: \"all\"`. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
     `play a sound`, `Sprite`): it searches the engine's Learn pages, skills, examples and \
-    problem codes at the game's engine revision.";
+    problem codes at the game's engine revision. Each tool's `annotations` say whether it \
+    only reads; its output schema keeps no field's description, which `shuyi schema \
+    <tool>.output` prints (`session.<tool>.output` for the session's) and the resource \
+    `shuyi://schema/<tool>.output` holds. Read a doc whole as a resource, at the engine \
+    revision the game pins: each Learn page is `shuyi://learn/<path>` \
+    (`shuyi://learn/book/actions.md`), each file of a skill `skill://<name>/<path>` \
+    (`skill://shuyi-input/SKILL.md`).";
 
 /// The id of the server's `roots/list` request, and on 2026-07-28 the key
 /// of its `inputRequests` entry.
@@ -82,6 +113,9 @@ const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 const META_SERVER: &str = "io.modelcontextprotocol/serverInfo";
 /// A notification's `_meta` key naming the subscription it is sent on.
 const META_SUBSCRIPTION: &str = "io.modelcontextprotocol/subscriptionId";
+/// MCP's skills extension (SEP-2640), as `server/discover` declares it:
+/// `skills/list` and `skills/get`, with no `resources/directory/read`.
+const SKILLS_EXTENSION: &str = "io.modelcontextprotocol/skills";
 
 /// How long a client may keep what doesn't change while the process runs
 /// (`server/discover`, and a list that follows no folder): an hour, in
@@ -105,6 +139,18 @@ pub trait Link {
     /// The reply to the request [`Self::send`] sent, once it has come, or
     /// why there is none; none while the host works.
     fn reply(&mut self) -> Option<Result<Reply, String>> {
+        None
+    }
+
+    /// How far the host has got with the request sent: its build, then
+    /// the tool's own steps. None if it doesn't say (the default).
+    fn progress(&self) -> Option<Step> {
+        None
+    }
+
+    /// The build of the host's program, once it has finished: none for a
+    /// host that wasn't built (the default).
+    fn built(&self) -> Option<Built> {
         None
     }
 }
@@ -142,6 +188,11 @@ pub struct Server<'a> {
     workspaces: BTreeMap<PathBuf, Option<PathBuf>>,
     /// The projects' own servers, by workspace.
     forwarded: BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+    /// Which server each workspace runs now, counted as they are started:
+    /// a call sent to one that was replaced since is answered by none.
+    instances: BTreeMap<PathBuf, u64>,
+    /// How many of the projects' own servers it has started.
+    started: u64,
     /// The workspace whose server runs the session's game, if not this
     /// server.
     session_at: Option<PathBuf>,
@@ -150,14 +201,34 @@ pub struct Server<'a> {
     follow: Option<PathBuf>,
     /// The workspace whose server's tools it lists, if not its own.
     listing: Option<PathBuf>,
+    /// The workspace whose server answers the skills and the resources, if
+    /// not its own: the followed one, once it is ready, whether or not its
+    /// tools are the same as this server's. Set when the folder moves there,
+    /// it stays when that server fails or is lost: it answers once it is
+    /// ready, started again by a call if need be.
+    docs_at: Option<PathBuf>,
     /// The tools it lists.
     tools: Vec<Value>,
+    /// The groups of tools it lists and answers (`--tools`).
+    groups: Groups,
     /// Whether its own workspace's calls go to a fresh server of it: the
     /// engine moved under it.
     restarted: bool,
+    /// The session's run: it rises by one at each `start` and `reset`, and
+    /// every session answer says it (a host starts afresh each `start`, so
+    /// the server counts).
+    run: u32,
+    /// The frames the session's last answer said it had run.
+    frames: Option<u32>,
+    /// The changes no frame counts the session's last answer said it had
+    /// (`unframed`), if it said.
+    unframed: Option<u32>,
     /// The tasks of the process, and the calls that wait on their hosts or
     /// on another server.
     tasks: Tasks<Work<'a>>,
+    /// The responses to calls answered after their request, waiting to be
+    /// written.
+    outbox: Vec<Value>,
     /// The time now, for a task's times.
     now: fn() -> SystemTime,
 }
@@ -179,6 +250,9 @@ struct Pending<'a> {
     /// root: a fresh server takes the call if the engine moved.
     arguments: Value,
     root: PathBuf,
+    /// Whether the list shown as the call began allows `start`'s
+    /// `server_seconds`, should a fresh server take it.
+    timed: bool,
 }
 
 /// A task's work: a call that waits on its host here, or on another
@@ -197,25 +271,44 @@ struct Away {
     op: Op,
     /// The `tools/call` parameters it is sent.
     params: Value,
+    /// The `progressToken` its steps come under.
+    token: String,
     /// The id it was sent under ([`Forward::send`]); none until the server
     /// is ready.
     id: Option<u64>,
+    /// Which of the workspace's servers it was sent to (its count among
+    /// those started): only that one answers it.
+    instance: Option<u64>,
     /// When it is the engine-moved restart's call to a fresh server of the
     /// server's own workspace: this server's own answer and picture, which
     /// it answers if that one doesn't start.
     fallback: Option<(Value, Option<String>)>,
+    /// Whether its server was still starting (building) when the call
+    /// came, and the `start` listed then names `server_seconds`: a
+    /// `start`'s answer then says how long that took.
+    waits: bool,
 }
 
 impl Away {
     /// The call of the tool of `op` with `arguments`, to the server of
-    /// `workspace`.
+    /// `workspace`, which says how far it has got under a token of its own
+    /// ([`Forward::progress`]).
     fn new(workspace: PathBuf, op: Op, arguments: &Value) -> Self {
+        let n = AWAY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let token = format!("shuyi-away-{n}");
         Self {
             workspace,
             op,
-            params: json!({ "name": op.name(), "arguments": arguments }),
+            params: json!({
+                "name": op.name(),
+                "arguments": arguments,
+                "_meta": { "progressToken": token },
+            }),
+            token,
             id: None,
+            instance: None,
             fallback: None,
+            waits: false,
         }
     }
 }
@@ -230,19 +323,57 @@ enum Replied {
 /// Why a call to a workspace's server has no answer: it isn't running.
 const NOT_RUNNING: &str = "the project's own server isn't running";
 
+/// How many calls this process has sent to other workspaces' servers:
+/// each its own `progressToken`, `shuyi-away-<n>`, so each hears only its
+/// own steps.
+static AWAY_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How far `work` has got: its host's last step, or the server's that
+/// answers it, which says it builds itself until it is ready.
+fn step_of(work: &Work<'_>, forwarded: &BTreeMap<PathBuf, Box<dyn Forward + '_>>) -> Option<Step> {
+    match work {
+        Work::Here(pending) => pending.host.progress(),
+        Work::There(away) if away.id.is_none() => {
+            Some(Step::new("starting the project's own server"))
+        }
+        Work::There(away) => forwarded.get(&away.workspace)?.progress(&away.token),
+    }
+}
+
+/// The `progressToken` a request's `params` carry, if any.
+fn progress_token(params: &Value) -> Option<Value> {
+    params["_meta"]
+        .get("progressToken")
+        .filter(|token| token.is_string() || token.is_number())
+        .cloned()
+}
+
+/// The servers of the projects' workspaces, and which instance each is
+/// ([`Server`]'s `instances`).
+type Servers<'s, 'a> = (
+    &'s mut BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+    &'s BTreeMap<PathBuf, u64>,
+);
+
 /// The response of `away`'s server to its call, once it has come, or why
 /// there is none: none while that server builds or works. The call is
 /// sent once the server is ready; to a server that only answers as it
-/// waits, it is made then if `may_wait`.
-fn poll_away<'a>(
-    forwarded: &mut BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+/// waits, it is made then if `may_wait`. A call sent to a server since
+/// replaced is answered by none: the replacement's ids are its own.
+fn poll_away(
+    servers: Servers<'_, '_>,
     away: &mut Away,
     may_wait: bool,
 ) -> Option<Result<Value, String>> {
+    let (forwarded, instances) = servers;
+    let now = instances.get(&away.workspace).copied();
     let Some(server) = forwarded.get_mut(&away.workspace) else {
         return Some(Err(NOT_RUNNING.to_owned()));
     };
     if let Some(id) = away.id {
+        if away.instance != now {
+            return Some(Err(NOT_RUNNING.to_owned()));
+        }
         return server.response(id);
     }
     if let Err(why) = server.ready(false)? {
@@ -251,11 +382,35 @@ fn poll_away<'a>(
     match server.send("tools/call", &away.params) {
         Ok(Some(id)) => {
             away.id = Some(id);
+            away.instance = now;
             server.response(id)
         }
         Ok(None) if may_wait => Some(server.request("tools/call", &away.params)),
         Ok(None) => None,
         Err(why) => Some(Err(why)),
+    }
+}
+
+/// `answered`, another workspace's server's response to a `start` that
+/// waited for that server to start, with `server_seconds` in its answer's
+/// result: how long that server `took` to start, its build included, in
+/// whole seconds rounded up. Its text is made again from the answer. An
+/// answer with no result (the start failed) is left as it is.
+fn with_server_seconds(answered: &mut Value, took: Option<Duration>) {
+    let Some(took) = took else {
+        return;
+    };
+    let Some(answer) = answered.pointer_mut("/result/structuredContent") else {
+        return;
+    };
+    let Some(result) = answer["result"].as_object_mut() else {
+        return;
+    };
+    let seconds = u32::try_from(took.as_nanos().div_ceil(1_000_000_000)).unwrap_or(u32::MAX);
+    result.insert("server_seconds".to_owned(), json!(seconds));
+    let text = serde_json::to_string_pretty(answer).unwrap_or_default();
+    if let Some(content) = answered.pointer_mut("/result/content/0/text") {
+        *content = json!(text);
     }
 }
 
@@ -305,6 +460,9 @@ const UNSUPPORTED_VERSION: i64 = -32022;
 /// The request needs a capability its client didn't declare: a task's,
 /// from a client without the tasks extension.
 const MISSING_CAPABILITY: i64 = -32021;
+/// The old protocol's code for a resource there is none of (2026-07-28
+/// answers `INVALID_PARAMS`, SEP-2164).
+const RESOURCE_NOT_FOUND: i64 = -32002;
 
 /// A JSON-RPC response to `id` with `result`.
 fn response(id: &Value, result: &Value) -> Value {
@@ -367,6 +525,16 @@ fn project_root(folder: &Path) -> PathBuf {
     Project::find(folder).map_or_else(|_| folder.to_path_buf(), |project| project.root)
 }
 
+impl Drop for Server<'_> {
+    /// Ends its hosts (as its fields drop), and every host in this process
+    /// still ending aside, with what it started, waiting until they have:
+    /// a caller that drops its server and exits leaves none running.
+    fn drop(&mut self) {
+        self.game = None;
+        super::child::finish_aside();
+    }
+}
+
 impl<'a> Server<'a> {
     /// A server in the working folder `cwd`, starting hosts with
     /// `launch`. It answers every call itself until given
@@ -384,12 +552,20 @@ impl<'a> Server<'a> {
             folder: None,
             workspaces: BTreeMap::new(),
             forwarded: BTreeMap::new(),
+            instances: BTreeMap::new(),
+            started: 0,
             session_at: None,
             follow: None,
             listing: None,
-            tools: tools(),
+            docs_at: None,
+            tools: tools_in(Groups::ALL),
+            groups: Groups::ALL,
             restarted: false,
+            run: 0,
+            frames: None,
+            unframed: None,
             tasks: Tasks::default(),
+            outbox: Vec::new(),
             now: SystemTime::now,
         }
     }
@@ -399,6 +575,15 @@ impl<'a> Server<'a> {
     #[must_use]
     pub fn forwarding(mut self, forwarding: Box<dyn Forwarding<'a> + 'a>) -> Self {
         self.forwarding = Some(forwarding);
+        self
+    }
+
+    /// The server, listing and answering only the tools of `groups`: a
+    /// call of another is refused (`-32602`), naming its group.
+    #[must_use]
+    pub(crate) fn listing_groups(mut self, groups: Groups) -> Self {
+        self.groups = groups;
+        self.tools = tools_in(groups);
         self
     }
 
@@ -448,6 +633,9 @@ impl<'a> Server<'a> {
             .get(META_VERSION)
             .filter(|_| method != "initialize");
         match version {
+            None if method == "tools/call" => self
+                .answered_later(id, &params, false)
+                .unwrap_or_else(|| vec![self.of_old(id, method, &params)]),
             None => vec![self.of_old(id, method, &params)],
             Some(Value::String(version)) if version == STATELESS => {
                 self.of_stateless(id, method, &params)
@@ -470,6 +658,12 @@ impl<'a> Server<'a> {
             "notifications/cancelled" => {
                 let ended = &params["requestId"];
                 self.subscriptions.retain(|id| id != ended);
+                // A call answered later is stopped as its task would be: a
+                // forwarded one with its server, whatever that server's
+                // engine knows of cancelling one request.
+                if let Some(task) = self.tasks.answering_call(ended) {
+                    self.cancel(&task);
+                }
                 Vec::new()
             }
             _ => Vec::new(),
@@ -486,6 +680,7 @@ impl<'a> Server<'a> {
                 response(id, &initialize(params))
             }
             "ping" => response(id, &json!({})),
+            "resources/list" | "resources/read" => self.resources(id, method, params, false),
             "tools/list" => response(id, &json!({ "tools": self.tools })),
             "tools/call" => self.tool_call(id, params),
             _ => error(id, METHOD_NOT_FOUND, &format!("Method not found: {method}")),
@@ -499,6 +694,9 @@ impl<'a> Server<'a> {
         let complete = |message| of_2026(message, "complete");
         match method {
             "server/discover" => vec![complete(response(id, &discover()))],
+            "skills/list" | "skills/get" | "resources/list" | "resources/read" => {
+                vec![self.resources(id, method, params, true)]
+            }
             "tools/list" => {
                 // A list that follows the session's folder may change, and
                 // is this client's.
@@ -525,6 +723,10 @@ impl<'a> Server<'a> {
                     && let Some(task) = self.task_call(id, params)
                 {
                     out.push(of_2026(task, "task"));
+                    return out;
+                }
+                if let Some(answered) = self.answered_later(id, params, true) {
+                    out.extend(answered);
                     return out;
                 }
                 out.push(complete(self.tool_call(id, params)));
@@ -554,6 +756,99 @@ impl<'a> Server<'a> {
         }
     }
 
+    /// The response to `skills/list`, `skills/get`, `resources/list` or
+    /// `resources/read` (`method`) with `params`, under `id`, on 2026-07-28
+    /// if `stateless`: the response of the session folder's server
+    /// (`docs_at`), if it answered one with a result, so they are its
+    /// engine's; else its own ([`super::resources`]), and its own too while
+    /// that server answers a task's call, which would hold this one until
+    /// the call ends. An unknown URI is `-32602` on 2026-07-28 and `-32002`
+    /// on the old protocol, with the URI in `data`.
+    ///
+    /// On 2026-07-28 a server that follows the session's folder answers
+    /// what may change with it, as its `tools/list` does: `ttlMs: 0` and
+    /// `cacheScope: "private"`, the followed server's answers too.
+    fn resources(&mut self, id: &Value, method: &str, params: &Value, stateless: bool) -> Value {
+        let (ttl, scope) = if self.forwarding.is_some() {
+            (0, "private")
+        } else {
+            (KEEP_MS, "public")
+        };
+        if let Some(mut answered) = self.forwarded_resources(id, method, params) {
+            if stateless && let Some(result) = answered["result"].as_object_mut() {
+                result.insert("ttlMs".to_owned(), json!(ttl));
+                result.insert("cacheScope".to_owned(), json!(scope));
+            }
+            return answered;
+        }
+        let answered = |mut result: Value| {
+            if !stateless {
+                return response(id, &result);
+            }
+            result["ttlMs"] = json!(ttl);
+            result["cacheScope"] = json!(scope);
+            of_2026(response(id, &result), "complete")
+        };
+        if method.ends_with("/list") {
+            if !params["cursor"].is_null() {
+                return error(
+                    id,
+                    INVALID_PARAMS,
+                    "cursor: the list is one page, with no cursor",
+                );
+            }
+            return answered(if method == "skills/list" {
+                json!({ "skills": super::resources::skills() })
+            } else {
+                json!({ "resources": super::resources::list(stateless) })
+            });
+        }
+        let Some(uri) = params["uri"].as_str() else {
+            return error(id, INVALID_PARAMS, &format!("{method} needs a `uri`"));
+        };
+        let (found, message) = if method == "skills/get" {
+            let skill = super::resources::skill(uri).map(|skill| json!({ "skill": skill }));
+            (skill, format!("No skill is served at {uri}"))
+        } else {
+            (
+                super::resources::read(uri),
+                format!("Resource not found: {uri}"),
+            )
+        };
+        if let Some(result) = found {
+            return answered(result);
+        }
+        let code = if stateless || method == "skills/get" {
+            INVALID_PARAMS
+        } else {
+            RESOURCE_NOT_FOUND
+        };
+        json!({ "jsonrpc": "2.0", "id": id, "error": {
+            "code": code, "message": message, "data": { "uri": uri },
+        } })
+    }
+
+    /// The response under `id` of the session folder's server (`docs_at`)
+    /// to `method` with `params`, as that server sent it, when it has a
+    /// result: none if there is none, it isn't ready or answers a task's
+    /// call, or it answered an error (one older than the method's
+    /// `-32601`) or nothing.
+    fn forwarded_resources(&mut self, id: &Value, method: &str, params: &Value) -> Option<Value> {
+        let workspace = self.docs_at.clone()?;
+        if self.answers_a_task(&workspace) {
+            return None;
+        }
+        let server = self.forwarded.get_mut(&workspace)?;
+        if !matches!(server.ready(false), Some(Ok(()))) {
+            return None;
+        }
+        // Its `_meta` too: a 2026-07-28 request stays one there.
+        let mut answered = server.request(method, params).ok()?;
+        answered.get("result")?;
+        answered["id"] = id.clone();
+        Some(answered)
+    }
+
     /// The notifications that the tools changed: the old protocol's, if a
     /// client said `initialize`, and one on each subscription that wants
     /// them.
@@ -573,8 +868,10 @@ impl<'a> Server<'a> {
 
     /// The client's roots, `listed` (a `roots/list` result): the first is
     /// the session's folder. If it is in another workspace than the
-    /// server's, that workspace's server starts now, so its build runs
-    /// while the agent works, and the server will list its tools.
+    /// server's, whose server could answer otherwise than this one
+    /// ([`Self::starts_now`]), that server starts now, so its build runs
+    /// while the agent works, and the server will list its tools. Else
+    /// this server answers until a call starts it ([`Self::forward_to`]).
     fn rooted(&mut self, listed: &Value) -> Vec<Value> {
         self.client.asked_roots = true;
         let Some(folder) = listed["roots"][0]["uri"].as_str().and_then(path_of_uri) else {
@@ -582,7 +879,14 @@ impl<'a> Server<'a> {
         };
         let root = project_root(&folder);
         self.folder = Some(folder);
-        if let Some(workspace) = self.forward_to(&root) {
+        // The folder's server answers the skills and resources once it is
+        // ready, even if it fails to start now and a later call starts it
+        // again; until then, this server's own.
+        self.docs_at = None;
+        if self.starts_now(&root)
+            && let Some(workspace) = self.forward_to(&root)
+        {
+            self.docs_at = Some(workspace.clone());
             self.follow = Some(workspace);
             return self.polled();
         }
@@ -590,11 +894,34 @@ impl<'a> Server<'a> {
         // moved back from another one.
         self.follow = None;
         self.listing = None;
-        if self.tools == tools() {
+        let own = tools_in(self.groups);
+        if self.tools == own {
             return Vec::new();
         }
-        self.tools = tools();
+        self.tools = own;
         self.changed()
+    }
+
+    /// Whether the server of the project root `root`'s workspace starts at
+    /// the roots' answer: when it runs already, or it is another
+    /// workspace's whose build could differ from this server's
+    /// ([`Forwarding::differs`]), so the session's tools and docs are its
+    /// own at once. One whose build is this server's starts at the first
+    /// call that needs it, which spares a session that calls none its
+    /// build (ADR-0223).
+    fn starts_now(&mut self, root: &Path) -> bool {
+        let Some(workspace) = self.workspace_of(root) else {
+            return false;
+        };
+        if self.forwarded.contains_key(&workspace) {
+            return true;
+        }
+        let own = self.workspace_of(&self.cwd.clone());
+        own.as_ref() != Some(&workspace)
+            && self
+                .forwarding
+                .as_ref()
+                .is_some_and(|forwarding| forwarding.differs(&workspace))
     }
 
     /// The notifications the client gets when the tools it should list
@@ -607,20 +934,49 @@ impl<'a> Server<'a> {
     }
 
     /// [`Self::poll`]'s messages, as JSON. The tasks whose hosts replied
-    /// end first.
+    /// end first: the responses of calls answered later, and each new step
+    /// of a call with a `progressToken`, come before the rest.
     fn polled(&mut self) -> Vec<Value> {
         self.advance();
+        let mut out = std::mem::take(&mut self.outbox);
+        out.extend(self.progress_notes());
+        out.extend(self.followed());
+        out
+    }
+
+    /// The `notifications/progress` of each working task whose call carried
+    /// a `progressToken`, if its step is new.
+    fn progress_notes(&mut self) -> Vec<Value> {
+        let mut notes = Vec::new();
+        for task in self.tasks.working(None) {
+            let forwarded = &self.forwarded;
+            let step = self
+                .tasks
+                .work(&task)
+                .and_then(|work| step_of(work, forwarded));
+            if let Some(note) = step.and_then(|step| self.tasks.progress(&task, &step)) {
+                notes.push(note);
+            }
+        }
+        notes
+    }
+
+    /// The notifications that the tools changed, once the followed server
+    /// is ready ([`Self::poll`]).
+    fn followed(&mut self) -> Vec<Value> {
         let Some(workspace) = self.follow.clone() else {
             return Vec::new();
         };
         // A server answering a task's call would hold the loop on its list
         // until the call ends: it is asked after.
-        let busy = self.tasks.works().any(|work| {
-            matches!(work, Work::There(away) if away.workspace == workspace && away.id.is_some())
-        });
-        if busy {
+        if self.answers_a_task(&workspace) {
             return Vec::new();
         }
+        // The skills are the session folder's server's: not a fresh server
+        // of this one's workspace, followed after the engine moved, while
+        // the folder is in another.
+        let folder = project_root(self.folder());
+        let the_folders = self.workspace_of(&folder).as_ref() == Some(&workspace);
         let Some(server) = self.forwarded.get_mut(&workspace) else {
             self.follow = None;
             return Vec::new();
@@ -632,14 +988,28 @@ impl<'a> Server<'a> {
                 self.follow = None;
                 return Vec::new();
             }
-            Some(Ok(())) => self.follow = None,
+            Some(Ok(())) => {
+                self.follow = None;
+                if the_folders {
+                    self.docs_at = Some(workspace.clone());
+                }
+            }
         }
         let Ok(listed) = server.request("tools/list", &json!({})) else {
             return Vec::new();
         };
-        match listed["result"]["tools"].as_array() {
-            Some(list) if *list != self.tools => {
-                self.tools.clone_from(list);
+        // Its tools of the groups this server lists: an older server
+        // lists every one.
+        let groups = self.groups;
+        let list = listed["result"]["tools"].as_array().map(|list| {
+            list.iter()
+                .filter(|tool| groups.lists(tool["name"].as_str().unwrap_or_default()))
+                .cloned()
+                .collect::<Vec<Value>>()
+        });
+        match list {
+            Some(list) if list != self.tools => {
+                self.tools = list;
                 self.listing = Some(workspace);
                 self.changed()
             }
@@ -653,6 +1023,16 @@ impl<'a> Server<'a> {
             }
             None => Vec::new(),
         }
+    }
+
+    /// Whether the server of `workspace` answers a task's call now: a
+    /// request to it would wait until the call ends.
+    fn answers_a_task(&self, workspace: &Path) -> bool {
+        let now = self.instances.get(workspace).copied();
+        self.tasks.works().any(|work| {
+            matches!(work, Work::There(away)
+                if away.workspace == workspace && away.id.is_some() && away.instance == now)
+        })
     }
 
     /// The response to `tasks/get` or `tasks/cancel` (`method`) with
@@ -672,7 +1052,8 @@ impl<'a> Server<'a> {
             return error(id, INVALID_PARAMS, "taskId: a task's id");
         };
         self.advance();
-        if !self.tasks.has(task) {
+        // A call answered later is no task its client was given.
+        if !self.tasks.has(task) || self.tasks.answers_a_call(task) {
             return error(
                 id,
                 INVALID_PARAMS,
@@ -680,7 +1061,11 @@ impl<'a> Server<'a> {
             );
         }
         let result = if method == "tasks/get" {
-            self.tasks.detailed(task).unwrap_or_default()
+            let forwarded = &self.forwarded;
+            let step = |work: &Work<'a>| step_of(work, forwarded);
+            self.tasks
+                .detailed(task, (self.now)(), step)
+                .unwrap_or_default()
         } else {
             self.cancel(task);
             json!({})
@@ -694,16 +1079,62 @@ impl<'a> Server<'a> {
     /// sent once that server is ready. The task exists before its answer is
     /// sent.
     fn task_call(&mut self, id: &Value, params: &Value) -> Option<Value> {
+        let task = self.new_task(params)?;
+        if let Some(token) = progress_token(params) {
+            self.tasks.heard_by(&task, token);
+        }
+        self.tasks.json(&task).map(|task| response(id, &task))
+    }
+
+    /// The messages for `tools/call` with `params`, under `id`, from a
+    /// client that asked for no task (on 2026-07-28 if `stateless`), when
+    /// the call carries a `progressToken` and its tool is a task's: a task
+    /// kept apart, whose response [`Self::poll`] sends when it ends, its
+    /// steps heard meanwhile. Its response now if it ended at once; none if
+    /// the call isn't one.
+    fn answered_later(
+        &mut self,
+        id: &Value,
+        params: &Value,
+        stateless: bool,
+    ) -> Option<Vec<Value>> {
+        let token = progress_token(params)?;
+        let task = self.new_task(params)?;
+        self.tasks.heard_by(&task, token);
+        self.tasks.answering(&task, id.clone(), stateless);
+        Some(self.answer_of(&task).into_iter().collect())
+    }
+
+    /// The response task `task` owes its `tools/call`, if it has ended and
+    /// owes one: made a 2026-07-28 one if its call was.
+    fn answer_of(&mut self, task: &str) -> Option<Value> {
+        let (answer, stateless) = self.tasks.answer(task)?;
+        Some(if stateless {
+            of_2026(answer, "complete")
+        } else {
+            answer
+        })
+    }
+
+    /// A task of the `tools/call` with `params`: its id. None if its tool
+    /// isn't one ([`tasked`], `start` with `link` not either).
+    fn new_task(&mut self, params: &Value) -> Option<String> {
         let (op, session) = tool(params["name"].as_str()?)?;
         let arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
-        if !tasked(op) || (session && op != Op::Start) || !arguments["link"].is_null() {
+        // A tool of a group it doesn't list is refused as `tools/call` is.
+        if !self.groups.has(group(op, session))
+            || !tasked(op)
+            || (session && op != Op::Start)
+            || !arguments["link"].is_null()
+            // Refused as `tools/call` refuses it, with nothing run.
+            || super::outputs::refused(op, session, &arguments).is_some()
+        {
             return None;
         }
         let (arguments, root) = self.absolute(op, session, arguments);
         if let Some(workspace) = self.forward_to(&root) {
             let state = self.away_task(workspace, op, &root, &arguments)?;
-            let task = self.tasks.make(op, (self.now)(), state);
-            return self.tasks.json(&task).map(|task| response(id, &task));
+            return Some(self.tasks.make(op, (self.now)(), state));
         }
         let prepared = if op == Op::Start {
             self.end_session_elsewhere(None);
@@ -725,8 +1156,7 @@ impl<'a> Server<'a> {
                 }
             }
         };
-        let task = self.tasks.make(op, (self.now)(), state);
-        self.tasks.json(&task).map(|task| response(id, &task))
+        Some(self.tasks.make(op, (self.now)(), state))
     }
 
     /// The state of a task of the tool of `op` with `arguments`, on the
@@ -741,6 +1171,7 @@ impl<'a> Server<'a> {
         arguments: &Value,
     ) -> Option<State<Work<'a>>> {
         let mut workspace = workspace;
+        let arrived = self.arrival(&workspace);
         if op == Op::Start {
             self.end_session_elsewhere(Some(&workspace));
             // Its game there is replaced by this one.
@@ -748,8 +1179,11 @@ impl<'a> Server<'a> {
             // A start there that was building was cancelled with its server.
             workspace = self.forward_to(root)?;
         }
+        let waits = self.timed_since(&workspace, arrived);
         let mut away = Away::new(workspace, op, arguments);
-        Some(match poll_away(&mut self.forwarded, &mut away, false) {
+        away.waits = waits;
+        let servers = (&mut self.forwarded, &self.instances);
+        Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
             None => State::Working(Work::There(away)),
         })
@@ -772,7 +1206,8 @@ impl<'a> Server<'a> {
                     reply.map(Replied::Host)
                 }
                 Some(Work::There(away)) => {
-                    poll_away(&mut self.forwarded, away, true).map(Replied::Server)
+                    let servers = (&mut self.forwarded, &self.instances);
+                    poll_away(servers, away, true).map(Replied::Server)
                 }
                 None => None,
             };
@@ -787,6 +1222,9 @@ impl<'a> Server<'a> {
                 _ => continue,
             };
             self.tasks.ended(&task, state);
+            if let Some(answer) = self.answer_of(&task) {
+                self.outbox.push(answer);
+            }
         }
         self.tasks.expire((self.now)());
     }
@@ -798,13 +1236,16 @@ impl<'a> Server<'a> {
     /// until that one answers.
     fn completed(&mut self, pending: Pending<'a>, reply: Result<Reply, String>) -> State<Work<'a>> {
         let (op, root, arguments) = (pending.op, pending.root.clone(), pending.arguments.clone());
+        let timed = pending.timed;
         let (answer, png) = self.finish(pending, reply);
         let Some(workspace) = self.restart_to(op, &root, &answer) else {
             return ended_as(response(&Value::Null, &tool_result(&answer, png)));
         };
         let mut away = Away::new(workspace, op, &arguments);
+        // The list shown as the task began decides, not the one shown now.
+        away.waits = timed && self.starting(&away.workspace);
         away.fallback = Some((answer, png));
-        match poll_away(&mut self.forwarded, &mut away, false) {
+        match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
             None => State::Working(Work::There(away)),
         }
@@ -814,15 +1255,38 @@ impl<'a> Server<'a> {
     /// (the game's tool program and its build are killed), or the server
     /// that answers it, which is started again on the next call.
     fn cancel(&mut self, id: &str) {
-        if let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled) {
+        if let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled)
+            && (away.id.is_none() || away.instance == self.instances.get(&away.workspace).copied())
+        {
             self.lost(&away.workspace);
+        }
+    }
+
+    /// Stops `start`'s task `task`, which a later `start` replaces. A call
+    /// answered later is answered now, an error result that says so (the
+    /// client that cancels a call hears nothing, as it asked; a task's
+    /// client reads `cancelled`).
+    fn supersede(&mut self, task: &str) {
+        self.cancel(task);
+        if let Some((call, stateless)) = self.tasks.take_answering(task) {
+            let why = "a later `start` replaced this one before its game started";
+            let answer = failed(Op::Start, codes::NO_SESSION, why);
+            let answered = response(&call, &tool_result(&answer, None));
+            self.outbox.push(if stateless {
+                of_2026(answered, "complete")
+            } else {
+                answered
+            });
         }
     }
 
     /// Forgets the server of `workspace`, which stops it, and the session
     /// that ran there: the next call starts it again.
     fn lost(&mut self, workspace: &Path) {
+        // `docs_at` stays: until the next call starts that server again and
+        // it is ready, the server answers the skills itself.
         self.forwarded.remove(workspace);
+        self.instances.remove(workspace);
         if self.session_at.as_deref() == Some(workspace) {
             self.session_at = None;
         }
@@ -837,19 +1301,45 @@ impl<'a> Server<'a> {
         match reply {
             Ok(mut answered) => {
                 answered["id"] = Value::Null;
-                if away.fallback.is_some() && self.follow.is_none() && self.listing.is_none() {
+                if away.op == Op::Start && away.waits {
+                    let took = self.forwarded.get(&away.workspace).and_then(|s| s.took());
+                    with_server_seconds(&mut answered, took);
+                }
+                // The fresh server of this one's workspace lists the
+                // session's tools when the session's folder is in that
+                // workspace (or in none), not when it is in another whose
+                // server hasn't started yet (ADR-0223).
+                let folders = project_root(self.folder());
+                let the_folders = self
+                    .workspace_of(&folders)
+                    .is_none_or(|folders| folders == away.workspace);
+                if away.fallback.is_some()
+                    && self.follow.is_none()
+                    && self.listing.is_none()
+                    && the_folders
+                {
                     self.follow = Some(away.workspace.clone());
                 }
-                if away.op == Op::Start && is_ok(&answered) {
+                if away.op == Op::Start && kept_a_game(&answered) {
                     self.session_at = Some(away.workspace);
+                    self.run += 1;
+                    self.stamp_forwarded(Op::Start, &mut answered);
                 }
                 answered
             }
             Err(why) => {
-                self.lost(&away.workspace);
+                // A server since replaced is the replacement's to lose, and
+                // the restart that started the replacement stands.
+                let now = self.instances.get(&away.workspace).copied();
+                let its_own = away.id.is_none() || away.instance == now;
+                if its_own {
+                    self.lost(&away.workspace);
+                }
                 let (answer, png) = match away.fallback {
                     Some((answer, png)) => {
-                        self.restarted = false;
+                        if its_own {
+                            self.restarted = false;
+                        }
                         (not_restarted(answer, &why), png)
                     }
                     None => (failed(away.op, codes::GAME_PROGRAM, why), None),
@@ -857,6 +1347,58 @@ impl<'a> Server<'a> {
                 response(&Value::Null, &tool_result(&answer, png))
             }
         }
+    }
+
+    /// Whether the `start` it lists may answer `server_seconds`: its own
+    /// list's does, and one it follows from an older engine's server may
+    /// not, whose schema allows no field it doesn't name.
+    fn lists_server_seconds(&self) -> bool {
+        self.tools
+            .iter()
+            .find(|tool| tool["name"] == "start")
+            .is_none_or(|start| {
+                start["outputSchema"]
+                    .to_string()
+                    .contains("\"server_seconds\"")
+            })
+    }
+
+    /// Whether a `start` sent now to the server of `workspace` reports how
+    /// long that server took to start: it is still starting, and the list
+    /// shown now allows the field. Decided as the call begins, so a list
+    /// that changes while it works doesn't change its answer's shape.
+    fn times_server(&mut self, workspace: &Path) -> bool {
+        self.lists_server_seconds() && self.starting(workspace)
+    }
+
+    /// What a call to the server of `workspace` finds as it arrives:
+    /// which of that workspace's servers runs, and whether a `start` sent
+    /// to it now would report `server_seconds` ([`Self::times_server`]).
+    fn arrival(&mut self, workspace: &Path) -> (Option<u64>, bool) {
+        let instance = self.instances.get(workspace).copied();
+        (instance, self.times_server(workspace))
+    }
+
+    /// Whether a call that `arrived` ([`Self::arrival`]) reports
+    /// `server_seconds`, now that it is sent to the server of `workspace`:
+    /// as it arrived, if the same server takes it (stopping the session
+    /// elsewhere first may have given it time to finish starting), or as
+    /// it is now, if a fresh server replaced the one it found.
+    fn timed_since(&mut self, workspace: &Path, arrived: (Option<u64>, bool)) -> bool {
+        let (instance, timed) = arrived;
+        if self.instances.get(workspace).copied() == instance {
+            timed
+        } else {
+            self.times_server(workspace)
+        }
+    }
+
+    /// Whether the server of `workspace` is still starting: it hasn't
+    /// answered `initialize` yet, so a call to it waits for its build.
+    fn starting(&mut self, workspace: &Path) -> bool {
+        self.forwarded
+            .get_mut(workspace)
+            .is_some_and(|server| server.ready(false).is_none())
     }
 
     /// The workspace of the project root `root`, looked up once.
@@ -872,6 +1414,11 @@ impl<'a> Server<'a> {
     /// another server answers for it (one of another workspace, or a fresh
     /// one of its own once restarted), started now if it isn't running.
     /// None when this server answers.
+    ///
+    /// Started for the session folder's workspace (not this server's
+    /// own), it is the one the server follows, as the roots' answer
+    /// follows one it starts: its tools once it is ready, and its skills
+    /// and resources. A call that started it is its first use (ADR-0223).
     fn forward_to(&mut self, root: &Path) -> Option<PathBuf> {
         let workspace = self.workspace_of(root)?;
         let own = self.workspace_of(&self.cwd.clone());
@@ -879,9 +1426,24 @@ impl<'a> Server<'a> {
             return None;
         }
         if !self.forwarded.contains_key(&workspace) {
-            let (words, run_in) = super::forward::words(root, &workspace)?;
+            let folders = project_root(self.folder());
+            let the_folders = own.as_ref() != Some(&workspace)
+                && self.workspace_of(&folders).as_ref() == Some(&workspace);
+            // The session folder's server is started as the roots' answer
+            // starts it, by the folder's project, whichever project of its
+            // workspace the call names: it is the one the session follows,
+            // and every call there shares it.
+            let launch = if the_folders { folders.as_path() } else { root };
+            let (words, run_in) = super::forward::words(launch, &workspace)
+                .or_else(|| super::forward::words(root, &workspace))?;
             let server = self.forwarding.as_ref()?.spawn(&words, &run_in);
             self.forwarded.insert(workspace.clone(), server);
+            self.started += 1;
+            self.instances.insert(workspace.clone(), self.started);
+            if the_folders {
+                self.docs_at = Some(workspace.clone());
+                self.follow = Some(workspace.clone());
+            }
         }
         Some(workspace)
     }
@@ -933,6 +1495,14 @@ impl<'a> Server<'a> {
             }
             return error(id, INVALID_PARAMS, &format!("Unknown tool: {name}"));
         };
+        if !self.groups.has(group(op, session)) {
+            let why = not_listed(name, group(op, session), self.groups);
+            return error(id, INVALID_PARAMS, &why);
+        }
+        // An output path leaving its folder: nothing runs (ticket 3761).
+        if let Some(refused) = super::outputs::refused(op, session, &arguments) {
+            return response(id, &tool_result(&refused, None));
+        }
         let gone = |op: Op, why: String| {
             response(
                 id,
@@ -943,9 +1513,16 @@ impl<'a> Server<'a> {
             // A `start` task that completed elsewhere makes the session there.
             self.advance();
             if let Some(workspace) = self.session_at.clone() {
-                return self
-                    .forwarded_call(&workspace, id, name, &arguments)
+                // This server counts the runs of the session wherever it
+                // runs: each server counts from 1.
+                if let Some(refused) = self.moved(op, &arguments) {
+                    return response(id, &tool_result(&refused, None));
+                }
+                let mut answered = self
+                    .forwarded_call(&workspace, id, name, &without_run(arguments))
                     .unwrap_or_else(|why| gone(op, why));
+                self.stamp_forwarded(op, &mut answered);
+                return answered;
             }
             let (answer, png) = self.call(op, session, arguments);
             return response(id, &tool_result(&answer, png));
@@ -981,11 +1558,18 @@ impl<'a> Server<'a> {
         answer: Value,
         png: Option<String>,
     ) -> Value {
+        // A patch that wrote its file is answered as it is: sent again, it
+        // would edit the file twice, or find it stale and lose its undo.
+        if op == Op::Patch && answer["result"]["written"] == true {
+            return response(id, &tool_result(&answer, png));
+        }
         let Some(workspace) = self.restart_to(op, root, &answer) else {
             return response(id, &tool_result(&answer, png));
         };
+        let waits = self.times_server(&workspace);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
         let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
         away.fallback = Some((answer, png));
         let mut answered = self.away_ended(away, reply);
         answered["id"] = id.clone();
@@ -1031,6 +1615,7 @@ impl<'a> Server<'a> {
         arguments: &Value,
     ) -> Value {
         let mut workspace = workspace;
+        let arrived = self.arrival(&workspace);
         if op == Op::Start {
             self.end_session_elsewhere(Some(&workspace));
             // A start there that was building was cancelled with its server.
@@ -1039,8 +1624,11 @@ impl<'a> Server<'a> {
                 None => return error(id, INTERNAL_ERROR, NOT_RUNNING),
             }
         }
+        let waits = self.timed_since(&workspace, arrived);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
-        let mut answered = self.away_ended(Away::new(workspace, op, arguments), reply);
+        let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
+        let mut answered = self.away_ended(away, reply);
         answered["id"] = id.clone();
         answered
     }
@@ -1058,7 +1646,7 @@ impl<'a> Server<'a> {
             // A `start` still building, here or in another workspace's
             // server, would take the session back.
             for task in self.tasks.working(Some(Op::Start)) {
-                self.cancel(&task);
+                self.supersede(&task);
             }
         }
         if at.is_some()
@@ -1144,11 +1732,23 @@ impl<'a> Server<'a> {
             Err(e) => return (failed(op, codes::GAME_PROGRAM, e), None),
         };
         if op == Op::Start {
+            if let (Some(built), Some(result)) =
+                (pending.host.built(), answer["result"].as_object_mut())
+            {
+                let seconds = u32::try_from(built.took.as_millis().div_ceil(1000));
+                result.insert(
+                    "build_seconds".to_owned(),
+                    json!(seconds.unwrap_or(u32::MAX)),
+                );
+                result.insert("cold_build".to_owned(), json!(built.cold));
+            }
             // A session record that played differently has `ok` false and
             // a result: the game stands on that frame, to look at.
             if answer["ok"] == true || !answer["result"].is_null() {
                 self.game = Some(pending.host);
                 self.command = pending.command;
+                self.run += 1;
+                self.stamp(&mut answer);
             }
             if let Some(list) = answer["limits"].as_array_mut() {
                 list.extend(pending.limits.into_iter().map(Value::String));
@@ -1179,16 +1779,40 @@ impl<'a> Server<'a> {
             return answered(failed(op, codes::WRONG_ARGUMENTS, error));
         }
         let project = self.project(folder.as_deref());
-        let runs_in_game = crate::contract::cli::runs_the_game(op.name())
+        // A write never falls back to the session's folder from a project
+        // named and not found: it could write a file of the same name there.
+        // `absolute` names the session's folder when the call names none:
+        // that one still patches from the folder outside a project.
+        let named = folder
+            .as_deref()
+            .is_some_and(|folder| Path::new(folder) != self.folder());
+        // Nor from a project file that is there and doesn't load, or that
+        // the lookup passed over.
+        if op == Op::Patch {
+            // From the session's folder, as `project` reads it.
+            let start = folder
+                .as_deref()
+                .map_or_else(|| self.folder().to_path_buf(), |f| self.folder().join(f));
+            // A `shuyi.ron` the lookup passed over first: a project named
+            // there is one that doesn't read, not one that isn't there.
+            let refused = crate::patch_refusal(&start, &project).or_else(|| match &project {
+                Err((code, error)) if named => Some((*code, error.clone())),
+                _ => None,
+            });
+            if let Some((code, error)) = refused {
+                return answered(failed(op, code, error));
+            }
+        }
+        let runs_in_game = op.runs_the_game()
             && project
                 .as_ref()
                 .is_ok_and(|project| project.config.game.is_some());
         let cwd = self.folder().to_path_buf();
         if !runs_in_game {
-            return answered(one_off(op, arguments, &cwd, &project, None));
+            return answered(dispatch(op, arguments, &cwd, &project, None));
         }
         let Ok(project) = project else {
-            return answered(one_off(op, arguments, &cwd, &project, None));
+            return answered(dispatch(op, arguments, &cwd, &project, None));
         };
         let host = match self.launch.launch(&project) {
             Ok(host) => host,
@@ -1206,6 +1830,7 @@ impl<'a> Server<'a> {
             limits: Vec::new(),
             arguments: Value::Null,
             root: project.root,
+            timed: self.lists_server_seconds(),
         })
     }
 
@@ -1242,7 +1867,7 @@ impl<'a> Server<'a> {
         };
         let mut limits = Vec::new();
         for task in self.tasks.working(Some(Op::Start)) {
-            self.cancel(&task);
+            self.supersede(&task);
             limits.push(format!(
                 "the start that was building (task `{task}`) was cancelled"
             ));
@@ -1271,6 +1896,10 @@ impl<'a> Server<'a> {
                 return answered(failed(op, codes::WRONG_ARGUMENTS, error));
             }
             let (attached, mut answer) = Attached::start(to);
+            if attached.is_some() {
+                self.run += 1;
+                self.stamp(&mut answer);
+            }
             self.attached = attached;
             if let Some(list) = answer["limits"].as_array_mut() {
                 list.extend(limits.into_iter().map(Value::String));
@@ -1304,6 +1933,7 @@ impl<'a> Server<'a> {
             limits,
             arguments: Value::Null,
             root: project.root,
+            timed: self.lists_server_seconds(),
         })
     }
 
@@ -1311,6 +1941,95 @@ impl<'a> Server<'a> {
     /// while `start`'s task builds it, which the answer names.
     fn in_session(&mut self, op: Op, arguments: Value) -> (Value, Option<String>) {
         self.advance();
+        let (mut answer, png) = self.in_session_answer(op, arguments);
+        if op == Op::Reset && answer["result"].is_object() {
+            self.run += 1;
+        }
+        // `stop` answers only the frames: the session is over.
+        if op != Op::Stop {
+            self.stamp(&mut answer);
+        }
+        (answer, png)
+    }
+
+    /// `answer`'s result (a session answer's) with the session's `run`,
+    /// its frames and `unframed` kept as the session's last: a `step` that
+    /// stopped part way answers them too.
+    fn stamp(&mut self, answer: &mut Value) {
+        if let Some(result) = answer["result"].as_object_mut() {
+            result.insert("run".to_owned(), json!(self.run));
+            if let Some(frames) = result.get("frames").and_then(Value::as_u64) {
+                let count = |name: &str| {
+                    let count = result.get(name).and_then(Value::as_u64);
+                    count.and_then(|n| u32::try_from(n).ok())
+                };
+                self.frames = u32::try_from(frames).ok();
+                self.unframed = count("unframed");
+            }
+        }
+    }
+
+    /// `answered`, the response of another workspace's server to session
+    /// tool `op`, with this server's `run` in its answer (a `reset` there
+    /// raises it), and its text made again from the answer.
+    fn stamp_forwarded(&mut self, op: Op, answered: &mut Value) {
+        let Some(mut answer) = answered.pointer("/result/structuredContent").cloned() else {
+            return;
+        };
+        if op == Op::Reset && answer["result"].is_object() {
+            self.run += 1;
+        }
+        if op == Op::Stop {
+            return;
+        }
+        self.stamp(&mut answer);
+        if let Some(text) = answered.pointer_mut("/result/content/0/text") {
+            *text = json!(serde_json::to_string_pretty(&answer).unwrap_or_default());
+        }
+        answered["result"]["structuredContent"] = answer;
+    }
+
+    /// The refusal of `op`'s call with `arguments` when it `expect`s a run
+    /// the session isn't on: checked here, since the host starts afresh at
+    /// each `start` (the host checks the frame).
+    fn moved(&self, op: Op, arguments: &Value) -> Option<Value> {
+        if !matches!(op, Op::Step | Op::FramePng) {
+            return None;
+        }
+        // `run` read on its own: an `expect` with a field this server
+        // doesn't know is still checked here, before `without_run` drops it.
+        let run = arguments
+            .pointer("/expect/run")
+            .filter(|run| !run.is_null())?;
+        let Some(run) = run.as_u64() else {
+            let error = format!("expect.run: a run, as an answer gave it, not {run}");
+            return Some(failed(op, codes::WRONG_ARGUMENTS, error));
+        };
+        let expect: Expect =
+            serde_json::from_value(arguments["expect"].clone()).unwrap_or_default();
+        let expect = Expect {
+            run: u32::try_from(run).ok(),
+            ..expect
+        };
+        (u64::from(self.run) != run).then(|| {
+            let now = super::news::OnNow {
+                run: Some(self.run),
+                frames: self.frames,
+                unframed: self.unframed,
+            };
+            let error = super::news::moved_error(&expect, now);
+            failed(op, codes::SESSION_MOVED, error)
+        })
+    }
+
+    /// Session tool `op`'s answer to `arguments`, and its picture, before
+    /// the server stamps it.
+    fn in_session_answer(&mut self, op: Op, arguments: Value) -> (Value, Option<String>) {
+        if (self.game.is_some() || self.attached.is_some())
+            && let Some(refused) = self.moved(op, &arguments)
+        {
+            return (refused, None);
+        }
         if let Some(attached) = self.attached.as_mut() {
             let answered = attached.call(op, arguments);
             if attached.ended() {
@@ -1320,10 +2039,16 @@ impl<'a> Server<'a> {
         }
         let Some(game) = self.game.as_mut() else {
             if let Some(task) = self.tasks.working(Some(Op::Start)).first() {
-                let why = format!(
-                    "no game is running yet: `start` is building it, as task `{task}`; call this \
-                     again once `tasks/get` says the task completed"
-                );
+                let why = if self.tasks.answers_a_call(task) {
+                    "no game is running yet: `start` is building it; call this again once \
+                     `start` has answered"
+                        .to_owned()
+                } else {
+                    format!(
+                        "no game is running yet: `start` is building it, as task `{task}`; call \
+                         this again once `tasks/get` says the task completed"
+                    )
+                };
                 return (failed(op, codes::NO_SESSION, why), None);
             }
             return (no_session(op), None);
@@ -1348,6 +2073,22 @@ impl<'a> Server<'a> {
     }
 }
 
+/// A session call's `arguments` without `expect.run`, for another
+/// workspace's server, which counts its own runs: this server checked it.
+fn without_run(mut arguments: Value) -> Value {
+    if let Some(expect) = arguments.get_mut("expect").and_then(Value::as_object_mut) {
+        expect.remove("run");
+    }
+    arguments
+}
+
+/// Whether the response `answered` to a `start` kept a game there, as
+/// [`Server::finish`] keeps one here: `ok`, or a result all the same (a
+/// session record that played differently stands on that frame).
+fn kept_a_game(answered: &Value) -> bool {
+    is_ok(answered) || !answered["result"]["structuredContent"]["result"].is_null()
+}
+
 /// Whether the response `answered` holds a tool result that isn't an
 /// error.
 fn is_ok(answered: &Value) -> bool {
@@ -1364,13 +2105,17 @@ fn declares_tasks(params: &Value) -> bool {
 }
 
 /// `server/discover`'s result, before its `resultType` and `serverInfo`:
-/// the versions a request may name in `_meta`, the tools, the tasks
-/// extension, what the server is for, and that it keeps for the process's
-/// life.
+/// the versions a request may name in `_meta`, the tools, the resources,
+/// the tasks and skills extensions, what the server is for, and that it
+/// keeps for the process's life.
 fn discover() -> Value {
     json!({
         "supportedVersions": [STATELESS],
-        "capabilities": { "tools": { "listChanged": true }, "extensions": { EXTENSION: {} } },
+        "capabilities": {
+            "tools": { "listChanged": true },
+            "resources": {},
+            "extensions": { EXTENSION: {}, SKILLS_EXTENSION: {} },
+        },
         "instructions": INSTRUCTIONS,
         "ttlMs": KEEP_MS,
         "cacheScope": "public",
@@ -1454,7 +2199,8 @@ pub fn stale(answer: &Value, version: u32, command: &str) -> Option<String> {
     })
 }
 
-/// `initialize`'s result: the protocol version, the tools, the server.
+/// `initialize`'s result: the protocol version, the tools and the
+/// resources, the server.
 fn initialize(params: &Value) -> Value {
     let asked = params.get("protocolVersion").and_then(Value::as_str);
     let version = asked
@@ -1462,7 +2208,7 @@ fn initialize(params: &Value) -> Value {
         .unwrap_or(PROTOCOL_VERSIONS[0]);
     json!({
         "protocolVersion": version,
-        "capabilities": { "tools": { "listChanged": true } },
+        "capabilities": { "tools": { "listChanged": true }, "resources": {} },
         "serverInfo": server_info(),
         "instructions": INSTRUCTIONS,
     })

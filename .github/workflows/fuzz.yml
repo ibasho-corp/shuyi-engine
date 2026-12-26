@@ -1,0 +1,195 @@
+name: Fuzz
+
+# Coverage-guided fuzzing (tickets 2020, 3552 and 1140, ADR-0172):
+# cargo-fuzz runs each target of the fuzz crate (`fuzz/`, outside the
+# workspace) in a job of its own. `formats` runs every registered format on
+# each input, `pack` opens it as a pack and as a plan for one, `script` runs
+# it as a script in the sandbox, `net_messages` reads it as a lockstep
+# message, decoded and through a session; each twice, so two results from
+# the same bytes are a crash too.
+#
+# A pull request that changes what the targets build or check
+# (changes.yml's `assets`) fuzzes each for 60 seconds; the weekly run for 15
+# minutes each, then minimizes the corpus (`cargo fuzz cmin`) and saves it
+# for the next runs to start from. Nothing else differs. A crash fails the
+# job and uploads its input: it becomes a bug ticket, and its fix's PR keeps
+# the input in its crate's `tests/fuzz-regressions/`, which `cargo test
+# --workspace` replays on stable.
+#
+# Linux only, on a dated nightly (cargo-fuzz's sanitizers need one): never
+# on Windows, never on Nick's machine, never in the gates.
+
+on:
+  # A pull request's run is CI's (ticket 3593, ADR-0188): `ci.yml` calls
+  # this workflow with its own `changes` job's outputs, so a pull request
+  # classifies its files once. No input (the schedule, a dispatch) runs it.
+  workflow_call:
+    inputs:
+      assets:
+        description: "`changes.yml`'s `assets` output; 'false' skips the run"
+        type: string
+        default: ""
+  schedule:
+    - cron: "0 6 * * 0" # Sunday 06:00 UTC, away from Monday's mutants
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A run of its own, never cancelled: called by CI, the caller's run is
+# the group's, and a push to `main` must not cancel the job of the push
+# before it; a schedule's or a dispatch's run replaces no other (ticket
+# 3905, `cargo xtask ci-jobs --check`). A pull request's stale run is
+# cancelled whole by CI's `changes` (ADR-0226).
+concurrency:
+  group: fuzz-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+  CARGO_TERM_COLOR: always
+  # The nightly the targets build with, set once here. It moves when it no
+  # longer builds the fuzz crate, or cargo-fuzz needs a newer one: to the
+  # newest nightly that builds, in a PR of its own. It never moves with the
+  # stable pin in rust-toolchain.toml (the bump-rust skill), which `cargo
+  # xtask check-toolchain` checks and this isn't.
+  FUZZ_TOOLCHAIN: nightly-2026-11-28
+
+jobs:
+  fuzz:
+    if: inputs.assets != 'false'
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [formats, pack, script, net_messages]
+    env:
+      TARGET: ${{ matrix.target }}
+      # 60 seconds on a pull request, 900 each on the weekly run.
+      SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && '60' || '900' }}
+      # 512 MiB is eight times the biggest allocation a small file may
+      # cause: a PNG's pixels at `image::MAX_SIDE`, 4096 × 4096 × 4 bytes.
+      # The engine leaks a few names on purpose (an atlas's, a baked
+      # atlas's): memory is bounded by `-rss_limit_mb`, and LeakSanitizer
+      # is off so those aren't counted as crashes: libFuzzer's during the
+      # runs, and AddressSanitizer's own at the process's exit, which
+      # failed the `pack` target's first run on 66 leaked bytes.
+      LIBFUZZER_LIMITS: -timeout=10 -rss_limit_mb=2048 -malloc_limit_mb=512 -detect_leaks=0
+      ASAN_OPTIONS: detect_leaks=0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The stable pin, for rustfmt and for installing cargo-fuzz.
+      - run: bash scripts/install-rust.sh
+      - name: Install the fuzz nightly
+        run: bash scripts/install-rust.sh toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          workspaces: fuzz
+          shared-key: fuzz-${{ env.FUZZ_TOOLCHAIN }}
+      # cargo-fuzz 0.13.2 (MIT OR Apache-2.0): a tool, not a dependency.
+      - name: Install cargo-fuzz
+        run: cargo install --locked cargo-fuzz --version 0.13.2
+      # `cargo fmt --all` doesn't reach a crate outside the workspace.
+      - name: Check the fuzz crate's format
+        run: cargo fmt --manifest-path fuzz/Cargo.toml --check
+      # The workspace's own `cargo deny` never sees the fuzz crate: its
+      # dependencies against the root deny.toml (libfuzzer-sys's NCSA
+      # exception says why it may).
+      # Fetched with retries, then checked offline (ticket 4232).
+      - uses: ./.github/actions/cargo-deny
+        with:
+          manifests: fuzz/Cargo.toml
+      - name: Check the fuzz crate's dependencies
+        run: cargo deny --offline --all-features --manifest-path fuzz/Cargo.toml check
+      - name: Restore the corpus
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      # The seeds, copied flat, each named by its SHA-1 as libFuzzer names
+      # its own, so two files of one name don't collide: the kept inputs,
+      # and for `formats` the repository's own asset files, for `script`
+      # every tracked script.
+      - name: Seed the corpus
+        run: |
+          set -euo pipefail
+          corpus="fuzz/corpus/$TARGET"
+          mkdir -p "$corpus"
+          seed() {
+            while IFS= read -r -d '' file; do
+              cp "$file" "$corpus/$(sha1sum < "$file" | cut -d' ' -f1)"
+            done
+          }
+          kept() {
+            git ls-files -z -- "$1" | { grep -zv '/README\.md$' || true; } | seed
+          }
+          case "$TARGET" in
+            formats)
+              kept crates/assets/tests/fuzz-regressions/formats
+              git ls-files -z -- ':(glob)examples/*/files/**' \
+                ':(glob)templates/**/crates/game/files/**' ':(glob)crates/assets/targets/*.ron' \
+                crates/assets/src/keymap/sample.ron | seed
+              ;;
+            pack)
+              kept crates/assets/tests/fuzz-regressions/pack
+              ;;
+            script)
+              kept crates/script/tests/fuzz-regressions
+              git ls-files -z -- '*.rhai' | seed
+              ;;
+            net_messages)
+              kept crates/net/tests/fuzz-regressions
+              ;;
+          esac
+          echo "$(find "$corpus" -type f | wc -l) inputs in $corpus"
+      # A target's dictionary, `fuzz/<target>.dict`, when it has one: words
+      # libFuzzer rarely spells by chance.
+      - name: Fuzz
+        run: |
+          set -euo pipefail
+          dict=()
+          if [ -f "fuzz/$TARGET.dict" ]; then
+            dict=("-dict=$PWD/fuzz/$TARGET.dict")
+          fi
+          cargo +"$FUZZ_TOOLCHAIN" fuzz run "$TARGET" "fuzz/corpus/$TARGET" -- \
+            -max_total_time="$SECONDS_TO_RUN" $LIBFUZZER_LIMITS "${dict[@]}"
+      # cargo-fuzz 0.13.2's `cmin` exits 0 when libFuzzer fails (it prints
+      # "Failed to minimize corpus" and keeps the corpus as it was): that
+      # line fails the step, so a crash while merging is a crash, and the
+      # corpus isn't saved.
+      - name: Minimize the corpus
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/cmin.log"
+          cargo +"$FUZZ_TOOLCHAIN" fuzz cmin "$TARGET" "fuzz/corpus/$TARGET" -- \
+            $LIBFUZZER_LIMITS 2>&1 | tee "$log"
+          if grep -q '^Failed to minimize corpus' "$log"; then
+            echo "::error::cargo fuzz cmin failed to minimize the corpus"
+            exit 1
+          fi
+      # A pull request's run never saves: only the weekly corpus is kept, and
+      # only from the default branch (ticket 3923).
+      - name: Save the corpus
+        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+      - name: Upload the crash
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}-${{ github.run_id }}
+          path: fuzz/artifacts/${{ matrix.target }}/
+          if-no-files-found: ignore

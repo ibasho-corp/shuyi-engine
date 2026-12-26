@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use shuyi::core::bots::playtest::{Measures, PlayedTry, Tried};
 use shuyi::core::bots::{Bot, play};
-use shuyi::core::{Dir, Limits, Made, Solve, TurnRules, solve};
+use shuyi::core::{Dir, Limits, Made, Solve, TurnRules, solve_keyed};
 use shuyi::platform::harness::Harness;
 use shuyi::prelude::*;
 use shuyi::ui::input::fit::Controls;
@@ -17,7 +17,7 @@ use shuyi_cli::serde_json::json;
 use shuyi_cli::{BasicTools, GameArg, GameLang, GameOption, GameTools, PlaytestPlan};
 
 use crate::action::Action;
-use crate::board::{Board, Terrain};
+use crate::board::{Board, TERRAINS};
 use crate::rules::{Command, Puzzle};
 use crate::stages::Own;
 use crate::{Data, made};
@@ -41,10 +41,9 @@ impl LineBot {
     /// that is a proof), the search stopped at its limit, or the rules
     /// refused a step they listed.
     pub fn new(puzzle: &Puzzle) -> Result<Self, String> {
-        // The puzzle counts its turns, so no state repeats and the search
-        // keeps more than the default's 100 000: level 5 takes 165 280.
-        let limits = Limits::DEFAULT.with_states(1_000_000);
-        let found = solve(puzzle, |_| true, limits).map_err(|e| e.to_string())?;
+        // The puzzle counts its turns, so the search compares its key
+        // instead: each place and set of boxes is kept once.
+        let found = solve_keyed(puzzle, |_| true, Limits::DEFAULT).map_err(|e| e.to_string())?;
         match found {
             Solve::Solved { mut commands, .. } => {
                 commands.reverse();
@@ -96,7 +95,7 @@ pub fn scene(h: &Harness<Data>) -> Result<Scene, String> {
         .screen::<Board>()
         .ok_or_else(|| format!("no level is open (the top screen is `{}`)", h.top_screen()))?;
     let map = board.scene(Board::view_tiles());
-    let mut scene = Scene::new("board", "grid map", map.to_text(&Terrain));
+    let mut scene = Scene::new("board", "grid map", map.to_text(&TERRAINS));
     scene.data = json!({
         "level": board.level,
         "moves": board.history.len(),

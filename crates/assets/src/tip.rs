@@ -22,6 +22,7 @@ use shuyi_core::text::{Part, split_tokens};
 
 /// How much text a tip's box holds, in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TipLimits {
     /// Most text lines a tip may have.
     pub text_lines: usize,
@@ -33,10 +34,40 @@ pub struct TipLimits {
     pub how_lines: usize,
 }
 
+impl TipLimits {
+    /// A box of `text_lines` lines of `line_chars` cells: a width then a
+    /// height, as [`DialogueLimits::new`](crate::dialogue::DialogueLimits::new)
+    /// takes them. A title as long as a line, and no `how`.
+    #[must_use]
+    pub const fn new(line_chars: usize, text_lines: usize) -> Self {
+        Self {
+            text_lines,
+            line_chars,
+            title_chars: line_chars,
+            how_lines: 0,
+        }
+    }
+
+    /// The same box, its title at most `title_chars` long.
+    #[must_use]
+    pub const fn with_title_chars(mut self, title_chars: usize) -> Self {
+        self.title_chars = title_chars;
+        self
+    }
+
+    /// The same box, a tip's `how` at most `how_lines` lines.
+    #[must_use]
+    pub const fn with_how_lines(mut self, how_lines: usize) -> Self {
+        self.how_lines = how_lines;
+        self
+    }
+}
+
 /// One tip; `T` is the game's triggers.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[serde(bound = "T: DeserializeOwned")]
+#[non_exhaustive]
 pub struct Tip<T> {
     /// Stable id (`snake_case`); what is remembered once the tip was seen.
     pub id: String,
@@ -81,9 +112,18 @@ struct RawFile<T> {
 
 /// Every tip, in file order.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TipTable<T> {
     /// The tips.
     pub tips: Vec<Tip<T>>,
+}
+
+impl<T> TipTable<T> {
+    /// The table of `tips`, in file order.
+    #[must_use]
+    pub const fn new(tips: Vec<Tip<T>>) -> Self {
+        Self { tips }
+    }
 }
 
 impl<T> Default for TipTable<T> {
@@ -101,6 +141,7 @@ impl<T: PartialEq + Copy> TipTable<T> {
 
 /// What [`from_source`] checks tips against besides their box: which
 /// placeholders exist, and what is wrong with a tip's face.
+#[non_exhaustive]
 pub struct TipRules<'a> {
     /// How much text the box holds.
     pub limits: TipLimits,
@@ -115,6 +156,28 @@ pub struct TipRules<'a> {
     pub face_problem: &'a dyn Fn(&str) -> Option<String>,
     /// The face of a tip that names none.
     pub default_face: &'a str,
+}
+
+impl<'a> TipRules<'a> {
+    /// Tips in a box of `limits`, measured by `widths`, their
+    /// placeholders the ones `placeholder` accepts, their faces judged by
+    /// `face_problem`, and `default_face` for a tip that names none.
+    #[must_use]
+    pub const fn new(
+        limits: TipLimits,
+        widths: &'a CellWidths,
+        placeholder: &'a dyn Fn(&str) -> bool,
+        face_problem: &'a dyn Fn(&str) -> Option<String>,
+        default_face: &'a str,
+    ) -> Self {
+        Self {
+            limits,
+            widths,
+            placeholder,
+            face_problem,
+            default_face,
+        }
+    }
 }
 
 /// Parses and validates tips `source`, attributing errors to `file`: ids

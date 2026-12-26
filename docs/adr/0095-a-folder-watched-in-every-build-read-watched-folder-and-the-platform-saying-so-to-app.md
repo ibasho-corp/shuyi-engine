@@ -1,10 +1,14 @@
 # ADR-0095: A folder watched in every build: `read_watched_folder`, and the platform saying so to `App`
 
-- **Status:** Accepted; amends ADR-0071 §1 (a build that ships asks for
-  changed files when the game named a folder to watch)
+- **Status:** Accepted
 - **Date:** 2026-11-09
 - **Related tickets:** 2585 (this), 2220 (hot reload), game#0764 (a
   script preview for writers)
+- **Amends:** ADR-0071 §1 (a build that ships asks for changed files when
+  the game named a folder to watch)
+- **Governs:** `crates/app/src/watch.rs`, `crates/platform/src/app.rs`,
+  `crates/app/src/backend.rs`, `crates/platform/src/headless.rs`,
+  `crates/platform/src/platform.rs`
 
 ## Context
 

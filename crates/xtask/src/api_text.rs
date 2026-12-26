@@ -8,14 +8,19 @@
 //! deprecation, read from rustdoc's JSON ([`rustdoc_index`]). A line with
 //! no item in the index (an `impl`, a trait's method) is written alone.
 //! pages.yml writes them into the site's `api/`, beside rustdoc's HTML, and
-//! `llms.txt` links each.
+//! `llms.txt` links each. `--plain <dir>`, beside `--out` or alone, writes
+//! `<dir>/<package>.txt`: the listing's lines as [`api::listing`] returns
+//! them, with no header and no doc sentence, which `cargo xtask changes`
+//! diffs against the last build's (ticket 3455).
 //!
 //! `--check` writes nothing, and fails on what [`check`] finds between
 //! `site/data/engine-terms.toml` (appendix A's table and the names agents
 //! guess) and the crates: a path that names no public item, an alias the
 //! data gives an item that it lacks, a `doc(alias)` the data lacks, and a
 //! "none yet" row whose ticket is done ([`shape`], which the tests hold the
-//! data to as well). CI's `api` job runs it, as it has the nightly.
+//! data to as well). It also fails on a public item whose name holds a UK
+//! spelling of [`UK_SPELLINGS`] and isn't `#[deprecated]` ([`spellings`],
+//! ticket 3442, ADR-0170). CI's `api` job runs it, as it has the nightly.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
@@ -41,20 +46,36 @@ const NONE_YET: &str = "none yet";
 /// What `cargo xtask api-text` was asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Options {
-    /// `--out <dir>`: write the files there.
-    Out(PathBuf),
+    /// `--out <dir>`, `--plain <dir>` or both: the text files go in `out`,
+    /// the plain listings in `plain`.
+    Write {
+        out: Option<PathBuf>,
+        plain: Option<PathBuf>,
+    },
     /// `--check`: check the terms against the crates, and write nothing.
     Check,
 }
 
 impl Options {
-    /// `--out <dir>` or `--check`; `None` for anything else.
+    /// `--check`, or `--out <dir>` and `--plain <dir>`, either or both, each
+    /// once; `None` for anything else.
     pub fn parse(args: &[String]) -> Option<Self> {
-        match args {
-            [flag] if flag == "--check" => Some(Self::Check),
-            [flag, dir] if flag == "--out" => Some(Self::Out(PathBuf::from(dir))),
-            _ => None,
+        if let [flag] = args {
+            return (flag == "--check").then_some(Self::Check);
         }
+        let (mut out, mut plain) = (None, None);
+        for pair in args.chunks(2) {
+            let slot = match pair[0].as_str() {
+                "--out" => &mut out,
+                "--plain" => &mut plain,
+                _ => return None,
+            };
+            if slot.is_some() {
+                return None;
+            }
+            *slot = Some(PathBuf::from(pair.get(1)?));
+        }
+        (out.is_some() || plain.is_some()).then_some(Self::Write { out, plain })
     }
 }
 
@@ -304,6 +325,92 @@ pub fn check(
     errors
 }
 
+/// The UK spellings no public item's name holds, each with its US one
+/// (ADR-0170): identifiers are spelled as `Color` and Rust's own crates
+/// are. `grey` is a US spelling too, and isn't here.
+pub const UK_SPELLINGS: [(&str, &str); 8] = [
+    ("centre", "center"),
+    ("centred", "centered"),
+    ("colour", "color"),
+    ("behaviour", "behavior"),
+    ("normalise", "normalize"),
+    ("initialise", "initialize"),
+    ("favour", "favor"),
+    ("licence", "license"),
+];
+
+/// The longest UK spelling of [`UK_SPELLINGS`] that `name` holds, in any
+/// case, with its US one.
+pub fn uk_spelling(name: &str) -> Option<(&'static str, &'static str)> {
+    let lower = name.to_ascii_lowercase();
+    UK_SPELLINGS
+        .iter()
+        .filter(|(uk, _)| lower.contains(uk))
+        .max_by_key(|(uk, _)| uk.len())
+        .copied()
+}
+
+/// `name` with each UK spelling of [`UK_SPELLINGS`] in it spelled the US
+/// way, in its own case: `print_centred` → `print_centered`, `SharedColour`
+/// → `SharedColor`, `GIF_COLOURS` → `GIF_COLORS`.
+pub fn us_name(name: &str) -> String {
+    let mut out = name.to_owned();
+    let mut pairs = UK_SPELLINGS.to_vec();
+    pairs.sort_by_key(|(uk, _)| std::cmp::Reverse(uk.len()));
+    for (uk, us) in pairs {
+        let capital = |word: &str| {
+            let mut chars = word.chars();
+            chars.next().map_or_else(String::new, |first| {
+                first.to_ascii_uppercase().to_string() + chars.as_str()
+            })
+        };
+        for (from, to) in [
+            (uk.to_owned(), us.to_owned()),
+            (capital(uk), capital(us)),
+            (uk.to_ascii_uppercase(), us.to_ascii_uppercase()),
+        ] {
+            out = out.replace(&from, &to);
+        }
+    }
+    out
+}
+
+/// What the spelling check finds in `indexes`: each public item, not
+/// `#[deprecated]`, at a path whose last name holds a UK spelling, a line
+/// for each such name.
+pub fn spellings(indexes: &[Index]) -> Vec<String> {
+    let mut errors = Vec::new();
+    for index in indexes {
+        for item in index.items() {
+            if item.deprecated.is_some() {
+                continue;
+            }
+            let mut seen = BTreeSet::new();
+            for path in &item.paths {
+                let name = path.rsplit("::").next().unwrap_or_default();
+                let Some((uk, _)) = uk_spelling(name) else {
+                    continue;
+                };
+                if !seen.insert(name) {
+                    continue;
+                }
+                let keep = if item.kind == "struct_field" {
+                    "a field has no alias: write its `Breaking:` line, and keep a file's key \
+                     with a serde `rename`, the US one its `alias`"
+                        .to_owned()
+                } else {
+                    format!("keep `{name}` one release as a `#[deprecated]` alias")
+                };
+                errors.push(format!(
+                    "`{path}` holds the UK spelling `{uk}`: name it `{}`, and {keep} (ADR-0170)",
+                    us_name(name)
+                ));
+            }
+        }
+    }
+    errors
+}
+
 /// The words a listing line has between `pub ` and an item's path.
 const LISTING_WORDS: [&str; 15] = [
     "const ",
@@ -486,11 +593,21 @@ pub fn text(lib: &str, description: &str, listing: &[String], index: &Index) -> 
     out
 }
 
-/// A crate of `api.toml`: rustdoc's folder name and its words.
-#[derive(Debug, Deserialize)]
-struct SiteCrate {
-    name: String,
-    text: String,
+/// The plain listing of a crate: its `listing`'s lines as they are, each
+/// ended by a newline.
+pub fn plain(listing: &[String]) -> String {
+    listing.iter().fold(String::new(), |mut out, line| {
+        out.push_str(line);
+        out.push('\n');
+        out
+    })
+}
+
+/// A crate of `api.toml`: its rustdoc name ([`rustdoc_name`]) and its words.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct SiteCrate {
+    pub(crate) name: String,
+    pub(crate) text: String,
 }
 
 /// `api.toml`'s crates.
@@ -500,25 +617,167 @@ struct SiteCrates {
     crates: Vec<SiteCrate>,
 }
 
-/// The crates of `api.toml`, each with its entry of [`api::API_CRATES`].
-fn site_crates(root: &Path) -> Result<Vec<(SiteCrate, &'static api::ApiCrate)>, String> {
-    let path = root.join(API_TOML);
-    let text = fs::read_to_string(&path).map_err(|e| format!("{API_TOML}: {e}"))?;
+/// A `shuyi` or `shuyi-*` package under `crates/` (ticket 3955).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Package {
+    /// The package's name (`shuyi-core`).
+    pub(crate) name: String,
+    /// Its rustdoc name ([`rustdoc_name`]): its HTML's folder, its JSON's
+    /// file, and its row's `name` in `api.toml`.
+    pub(crate) lib: String,
+    /// Its `Cargo.toml`'s `description`.
+    pub(crate) description: String,
+    /// Whether its own `[package]` leaves out `publish = false`: a package
+    /// that says it is a tool of this repository (the command guard,
+    /// `shuyi-guard`), no API a game builds on.
+    pub(crate) published: bool,
+}
+
+/// The name rustdoc gives a package's library: its `[lib] name` when its
+/// `Cargo.toml` sets one, else the package's name with `_` for `-`. The one
+/// name `api.toml`, `api-text`, `llms.txt` and the membership check
+/// ([`check_rows`]) know a crate by (ticket 3955).
+pub(crate) fn rustdoc_name(package: &str, lib_name: Option<&str>) -> String {
+    lib_name.map_or_else(|| package.replace('-', "_"), str::to_owned)
+}
+
+/// Every `shuyi` and `shuyi-*` package in `crates/*/Cargo.toml` at `root`,
+/// sorted by its rustdoc name.
+///
+/// # Errors
+///
+/// Each manifest that couldn't be read.
+pub(crate) fn engine_packages(root: &Path) -> Result<Vec<Package>, Vec<String>> {
+    let entries = fs::read_dir(root.join("crates")).map_err(|e| vec![format!("crates/: {e}")])?;
+    let mut packages = Vec::new();
+    let mut errors = Vec::new();
+    for entry in entries.flatten() {
+        let manifest = entry.path().join("Cargo.toml");
+        if !manifest.is_file() {
+            continue;
+        }
+        let shown = format!("crates/{}/Cargo.toml", entry.file_name().to_string_lossy());
+        let table = match fs::read_to_string(&manifest)
+            .map_err(|e| e.to_string())
+            .and_then(|text| text.parse::<toml::Table>().map_err(|e| e.to_string()))
+        {
+            Ok(table) => table,
+            Err(e) => {
+                errors.push(format!("{shown}: {e}"));
+                continue;
+            }
+        };
+        let package = table.get("package");
+        let field = |key: &str| package.and_then(|p| p.get(key));
+        let Some(name) = field("name").and_then(toml::Value::as_str) else {
+            continue;
+        };
+        if name != "shuyi" && !name.starts_with("shuyi-") {
+            continue;
+        }
+        let lib_name = table
+            .get("lib")
+            .and_then(|lib| lib.get("name"))
+            .and_then(toml::Value::as_str);
+        packages.push(Package {
+            name: name.to_owned(),
+            lib: rustdoc_name(name, lib_name),
+            description: field("description")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            published: field("publish").and_then(toml::Value::as_bool) != Some(false),
+        });
+    }
+    packages.sort_by(|a, b| a.lib.cmp(&b.lib));
+    if errors.is_empty() {
+        Ok(packages)
+    } else {
+        Err(errors)
+    }
+}
+
+/// The rows of `site/data/api.toml` at `root`: the one list of the crates
+/// whose API the site documents (ticket 3955).
+///
+/// # Errors
+///
+/// Why the file couldn't be read.
+pub(crate) fn site_rows(root: &Path) -> Result<Vec<SiteCrate>, String> {
+    let text = fs::read_to_string(root.join(API_TOML)).map_err(|e| format!("{API_TOML}: {e}"))?;
     let crates: SiteCrates = toml::from_str(&text).map_err(|e| format!("{API_TOML}: {e}"))?;
-    crates
-        .crates
-        .into_iter()
-        .map(|krate| {
+    Ok(crates.crates)
+}
+
+/// The package of `packages` a row of `api.toml` names, by its rustdoc name.
+///
+/// # Errors
+///
+/// That the row names no package.
+pub(crate) fn row_package<'a>(
+    row: &SiteCrate,
+    packages: &'a [Package],
+) -> Result<&'a Package, String> {
+    packages
+        .iter()
+        .find(|package| package.lib == row.name)
+        .ok_or_else(|| {
+            format!(
+                "{API_TOML}: the row {} names no shuyi package under crates/",
+                row.name
+            )
+        })
+}
+
+/// Whether `rows` and `packages` agree (ticket 3955, from `site/check-build.sh`):
+/// every published package ([`Package::published`]) has a row, by its
+/// rustdoc name, and each row names a package. A row for an unpublished one
+/// is allowed: it names a package. `cargo xtask llms` runs it, which CI's
+/// `site` job runs on every PR, so the lists `llms.txt` and `api-text` read
+/// never drift apart unseen.
+pub(crate) fn check_rows(rows: &[SiteCrate], packages: &[Package]) -> Vec<String> {
+    let mut errors: Vec<String> = packages
+        .iter()
+        .filter(|package| package.published && !rows.iter().any(|row| row.name == package.lib))
+        .map(|package| {
+            format!(
+                "{API_TOML} has no row for {} (its API docs, /api/{}/)",
+                package.name, package.lib
+            )
+        })
+        .collect();
+    errors.extend(
+        rows.iter()
+            .filter_map(|row| row_package(row, packages).err()),
+    );
+    errors
+}
+
+/// A crate of `api.toml`, with its package's entry of [`api::API_CRATES`].
+#[derive(Debug)]
+struct Documented {
+    row: SiteCrate,
+    entry: &'static api::ApiCrate,
+}
+
+/// The crates of `api.toml`, each with its entry of [`api::API_CRATES`],
+/// matched through the package its row names ([`row_package`]).
+fn site_crates(root: &Path) -> Result<Vec<Documented>, String> {
+    let rows = site_rows(root)?;
+    let packages = engine_packages(root).map_err(|errors| errors.join("\n"))?;
+    rows.into_iter()
+        .map(|row| {
+            let package = row_package(&row, &packages)?;
             let entry = api::API_CRATES
                 .iter()
-                .find(|entry| entry.name.replace('-', "_") == krate.name)
+                .find(|entry| entry.name == package.name)
                 .ok_or_else(|| {
                     format!(
-                        "{API_TOML}: `{}` is no crate of api::API_CRATES",
-                        krate.name
+                        "{API_TOML}: `{}` (the package {}) is no crate of api::API_CRATES",
+                        row.name, package.name
                     )
                 })?;
-            Ok((krate, entry))
+            Ok(Documented { row, entry })
         })
         .collect()
 }
@@ -533,22 +792,34 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Result<(), Ve
     let crates = site_crates(root).map_err(one)?;
     let declared = api::declared_features(root, runner).map_err(one)?;
     let target_dir = root.join("target");
+    let (out, plain_dir) = match options {
+        Options::Write { out, plain } => (out.as_deref(), plain.as_deref()),
+        Options::Check => (None, None),
+    };
     let mut indexes = Vec::new();
     let mut files = Vec::new();
-    for (krate, entry) in &crates {
+    let mut plains = Vec::new();
+    for Documented { row: krate, entry } in &crates {
         let features = declared
             .get(entry.name)
             .ok_or_else(|| vec![format!("no package `{}` in the workspace", entry.name)])?;
         let listing = match options {
-            Options::Out(_) => {
+            Options::Write { .. } => {
                 api::listing(root, entry, features, &target_dir, runner).map_err(one)?
             }
             Options::Check => Vec::new(),
         };
+        if plain_dir.is_some() {
+            plains.push((entry.name.to_owned(), plain(&listing)));
+        }
+        // The plain listings alone need no doc sentence.
+        if out.is_none() && plain_dir.is_some() {
+            continue;
+        }
         let args = entry.features.listing_args(features);
-        let index =
-            rustdoc_index::build(root, entry.name, &args, &target_dir, runner).map_err(one)?;
-        if let Options::Out(_) = options {
+        let index = rustdoc_index::build(root, entry.name, &krate.name, &args, &target_dir, runner)
+            .map_err(one)?;
+        if out.is_some() {
             files.push((
                 krate.name.clone(),
                 text(&krate.name, &krate.text, &listing, &index),
@@ -563,18 +834,22 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Result<(), Ve
             let terms = read_terms(&terms_text).map_err(one)?;
             let open = ticket_ids(&root.join("tickets/open")).map_err(one)?;
             let done = ticket_ids(&root.join("tickets/done")).map_err(one)?;
-            let errors = check(&terms, &indexes, &open, &done);
+            let mut errors = check(&terms, &indexes, &open, &done);
+            errors.extend(spellings(&indexes));
             if errors.is_empty() {
                 Ok(())
             } else {
                 Err(errors)
             }
         }
-        Options::Out(dir) => {
-            fs::create_dir_all(dir).map_err(|e| one(format!("{}: {e}", dir.display())))?;
-            for (lib, text) in files {
-                let path = dir.join(format!("{lib}.txt"));
-                fs::write(&path, text).map_err(|e| one(format!("{}: {e}", path.display())))?;
+        Options::Write { .. } => {
+            for (dir, files) in [(out, files), (plain_dir, plains)] {
+                let Some(dir) = dir else { continue };
+                fs::create_dir_all(dir).map_err(|e| one(format!("{}: {e}", dir.display())))?;
+                for (name, text) in files {
+                    let path = dir.join(format!("{name}.txt"));
+                    fs::write(&path, text).map_err(|e| one(format!("{}: {e}", path.display())))?;
+                }
             }
             Ok(())
         }

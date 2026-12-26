@@ -1,6 +1,6 @@
 //~ `Feature` is not a map's tile feature
 //~ write `impl MapFeature for Feature`, or use the engine's `NoFeature`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/
+//~ https://shuyi.dev/learn/book/frame-and-skins/
 //! A game's code with its map's feature, its `impl MapFeature` missing (ticket 2510).
 
 use shuyi::assets::grid_map::{self, GridMap, MapFormat};

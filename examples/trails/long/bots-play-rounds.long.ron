@@ -1,0 +1,35 @@
+// A long run (`cargo shuyi bench --long`, ticket 3509): a game started
+// from the title, the player riding straight into a wall and the bots
+// playing round after round for 45 seconds, then Cancel and back to the
+// title, and round again: each game seeded the next, so every loop's
+// rounds are new. Cancel opens the pause menu while a round is ridden
+// ("Back to the title" is Down, then Confirm), and between two rounds
+// leaves for the title at once (Down then does nothing, and Confirm starts
+// the next game, which the next loop's wait plays on). Either way the game
+// is new at least every second loop. About 2,740 frames a loop, 365 loops,
+// about 1,000,000 frames (4.6 hours of play at 60 frames a second). The
+// live heap and the sounds alive must stay flat after the warm-up, and
+// with `--twice` a second run must hash every sample the same.
+//
+// Measured on 2026-11-30, on a 24-core Windows desktop: 1,001,560 frames
+// in about a minute a run, the live heap's most 458,115 bytes in the first
+// quarter and 429,507 in the last, no sound alive, the same hashes twice.
+(
+    format_version: 1,
+    about: "rounds of bots for 45 seconds, then back to the title, looped",
+    script: (steps: [
+        keys("Enter"),
+        // A wait is at most 2,000 frames: 45 seconds in two.
+        wait(30.0),
+        wait(15.0),
+        keys("Backspace"),
+        wait(0.2),
+        keys("Down"),
+        wait(0.2),
+        keys("Enter"),
+        wait(0.2),
+    ]),
+    repeat: 365,
+    warm_up: 20000,
+    sample_every: 5000,
+)

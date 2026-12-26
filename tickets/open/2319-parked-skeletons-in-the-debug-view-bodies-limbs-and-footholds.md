@@ -1,11 +1,12 @@
 ---
 id: "2319"
-title: "Parked: Skeletons in the debug view: procedural bodies' points and rules, limbs, targets and footholds"
+title: "Skeletons in the debug view: procedural bodies' points and rules, limbs, targets and footholds"
 type: feature
 milestone: "Engine: procedural animation"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2315", "2318", "2701", "2702"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2319 — Skeletons in the debug view: bodies, limbs, footholds
 
-> **Parked** (Nick, 2026-10-16: "this will be very late addition since it won't tie into visions of shuyi game"): a follow-up of the parked procedural animation module (2701, 2702), so it starts after both are unparked and done, and after the debug view's world gizmos (2315, 2318). Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

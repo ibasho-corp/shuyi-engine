@@ -1,19 +1,20 @@
 ---
 id: "2701"
-title: "Parked: Procedural animation: bodies of points and rules, stepped in fixed-point, in a shuyi-procanim crate"
+title: "Procedural animation: bodies of points and rules, stepped in fixed-point, in a shuyi-procanim crate"
 type: feature
 milestone: "Engine: procedural animation"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
-blocked_by: ["1119", "1122", "2003", "2139"]
+status: todo
+blocked_by: ["1122", "2003", "2139"]
 nick_input: none
 completed:
 ---
 
 # 2701 — Procedural animation: bodies of points and rules
 
-> **Parked** (Nick, 2026-10-16: "this will be very late addition since it won't tie into visions of shuyi game"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after 1119 and 1122. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -30,6 +31,16 @@ check them against Joar Jakobsson's talks on Rain World's animation, and
 write what differs in the Completion notes. Copy nothing from the game:
 no names, creatures, art, or numbers taken from its files.
 
+A `Distance` error can grow: with Verlet integration a correction carries
+on as velocity. Two equal points of rest length L, stretched by 8 px,
+stiffness 0.5, one iteration, no damping: after each step the gap is
+L + 4, L, then L − 2, so the error goes from 0 to 2 px. The criteria
+below ask for what does hold.
+
+Amended 2026-12-22 (audit): `Distance` has the ADR's `stiffness`, and
+"errors never grow", which is false, became two properties and one
+hand-worked test.
+
 ## Nick input
 
 None.
@@ -37,7 +48,7 @@ None.
 ## Scope
 
 **In:**
-- **From 2139 (a blocker):** `Fx::sqrt`, `FxVec2::length`,
+- **From 2139 (done):** `Fx::sqrt`, `FxVec2::length`,
   `length_squared` and `normalize`, and `Angle::atan2` and
   `Angle::acos`, are 2139's.
 - **The crate** `crates/procanim` (`shuyi-procanim`), following
@@ -48,19 +59,16 @@ None.
   - the `procanim` feature in the `shuyi` crate;
   - **From 2003 (done):** the `shuyi-procanim` row in `docs/modules.md`
     and the `procedural` answer in `docs/modules.ron` exist, parked:
-    set both to building. 2003's catalog has no building status
-    (`shuyi_cli::catalog::Status` is ready, planned or parked). If it
-    still has none, add `Status::Building`, named `building`, with its
-    doc, the `status` line of `docs/modules.ron`'s header, *How to read
-    it* in `docs/modules.md` and the `modules` schema. `Status` is
-    `#[non_exhaustive]` since 2086 (done), so the new variant is no
-    break;
+    set both to building. **From 2118 (done):** the catalog's
+    `Status::Building`, named `building`, is there, in the `modules`
+    schema and both docs' status lines;
   - the README's first two sections (what it is for, what it is not
     for). 2704 finishes the rest.
 - **`Body`** (ADR-0010 §2):
   - points with a position, a previous position, a radius and an
     inverse mass;
-  - the rules `Distance` (with its rope form), `Bend` and `Pin`;
+  - the rules `Distance` (with its `stiffness` and its rope form), `Bend`
+    and `Pin`;
   - `push(point, force)`;
   - `step(&mut self, level: &TileCollision)`: move, satisfy the rules
     `iterations` times in the order added, then collide each point as a
@@ -106,8 +114,18 @@ None.
 - [ ] A pinned point never moves, over random pushes (property test).
 - [ ] After `step`, no point's circle overlaps a solid tile, starting
       from any position outside solids (property test, 10,000 cases).
-- [ ] With no gravity or pushes, `Distance` errors never grow from one
-      step to the next (property test).
+- [ ] A body made at rest, touching no tile, with every rule satisfied
+      (each `Distance` length is the one the engine computes with
+      `FxVec2::length` for its two points), never moves with no gravity
+      or pushes (property test).
+- [ ] Two points under one `Distance` rule, started stretched by up to
+      its length, with no gravity or pushes and damping at or below a
+      stated factor, end within a stated error after a stated number of
+      steps (property test). The three numbers are measured and written
+      in the Completion notes.
+- [ ] The two points of the Context's example are at the hand-worked
+      positions after each of three steps, which pins the order: move,
+      then rules (unit test).
 - [ ] Two runs with the same pushes give the same hash list.
 - [ ] Each bad RON fixture gives an error naming the file and line.
 - [ ] `cargo xtask check-modules` passes.
@@ -115,8 +133,10 @@ None.
 
 ## Tests required
 
-- Property: pins, collision, constraint errors, determinism.
-- Unit: the hand-made bodies; the RON errors.
+- Property: pins, collision, a body at rest, a stretched pair settling,
+  determinism.
+- Unit: the hand-made bodies; the three hand-worked steps; the RON
+  errors.
 - Snapshot: the text dump of the rope after 120 steps.
 
 ## Completion notes

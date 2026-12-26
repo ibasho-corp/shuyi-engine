@@ -181,15 +181,19 @@ fn bad_arguments_print_the_usage() {
     for (args, said) in [
         (
             &["font-atlas", "one"][..],
-            "usage: shuyi font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... [--bold <bold.bdf>] <font.bdf>... <out-dir> (one --wide a set)",
+            "usage: shuyi font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... [--bold <bold.bdf>] [--px <n> [--cell <w>x<h>]] <font.bdf|.ttf|.otf>... <out-dir> (one --wide a set; --px for a TTF or OTF)",
         ),
         (
             &["font-atlas", "--no-text", "one"],
-            "usage: shuyi font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... [--bold <bold.bdf>] <font.bdf>... <out-dir> (one --wide a set)",
+            "usage: shuyi font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... [--bold <bold.bdf>] [--px <n> [--cell <w>x<h>]] <font.bdf|.ttf|.otf>... <out-dir> (one --wide a set; --px for a TTF or OTF)",
         ),
         (
             &["font-atlas", "one.bdf", "out", "--wide"],
-            "usage: shuyi font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... [--bold <bold.bdf>] <font.bdf>... <out-dir> (one --wide a set)",
+            "usage: shuyi font-atlas [--no-text] [--wide [<set>=]<wide.bdf>]... [--bold <bold.bdf>] [--px <n> [--cell <w>x<h>]] <font.bdf|.ttf|.otf>... <out-dir> (one --wide a set; --px for a TTF or OTF)",
+        ),
+        (
+            &["text-font", "one.ttf", "out"],
+            "usage: shuyi text-font <font.ttf|.otf> <out-dir> --px <n> [--smooth] [--glyphs <chars>]",
         ),
         (&["glyph-tiles", "one"], "usage: shuyi glyph-tiles"),
         (
@@ -442,7 +446,7 @@ fn new_doctor_explain_and_schema_need_no_project() {
     assert_eq!(shuyi(&dir, &["schema", "a", "b"]).status.code(), Some(2));
     let output = shuyi(&dir, &["schema", "--out", "s"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 56);
+    assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 70);
 
     let output = shuyi(&dir, &["new", "blank", "g", "--json"]);
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
@@ -504,6 +508,19 @@ fn schema(name: &str) -> serde_json::Value {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("schemas/{name}.json"));
     let text = fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+}
+
+#[test]
+fn the_cli_writes_an_output_path_as_given_even_out_of_its_folder() {
+    // A person's shell is theirs, and CI bakes `--out ../../target/…`: only
+    // the MCP server keeps an output path inside its folder (ticket 3761).
+    let dir = scratch("cli-out");
+    let inner = dir.join("game");
+    fs::create_dir_all(&inner).unwrap();
+    let output = shuyi(&inner, &["sfx", "coin", "--out", "../x.sfx.ron", "--json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert!(dir.join("x.sfx.ron").is_file());
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -627,6 +644,77 @@ fn import_outside_a_project_reads_the_engines_standard_kinds() {
 }
 
 #[test]
+fn patch_outside_a_project_edits_a_file_on_its_hash_with_the_engines_kinds() {
+    let dir = scratch("patch");
+    fs::write(dir.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    // No ops: the file's hash, and nothing written.
+    let output = shuyi(&dir, &["patch", "colors.ron", "--json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    let answer = json(&output);
+    let base = answer["result"]["hash"].as_str().unwrap().to_owned();
+    assert_eq!(answer["result"]["written"], false);
+    assert!(answer["limits"].to_string().contains("no project here"));
+    let ops = r#"[{"op":"replace","path":"/text","value":"\"blue\""}]"#;
+    let output = shuyi(
+        &dir,
+        &["patch", "colors.ron", "--base", &base, "--ops", ops],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stdout(&output).starts_with("patch: colors.ron refused\n"),
+        "{}",
+        stdout(&output)
+    );
+    let ops = r##"[{"op":"replace","path":"/text","value":"\"#ff0000\""}]"##;
+    let output = shuyi(
+        &dir,
+        &[
+            "patch",
+            "colors.ron",
+            "--base",
+            &base,
+            "--ops",
+            ops,
+            "--json",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert_eq!(json(&output)["result"]["written"], true);
+    assert_eq!(
+        fs::read_to_string(dir.join("colors.ron")).unwrap(),
+        "{ \"text\": \"#ff0000\" }"
+    );
+    // Below a project file that doesn't load, it is refused, not run on
+    // the working folder.
+    let below = dir.join("sub");
+    fs::create_dir_all(&below).unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    fs::write(dir.join("shuyi.ron"), "not a project").unwrap();
+    let output = shuyi(&below, &["patch", "colors.ron", "--ops", ops]);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert!(
+        stderr(&output).starts_with("patch: error[SH1002]: "),
+        "{}",
+        stderr(&output)
+    );
+    fs::remove_file(dir.join("shuyi.ron")).unwrap();
+    // The old base is stale now.
+    let output = shuyi(
+        &dir,
+        &["patch", "colors.ron", "--base", &base, "--ops", ops],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).starts_with("patch: error[SH3021]: "),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(shuyi(&dir, &["patch"]).status.code(), Some(2));
+    assert_eq!(shuyi(&dir, &["patch", "../x.ron"]).status.code(), Some(2));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_ops_that_run_the_game_say_they_need_its_tool_program() {
     let dir = scratch("no-game-ops");
     fs::write(dir.join("shuyi.ron"), "()").unwrap();
@@ -711,7 +799,8 @@ fn a_running_server_moves_its_program_aside_so_a_build_can_write_a_fresh_one() {
     let dir = scratch("mcp-aside").join("debug");
     fs::create_dir_all(dir.join("deps")).unwrap();
     let twin = dir.join("deps/shuyi-0123abcd.exe");
-    fs::copy(env!("CARGO_BIN_EXE_shuyi"), &twin).unwrap();
+    let program = fs::read(env!("CARGO_BIN_EXE_shuyi")).unwrap();
+    crate::test_exe::write_executable(&twin, &program, 0o755);
     let exe = dir.join("shuyi.exe");
     fs::hard_link(&twin, &exe).unwrap();
     let mut server = Command::new(&exe)
@@ -790,7 +879,8 @@ fn a_project_in_another_workspace_is_answered_by_its_own_server_which_ends_with_
     let exe = game
         .join("bin")
         .join(Path::new(env!("CARGO_BIN_EXE_shuyi")).file_name().unwrap());
-    fs::copy(env!("CARGO_BIN_EXE_shuyi"), &exe).unwrap();
+    let program = fs::read(env!("CARGO_BIN_EXE_shuyi")).unwrap();
+    crate::test_exe::write_executable(&exe, &program, 0o755);
     let entry = serde_json::json!({ "mcpServers": { "shuyi": {
         "command": exe.display().to_string(), "args": ["mcp"] } } });
     fs::write(game.join(".mcp.json"), entry.to_string()).unwrap();

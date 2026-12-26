@@ -5,14 +5,14 @@ expression: h.snapshot()
  Score 0                                 Length 3 
 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 ▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
-▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
-▓▓· · ·┌──────────────────────────────────┐ · · ▓▓
-▓▓· · ·│              Paused              │ · · ▓▓
-▓▓· · ·│                                  │ · · ▓▓
-▓▓· · ·│              Resume              │ · · ▓▓
-▓▓· · ·│        Back to the title         │ · · ▓▓
-▓▓· · ·│ Enter choose · Backspace resume  │ · · ▓▓
-▓▓· · ·└──────────────────────────────────┘ · · ▓▓
+▓▓· · ·┌─────────────────────────────────┐· · · ▓▓
+▓▓· · ·│              Paused             │· · · ▓▓
+▓▓· · ·│      ┌───────────────────┐      │· · · ▓▓
+▓▓· · ·│      │ Resume            │      │· · · ▓▓
+▓▓· · ·│      │ Back to the title │      │· · · ▓▓
+▓▓· · ·│      └───────────────────┘      │· · · ▓▓
+▓▓· · ·│ Enter choose · Backspace resume │· · · ▓▓
+▓▓· · ·└─────────────────────────────────┘· · · ▓▓
 ▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
 ▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
 ▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
@@ -21,14 +21,14 @@ expression: h.snapshot()
 abbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccca
 dddddddddddddddddddddddddddddddddddddddddddddddddd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeffffffffffffffffffffffffffffffffffffeeeeedd
-ddeeeeefaaaaaaaaaaaaaabbbbbbaaaaaaaaaaaaaafeeeeedd
-ddeeeeefaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaafeeeeedd
-ddeeeeefaaaaaaaaaaaaaaggggggaaaaaaaaaaaaaafeeeeedd
-ddeeeeefaaaaaaaacccccccccccccccccaaaaaaaaafeeeeedd
-ddeeeeefahhhhhiiiiiiiiiihhhhhhhhhiiiiiiiaafeeeeedd
-ddeeeeeffffffffffffffffffffffffffffffffffffeeeeedd
+ddeeeeefffffffffffffffffffffffffffffffffffeeeeeedd
+ddeeeeefccccccccccccccbbbbbbcccccccccccccfeeeeeedd
+ddeeeeefccccccfffffffffffffffffffffccccccfeeeeeedd
+ddeeeeefccccccfgggggggggggggggggggfccccccfeeeeeedd
+ddeeeeefccccccfcccccccccccccccccccfccccccfeeeeeedd
+ddeeeeefccccccfffffffffffffffffffffccccccfeeeeeedd
+ddeeeeefchhhhhiiiiiiiiiihhhhhhhhhiiiiiiicfeeeeeedd
+ddeeeeefffffffffffffffffffffffffffffffffffeeeeeedd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd

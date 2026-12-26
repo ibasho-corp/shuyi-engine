@@ -5,13 +5,15 @@ Shuyi Engine's grid game in real time
 the short path (`shuyi::prelude`, `BasicGame` and `run_game`). The snake
 moves one tile each time its timer fires, 7.5 tiles a second at first; the
 arrow keys turn it, two quick presses both count, and a turn back into its
-neck is ignored. It grows by one when it eats the food and scores a point,
+neck is ignored. The first food is right ahead of its head, and each later
+one lands on a free tile. It grows by one when it eats the food and scores a point,
 and every five points it moves a step sooner. A wall or its own body ends
-the run. A title, the board, a pause menu (Cancel) and a screen that says
-how the run ended (Confirm plays again).
+the run. A title, the board, and over it the engine's pause menu (Cancel)
+and end of a run (`shuyi::ui::screens::run`), which says how the run ended
+(Confirm plays again).
 
 Without focus the game pauses (`BasicGame::background`), and a run that
-loses it waits in the pause menu (`BasicGame::on_system`, on
+loses it waits in the pause menu (`BasicGame::pause_on_focus_lost`, on
 `SystemEvent::FocusLost`), as it does back from a suspend: the snake never
 moves while the player is elsewhere.
 
@@ -44,7 +46,7 @@ food, painted by the grid kit's glyph skin.
 | Path | What |
 | ---- | ---- |
 | `src/rules.rs`, `src/rules/tests.rs` | The rules, pure (no I/O, no clock, no float): the board, the snake, its turns, the food from the seeded RNG kept in the state, and the run's numbers (`Tuning`) |
-| `src/screens.rs` | The title, the board and its line of score and length, the pause menu, the end of a run; the board's scene and its look |
+| `src/screens.rs` | The title, the board and its line of score and length, what the end of a run says; the board's scene and its look |
 | `src/lib.rs` | The game on the short path: its files, its own part (the board and the numbers) and its 50 × 15 console |
 | `src/tools.rs`, `examples/tools.rs` | Its tools (`frame-png`, `lang-status`, and the tool contract's `check`, `run`, `scene`, `replay`), its look on a one-bit screen, and the tool program `shuyi` runs them in |
 | `src/main.rs` | The binary (the default `window` feature) |
@@ -65,10 +67,15 @@ cargo shuyi check --target all                     # it fits each target shuyi.r
 cargo shuyi run --script "Enter Down" --frames 120
 cargo shuyi scene --script "Enter" --frames 60     # the board and the run: length, score, over
 cargo shuyi replay tests/records/seed-1.ron        # a run's record, step by step
+cargo shuyi playtest --brief                       # two pilots play 20 runs, judged by playtest.ron
 cargo shuyi frame-png --preview                    # preview.png, from shuyi.ron's `preview`
 ```
 
-A tick game has no bots yet, so no `playtest`.
+`playtest` plays the engine's pilots (`shuyi::core::prelude`'s
+`RandomPilot` and `LookaheadPilot`, in `src/tools.rs`): one taps a
+direction at random each move, the other tries each turn on a copy of
+the run half a second ahead and takes the one nearest the food.
+`playtest.ron` says the second eats more, and at least five in most runs.
 
 ## Targets
 

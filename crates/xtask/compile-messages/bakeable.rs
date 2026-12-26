@@ -2,7 +2,7 @@
 //~ implement or derive what `Table` lacks
 //~ `PartialEq` is not implemented for `Table`
 //~ `AssetKind`, `Serialize`, `Deserialize`, `PartialEq` and `Debug`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/assets-and-formats/
+//~ https://shuyi.dev/learn/book/assets-and-formats/
 //! A game's code with its table, which lacks `PartialEq`, baked (ticket 2510).
 
 use shuyi::assets::AssetKind;

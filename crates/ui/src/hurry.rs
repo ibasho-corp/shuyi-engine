@@ -40,20 +40,37 @@ pub struct HurryClock {
 impl Default for HurryClock {
     /// The text box's: [`HURRY_DELAY`] and [`HURRY_FACTOR`].
     fn default() -> Self {
-        Self::new(HURRY_DELAY, HURRY_FACTOR)
+        Self::new()
     }
 }
 
 impl HurryClock {
-    /// A clock that passes time `factor` times as fast once the key has
-    /// been held `delay` seconds; nothing held, nothing skipped.
-    pub const fn new(delay: f32, factor: f32) -> Self {
+    /// The text box's clock: [`HURRY_FACTOR`] times as fast once the key
+    /// has been held [`HURRY_DELAY`] seconds; nothing held, nothing skipped.
+    /// [`with_delay`](Self::with_delay) and [`with_factor`](Self::with_factor)
+    /// change either: two numbers a call could swap, each set by name
+    /// (ADR-0151).
+    pub const fn new() -> Self {
         Self {
-            delay,
-            factor,
+            delay: HURRY_DELAY,
+            factor: HURRY_FACTOR,
             held_s: 0.0,
             skipped: false,
         }
+    }
+
+    /// This clock, hurrying once the key has been held `delay` seconds.
+    #[must_use]
+    pub const fn with_delay(mut self, delay: f32) -> Self {
+        self.delay = delay;
+        self
+    }
+
+    /// This clock, passing time `factor` times as fast while it hurries.
+    #[must_use]
+    pub const fn with_factor(mut self, factor: f32) -> Self {
+        self.factor = factor;
+        self
     }
 
     /// `dt` seconds on, with the key `held` or not: the seconds that pass

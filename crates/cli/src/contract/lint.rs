@@ -63,6 +63,10 @@ pub const NEVER: &[&str] = &[
     "alsa-sys",
     "coreaudio-rs",
     "coreaudio-sys",
+    "objc2-audio-toolbox",
+    "objc2-avf-audio",
+    "objc2-core-audio",
+    "objc2-core-audio-types",
     "oboe",
     "symphonia",
     "lewton",
@@ -74,6 +78,7 @@ pub const NEVER: &[&str] = &[
 /// What `lint` checks: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct LintInput {}
 
 /// Which check found a finding.
@@ -96,6 +101,7 @@ pub enum LintCheck {
 /// One thing wrong, with where.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Finding {
     /// The check that found it.
     pub check: LintCheck,
@@ -136,6 +142,7 @@ impl Finding {
 /// What `lint` found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct LintOutput {
     /// Every finding: `check-keys`', `check-text`'s, the fence's, then the
     /// layers'.
@@ -144,6 +151,7 @@ pub struct LintOutput {
 
 /// What cargo printed and whether it succeeded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Ran {
     /// Whether it exited with 0.
     pub success: bool,

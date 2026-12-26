@@ -68,6 +68,7 @@ impl fmt::Display for LineId {
 
 /// One line that shows text, as [`Scene::lines`] lists it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Line<'a> {
     /// Its id.
     pub id: &'a LineId,
@@ -98,7 +99,7 @@ pub fn line_hash(speaker: &str, text: &str) -> String {
 }
 
 /// What stands for the speaker in a caption's hash.
-const CAPTION_SPEAKER: &str = "@caption";
+pub(super) const CAPTION_SPEAKER: &str = "@caption";
 
 /// The key a language pack translates the caption `text` of scene `scene`
 /// by: `caption.<scene id>_<8 hex>`, hashed like a line id.
@@ -107,41 +108,8 @@ pub fn caption_key(scene: &str, text: &str) -> String {
     format!("caption.{scene}_{}", line_hash(CAPTION_SPEAKER, text))
 }
 
-/// Calls `f(speaker, text, id)` for every line of `steps` that shows text,
-/// in script order: a reply, then its reaction, then the next reply; an
-/// `@if` block's lines, then its `@else`'s.
-fn visit_mut<D>(steps: &mut [Step<D>], f: &mut impl FnMut(&str, &str, &mut LineId)) {
-    for step in steps {
-        match step {
-            Step::Say {
-                speaker,
-                text,
-                line,
-                ..
-            } => f(&speaker.0, text, line),
-            Step::Narrate { text, line, .. } => f(NARRATION_SPEAKER, text, line),
-            Step::Choice { options } => {
-                for o in options {
-                    f(REPLY_SPEAKER, &o.text, &mut o.line);
-                    visit_mut(&mut o.steps, f);
-                }
-            }
-            Step::If {
-                then, otherwise, ..
-            } => {
-                visit_mut(then, f);
-                visit_mut(otherwise, f);
-            }
-            Step::Caption { .. }
-            | Step::Place { .. }
-            | Step::Clear { .. }
-            | Step::Music(_)
-            | Step::Directive(_) => {}
-        }
-    }
-}
-
-/// Adds the lines of `steps` to `out`, in the order of [`visit_mut`].
+/// Adds the lines of `steps` to `out`, in the order of
+/// [`Scene::texts_mut`] (no captions).
 fn collect<'a, D>(steps: &'a [Step<D>], out: &mut Vec<Line<'a>>) {
     for step in steps {
         match step {
@@ -180,6 +148,9 @@ fn collect<'a, D>(steps: &'a [Step<D>], out: &mut Vec<Line<'a>>) {
             }
             Step::If {
                 then, otherwise, ..
+            }
+            | Step::IfTest {
+                then, otherwise, ..
             } => {
                 collect(then, out);
                 collect(otherwise, out);
@@ -188,7 +159,8 @@ fn collect<'a, D>(steps: &'a [Step<D>], out: &mut Vec<Line<'a>>) {
             | Step::Place { .. }
             | Step::Clear { .. }
             | Step::Music(_)
-            | Step::Directive(_) => {}
+            | Step::Directive(_)
+            | Step::Set { .. } => {}
         }
     }
 }
@@ -210,8 +182,11 @@ impl<D> Scene<D> {
     pub fn assign_line_ids(&mut self) {
         let id = &self.id;
         let mut seen: BTreeMap<String, u32> = BTreeMap::new();
-        visit_mut(&mut self.steps, &mut |speaker, text, line| {
-            let hash = line_hash(speaker, text);
+        super::walk::texts_in_mut(&mut self.steps, &mut |at| {
+            let Some(line) = at.id else {
+                return;
+            };
+            let hash = line_hash(at.speaker, at.text);
             let n = seen.entry(hash.clone()).or_insert(0);
             *n += 1;
             *line = LineId(if *n == 1 {

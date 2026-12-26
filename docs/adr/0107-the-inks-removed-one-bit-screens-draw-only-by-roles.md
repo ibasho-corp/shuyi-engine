@@ -3,6 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-11-11
 - **Related tickets:** 2389 (this), 2388, game 1253
+- **Amends:** ADR-0026 §4 (the inks removed, one form of each renderer
+  function)
+- **Governs:** `crates/ui/src/frame/onebit.rs`,
+  `crates/assets/src/onebit.rs`, `crates/ui/src/frame/onebit/`
 
 ## Context
 

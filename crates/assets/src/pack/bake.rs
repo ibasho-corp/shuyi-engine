@@ -17,7 +17,7 @@ use serde::de::DeserializeOwned;
 use super::{Content, MAX_FIRST, PackInfo, Packed, folder, write_first};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
-use crate::format::{AssetKind, Encode, Formats, RegisterError};
+use crate::format::{AssetKind, Encode, Formats, RegisterError, read_now};
 
 /// A kind that can be baked: it has a binary form (serde, both ways), and
 /// two of it can be compared, for [`Bake::check`].
@@ -25,7 +25,7 @@ use crate::format::{AssetKind, Encode, Formats, RegisterError};
     message = "`{Self}` can't be baked: it doesn't implement `Bakeable`",
     label = "implement or derive what `{Self}` lacks",
     note = "a kind is `Bakeable` once it has `AssetKind`, `Serialize`, `Deserialize`, `PartialEq` and `Debug`: implement or derive the missing ones",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/assets-and-formats/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/assets-and-formats/"
 )]
 pub trait Bakeable: AssetKind + Serialize + DeserializeOwned + PartialEq + fmt::Debug {}
 
@@ -303,6 +303,7 @@ impl fmt::Debug for Bake {
 
 /// What [`Bake::bake`] made: the pack, and what went into it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Baked {
     /// The pack's bytes.
     pub bytes: Vec<u8>,
@@ -528,7 +529,13 @@ impl Bake {
         let mut contents = BTreeMap::new();
         let mut files = Vec::new();
         for path in bundle.files_under("") {
-            let source = bundle.bytes(path).unwrap_or_default();
+            let source = match read_now(bundle, path) {
+                Ok(source) => source,
+                Err(e) => {
+                    errors.push(e);
+                    continue;
+                }
+            };
             let kinds = planned.get(path).map_or_default(Vec::as_slice);
             let content = if kinds.is_empty() {
                 Content::Raw(source.to_vec())

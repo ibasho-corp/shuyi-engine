@@ -10,6 +10,7 @@ fn the_logic_modules_name_no_cells_or_colours() {
     let sources = [
         ("key_bindings.rs", include_str!("key_bindings.rs")),
         ("layout_picker.rs", include_str!("layout_picker.rs")),
+        ("levels.rs", include_str!("levels.rs")),
         ("options.rs", include_str!("options.rs")),
     ];
     for (file, source) in sources {
@@ -57,11 +58,11 @@ fn text_is_centred_rounding_left() {
     let p = engine_palette();
     let (fg, bg) = (p.engine(EngineColor::Text), p.engine(EngineColor::Panel));
     let mut buf = GlyphBuffer::new(10, 2, Cell::new(' ', fg, bg));
-    assert_eq!(super::centre_x(&buf, 4), 3);
-    assert_eq!(super::centre_x(&buf, 3), 3);
-    assert_eq!(super::centre_x(&buf, 10), 0);
-    assert_eq!(super::centre_x(&buf, 12), -1);
-    super::print_centred(&mut buf, 1, "abcd", fg, bg);
+    assert_eq!(super::center_x(&buf, 4), 3);
+    assert_eq!(super::center_x(&buf, 3), 3);
+    assert_eq!(super::center_x(&buf, 10), 0);
+    assert_eq!(super::center_x(&buf, 12), -1);
+    super::print_centered(&mut buf, 1, "abcd", fg, bg);
     let row: alloc::string::String = (0..10).map(|x| buf.get(x, 1).unwrap().glyph).collect();
     assert_eq!(row, "   abcd   ");
 }
@@ -73,7 +74,7 @@ fn a_text_wider_than_the_buffer_starts_at_column_0_cut_with_an_ellipsis() {
     let p = engine_palette();
     let (fg, bg) = (p.engine(EngineColor::Text), p.engine(EngineColor::Panel));
     let mut buf = GlyphBuffer::new(10, 1, Cell::new(' ', fg, bg));
-    super::print_centred(&mut buf, 0, "abcdefghijklmn", fg, bg);
+    super::print_centered(&mut buf, 0, "abcdefghijklmn", fg, bg);
     let row: alloc::string::String = (0..10).map(|x| buf.get(x, 0).unwrap().glyph).collect();
     assert_eq!(row, "abcdefghi…");
 }

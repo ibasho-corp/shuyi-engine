@@ -1,11 +1,12 @@
 ---
 id: "1123"
-title: "Parked: Aseprite and TexturePacker sheets imported into atlases and animation clips"
+title: "Aseprite and TexturePacker sheets imported into atlases and animation clips"
 type: feature
 milestone: "Engine: real time"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2231"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 1123 — Aseprite and TexturePacker import
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; 2026-10-20: "unless these real-time work tickets overlap with visions of shuyi they should be parked until visions of shuyi is complete"): after Visions of Shuyi launches, not only after the MVP (`docs/decisions.md`, 2026-10-20). Unparked early only if the game needs it: its ticket 0060 says the army walks around freely (then 1119–1125 become game work), or it asks for a piece of this through its `engine-change` skill, which is then split out and unparked alone. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -41,8 +42,14 @@ None.
   (`AssetKind`, ADR-0019 §1) of pages and a table of name to page and
   rectangle. An imported sheet is an atlas of one page, the sheet's
   image, with each frame a named rectangle; there is one `Atlas` type for
-  sheets and for packed images, so the sprite skin draws both the same
-  way. What an import needs that packing doesn't (a trimmed frame's
+  sheets and for packed images. The two are not drawn the same way today:
+  a packed atlas's sprite is a `PaintedSprite`
+  (`frame::atlas::sprite`, `crates/ui/src/frame/atlas.rs:116`), which has
+  brightness, a clip and a sort key but no flip, opacity, paint or blend
+  (ADR-0157, *Consequences*). **So an imported sheet is drawn as a
+  `Sprite`:** the atlas remembers the file its page came from, and a
+  frame named from it is a `Sprite` of that file's `ImageId`, with every
+  look a `Sprite` has and no second decoded copy. What an import needs that packing doesn't (a trimmed frame's
   offset and its size before trimming, as TexturePacker's
   `spriteSourceSize` and `sourceSize` give) is added here as optional
   fields of an entry. **From 2222 (done):** `Atlas` is in
@@ -91,16 +98,13 @@ None.
   `count` helper (`1 page, 12 entries`), with `--print` writing the
   RON sidecar above through its `Encode`. Fix that file's module doc,
   which says `import` needs no change for the Aseprite importer.
-- **Either order with 2274:** if 2274 is done, `atlas::AsepriteJson`
-  (feature `aseprite`) already reads Aseprite's `json-hash` and
-  `json-array` frames into `Atlas` as named rectangles, refusing
-  trimmed frames, and `Importers::standard()` has `.kind::<Atlas>`.
-  Build on it: add the trimmed frame's fields and accept trimmed
-  frames, read `frameTags` into 2231's clips and `meta.slices` as this
-  Scope says, add TexturePacker by sniffing `meta.app` beside it, and
-  turn the `Atlas` row into `kind_with_text` for the RON sidecar. If
-  not, nothing to do: 2274 drops its Aseprite part when this lands
-  first.
+- **This ticket alone reads Aseprite and TexturePacker files.** 2274
+  dropped its Aseprite part on 2026-12-21.
+- **Either order with 4075** (`import`'s errors, the likely kind first):
+  if 4075 is done, give these formats a place in its choice of the
+  likely kind, and take Aseprite out of `import`'s limit if it still
+  names it; if not, take it out of the limit
+  (`crates/cli/src/contract/import.rs`, about line 921).
 - Measure `asefile` behind an `aseprite` feature. Keep it only if it adds
   under 300 KB to the WASM build (ADR-0004 §2). Write down the number
   either way.
@@ -141,6 +145,8 @@ in `frame_at`'s docs: nothing to do here.
 - [ ] If the nine-slice kind is done, a slice with a centre in the
       Aseprite fixture reads into it, with its rect and borders checked
       by hand.
+- [ ] The Aseprite fixture's frame is drawn flipped and half faded, the
+      same in the raster and the one-bit renderer.
 - [ ] The `asefile` size result is recorded in the Completion notes.
 - [ ] `shuyi-import-art`'s `waits_for` no longer holds 1123, and
       `check-skills` passes.

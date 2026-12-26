@@ -1,4 +1,4 @@
-//! [`Macroquad`]: the [`Platform`] over macroquad, gilrs and quad-snd
+//! [`Macroquad`]: the [`Platform`] over macroquad and gilrs
 //! (ADR-0008 §2): the window it presents frames in, the keyboard and the
 //! controllers, the mouse and touches ([`pointer`](crate::pointer)), the
 //! window's focus ([`focus`](crate::focus)), its own
@@ -43,29 +43,32 @@ use shuyi_ui::player_files::Folder;
 use shuyi_ui::{Game, GameData, PlatformFacts, RawInputEvent};
 
 use crate::audio;
+use crate::audio::in_house::InHouse;
 use crate::drops;
 use crate::focus::WindowFocus;
+use crate::ime::{Ime, ImeCall, caret_px};
+use crate::keys::InputStream;
 use crate::languages;
 use crate::pacing::Held;
 use crate::pads::PadInput;
 use crate::pictures::{self, PictureErrors, decode_each, remakes};
 use crate::player_files::{self, PlayerFiles};
-use crate::pointer::{self, PointerReader};
+use crate::pointer::PointerReader;
 use crate::render::{Renderer, Stretch, color, decode, physical, upload};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watch::{Poller, RealDisk};
 #[cfg(windows)]
 use crate::window::Place;
 use crate::window::{
-    CursorSeen, IdleCursor, Mouse, Opened, Record, WindowMemory, wanted_fullscreen,
+    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory,
+    wanted_fullscreen,
 };
 use crate::{AppConfig, keys, storage};
 use shuyi_platform::Millis;
 
-/// The sound device: the shared player on this build's backend. Before the game
-/// has loaded there is nothing to play. On quad-snd it mutes what it holds, as
-/// quad-snd can't pause (ADR-0056).
-type Sound = PlayerDevice<audio::Chosen>;
+/// The sound device: the shared player on the engine's own mixer and output. Before
+/// the game has loaded there is nothing to play.
+type Sound = PlayerDevice<InHouse>;
 
 /// The macroquad backend.
 pub(crate) struct Macroquad {
@@ -102,8 +105,13 @@ pub(crate) struct Macroquad {
     /// The mouse and touches, and the console of the last game frame
     /// drawn, whose pixels they come in (none before the first).
     pointer: (PointerReader, Option<(ConsoleSpec, ScaleMode)>),
+    /// The keys and the mouse buttons in the order they happened.
+    stream: InputStream,
     /// Whether the cursor shows over the window.
     cursor: IdleCursor,
+    /// What the frame last presented says of the cursor, and the shape the
+    /// cursor has.
+    pointed: (Pointed, CursorLook),
     sound: Sound,
     text_input: Option<Box<dyn TextInput>>,
     /// Whether [`start`](Self::start) has run.
@@ -116,7 +124,7 @@ pub(crate) struct Macroquad {
     /// does ([`hold_input`](Self::hold_input)).
     held: Held,
     /// The live link's input for the next frame, after the devices'.
-    #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
+    #[cfg(feature = "link")]
     link_input: Vec<RawInputEvent>,
     /// What looks at the disk layers, in a build with debug tools.
     #[cfg(not(target_arch = "wasm32"))]
@@ -127,6 +135,9 @@ pub(crate) struct Macroquad {
     picture_errors: PictureErrors,
     /// The files the game hands the player, and the one it asks for.
     player_files: PlayerFiles,
+    /// What the IME was last told: on only while a text box takes typed
+    /// text ([`ime`](crate::ime)).
+    ime: Ime,
 }
 
 impl Macroquad {
@@ -155,6 +166,7 @@ impl Macroquad {
             broken: None,
             card_picture: None,
             card_stretch: Stretch::default(),
+            ime: Ime::new(),
             fullscreen: opened.fullscreen,
             refresh_fullscreen: cfg!(windows) && opened.fullscreen,
             memory: WindowMemory::new(opened),
@@ -163,13 +175,15 @@ impl Macroquad {
             pads: None,
             focus: WindowFocus::default(),
             pointer: (PointerReader::default(), None),
+            stream: InputStream::default(),
             cursor: IdleCursor::default(),
-            sound: Sound::new(audio::Chosen::default()),
+            pointed: (Pointed::default(), CursorLook::default()),
+            sound: Sound::new(InHouse::default()),
             text_input: config.text_input.take(),
             started: false,
             frame_cap: (FrameCap::DEFAULT, 0),
             held: Held::default(),
-            #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
+            #[cfg(feature = "link")]
             link_input: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             poller: Poller::new(shuyi_ui::DEBUG_TOOLS),
@@ -180,7 +194,7 @@ impl Macroquad {
 
     /// Where the live link puts its input for the next frame: `poll_input`
     /// adds it after the keyboard's and the pads'.
-    #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
+    #[cfg(feature = "link")]
     pub(crate) fn link_input(&mut self) -> &mut Vec<RawInputEvent> {
         &mut self.link_input
     }
@@ -233,8 +247,10 @@ impl Macroquad {
 
     /// After `run_app`'s frame at `now`: the window is seen, and its record
     /// written once it has settled; the cursor is shown or hidden as the
-    /// mouse and the window's mode and focus say ([`IdleCursor`]). Reading
-    /// the mouse here is not input: nothing of it reaches the game.
+    /// mouse, the window's mode and focus and the frame's hit areas say
+    /// ([`IdleCursor`]), in the shape the frame asks for, set when it
+    /// changes: on the web the same call sets the canvas's CSS cursor.
+    /// Reading the mouse here is not input: nothing of it reaches the game.
     pub(crate) fn after_frame(&mut self, now: Millis) {
         if std::mem::take(&mut self.refresh_fullscreen) {
             set_fullscreen(true);
@@ -250,8 +266,11 @@ impl Macroquad {
             },
             fullscreen: self.fullscreen,
             focused: self.focus.is_focused(),
-            keep_shown: false,
+            keep_shown: self.pointed.0.played,
         };
+        if let Some(icon) = self.pointed.1.see(self.pointed.0.shape) {
+            miniquad::window::set_mouse_cursor(icon);
+        }
         if let Some(shown) = self.cursor.see(seen) {
             show_mouse(shown);
         }
@@ -360,6 +379,31 @@ impl Macroquad {
             renderer.set_scale(frame.scale);
             renderer.draw(buffer);
             self.pointer.1 = Some((buffer.spec(), frame.scale));
+        }
+    }
+
+    /// Turns the IME on while a game frame's text box takes typed text
+    /// and off otherwise, its window under the frame's text caret
+    /// ([`Ime::frame`]), and off while the renderer shows its errors in
+    /// the game's place. On Windows; elsewhere miniquad 0.4.11 does
+    /// nothing with these calls.
+    fn tell_ime(&mut self, frame: &Frame<'_>) {
+        let caret = match frame.show {
+            Show::Game { buffer, .. } if frame.typing => buffer.text_caret().map(|caret| {
+                let window = ((screen_width(), screen_height()), screen_dpi_scale());
+                caret_px(buffer.spec(), frame.scale, window, caret)
+            }),
+            _ => None,
+        };
+        // A game frame the renderer couldn't draw shows its errors: no box
+        // is on screen to type in.
+        let drawn = self.broken.is_none() && self.renderer.is_some();
+        let typing = drawn && frame.typing && matches!(frame.show, Show::Game { .. });
+        for call in self.ime.frame(typing, caret) {
+            match call {
+                ImeCall::Enable(on) => miniquad::window::set_ime_enabled(on),
+                ImeCall::Position(x, y) => miniquad::window::set_ime_position(x, y),
+            }
         }
     }
 
@@ -588,6 +632,7 @@ impl Platform for Macroquad {
 
     fn present(&mut self, frame: &Frame<'_>) {
         self.frame_cap = (frame.frame_cap, frame.frame_cap_serial);
+        self.pointed.0 = Pointed::of(frame);
         if let Some(wanted) = wanted_fullscreen(frame)
             && wanted != self.fullscreen
         {
@@ -604,6 +649,7 @@ impl Platform for Macroquad {
             } => self.draw_game(frame, buffer, background, look),
             _ => clear_background(BLACK),
         }
+        self.tell_ime(frame);
         if !self.picture_errors.is_empty() {
             let mut errors = frame.reload_errors.to_vec();
             errors.extend(self.picture_errors.lines());
@@ -614,14 +660,18 @@ impl Platform for Macroquad {
     }
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
-        self.held.take_input(out);
-        out.extend(keys::poll());
-        if let Some(pads) = &mut self.pads {
-            out.extend(pads.poll(self.focus.is_focused()));
-        }
         let (reader, drawn) = &mut self.pointer;
-        out.extend(reader.events(*drawn, &pointer::read()));
-        #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
+        let (stream, pads, focused) = (&mut self.stream, &mut self.pads, self.focus.is_focused());
+        self.held.take_input(out, reader, |reader| {
+            let reading = reader.read(focused);
+            let mut events = stream.poll(reader, *drawn, &reading);
+            if let Some(pads) = pads {
+                let at = keys::before_the_first_press(&events);
+                events.splice(at..at, pads.poll(focused));
+            }
+            events
+        });
+        #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
 

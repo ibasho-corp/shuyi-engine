@@ -209,8 +209,7 @@ mod tests {
     use proptest::prelude::*;
 
     fn format(channels: Channels) -> PcmFormat {
-        PcmFormat::new(8_000, u32::from(channels.count()), &Limits::default())
-            .unwrap_or_else(|e| panic!("{e}"))
+        PcmFormat::new(8_000, channels, &Limits::default()).unwrap_or_else(|e| panic!("{e}"))
     }
 
     fn pcm(channels: Channels, samples: Vec<i16>) -> Pcm {

@@ -25,6 +25,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
@@ -36,6 +41,8 @@ jobs:
       contents: read
       # To read the site's address (`html_url`) from the Pages API.
       pages: read
+      # To check who built a release's llms-full.txt.
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,8 +50,10 @@ jobs:
           # The changelog is written from the tags and the whole history
           # (ticket 2804).
           fetch-depth: 0
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - uses: ./.github/actions/setup-zola
       # The Changelog page and a News post for each release, never
       # committed: written from tickets/done/ and the merges.
@@ -55,14 +64,23 @@ jobs:
       - name: Write the feature cards' statuses
         run: cargo xtask site-data --site site
       # The base URL is what GitHub serves the site at, so a custom domain
-      # (2807) changes it without a change here.
+      # (2807) changes it without a change here. The API answers `http://`
+      # for a custom domain (it did for shuyi.dev), and a page served over
+      # HTTPS doesn't load a stylesheet or a script from `http://`, so the
+      # site is always linked over HTTPS, and a base URL that isn't
+      # HTTPS fails the build (ticket 3589).
       - name: Read the site's address
         id: address
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           url="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)"
+          case "$url" in http://*) url="https://${url#http://}" ;; esac
           case "$url" in */) ;; *) url="$url/" ;; esac
+          case "$url" in
+            https://*) ;;
+            *) echo "::error::the site's address is not HTTPS: $url"; exit 1 ;;
+          esac
           echo "base_url=$url" >> "$GITHUB_OUTPUT"
           echo "The site's address: $url"
       # Learn's problem codes, from crates/cli/errors/ (ticket 2802).
@@ -80,20 +98,33 @@ jobs:
       # tests, which the book's chapters show (ticket 2813).
       - name: Copy the examples' shots
         run: bash site/copy-shots.sh
+      # The agent eval's numbers, summary.json from the data branch
+      # eval-results (ticket 2884): nothing while the branch doesn't exist,
+      # and the page says there are no runs yet. Never a transcript or a
+      # report: the branch holds none, and only the summary is copied.
+      - name: Copy the agent eval's summary
+        run: bash site/fetch-eval.sh
       - name: Build the site
         working-directory: site
         env:
           BASE_URL: ${{ steps.address.outputs.base_url }}
         run: zola build --base-url "$BASE_URL"
+      - name: News and its feed list every generated post
+        env:
+          BASE_URL: ${{ steps.address.outputs.base_url }}
+        run: bash site/check-build.sh posts site/public "$BASE_URL"
       # Every workspace library's API docs at /api/<crate>/ (ticket 2802),
       # which Learn links: each crate site/data/api.toml names must be
       # there. `--lib`: shuyi-cli's binary is also called `shuyi`, and its
-      # page would take the front door's place at /api/shuyi/.
+      # page would take the front door's place at /api/shuyi/. With every
+      # crate's docs.rs features, which are the api check's (ticket 2872):
+      # what docs.rs shows, on stable, so without its labels.
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Build the API docs and put them in the site
         run: |
-          cargo doc --workspace --no-deps --lib --locked
+          features=$(cargo xtask docs-rs --features-flag)
+          cargo doc --workspace --no-deps --lib --locked --features "$features"
           rm -rf site/public/api
           cp -r target/doc site/public/api
           for name in $(sed -nE 's/^name = "([a-z0-9_]+)"$/\1/p' site/data/api.toml); do
@@ -104,15 +135,34 @@ jobs:
           done
       # The nightly and cargo-public-api, at the versions of CI's api job
       # (the consts in crates/xtask/src/api.rs).
-      - run: rustup toolchain install nightly-2026-08-16 --profile minimal
+      - run: bash scripts/install-rust.sh toolchain install nightly-2026-08-16 --profile minimal
       - run: cargo install --locked cargo-public-api@0.52.0
       # Each crate's public items as plain text, /api/<crate>.txt beside its
       # HTML (ticket 3413), which llms.txt links.
+      # `--plain`: the same listings as they are, for the change feed below.
       - name: Write the API as text
         env:
           # As the api job: a lint only the nightly has is no build error.
           RUSTFLAGS: ""
-        run: cargo xtask api-text --out site/public/api
+        run: cargo xtask api-text --out site/public/api --plain "$RUNNER_TEMP/listings"
+      # The change feed, /changes/ (ticket 3455, ADR-0169): the live site is
+      # its store. A 404 is a file not there yet (the first build), and the
+      # entry starts the feed; any other failure fails the build, since a
+      # feed that lost its history is worse than a late one.
+      - name: Fetch the live change feed
+        env:
+          BASE_URL: ${{ steps.address.outputs.base_url }}
+        run: bash site/fetch-changes.sh "$BASE_URL" "$RUNNER_TEMP/previous"
+      - name: Write the change feed
+        env:
+          BASE_URL: ${{ steps.address.outputs.base_url }}
+        run: |
+          cargo xtask changes --previous "$RUNNER_TEMP/previous" --listings "$RUNNER_TEMP/listings" \
+            --out site/public/changes --base-url "$BASE_URL" --commit "$GITHUB_SHA"
+          for file in changes.json listing.json index.md atom.xml; do
+            [ -s "site/public/changes/$file" ] || { echo "::error::the change feed has no $file"; exit 1; }
+          done
+          python3 -c 'import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])' site/public/changes/atom.xml
       # Every example whose shuyi.ron has a `web` section, each copied whole
       # (its NOTICES.txt with it) over the stub Zola wrote at its path. An
       # example with no page in site/content/examples/ has no card, and
@@ -152,6 +202,13 @@ jobs:
             cp -r "$dir/dist/web/." "$dest/"
             [ -f "$dest/NOTICES.txt" ] || { echo "::error::site/tutorial/$name's web build has no NOTICES.txt"; exit 1; }
           done
+      # Each released minor version's llms-full.txt, frozen as its newest
+      # release attached it (release.yml, ticket 4250), at /v<x.y>/, which
+      # the step below lists under *Released versions*.
+      - name: Copy the released versions' docs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash site/fetch-released-docs.sh site/public
       # At the base URL Zola built with, after the API docs are in: llms.txt
       # links them, and each link must name a file of the site.
       - name: Write the docs for agents

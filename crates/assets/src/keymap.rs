@@ -18,7 +18,7 @@ use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ContentError, codes};
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
 pub mod action_set;
@@ -33,8 +33,11 @@ pub use action_set::{ActionSet, UiAction};
 /// [`Key::ALL`] and [`Key::name`] in one table.
 macro_rules! keys {
     ($($variant:ident => $name:literal,)+) => {
-        /// A hardware-agnostic keyboard key. `app` translates platform key
-        /// codes to these; anything without a variant is ignored.
+        /// A hardware-agnostic key: a keyboard key, a modifier on its own,
+        /// or a mouse button other than the primary (ADR-0213), which a
+        /// keymap binds like any key. `app` translates platform key codes
+        /// and mouse buttons to these; anything without a variant is
+        /// ignored.
         ///
         /// A set that grows (ADR-0039, kind 6): a `match` on it has a `_`
         /// arm.
@@ -154,12 +157,44 @@ keys! {
     KpMultiply => "Kp*",
     KpDivide => "Kp/",
     KpDecimal => "Kp.",
+    Shift => "Shift",
+    Ctrl => "Ctrl",
+    Alt => "Alt",
+    MouseRight => "MouseRight",
+    MouseMiddle => "MouseMiddle",
+    MouseBack => "MouseBack",
+    MouseForward => "MouseForward",
 }
 
 impl Key {
     /// Looks a key up by its [`name`](Self::name) (exact match).
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|k| k.name() == name)
+    }
+
+    /// Whether this is a mouse button other than the primary one
+    /// ([`MouseRight`](Self::MouseRight), [`MouseMiddle`](Self::MouseMiddle),
+    /// [`MouseBack`](Self::MouseBack), [`MouseForward`](Self::MouseForward);
+    /// ADR-0213). The primary button points (ADR-0134) and is no key.
+    pub fn is_mouse(self) -> bool {
+        matches!(
+            self,
+            Self::MouseRight | Self::MouseMiddle | Self::MouseBack | Self::MouseForward
+        )
+    }
+
+    /// Whether this is a modifier on its own ([`Shift`](Self::Shift),
+    /// [`Ctrl`](Self::Ctrl), [`Alt`](Self::Alt)), either side's: bound to
+    /// an action a screen reads as held, as on a shift-click (ADR-0213).
+    pub fn is_modifier(self) -> bool {
+        matches!(self, Self::Shift | Self::Ctrl | Self::Alt)
+    }
+
+    /// Whether a chord may hold Shift with this key: every key but a
+    /// modifier and a mouse button, which are always plain (a modifier
+    /// held on a click is read as an action held, ADR-0213).
+    pub fn takes_shift(self) -> bool {
+        !self.is_mouse() && !self.is_modifier()
     }
 }
 
@@ -213,6 +248,10 @@ impl Chord {
             None => (false, s),
         };
         match Key::from_name(name) {
+            Some(key) if shift && !key.takes_shift() => Err(format!(
+                "\"{s}\": \"{name}\" is never shifted; write \"{name}\" alone (a modifier \
+                 held on a click is an action held)"
+            )),
             Some(key) => Ok(Self { key, shift }),
             None => Err(unknown_key_message(s, name)),
         }
@@ -507,8 +546,13 @@ impl fmt::Display for ButtonChord {
 }
 
 /// Key-repeat timings for held repeatable actions.
+///
+/// Read from keymap files (ADR-0039, kind 5, built as kind 2): built from
+/// [`DEFAULT`](Self::DEFAULT) with the `with_` methods (no constructor takes
+/// both times, which a call could swap: ADR-0151).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct RepeatDef {
     /// Time from the press to the first repeat, in milliseconds.
     pub delay_ms: u32,
@@ -516,12 +560,32 @@ pub struct RepeatDef {
     pub interval_ms: u32,
 }
 
+impl RepeatDef {
+    /// The first repeat 300 ms after the press, then one every 55 ms.
+    /// Equal to `RepeatDef::default()`, for a `const`.
+    pub const DEFAULT: Self = Self {
+        delay_ms: 300,
+        interval_ms: 55,
+    };
+
+    /// The same timings, the first repeat `delay_ms` after the press.
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u32) -> Self {
+        self.delay_ms = delay_ms;
+        self
+    }
+
+    /// The same timings, later repeats `interval_ms` apart.
+    #[must_use]
+    pub const fn with_interval_ms(mut self, interval_ms: u32) -> Self {
+        self.interval_ms = interval_ms;
+        self
+    }
+}
+
 impl Default for RepeatDef {
     fn default() -> Self {
-        Self {
-            delay_ms: 300,
-            interval_ms: 55,
-        }
+        Self::DEFAULT
     }
 }
 
@@ -579,15 +643,25 @@ impl Default for StickDef {
 /// (unless it waits for its release).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ChordDef {
     /// How long, in milliseconds, two buttons pressed one after the other
     /// still count as pressed together.
     pub window_ms: u32,
 }
 
+impl ChordDef {
+    /// Two buttons pressed at most `window_ms` apart count as pressed
+    /// together.
+    #[must_use]
+    pub const fn new(window_ms: u32) -> Self {
+        Self { window_ms }
+    }
+}
+
 impl Default for ChordDef {
     fn default() -> Self {
-        Self { window_ms: 80 }
+        Self::new(80)
     }
 }
 
@@ -596,14 +670,23 @@ impl Default for ChordDef {
 /// `notch_degrees` wound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CrankDef {
     /// How far, in degrees, the crank is wound for one notch (1 to 360).
     pub notch_degrees: u16,
 }
 
+impl CrankDef {
+    /// One notch for each `notch_degrees` the crank is wound (1 to 360).
+    #[must_use]
+    pub const fn new(notch_degrees: u16) -> Self {
+        Self { notch_degrees }
+    }
+}
+
 impl Default for CrankDef {
     fn default() -> Self {
-        Self { notch_degrees: 45 }
+        Self::new(45)
     }
 }
 
@@ -768,6 +851,11 @@ pub struct KeymapDef<A: ActionSet> {
     pub repeat: RepeatDef,
     /// How button chords fire (optional in the file).
     pub chord: ChordDef,
+    /// The *layer buttons* (optional in the file, `layer_buttons`), in
+    /// file order: a button here, held, gives the buttons it is in a
+    /// [chord](ButtonChord) with a second meaning for as long as it is
+    /// held, and tapped alone gives its own action (`shuyi_ui::input::state`).
+    pub layer_buttons: Vec<Button>,
     /// How far a stick is pushed to count as a direction.
     pub stick: StickDef,
     /// How far a crank is wound for one notch (optional in the file).
@@ -785,6 +873,7 @@ impl<A: ActionSet> Default for KeymapDef<A> {
             targets: BTreeMap::new(),
             repeat: RepeatDef::default(),
             chord: ChordDef::default(),
+            layer_buttons: Vec::new(),
             stick: StickDef::default(),
             crank: CrankDef::default(),
         }
@@ -818,28 +907,20 @@ impl<A> fmt::Debug for KeymapRon<A> {
     }
 }
 
-impl<A: ActionSet> Format for KeymapRon<A> {
+impl<A: ActionSet> TextFormat for KeymapRon<A> {
     type Asset = KeymapDef<A>;
 
     fn id(&self) -> &'static str {
         "keymap"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<KeymapDef<A>, Vec<ContentError>> {
-        KeymapDef::from_source(file.shown(), text(file, bytes)?)
+        KeymapDef::from_source(file.shown(), text)
     }
 }
 
@@ -863,6 +944,9 @@ struct RawKeymap {
     repeat: RepeatDef,
     #[serde(default)]
     chord: ChordDef,
+    /// Absent (empty) in a file with no layer buttons.
+    #[serde(default)]
+    layer_buttons: Vec<String>,
     stick: StickDef,
     #[serde(default)]
     crank: CrankDef,
@@ -969,7 +1053,8 @@ impl<A: ActionSet> KeymapDef<A> {
     /// listed, none on an action that [can't be
     /// rebound](ActionSet::is_rebindable), no system menu item in a chord),
     /// plus a bad target id, a Playdate table given both ways, bad repeat
-    /// timing, stick thresholds and crank notch size.
+    /// timing, stick thresholds and crank notch size, and an unknown or
+    /// repeated layer button.
     pub fn from_source(file: &str, source: &str) -> Result<Self, Vec<ContentError>> {
         let raw: RawKeymap = parse_ron(file, source).map_err(|e| vec![e])?;
         let mut errors = Vec::new();
@@ -1038,6 +1123,7 @@ impl<A: ActionSet> KeymapDef<A> {
                 line_of_quoted(source, 0, "stick"),
             ));
         }
+        let layer_buttons = validate_layer_buttons(file, source, &raw.layer_buttons, &mut errors);
         if !(1..=360).contains(&raw.crank.notch_degrees) {
             errors.push(positioned(
                 ContentError::new(file, "crank notch_degrees must be 1 to 360")
@@ -1055,6 +1141,7 @@ impl<A: ActionSet> KeymapDef<A> {
                 targets,
                 repeat: raw.repeat,
                 chord: raw.chord,
+                layer_buttons,
                 stick: raw.stick,
                 crank: raw.crank,
             })
@@ -1171,6 +1258,36 @@ fn validate_targets<A: ActionSet>(
 /// named `label` in messages, validated; its errors go to `errors`. Its
 /// lines are searched for from the first that has `anchor` quoted or as a
 /// field.
+/// The file's `layer_buttons`, each a [`Button`] by name, none twice.
+/// Errors go to `errors`, each at its name's line.
+fn validate_layer_buttons(
+    file: &str,
+    source: &str,
+    raw: &[String],
+    errors: &mut Vec<ContentError>,
+) -> Vec<Button> {
+    let line = line_of_quoted(source, 0, "layer_buttons");
+    let from = line.map_or(0, |line| usize::try_from(line).unwrap_or(0));
+    let mut buttons = Vec::new();
+    for name in raw {
+        let at = line_of_quoted(source, from, name);
+        match Button::parse(name) {
+            Ok(button) if buttons.contains(&button) => errors.push(positioned(
+                ContentError::new(file, format!("layer_buttons: \"{name}\" is listed twice"))
+                    .with_code(codes::DUPLICATE),
+                at,
+            )),
+            Ok(button) => buttons.push(button),
+            Err(e) => errors.push(positioned(
+                ContentError::new(file, format!("layer_buttons: {e}"))
+                    .with_code(codes::UNKNOWN_NAME),
+                at,
+            )),
+        }
+    }
+    buttons
+}
+
 fn validate_pad<A: ActionSet>(
     file: &str,
     source: &str,

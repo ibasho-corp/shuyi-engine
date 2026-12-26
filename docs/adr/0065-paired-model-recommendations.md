@@ -3,7 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-10-31
 - **Related tickets:** 2038
-- **Amends:** ADR-0064's model routing only; shared instructions and skill discovery still apply.
+- **Amends:** ADR-0064 (its model routing only; shared instructions and
+  skill discovery still apply)
+- **Governs:** `tickets/README.md`, `crates/xtask/src/tickets.rs`,
+  `AGENTS.md`
 
 ## Context
 

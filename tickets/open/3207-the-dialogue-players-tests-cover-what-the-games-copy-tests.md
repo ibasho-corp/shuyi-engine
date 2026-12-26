@@ -3,7 +3,8 @@ id: "3207"
 title: "The dialogue player's tests cover what the game's copy tests: three property tests and the cases of replies, music and absent speakers it lacks"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -20,7 +21,7 @@ A request from the game.
 1. **The game ticket:** game#1218, which cuts the game's
    `crates/ui/src/dialogue/tests.rs` (1,184 lines) down to its own hooks
    once this lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1218-the-dialogue-tests-keep-only-the-games-hooks.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1218-the-dialogue-tests-keep-only-the-games-hooks.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** the engine's own tests prove everything
    the dialogue player promises, so no game has to re-prove it.

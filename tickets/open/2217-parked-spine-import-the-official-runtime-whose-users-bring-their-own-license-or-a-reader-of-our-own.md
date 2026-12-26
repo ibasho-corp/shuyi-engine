@@ -3,10 +3,10 @@ id: "2217"
 title: "Parked: Spine import: the official Spine runtime in an opt-in module whose users bring their own Spine license, or a reader of our own (Nick picks when unparked)"
 type: feature
 milestone: "Engine: animation"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
-blocked_by: ["2105", "2336"]
+blocked_by: ["2105", "2336", "3262"]
 nick_input: decision
 completed:
 ---
@@ -19,6 +19,9 @@ completed:
 
 Spine is the most used 2D bone tool. 2105 builds rigs in our own RON,
 and 2216 imports DragonBones. This ticket brings in Spine's exports.
+
+Amended 2026-12-22 (audit): path B reads IK constraints if the engine has
+a type for them when this starts.
 
 `docs/decisions.md` has three 2026-10-20 entries on Spine; read all
 three. In short:
@@ -95,10 +98,9 @@ Record the answer in `docs/decisions.md`. If it is A:
 - **What it does:** loads a Spine export (JSON or binary, with its
   atlas) through the runtime, poses it at a time, mixes animations as
   the runtime does, and hands the skin a list of textured triangles and
-  quads for a world layer (1120). The frame has solid polygons (2336)
-  but no textured triangles: add textured triangles on 2336's pixel
-  rule (pixel centres, half-open edges) through a `for_each_run` like
-  `Shape`'s, with `frame-png` and the 1-bit renderers drawing them too.
+  quads for a world layer (1120), drawn as 3262's textured triangle
+  items (pixel centres, half-open edges, in `frame-png` and the 1-bit
+  renderers too), which is why 3262 is a blocker.
 - **Determinism:** poses are for drawing only. The docs say a game must
   never read bone positions from this module into its rules (use 2105's
   `Fx` rigs, or the game's own data, for hitboxes).
@@ -142,6 +144,9 @@ a Spine viewer tool; Visions of Shuyi (it never turns the module on).
   - floats rounded to `Fx` once, at load, by one tested function;
   - everything 2105 doesn't support (scale, shear, meshes, clipping,
     constraints, physics, deform) is an error naming the JSON path.
+  - IK constraints are read into 4301's `IkConstraint` if that type
+    exists when this starts; otherwise they are an error like the other
+    constraints.
 - **`SpineAtlas`**, a format of the `Atlas` kind (2222's, which 1123 imports into) for the text
   `.atlas` file.
 - **`shuyi-cli import --print`** gives the RON, and import, print and

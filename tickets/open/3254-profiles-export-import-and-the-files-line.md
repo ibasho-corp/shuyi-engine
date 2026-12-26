@@ -3,7 +3,8 @@ id: "3254"
 title: "The profiles screen exports and imports a profile, says where the files are, and checks the engine's own keys in a file of saves"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -20,7 +21,7 @@ A request from the game.
 1. **The game ticket:** game#1415, which deletes the game's wrapper of
    this engine's profiles screen and its export plumbing once this
    lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1415-profile-export-and-import-from-the-engine.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1415-profile-export-and-import-from-the-engine.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** on the profiles screen, a player saves a
    profile as a file they keep, brings one back in as a new profile, opens
@@ -69,6 +70,9 @@ A request from the game.
    USB stick and a friend load it on theirs, with the same three keys and
    the same "saved to Documents/My Games/…" line.
 
+Amended 2026-12-22 (audit): says how the export meets 4330's damaged
+saves, in either order.
+
 ## Nick input
 
 None.
@@ -93,6 +97,9 @@ None.
   engine keys) and `FormatCheck::reading(range)`.
 - New public types are `#[non_exhaustive]` with constructors (ADR-0039);
   every builder is additive. No break to the public API.
+- **Either order with 4330:** if 4330 is done, the export action uses
+  `bundle::export` and the notice names the saves left out as damaged; if
+  not, use `write_bundle` (4330 moves it).
 
 **Out (do not do):**
 - A save-slot picker or a slot's columns: a game's own (a slot suffix is

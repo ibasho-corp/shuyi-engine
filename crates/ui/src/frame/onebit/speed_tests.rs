@@ -11,7 +11,7 @@ use shuyi_assets::image::ImageId;
 
 use super::*;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, Overlay, Rect};
+use crate::frame::glyph_buffer::{Cell, MaskId, Overlay, Rect};
 use crate::frame::painted::{Painted, PaintedId, PaintedSprite};
 use crate::prelude::*;
 
@@ -193,13 +193,16 @@ fn cell_see_through(odds: f64, n: usize) -> impl Strategy<Value = Cell> {
 /// What may be put in a buffer.
 #[derive(Clone, Debug)]
 enum Thing {
-    /// A rectangle in a colour of [`colors`].
-    Rect(Rect, usize, bool),
+    /// A rectangle in a colour of [`colors`], its layer, opacity and
+    /// blend (0 laid over, 1 added, 2 multiplied).
+    Rect(Rect, usize, bool, u8, u8),
     /// A test picture: `src` (inside the picture), `dest`, `clip`,
     /// flipped, opacity, brightness, paint (0 the image, 1 dimmed, 2
-    /// in a colour of [`colors`] after it), the layer, and which of
-    /// [`PICTURES`] it is.
-    Sprite(Rect, Rect, Rect, bool, u8, u8, usize, bool, usize),
+    /// tinted, 3 in a colour of [`colors`] after it), the layer, which of
+    /// [`PICTURES`] it is, and its blend and masking (0 neither, 1 added,
+    /// 2 marks a mask, 3 inside it, 4 on its edge, 5 multiplied, 6 added
+    /// and marks a mask).
+    Sprite(Rect, Rect, Rect, bool, u8, u8, usize, bool, usize, u8),
     /// A painted picture (ADR-0078): which of [`PAINTED`] it is, painted
     /// from a seed, then `src`, `dest`, `clip`, brightness and the layer.
     Painted(usize, u32, Rect, Rect, Rect, u8, bool),
@@ -315,7 +318,14 @@ fn thing() -> impl Strategy<Value = Thing> {
 /// A thing in the first `n` of [`colors`] (a painted picture has its own).
 fn thing_in(n: usize) -> impl Strategy<Value = Thing> {
     prop_oneof![
-        (px_rect(420, 260), 0..n, any::<bool>()).prop_map(|(r, c, l)| Thing::Rect(r, c, l)),
+        (
+            px_rect(420, 260),
+            0..n,
+            any::<bool>(),
+            prop_oneof![Just(u8::MAX), any::<u8>()],
+            prop_oneof![Just(0u8), 0..3u8],
+        )
+            .prop_map(|(r, c, l, o, b)| Thing::Rect(r, c, l, o, b)),
         sprite(n),
         painted(),
     ]
@@ -331,13 +341,14 @@ fn sprite(n: usize) -> impl Strategy<Value = Thing> {
                 any::<bool>(),
                 prop_oneof![Just(u8::MAX), any::<u8>()],
                 prop_oneof![Just(u8::MAX), any::<u8>()],
-                0..n + 2,
+                0..n + 3,
                 any::<bool>(),
                 Just(picture),
+                prop_oneof![Just(0u8), 0..7u8],
             )
         })
-        .prop_map(|((s, d), c, f, o, b, p, l, picture)| {
-            Thing::Sprite(s, d, c, f, o, b, p, l, picture)
+        .prop_map(|((s, d), c, f, o, b, p, l, picture, how)| {
+            Thing::Sprite(s, d, c, f, o, b, p, l, picture, how)
         })
 }
 
@@ -346,14 +357,42 @@ impl Thing {
         let colors = colors();
         let layer = |over: bool| if over { Layer::Over } else { Layer::Under };
         match *self {
-            Thing::Rect(rect, color, over) => {
-                buf.add_overlay(Overlay::new(rect, colors[color], layer(over)));
+            Thing::Rect(rect, color, over, opacity, blend) => {
+                let blend = match blend {
+                    1 => Blend::Add,
+                    2 => Blend::Multiply,
+                    _ => Blend::Alpha,
+                };
+                let overlay = Overlay::new(rect, colors[color], layer(over));
+                buf.add_overlay(overlay.with_opacity(opacity).blended(blend));
             }
-            Thing::Sprite(src, dest, clip, flip_x, opacity, brightness, paint, over, picture) => {
+            Thing::Sprite(
+                src,
+                dest,
+                clip,
+                flip_x,
+                opacity,
+                brightness,
+                paint,
+                over,
+                picture,
+                how,
+            ) => {
                 let paint = match paint {
                     0 => Paint::Image,
                     1 => Paint::Dimmed,
-                    i => Paint::Solid(colors[i - 2]),
+                    2 => Paint::Tinted(Rgb::new(200, 120, 40)),
+                    i => Paint::Solid(colors[i - 3]),
+                };
+                let mask = MaskId::new(0).unwrap();
+                let (blend, masking) = match how {
+                    1 => (Blend::Add, Masking::Free),
+                    2 => (Blend::Alpha, Masking::Marks(mask)),
+                    3 => (Blend::Alpha, Masking::Inside(mask)),
+                    4 => (Blend::Alpha, Masking::Edge(mask, 1)),
+                    5 => (Blend::Multiply, Masking::Free),
+                    6 => (Blend::Add, Masking::Marks(mask)),
+                    _ => (Blend::Alpha, Masking::Free),
                 };
                 buf.add_sprite(Sprite {
                     clip,
@@ -361,6 +400,8 @@ impl Thing {
                     opacity,
                     brightness,
                     paint,
+                    blend,
+                    masking,
                     ..Sprite::new(picture_of(picture), src, dest, layer(over))
                 });
             }
@@ -578,8 +619,8 @@ fn roles() -> PatternMap {
         .flat_map(|&base| [Pattern::new(base), Pattern::new(base).inverted()])
         .collect();
     let names: Vec<String> = (0..6).map(|i| format!("role.{i}")).collect();
-    let def = PatternMapDef {
-        roles: (0..)
+    let def = PatternMapDef::new(
+        (0..)
             .zip(&names)
             .map(|(i, name)| {
                 let fg = patterns[(2 * i + 3) % patterns.len()];
@@ -587,8 +628,7 @@ fn roles() -> PatternMap {
                 (name.clone(), RolePatterns::new(fg, bg))
             })
             .collect(),
-        ..PatternMapDef::default()
-    };
+    );
     PatternMap::new(names.iter().map(String::as_str).zip(colors()), &def)
 }
 
@@ -1376,4 +1416,35 @@ fn a_run_of_one_colour_asks_its_shade_once() {
     let counted = Counted::default();
     render(&buf, &font, &TestImages, &counted, &mut frame);
     assert_eq!((counted.grounds.get(), counted.glyphs.get()), (3, 5));
+}
+
+/// A 1.5x nine-slice in a scene drawn three times as big draws as the
+/// reference draws it, its parts laid out in screen pixels (ticket 3280).
+#[test]
+fn a_half_step_frame_draws_as_the_reference() {
+    use crate::frame::slice::{Borders, NineSlice};
+    use shuyi_assets::image::{ImageRect, Picture};
+    let grey = c(Swatch::Grey);
+    let mut scene = GlyphBuffer::with_spec(ConsoleSpec::text(8, 4), Cell::new(' ', grey, grey));
+    let rect = ImageRect {
+        x: 0,
+        y: 0,
+        w: 8,
+        h: 4,
+    };
+    let picture = Picture {
+        image: picture_id(false),
+        rect,
+    };
+    let slice = NineSlice::new(picture, Borders::uniform(1)).with_half_step(true);
+    scene.nine_slice(&slice, scene.pixel_bounds(), Layer::Over);
+    assert!(scene.sprites().iter().all(|s| s.band.is_some()));
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(30, 15), Cell::see_through(' ', grey));
+    buf.set_backdrop(Rc::new(scene), Rect::new(0, 0, 24, 12), (0.0, 0.0), 3);
+    let (fast, slow) = (fast(&buf), slow(&buf));
+    assert!(
+        fast == slow,
+        "first differs at {:?}",
+        first_difference(&fast, &slow)
+    );
 }

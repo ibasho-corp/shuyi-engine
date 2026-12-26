@@ -8,7 +8,7 @@ expression: "fixture.read(\"llms.txt\")"
 
 It has two sections of Learn and four pages.
 
-This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/Zafnok/shuyi-engine/commit/0123456789abcdef0123456789abcdef01234567), of 2026-10-28. It follows the `main` branch and changes with each merge, so a game on a released version reads its version's copy, under *Released versions*. Each page listed under Learn's sections, but a project's, which teaches people from nothing, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, without its passages for those newcomers, [llms-full.txt](https://docs.invalid/engine/llms-full.txt): 1943 bytes, about 485 tokens.
+This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/ibasho-corp/shuyi-engine/commit/0123456789abcdef0123456789abcdef01234567), of 2026-10-28. It follows the `main` branch and changes with each merge, so a game on a released version reads its version's copy, under *Released versions*. Each page listed under Learn's sections, but a project's, which teaches people from nothing, a how-to page, written from the skill pack an agent has, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, without its passages for those newcomers, [llms-full.txt](https://docs.invalid/engine/llms-full.txt): 2245 bytes, about 561 tokens. A page read by name, a problem code's, is only listed there, by its title.
 
 ## Learn
 
@@ -28,8 +28,13 @@ This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/
 
 ## Contract
 
-- [The tool contract](https://raw.githubusercontent.com/Zafnok/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/contract.md): the operations an agent, CI or a person runs on a game, each with a typed input and a typed answer, on the command line or over MCP
+- [The tool contract](https://raw.githubusercontent.com/ibasho-corp/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/contract.md): the operations an agent, CI or a person runs on a game, each with a typed input and a typed answer, on the command line or over MCP
 - [Its schemas, version 2](https://docs.invalid/engine/contract/schemas/v2/index.md): the JSON Schema of each operation's input and answer
+
+## Changes
+
+- [The change feed](https://docs.invalid/engine/changes/index.md): what a game sees change, as it lands on `main`, newest first: each signature changed, removed or added, each `Breaking:` and `Behaviour:` line, and how a game's code moves over a break; search it for your `Cargo.lock`'s engine commit
+- [The same as JSON](https://docs.invalid/engine/changes/changes.json): every entry, with each commit and field
 
 ## API
 
@@ -45,5 +50,5 @@ None yet.
 
 ## Optional
 
-- [The ADRs](https://raw.githubusercontent.com/Zafnok/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/adr/README.md): why each technical choice was made, a record each
-- [The roadmap](https://raw.githubusercontent.com/Zafnok/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/ROADMAP.md): the order the work is done in, and what is parked
+- [The ADRs](https://raw.githubusercontent.com/ibasho-corp/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/adr/README.md): why each technical choice was made, a record each
+- [The roadmap](https://raw.githubusercontent.com/ibasho-corp/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/ROADMAP.md): the order the work is done in, and what is parked

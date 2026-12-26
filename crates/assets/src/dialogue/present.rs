@@ -2,12 +2,15 @@
 //! character who is [`Present`]; [`Scene::resolved`] gives the scene as it
 //! plays for those present. Who that is, and which scripts must keep someone
 //! inside an `@if` block, is the game's to say. [`Scene::conditions`] lists
-//! who a scene's blocks test, and [`ParsedScene::text_boxes`] where each
-//! text box it plays is in its file.
+//! who a scene's blocks test, and [`ParsedScene::text_boxes_with`] where
+//! each text box it plays is in its file, over a story's variables too.
 use crate::prelude::*;
 
 use alloc::collections::BTreeSet;
 
+use shuyi_core::story::{StoryState, Test};
+
+use super::walk::{NO_LINES, each_step};
 use super::{CharacterId, ChoiceOption, Lines, ParsedScene, Scene, Step};
 
 /// Who is there when a scene plays.
@@ -36,9 +39,11 @@ impl Present {
 }
 
 impl<D: Clone> Scene<D> {
-    /// The scene as it plays for those `present`: every `@if` block
-    /// replaced by the steps of the part that holds, in reactions and in
-    /// other blocks too. The lines keep their ids.
+    /// The scene as it plays for those `present`: every `@if` block of one
+    /// character id replaced by the steps of the part that holds, in
+    /// reactions and in other blocks too. An `@if <test>` block stays, to
+    /// be tested when playback reaches it, its parts resolved. The lines
+    /// keep their ids.
     #[must_use]
     pub fn resolved(&self, present: &Present) -> Scene<D> {
         Scene {
@@ -56,7 +61,8 @@ impl<D> Scene<D> {
         self.steps.iter().any(Step::has_text)
     }
 
-    /// Every character an `@if` block of the scene tests, in reactions and
+    /// Every character an `@if` block of the scene tests (an `@if <test>`'s
+    /// bare ids too, and those a `@set` value asks about), in reactions and
     /// in other blocks too, each once, in the order they first appear: who
     /// a preview offers to send away, to see each part played.
     pub fn conditions(&self) -> Vec<CharacterId> {
@@ -66,34 +72,47 @@ impl<D> Scene<D> {
     }
 }
 
-/// Adds the characters the `@if` blocks of `steps` test to `found`, those
-/// not in it yet.
+/// Adds the characters the `@if` blocks and `@set` values of `steps` ask
+/// about to `found`, those not in it yet.
 fn conditions<D>(steps: &[Step<D>], found: &mut Vec<CharacterId>) {
-    for step in steps {
-        match step {
-            Step::If {
-                character,
-                then,
-                otherwise,
-            } => {
-                if !found.contains(character) {
-                    found.push(character.clone());
-                }
-                conditions(then, found);
-                conditions(otherwise, found);
+    each_step(steps, |step| {
+        let asked = match step {
+            Step::Set { value, .. } => value.characters(),
+            Step::If { character, .. } => vec![character],
+            Step::IfTest { test, .. } => test.characters(),
+            _ => Vec::new(),
+        };
+        for character in asked {
+            if !found.contains(character) {
+                found.push(character.clone());
             }
-            Step::Choice { options } => {
-                for option in options {
-                    conditions(&option.steps, found);
-                }
-            }
-            _ => {}
         }
+    });
+}
+
+impl<D> Scene<D> {
+    /// Every `@if <test>` of the scene, in reactions and in other blocks
+    /// too, in script order: what a preview reads the variables to switch
+    /// from.
+    pub fn tests(&self) -> Vec<&Test> {
+        let mut found = Vec::new();
+        tests(&self.steps, &mut found);
+        found
     }
+}
+
+/// Adds the tests of the `@if <test>` blocks of `steps` to `found`.
+fn tests<'a, D>(steps: &'a [Step<D>], found: &mut Vec<&'a Test>) {
+    each_step(steps, |step| {
+        if let Step::IfTest { test, .. } = step {
+            found.push(test);
+        }
+    });
 }
 
 /// One text box of a scene as it plays: where its line is, and the line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextBoxAt<'a, D> {
     /// The 1-based line of the file where its step starts.
     pub line: u32,
@@ -102,31 +121,54 @@ pub struct TextBoxAt<'a, D> {
 }
 
 impl<D> ParsedScene<D> {
-    /// The scene's text boxes (its speech and narration lines), in the
-    /// order they play for those `present`, with where each is: at the
-    /// `n`-th reply choice reached, the reply `replies[n]` is taken, the
-    /// first when the list has no `n`-th or names no such reply. A choice
-    /// with no replies is passed over, as the player passes it.
+    /// [`text_boxes_with`](Self::text_boxes_with) over a story with no
+    /// variables set.
     pub fn text_boxes(&self, present: &Present, replies: &[usize]) -> Vec<TextBoxAt<'_, D>> {
-        let mut out = Vec::new();
-        let mut replies = replies.iter().copied();
-        text_boxes(
-            &self.scene.steps,
-            &self.lines,
+        self.text_boxes_with(present, &StoryState::default(), replies)
+    }
+
+    /// The scene's text boxes (its speech and narration lines), in the
+    /// order they play for those `present` from the story `story`, with
+    /// where each is: each `@set` passed sets its variable, and each
+    /// `@if <test>` is tested as playback reaches it. At the `n`-th reply
+    /// choice reached, the reply `replies[n]` is taken, the first when the
+    /// list has no `n`-th or names no such reply. A choice with no replies
+    /// is passed over, as the player passes it.
+    pub fn text_boxes_with(
+        &self,
+        present: &Present,
+        story: &StoryState,
+        replies: &[usize],
+    ) -> Vec<TextBoxAt<'_, D>> {
+        let mut walk = Walk {
             present,
-            &mut replies,
-            &mut out,
-        );
+            story: story.clone(),
+            replies: replies.iter().copied(),
+        };
+        let mut out = Vec::new();
+        walk.text_boxes(&self.scene.steps, &self.lines, &mut out);
         out
     }
 
-    /// Which of [`text_boxes`](Self::text_boxes) the file's line `line`
-    /// falls in: the last one that starts on it or before it (a line that
-    /// goes on below its first, a portrait or music line after it), the
-    /// first for a line before them all. `None` for a scene that has no
-    /// text box for those `present`.
+    /// [`text_box_at_with`](Self::text_box_at_with) over a story with no
+    /// variables set.
     pub fn text_box_at(&self, line: u32, present: &Present, replies: &[usize]) -> Option<usize> {
-        let boxes = self.text_boxes(present, replies);
+        self.text_box_at_with(line, present, &StoryState::default(), replies)
+    }
+
+    /// Which of [`text_boxes_with`](Self::text_boxes_with) the file's line
+    /// `line` falls in: the last one that starts on it or before it (a
+    /// line that goes on below its first, a portrait or music line after
+    /// it), the first for a line before them all. `None` for a scene that
+    /// has no text box for those `present` from `story`.
+    pub fn text_box_at_with(
+        &self,
+        line: u32,
+        present: &Present,
+        story: &StoryState,
+        replies: &[usize],
+    ) -> Option<usize> {
+        let boxes = self.text_boxes_with(present, story, replies);
         if boxes.is_empty() {
             return None;
         }
@@ -134,56 +176,93 @@ impl<D> ParsedScene<D> {
     }
 }
 
-/// Where the steps of a block part the parser left no record of are: nowhere.
-static NO_LINES: Lines = Lines {
-    steps: Vec::new(),
-    blocks: Vec::new(),
-};
+/// A walk through a scene as it plays: who is there, the story as the
+/// steps passed have left it, and the replies to take.
+struct Walk<'p, R> {
+    present: &'p Present,
+    story: StoryState,
+    replies: R,
+}
 
-/// Adds the text boxes of `steps`, found at `lines`, to `out`, as they
-/// play for those `present`, taking the replies from `replies`.
-fn text_boxes<'a, D>(
-    steps: &'a [Step<D>],
-    lines: &Lines,
-    present: &Present,
-    replies: &mut impl Iterator<Item = usize>,
-    out: &mut Vec<TextBoxAt<'a, D>>,
-) {
-    let mut blocks = lines.blocks.iter();
-    for (i, step) in steps.iter().enumerate() {
-        let line = lines.steps.get(i).copied().unwrap_or(0);
-        match step {
-            Step::Say { .. } | Step::Narrate { .. } => out.push(TextBoxAt { line, step }),
-            Step::Choice { options } => {
-                let parts = blocks.next().map_or(&[][..], Vec::as_slice);
-                if options.is_empty() {
+impl<R: Iterator<Item = usize>> Walk<'_, R> {
+    /// Adds the text boxes of `steps`, found at `lines`, to `out`, as they
+    /// play.
+    fn text_boxes<'a, D>(
+        &mut self,
+        steps: &'a [Step<D>],
+        lines: &Lines,
+        out: &mut Vec<TextBoxAt<'a, D>>,
+    ) {
+        let mut blocks = lines.blocks.iter();
+        for (i, step) in steps.iter().enumerate() {
+            let line = lines.steps.get(i).copied().unwrap_or(0);
+            let mut parts = || blocks.next().map_or(&[][..], Vec::as_slice);
+            let (part, steps) = match step {
+                Step::Say { .. } | Step::Narrate { .. } => {
+                    out.push(TextBoxAt { line, step });
                     continue;
                 }
-                let pick = replies.next().filter(|&r| r < options.len()).unwrap_or(0);
-                let lines = parts.get(pick).map_or(&NO_LINES, |p| &p.lines);
-                text_boxes(&options[pick].steps, lines, present, replies, out);
-            }
-            Step::If {
-                character,
-                then,
-                otherwise,
-            } => {
-                let parts = blocks.next().map_or(&[][..], Vec::as_slice);
-                let (part, steps) = if present.has(character) {
-                    (0, then)
-                } else {
-                    (1, otherwise)
-                };
-                let lines = parts.get(part).map_or(&NO_LINES, |p| &p.lines);
-                text_boxes(steps, lines, present, replies, out);
-            }
-            _ => {}
+                Step::Set { name, value } => {
+                    let present = |c: &CharacterId| self.present.has(c);
+                    if let Some(value) = value.eval(&self.story, &present) {
+                        self.story.set(name.clone(), value);
+                    }
+                    continue;
+                }
+                Step::Choice { options } => {
+                    let parts = parts();
+                    if options.is_empty() {
+                        continue;
+                    }
+                    let pick = self
+                        .replies
+                        .next()
+                        .filter(|&r| r < options.len())
+                        .unwrap_or(0);
+                    (parts.get(pick), &options[pick].steps[..])
+                }
+                Step::If {
+                    character,
+                    then,
+                    otherwise,
+                } => {
+                    let holds = self.present.has(character);
+                    part_of(parts(), holds, then, otherwise)
+                }
+                Step::IfTest {
+                    test,
+                    then,
+                    otherwise,
+                } => {
+                    let holds = test.holds(&self.story, &|c| self.present.has(c));
+                    part_of(parts(), holds, then, otherwise)
+                }
+                _ => continue,
+            };
+            let lines = part.map_or(&NO_LINES, |p| &p.lines);
+            self.text_boxes(steps, lines, out);
         }
     }
 }
 
-/// `steps` with every `@if` block replaced by the part that holds for
-/// those `present`.
+/// The part of an `@if` block that plays (`then` if it `holds`), and where
+/// it is among `parts`.
+fn part_of<'a, 'p, D>(
+    parts: &'p [super::PartLines],
+    holds: bool,
+    then: &'a [Step<D>],
+    otherwise: &'a [Step<D>],
+) -> (Option<&'p super::PartLines>, &'a [Step<D>]) {
+    if holds {
+        (parts.first(), then)
+    } else {
+        (parts.get(1), otherwise)
+    }
+}
+
+/// `steps` with every `@if` block of one character replaced by the part
+/// that holds for those `present`, and the parts of each `@if <test>`
+/// resolved.
 fn resolved<D: Clone>(steps: &[Step<D>], present: &Present) -> Vec<Step<D>> {
     let mut out = Vec::with_capacity(steps.len());
     for step in steps {
@@ -200,6 +279,15 @@ fn resolved<D: Clone>(steps: &[Step<D>], present: &Present) -> Vec<Step<D>> {
                 };
                 out.extend(resolved(part, present));
             }
+            Step::IfTest {
+                test,
+                then,
+                otherwise,
+            } => out.push(Step::IfTest {
+                test: test.clone(),
+                then: resolved(then, present),
+                otherwise: resolved(otherwise, present),
+            }),
             Step::Choice { options } => {
                 let option = |o: &ChoiceOption<D>| ChoiceOption {
                     steps: resolved(&o.steps, present),

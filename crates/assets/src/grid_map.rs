@@ -24,6 +24,11 @@
 //!
 //! The look is kept beside the tiles, for a skin to paint them by; the
 //! rules never need it. As a format (ADR-0007): [`MapText`].
+//!
+//! Two writers: [`print()`] writes a whole map, as a fresh file;
+//! [`MapText::write_back`] writes a changed map into the text it was read
+//! from, rewriting only what changed, so the file's comments, layout and
+//! tile characters stay.
 
 use crate::prelude::*;
 
@@ -36,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_core::{Grid, Pos};
 
 use crate::error::{ContentError, codes};
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
 /// The line separating the RON header from the tile rows.
@@ -74,7 +79,7 @@ impl<'a> MapFormat<'a> {
     message = "`{Self}` is not a map's tile feature: it doesn't implement `MapFeature`",
     label = "write `impl MapFeature for {Self}`, or use the engine's `NoFeature`",
     note = "a tile feature is read from a map's header with serde; its one method has a default, and a map with none uses the engine's `NoFeature`",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
 pub trait MapFeature: Serialize + DeserializeOwned {
     /// A problem visible in the file alone, if the feature has one.
@@ -170,6 +175,7 @@ impl MapLook {
 /// A map's legend: tile character → terrain id as written, and what each
 /// resolved to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Legend<T> {
     /// Character → terrain id, as written in the file.
     pub names: BTreeMap<char, String>,
@@ -213,6 +219,7 @@ impl<T: Copy + PartialEq> Legend<T> {
 /// legend it was written with (for printing it back) and its look.
 #[doc(alias = "TileMap")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GridMap<T, F> {
     /// The map's display name.
     pub name: String,
@@ -225,6 +232,33 @@ pub struct GridMap<T, F> {
     /// How the map looks.
     #[serde(with = "look_in_full")]
     pub look: MapLook,
+}
+
+impl<T, F> GridMap<T, F> {
+    /// The map `name` of the terrains `tiles` and the features `features`,
+    /// with an empty legend and the default look.
+    #[must_use]
+    pub fn new(name: impl Into<String>, tiles: Grid<T>, features: BTreeMap<Pos, F>) -> Self {
+        Self {
+            name: name.into(),
+            tiles,
+            features,
+            legend: Legend::default(),
+            look: MapLook::default(),
+        }
+    }
+
+    /// This map, its legend `legend`.
+    #[must_use]
+    pub fn with_legend(self, legend: Legend<T>) -> Self {
+        Self { legend, ..self }
+    }
+
+    /// This map, its look `look`.
+    #[must_use]
+    pub fn with_look(self, look: MapLook) -> Self {
+        Self { look, ..self }
+    }
 }
 
 /// A map's look in a map's serde form (a baked map, `pack`): every field,
@@ -297,7 +331,7 @@ impl<T, F> fmt::Debug for MapText<T, F> {
     }
 }
 
-impl<T: Copy + Default + 'static, F: MapFeature + 'static> Format for MapText<T, F> {
+impl<T: Copy + Default + 'static, F: MapFeature + 'static> TextFormat for MapText<T, F> {
     type Asset = GridMap<T, F>;
 
     fn id(&self) -> &'static str {
@@ -308,22 +342,13 @@ impl<T: Copy + Default + 'static, F: MapFeature + 'static> Format for MapText<T,
         &["map"]
     }
 
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<GridMap<T, F>, Vec<ContentError>> {
-        parse(
-            file.shown(),
-            text(file, bytes)?,
-            &self.format,
-            &self.terrain,
-        )
+        parse(file.shown(), text, &self.format, &self.terrain)
     }
 }
 
@@ -624,6 +649,10 @@ pub fn line_number(i: usize) -> u32 {
 pub fn column_number(i: usize) -> u32 {
     u32::try_from(i + 1).unwrap_or(u32::MAX)
 }
+
+mod write;
+
+pub use write::WriteError;
 
 #[cfg(test)]
 mod tests;

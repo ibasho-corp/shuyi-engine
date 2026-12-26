@@ -2,11 +2,11 @@ use std::collections::VecDeque;
 
 use shuyi_core::tick::{SeatInput, TickInput, TickSim};
 
-use super::{Advance, RoomClient};
+use super::{Advance, Hold, RoomClient};
 use crate::PeerId;
 use crate::room::testing::{DotEvent, Dots, OUT, RIGHT, UP};
 use crate::room::wire::{ClientMsg, Frame};
-use crate::room::{HASH_EVERY, Joined, Outbox, Room, RoomGame, SeatKind};
+use crate::room::{CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomGame, SeatKind};
 
 /// The peer the client is.
 const ME: PeerId = PeerId(1);
@@ -172,7 +172,13 @@ fn a_step_out_of_order_asks_for_a_catch_up() {
     assert_eq!(client.steps_behind(), 0);
     assert_eq!(client.advance(), Advance::Waiting);
     room.receive(ME, ClientMsg::decode(&bytes).unwrap());
-    step_and_feed(&mut room, &mut client);
+    // The room answers once HASH_EVERY steps have run since the join's
+    // catch-up, at step 1: the catch-up comes with step 16.
+    while room.stats().step <= HASH_EVERY {
+        step_and_feed(&mut room, &mut client);
+        assert_eq!(client.advance(), Advance::Waiting);
+    }
+    assert_eq!(client.sim().map(|sim| sim.steps), Some(HASH_EVERY));
     step_and_feed(&mut room, &mut client);
     assert_eq!(client.advance(), Advance::Stepped(1));
     assert_eq!(client.advance(), Advance::Stepped(1));
@@ -354,4 +360,157 @@ fn frames_before_the_catch_up_are_dropped_and_closing_closes() {
     assert_eq!(client.on_frame(&Frame::Closing.encode()), Ok(()));
     assert_eq!(client.advance(), Advance::Closed);
     assert_eq!(client.advance(), Advance::Closed);
+}
+
+/// A room of `ME` in seat 0 and seven other players who never go out, so
+/// its round runs to its longest, and `ME`'s client.
+fn crowded(seed: u64) -> (Room<Dots>, RoomClient<Dots>) {
+    let mut room = Room::new(Dots, seed);
+    for peer in 1..=8 {
+        assert!(matches!(room.join(PeerId(peer)), Ok(Joined::Seat(_))));
+    }
+    (room, RoomClient::new(Dots))
+}
+
+/// Steps the crowded room once, every player kept alive, and hands the
+/// client `ME`'s frames: what the room wrote.
+fn tick(room: &mut Room<Dots>, client: &mut RoomClient<Dots>) -> Outbox {
+    for peer in 1..=8 {
+        room.receive(PeerId(peer), ClientMsg::Alive);
+    }
+    let mut out = Outbox::new();
+    room.step(&mut out);
+    for (_, frame) in out.frames.iter().filter(|(p, _)| *p == ME) {
+        client
+            .on_frame(&frame.encode())
+            .expect("the room's frames decode");
+    }
+    out
+}
+
+/// Hands the room the client's resync, and ticks until its catch-up
+/// arrives.
+fn answer(room: &mut Room<Dots>, client: &mut RoomClient<Dots>, bytes: &[u8]) {
+    room.receive(ME, ClientMsg::decode(bytes).expect("a resync"));
+    for _ in 0..=HASH_EVERY {
+        tick(room, client);
+        if client.hold == Hold::Free {
+            return;
+        }
+    }
+    panic!("no catch-up within HASH_EVERY steps");
+}
+
+/// Ticks the room, the client advancing, until the client resyncs.
+fn until_resync(room: &mut Room<Dots>, client: &mut RoomClient<Dots>) -> Advance {
+    for _ in 0..3 * HASH_EVERY {
+        tick(room, client);
+        match client.advance() {
+            Advance::Stepped(_) | Advance::Waiting => {}
+            other => return other,
+        }
+    }
+    panic!("no resync within three checks");
+}
+
+/// The steps past which the client resyncs.
+fn far() -> usize {
+    usize::try_from(FAR_BEHIND).expect("a count")
+}
+
+#[test]
+fn the_queue_holds_far_behind_steps_and_one_more_asks_for_a_catch_up() {
+    let (mut room, mut client) = crowded(40);
+    for _ in 0..FAR_BEHIND {
+        tick(&mut room, &mut client);
+    }
+    assert_eq!(client.steps_behind(), far());
+    let held = client.queue.len();
+    // Past the bound, steps and the frames after them are dropped.
+    for _ in 0..10 {
+        tick(&mut room, &mut client);
+        assert_eq!((client.steps_behind(), client.queue.len()), (far(), held));
+    }
+    let Advance::Resync(bytes) = client.advance() else {
+        panic!("far behind, it resyncs");
+    };
+    assert_eq!(client.steps_behind(), 0);
+    assert_eq!(client.advance(), Advance::Waiting);
+    answer(&mut room, &mut client, &bytes);
+    // At the room's step at once, and equal at the next check.
+    let caught_up = client.sim().map(|sim| sim.steps);
+    assert_eq!(caught_up, Some(room.stats().step - 1));
+    for _ in 0..=HASH_EVERY {
+        tick(&mut room, &mut client);
+        assert!(matches!(
+            client.advance(),
+            Advance::Stepped(_) | Advance::Waiting
+        ));
+    }
+    assert!(
+        client
+            .sim()
+            .is_some_and(|sim| sim.steps > caught_up.unwrap_or(0) + HASH_EVERY / 2)
+    );
+    assert!(client.steps_behind() <= 2);
+}
+
+#[test]
+fn three_resyncs_for_falling_behind_then_a_mismatch_is_desynced_before_the_room_lets_go() {
+    let (mut room, mut client) = crowded(41);
+    for n in 1..CATCH_UPS {
+        for _ in 0..=FAR_BEHIND {
+            tick(&mut room, &mut client);
+        }
+        let Advance::Resync(bytes) = client.advance() else {
+            panic!("resync {n}, far behind");
+        };
+        answer(&mut room, &mut client, &bytes);
+    }
+    assert_eq!(client.resyncs, CATCH_UPS - 1);
+    client.sim.as_mut().expect("caught up").steps += 1000;
+    let Advance::Desynced(bytes) = until_resync(&mut room, &mut client) else {
+        panic!("the fourth resync of the round is Desynced");
+    };
+    assert_eq!(ClientMsg::decode(&bytes), Ok(ClientMsg::Resync));
+    // The room answers it: the client is still in.
+    answer(&mut room, &mut client, &bytes);
+    assert_eq!(room.place(ME), Some(Joined::Seat(0)));
+    // Its next resync in the round is the one it is let go at.
+    client.sim.as_mut().expect("caught up").steps += 1000;
+    let Advance::Desynced(bytes) = until_resync(&mut room, &mut client) else {
+        panic!("past CATCH_UPS, still Desynced");
+    };
+    room.receive(ME, ClientMsg::decode(&bytes).expect("a resync"));
+    assert_eq!(tick(&mut room, &mut client).drop, [ME]);
+    assert_eq!(room.place(ME), None);
+}
+
+#[test]
+fn a_new_round_starts_the_clients_count_afresh() {
+    let (mut room, mut client) = crowded(42);
+    tick(&mut room, &mut client);
+    client.resyncs = CATCH_UPS - 1;
+    // Every other seat goes out: seat 0 wins, and the next round starts.
+    for peer in 2..=8 {
+        room.receive(PeerId(peer), ClientMsg::Input(press(OUT)));
+    }
+    for _ in 0..4 * Dots::PAUSE_STEPS {
+        tick(&mut room, &mut client);
+        client.advance();
+    }
+    assert_eq!((room.stats().round, client.round()), (2, 2));
+    assert_eq!(client.resyncs, 0);
+    client.sim.as_mut().expect("caught up").steps += 1000;
+    assert!(matches!(
+        until_resync(&mut room, &mut client),
+        Advance::Resync(_)
+    ));
+}
+
+#[test]
+fn the_bounds_are_the_tickets_numbers() {
+    // A hash every second of Dots, four catch-ups a round, and a client
+    // four checks behind resyncs.
+    assert_eq!((HASH_EVERY, CATCH_UPS, FAR_BEHIND), (15, 4, 60));
 }

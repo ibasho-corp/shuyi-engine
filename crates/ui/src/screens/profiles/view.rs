@@ -12,6 +12,7 @@ use crate::widgets::{AskView, MenuView};
 
 /// The whole screen, as it is this frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ProfilesView {
     /// The screen's title.
     pub title: String,
@@ -37,6 +38,24 @@ pub struct ProfilesView {
 }
 
 impl ProfilesView {
+    /// The screen titled `title`, showing `rows`, with no mark for the
+    /// profile in use, nothing open over the list and no help line: assign
+    /// the rest (ADR-0039, kind 3).
+    pub fn new(title: impl Into<String>, rows: Vec<RowView>) -> Self {
+        Self {
+            title: title.into(),
+            rows,
+            current_mark: String::new(),
+            actions: None,
+            typing: None,
+            grid: None,
+            leaving: None,
+            deleting: None,
+            message: None,
+            help: StyledText::default(),
+        }
+    }
+
     /// The focused row.
     pub fn focused(&self) -> Option<&RowView> {
         self.rows.iter().find(|r| r.focused)
@@ -50,6 +69,7 @@ impl ProfilesView {
 
 /// One row: a profile, or the row that adds one.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RowView {
     /// Which row it is.
     pub kind: RowKind,
@@ -64,12 +84,79 @@ pub struct RowView {
     pub enabled: bool,
 }
 
+impl RowView {
+    /// The row `kind`, labelled `label`: enabled, not the profile in use,
+    /// without the cursor. Assign the rest (ADR-0039, kind 3).
+    pub fn new(kind: RowKind, label: impl Into<String>) -> Self {
+        Self {
+            kind,
+            label: label.into(),
+            current: false,
+            focused: false,
+            enabled: true,
+        }
+    }
+}
+
 /// The menu of what can be done to a profile.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ActionsView {
     /// The profile's name.
     pub title: String,
     /// What can be done, top to bottom: the labels are text keys, put in
     /// the player's language when painted.
     pub menu: MenuView,
+}
+
+impl ActionsView {
+    /// What can be done to the profile `title`: `menu`.
+    pub fn new(title: impl Into<String>, menu: MenuView) -> Self {
+        Self {
+            title: title.into(),
+            menu,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiles::ProfileId;
+    use crate::widgets::MenuItemView;
+
+    /// The views a game's skin tests build, through their constructors.
+    #[test]
+    fn the_views_build_as_their_literals() {
+        let row = RowView::new(RowKind::Profile(ProfileId::FIRST), "Ada");
+        let literal = RowView {
+            kind: RowKind::Profile(ProfileId::FIRST),
+            label: "Ada".to_owned(),
+            current: false,
+            focused: false,
+            enabled: true,
+        };
+        assert_eq!(row, literal);
+        let menu = MenuView::new(vec![MenuItemView::new("Rename".into())]);
+        let actions = ActionsView::new("Ada", menu.clone());
+        let literal = ActionsView {
+            title: "Ada".to_owned(),
+            menu,
+        };
+        assert_eq!(actions, literal);
+        let view = ProfilesView::new("Profiles", vec![row.clone()]);
+        let literal = ProfilesView {
+            title: "Profiles".to_owned(),
+            rows: vec![row],
+            current_mark: String::new(),
+            actions: None,
+            typing: None,
+            grid: None,
+            leaving: None,
+            deleting: None,
+            message: None,
+            help: StyledText::default(),
+        };
+        assert_eq!(view, literal);
+    }
 }

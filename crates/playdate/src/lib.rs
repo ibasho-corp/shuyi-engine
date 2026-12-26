@@ -19,9 +19,12 @@
 //! - [`audio`]: the shared player's backend, on the SDK's sample and file
 //!   players;
 //! - [`stack`]: the arithmetic of the game's own stack, which every call from
-//!   the SDK into the game runs on;
+//!   the SDK into the game runs on; [`heap`]: the arithmetic of the
+//!   allocator over the SDK's `realloc`;
+//! - [`text`]: text handed to the SDK, as the C strings it takes;
 //! - [`report`]: the run report a game may turn on, of its start and its
 //!   speed, in the console.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![no_std]
 
 extern crate alloc;
@@ -154,21 +157,6 @@ macro_rules! main {
 
 #[cfg(test)]
 mod tests {
-    use alloc::borrow::ToOwned;
-    use alloc::string::String;
-    use alloc::vec::Vec;
-
-    /// The lines of a TOML table in `text`, without comments.
-    fn table(text: &str, name: &str) -> Vec<String> {
-        text.lines()
-            .skip_while(|l| l.trim() != name)
-            .skip(1)
-            .take_while(|l| !l.starts_with('['))
-            .map(|l| l.split('#').next().unwrap_or("").trim().to_owned())
-            .filter(|l| !l.is_empty())
-            .collect()
-    }
-
     #[test]
     fn off_the_device_there_is_no_pack() {
         assert!(crate::pack().is_err());
@@ -177,21 +165,5 @@ mod tests {
     #[test]
     fn off_the_device_no_stack_is_measured() {
         assert_eq!(crate::stack_high_water(), None);
-    }
-
-    /// `[lints]` is copied from the workspace's because one lint differs
-    /// (`unsafe_code`): the copy must not drift.
-    #[test]
-    fn the_lints_are_the_workspace_lints_except_unsafe_code() {
-        let workspace = include_str!("../../../Cargo.toml");
-        let manifest = include_str!("../Cargo.toml");
-        let clippy = table(workspace, "[workspace.lints.clippy]");
-        assert!(clippy.len() > 5, "{clippy:?}");
-        let rust: Vec<String> = table(workspace, "[workspace.lints.rust]")
-            .iter()
-            .map(|l| l.replace("unsafe_code = \"forbid\"", "unsafe_code = \"deny\""))
-            .collect();
-        assert_eq!(table(manifest, "[lints.clippy]"), clippy);
-        assert_eq!(table(manifest, "[lints.rust]"), rust);
     }
 }

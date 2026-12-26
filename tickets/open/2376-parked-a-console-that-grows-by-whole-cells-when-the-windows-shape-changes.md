@@ -1,11 +1,12 @@
 ---
 id: "2376"
-title: "Parked: A console that grows by whole cells when the window's shape changes: an aspect policy like Godot's expand, from the game's console up to the bounds it sets, checked at the smallest and largest"
+title: "A console that grows by whole cells when the window's shape changes: an aspect policy like Godot's expand, from the game's console up to the bounds it sets, checked at the smallest and largest"
 type: feature
 milestone: "Engine: accessibility"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2323", "2333"]
 nick_input: none
 completed:
@@ -13,13 +14,7 @@ completed:
 
 # 2376 — A console that grows by whole cells to the window's shape
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after
-> MVP/parity) tickets for networking, styles for later"): a follow-up
-> of parked work is parked. It builds on 2323, which the game doesn't
-> ask for and which waits until after the engine reaches parity with
-> the game (the MVP in `docs/ROADMAP.md`), and on 2333. Nobody starts
-> it until Nick unparks it, after 2323. Whoever unparks it sets
-> `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): accessibility moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

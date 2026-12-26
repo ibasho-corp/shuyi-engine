@@ -1,11 +1,12 @@
 ---
 id: "3112"
-title: "Parked: 3D views drawn between the last two steps: the camera, mesh draws and billboards blended in the view only, so 3D stages move smoothly on displays faster than 60 Hz"
+title: "3D views drawn between the last two steps: the camera, mesh draws and billboards blended in the view only, so 3D stages move smoothly on displays faster than 60 Hz"
 type: feature
-milestone: "Parked: 3D"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: 3D"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2361", "3101", "3103", "3106"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3112 — 3D views drawn between the last two steps
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"; and 2026-10-20 for 2361, as its note quotes, `docs/decisions.md`): a follow-up of the parked 3D view (3103) and cameras (3106), and of the parked drawing between steps (2361), and a follow-up of parked work is parked. So it starts after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`), after the 2D work already planned, and after all three are unparked and done. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -69,6 +70,9 @@ first-person player sees most. So rotations are blended too: a
 normalized blend (`nlerp`) of 3101's quaternions, for transforms that
 are pure rotations.
 
+Amended 2026-12-22 (audit): a view's water time (3153) is blended with the
+rest.
+
 ## Nick input
 
 None.
@@ -116,6 +120,9 @@ None.
   billboards, panics in a debug build and draws at `now` in a release
   build. Keys are matched through a sorted list of `prev`'s keys, with
   no hashing, so it builds without `std`.
+- **Either order with 3153:** if 3153 is done, `blend` also blends the
+  view's water time between the last two steps, so a smoothed boat and its
+  water agree; if not, nothing to do (3153 adds it).
 - **A transform's blend:**
   - the position: `Overstep::lerp` per axis, in `Fx12`;
   - the rotation: equal `rot`s are copied as they are, and overstep 0

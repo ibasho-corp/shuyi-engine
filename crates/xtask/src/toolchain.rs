@@ -1,18 +1,24 @@
-//! `cargo xtask check-toolchain`: the pinned Rust is the same everywhere
-//! (ticket 2012, the `bump-rust` skill).
+//! `cargo xtask check-toolchain`: the pinned Rust is the same everywhere,
+//! and the published minimum Rust is at or below it (tickets 2012 and 3511,
+//! the `bump-rust` skill, ADR-0238).
 //!
 //! It reads the root `rust-toolchain.toml` and `Cargo.toml`, every
 //! `rust-toolchain.toml` and `Cargo.toml.tmpl` under `templates/`, the members'
-//! `crates/*/Cargo.toml` and `examples/*/Cargo.toml`, and
-//! `.github/dependabot.yml`, and fails when:
+//! `crates/*/Cargo.toml` and `examples/*/Cargo.toml`,
+//! `.github/dependabot.yml`, and `.github/workflows/ci.yml` when it needs
+//! it, and fails when:
 //!
 //! 1. the root's `channel` is not an exact stable release `X.Y.Z`;
 //! 2. a template's `channel` differs from the root's;
-//! 3. a workspace's `rust-version` (the root's, or a template's with
-//!    `[workspace.package]`) is not the pin's `X.Y`;
+//! 3. the root's `rust-version` is above the pin's `X.Y`, or a template's
+//!    with `[workspace.package]` is not the pin's `X.Y`;
 //! 4. a `[package]` doesn't take `rust-version.workspace = true`;
 //! 5. Dependabot's `rust-toolchain` update leaves out the folder of a
-//!    `rust-toolchain.toml`.
+//!    `rust-toolchain.toml`;
+//! 6. the root's `rust-version` is below the pin and `ci.yml` has no `msrv`
+//!    job to build on it;
+//! 7. the Quick start doesn't say the root's `rust-version` where it builds
+//!    the tools from source.
 //!
 //! The TOML files are read line by line (a `[table]` header, then
 //! `key = value` lines), which is all these files use. A missing or
@@ -33,6 +39,10 @@ const MANIFEST: &str = "Cargo.toml";
 const TEMPLATE_MANIFEST: &str = "Cargo.toml.tmpl";
 const TEMPLATES: &str = "templates";
 const DEPENDABOT: &str = ".github/dependabot.yml";
+const CI: &str = ".github/workflows/ci.yml";
+const QUICK_START: &str = "site/content/learn/book/quick-start.md";
+/// The CI job that builds on the root's `rust-version` (ADR-0238).
+const MSRV_JOB: &str = "msrv";
 /// The folders whose crates are the workspace's members.
 const MEMBER_DIRS: &[&str] = &["crates", "examples"];
 
@@ -75,10 +85,14 @@ pub fn run(repo_root: &Path) -> Vec<String> {
             }
         }
         if let Some((name, text)) = read(repo_root, &repo_root.join(MANIFEST), &mut errors) {
-            errors.extend(workspace_rust_version(&name, &text, pin, true));
+            match workspace_rust_version(&name, &text, pin, Workspace::Root) {
+                Ok(Ordering::Less) => errors.extend(msrv_job(repo_root, &name, &text)),
+                Ok(_) => {}
+                Err(e) => errors.push(e),
+            }
         }
         for (name, text) in &template_manifests {
-            errors.extend(workspace_rust_version(name, text, pin, false));
+            errors.extend(workspace_rust_version(name, text, pin, Workspace::Template).err());
         }
     }
 
@@ -88,6 +102,8 @@ pub fn run(repo_root: &Path) -> Vec<String> {
     {
         errors.extend(package_rust_version(name, text));
     }
+
+    quick_start(repo_root, &mut errors);
 
     let mut folders = vec!["/".to_owned()];
     folders.extend(toolchains.iter().map(|file| {
@@ -133,34 +149,103 @@ fn template_channel(name: &str, text: &str, pin: &str) -> Option<String> {
     }
 }
 
-/// Rule 3: `rust-version` in `[workspace.package]` is the pin's `X.Y`. The
-/// root must have the table; a template's manifest without it is a member.
-fn workspace_rust_version(name: &str, text: &str, pin: &str, required: bool) -> Option<String> {
-    let (pin_major, pin_minor) = major_minor(pin)?;
+/// Whose `[workspace.package]` rule 3 reads: the root's may be below the pin,
+/// a template's may not (ADR-0238).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Workspace {
+    Root,
+    Template,
+}
+
+/// Rule 3: `rust-version` in `[workspace.package]` is the pin's `X.Y`, or at
+/// or below it for the root. Returns how it compares with the pin. The root
+/// must have the table; a template's manifest without it is a member, and
+/// passes as `Equal`.
+fn workspace_rust_version(
+    name: &str,
+    text: &str,
+    pin: &str,
+    workspace: Workspace,
+) -> Result<Ordering, String> {
+    let Some((pin_major, pin_minor)) = major_minor(pin) else {
+        return Ok(Ordering::Equal);
+    };
     let want = format!("{pin_major}.{pin_minor}");
     if !has_table(text, "workspace.package") {
-        return required.then(|| {
-            format!("{name}: no `[workspace.package]`; add one with `rust-version = \"{want}\"`")
-        });
+        return match workspace {
+            Workspace::Root => Err(format!(
+                "{name}: no `[workspace.package]`; add one with `rust-version = \"{want}\"`"
+            )),
+            Workspace::Template => Ok(Ordering::Equal),
+        };
     }
     let Some(have) = value_of(text, "workspace.package", "rust-version") else {
-        return Some(format!(
+        return Err(format!(
             "{name}: no `rust-version` in `[workspace.package]`; set it to `\"{want}\"`, the pin's X.Y"
         ));
     };
-    let why = match version_of(&have).map(|v| v.cmp(&(pin_major, pin_minor))) {
-        Some(Ordering::Equal) => return None,
-        Some(Ordering::Less) => format!(
-            "is below the pin's `{want}`: nothing in CI builds on an older Rust, so a lower `rust-version` needs the `msrv` job first (the `bump-rust` skill)"
+    let why = match (
+        version_of(&have).map(|v| v.cmp(&(pin_major, pin_minor))),
+        workspace,
+    ) {
+        (Some(Ordering::Equal), _) => return Ok(Ordering::Equal),
+        (Some(Ordering::Less), Workspace::Root) => return Ok(Ordering::Less),
+        (Some(Ordering::Less), Workspace::Template) => format!(
+            "is below the pin's `{want}`: a template's game builds on the pin, so its `rust-version` is the pin's until ticket 4217 (ADR-0238)"
         ),
-        Some(Ordering::Greater) => {
+        (Some(Ordering::Greater), _) => {
             format!("is above the pin's `{want}`: cargo would refuse to build on the pinned Rust")
         }
-        None => "is not a Rust version `X.Y`".to_owned(),
+        (None, _) => "is not a Rust version `X.Y`".to_owned(),
     };
-    Some(format!(
-        "{name}: `rust-version = \"{have}\"` in `[workspace.package]` {why}; set it to `\"{want}\"`"
+    let fix = match workspace {
+        Workspace::Root => format!(
+            "set it at or below `\"{want}\"`, to the oldest Rust CI's `{MSRV_JOB}` job passes on"
+        ),
+        Workspace::Template => format!("set it to `\"{want}\"`"),
+    };
+    Err(format!(
+        "{name}: `rust-version = \"{have}\"` in `[workspace.package]` {why}; {fix}"
     ))
+}
+
+/// Rule 6: a root `rust-version` below the pin has CI's `msrv` job, which
+/// builds on it. `ci.yml` is read line by line for the job's key, two spaces
+/// in under `jobs:`, as the TOML files are.
+fn msrv_job(repo_root: &Path, name: &str, manifest: &str) -> Option<String> {
+    let text = match fs::read_to_string(repo_root.join(CI)) {
+        Ok(text) => text,
+        Err(e) => return Some(format!("{CI}: {e}")),
+    };
+    let key = format!("  {MSRV_JOB}:");
+    if text.lines().any(|line| line.trim_end() == key) {
+        return None;
+    }
+    let have = value_of(manifest, "workspace.package", "rust-version").unwrap_or_default();
+    Some(format!(
+        "{name}: `rust-version = \"{have}\"` is below the pin, and `{CI}` has no `{MSRV_JOB}` job to build on it; add the job (ADR-0238), or set `rust-version` to the pin's X.Y"
+    ))
+}
+
+/// Rule 7: the Quick start's build from source names the oldest Rust that
+/// builds it, the root's `rust-version`.
+fn quick_start(repo_root: &Path, errors: &mut Vec<String>) {
+    let Some((_, manifest)) = read(repo_root, &repo_root.join(MANIFEST), errors) else {
+        return;
+    };
+    let Some(version) = value_of(&manifest, "workspace.package", "rust-version") else {
+        return;
+    };
+    let Some((name, page)) = read(repo_root, &repo_root.join(QUICK_START), errors) else {
+        return;
+    };
+    let says = format!("Rust {version} or newer");
+    let flat = page.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !flat.contains(&says) {
+        errors.push(format!(
+            "{name}: its build from source doesn't say `{says}`, the root's `rust-version`; write it there"
+        ));
+    }
 }
 
 /// Rule 4: a `[package]` takes the workspace's `rust-version`.
@@ -408,6 +493,7 @@ mod tests {
                 );
             }
             fixture.write(DEPENDABOT, DEPENDABOT_OK);
+            fixture.write(QUICK_START, "It needs\nRust 1.98 or newer.\n");
             fixture
         }
 
@@ -415,6 +501,12 @@ mod tests {
             let path = self.0.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
+        }
+
+        /// The root's `rust-version`, with the Quick start that names it.
+        fn root_version(&self, version: &str) {
+            self.write(MANIFEST, &WORKSPACE.replace("1.98", version));
+            self.write(QUICK_START, &format!("It needs Rust {version} or newer.\n"));
         }
 
         fn remove(&self, file: &str) {
@@ -513,31 +605,65 @@ mod tests {
         assert_eq!(
             fixture.run(),
             [
-                "templates/blank/Cargo.toml: `rust-version = \"1.97\"` in `[workspace.package]` is below the pin's `1.98`: nothing in CI builds on an older Rust, so a lower `rust-version` needs the `msrv` job first (the `bump-rust` skill); set it to `\"1.98\"`"
+                "templates/blank/Cargo.toml: `rust-version = \"1.97\"` in `[workspace.package]` is below the pin's `1.98`: a template's game builds on the pin, so its `rust-version` is the pin's until ticket 4217 (ADR-0238); set it to `\"1.98\"`"
             ]
         );
     }
 
     #[test]
-    fn the_root_rust_version_below_the_pin_names_the_msrv_job() {
-        let fixture = Fixture::new("root-below");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.97"));
+    fn a_template_rust_version_above_the_pin_fails() {
+        let fixture = Fixture::new("template-above");
+        fixture.write(
+            "templates/grid/Cargo.toml.tmpl",
+            &WORKSPACE.replace("1.98", "1.99"),
+        );
         assert_eq!(
             fixture.run(),
             [
-                "Cargo.toml: `rust-version = \"1.97\"` in `[workspace.package]` is below the pin's `1.98`: nothing in CI builds on an older Rust, so a lower `rust-version` needs the `msrv` job first (the `bump-rust` skill); set it to `\"1.98\"`"
+                "templates/grid/Cargo.toml.tmpl: `rust-version = \"1.99\"` in `[workspace.package]` is above the pin's `1.98`: cargo would refuse to build on the pinned Rust; set it to `\"1.98\"`"
             ]
+        );
+    }
+
+    #[test]
+    fn the_root_rust_version_below_the_pin_passes_with_the_msrv_job() {
+        let fixture = Fixture::new("root-below-msrv");
+        fixture.root_version("1.97");
+        fixture.write(
+            CI,
+            "jobs:\n  clippy:\n    runs-on: ubuntu-latest\n  msrv:\n    name: msrv\n",
+        );
+        assert_eq!(fixture.run(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_root_rust_version_below_the_pin_without_the_msrv_job_fails() {
+        let fixture = Fixture::new("root-below");
+        fixture.root_version("1.97");
+        // A step or a deeper key named `msrv` is no job.
+        fixture.write(
+            CI,
+            "jobs:\n  clippy:\n    msrv:\n    steps:\n      - name: msrv\n",
+        );
+        let error = "Cargo.toml: `rust-version = \"1.97\"` is below the pin, and `.github/workflows/ci.yml` has no `msrv` job to build on it; add the job (ADR-0238), or set `rust-version` to the pin's X.Y";
+        assert_eq!(fixture.run(), [error]);
+        fixture.remove(CI);
+        let errors = fixture.run();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with(".github/workflows/ci.yml: "),
+            "{errors:?}"
         );
     }
 
     #[test]
     fn a_rust_version_above_the_pin_fails() {
         let fixture = Fixture::new("root-above");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.99"));
+        fixture.root_version("1.99");
         assert_eq!(
             fixture.run(),
             [
-                "Cargo.toml: `rust-version = \"1.99\"` in `[workspace.package]` is above the pin's `1.98`: cargo would refuse to build on the pinned Rust; set it to `\"1.98\"`"
+                "Cargo.toml: `rust-version = \"1.99\"` in `[workspace.package]` is above the pin's `1.98`: cargo would refuse to build on the pinned Rust; set it at or below `\"1.98\"`, to the oldest Rust CI's `msrv` job passes on"
             ]
         );
     }
@@ -545,11 +671,11 @@ mod tests {
     #[test]
     fn a_rust_version_that_is_not_x_y_fails() {
         let fixture = Fixture::new("root-bad-version");
-        fixture.write(MANIFEST, &WORKSPACE.replace("1.98", "1.98.1"));
+        fixture.root_version("1.98.1");
         assert_eq!(
             fixture.run(),
             [
-                "Cargo.toml: `rust-version = \"1.98.1\"` in `[workspace.package]` is not a Rust version `X.Y`; set it to `\"1.98\"`"
+                "Cargo.toml: `rust-version = \"1.98.1\"` in `[workspace.package]` is not a Rust version `X.Y`; set it at or below `\"1.98\"`, to the oldest Rust CI's `msrv` job passes on"
             ]
         );
     }
@@ -585,6 +711,21 @@ mod tests {
                 "templates/grid/crates/game/Cargo.toml.tmpl: `[package]` has no `rust-version.workspace = true`; write it so the crate takes the workspace's `rust-version`",
             ]
         );
+    }
+
+    #[test]
+    fn a_quick_start_that_names_another_rust_fails() {
+        let fixture = Fixture::new("quick-start");
+        fixture.write(QUICK_START, "It needs Rust 1.97 or newer.\n");
+        assert_eq!(
+            fixture.run(),
+            [
+                "site/content/learn/book/quick-start.md: its build from source doesn't say `Rust 1.98 or newer`, the root's `rust-version`; write it there"
+            ]
+        );
+        fixture.remove(QUICK_START);
+        let errors = fixture.run();
+        assert_eq!(errors.len(), 1, "{errors:?}");
     }
 
     #[test]

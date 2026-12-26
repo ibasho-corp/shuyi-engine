@@ -15,6 +15,7 @@ use shuyi_assets::target::{Color, TargetProfile};
 pub use shuyi_assets::target::{GraphicsTier, Quit};
 
 use crate::ctx::Keyboard;
+use crate::input::pointer::DoubleClick;
 use crate::input::state::Device;
 
 /// Where the game runs: its target's id, and what that target lets a
@@ -41,6 +42,13 @@ pub struct PlatformFacts {
     pub pointer: bool,
     /// Whether a touch screen exists.
     pub touch: bool,
+    /// How soon and how near a second press is a double click
+    /// ([`PointerInput::double_clicked`](crate::input::PointerInput::double_clicked)):
+    /// its profile's `input.double_click_ms` and `input.double_click_px`.
+    /// The pointer's reader times it, never a screen. A session record
+    /// made before it reads as [`DoubleClick::DEFAULT`].
+    #[serde(default, skip_serializing_if = "DoubleClick::is_default")]
+    pub double_click: DoubleClick,
     /// The device the player holds, where the target has just the one: help
     /// text names its buttons from the first frame, before any press
     /// ([`Ctx::device`](crate::Ctx::device)). `None` where it isn't known
@@ -208,6 +216,9 @@ impl PlatformFacts {
             },
             pointer: input.pointer,
             touch: input.touch,
+            double_click: DoubleClick::DEFAULT
+                .with_ms(input.double_click_ms)
+                .with_px(input.double_click_px),
             device: None,
             file_drops: FileDrops::Unheard,
             storage_place: StoragePlace::Unknown,
@@ -312,6 +323,7 @@ impl Default for PlatformFacts {
             keyboard: Keyboard::Present,
             pointer: true,
             touch: false,
+            double_click: DoubleClick::DEFAULT,
             device: None,
             file_drops: FileDrops::Unheard,
             storage_place: StoragePlace::Unknown,
@@ -344,7 +356,7 @@ mod tests {
     }
 
     fn desktop() -> TargetProfile {
-        engine("desktop", include_str!("../../../targets/desktop.ron"))
+        engine("desktop", include_str!("../../assets/targets/desktop.ron"))
     }
 
     #[test]
@@ -358,19 +370,22 @@ mod tests {
     #[test]
     fn each_engine_profile_gives_its_facts() {
         let facts = |id, source| PlatformFacts::from_profile(&engine(id, source));
-        let web = facts("web", include_str!("../../../targets/web.ron"));
+        let web = facts("web", include_str!("../../assets/targets/web.ron"));
         assert_eq!(web.target, "web");
         assert!(!web.can_quit());
         assert!(web.windowed && web.pointer && !web.touch);
         assert_eq!(web.keyboard, Keyboard::Present);
         let deck = facts(
             "steam-deck",
-            include_str!("../../../targets/steam-deck.ron"),
+            include_str!("../../assets/targets/steam-deck.ron"),
         );
         assert!(deck.can_quit());
         assert!(!deck.windowed && !deck.pointer && deck.touch);
         assert_eq!(deck.keyboard, Keyboard::Absent);
-        let playdate = facts("playdate", include_str!("../../../targets/playdate.ron"));
+        let playdate = facts(
+            "playdate",
+            include_str!("../../assets/targets/playdate.ron"),
+        );
         assert!(!playdate.can_quit() && !playdate.windowed);
         assert!(!playdate.pointer && !playdate.touch);
         assert_eq!(playdate.keyboard, Keyboard::Absent);
@@ -382,6 +397,17 @@ mod tests {
         for facts in [&web, &deck] {
             assert_eq!(facts.graphics, GraphicsTier::Full, "{}", facts.target);
         }
+        // No engine profile says its double click: each has the default.
+        for facts in [&web, &deck, &playdate] {
+            assert_eq!(facts.double_click, DoubleClick::DEFAULT, "{}", facts.target);
+        }
+        let mut slow = desktop();
+        slow.input.double_click_ms = 700;
+        slow.input.double_click_px = 9;
+        assert_eq!(
+            PlatformFacts::from_profile(&slow).double_click,
+            DoubleClick::DEFAULT.with_ms(700).with_px(9)
+        );
         let desktop = PlatformFacts::from_profile(&desktop());
         assert!(desktop.can_quit() && !desktop.can_drop_files());
         let heard = desktop.with_file_drops(FileDrops::Heard);

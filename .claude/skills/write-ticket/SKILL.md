@@ -13,17 +13,29 @@ them without asking questions.
 1. **Pick the block** (`tickets/README.md`). New tickets use `20xx`
    onward by area; the moved `1119`–`1150` keep their numbers. Bugs go
    in the block of the area they are in.
-2. **Pick the number** with `next-id`: the next one in that block that
-   neither `origin/main`, this checkout nor an open PR has taken (ticket
-   2052). Run `git fetch origin` first. It never fills a gap.
+2. **Pick the number** with `next-id`, from the branch that will open
+   the PR (rename a `claude/…` branch first, if it is to be renamed): the
+   next one in that block that neither `origin/main`, this checkout, an
+   open PR nor a reservation has taken (tickets 2052, 3564). It never
+   fills a gap, and it **reserves** the number for this branch's PR, as
+   the ref `refs/shuyi/ids/ticket/NNNN` on `origin`, so no other session
+   can take it. A ticket's follow-ups in one block take their numbers in
+   one call (one call a block, as `--count` stays in its block):
    ```bash
-   cargo xtask next-id ticket 22   # the block's two digits
+   cargo xtask next-id ticket 22             # the block's two digits
+   cargo xtask next-id ticket 22 --count 3   # three, one per line
    ```
-   If it warns that `gh` couldn't list the open PRs, check them by hand
-   (`gh pr list --state open`) before taking the number. A ticket lint
-   on the merge ref fails two tickets with one id.
+   `--dry-run` only prints. The ticket lint fails a PR that adds a ticket
+   whose number is neither on its base nor reserved for it, naming the
+   command that fixes it: `cargo xtask next-id reserve ticket NNNN` (a
+   number picked by hand, or a warning `not reserved: <reason>` when the
+   push was refused). If it warns that `gh` couldn't list the open PRs,
+   check them by hand (`gh pr list --state open --limit 1000`) before
+   taking the number. It warns too of a PR with more files than `gh`
+   lists (100): check that PR's tickets and ADRs by hand.
 3. Copy `tickets/TEMPLATE.md` to `tickets/open/NNNN-short-kebab-title.md`.
-   Keep a bare `@word` out of the title. **The file name is a few words,
+   Keep the title to `AGENTS.md` rule 11 (`cargo xtask pr-body` checks
+   a PR's body). **The file name is a few words,
    not the title:** the path from the repository's root stays at 150
    characters or fewer, so the name at about 60. A game's Cargo checks
    this repository out on Windows under about 80 characters of its own,
@@ -51,7 +63,8 @@ them without asking questions.
      determinism fixture). The fixture is a row in its crate's golden
      table (`shuyi_assets::golden`, ticket 2116: the `state_hash` of what
      it decodes, named `<kind>: <format id>`), which CI's `determinism`
-     job checks on wasm32 too.
+     job checks on wasm32 too. It joins the fuzz registry as
+     `docs/formats.md`'s *Fuzzing* says (ADR-0172).
    - A ticket that would add code to the minimal template (a new
      `blank` game) puts the part in the engine instead, where every game
      gets it: `cargo xtask template-lines --check` caps that code
@@ -59,7 +72,12 @@ them without asking questions.
    - A new public type follows ADR-0039 (2013): one that may grow is
      `#[non_exhaustive]` with a constructor that takes no two
      neighbouring numbers (ADR-0151), and a new field on such a type is
-     additive. Say which in the Scope.
+     additive. One left exhaustive is listed in `tools/exhaustive.ron`
+     with its kind (`plain`, `closed` or `private`) and a `//` comment
+     saying why it can't grow, both of which `cargo xtask api` checks
+     (ADR-0209); a `private`
+     type's constructors are held to ADR-0151 too (ADR-0195). Say which
+     in the Scope.
 5. **Keep it small:** one PR's worth, about 1,500 counted lines or fewer,
    as `cargo xtask pr-size` counts them (code, tests, docs and
    hand-written data; snapshots, golden tables, schemas, lock files,
@@ -78,6 +96,105 @@ them without asking questions.
      merged within hours; those without one ran to 3,000 lines.
 6. **Check the dependency chain** (below).
 7. **Check the claims against the code** (below).
+8. **A bug: look for the last time it was fixed** (below).
+9. **The cold read**, last, when it pays (below): a fresh reader lists
+   what it would have to ask, and each question is settled or written
+   down.
+
+## The cold read
+
+"A model can finish it without asking" is tested, not hoped: the last
+step of writing a ticket is the question pass's first moment (ticket
+3735; the research report `docs/research/2925-skills-as-glue.md` §4).
+
+**When it runs.** It costs a subagent, and the worker asks the same
+questions again at pickup (`work-ticket` §0.4). In its own trial, none
+of the 66 questions it raised on three tickets reached Nick, and 36 were
+facts the linked files answered. So it runs where the ticket will be
+read cold, long after you, by a reader with none of your context:
+another session or harness works it later, **and** it is effort `high`
+or above, a request from the game, or has a `nick_input` other than
+`none`. Skip it for a follow-up this session
+works next, a small mechanical ticket, and the tickets a `retro` files:
+the worker's §0 pass covers them. Between those, judge: a product
+question you can't settle yourself is worth one.
+
+1. **Brief a fresh subagent** (not a fork: it must not know what you
+   know), on a cheaper model if the harness offers one. Give it only
+   the ticket's path and this brief:
+
+   ```text
+   Read <tickets/open/NNNN-….md> and the files it links (repository
+   paths, ADRs, decisions, tickets), and nothing else. You will work
+   this ticket next, with no one to ask. List every question you would
+   have to ask to finish it: one line each, its kind (fact: the
+   repository or the game can answer it; technical: a choice of how;
+   product: Nick's, as the ask-nick skill lists; look: how something
+   looks or feels), the questions it needs answered first, and the
+   answer you would guess. Read the linked files before you list: a
+   question they answer is not one. Don't answer from your own knowledge
+   what a file would settle: say which file you'd read. Leave out how
+   this repository works a ticket (gates, archiving, PRs): the
+   work-ticket and run-gates skills say it.
+   ```
+
+   In the trial of 2026-12-04 (ticket 3735's notes), readers told only
+   to name the file they would read raised 66 questions on three
+   tickets: 36 were facts, most of them a file the ticket linked, and 4
+   asked about the repository's own process. The last two sentences of
+   the brief are why.
+
+2. **Settle each line**, in this order, as `work-ticket` §0 does:
+   - a **fact**: look it up (grep, `shuyi docs`, `tickets/done`, the
+     game's repository) and write the answer into the ticket, citing
+     where;
+   - a question a **standing decision** covers (`docs/decisions.md`, an
+     ADR): cite it in the ticket; never ask it;
+   - a **technical** choice: decide it, and write it into the steps or
+     the scope;
+   - a **product** question, or one you can't settle now: an `open`
+     line in the ticket's `## Open questions` (below), with your
+     default. An open product line sets `nick_input: decision`;
+   - a **look** question: an `open` line; the worker attaches a
+     picture when it is asked (`work-ticket` §0).
+
+   A line that doesn't hold (the ticket answers it, the reader missed
+   it) is dropped; a line the ticket answers badly is fixed in the
+   text.
+3. **The section's format** is `tickets/README.md`'s *Open questions*:
+
+   ```text
+   ## Open questions
+
+   - Q1 [fact] Does the game call `Grid::top_down`? | default: no | open
+   - Q2 [product] (needs Q1) Does the game get it this release? | default: yes, behind a feature | open
+   ```
+
+   It goes after `## Nick input`. A settled line stays, with its answer
+   folded into the text: it is the record of who settled what, and the
+   ticket keeps it in `done/`. The ticket lint checks it (`cargo xtask
+   ticket-lint`).
+4. When a cold read ran, say in the PR body how many questions it
+   raised, by kind, and how many are left open.
+
+Why: the retro of 2026-11-08 found most deviations came from a ticket
+that was wrong about the code, and a session that guesses an answer
+writes code nobody asked for.
+
+## A bug: look for the last time it was fixed
+
+Before writing a bug, search `tickets/done` for the problem: its
+symptom, its error text, the file or the type. `git log --oneline
+--all -i --grep='<words>'` finds the commits too. When an earlier
+ticket fixed the same problem, or one of its class, it came back:
+
+- the **Context** names that ticket and says why its fix didn't hold:
+  it fixed one instance of a class, it lived in prose, it ran only in
+  CI, it was closed unreproduced, a new path went round it;
+- the **Scope** fixes the class, not the new instance, and an
+  **Acceptance** box names the guard that fails when it comes back
+  anywhere in the class (`AGENTS.md` rule 14; how, and why, in
+  `work-ticket` §3, *A fix closes the class*).
 
 ## Check the claims against the code
 
@@ -91,8 +208,8 @@ wrong about the code.
   search of the game, cited in the ticket with the query and what it
   found:
   ```bash
-  gh api repos/Zafnok/visions-of-shuyi/contents/shuyi-engine.rev --jq .content | base64 -d
-  gh search code --repo Zafnok/visions-of-shuyi '<X>'
+  gh api repos/ibasho-corp/visions-of-shuyi/contents/shuyi-engine.rev --jq .content | base64 -d
+  gh search code --repo ibasho-corp/visions-of-shuyi '<X>'
   ```
   Name the engine revision the game pins beside it. Why: 2388 said "the
   game builds no `RolePatterns`", which one search disproves, and #307
@@ -106,10 +223,9 @@ wrong about the code.
   neither ticket named the other.
 - **A ticket that loosens or tightens a validator or a format** searches
   the game's ADRs for the rule
-  (`gh search code --repo Zafnok/visions-of-shuyi '<rule>' path:docs/adr`)
-  and names the consequence for the game in its Scope. Why: 2350 said
-  "nothing in the game must change", but game ADR-0045 keeps `.dlg`
-  text ASCII.
+  (`gh search code --repo ibasho-corp/visions-of-shuyi '<rule>' path:docs/adr`)
+  and names the consequence for the game in its Scope (why: `work-ticket`
+  §5, *"Nothing in the game must change" is earned*).
 - **A ticket comes before its code.** A change with anything to decide
   gets its ticket before the code is written, not after. Acceptance
   values come from the requirement, never from pasting the code's
@@ -129,7 +245,7 @@ that may know only the engine. So it must stand on its own. Its
 **Context** holds, in this order:
 
 1. **The game ticket**, as `game#NNNN`, with a link
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/NNNN-….md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/NNNN-….md`).
    The game ticket is not a blocker: don't put it in `blocked_by`
    unless the engine change really needs it done first.
 2. **The job in one sentence**, as a player or a reader of the code
@@ -163,14 +279,23 @@ game's PR moving the pin follows it. Such a change never breaks the
 API nor adds to it: the `api` job fails either under a `Game NNNN:`
 title.
 
+**A request from Shuyi Crew** keeps Context items 2, 4 and 5, its
+item 1 the `crew#NNNN` ticket. It has no friction numbers, game pin or
+`Game:` line: Shuyi Crew follows by a pin move, made in the engine's PR
+when it breaks a command Shuyi Crew reads (`docs/crew-pins.md`).
+
 ## A ticket-only PR
 
 A PR that only writes or edits tickets (new tickets, a retro's batch, a
 ticket's scope rewritten) is titled `Ticket NNNN: <what>`, or `Tickets
 NNNN, MMMM and KKKK: <what>` (a range `NNNN-MMMM` too), on any branch,
-`t<NNNN>-<slug>` included. It changes only `tickets/`, `docs/ROADMAP.md`
-and `docs/decisions.md`, and each ticket it names stays in `open/`: the
-lint fails it otherwise (`tickets/README.md`, *Pull requests*). Never
+`t<NNNN>-<slug>` included. It changes only `tickets/`, `docs/ROADMAP.md`,
+`docs/decisions.md` and `tools/flaky.ron`, and each ticket it names stays
+in `open/`: the lint fails it otherwise (`tickets/README.md`, *Pull
+requests*). The
+pre-push hook has no title, so it reads a `t<NNNN>-` branch whose diff
+stays in those paths, with NNNN open, as ticket-only too (ticket 3753):
+no rename before the push. Never
 title it `[NNNN] …`: that is the ticket's work, which moves it to
 `done/`.
 
@@ -211,14 +336,45 @@ missing id means a session starts work it can't finish.
   open ticket never names it back (2027). It can't read an **Out** line,
   so check those yourself: open the ticket and find the piece in its
   scope.
+- **An `MVP` ticket goes in 2005's `blocked_by`**, the first release's:
+  the ticket lint fails an open `MVP` ticket it doesn't name, and an
+  open ticket 2005 waits for, directly or through a blocker, whose
+  milestone is neither `MVP` nor `"Engine: public"` (ticket 2099). The
+  roadmap's list of what is left before the release then gains its row
+  on `main`: the adr-index bot writes the list after the merge, and no PR
+  edits it (ticket 3906).
+- **A row in `docs/ROADMAP.md`** for the new ticket is written
+  `| NNNN | <what> |`, with no mark. The `(done)` marks are never written
+  in a PR: the adr-index bot writes them on `main` from `tickets/` after
+  each merge (`cargo xtask roadmap`), the ticket lint warns on a row whose
+  mark differs and fails one whose id is in neither folder (ticket 3514),
+  and `check-docs` fails a PR that changes a row's mark (ticket 3906).
 - **Look the other way too.** Search `tickets/open/` for tickets this one
   unblocks or makes wrong, and update them in the same PR.
-- **Game tickets** go in `blocked_by` as `"game#NNNN"`. If the engine
-  change needs a game change, write that ticket in the game repository
-  too, and link both ways.
+- **Another repository's ids.** A game ticket is `game#NNNN`, in the
+  text and in `blocked_by` (`"game#NNNN"`); the game writes ours
+  `engine#NNNN`. A Shuyi Crew ticket is `crew#NNNN`, in `blocked_by` too
+  ([ADR-0214](../../../docs/adr/0214-crew-develops-the-engine.md) §4);
+  each is done when its repository's `main` has it in `tickets/done/`,
+  read with `gh`. The tickets that moved to Shuyi Crew kept their numbers
+  (`tools/moved-tickets.ron`), and the lint fails one written bare in an
+  open ticket. If the engine change
+  needs a game change, write that ticket in the game repository too,
+  and link both ways.
 - **A follow-up you can name now, write now**, instead of promising one
   for later. It is parked if its work is parked, and its `blocked_by`
   holds what it waits for.
 - **Parked work.** A follow-up of a parked ticket is parked too: give it
   the `Parked:` title prefix and the note.
+- **Doubt the new ticket's edges:** `cargo xtask tickets doubt <NNNN>`
+  (ticket 3570) lists, warnings only, the backticked names it uses that
+  another open ticket's steps create with no edge or clause between
+  them, the names it creates that another ticket creates too, a blocker
+  of whose work it names nothing, and a word the book's glossary calls
+  otherwise. It reads a name as two things when two tickets put it
+  under two qualifiers (`crash::add_session`), or in crates that can't
+  see each other (ticket 3596). Settle each line that holds: a blocker,
+  a clause, or the glossary's word. Many still don't (a name mentioned,
+  two bare names for two things): on `main`, 6 of its 21 lines held the
+  day it landed, and 6 of 17 after 3596.
 - Run `cargo xtask ticket-lint`.

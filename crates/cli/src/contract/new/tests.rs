@@ -2,6 +2,215 @@
 
 use super::*;
 
+#[path = "../../../build/released.rs"]
+mod released;
+
+/// A commit in full.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// The release 0.1.0, at [`COMMIT`].
+fn release() -> Engine {
+    Engine::Release {
+        version: "0.1.0".to_owned(),
+        commit: COMMIT.to_owned(),
+    }
+}
+
+#[test]
+fn each_kind_of_build_has_its_default_engine() {
+    let of = |built: released::Built| {
+        let version = if built.released { "0.1.0" } else { "" };
+        Engine::of_build(version, &built.commit.unwrap_or_default())
+    };
+    let vcs = format!(
+        "{{\n  \"git\": {{\n    \"sha1\": \"{COMMIT}\",\n    \"dirty\": true\n  }},\n  \
+         \"path_in_vcs\": \"crates/cli\"\n}}"
+    );
+    // A crates.io package, dirty mark and all; a release's archive; and
+    // anything else, a checkout cargo fetched too.
+    let package = released::built(Some(&vcs), None, None).unwrap();
+    assert_eq!(of(package), release());
+    let archive = released::built(None, Some(COMMIT), None).unwrap();
+    assert_eq!(of(archive), release());
+    for named in [None, Some("")] {
+        let main = released::built(None, named, None).unwrap();
+        assert_eq!((main.released, &main.commit), (false, &None));
+        assert_eq!(of(main), Engine::Main);
+    }
+    let fetched = released::built(None, None, Some(COMMIT.to_owned())).unwrap();
+    assert_eq!(fetched.commit.as_deref(), Some(COMMIT));
+    assert_eq!(of(fetched), Engine::Main);
+    // A package that names no commit, and a name that is none.
+    for bad in ["", "{}", "{\"git\": {\"sha1\": \"abc\"}}"] {
+        assert!(released::built(Some(bad), Some(COMMIT), None).is_err());
+    }
+    assert!(released::built(None, Some("v0.1.0"), None).is_err());
+}
+
+#[test]
+fn a_game_on_a_release_names_its_version_its_docs_and_its_commit() {
+    let template = built_in();
+    let mut input = NewInput::new("g").template("grid");
+    input.engine = release();
+    input.storage = Some("Moon Saves".to_owned());
+    let (plan, limits) = plan(Path::new("."), &template, &input, "Moon", "moon").unwrap();
+    let text = |file: &str| String::from_utf8_lossy(&plan.files[Path::new(file)]).into_owned();
+    let manifest = text("Cargo.toml");
+    for krate in [
+        "shuyi",
+        "shuyi-cli",
+        "shuyi-app",
+        "shuyi-core",
+        "shuyi-assets",
+    ] {
+        let line = format!("\n{krate} = \"0.1.0\"\n");
+        assert!(manifest.contains(&line), "{krate}: {manifest}");
+    }
+    assert!(!manifest.contains("git ="), "{manifest}");
+    let agents = text("AGENTS.md");
+    assert!(
+        agents.contains("(https://shuyi.dev/v0.1/llms-full.txt)")
+            && agents.contains("/tree/v0.1.0/site/content/learn")
+            && agents.contains("/tree/v0.1.0/docs/guides"),
+        "{agents}"
+    );
+    assert!(text(PLAYTEST_WORKFLOW).contains(&format!("/playtest.yml@{COMMIT} ")));
+    assert!(!limits.iter().any(|l| l.contains("main")), "{limits:?}");
+    let config = crate::project::Config::parse(&text("shuyi.ron")).unwrap();
+    let created = config.created_with.unwrap();
+    assert_eq!(
+        created.engine,
+        Some(CreatedEngine::Release {
+            version: "0.1.0".to_owned(),
+            commit: COMMIT.to_owned()
+        })
+    );
+    assert_eq!(created.storage.as_deref(), Some("Moon Saves"));
+}
+
+#[test]
+fn a_release_is_a_version_and_a_whole_commit() {
+    let at = |text: &str| {
+        let mut input = parse_args(&["g".into(), "--engine-release".into(), text.into()])?;
+        input.name = Some("Moon".to_owned());
+        plan(Path::new("."), &built_in(), &input, "Moon", "moon").map_err(|(_, e)| e)
+    };
+    assert!(at(&format!("0.1.0@{COMMIT}")).is_ok());
+    for (bad, says) in [
+        ("0.1.0".to_owned(), "write it <version>@"),
+        (format!("0.1@{COMMIT}"), "not a version: 0.1"),
+        (
+            "0.1.0@abc1234".to_owned(),
+            "not a commit of 40 digits: abc1234",
+        ),
+        (
+            format!("0.1.0@{}", "g".repeat(40)),
+            "not a commit of 40 digits",
+        ),
+    ] {
+        let error = at(&bad).unwrap_err();
+        assert!(error.contains(says), "{error}");
+    }
+    let main = parse_args(&["g".into(), "--engine-main".into()]).unwrap();
+    assert_eq!(main.engine, Engine::Main);
+}
+
+#[test]
+fn created_with_keeps_each_engine_and_one_without_them_still_loads() {
+    let rev = Engine::Rev {
+        rev: "abc1234".to_owned(),
+    };
+    let path = Engine::Path {
+        path: "..".to_owned(),
+    };
+    let main = |commit: Option<&str>| CreatedEngine::Main {
+        commit: commit.map(str::to_owned),
+    };
+    for (engine, commit, kept) in [
+        (Engine::Main, "", main(None)),
+        (Engine::Main, COMMIT, main(Some(COMMIT))),
+        (rev, COMMIT, CreatedEngine::Rev("abc1234".to_owned())),
+        (path, COMMIT, CreatedEngine::Path),
+    ] {
+        let mut fill = fill_for("Moon", "moon", &engine, Some("e"));
+        fill.made_on = Some(engine.made_on(commit));
+        let plan = template::compose(
+            &built_in(),
+            &Answers::default(),
+            &Catalog::embedded().unwrap(),
+            &fill,
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&plan.files[Path::new("shuyi.ron")]).into_owned();
+        let created = crate::project::Config::parse(&text)
+            .unwrap()
+            .created_with
+            .unwrap();
+        assert_eq!(created.engine, Some(kept), "{text}");
+        assert_eq!(created.name.as_deref(), Some("Moon"));
+        assert_eq!(created.id.as_deref(), Some("com.example.moon"));
+        assert_eq!(created.storage, None);
+    }
+    let old = "(created_with: (template: \"shuyi-default\", version: \"1.0.0\", answers: {}))";
+    let created = crate::project::Config::parse(old)
+        .unwrap()
+        .created_with
+        .unwrap();
+    assert_eq!(
+        (created.engine, created.name, created.id),
+        (None, None, None)
+    );
+}
+
+/// An engine older than the four fields refuses a `shuyi.ron` that has them,
+/// so a game on one, or on one that can't be told, is made without.
+#[test]
+fn a_game_on_an_engine_that_may_not_read_them_keeps_no_engine_or_names() {
+    let dir = scratch("old-engine");
+    let old = "pub struct CreatedWith { template: String, version: String }";
+    for (file, text) in [("core/Cargo.toml", ""), ("cli/src/project.rs", old)] {
+        let file = dir.join("engine/crates").join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    let root = engine_root(&dir, "engine").unwrap();
+    let checkout = engine_root(Path::new(env!("CARGO_MANIFEST_DIR")), "../..").unwrap();
+    let path = Engine::Path {
+        path: "engine".to_owned(),
+    };
+    let rev = |rev: &str| Engine::Rev {
+        rev: rev.to_owned(),
+    };
+    for (engine, root, built, reads) in [
+        (&path, Some(root.as_str()), COMMIT, false),
+        (&path, Some(checkout.as_str()), "", true),
+        (&rev("abc1234"), None, COMMIT, false),
+        (&rev("abc1234"), None, "", false),
+        (&rev(COMMIT), None, COMMIT, true),
+        (&rev(&COMMIT[..7]), None, COMMIT, true),
+        (&Engine::Main, None, "", true),
+        (&release(), None, "", true),
+    ] {
+        assert_eq!(engine.reads_made_on(root, built), reads, "{engine:?}");
+    }
+    // What the older engine's reader knows, and no more.
+    let mut input = NewInput::new("g").template("blank");
+    input.engine = rev("abc1234");
+    input.storage = Some("Moon Saves".to_owned());
+    let (plan, limits) = plan(&dir, &built_in(), &input, "Moon", "moon").unwrap();
+    let text = String::from_utf8_lossy(&plan.files[Path::new("shuyi.ron")]).into_owned();
+    let (_, created) = text.split_once("created_with: (").unwrap();
+    for field in ["engine:", "name:", "id:", "storage:"] {
+        assert!(!created.contains(field), "{field} in {created}");
+    }
+    assert!(created.contains("answers: {"), "{created}");
+    assert!(
+        limits.iter().any(|l| l.contains("created_with")),
+        "{limits:?}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A fresh empty folder under the system temp folder.
 fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("shuyi-new-{name}-{}", std::process::id()));
@@ -46,6 +255,7 @@ fn every_short_name_fills_every_placeholder_on_every_engine() {
             Engine::Path {
                 path: ".".to_owned(),
             },
+            release(),
         ] {
             let mut input = NewInput::new("g").template(short);
             input.engine = engine.clone();
@@ -64,6 +274,7 @@ fn every_short_name_fills_every_placeholder_on_every_engine() {
             let expected = match &engine {
                 Engine::Main => format!("{{ git = \"{ENGINE_GIT}\", branch = \"main\" }}"),
                 Engine::Rev { rev } => format!("{{ git = \"{ENGINE_GIT}\", rev = \"{rev}\" }}"),
+                Engine::Release { version, .. } => format!("shuyi = \"{version}\""),
                 _ => "/crates/shuyi' }".to_owned(),
             };
             assert!(manifest.contains(&expected), "{manifest}");
@@ -100,22 +311,19 @@ fn the_engines_docs_are_those_of_the_engine_the_game_builds_with() {
     };
     assert_eq!(
         engine_docs(&Engine::Main, None),
-        "- its rules: [`AGENTS.md`](https://github.com/Zafnok/shuyi-engine/blob/main/AGENTS.md)\n\
-         - its docs, page by page: [`llms.txt`](https://zafnok.github.io/shuyi-engine/llms.txt)\n\
-         - its docs, in one file: [`llms-full.txt`](https://zafnok.github.io/shuyi-engine/llms-full.txt)"
+        "- its docs, page by page: [`llms.txt`](https://shuyi.dev/llms.txt)\n\
+         - its docs, in one file: [`llms-full.txt`](https://shuyi.dev/llms-full.txt)"
     );
     assert_eq!(
         engine_docs(&at("abc1234"), None),
-        "- its rules: [`AGENTS.md`](https://github.com/Zafnok/shuyi-engine/blob/abc1234/AGENTS.md)\n\
-         - its book, in Markdown: [`site/content/learn`](https://github.com/Zafnok/shuyi-engine/tree/abc1234/site/content/learn), \
+        "- its book, in Markdown: [`site/content/learn`](https://github.com/ibasho-corp/shuyi-engine/tree/abc1234/site/content/learn), \
          whose code is in `site/snippets/` at the same commit\n\
          - its guides, which kits and modules go with each kind of game: \
-         [`docs/guides`](https://github.com/Zafnok/shuyi-engine/tree/abc1234/docs/guides)"
+         [`docs/guides`](https://github.com/ibasho-corp/shuyi-engine/tree/abc1234/docs/guides)"
     );
     assert_eq!(
         engine_docs(&checkout, Some("D:/e")),
-        "- its rules: `D:/e/AGENTS.md`\n\
-         - its book, in Markdown: `D:/e/site/content/learn/`, whose code is in \
+        "- its book, in Markdown: `D:/e/site/content/learn/`, whose code is in \
          `D:/e/site/snippets/`\n\
          - its guides, which kits and modules go with each kind of game: \
          `D:/e/docs/guides/`"
@@ -127,7 +335,7 @@ fn a_new_games_agents_file_links_the_docs_of_its_engine() {
     let template = built_in();
     let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (engine, holds, lacks) in [
-        (Engine::Main, "/blob/main/AGENTS.md", "site/content/learn"),
+        (Engine::Main, "/llms-full.txt", "site/content/learn"),
         (
             Engine::Rev {
                 rev: "abc1234".to_owned(),
@@ -140,7 +348,7 @@ fn a_new_games_agents_file_links_the_docs_of_its_engine() {
                 path: ".".to_owned(),
             },
             "/site/content/learn/`",
-            "https://zafnok.github.io",
+            ENGINE_SITE,
         ),
     ] {
         let mut input = NewInput::new("g");
@@ -152,12 +360,83 @@ fn a_new_games_agents_file_links_the_docs_of_its_engine() {
     }
 }
 
+/// The engine's files that are for working on the engine, not with it
+/// (3791): a game's agent is never sent to them.
+const ENGINE_INTERNAL: [&str; 2] = ["AGENTS.md", "tickets/"];
+
+#[test]
+fn engine_docs_name_no_file_internal_to_the_engine() {
+    for (engine, root) in [
+        (Engine::Main, None),
+        (release(), None),
+        (
+            Engine::Rev {
+                rev: "abc1234".to_owned(),
+            },
+            None,
+        ),
+        (
+            Engine::Path {
+                path: "e".to_owned(),
+            },
+            Some("D:/e"),
+        ),
+    ] {
+        let docs = engine_docs(&engine, root);
+        for internal in ENGINE_INTERNAL {
+            assert!(!docs.contains(internal), "{internal} in:\n{docs}");
+        }
+    }
+}
+
+#[test]
+fn no_file_a_new_game_gets_sends_its_agent_into_the_engines_own_rules() {
+    let template = built_in();
+    let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // As `engine_root` writes the checkout's path.
+    let root = std::path::absolute(cwd.join("."))
+        .unwrap()
+        .to_string_lossy()
+        .replace('\\', "/");
+    for engine in [
+        Engine::Main,
+        release(),
+        Engine::Rev {
+            rev: "abc1234".to_owned(),
+        },
+        Engine::Path {
+            path: ".".to_owned(),
+        },
+    ] {
+        let mut input = NewInput::new("g");
+        input.engine = engine;
+        let (plan, _) = plan(&cwd, &template, &input, "Moon", "moon").unwrap();
+        for (path, bytes) in &plan.files {
+            let text = String::from_utf8_lossy(bytes);
+            // A line that names the engine's repository, or its checkout,
+            // names none of its internal files.
+            for line in text
+                .lines()
+                .filter(|l| l.contains(ENGINE_GIT) || l.contains(&root))
+            {
+                for internal in ENGINE_INTERNAL {
+                    assert!(
+                        !line.contains(internal),
+                        "{}: {internal} of the engine: {line}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn the_grid_game_calls_the_engines_playtest_workflow_at_its_engine_commit() {
     let template = built_in();
     let cwd = Path::new(env!("CARGO_MANIFEST_DIR"));
     let full = "0123456789abcdef0123456789abcdef01234567";
-    let call = "uses: Zafnok/shuyi-engine/.github/workflows/playtest.yml@";
+    let call = "uses: ibasho-corp/shuyi-engine/.github/workflows/playtest.yml@";
     let pinned = |rev: &str| Engine::Rev {
         rev: rev.to_owned(),
     };
@@ -407,7 +686,7 @@ fn private_files_need_the_address_of_a_github_repository_and_only_they_take_one(
     }
     for good in [
         url,
-        "https://github.com/Zafnok/visions-of-shuyi-assets.git",
+        "https://github.com/studio/harbor-of-lanterns-assets.git",
         "https://github.com/o-p/g_h.1.git",
     ] {
         let (plan, _) = plan(
@@ -597,6 +876,7 @@ fn every_games_workflows_are_the_same_and_the_engines_export_is_theirs() {
         names,
         [
             ".github/workflows/ci.yml",
+            ".github/workflows/engine-changes.yml",
             EXPORT_WORKFLOW,
             RELEASE_WORKFLOW
         ]
@@ -910,13 +1190,17 @@ fn what_new_made_reads_for_people() {
         skills: vec!["shuyi-gates".into(), "shuyi-test".into()],
         command: "shuyi new g --no-input --name Game".into(),
     };
+    let said = text(&out);
+    let (made, after) = said.split_once("\n\n").unwrap();
     assert_eq!(
-        text(&out),
+        made,
         "new: Game (game) in g, 2 file(s), from shuyi-default: base, stage\n\
          modules on: shuyi-physics\nskills: shuyi-gates, shuyi-test\nwritten over: README.md\n  \
          Cargo.toml\n  README.md\nthe same game again, with no question:\n  shuyi new g \
-         --no-input --name Game\n"
+         --no-input --name Game"
     );
+    // It ends with the recommendation, after a blank line.
+    assert_eq!(after, crate::contract::doctor::sidecar::RECOMMENDATION);
 }
 
 #[test]
@@ -985,6 +1269,252 @@ fn every_setup_script_is_the_engines_and_installs_doctors_table() {
     }
 }
 
+// Where `apt-get update` isn't followed directly, past its own flags,
+// by `||` in `line`, or where Playwright runs its own `apt-get update &&
+// apt-get install` (`--with-deps`, or `install-deps` but its
+// `--dry-run`): quoted text and a comment don't count. A failed update
+// must never stop the install after it (engine ticket 3952).
+fn untolerated_update(line: &str) -> bool {
+    if line.trim_start().starts_with('#') {
+        return false;
+    }
+    // The line with its quoted text taken out, so a message that names
+    // the update isn't read as one.
+    let mut bare = String::new();
+    let mut quote = None;
+    for c in line.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None => bare.push(c),
+        }
+    }
+    if bare.contains("--with-deps")
+        || (bare.contains("install-deps") && !bare.contains("--dry-run"))
+    {
+        return true;
+    }
+    bare.split("apt-get update")
+        .skip(1)
+        .any(|after| after.split_whitespace().find(|word| !word.starts_with('-')) != Some("||"))
+}
+
+#[test]
+fn an_apt_update_is_followed_by_or_alone() {
+    let fails = [
+        "sudo apt-get update && sudo apt-get install -y foo",
+        "sudo apt-get update && sudo apt-get install foo || echo failed",
+        "          sudo apt-get update",
+        "apt-get update -qq && apt-get install -y -qq openssh-client",
+        "if as_root apt-get update &&",
+        "\"$py\" -m playwright install --with-deps chromium",
+        "npx playwright install-deps chromium",
+    ];
+    for line in fails {
+        assert!(untolerated_update(line), "{line}");
+    }
+    let passes = [
+        "sudo apt-get update || echo \"::warning::apt-get update failed\"",
+        "$as_root apt-get update -qq || echo \"apt-get update failed\" >&2",
+        "      as_root apt-get update ||",
+        "        echo \"setup-linux: apt-get update failed for some source\" >&2",
+        "# apt-get update && apt-get install, the old form",
+        "sudo apt-get install -y valgrind",
+        "\"$python\" -m playwright install-deps --dry-run \"$browser\"",
+        "\"$python\" -m playwright install \"$browser\"",
+    ];
+    for line in passes {
+        assert!(!untolerated_update(line), "{line}");
+    }
+}
+
+/// Every workflow, action and shell script, a git hook included, of the
+/// engine (`.github/`, `scripts/`, `tools/`, `templates/`) and of every game `new` makes
+/// writes `apt-get update` with `||` after it, and runs no Playwright
+/// `--with-deps`: a third-party apt source
+/// that fails the update must not stop the install (engine ticket 3952).
+#[test]
+fn every_apt_update_lets_the_install_run_after_it_fails() {
+    // A workflow or action by its extension, a shell script by its
+    // extension or, with none (a git hook), by its `#!` line.
+    let scanned = |path: &Path, bytes: &[u8]| {
+        let shebang = bytes
+            .split(|&b| b == b'\n')
+            .next()
+            .and_then(|line| std::str::from_utf8(line).ok())
+            .is_some_and(|line| line.starts_with("#!") && line.contains("sh"));
+        path.extension()
+            .map_or(shebang, |e| e == "sh" || e == "yml" || e == "yaml")
+    };
+    let mut files = Vec::new();
+    for dir in [".github", "scripts", "tools", "templates"] {
+        for path in files_under(&engine_checkout().join(dir)) {
+            let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            if scanned(&path, &bytes) {
+                let text =
+                    String::from_utf8(bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                files.push((path.display().to_string(), text));
+            }
+        }
+    }
+    for (short, plan) in every_short_names_game() {
+        for (path, bytes) in &plan.files {
+            if scanned(path, bytes) {
+                let text = String::from_utf8(bytes.clone()).unwrap();
+                files.push((format!("{short}: {}", path.display()), text));
+            }
+        }
+    }
+    for needed in [
+        "ci.yml",
+        "private-files/action.yml",
+        "setup-linux.sh",
+        "identity.sh",
+        "git-hooks/pre-push",
+    ] {
+        assert!(
+            files
+                .iter()
+                .any(|(file, _)| file.replace('\\', "/").ends_with(needed)),
+            "the scan reads no {needed}"
+        );
+    }
+    let mut wrong = Vec::new();
+    for (file, text) in &files {
+        for (number, line) in text.lines().enumerate() {
+            if untolerated_update(line) {
+                wrong.push(format!("{file}:{}: {}", number + 1, line.trim()));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "an `apt-get update` that fails here stops the install: write it \
+         `sudo apt-get update || echo \"::warning::apt-get update failed for some source; \
+         installing from the lists it could refresh\"` (in a script, `… || echo \"…\" >&2`), \
+         then the install on its own line; for a Playwright browser, \
+         `bash tools/web-check/install-browser.sh <python> <browser>`, never `--with-deps` \
+         (engine ticket 3952)\n{}",
+        wrong.join("\n")
+    );
+}
+
+/// The engine's `scripts/setup-linux.sh`, run with fake `apt-get`,
+/// `sudo`, `dpkg-query`, `rustup` and `sleep` first on `PATH`: the update
+/// fails with the 403 a runner image's packages.microsoft.com gave
+/// (engine ticket 3952), and the install exits `install_exit`. Returns
+/// the script's status, its stderr and each install's arguments.
+#[cfg(unix)]
+fn run_setup_linux(
+    name: &str,
+    install_exit: u8,
+) -> (std::process::ExitStatus, String, Vec<String>) {
+    use crate::test_exe::write_executable;
+    let dir = scratch(name);
+    let bin = dir.join("bin");
+    let home = dir.join("home");
+    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let log = dir.join("installs");
+    let fakes = [
+        (
+            "apt-get",
+            format!(
+                "#!/bin/sh\n\
+                 while [ \"$1\" = -o ]; do shift 2; done\n\
+                 case \"$1\" in\n\
+                 update)\n\
+                 echo 'Err:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' >&2\n\
+                 echo '  403  Forbidden [IP: 13.107.213.40 443]' >&2\n\
+                 echo \"E: The repository 'https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' is no longer signed.\" >&2\n\
+                 exit 100 ;;\n\
+                 install)\n\
+                 shift\n\
+                 echo \"$*\" >> '{}'\n\
+                 exit {install_exit} ;;\n\
+                 esac\n\
+                 exit 2\n",
+                log.display()
+            ),
+        ),
+        ("sudo", "#!/bin/sh\nexec \"$@\"\n".to_owned()),
+        ("dpkg-query", "#!/bin/sh\nexit 1\n".to_owned()),
+        (
+            "rustup",
+            "#!/bin/sh\n\
+             case \"$1 $2\" in\n\
+             '--version '*) echo 'rustup 1.28.2 (e4f3ad6f8 2025-04-28)' ;;\n\
+             'toolchain list') echo '1.98.1-x86_64-unknown-linux-gnu (active, default)' ;;\n\
+             'target list') echo wasm32-unknown-unknown ;;\n\
+             esac\n\
+             exit 0\n"
+                .to_owned(),
+        ),
+        ("sleep", "#!/bin/sh\nexit 0\n".to_owned()),
+    ];
+    for (name, text) in fakes {
+        write_executable(&bin.join(name), text.as_bytes(), 0o755);
+    }
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let output = std::process::Command::new("bash")
+        .arg(engine_checkout().join("scripts/setup-linux.sh"))
+        .env("PATH", path)
+        .env("HOME", &home)
+        .env("CI", "1")
+        .env_remove("GITHUB_PATH")
+        .env_remove("CARGO_HOME")
+        .env_remove("RUSTUP_HOME")
+        .output()
+        .unwrap();
+    let installs = fs::read_to_string(&log)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let _ = fs::remove_dir_all(&dir);
+    (
+        output.status,
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+        installs,
+    )
+}
+
+#[cfg(unix)]
+#[test]
+fn setup_linux_installs_after_a_failed_apt_update() {
+    let script = fs::read_to_string(engine_checkout().join("scripts/setup-linux.sh")).unwrap();
+    let apt = script_list(&script, "APT").join(" ");
+    let (status, stderr, installs) = run_setup_linux("apt-update-fails", 0);
+    assert!(status.success(), "{status}\n{stderr}");
+    assert!(
+        stderr.contains(
+            "setup-linux: apt-get update failed for some source (above); installing from the \
+             lists it could refresh"
+        ),
+        "{stderr}"
+    );
+    assert_eq!(
+        installs,
+        [format!("-y --no-install-recommends {apt}")],
+        "{stderr}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn setup_linux_still_gives_up_on_an_install_that_fails_nine_times() {
+    // Nine tries over 405 seconds (engine ticket 4235); `sleep` is faked.
+    let (status, stderr, installs) = run_setup_linux("apt-install-fails", 100);
+    assert_eq!(status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("apt-get failed 9 times"), "{stderr}");
+    assert_eq!(installs.len(), 9, "{stderr}");
+}
+
 #[test]
 fn every_dev_container_is_set_up_as_the_engines() {
     let read = |bytes: &[u8]| -> serde_json::Value {
@@ -1035,7 +1565,10 @@ fn no_workflow_installs_doctors_packages_by_hand() {
     assert!(workflows.len() > 3, "{}", workflows.len());
     let packages: Vec<&str> = ROWS.iter().flat_map(|r| [r.apt, r.dnf, r.pacman]).collect();
     for (file, text) in &workflows {
-        for line in text.lines().filter(|l| l.contains("apt-get install")) {
+        for line in text
+            .lines()
+            .filter(|l| l.contains("apt-get") && l.contains(" install "))
+        {
             let words = line.split(|c: char| c.is_whitespace() || c == '"' || c == '\'');
             for word in words {
                 assert!(
@@ -1184,7 +1717,7 @@ fn called<'a>(workflows: &'a [Workflow], from: &Workflow, uses: &str) -> Option<
     let (origin, path) = if let Some(local) = uses.strip_prefix("./") {
         (from.origin.as_str(), local)
     } else {
-        let engine = uses.strip_prefix("Zafnok/shuyi-engine/")?;
+        let engine = uses.strip_prefix("ibasho-corp/shuyi-engine/")?;
         ("engine", engine.split('@').next()?)
     };
     workflows
@@ -1587,7 +2120,8 @@ const PRIVATE_FILES_ACTION_FILE: &str = ".github/actions/private-files/action.ym
 fn makes_ssh_available(step: &serde_norway::Value) -> bool {
     let run = text_of(step.get("run"));
     run.contains("command -v ssh")
-        && run.contains("apt-get install")
+        && run.contains("apt-get")
+        && run.contains(" install ")
         && run.contains("openssh-client")
 }
 
@@ -1901,7 +2435,7 @@ fn a_workflow_given_the_private_files_key_is_one_the_test_reads() {
     assert_kept(&caller(""));
     assert_refused(
         "on: push\njobs:\n  call:\n    \
-         uses: Zafnok/shuyi-engine/.github/workflows/playtest.yml@main\n    secrets: inherit\n",
+         uses: ibasho-corp/shuyi-engine/.github/workflows/playtest.yml@main\n    secrets: inherit\n",
         "a workflow this test doesn't read",
     );
     // A caller on a fork's trigger hands the key over too.
@@ -2180,6 +2714,8 @@ fn the_prompts_game_is_the_printed_commands_game() {
         Step::Enter,
         // Online play: `none`, its one ready answer.
         picked(&["none"]),
+        // The kind: `tactics`, its one ready answer.
+        picked(&["tactics"]),
         picked(&["none"]),
         picked(&["no"]),
         picked(&["desktop", "playdate"]),
@@ -2387,4 +2923,18 @@ fn questions_is_a_field_of_the_input_that_round_trips_and_makes_nothing() {
     assert_eq!(answer.code.as_deref(), Some(codes::WRONG_ARGUMENTS.0));
     assert!(!dir.join("g").exists());
     fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A new game patches nothing: every crate its engine needs is on crates.io as it is
+/// (ticket 3079 took out the last patch, quad-snd's ALSA bindings).
+#[test]
+fn a_new_game_patches_no_crate() {
+    let template = built_in();
+    let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let input = NewInput::new("g");
+    let (plan, _) = plan(&cwd, &template, &input, "Moon Garden", "moon-garden")
+        .unwrap_or_else(|(_, e)| panic!("{e}"));
+    let text = String::from_utf8_lossy(&plan.files[Path::new("Cargo.toml")]);
+    let manifest: toml_edit::DocumentMut = text.parse().unwrap_or_else(|e| panic!("{e}"));
+    assert!(manifest.get("patch").is_none(), "{text}");
 }

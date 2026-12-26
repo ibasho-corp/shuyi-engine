@@ -1,0 +1,7 @@
+---
+source: crates/core/src/arena/tests.rs
+expression: small().dump()
+---
+#1.0 Thing { name: "moth", hp: 1 }
+#2.1 Thing { name: "key", hp: 0 }
+#3.0 Thing { name: "door", hp: 10 }

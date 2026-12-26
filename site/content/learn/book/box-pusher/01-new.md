@@ -89,9 +89,13 @@ of these below.
 | `crates/game/tests/` | The tests |
 | `crates/game/examples/tools.rs` | A small program that lets `cargo shuyi` run your game |
 
-`shuyi new` also writes `AGENTS.md` and a `.claude` folder for coding assistants,
-a `.github` folder that runs your tests on GitHub, and a `README.md`. You can
-leave those alone for now. (The book's own copies of each step leave them
+`shuyi new` also writes `AGENTS.md`, the rules a game on the engine keeps, and
+`.claude/skills/`, the engine's skills, both for you and your coding agent
+([Tools for agents](@/learn/book/tools-for-agents.md)); `.github/workflows/ci.yml`,
+the game's gates, which GitHub runs on every pull request, a proposed change;
+`work/` and `decisions/`, empty folders for the game's to-do list and its decisions,
+one file per entry, each with a `README.md` saying the format; and a
+`README.md`. You can leave those alone for now. (The book's own copies of each step leave them
 out, so don't worry that the "whole project" link doesn't show them.)
 
 {% newcomer(to="rust", topic="a crate and a workspace") %}
@@ -495,11 +499,30 @@ One more: `draw_box` takes a style, an enum with two possibilities:
 the game is really about, what the title starts. It's the reason the title's
 `play` line isn't on your screen: there's nothing to start yet.
 
-*`app_info.rs`* says who the game is. It's written by `cargo shuyi app-info`,
-from `shuyi.ron`. Never edit it by hand.
+*`app_info.rs`* says who the game is: its name, its id and its version, written
+once in `shuyi.ron`'s `app` ([Targets and
+export](@/learn/book/targets-and-export.md#who-the-game-is)). `cargo shuyi app-info`
+writes them here as a constant, which the window's title, the loading card and the
+storage read. Never edit it by hand.
 
-*`examples/tools.rs`* is a tiny second program, the one `cargo shuyi` actually
-runs. It's how the engine's tools get to play your game.
+{{ snippet(step="01-new", file="crates/game/src/app_info.rs") }}
+
+{% newcomer(to="rust", topic="`const` and an attribute") %}
+`const` is a value fixed while compiling. `#[...]` is a note to the compiler or its
+tools, and this one tells the code formatter to leave the line alone.
+{% end %}
+
+The id is **reverse-DNS**, a web address backwards, `com.example.box-pusher`, which
+makes it a name no one else has. The player's settings are kept under the id, unless
+`shuyi.ron`'s `app` names another folder (`storage`, which `shuyi new --storage`
+sets). A new game's id is a placeholder, `com.example.box-pusher`, which `check
+--target` warns of. Set your own before you hand out a build, since two games with
+one id share their saves.
+
+*`examples/tools.rs`* is the game's **tool program**, a tiny second program, the one
+`cargo shuyi` actually runs. It's how the engine's tools get to play your game. It
+hands them `stages::tools()`, at the bottom of `stages.rs`: a `BasicTools`, what the
+tools need to know of a game on the short path.
 
 {% newcomer(to="rust", topic="`Cargo.toml` and dependencies") %}
 *`Cargo.toml`* (both of them) lists your **dependencies**, the code your game
@@ -601,6 +624,15 @@ does the help line show?
 - [ ] `Backspace leave`, until `en.ron` is changed. — The text names an action, never a key, so it follows the player's keymap ([the keys](#the-keys-keymap-ron)).
 - [ ] `{Cancel} leave`, as written. — `{Cancel}` is filled in, and on screen it came out as `Backspace` for the default keys ([the words](#the-words-en-ron)).
 - [x] `Escape leave`. — `{Cancel}` means the key this player presses to cancel, which the text asks the keymap for ([the keys](#the-keys-keymap-ron)).
+{% end %}
+
+{% check() %}
+A new game's id is the placeholder `com.example.box-pusher`. Why set your own before
+you hand out a build?
+
+- [ ] The game doesn't build until the id is changed. — The placeholder builds and runs, and `check --target` only warns of it ([the rest of the files](#the-rest-of-the-files)).
+- [ ] Players would see "com.example" as the game's name. — The name is separate from the id: `shuyi.ron`'s `app` holds the name, the id and the version ([the rest of the files](#the-rest-of-the-files)).
+- [x] The player's settings are kept under the id, so two games with one id share their saves. — That's why `check --target` warns of the placeholder ([the rest of the files](#the-rest-of-the-files)).
 {% end %}
 
 {% exercise(check="confirm-key", file="keymap.ron", to="games") %}

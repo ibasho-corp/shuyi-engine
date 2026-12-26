@@ -3,7 +3,7 @@ id: "2782"
 title: "DOOM in the browser: doomgeneric built for wasm32 with Clang and a small libc of the port's own, Freedoom in the page, and a card on the engine's examples page"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2780"]
@@ -17,13 +17,13 @@ completed:
 
 Nick, 2026-11-03 ([`docs/decisions.md`](../../docs/decisions.md),
 *Bad Apple and DOOM*). 2780 runs DOOM on the engine on the desktop,
-from `github.com/Zafnok/shuyi-doom` (GPL). The web is where people
+from `github.com/ibasho-corp/shuyi-doom` (GPL). The web is where people
 will play it: one click from the engine's site.
 
 What makes the web harder than the desktop:
 
 - **The web build uses macroquad's own loader, not `wasm-bindgen`**
-  (`AGENTS.md` *Environment*, game ADR-0034): the target is
+  (`crates/cli/web/README.md`, game ADR-0034): the target is
   `wasm32-unknown-unknown`, which has no C library. doomgeneric needs
   one: `malloc` and `free`, string and memory functions, `printf` and
   `sprintf`, `atoi`, `qsort`, a few `ctype` and `math` calls, and file
@@ -42,7 +42,7 @@ None.
 
 ## Scope
 
-**In** (in `Zafnok/shuyi-doom`, unless it says this repository):
+**In** (in `ibasho-corp/shuyi-doom`, unless it says this repository):
 - **A small libc of the port's own** (`libc-wasm/`, C and Rust): the
   functions doomgeneric calls and nothing more, found by linking and
   reading the undefined symbols. `malloc`, `calloc`, `realloc` and
@@ -77,6 +77,9 @@ None.
 - **wasm32 demo test**: **Either order with 2781:** if 2781 is done,
   add a wasm32 run of its demo test to the port's CI, with the same
   hashes; if not, nothing to do (2781 adds it).
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - Embedding the WAD in the `.wasm`.

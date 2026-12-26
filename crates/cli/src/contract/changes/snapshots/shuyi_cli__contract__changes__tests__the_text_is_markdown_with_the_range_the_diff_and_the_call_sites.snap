@@ -1,0 +1,56 @@
+---
+source: crates/cli/src/contract/changes/tests.rs
+expression: said
+---
+the engine: b2b2b2b2b2b2 to d1d1d1d1d1d1, 3 entries (1 quiet)
+
+## a1a1a1a1a1a1..b3b3b3b3b3b3 (0.2.0)
+
+Partial: the range starts or ends inside this entry, so some of it may already be in your engine.
+
+### shuyi-core
+
+```diff
+- pub fn shuyi_core::timer::Timer::new(step: u32) -> Self
++ pub fn shuyi_core::timer::Timer::new(step: shuyi_core::Step) -> Self
+```
+
+Removed:
+
+```text
+pub fn shuyi_core::timer::Timer::reset(&mut self)
+```
+
+Added:
+
+```text
+pub fn shuyi_core::grid::Grid::cell(&self, x: u32, y: u32) -> Option<&T>
+```
+
+- Breaking (2001, shuyi-core): `Timer::new`: takes a `Step` instead of a `u32`
+
+### Migration (2001): A timer takes its step as a Step, not a number.
+
+Before:
+
+```rust
+let t = Timer::new(60);
+```
+
+After:
+
+```rust
+let t = Timer::new(Step::from_ticks(60));
+```
+
+Call sites:
+
+```text
+src/lib.rs:3:18: fn t() { let t = Timer::new(60); }
+```
+
+## c3c3c3c3c3c3..d1d1d1d1d1d1 (0.3.0)
+
+PRs: #14
+
+- Behaviour (2004, shuyi-ui): the pause label reads `Paused`, not `PAUSE`

@@ -43,7 +43,6 @@ shuyi-app = { workspace = true, optional = true }
 # which the game renders as it loads them.
 shuyi-assets = { workspace = true, features = ["sfx"] }
 serde.workspace = true
-ron.workspace = true
 
 [package.metadata.cargo-machete]
 # Named for their features (`link`, `sfx`), not their code.

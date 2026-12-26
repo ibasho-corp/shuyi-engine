@@ -3,7 +3,8 @@ id: "3201"
 title: "A credits screen: the rolling list of a game's credits, grouped, with title, author, license and link"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -12,6 +13,8 @@ completed:
 ---
 
 # 3201 — A credits screen
+> **Sprint of 2026-12-15:** **Either order with 4103:** if 4103 is done, the credits screen takes its look; if not, 4103 does.
+
 
 ## Context
 
@@ -19,7 +22,7 @@ A request from the game.
 
 1. **The game ticket:** game#1211, which deletes the game's own credits
    screen once this lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1211-use-the-engines-credits-screen.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1211-use-the-engines-credits-screen.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** show every third-party work a game
    uses, grouped by kind, each with its title, author, license and
@@ -44,6 +47,21 @@ A request from the game.
    CC-BY music and a CC0 tile pack opens the same rolling list from its
    main menu, and a platformer shows it after its last level.
 
+What came after this ticket was written, checked on 2026-12-22:
+
+- `shuyi verify --complete` looks for a screen by its name, `"credits"`
+  unless `ship.credits` says another
+  (`crates/cli/src/contract/verify/ship.rs:115` and 454), and fails with
+  SH2211. The engine's other screens each have a public `NAME`
+  (`PauseMenu::NAME`, `crates/ui/src/screens/run.rs:148`).
+- `Motion::Reduced` (`crates/ui/src/settings.rs`) says nothing slides for
+  show, and this list rolls by itself.
+- The engine's screens take the pointer beside the keys (ADR-0134).
+
+Amended 2026-12-22 (audit): the screen has the name the ship bar looks
+for, starts stopped under reduced motion and scrolls by the wheel, and it
+lands before the new game's title, so nobody writes a stand-in for it.
+
 ## Nick input
 
 None.
@@ -51,8 +69,11 @@ None.
 ## Scope
 
 **In:**
+- `CreditsScreen::NAME`, a public constant, `"credits"`, which
+  `Screen::name` returns.
 - `crates/ui/src/screens/credits.rs` with `view.rs` and `glyph.rs`,
-  ported from the game's screen (behavior unchanged):
+  ported from the game's screen (behavior unchanged but for reduced
+  motion, the wheel and an empty list):
   - rows: each group with entries under its heading, a blank row, then
     each entry as `credits.entry` (`{title}`, `{author}`) and
     `license · source`, wrapped with `shuyi_assets::text::word_wrap`;
@@ -62,7 +83,14 @@ None.
   - `UiAction::Up`/`Down` stop rolling and scroll a row (`MenuSound::Move`,
     silent at the ends), `Confirm` toggles rolling (`Select`), `Cancel`
     pops (`Cancel`). `actions()` declares those four through
-    `ui_actions`.
+    `ui_actions`;
+  - the wheel stops rolling and scrolls a row a notch, away from the
+    player showing the rows before, as a `Menu`'s does;
+  - with `ctx.settings().motion` at `Motion::Reduced` the list starts
+    stopped, and Confirm still rolls it. (Not `shows_idle_motion`, which
+    is off in captures too);
+  - with no credits (a new game's list is empty), the title, the line
+    `credits.none` and the help. Nothing rolls.
 - Builders: `CreditsScreen::new(ctx, &Credits)`, `.with_music(cue)`
   (asked for once on the first update; none by default),
   `.rolling(row_secs, rest_secs)`, and `.painted_by(paint, layout)`
@@ -73,7 +101,8 @@ None.
   widths 91/89/87, exactly the game's today.
 - Text keys as constants, the game's names: `credits.title`,
   `credits.group.{music,sound_effects,art,fonts,software}`,
-  `credits.entry`, `credits.help.rolling`, `credits.help.stopped`.
+  `credits.entry`, `credits.help.rolling`, `credits.help.stopped`, and
+  one new one, `credits.none`.
 - `CreditsView` and `CreditRowView` are `#[non_exhaustive]` with
   constructors (ADR-0039); `CreditRowKind` is a plain enum. Additive:
   no break to the public API.
@@ -82,6 +111,11 @@ None.
   this screen instead of writing one), and the book's
   `site/content/learn/book/games-and-screens.md`, *The engine's own
   screens and widgets*.
+
+**Either order with 4134:** if 4134 is done, the credits screen paints its
+Back mark (`paint_back_mark`, `BACK_WIDGET`), and a click on it does what
+Cancel does; if not, nothing to do (4134 adds the mark here with the
+others).
 
 **Either order with 2351:** if 2351 is done, the credits keys' English
 goes in its engine English file; if not, put it in
@@ -95,6 +129,8 @@ one-bit painters; if not, nothing to do (2371 adds it with the others).
 - License lists, the credits pass of `check` and the credits in
   `NOTICES.txt` (2223): this screen only shows `Credits`, which 2223
   doesn't change.
+- Opening the screen from a new game's title: 4083 does it, after this
+  ticket.
 - A screen of `NOTICES.txt` or of license texts.
 - Hello, Grid opening it: it has no credits file until 2223.
 
@@ -108,6 +144,7 @@ one-bit painters; if not, nothing to do (2371 adds it with the others).
    screen builds its rows in `new` from `(self.layout)(ctx.console)`.
 3. Add the builders and the text-key constants, then the English
    (either-order clause above).
+   Then the name, the wheel, reduced motion and the empty list.
 4. Port the game's unit tests (`credits/tests.rs`,
    `credits/glyph/tests.rs`) on a toy `Ctx` with made-up credits, and
    add a glyph snapshot on 100 × 32 and one on 50 × 15.
@@ -121,6 +158,14 @@ one-bit painters; if not, nothing to do (2371 adds it with the others).
 - [ ] Ported tests pass: rolling every `row_secs` after a rest, rest
       then restart at the bottom, at most once round per frame, Confirm
       toggles, cursor stops rolling, Cancel pops with its sound.
+- [ ] A test in `crates/cli/src/contract/verify/ship/tests.rs`: the
+      bar's default `credits` is `CreditsScreen::NAME`, so a game whose
+      controls list this screen passes the `credits` item with nothing
+      set.
+- [ ] With `Motion::Reduced`, 10 seconds of frames change no row, and
+      Confirm then rolls the list.
+- [ ] A notch of the wheel moves the list one row and stops it rolling.
+- [ ] An empty `Credits` shows `credits.none`.
 - [ ] `.with_music("m")` asks for `m` once; without it, no music request.
 - [ ] Snapshots of the glyph look at 100 × 32 and 50 × 15.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -128,7 +173,8 @@ one-bit painters; if not, nothing to do (2371 adds it with the others).
 
 ## Tests required
 
-- Unit: rows, wrapping, scrolling, rolling, actions, sounds, music,
+- Unit: rows, wrapping, scrolling, the wheel, rolling, reduced motion,
+  an empty list, actions, sounds, music,
   view and help, on a toy context. Snapshot: the glyph look at two sizes.
 
 ## Completion notes

@@ -578,7 +578,328 @@ fn the_report_says_what_was_done() {
     assert_eq!(
         report.to_string(),
         "linked 3 files (5 MiB), copied 2 files (0 MiB), rewrote the root in 1 build outputs, \
-         kept 4 units and files already there, left out 1 fingerprints of path packages (they \
+         kept 4 units and files already there, left out 1 units of path packages (they \
          rebuild)"
     );
+}
+
+/// Cargo's build-dir layout's hashes in the fixture: 16 hex digits.
+const LIB: &str = "0123456789abcdef";
+const SCRIPT: &str = "4567cdef4567cdef";
+const RUN: &str = "89abcdef89abcdef";
+const CORE: &str = "fedcba9876543210";
+
+/// The donor's `target/debug/` of [`donor`]'s workspace built by cargo
+/// 1.100, in the build-dir layout: `dep`'s library, build script and its
+/// run, the path packages `shuyi` and `shuyi-core`, the third-party
+/// `game-extra`, and the old layout's files left by an older cargo, built
+/// a day before. Every new file and folder is [`old`].
+fn new_donor(root: &Path) -> PathBuf {
+    let profile = root.join("target").join("debug");
+    let root_text = root.display().to_string();
+    let files = [
+        (
+            format!("build/dep/{LIB}/fingerprint/lib-dep"),
+            "0123".to_owned(),
+        ),
+        (
+            format!("build/dep/{LIB}/fingerprint/lib-dep.json"),
+            "{}".to_owned(),
+        ),
+        (
+            format!("build/dep/{LIB}/out/libdep-{LIB}.rlib"),
+            "rlib".to_owned(),
+        ),
+        (
+            format!("build/dep/{LIB}/out/libdep-{LIB}.rmeta"),
+            "rmeta".to_owned(),
+        ),
+        (
+            format!("build/dep/{LIB}/out/dep-{LIB}.d"),
+            "dep info".to_owned(),
+        ),
+        (
+            format!("build/dep/{SCRIPT}/fingerprint/build-script-build-script-build"),
+            "4567".to_owned(),
+        ),
+        (
+            format!("build/dep/{SCRIPT}/out/build_script_build.exe"),
+            "script".to_owned(),
+        ),
+        (
+            format!("build/dep/{RUN}/fingerprint/run-build-script-build-script-build"),
+            "89ab".to_owned(),
+        ),
+        (
+            format!("build/dep/{RUN}/run/stdout"),
+            format!(
+                "cargo:rustc-link-search=native={root_text}/target/debug/build/dep/{RUN}/out\n"
+            ),
+        ),
+        (
+            format!("build/dep/{RUN}/run/root-output"),
+            format!("{root_text}\\target\\debug\\build\\dep/{RUN}\\out"),
+        ),
+        (format!("build/dep/{RUN}/run/stderr"), String::new()),
+        (
+            format!("build/dep/{RUN}/out/generated.rs"),
+            "pub const GENERATED: u8 = 1;".to_owned(),
+        ),
+        (
+            format!("build/shuyi/{LIB}/fingerprint/lib-shuyi"),
+            "1".to_owned(),
+        ),
+        (
+            format!("build/shuyi/{LIB}/out/libshuyi-{LIB}.rlib"),
+            "the donor's shuyi".to_owned(),
+        ),
+        (
+            format!("build/shuyi-core/{CORE}/fingerprint/lib-shuyi_core"),
+            "1".to_owned(),
+        ),
+        (
+            format!("build/game-extra/{CORE}/fingerprint/lib-game_extra"),
+            "1".to_owned(),
+        ),
+        (
+            "incremental/shuyi-1/s-1/dep-graph.bin".to_owned(),
+            "incremental".to_owned(),
+        ),
+        ("shuyi.exe".to_owned(), "uplifted".to_owned()),
+        (".cargo-lock".to_owned(), String::new()),
+    ];
+    for (file, text) in files {
+        write(&profile.join(file), &text);
+    }
+    // The old layout's files of an older cargo, a day older.
+    let old_layout = [
+        "deps/libold-0123abcd.rlib",
+        ".fingerprint/old-0123abcd/lib-old",
+        "build/old-0123abcd/output",
+    ];
+    for file in old_layout {
+        write(&profile.join(file), "old layout");
+    }
+    make_old(&profile);
+    let older = old() - Duration::from_hours(24);
+    for file in old_layout {
+        set_modified(&profile.join(file), older).unwrap();
+    }
+    profile
+}
+
+/// The names in the folder `dir`, sorted.
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_build_dir_donors_output_is_linked_and_the_rest_copied() {
+    let dir = temp("build-dir-links");
+    let from = new_donor(&dir.join("donor"));
+    let report = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    let to = dir.join("into/target/debug");
+    for linked in [
+        format!("build/dep/{LIB}/out/libdep-{LIB}.rlib"),
+        format!("build/dep/{LIB}/out/libdep-{LIB}.rmeta"),
+        format!("build/dep/{SCRIPT}/out/build_script_build.exe"),
+    ] {
+        assert!(
+            shares(&to.join(&linked), &from.join(&linked)),
+            "{linked} is not linked"
+        );
+    }
+    for copied in [
+        format!("build/dep/{LIB}/fingerprint/lib-dep"),
+        format!("build/dep/{LIB}/fingerprint/lib-dep.json"),
+        format!("build/dep/{LIB}/out/dep-{LIB}.d"),
+        format!("build/dep/{SCRIPT}/fingerprint/build-script-build-script-build"),
+        format!("build/dep/{RUN}/fingerprint/run-build-script-build-script-build"),
+        format!("build/dep/{RUN}/run/stdout"),
+        format!("build/dep/{RUN}/run/stderr"),
+        format!("build/dep/{RUN}/out/generated.rs"),
+        format!("build/game-extra/{CORE}/fingerprint/lib-game_extra"),
+    ] {
+        assert!(to.join(&copied).is_file(), "{copied} is missing");
+        assert!(
+            !shares(&to.join(&copied), &from.join(&copied)),
+            "{copied} is linked"
+        );
+    }
+    assert_eq!(report.linked, 3, "{report}");
+    assert_eq!(report.copied, 10, "{report}");
+    assert_eq!(report.linked_bytes, "rlibrmetascript".len() as u64);
+    assert!(
+        !dir.join("into/target/.seed-probe").exists(),
+        "the probe link, made from a unit's out/, is removed"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_build_dir_donor_seeds_only_its_build_folder() {
+    let dir = temp("build-dir-folders");
+    new_donor(&dir.join("donor"));
+    seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    let to = dir.join("into/target/debug");
+    // The old layout's files are left: the pinned cargo never reads them.
+    assert_eq!(
+        names(&to),
+        [
+            ".cargo-artifact-lock",
+            ".cargo-build-lock",
+            ".cargo-lock",
+            "build"
+        ]
+    );
+    assert_eq!(names(&to.join("build")), ["dep", "game-extra"]);
+    assert_eq!(names(&to.join("build/dep")), [LIB, SCRIPT, RUN]);
+    assert_eq!(
+        names(&to.join(format!("build/dep/{RUN}"))),
+        ["fingerprint", "out", "run"]
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_build_dir_donors_path_packages_are_left_out_whole() {
+    let dir = temp("build-dir-path");
+    new_donor(&dir.join("donor"));
+    let report = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    assert_eq!(
+        report.rebuilt,
+        [format!("shuyi-core/{CORE}"), format!("shuyi/{LIB}")]
+    );
+    assert!(!dir.join("into/target/debug/build/shuyi").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_build_dir_build_scripts_run_names_the_new_root_and_times_are_kept() {
+    let dir = temp("build-dir-rewrite");
+    new_donor(&dir.join("donor"));
+    let into = dir.join("into");
+    let report = seed(&dir.join("donor"), &into, &packages()).unwrap();
+    let run = into.join(format!("target/debug/build/dep/{RUN}/run"));
+    let new = std::path::absolute(&into).unwrap().display().to_string();
+    assert_eq!(
+        fs::read_to_string(run.join("stdout")).unwrap(),
+        format!("cargo:rustc-link-search=native={new}/target/debug/build/dep/{RUN}/out\n")
+    );
+    assert_eq!(
+        fs::read_to_string(run.join("root-output")).unwrap(),
+        format!("{new}\\target\\debug\\build\\dep/{RUN}\\out")
+    );
+    assert_eq!(report.rewritten, 2);
+    let to = into.join("target/debug");
+    for path in [
+        String::new(),
+        "build".to_owned(),
+        "build/dep".to_owned(),
+        format!("build/dep/{RUN}"),
+        format!("build/dep/{RUN}/run"),
+        format!("build/dep/{RUN}/run/root-output"),
+        format!("build/dep/{LIB}/fingerprint"),
+        format!("build/dep/{LIB}/fingerprint/lib-dep"),
+        format!("build/dep/{LIB}/out/libdep-{LIB}.rlib"),
+    ] {
+        assert_eq!(modified(&to.join(&path)), old(), "{path:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_partly_built_build_dir_target_keeps_its_units_whole() {
+    let dir = temp("build-dir-partly");
+    new_donor(&dir.join("donor"));
+    let to = dir.join("into/target/debug");
+    // What a session's MCP server built before the seed: `dep`'s library,
+    // and a unit a seed stopped part-way left under its temporary name.
+    write(
+        &to.join(format!("build/dep/{LIB}/fingerprint/lib-dep")),
+        "its own",
+    );
+    write(&to.join(format!("build/dep/{SCRIPT}.seeding/half")), "");
+    let report = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    let unit = to.join(format!("build/dep/{LIB}"));
+    assert_eq!(
+        fs::read_to_string(unit.join("fingerprint/lib-dep")).unwrap(),
+        "its own"
+    );
+    assert!(!unit.join("out").exists(), "a kept unit is whole");
+    assert!(
+        to.join(format!("build/dep/{SCRIPT}/out/build_script_build.exe"))
+            .is_file()
+    );
+    assert!(!to.join(format!("build/dep/{SCRIPT}.seeding")).exists());
+    assert_eq!(report.kept, 1, "{report}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_donor_last_built_by_an_older_cargo_seeds_the_old_layout_only() {
+    let dir = temp("old-newer");
+    let from = donor(&dir.join("donor"));
+    // A unit of the build-dir layout, a day older than the old layout's.
+    let unit = from.join(format!("build/new/{LIB}"));
+    write(&unit.join("fingerprint/lib-new"), "1");
+    write(&unit.join(format!("out/libnew-{LIB}.rlib")), "rlib");
+    let older = old() - Duration::from_hours(24);
+    set_modified(&unit.join("fingerprint/lib-new"), older).unwrap();
+    let report = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    let to = dir.join("into/target/debug");
+    assert!(to.join(".fingerprint/dep-0123abcd").is_dir());
+    assert!(!to.join("build/new").exists(), "{report}");
+    assert_eq!(report.linked, 9, "as without it: {report}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_donor_with_nothing_to_seed_fails_and_a_repeat_seed_does_not() {
+    // Ticket 3982: a cleaned or trimmed `target/` keeps its `debug/` (and
+    // the programs uplifted there) but no unit.
+    let dir = temp("nothing");
+    let profile = dir.join("donor/target/debug");
+    write(&profile.join("xtask.exe"), "uplifted");
+    fs::create_dir_all(profile.join("deps")).unwrap();
+    let error = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap_err();
+    assert!(matches!(error, Error::NothingToSeed), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "nothing to seed: the donor's target/ has no third-party units"
+    );
+
+    // A second seed right after one that worked links and copies nothing,
+    // and keeps everything: it is no empty seed.
+    let _ = fs::remove_dir_all(&dir);
+    let dir = temp("repeat");
+    donor(&dir.join("donor"));
+    seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    let again = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    assert_eq!((again.linked, again.copied), (0, 0), "{again}");
+    assert!(again.kept > 0, "{again}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn asking_for_the_path_packages_never_rewrites_the_donors_lock() {
+    // Ticket 3982: a manifest that no longer matches its `Cargo.lock`.
+    let dir = temp("locked-metadata");
+    let root = dir.join("donor");
+    write(
+        &root.join("Cargo.toml"),
+        "[package]\nname = \"fresh\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    );
+    write(&root.join("src/lib.rs"), "");
+    let lock = "version = 4\n\n[[package]]\nname = \"stale\"\nversion = \"0.1.0\"\n";
+    write(&root.join("Cargo.lock"), lock);
+    let error = path_packages_of(&root).unwrap_err();
+    assert!(error.contains("cargo metadata failed"), "{error}");
+    assert_eq!(fs::read_to_string(root.join("Cargo.lock")).unwrap(), lock);
+    let _ = fs::remove_dir_all(&dir);
 }

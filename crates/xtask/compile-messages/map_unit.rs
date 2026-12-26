@@ -1,7 +1,7 @@
 //~ `Piece` is not a unit on a map
 //~ write `impl MapUnit for Piece`
 //~ `pos` (its tile)
-//~ https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/
+//~ https://shuyi.dev/learn/book/frame-and-skins/
 //! A game's code with its piece, its `impl MapUnit` missing (ticket 2510).
 
 use shuyi::ui::debug::gizmo::Gizmos;

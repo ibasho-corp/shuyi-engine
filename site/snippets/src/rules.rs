@@ -1,15 +1,22 @@
 //! Chapter 5, rules as commands: the garden's rules, a state that takes
 //! commands and answers with what happened ([`TurnRules`]), its luck
 //! from a seeded RNG kept in the state, its history, and the hash that
-//! says two runs played the same; and a bee over it in fixed steps
-//! ([`TickSim`]).
+//! says two runs played the same; a bee over it in fixed steps
+//! ([`TickSim`]); the gardener's morning, an event sequence over the
+//! story's variables ([`SequenceRunner`]); and the harvest, a quest whose
+//! objectives read them ([`QuestLog`]).
 
 use core::fmt;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shuyi::core::prelude::{
-    ActionId, Countdown, Every, Sides, SimRng, TickInput, TickSim, TurnRules, state_hash,
+    ActionId, Countdown, Every, QuestLog, SequenceRunner, Sides, SimRng, StoryDecls, StoryState,
+    TickInput, TickSim, TurnRules, state_hash,
 };
+use shuyi::core::quest::{ObjectiveDef, QuestDef};
+use shuyi::core::sequence::{Cue, EventSequence, EventStep, SequenceError};
+use shuyi::core::story::{Expr, Test, Value, VarName};
 
 use crate::assets::Plan;
 
@@ -296,6 +303,114 @@ impl fmt::Display for Refusal {
     }
 }
 
+// ANCHOR: sequence
+/// The game's own steps of a sequence: what its cues ask the game to do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Chore {
+    /// Walk to the gate; the game says when the gardener is there.
+    WalkToGate,
+    /// Ring the bell.
+    RingBell,
+}
+
+/// The morning: the gardener walks to the gate, says good morning, waits
+/// two turns, rings the bell, and the gate is open from then on.
+pub fn morning() -> Option<EventSequence<Chore>> {
+    let gate_open = VarName::new("$gate_open")?;
+    Some(EventSequence::new(
+        "morning",
+        vec![
+            EventStep::Await(Chore::WalkToGate),
+            EventStep::Dialogue("good_morning".to_owned()),
+            EventStep::Wait(2),
+            EventStep::Do(Chore::RingBell),
+            EventStep::set(gate_open, Expr::Bool(true)),
+        ],
+    ))
+}
+
+/// The story so far and the morning's place in it, in the rules' state:
+/// both save, hash and replay with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Story {
+    vars: StoryState,
+    morning: SequenceRunner,
+}
+
+impl Story {
+    /// A story at its start, the morning about to begin.
+    pub fn new() -> Self {
+        Self {
+            vars: StoryDecls::new().bool("$gate_open", false).start(),
+            morning: SequenceRunner::start("morning"),
+        }
+    }
+
+    /// Where a turn ends: the morning's wait counts it.
+    pub fn end_turn(&mut self) {
+        self.morning.advance(1);
+    }
+
+    /// A command: the walk, or the scene, the morning waits on is over.
+    pub fn done(&mut self) -> Result<(), SequenceError> {
+        self.morning.finish()
+    }
+
+    /// Runs the morning on as far as it goes, and adds what the game does
+    /// now to `cues`. On an error the steps before it stay taken, and so
+    /// do their cues.
+    pub fn run(
+        &mut self,
+        sequences: &BTreeMap<String, EventSequence<Chore>>,
+        cues: &mut Vec<Cue<Chore>>,
+    ) -> Result<(), SequenceError> {
+        self.morning.run(sequences, &mut self.vars, cues)
+    }
+
+    /// Whether the gate is open.
+    pub fn gate_open(&self) -> bool {
+        self.vars
+            .get("$gate_open")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+}
+// ANCHOR_END: sequence
+
+impl Default for Story {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ANCHOR: quest
+/// The harvest: it starts once the gate is open, and is done when three
+/// plots are picked. Sharing with the neighbour is optional. The game
+/// counts what is picked in `$picked`; the quest only reads it.
+pub fn harvest() -> Option<QuestDef> {
+    let test = |text: &str| Test::parse(text).ok();
+    Some(QuestDef::new(
+        "harvest",
+        "quest.harvest.title",
+        "quest.harvest.summary",
+        test("$gate_open")?,
+        vec![
+            ObjectiveDef::new("pick", "quest.harvest.pick", test("$picked >= 3")?)
+                .with_progress(VarName::new("$picked")?, 3),
+            ObjectiveDef::new("share", "quest.harvest.share", test("$shared")?).optional(),
+        ],
+    ))
+}
+
+/// Where each quest is, in the rules' state beside the story's variables:
+/// it saves, hashes and replays with them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quests {
+    /// Where each quest is.
+    pub log: QuestLog,
+}
+// ANCHOR_END: quest
+
 #[cfg(test)]
 mod tests {
     use shuyi::core::prelude::History;
@@ -423,6 +538,108 @@ mod tests {
         assert_eq!(again, bee);
     }
     // ANCHOR_END: tick-test
+
+    // ANCHOR: sequence-test
+    #[test]
+    fn the_morning_waits_for_the_walk_the_scene_and_two_turns() {
+        let morning = morning().unwrap();
+        let sequences = BTreeMap::from([(morning.id.clone(), morning)]);
+        let mut story = Story::new();
+        // What a run gives the game to do.
+        let run = |story: &mut Story| {
+            let mut cues = Vec::new();
+            story.run(&sequences, &mut cues).unwrap();
+            cues
+        };
+        assert_eq!(run(&mut story), [Cue::Await(Chore::WalkToGate)]);
+        // The gardener arrives: a command says so.
+        story.done().unwrap();
+        let scene = Cue::Dialogue("good_morning".to_owned());
+        assert_eq!(run(&mut story), [scene]);
+        story.done().unwrap();
+        assert_eq!(run(&mut story), []);
+        // Nothing waits on a command now: the wait counts turns.
+        assert!(story.done().is_err());
+        story.end_turn();
+        assert_eq!(run(&mut story), []);
+        assert!(!story.gate_open());
+        story.end_turn();
+        assert_eq!(run(&mut story), [Cue::Do(Chore::RingBell)]);
+        assert!(story.gate_open());
+        // Saved as RON and read back, it is the same story.
+        let text = ron::to_string(&story).unwrap();
+        assert_eq!(ron::from_str::<Story>(&text).unwrap(), story);
+    }
+    // ANCHOR_END: sequence-test
+
+    // ANCHOR: quest-test
+    #[test]
+    fn the_harvest_starts_with_the_gate_and_ends_at_three_plots() {
+        use shuyi::core::quest::{QuestEvent, QuestState};
+
+        let quests = [harvest().unwrap()];
+        let decls = StoryDecls::new()
+            .bool("$gate_open", false)
+            .int("$picked", 0)
+            .bool("$shared", false);
+        let mut story = decls.start();
+        let mut state = Quests::default();
+        let set = |story: &mut StoryState, var: &str, value: Value| {
+            story.set(VarName::new(var).unwrap(), value);
+        };
+        assert_eq!(state.log.update(&quests, &story), []);
+        set(&mut story, "$gate_open", Value::Bool(true));
+        let started = QuestEvent::started("harvest");
+        assert_eq!(state.log.update(&quests, &story), [started]);
+        // Two plots picked: a view shows "2 of 3", and nothing is done yet.
+        set(&mut story, "$picked", Value::Int(2));
+        assert_eq!(quests[0].objectives[0].progress(&story), Some((2, 3)));
+        assert_eq!(state.log.update(&quests, &story), []);
+        set(&mut story, "$picked", Value::Int(3));
+        assert_eq!(
+            state.log.update(&quests, &story),
+            [
+                QuestEvent::objective_done("harvest", "pick"),
+                QuestEvent::done("harvest", None),
+            ]
+        );
+        assert_eq!(state.log.state("harvest"), QuestState::Done);
+        // Each change is reported once.
+        assert_eq!(state.log.update(&quests, &story), []);
+    }
+    // ANCHOR_END: quest-test
+
+    // ANCHOR: fixed-point
+    #[test]
+    fn a_dragonfly_flies_in_fixed_point() {
+        use shuyi::core::prelude::{Angle, Fx, FxRect, FxVec2};
+
+        // 1.5 px a step, a quarter turn clockwise: straight down the screen.
+        let speed = Fx::from_ratio(3, 2);
+        let mut at = FxVec2::from_px(10, 10);
+        let step = FxVec2::from_angle(Angle::QUARTER, speed);
+        for _ in 0..4 {
+            at += step;
+        }
+        assert_eq!(at, FxVec2::from_px(10, 16));
+        // The pixel it is drawn at, and whether it is over the pond.
+        assert_eq!(at.floor_px(), (10, 16));
+        let pond = FxRect::from_px(8, 14, 6, 4);
+        assert!(pond.contains(at));
+        // Lengths don't overflow, however far apart two things are.
+        let far = FxVec2::from_px(3000, 4000);
+        assert_eq!(far.length(), Fx::from_px(5000));
+        assert_eq!(far.angle(), Angle::new(38));
+        // Let go, it slows by 15/16 a step, and stops going up as it would
+        // going down: `scale_toward_zero`, never `*`, for friction.
+        let friction = Fx::from_ratio(15, 16);
+        let mut up = FxVec2::new(Fx::ZERO, -speed);
+        for _ in 0..200 {
+            up = up.scale_toward_zero(friction);
+        }
+        assert_eq!(up, FxVec2::ZERO);
+    }
+    // ANCHOR_END: fixed-point
 
     #[test]
     fn the_bee_lands_every_tenth_step_held_and_hovers_otherwise() {

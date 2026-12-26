@@ -1,11 +1,12 @@
 ---
 id: "3109"
-title: "Parked: Examples: a top-down 3D yard, and the town-and-battle example drawn in HD-2D with unchanged rules; the top-down-3d and hd-2d templates and their guides"
+title: "Examples: a top-down 3D yard, and the town-and-battle example drawn in HD-2D with unchanged rules; the top-down-3d and hd-2d templates and their guides"
 type: feature
-milestone: "Parked: 3D"
-model: sonnet-5 / gpt-6.1-terra
+milestone: "Engine: 3D"
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["3106", "3107", "1125", "1129", "2004"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3109 — Examples and templates: top-down 3D and HD-2D
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after the 2D work already planned (`docs/decisions.md`, 2026-10-17). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -36,9 +37,8 @@ It builds on 3106 (the overhead camera, and through it 3105's mover),
 town-and-battle example), 1129 (`shuyi new` and `templates/`) and 2004
 (the guides).
 
-**Either order with 3108:** 3108 adds the direction menu to `shuyi
-new`. If 3108 is done, add the two templates to its menu and to its
-tests; if not, nothing to do (3108 lists them when it lands).
+Amended 2026-12-22 (audit): the templates are two parts of the built-in
+template, and nothing of `shuyi new`'s questions is added for them.
 
 **From 2501 and 2502 (done)** (the wizard,
 [ADR-0013](../../docs/adr/0013-starting-a-game-a-wizard-over-the-catalog-and-templates-made-of-parts.md)):
@@ -95,12 +95,13 @@ None.
   - `shuyi check --target web` passes on both examples.
 - **The web builds** of both, and their places on the website's
   Examples page (2801).
-- **Templates** for `shuyi new` (1129):
-  - `templates/top-down-3d`: the `3d` feature, one `Overhead3D` stage
-    with the mover and the camera, a small room as `.glb`, tests;
-  - `templates/hd-2d`: the `grid` template's stage with the `diorama`
-    feature, a small map with a height layer, a skin file, tests;
-  - CI makes, builds and tests a game from each, as for the others.
+- **Templates:** two parts of `templates/shuyi-default`:
+  `stage-top-down-3d` (the `3d` feature, one `Overhead3D` stage with the
+  mover and the camera, a small room as `.glb`, tests), and a diorama part
+  (the `diorama` feature, a small map with a height layer, a skin file,
+  tests). CI makes a game from each with `--perspective top-down-3d`, and
+  with `--perspective top-down-grid --world-drawing diorama`, then builds it
+  and runs its tests.
 - **Guides** (ADR-0009 §5, 2004's form):
   - `docs/guides/top-down-3d.md`: the template, `shuyi-3d`, what looks
     related but isn't for it (the 2D top-down controller, the diorama
@@ -149,7 +150,7 @@ None.
    file and the skin setting.
 3. Write the flat-against-diorama replay test, and the pictures.
 4. Add the web builds and the docs site entries.
-5. Write the two templates and their CI jobs.
+5. Write the two template parts and their CI jobs.
 6. Write the three guides, the README, the skill, and set the catalog
    rows.
 

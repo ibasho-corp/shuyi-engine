@@ -3,7 +3,7 @@ id: "3433"
 title: "Follow-up prompts in the blind benchmark: a blind player plays each arm's game and asks for what's missing, and the benchmark counts the prompts and minutes to the full design"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3432"]
@@ -34,16 +34,24 @@ It also measures what one non-interactive turn can't: an MCP server or
 skills the agent installed in its first turn connect when the session is
 resumed, so an engine whose tools help after setup shows it here.
 
+The north star (`docs/ROADMAP.md`, *The north star*) reads two of its
+targets from this ticket's columns: the Shuyi arm's median `follow_ups`
+and `minutes_to_design`, the lowest of all arms on every brief.
+
+Amended 2026-12-22 (audit): Nick is asked whether one round may run, in
+runs and hours, not for a token budget.
+
 ## Nick input
 
-**Decision**, in one `ask-nick` round, with the cost from 3432's first
-round:
+**Decision**, in one `ask-nick` round, with the runs and hours of 3432's
+first round:
 
 1. **The cap on follow-ups** (proposed: five), after which a run is
    "not done".
-2. **What a round may spend:** a run now costs up to its cap of turns,
-   each with a player's turn. Offer: the same rounds as 3432 with the
-   cap; or follow-ups only for k = 1.
+2. **May this one round run?** On his Claude plan, by hand, never on a
+   schedule (D-2026-12-14.14); another round asks again (D-2026-12-21.5).
+   Say how many runs and hours it is; ask for no token budget
+   (D-2026-11-28.41).
 
 His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
 
@@ -97,6 +105,9 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
 - Changing 3432's one-shot grade: its columns stay as they were.
 - Any engine change the turns find: a ticket each, as 3432's step 7.
 
+- A long brief of 20 to 40 items with planted traps and forced
+  compactions: crew#3717 adds it, with its own scores beside these.
+
 **Estimated size:** about 1,100 lines (code 550, tests 400, docs 150).
 
 **Split:** past 900 lines, split off the per-turn curve and the page's
@@ -105,8 +116,8 @@ new columns into a new ticket, keeping `follow_ups` and
 
 ## Implementation steps
 
-1. Ask Nick (`ask-nick`) with the estimate from 3432's round; record his
-   answers.
+1. Ask Nick (`ask-nick`) with the runs and hours of 3432's round; record
+   his answers.
 2. Write the player's second answer and the prompt checks, with tests
    on made-up answers.
 3. Write the loop on 2525's run code, resuming the session, with a fake

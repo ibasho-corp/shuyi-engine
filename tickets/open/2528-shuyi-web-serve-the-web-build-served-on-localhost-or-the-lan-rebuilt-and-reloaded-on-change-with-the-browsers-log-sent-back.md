@@ -3,7 +3,7 @@ id: "2528"
 title: "shuyi web --serve: the web build served on localhost or the LAN, rebuilt and reloaded on change, with the browser's log sent back to the terminal"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -43,8 +43,27 @@ What Shuyi has today (checked 2026-10-20):
   `fn web` at line 341), and its usage line is line 71.
 - **Then the developer finds a server.** `README.md:181` says "serve
   that folder over HTTP", and `crates/cli/web/README.md:130` says any
-  static file server will do. Nothing in the repository serves
-  anything: no `TcpListener` outside the tickets.
+  static file server will do. No command of `shuyi` serves a game's
+  web build. (Checked again 2026-11-28: this line used to say no
+  `TcpListener` existed, which two servers written since have made
+  stale. See *Two servers already* below.)
+- **Two servers already.** Each reads HTTP/1.1 by hand on `std::net`,
+  one request a connection:
+  - `cargo xtask book-pad` (`crates/xtask/src/book_pad.rs`, 2840, done):
+    a `Request` (line 398) that keeps `Host` and `Origin`, read by
+    `read_request` (line 415, a 16 KiB head and a 256 KiB body); a
+    `Response` (line 473) with `text`, `json` and `redirect` and its
+    `bytes` (line 517), every answer `no-store` and `Connection: close`;
+    `segments` and `decode` (lines 792 and 809) for a path, and
+    `content_type` (line 827); and a `Watcher` (line 252) that polls each
+    step's sources by modification time (`stamp`, `walk`) and queues
+    builds, much as this ticket's watcher does;
+  - the hosted preview (`crates/cli/src/preview/http.rs`, 219 lines,
+    ADR-0141): `read` (line 125) reads one request whole within a
+    deadline, refuses a chunked body, two lengths and bytes after the
+    body, with its own limits (`MAX_HEAD` 8 KiB, `MAX_BODY` 1 KiB), and
+    `Answer` (line 37) writes it with no-cache, no-sniff and
+    no-referrer headers.
 - **The page's errors stay in the browser.** The engine and macroquad
   write to the browser's console (`console_log` to `console_error` in
   the bundle's `importObject`, from miniquad's `js/gl.js`). A panic
@@ -59,8 +78,8 @@ What is planned:
 
 - 2220 (After MVP): `shuyi run --watch` reloads assets in a running
   desktop build. Its Out leaves the web aside ("no files to watch").
-- 2905 (research): reloading code, by a rebuild that replays to the
-  same moment.
+- 2905 (research, done): reloading code is a rebuild that replays to
+  the same moment (ADR-0177); 3725 does it on this ticket's loop.
 - 2019 (After MVP): CI opens the web build in headless Chromium, served
   by Python's `http.server`, and fails on console errors. That is CI,
   not a developer's loop.
@@ -93,6 +112,9 @@ Why it matters:
   build. The end goal itself (2026-10-19, a game "with a web ver")
   waits for real time and the game's launch (2026-10-20); this loop
   will be there for it.
+
+Amended 2026-12-22 (audit): the watcher skips every staging folder
+beside `web.dist`, not one name.
 
 ## Nick input
 
@@ -131,6 +153,20 @@ None.
     `cargo build` and `package` as `web::run` does, and holds the
     server's lock while `package` writes, so no request reads a
     half-written file.
+- **One request reader and one answer, not a third.** `web --serve`
+  writes no HTTP parsing of its own:
+  - move `crates/cli/src/preview/http.rs` to `crates/cli/src/http.rs`
+    (`pub`, since the xtask uses it), with its limits as an argument
+    (`Limits { head, body }`: the preview keeps 8 KiB and 1 KiB, `web
+    --serve` takes 16 KiB and 64 KiB), and its `Request` gains `host` and
+    `origin`, which the Host and Origin rules below read;
+  - move book-pad's `segments`, `decode` and `content_type` there too,
+    with the types listed below, since both servers resolve paths the
+    same way;
+  - `cargo xtask book-pad` uses them in place of its `read_request` and
+    `Response` (its limits as they are), and keeps its own routes and
+    `Watcher`. Its tests (`crates/xtask/src/book_pad/tests.rs`) pass
+    unchanged, but for the moved functions' paths.
 - **The server**, on `std::net` alone, with no new dependency:
   - it takes the folder to serve and a `dev` switch. With `dev` on, it
     injects the dev script and answers the two `/__shuyi/` endpoints
@@ -225,8 +261,10 @@ None.
   **From 3080 (done):** each build makes its package in
   `<web.dist>.staging` beside `web.dist`, then replaces what is in
   `web.dist` and keeps the folder, so a running server keeps serving.
-  The watcher skips that staging folder too, and `--serve` puts nothing
-  of its own in `web.dist`: the next build deletes it.
+  The watcher skips every sibling folder whose name starts with
+  `<web.dist>.staging` too, since a publish that keeps the last build
+  moves it into `<web.dist>.staging-old` while replacing it. `--serve`
+  puts nothing of its own in `web.dist`: the next build deletes it.
 - **`--open`:** after the first good build it opens the URL in the
   default browser: `rundll32 url.dll,FileProtocolHandler <url>` on
   Windows (no shell, so the `&` and `#` of 2522's hash pass through),
@@ -243,26 +281,30 @@ None.
     may ask, or need a rule (Windows asks the first time);
   - it is never the default.
 - **Either order:**
-  - **with 2522:** if it is done, a build with its `link` feature on
-    (`--link`) also starts 2522's bridge in this process, and the URL
-    printed and opened carries its hash
-    (`#link=127.0.0.1:<port>&token=<token>`). With `--lan`, the bridge
+  - **From 2522 (done):** a build with its `link` feature on
+    (`--link`) also starts 2522's bridge in this process
+    (`shuyi_cli::contract::attach::serve::Bridge::start`, with a token
+    from `serve::random_token()`; its lines from `next_line`), and the URL
+    printed and opened carries its hash (`Bridge::hash`,
+    `#link=127.0.0.1:<port>&token=<token>`). With `--lan`, the bridge
     stays on loopback, and a printed note says a page opened from
-    another machine has no link. If not, 2522 adds this (its text says
-    so);
+    another machine has no link;
   - **with 3052:** if it is done, `dev.js` also watches `<html>`'s
     `data-shuyi` with a `MutationObserver` and sends each state, which
     prints as `{"event":"state","build":2,"state":"running"}` (with
     `"error":<code>` from `data-shuyi-error` under `error`), and 3052's
     `file` message names `shuyi web --serve`, as its table says. If not,
     3052 does both (its own clause says so);
-  - **with 3346:** if 3346 is done, and `dev.js` calls
+  - **From 3346 (done):** if `dev.js` calls
     `miniquad_add_plugin`, it gets a row in `crates/app/WORKAROUNDS.md`'s
     plugin table (`cargo xtask check-pins` fails without one), and it
     passes strings and bytes at a pointer and a length, never as
     `sapp_jsutils` objects. As planned here, `dev.js` is a page script
-    that sends with `fetch` and is no plugin, so it needs no row. If
-    not, nothing to do (3346 lists the plugins that exist then);
+    that sends with `fetch` and is no plugin, so it needs no row;
+  - **Either order with 2611:** if 2611 is done, its `proptest` of the
+    reader (`crates/cli/src/preview/http/tests.rs`) moves with the
+    module to `crates/cli/src/http/tests.rs` and runs with the
+    preview's `Limits`; if not, 2611 writes it there (its text says so);
   - **From 2840 (done):** the book's Codespace
     (`.devcontainer/book/devcontainer.json`) serves the whole book with
     `cargo xtask book-pad` (`crates/xtask/src/book_pad.rs`), which
@@ -305,7 +347,9 @@ None.
   2407's QR code (its third ticket's blocker) and 2522's Out.
   If it is still over, the either-order item with 2522 and the run
   step from 3004 go to that follow-up too, and its text takes over
-  this ticket's side of them.
+  this ticket's side of them. Past that, book-pad's move onto the shared
+  reader goes to the follow-up last; the preview's and `web --serve`'s
+  stay here.
 
 **Out (do not do):**
 - a QR code of the LAN address: it is for phones, whose browsers are
@@ -317,8 +361,8 @@ None.
   ticket gives it no second meaning;
 - an MCP tool: MCP answers one request at a time, and an agent runs
   `--json` in the background;
-- keeping the game's state across a reload, and reloading code without
-  one (2905); assets reloaded in a running page (2220 is the desktop's);
+- keeping the game's state across a reload: 3725, after this ticket
+  (ADR-0177 §4); assets reloaded in a running page (2220 is the desktop's);
 - HTTPS, HTTP/2, range requests, compression and folder listings;
 - watching with the system's file events (a follow-up if polling costs
   too much, as in 2220);
@@ -337,9 +381,12 @@ None.
    `crates/cli/web/README.md`. Check whether 2522, 3052, 2802 and
    2803 are done, and read `package` as 3039 left it.
 2. Add the flags and the feature-name check, with their tests.
-3. Write the server: requests, files, types, Host and Origin, the
-   `dev` switch, the injection, and the two endpoints. Test it on port
-   0 over a temporary folder.
+3. Move `preview/http.rs` to `crates/cli/src/http.rs` with its limits
+   as an argument and `Host` and `Origin` read, and book-pad's path
+   helpers beside it; point the preview and book-pad at it, and see
+   their tests pass. Then write the server on it: files, types, Host
+   and Origin, the `dev` switch, the injection, and the two endpoints.
+   Test it on port 0 over a temporary folder.
 4. Write `dev.js`.
 5. Write the watcher, the loop over the builder trait, then the real
    builder and the lock.
@@ -391,6 +438,13 @@ None.
       left, the Completion notes say so and a follow-up ticket is
       written.
 - [ ] `Cargo.lock` gains no package.
+- [ ] One request reader: `ls crates/cli/src/preview/http.rs` finds
+      nothing, and the preview's and `web --serve`'s servers read through
+      `crates/cli/src/http.rs`. Unless the size rule moved book-pad's
+      move to the follow-up (the PR says so, and the follow-up takes this
+      check over): `grep -rn "fn read_request\|struct Response\b"
+      crates/xtask/src/book_pad.rs` finds nothing, and book-pad reads
+      through it too.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

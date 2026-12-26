@@ -18,6 +18,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::run_line;
 use super::task::{After, Planned, Task};
 use crate::script::{self, Runner, Step, Verdict};
 
@@ -109,6 +110,27 @@ pub enum Over {
     GamesFiles,
 }
 
+/// Which of a task's checks a grade runs (ticket 3924).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Checks {
+    /// Every one.
+    All,
+    /// `Check` and the `Scene` checks only: what a plain template's grade
+    /// reads (`eval-reference --with-template`), with no gate, `Web` or
+    /// `Export` built.
+    CheckAndScenes,
+}
+
+impl Checks {
+    /// Whether the planned check named `name` (`Check`, `Scene 2`) runs.
+    pub fn keeps(self, name: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::CheckAndScenes => name == "Check" || name.starts_with("Scene"),
+        }
+    }
+}
+
 /// What a grade exits with: every check passed.
 pub const PASSED: u8 = 0;
 /// What a grade exits with: a check failed.
@@ -135,7 +157,8 @@ pub fn command(root: &Path, args: &[String], runner: &dyn Runner) -> u8 {
     let graded = Options::parse(args).and_then(|options| {
         let task = Task::read(&options.task)?;
         let base = options.base.as_deref().map(Base::whole);
-        to_file(&task, &options.project, base, root, &options.out, runner)
+        let (game, out) = (&options.project, &options.out);
+        to_file(&task, game, Checks::All, base, root, out, runner)
     });
     match graded {
         Ok(outcome) => {
@@ -149,11 +172,13 @@ pub fn command(root: &Path, args: &[String], runner: &dyn Runner) -> u8 {
     }
 }
 
-/// Grades `game` against `task`, over `base` if given, on the engine
-/// checkout at `root`, and writes the result to `out`; or why it couldn't.
+/// Grades `game` against `task`'s `checks`, over `base` if given, on the
+/// engine checkout at `root`, and writes the result to `out`; or why it
+/// couldn't.
 pub fn to_file(
     task: &Task,
     game: &Path,
+    checks: Checks,
     base: Option<Base>,
     root: &Path,
     out: &Path,
@@ -179,11 +204,19 @@ pub fn to_file(
     }
     let head = runner.run(root, "git", &["rev-parse".to_owned(), "HEAD".to_owned()])?;
     let engine = head.stdout.trim().to_owned();
+    // A failed rev-parse (git refusing a checkout another user owns, say)
+    // would record an empty engine commit.
+    if head.code != Some(0) || engine.is_empty() {
+        return Err(format!(
+            "the engine's commit: git rev-parse HEAD failed: {}",
+            head.stderr.trim()
+        ));
+    }
     let scratch =
         std::env::temp_dir().join(format!("shuyi-eval-{}-{}", task.id, std::process::id()));
     let _ = fs::remove_dir_all(&scratch);
     fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
-    let outcome = grade(task, game, base, &engine, &scratch, runner);
+    let outcome = grade(task, game, checks, base, &engine, &scratch, runner);
     let _ = fs::remove_dir_all(&scratch);
     if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
@@ -228,12 +261,13 @@ pub fn scoped(plan: Vec<Planned>, package: &str) -> Vec<Planned> {
         .collect()
 }
 
-/// Grades `game` against `task` with `runner`'s commands, its steps'
-/// files saved in `scratch`; counts its lines over `base` if there is one;
-/// `engine` is the engine's commit.
+/// Grades `game` against `task`'s `checks` with `runner`'s commands, its
+/// steps' files saved in `scratch`; counts its lines over `base` if there
+/// is one; `engine` is the engine's commit.
 pub fn grade(
     task: &Task,
     game: &Path,
+    checks: Checks,
     base: Option<Base>,
     engine: &str,
     scratch: &Path,
@@ -244,11 +278,15 @@ pub fn grade(
         Some(package) => scoped(task.plan(scratch), package),
         None => task.plan(scratch),
     };
+    let plan = plan.into_iter().filter(|p| checks.keeps(&p.name));
     let graded: Vec<Verdict> = (1..)
         .zip(plan)
         .map(|(i, planned)| run_check(i, &planned, game, runner))
         .collect();
     let mut limits = Vec::new();
+    if checks == Checks::CheckAndScenes {
+        limits.push("only the Check and Scene checks ran".to_owned());
+    }
     if let Some(package) = package {
         limits.push(format!(
             "a member of a larger workspace: its gates ran on its package `{package}` alone"
@@ -495,7 +533,9 @@ fn relative<'a>(path: &'a str, root: &str) -> &'a str {
 }
 
 /// Whether the game's file `path` is left out of its lines: under
-/// [`LEFT_OUT`] or the web build's folder `dist`, or a `Cargo.lock`.
+/// [`LEFT_OUT`] or the web build's folder `dist`, a `Cargo.lock`, or the
+/// agent's reports ([`run_line::PROBLEMS`] and [`run_line::NOTES`], which
+/// are not the game).
 pub fn left_out(path: &str, dist: Option<&str>) -> bool {
     let under = |folder: &str| {
         let folder = folder.trim_end_matches('/');
@@ -506,4 +546,6 @@ pub fn left_out(path: &str, dist: Option<&str>) -> bool {
         || dist.is_some_and(under)
         || path == "Cargo.lock"
         || path.ends_with("/Cargo.lock")
+        || path == run_line::PROBLEMS
+        || path == run_line::NOTES
 }

@@ -1,19 +1,20 @@
 ---
 id: "3236"
-title: "Parked: Research: a smooth 2D tier beside the pixel tier: filtering per image, fractional zoom and rotation, fonts at any size, and a raster checked with a tolerance"
+title: "Research: a smooth 2D tier beside the pixel tier: filtering per image, fractional zoom and rotation, fonts at any size, and a raster checked with a tolerance"
 type: research
-milestone: "Parked: styles"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: 2D effects"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["3525", "3227"]
+status: todo
+blocked_by: ["3227"]
 nick_input: none
 completed:
 ---
 
 # 3236 — Research: a smooth 2D tier beside the pixel tier
 
-> **Parked** (the blind-spot audit, 2026-11-23): it may start when Nick unparks it in decision ticket 3525 (what 1.0 is for, among them "smooth 2D": is the engine for pixel art only, or also for smooth, hand-drawn and high-resolution 2D games?). Until then nobody starts it. If Nick answers "pixel art only", this ticket is closed as not planned, with his answer in its completion notes. Whoever unparks it sets `status: todo`, drops `Parked:` from the title, and sets the milestone 3525's answer gives.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -83,16 +84,15 @@ scene, not the pixels.
 
 ## Nick input
 
-None. The product question (pixel art only, or smooth 2D too) is asked
-in 3525; this ticket starts only once he has said yes. Every question
-below is technical, and the agent decides it.
+None. Nick chose smooth 2D too, researched after the first release
+(Nick, 2026-12-01, `docs/decisions.md`, *what 1.0 is for*). Every question below is technical, and the agent decides it.
 
 ## Scope
 
 **In:** a report, `docs/research/3236-smooth-2d.md`, that answers each
 question below with its options, a recommendation and the facts dated;
-an ADR that decides them; and the parked or todo tickets that build the
-tier (as 3525's answer says), each one PR's worth.
+an ADR that decides them; and the tier-2 tickets that build the
+tier, each one PR's worth.
 
 1. **Where the choice lives.** A filter per image (in its `.meta`
    import settings), a default per game (in its project file), a choice
@@ -128,9 +128,18 @@ tier (as 3525's answer says), each one PR's worth.
 7. **Mixed frames.** A smooth world with pixel UI, and a pixel world
    with smooth UI: one frame, two tiers, and where 2333's scale modes and
    3231's window-resolution layer apply.
+8. **Smooth edges.** Anti-aliasing for smooth items, which 2336, 2703
+   and 3263 leave out: coverage counted in integers per edge pixel of a
+   drawn shape or a rotated sprite (4 or 16 samples), blended in 3227's
+   space, and a frame-wide pass (FXAA, as Bevy's `bevy_anti_alias`
+   offers beside SMAA, TAA and MSAA) on 3325 with a CPU reference
+   within a tolerance. Which of the two each painter gets, and that the
+   pixel tier and the one-bit targets keep hard edges (the Bevy
+   coverage audit of 2026-11-28 found no ticket that names it).
 
 **Out (do not do):**
-- the product question itself: 3525 asks Nick;
+- the product question itself: Nick answered it (2026-12-01, smooth 2D
+  too, after 1.0);
 - the colour space, blending space and alpha mode: 3227 decides them,
   and this ticket builds on its ADR;
 - UI and text at the window's own resolution: 3231. It draws baked
@@ -148,8 +157,7 @@ tier (as 3525's answer says), each one PR's worth.
 
 ## Implementation steps
 
-1. Read 3525's answer in `docs/decisions.md` and 3227's ADR. If 3525
-   says pixel art only, close this ticket as not planned and stop.
+1. Read 3227's ADR.
 2. Read the code and tickets as built: `crates/app/src/render.rs`,
    `crates/app/src/painted.rs`, `crates/ui/src/frame/` (the raster and
    the one-bit renderer), `crates/cli/src/frame_png.rs`, ADR-0052,
@@ -169,7 +177,8 @@ tier (as 3525's answer says), each one PR's worth.
 6. Write the report and the ADR (the `write-adr` skill). The ADR
    decides questions 1 to 7.
 7. Write the tickets that build the tier, each one PR's worth, with
-   their `blocked_by` chains, parked or todo as 3525's answer says.
+   their `blocked_by` chains, at tier 2. Their report goes to Nick
+   before anything is built (the `ask-nick` skill).
 8. Run the gates.
 
 ## Acceptance criteria

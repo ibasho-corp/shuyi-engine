@@ -1,11 +1,12 @@
 ---
 id: "2752"
-title: "Parked: Shops and paid services: buy, sell and stock as data, and services that restore pools, end conditions or apply level-ups for a price"
+title: "Shops and paid services: buy, sell and stock as data, and services that restore pools, end conditions or apply level-ups for a price"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2746", "2750"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2752 — Shops and paid services
 
-> **Parked** (Nick, 2026-10-22: "if we can have tickets to add support for this type of game too"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 
 ## Context
 
@@ -82,6 +83,8 @@ None.
   and its place list;
 - a walkable town (a game may draw its town as a top-down stage);
 - the game's prices and numbers (data in the game).
+
+**Estimated size:** about 1,000 lines (code 450, tests 400, docs 150).
 
 ## Implementation steps
 

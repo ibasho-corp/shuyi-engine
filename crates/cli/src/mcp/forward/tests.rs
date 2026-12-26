@@ -97,6 +97,41 @@ fn it_initializes_then_sends_each_request_and_reads_until_its_answer() {
 }
 
 #[test]
+fn each_calls_steps_are_kept_apart_and_forgotten_with_its_response() {
+    let (mut process, _, server) = scripted("");
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"result":{}}"#.to_owned())
+        .unwrap();
+    let call = |token: &str| json!({ "name": "verify", "_meta": { "progressToken": token } });
+    let a = process.send("tools/call", &call("a")).unwrap().unwrap();
+    let b = process.send("tools/call", &call("b")).unwrap().unwrap();
+    for line in [
+        r#"{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"a","progress":2,"total":7,"message":"scenario 3/7: jumps"}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"b","progress":1,"message":"tries 1/8"}}"#,
+    ] {
+        server.send(line.to_owned()).unwrap();
+    }
+    assert_eq!(process.response(a), None);
+    assert_eq!(
+        process.progress("a"),
+        Some(Step::new("scenario 3/7: jumps").with_done(2).with_total(7))
+    );
+    assert_eq!(
+        process.progress("b"),
+        Some(Step::new("tries 1/8").with_done(1))
+    );
+    assert_eq!(process.progress("c"), None);
+    // `a` answers: its steps go, `b`'s stay.
+    server
+        .send(format!(r#"{{"jsonrpc":"2.0","id":{a},"result":{{}}}}"#))
+        .unwrap();
+    assert!(process.response(a).is_some());
+    assert_eq!(process.progress("a"), None);
+    assert!(process.progress("b").is_some());
+    assert_eq!(process.response(b), None);
+}
+
+#[test]
 fn a_request_sent_without_waiting_is_picked_up_later_even_past_another() {
     let (mut process, written, server) = scripted("");
     server
@@ -168,7 +203,7 @@ fn a_server_that_refuses_to_initialize_says_so() {
 #[test]
 fn a_server_that_never_started_says_why() {
     let words = ["no-such-program-of-shuyi".to_owned(), "mcp".to_owned()];
-    let mut server = Processes.spawn(&words, &std::env::temp_dir());
+    let mut server = Processes::default().spawn(&words, &std::env::temp_dir());
     let Some(Err(why)) = server.ready(true) else {
         panic!("started");
     };
@@ -178,7 +213,7 @@ fn a_server_that_never_started_says_why() {
     );
     assert!(why.contains("didn't start"), "{why}");
     assert!(server.request("tools/list", &json!({})).is_err());
-    let mut server = Processes.spawn(&[], &std::env::temp_dir());
+    let mut server = Processes::default().spawn(&[], &std::env::temp_dir());
     assert!(server.request("tools/list", &json!({})).is_err());
 }
 
@@ -272,7 +307,11 @@ fn a_plain_path_has_no_verbatim_prefix() {
 #[test]
 fn cargo_finds_a_folders_workspace() {
     let dir = scratch("workspace");
-    assert_eq!(Processes.workspace(&dir), None, "outside a workspace");
+    assert_eq!(
+        Processes::default().workspace(&dir),
+        None,
+        "outside a workspace"
+    );
     fs::write(
         dir.join("Cargo.toml"),
         "[package]\nname = \"tiny\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n",
@@ -280,10 +319,10 @@ fn cargo_finds_a_folders_workspace() {
     .unwrap();
     fs::create_dir_all(dir.join("src/below")).unwrap();
     fs::write(dir.join("src/lib.rs"), "").unwrap();
-    let found = Processes.workspace(&dir.join("src/below"));
+    let found = Processes::default().workspace(&dir.join("src/below"));
     assert_eq!(found, Some(plain(fs::canonicalize(&dir).unwrap())));
     assert!(!found.unwrap().display().to_string().starts_with(r"\\?\"));
-    assert_eq!(Processes.workspace(&dir.join("missing")), None);
+    assert_eq!(Processes::default().workspace(&dir.join("missing")), None);
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -318,4 +357,38 @@ fn dropping_a_forwarded_server_ends_it() {
     assert!(runs(pid), "it started");
     drop(process);
     assert!(!runs(pid), "it ended with the drop");
+}
+
+#[test]
+fn a_forwarded_servers_own_tools_flag_is_left_out() {
+    let words = |items: &[&str]| -> Vec<String> { items.iter().map(|s| (*s).to_owned()).collect() };
+    assert_eq!(
+        without_tools(&words(&["run", "--", "mcp", "--tools", "look"])),
+        words(&["run", "--", "mcp"])
+    );
+    assert_eq!(
+        without_tools(&words(&[
+            "mcp", "--tools", "play", "--tools", "ship", "--x"
+        ])),
+        words(&["mcp", "--x"])
+    );
+    assert_eq!(without_tools(&words(&["mcp"])), words(&["mcp"]));
+}
+
+#[test]
+fn it_times_its_start_to_when_its_answer_to_initialize_came() {
+    let (mut process, _, server) = scripted("");
+    assert_eq!(process.took(), None, "not before it answered");
+    assert!(!answers_initialize(
+        r#"{"jsonrpc":"2.0","id":3,"result":{}}"#
+    ));
+    let answer = r#"{"jsonrpc":"2.0","id":0,"result":{}}"#;
+    assert!(answers_initialize(answer));
+    // Heard by its reader 20 s after it started, read later: timed as
+    // heard, not as read.
+    process.began = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+    *process.answered.lock().unwrap() = Some(process.began + Duration::from_secs(20));
+    server.send(answer.to_owned()).unwrap();
+    assert_eq!(process.ready(false), Some(Ok(())));
+    assert_eq!(process.took(), Some(Duration::from_secs(20)));
 }

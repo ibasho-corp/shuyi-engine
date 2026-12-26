@@ -44,11 +44,77 @@ pub use crate::input::frame::FrameInput;
 
 /// A scene, or a room: one screen of a game, a title, a map, a menu
 /// overlay, …
+///
+/// # Example
+///
+/// A title that shows a line of the game's text and quits on cancel:
+/// [`update`](Self::update) reads the frame's actions and answers with a
+/// [`Transition`], and [`draw`](Self::draw) paints with the context's text
+/// and colours.
+///
+/// ```
+/// use shuyi_assets::bundle::{Bundle, Layer};
+/// use shuyi_assets::keymap::UiAction;
+/// use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+/// use shuyi_ui::frame::{ConsoleSpec, EngineColor};
+/// use shuyi_ui::{BasicData, Ctx, FrameInput, Screen, Transition};
+///
+/// type Data = BasicData<UiAction>;
+///
+/// struct Title;
+///
+/// impl Screen<Data> for Title {
+///     fn name(&self) -> &'static str {
+///         "title"
+///     }
+///
+///     fn actions(&self) -> Option<Vec<UiAction>> {
+///         Some(vec![UiAction::Cancel])
+///     }
+///
+///     fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+///         if input.actions.contains(&UiAction::Cancel) {
+///             Transition::Quit
+///         } else {
+///             Transition::None
+///         }
+///     }
+///
+///     fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+///         let ink = ctx.palette.engine(EngineColor::Text);
+///         let paper = ctx.palette.engine(EngineColor::Panel);
+///         buf.print(1, 1, ctx.text("title.subtitle"), ink, paper);
+///     }
+/// }
+///
+/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
+/// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
+/// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
+/// # const PALETTE: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/palette.ron");
+/// // The game's files, by path: its English, font, keys and palette.
+/// static TABLE: &[(&str, &[u8])] = &[
+///     ("en.ron", EN),
+///     ("font/atlas.png", ATLAS_PNG),
+///     ("font/atlas.ron", ATLAS_RON),
+///     ("keymap.ron", KEYMAP),
+///     ("palette.ron", PALETTE),
+/// ];
+/// let files = Bundle::new(vec![Layer::table("files", TABLE)]);
+/// let data = Data::load(files, ConsoleSpec::text(48, 24), |_| Ok(())).unwrap();
+/// let mut ctx = Ctx::new(data).unwrap();
+///
+/// let mut title = Title;
+/// let nothing = FrameInput::new(vec![], 1.0 / 60.0, vec![]);
+/// assert!(matches!(title.update(&mut ctx, &nothing), Transition::None));
+/// let cancel = FrameInput::new(vec![UiAction::Cancel], 1.0 / 60.0, vec![]);
+/// assert!(matches!(title.update(&mut ctx, &cancel), Transition::Quit));
+/// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a screen of `{G}`: it doesn't implement `Screen`",
     label = "write `impl Screen<{G}> for {Self}`",
     note = "a screen writes `name`, `update` and `draw`, and goes on the stack boxed: `Box::new(Title)`",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/games-and-screens/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/games-and-screens/"
 )]
 #[doc(alias = "Scene")]
 #[doc(alias = "Room")]
@@ -68,7 +134,7 @@ pub trait Screen<G: GameData> {
     /// Hands in what the debug view shows of this screen (ADR-0085): its
     /// gizmos, each in its channel, in console pixels, built from `self`
     /// and `ctx` alone, so looking changes nothing. A channel's helper
-    /// (the grid kit's [`layout_gizmos`](crate::grid::debug::layout_gizmos))
+    /// (the grid kit's `grid::debug::layout_gizmos`)
     /// does the work. Called after [`draw`](Self::draw) on every screen
     /// drawn, bottom up, only while debug tools are on
     /// ([`Ctx::debug_tools`]). Does nothing unless the screen has
@@ -217,6 +283,7 @@ impl fmt::Debug for ScreenResult {
 #[doc(alias = "load_scene")]
 #[doc(alias = "NextState")]
 #[doc(alias = "room_goto")]
+#[non_exhaustive]
 pub enum Transition<G: GameData> {
     /// Stay on this screen.
     None,

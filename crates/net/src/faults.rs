@@ -4,15 +4,22 @@
 pub(crate) const PER_MILLE: u16 = 1_000;
 
 /// What a [`MemoryNetwork`](crate::MemoryNetwork) does to messages: loss,
-/// duplicates and reordering of `Unreliable` messages, and a delay of
-/// every delivery, drawn from one `SimRng` seeded with [`Faults::seed`].
+/// duplicates and reordering of `Unreliable` messages, a delay of every
+/// delivery, and links stalled or cut whatever their channel, drawn from
+/// one `SimRng` seeded with [`Faults::seed`].
 ///
 /// Chances are per mille (0 to 1,000; more counts as 1,000). Delays
 /// count steps from a send to its delivery: 1 is the next
 /// [`step`](crate::MemoryNetwork::step), the soonest there is. A delay of
 /// 0 counts as 1, and a `delay_max` below `delay_min` as `delay_min`.
-/// [`Faults::none`] (and `Default`) has both at 1: everything is
-/// delivered at the next step, whole, once and in order.
+/// [`Faults::none`] (and `Default`) has both at 1, and no stall or cut:
+/// everything is delivered at the next step, whole, once and in order.
+///
+/// The draws, in the order a network makes them, are listed in
+/// [`MemoryNetwork`](crate::MemoryNetwork)'s *Faults*. A stall and a cut
+/// draw only when they are on (a chance and, for a stall, steps above 0),
+/// so faults without them give the same deliveries for a seed as before
+/// they existed.
 ///
 /// ```
 /// use shuyi_net::Faults;
@@ -25,6 +32,9 @@ pub(crate) const PER_MILLE: u16 = 1_000;
 /// assert_eq!((faults.loss(), faults.duplicate()), (50, 0));
 /// assert_eq!((faults.delay_min(), faults.delay_max()), (2, 4));
 /// assert_eq!(Faults::none().with_reorder(1_500).reorder(), 1_000);
+///
+/// let rough = Faults::none().with_stall(5, 30).with_cut(1);
+/// assert_eq!((rough.stall(), rough.stall_steps(), rough.cut()), (5, 30, 1));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -35,6 +45,9 @@ pub struct Faults {
     reorder: u16,
     delay_min: u32,
     delay_max: u32,
+    stall: u16,
+    stall_steps: u32,
+    cut: u16,
 }
 
 impl Faults {
@@ -49,6 +62,9 @@ impl Faults {
             reorder: 0,
             delay_min: 1,
             delay_max: 1,
+            stall: 0,
+            stall_steps: 0,
+            cut: 0,
         }
     }
 
@@ -98,6 +114,30 @@ impl Faults {
         self
     }
 
+    /// The chance, per mille, that a send on a direction of a link that
+    /// isn't stalled stalls it for `steps` steps, from the next: every
+    /// delivery due on it meanwhile, `Reliable` included, is held, and
+    /// delivered in order at the step after. The other direction runs on.
+    /// A `steps` of 0 stalls nothing.
+    #[must_use]
+    pub const fn with_stall(mut self, per_mille: u16, steps: u32) -> Self {
+        self.stall = clamp_per_mille(per_mille);
+        self.stall_steps = steps;
+        self
+    }
+
+    /// The chance, per mille, that each open link is cut at each step:
+    /// both ends are told at the next step, as a
+    /// [`Disconnected`](crate::NetEvent::Disconnected) of
+    /// [`DisconnectReason::Error`](crate::DisconnectReason::Error), and
+    /// what was on its way on it is thrown away.
+    /// [`connect`](crate::MemoryNetwork::connect) links the pair again.
+    #[must_use]
+    pub const fn with_cut(mut self, per_mille: u16) -> Self {
+        self.cut = clamp_per_mille(per_mille);
+        self
+    }
+
     /// The seed of the draws.
     pub const fn seed(&self) -> u64 {
         self.seed
@@ -126,6 +166,26 @@ impl Faults {
     /// The most steps from a send to its delivery, as set.
     pub const fn delay_max(&self) -> u32 {
         self.delay_max
+    }
+
+    /// The chance of a stall, per mille.
+    pub const fn stall(&self) -> u16 {
+        self.stall
+    }
+
+    /// The steps a stall holds a direction of a link.
+    pub const fn stall_steps(&self) -> u32 {
+        self.stall_steps
+    }
+
+    /// The chance of a cut, per mille.
+    pub const fn cut(&self) -> u16 {
+        self.cut
+    }
+
+    /// Whether a send draws a stall: a chance above 0 and steps to hold.
+    pub(crate) const fn stalls(&self) -> bool {
+        self.stall > 0 && self.stall_steps > 0
     }
 
     /// The delays as used: at least 1, and the most at least the fewest.

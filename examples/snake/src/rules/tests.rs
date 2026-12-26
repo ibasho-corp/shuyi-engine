@@ -19,7 +19,8 @@ fn board(rows: &str) -> Board {
         tiles.push('\n');
     }
     let source = format!("{LEGEND}{start} }})\n---\n{tiles}");
-    grid_map::parse("t.map", &source, &FORMAT, terrain_named).unwrap_or_else(|e| panic!("{e:?}"))
+    grid_map::parse("t.map", &source, &FORMAT, |n| TERRAIN_NAMES.named(n))
+        .unwrap_or_else(|e| panic!("{e:?}"))
 }
 
 /// Numbers that move the snake every `period` steps, from 3 tiles long,
@@ -40,7 +41,7 @@ fn run(rows: &str, seed: u64) -> Snake {
 
 /// A step's input pressing `actions`.
 fn press(actions: &[UiAction]) -> TickInput {
-    let ids = actions.iter().map(|&a| id(a)).collect();
+    let ids = actions.iter().map(|&a| a.id()).collect();
     TickInput::one(SeatInput::new(ids, Vec::new(), Vec::new()))
 }
 
@@ -78,6 +79,31 @@ fn a_run_starts_three_long_heading_right_with_food_off_its_body() {
 }
 
 #[test]
+fn a_runs_first_food_is_right_ahead_and_later_food_is_drawn() {
+    // Every seed puts the first food on the tile ahead of the head.
+    for seed in 0..8 {
+        assert_eq!(run(OPEN, seed).food(), Some(Pos::new(4, 2)), "seed {seed}");
+    }
+    // Its first move eats it, and the next food is drawn off the body.
+    let mut snake = run(OPEN, 3);
+    let events = snake.step(&idle());
+    assert!(events.contains(&Event::Ate { score: 1 }), "{events:?}");
+    let next = snake.food().unwrap_or_else(|| panic!("no food"));
+    assert!(!snake.body().contains(&next), "{next:?}");
+    assert_eq!(snake.board().get(next), Some(&FLOOR));
+    // A wall ahead: the first food is drawn like the later ones.
+    let walled = run(
+        "#####
+#..S#
+#...#
+#####",
+        0,
+    );
+    let food = walled.food().unwrap_or_else(|| panic!("no food"));
+    assert!(food.y == 2, "{food:?}");
+}
+
+#[test]
 fn a_board_needs_one_start_with_floor_under_the_snake_and_to_fit() {
     let tuning = tuning(8);
     let none = Snake::new(&board("#####\n#...#\n#####"), tuning, 0).unwrap_err();
@@ -92,13 +118,14 @@ fn a_board_needs_one_start_with_floor_under_the_snake_and_to_fit() {
     );
     let wide = Snake::new(&board(&wide), tuning, 0).unwrap_err();
     assert!(wide.contains("26 × 3 tiles"), "{wide}");
-    assert_eq!(terrain_named("wall"), Some(WALL));
-    assert_eq!(terrain_named("lava"), None);
+    assert_eq!(TERRAIN_NAMES.named("wall"), Some(WALL));
+    assert_eq!(TERRAIN_NAMES.named("lava"), None);
 }
 
 #[test]
 fn it_moves_one_tile_each_time_its_timer_fires() {
     let mut snake = Snake::new(&board(OPEN), tuning(3), 0).unwrap_or_else(|e| panic!("{e}"));
+    snake.food = None;
     for _ in 0..2 {
         let events = snake.step(&idle());
         assert!(events.is_empty(), "{events:?}");
@@ -164,9 +191,8 @@ fn a_turn_back_into_its_neck_or_the_way_it_goes_is_ignored() {
 
 #[test]
 fn eating_scores_and_grows_it_by_one_at_its_next_move() {
+    // A run's first food is just ahead.
     let mut snake = run(OPEN, 0);
-    // The food just ahead, as the luck may put it.
-    snake.food = Some(Pos::new(4, 2));
     let events = snake.step(&idle());
     assert_eq!(
         events[..2],
@@ -180,6 +206,8 @@ fn eating_scores_and_grows_it_by_one_at_its_next_move() {
     assert_eq!((snake.score(), snake.length()), (1, 3));
     let next = snake.food().unwrap_or_else(|| panic!("no food"));
     assert!(!snake.body().contains(&next), "{next:?}");
+    // Nothing more to eat, so the growth alone shows.
+    snake.food = None;
     snake.step(&idle());
     assert_eq!(snake.length(), 4);
     assert_eq!(snake.body().last(), Some(&Pos::new(2, 2)));

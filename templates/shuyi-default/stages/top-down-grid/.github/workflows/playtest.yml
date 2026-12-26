@@ -32,7 +32,7 @@ concurrency:
 jobs:
   playtest:
     name: playtest
-    uses: Zafnok/shuyi-engine/.github/workflows/playtest.yml@{{engine_ref}} # the engine's commit
+    uses: ibasho-corp/shuyi-engine/.github/workflows/playtest.yml@{{engine_ref}} # the engine's commit
     # The key to the private files, when the game has them (the engine's
     # ADR-0111): its bots play the real game. Passed by name, never
     # every secret the game has; empty, and unused, in a game without them.

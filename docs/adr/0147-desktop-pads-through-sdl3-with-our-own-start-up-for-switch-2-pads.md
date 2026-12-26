@@ -3,8 +3,11 @@
 - **Status:** Accepted
 - **Date:** 2026-11-24
 - **Related tickets:** 2903 (the research), 2402, 2403, 2414, 2408, 2008
-- **Resolves:** ADR-0021 §1's controllers choice. **Narrows** ADR-0021 §4's
-  `shuyi-pads` and §6's platform crates; its other decisions stand.
+- **Extends:** ADR-0021 §1 (the controllers choice it left open)
+- **Narrows:** ADR-0021 §4 and §6 (`shuyi-pads` and the platform crates; its
+  other decisions stand)
+- **Governs:** `crates/app/src/pads.rs`, `crates/app/src/pads/native.rs`,
+  `scripts/setup-linux.sh`
 
 ## Context
 

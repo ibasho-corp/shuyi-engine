@@ -6,7 +6,8 @@
 //! rebinding, its profiles, its files, its look on a one-bit screen, its pack, pictures
 //! of its frames, a sleep and a wake, a key held as the window loses focus,
 //! its palette reloading, its stage's layout in the debug view, the
-//! files a web page lays over its own, and its writer's dialogue preview.
+//! files a web page lays over its own, its writer's dialogue preview, and
+//! its stage played with the pointer.
 
 mod autobalance;
 mod balance;
@@ -17,6 +18,7 @@ mod debug_view;
 mod determinism;
 mod files;
 mod focus;
+mod lockstep;
 mod onebit;
 mod options;
 mod pack;
@@ -24,6 +26,7 @@ mod page;
 mod parses;
 mod playtest;
 mod playthrough;
+mod pointer;
 mod preview;
 mod profiles;
 mod reload;
@@ -110,6 +113,24 @@ pub fn walk_to(h: &mut Harness<Hello>, to: Pos) {
     h.keys("Enter");
     h.keys(&arrows(hero, to));
     h.keys("Enter");
+    h.wait(1.0);
+}
+
+/// Clicks `tile` on the stage `h` shows: the centre pixel of its
+/// [`tile_px`](StageScreen::tile_px) in the skin of the player's look
+/// (`map::GLYPHS`, or the game's `sprite_skin()`).
+pub fn click_tile(h: &mut Harness<Hello>, tile: Pos) {
+    let px = stage(h).tile_px(h.ctx(), tile);
+    let px = px.unwrap_or_else(|| panic!("{tile:?} isn't shown"));
+    h.click(px.x + px.w / 2, px.y + px.h / 2);
+}
+
+/// Plays one turn on the stage with the pointer: a click on your piece,
+/// a click on `to`, and time for both pieces to walk.
+pub fn walk_by_pointer(h: &mut Harness<Hello>, to: Pos) {
+    let hero = stage(h).stage.hero();
+    click_tile(h, hero);
+    click_tile(h, to);
     h.wait(1.0);
 }
 

@@ -14,6 +14,7 @@ use super::{Answer, Op};
 /// What `explain` explains.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ExplainInput {
     /// The code (`SH2003`) or its name (`missing-file`); every code if
     /// none.
@@ -24,6 +25,7 @@ pub struct ExplainInput {
 /// One code explained.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Explained {
     /// The code (`SH2003`).
     pub code: String,
@@ -46,6 +48,7 @@ pub struct Explained {
 /// What `explain` answers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ExplainOutput {
     /// The code asked for, or every code in order.
     pub entries: Vec<Explained>,

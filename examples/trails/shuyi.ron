@@ -1,0 +1,77 @@
+// Trails' project file: what `cargo shuyi <command>` (the engine's tools)
+// builds and runs here. Paths are from this folder.
+(
+    command: "cargo shuyi",
+
+    // Who the game is, the same on every target: `cargo shuyi app-info`
+    // writes it into `src/app_info.rs` (`trails::app_info::APP`), and
+    // `check --target` checks it.
+    app: (
+        name: "Trails",
+        id: "io.github.zafnok.shuyi-engine.trails",
+        code: "src/app_info.rs",
+    ),
+
+    // The game's tool program, for the commands that run the game:
+    // `frame-png`, `lang-status` and the contract's `check`, `run`,
+    // `scene` and `replay`. Built from the engine's workspace, reusing its
+    // crates (ticket 3932).
+    game: (package: "trails", example: "trails-tools", features: ["tools"],
+           workspace: "../.."),
+
+    // The folder of its files, which `cargo shuyi run --watch` lays over the
+    // embedded ones.
+    assets: "files",
+
+    // `cargo shuyi frame-png --preview`: `preview.png`, the animated picture
+    // the README and the website's Examples card show. These are
+    // `frame-png`'s arguments after the output path: the title, a game
+    // started, then 60 frames 0.1 s apart (6 s) as the riders lay their
+    // trails and the first crash. An APNG of 400 × 240; a test fails when
+    // the file is stale (`tests/it/files.rs`).
+    preview: (
+        args: ["--keys", "Enter", "--every", "0.1", "--count", "60",
+               "--scale", "1", "--apng"],
+    ),
+
+    // `cargo shuyi check --target all`: the targets it ships on, each with
+    // its frame: 50 × 15 cells of 8 × 16 (`trails::CONSOLE`), 400 × 240,
+    // which the Playdate's screen fits at scale 1.
+    targets: {
+        "desktop": (frame: (400, 240), scale: integer, text_px: 16),
+        "web": (frame: (400, 240), scale: integer, text_px: 16),
+        "steam-deck": (frame: (400, 240), scale: integer, text_px: 16),
+        "playdate": (frame: (400, 240), scale: integer, text_px: 16),
+    },
+
+    // `cargo shuyi web --release`: the web build, in `dist/web/`.
+    web: (
+        package: "trails",
+        bin: "trails",
+        title: "Trails",
+        dist: "dist/web",
+    ),
+
+    // `cargo shuyi check-text`: no screen text written in the code, asked
+    // for by key from files/en.ron instead. The tool program and the
+    // window aren't screens.
+    check_text: (
+        dir: "src",
+        max_literals: 0,
+        skip: ["src/main.rs", "src/tools.rs"],
+        hint: "put the text in files/en.ron and ask for it by key with ctx.text",
+        name_hint: "show a name through the game's language file, not its data's English",
+    ),
+
+    // `cargo shuyi check-keys`: no key named in the game's code or text.
+    check_keys: (
+        rust: ["src"],
+        assets: ["files"],
+        not_text: ["files/keymap.ron"],
+        hint: "react to an action (the keymap names the keys), or name a key through the player's keymap",
+    ),
+
+    // The game's own license texts (its font's): each goes whole into the
+    // `NOTICES.txt` of every package the engine's tools make.
+    notices: (texts: ["files/font/Terminus-LICENSE.txt"]),
+)

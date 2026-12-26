@@ -3,10 +3,10 @@
 //! names, input to a test, not game code.
 
 use game::board::Board;
-use game::levels::LevelMenu;
 use shuyi::core::Pos;
 use shuyi::core::TurnRules;
 use shuyi::platform::harness::Harness;
+use shuyi::ui::screens::levels::LevelSelect;
 
 // ANCHOR: on_board
 /// The game on its first level.
@@ -84,12 +84,13 @@ fn undo_takes_back_a_push_and_nothing_before_the_start() {
 
 // ANCHOR: test_result
 #[test]
-fn a_won_level_hands_its_result_to_the_menu() {
+fn a_won_level_hands_its_result_to_the_select() {
     let mut h = on_board();
     h.keys("Right Right Enter");
     assert_eq!(h.screens(), ["title", "levels"]);
-    let menu = h.screen::<LevelMenu>().unwrap_or_else(|| panic!("no menu"));
-    assert_eq!(menu.focus, 1);
+    let select = h.screen::<LevelSelect<game::Data>>();
+    let select = select.unwrap_or_else(|| panic!("no select"));
+    assert_eq!(select.focus(h.ctx()), 1);
     h.keys("Enter");
     assert!(h.snapshot().contains("Two rows"), "{}", h.snapshot());
 }
@@ -103,7 +104,7 @@ fn confirm_does_nothing_on_a_level_not_won() {
 }
 
 #[test]
-fn cancel_leaves_the_menu_for_the_title() {
+fn cancel_leaves_the_select_for_the_title() {
     let mut h = game::game().harness();
     h.keys("Enter Backspace");
     assert_eq!(h.screens(), ["title"]);

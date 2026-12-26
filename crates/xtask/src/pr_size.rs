@@ -1,5 +1,7 @@
-//! `cargo xtask pr-size`: a PR's changed lines, by kind, against the size a
-//! session finishes well (ticket 2053, ported from the game's ADR-0101 tool).
+//! `cargo xtask pr-size`: a PR's changed lines, by kind, against the size
+//! reviews and mutation testing handle well (ticket 2053, ported from the
+//! game's ADR-0101 tool). In the retro of 2026-11-08, 13 of the 15 PRs over
+//! 1,500 lines missed mutants in CI, against 8 of the 45 smaller ones.
 //!
 //! It counts code, tests, docs and hand-written data, the lines added plus
 //! removed, and leaves out what no one writes by hand: snapshots, golden
@@ -7,6 +9,11 @@
 //! totals apart, as it does the tickets. Past [`WARN`] it warns. Past
 //! [`LIMIT`], a PR passes only when its done ticket's completion notes have a
 //! `Size:` line with the measured number and why it wasn't split.
+//!
+//! Claude Code runs it as a hook before `git commit`, `git push` and `gh pr
+//! create` ([`hook_answer`]). On a commit it answers only when the commit
+//! takes the count across a threshold, so a session reads the warning once
+//! per threshold, not at every commit (ticket 3950).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -148,12 +155,35 @@ pub fn classify(path: &str) -> Kind {
 
 /// The files a tool writes (`Do not edit` at their top): the agents' skill
 /// loaders (`scripts/sync-agent-skills.ps1`), a font's atlas (`cargo shuyi
-/// font-atlas`) and a game's identity (`cargo shuyi app-info`, outside the
-/// engine's own crates).
+/// font-atlas`), a game's identity (`cargo shuyi app-info`, outside the
+/// engine's own crates), and the book's project's steps after the first
+/// (`cargo xtask tutorial-steps --write`, ticket 2858), and the conflict
+/// report's fixture, precisions (`cargo xtask conflict-report`, 3571) and
+/// weights (3599), and the decisions' standing rules (`cargo xtask adrs
+/// --write`, 3917).
 fn is_generated(path: &str, name: &str) -> bool {
     path.starts_with(".agents/skills/")
+        || path == crate::conflict_report::FIXTURE
+        || path == crate::tickets::conflicts::PRECISION
+        || path == crate::tickets::weights::WEIGHTS
+        || path == crate::decisions::STANDING
         || path.ends_with("/font/atlas.ron")
         || (name == "app_info.rs" && !path.starts_with("crates/"))
+        || is_made_step(path)
+}
+
+/// Whether `path` is in a step of the book's project that its source makes:
+/// `site/tutorial/NN-<name>/` past `01`. The first step, the patches and the
+/// locks (`site/tutorial-steps/`) are written by hand.
+fn is_made_step(path: &str) -> bool {
+    let Some((step, _)) = path
+        .strip_prefix("site/tutorial/")
+        .and_then(|rest| rest.split_once('/'))
+    else {
+        return false;
+    };
+    let bytes = step.as_bytes();
+    bytes.len() > 3 && bytes[2] == b'-' && step[..2].parse::<u8>().is_ok_and(|number| number >= 2)
 }
 
 /// Each file's added plus removed lines from `git diff --numstat -z`;
@@ -322,9 +352,11 @@ pub fn size_problem(counted: usize, ticket: &TicketSource) -> Option<String> {
         return None;
     }
     let lines = thousands(counted);
-    let split = "Split what can wait into a new ticket (write-ticket), or write \
-                 `Size: <number> counted lines, <why it wasn't split>` in the ticket's \
-                 completion notes (work-ticket §3)";
+    let split = "Past this size reviews and mutation testing miss more (ticket 2053). Split \
+                 what can wait into a new ticket (write-ticket), or write `Size: <number> \
+                 counted lines, <why it wasn't split>` in the ticket's completion notes \
+                 (work-ticket §3). Finished, tested work stays: it lands here with that line, \
+                 or moves unchanged to a stacked PR";
     let (path, body) = match ticket {
         TicketSource::Exempt => return None,
         TicketSource::Missing(why) => {
@@ -354,10 +386,14 @@ pub fn size_problem(counted: usize, ticket: &TicketSource) -> Option<String> {
 /// The warning for a PR of `counted` lines between [`WARN`] and [`LIMIT`].
 fn warning(counted: usize) -> String {
     format!(
-        "this PR is at {} counted lines, past the {} a ticket is planned at: note where \
-         it would split cleanly before it grows further (work-ticket §3)",
+        "this PR is at {} counted lines, past {}: past this size reviews and mutation \
+         testing miss more (ticket 2053). Split at the ticket's `**Split:**` point, or note \
+         where it would split cleanly; past {} CI needs the split or a `Size:` line in the \
+         ticket's completion notes (work-ticket §3). Finished, tested work stays: never \
+         revert it to get under",
         thousands(counted),
-        thousands(WARN)
+        thousands(WARN),
+        thousands(LIMIT)
     )
 }
 
@@ -366,6 +402,8 @@ fn warning(counted: usize) -> String {
 #[derive(Debug, Default)]
 pub struct Outcome {
     pub report: String,
+    /// The counted lines, base to the working tree (0 when unmeasured).
+    pub counted: usize,
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
 }
@@ -394,7 +432,8 @@ pub fn judge(
     }
 }
 
-fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
+/// Runs git in `repo_root`: its stdout, or what failed.
+pub(crate) fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(repo_root)
@@ -411,21 +450,42 @@ fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// The changed files of `repo_root`'s working tree against `base`'s merge
-/// base with `HEAD`, untracked files included, and the short hash counted
-/// from.
-pub fn changed_files(
+/// Which tree a run measures against the base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tree {
+    /// What `HEAD` holds: a commit's count before it.
+    Head,
+    /// What the index holds: the tree a plain `git commit` records.
+    Index,
+    /// The working tree, untracked files included: what a push or a PR
+    /// will hold once it is all committed.
+    Working,
+}
+
+/// The changed files of `repo_root`'s `tree` against where it left `base`
+/// (the working tree's untracked files included), and the short hash
+/// counted from. The index and the working tree count from
+/// [`pr_base`](crate::pr_base::pr_base), which a pending merge moves to the
+/// merge to be; `HEAD` from its own merge base (ticket 3940).
+pub fn files_of(
     repo_root: &Path,
     base: &str,
+    tree: Tree,
 ) -> Result<(Vec<(String, usize)>, String), String> {
-    let from = git(repo_root, &["merge-base", base, "HEAD"])?
-        .trim()
-        .to_owned();
-    let diff = git(
-        repo_root,
-        &["diff", "--numstat", "-z", "-M", "--no-ext-diff", &from],
-    )?;
-    let mut files = numstat(&diff);
+    let from = match tree {
+        Tree::Head => crate::pr_base::head_base(repo_root, base)?,
+        Tree::Index | Tree::Working => crate::pr_base::pr_base(repo_root, base)?,
+    };
+    let mut args = vec!["diff", "--numstat", "-z", "-M", "--no-ext-diff"];
+    match tree {
+        Tree::Head => args.extend([from.as_str(), "HEAD"]),
+        Tree::Index => args.extend(["--cached", from.as_str()]),
+        Tree::Working => args.push(&from),
+    }
+    let mut files = numstat(&git(repo_root, &args)?);
+    if tree != Tree::Working {
+        return Ok((files, from.chars().take(10).collect()));
+    }
     let untracked = git(
         repo_root,
         &["ls-files", "--others", "--exclude-standard", "-z"],
@@ -441,6 +501,14 @@ pub fn changed_files(
     Ok((files, from.chars().take(10).collect()))
 }
 
+/// Whether going from `before` counted lines to `after` crosses [`WARN`] or
+/// [`LIMIT`], upward.
+pub fn crosses_a_threshold(before: usize, after: usize) -> bool {
+    [WARN, LIMIT]
+        .into_iter()
+        .any(|threshold| before <= threshold && after > threshold)
+}
+
 /// The top of the git working tree that holds `dir`.
 pub fn repo_of(dir: &Path) -> Result<PathBuf, String> {
     Ok(PathBuf::from(
@@ -449,7 +517,7 @@ pub fn repo_of(dir: &Path) -> Result<PathBuf, String> {
 }
 
 /// The base a run counts from: `--base`, else `origin/main`, else `main`.
-fn base_of(repo_root: &Path, base: Option<&str>) -> String {
+pub(crate) fn base_of(repo_root: &Path, base: Option<&str>) -> String {
     base.map_or_else(
         || {
             if git(repo_root, &["rev-parse", "--verify", "-q", "origin/main"]).is_ok() {
@@ -463,34 +531,65 @@ fn base_of(repo_root: &Path, base: Option<&str>) -> String {
 }
 
 /// The ticket file of `id` in `tickets/done/`, or, when `open_too`, in
-/// `tickets/open/` (a session measuring before it archives the ticket).
-fn ticket_file(repo_root: &Path, id: &str, open_too: bool) -> TicketSource {
+/// `tickets/open/` (a session measuring before it archives the ticket). For
+/// [`Tree::Head`] the ticket is read as `HEAD` holds it; otherwise from the
+/// working tree, where a commit's edits to its notes already are.
+fn ticket_file(repo_root: &Path, id: &str, open_too: bool, tree: Tree) -> TicketSource {
     let folders: &[&str] = if open_too {
         &["done", "open"]
     } else {
         &["done"]
     };
+    let prefix = format!("{id}-");
     for folder in folders {
-        let dir = repo_root.join("tickets").join(folder);
-        let Ok(files) = tickets::read_ticket_files(&dir) else {
-            continue;
+        let found = if tree == Tree::Head {
+            ticket_at_head(repo_root, folder, &prefix)
+        } else {
+            tickets::read_ticket_files(&repo_root.join("tickets").join(folder))
+                .ok()
+                .and_then(|files| {
+                    files
+                        .into_iter()
+                        .find(|(name, _)| name.starts_with(&prefix))
+                })
         };
-        if let Some((name, body)) = files
-            .into_iter()
-            .find(|(name, _)| name.starts_with(&format!("{id}-")))
-        {
+        if let Some((name, body)) = found {
             return TicketSource::File(format!("tickets/{folder}/{name}"), body);
         }
     }
     TicketSource::Missing(format!("ticket {id} is not in tickets/done/"))
 }
 
+/// The file in `HEAD`'s `tickets/<folder>/` whose name starts with
+/// `prefix`, and its text.
+fn ticket_at_head(repo_root: &Path, folder: &str, prefix: &str) -> Option<(String, String)> {
+    let names = git(
+        repo_root,
+        &[
+            "ls-tree",
+            "--name-only",
+            "HEAD",
+            &format!("tickets/{folder}/"),
+        ],
+    )
+    .ok()?;
+    let path = names.lines().find(|path| {
+        path.rsplit('/')
+            .next()
+            .is_some_and(|name| name.starts_with(prefix))
+    })?;
+    let body = git(repo_root, &["show", &format!("HEAD:{path}")]).ok()?;
+    Some((path.rsplit('/').next()?.to_owned(), body))
+}
+
 /// The PR's kind and ticket, from `--ticket`, else `--pr-branch` and
 /// `--pr-title` (CI), else the current branch (a local run). Returns
-/// whether a missing `Size:` line fails.
+/// whether a missing `Size:` line fails. The branch's ticket is read as
+/// `tree` holds it ([`ticket_file`]).
 fn pr_ticket(
     repo_root: &Path,
     options: &Options,
+    tree: Tree,
 ) -> Result<(Option<PrKind>, TicketSource, bool), String> {
     if let Some(file) = &options.ticket {
         let body = std::fs::read_to_string(repo_root.join(file))
@@ -517,8 +616,13 @@ fn pr_ticket(
     }
     .kind()?;
     let ticket = match &kind {
-        PrKind::Work(id) => ticket_file(repo_root, id, !strict),
+        PrKind::Work(id) => ticket_file(repo_root, id, !strict, tree),
         PrKind::Bot | PrKind::Sonar | PrKind::TicketsOnly(_) | PrKind::Post => TicketSource::Exempt,
+        // A pin move with more to fix than a pin PR holds is a ticket's work.
+        PrKind::CrewPin { .. } => TicketSource::Missing(
+            "a Crew pin PR has no ticket to say why: past the limit, its fixes are a ticket's work"
+                .to_owned(),
+        ),
         PrKind::GameSmall(id) => TicketSource::Missing(format!(
             "game ticket {id}'s small change (`Game {id}: …`) has no ticket here to say why"
         )),
@@ -527,10 +631,15 @@ fn pr_ticket(
     Ok((Some(kind), ticket, strict))
 }
 
-/// Measures and judges `repo_root`'s PR.
+/// Measures and judges `repo_root`'s PR, its working tree.
 pub fn run(repo_root: &Path, options: &Options) -> Outcome {
+    run_on(repo_root, options, Tree::Working)
+}
+
+/// Measures and judges `repo_root`'s PR as `tree` holds it.
+pub fn run_on(repo_root: &Path, options: &Options, tree: Tree) -> Outcome {
     let base = base_of(repo_root, options.base.as_deref());
-    let (files, from) = match changed_files(repo_root, &base) {
+    let (files, from) = match files_of(repo_root, &base, tree) {
         Ok(found) => found,
         Err(e) => {
             return Outcome {
@@ -542,9 +651,10 @@ pub fn run(repo_root: &Path, options: &Options) -> Outcome {
     let size = Size::of(files);
     let mut outcome = Outcome {
         report: size.report(&from),
+        counted: size.counted(),
         ..Outcome::default()
     };
-    match pr_ticket(repo_root, options) {
+    match pr_ticket(repo_root, options, tree) {
         Ok((kind, ticket, strict)) => {
             let (errors, warnings) = judge(&size, kind.as_ref(), &ticket, strict);
             outcome.errors = errors;
@@ -579,22 +689,6 @@ pub fn hook_input(json: &str) -> HookInput {
     }
 }
 
-/// Whether a shell command runs `git commit`, `git push` or `gh pr
-/// create`. The hooks' `if` rules also fire on commands Claude Code can't
-/// analyze (a `$VAR`, a `$(...)`), so the hook checks for itself.
-pub fn runs_a_pr_step(command: &str) -> bool {
-    let words: Vec<&str> = command
-        .split(|c: char| c.is_whitespace() || ";&|(){}".contains(c))
-        .filter(|word| !word.is_empty())
-        .collect();
-    words
-        .windows(2)
-        .any(|pair| matches!(pair, ["git", "commit" | "push"]))
-        || words
-            .windows(3)
-            .any(|three| three == ["gh", "pr", "create"])
-}
-
 /// A Claude Code `PreToolUse` hook's answer that gives the session
 /// `message` and lets the command run.
 fn hook_json(message: &str) -> String {
@@ -607,33 +701,74 @@ fn hook_json(message: &str) -> String {
     .to_string()
 }
 
+/// The hook's answer when the PR couldn't be measured: one line, and the
+/// command runs.
+fn unmeasured(error: &str) -> String {
+    let error = error.split_whitespace().collect::<Vec<_>>().join(" ");
+    hook_json(&format!("couldn't measure ({error}); CI will")) + "\n"
+}
+
 /// The hook's answer for its input `stdin`: nothing unless the command is a
 /// PR step, else the warning for the repository of the session's `cwd` (the
 /// hook process itself runs in the main checkout, not the worktree).
-/// `fallback` is measured when the input names no directory. Any git error
-/// is silence: the hook never gets in the way.
+/// `fallback` is measured when the input names no directory. A commit is
+/// judged on the tree it will record (the index, or the working tree when
+/// it stages first or names paths), and answered only when its warning is
+/// new: the commit takes the count across [`WARN`] or [`LIMIT`] from the
+/// count at `HEAD`, or `HEAD` had no warning (a `Size:` line the commit
+/// makes stale). A push or a new PR is judged on the working tree whenever
+/// there is a warning. A failed measurement answers so in one line. The
+/// command always runs.
 pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
     let input = hook_input(stdin);
-    if !input.command.is_empty() && !runs_a_pr_step(&input.command) {
-        return String::new();
-    }
+    // No command (a person running `--hook` by hand) answers as a push.
+    let step = if input.command.is_empty() {
+        PrStep::PushOrPr
+    } else {
+        match pr_step(&input.command) {
+            Some(step) => step,
+            None => return String::new(),
+        }
+    };
     let root = match &input.cwd {
         Some(cwd) => match repo_of(cwd) {
             Ok(top) => top,
-            Err(_) => return String::new(),
+            Err(e) => return unmeasured(&e),
         },
         None => fallback.to_path_buf(),
     };
+    let base = base_of(&root, base);
     let options = Options {
-        base: base.map(str::to_owned),
+        base: Some(base.clone()),
         ..Options::default()
     };
-    let outcome = run(&root, &options);
-    if !outcome.errors.is_empty() || outcome.warnings.is_empty() {
+    let tree = match step {
+        PrStep::Commit {
+            beyond_the_index: false,
+        } => Tree::Index,
+        _ => Tree::Working,
+    };
+    let outcome = run_on(&root, &options, tree);
+    if !outcome.errors.is_empty() {
+        return unmeasured(&outcome.errors.join("; "));
+    }
+    if outcome.warnings.is_empty() {
         return String::new();
+    }
+    if matches!(step, PrStep::Commit { .. }) {
+        let head = run_on(&root, &options, Tree::Head);
+        if !head.errors.is_empty() {
+            return unmeasured(&head.errors.join("; "));
+        }
+        if !head.warnings.is_empty() && !crosses_a_threshold(head.counted, outcome.counted) {
+            return String::new();
+        }
     }
     hook_json(&outcome.warnings.join("\n")) + "\n"
 }
+
+mod command;
+pub use command::{PrStep, pr_step};
 
 #[cfg(test)]
 mod tests;

@@ -18,16 +18,28 @@
 //! just enough to keep the focused row (or Restore defaults) on the panel,
 //! and a `▲` or `▼` on the panel's right border says rows are hidden above
 //! or below.
+//!
+//! It records the pointer's hit areas under the default widget key, each
+//! as a [`grid_item`]: each slot shown as `grid_item(i, j)`, `i` the row's
+//! place in [`KeyBindingsView::rows`] and `j` the slot; Restore defaults
+//! as `grid_item(n, 0)` and the switch's keyboard and controller sides as
+//! `grid_item(n + 1, 0)` and `grid_item(n + 1, 1)`, `n` the number of
+//! action rows. The choices record their box ([`Hit::AREA`]) and each
+//! line, as its index, under [`CHOICES_WIDGET`]. A game's own painter
+//! records the same.
 
-use super::Side;
 use super::view::{ChoicesView, KeyBindingsView, RowView, SlotView, SwitchView};
+use super::{CHOICES_WIDGET, Side};
 use crate::ctx::{Ctx, GameData};
-use crate::frame::color::EngineColor;
-use crate::frame::draw::PanelLook;
+use crate::frame::color::{EngineColor, Rgb};
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::prelude::*;
-use crate::screens::{cut, print_centred, print_centred_styled};
+use crate::screens::{cut, paint_scroll_marks, print_centered, print_centered_styled};
 use crate::widgets::ask;
+use crate::widgets::list::{Scroll, window_for};
+use core::ops::Range;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
@@ -221,56 +233,45 @@ fn place<A>(view: &KeyBindingsView<A>) -> Rows {
     }
 }
 
-/// How far the rows are moved up so the focused one shows, and whether
-/// rows are hidden above or below the panel.
-#[derive(Debug, PartialEq, Eq)]
-struct Scroll {
-    /// Rows the list is moved up by.
-    by: i32,
-    /// Whether rows are hidden above the first one shown.
-    above: bool,
-    /// Whether rows are hidden below the last one shown.
-    below: bool,
-}
-
 /// The first console row the list may use: under the columns' headings.
 const FIRST_ROW: i32 = COLUMNS_Y + 1;
 
-/// The scroll of `placed` (`view`'s rows) on a panel whose last inner row
-/// is `last`: none while Restore defaults fits; else just enough that the
-/// focused action (or Restore defaults) is on row `last` or above.
-fn scroll<A: Copy + PartialEq>(view: &KeyBindingsView<A>, placed: &Rows, last: i32) -> Scroll {
-    let end = placed.restore;
-    if end <= last {
-        return Scroll {
-            by: 0,
-            above: false,
-            below: false,
-        };
-    }
+/// How many console rows `placed` takes, from [`FIRST_ROW`] to Restore
+/// defaults, the blank ones between the groups too.
+fn lines(placed: &Rows) -> usize {
+    to_usize(placed.restore - FIRST_ROW + 1)
+}
+
+/// The rows of `placed` (`view`'s rows, one a console row, counted from
+/// [`FIRST_ROW`]) shown on a panel whose last inner row is `last`: all of
+/// them while Restore defaults fits; else moved up just enough that the
+/// focused action (or Restore defaults) is on row `last` or above
+/// ([`window_for`], keeping no window).
+fn window<A: Copy + PartialEq>(
+    view: &KeyBindingsView<A>,
+    placed: &Rows,
+    last: i32,
+) -> Range<usize> {
     let focused = view
         .rows()
         .zip(&placed.actions)
         .find_map(|(row, &y)| row.focused().then_some(y))
-        .or_else(|| view.restore.focused.then_some(end));
-    // The focus is never below Restore defaults, so this never scrolls
-    // past it.
-    let by = focused.map_or(0, |y| y - last).max(0);
-    Scroll {
-        by,
-        above: by > 0,
-        below: end - by > last,
-    }
+        .or_else(|| view.restore.focused.then_some(placed.restore));
+    let focus = focused.map_or(0, |y| to_usize(y - FIRST_ROW));
+    let room = to_usize(last - FIRST_ROW + 1);
+    let heights = vec![1; lines(placed)];
+    window_for(&heights, focus, room, Scroll::KeepInView, 0)
 }
 
-/// `placed` moved up by `scroll`, its rows outside `FIRST_ROW..=last`
-/// marked with `None`.
+/// `placed` moved up by `window`'s first row, its rows outside
+/// `FIRST_ROW..=last` marked with `None`.
 fn shown(
     placed: &Rows,
-    scroll: &Scroll,
+    window: &Range<usize>,
     last: i32,
 ) -> (Vec<Option<i32>>, Vec<Option<i32>>, Option<i32>) {
-    let on = |y: i32| Some(y - scroll.by).filter(|y| (FIRST_ROW..=last).contains(y));
+    let by = to_i32(window.start);
+    let on = |y: i32| Some(y - by).filter(|y| (FIRST_ROW..=last).contains(y));
     (
         placed.headings.iter().map(|&y| on(y)).collect(),
         placed.actions.iter().map(|&y| on(y)).collect(),
@@ -289,9 +290,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
     let look = PanelLook::new(BoxStyle::Single, text, bg)
         .with_border(c(EngineColor::Border))
         .with_title(c(EngineColor::Highlight));
+    let look = ctx.panel_look(PanelKind::KeyBindings, look);
     buf.panel(at.panel, &look, Some(&view.title));
+    // What the box shows prints on the background the game gave it.
+    let bg = look.bg;
+    let n = view.rows().count();
     if let Some(switch) = &view.switch {
-        paint_switch(ctx, buf, switch, at.label_x);
+        paint_switch(ctx, buf, (switch, bg), at.label_x, n + 1);
     }
 
     for (j, heading) in view.columns.iter().enumerate() {
@@ -301,43 +306,49 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
     }
     let placed = place(view);
     let last = at.panel.y + at.panel.h - 2;
-    let scrolled = scroll(view, &placed, last);
-    let (headings, actions, restore) = shown(&placed, &scrolled, last);
-    let mut rows = view.rows().zip(&actions);
+    let window = window(view, &placed, last);
+    let (headings, actions, restore) = shown(&placed, &window, last);
+    let mut rows = view.rows().zip(&actions).enumerate();
     for (group, heading_y) in view.groups.iter().zip(&headings) {
         if let Some(y) = *heading_y {
             buf.print(at.heading_x(), y, &group.heading, bar, bg);
         }
         for _ in &group.rows {
-            if let Some((row, &Some(y))) = rows.next() {
-                paint_row(ctx, buf, view, row, &at, y);
+            if let Some((i, (row, &Some(y)))) = rows.next() {
+                paint_row(ctx, buf, view, (row, bg), &at, y);
+                for j in 0..row.slots.len() {
+                    let w = to_i32(at.name_w) + 1;
+                    let slot = Rect::new(at.slot_x(j), y, w, 1);
+                    buf.hit_cells(slot, WidgetKey::default(), grid_item(i, j));
+                }
             }
         }
     }
+    if let Some(y) = restore {
+        let width = Rect::new(at.panel.x + 1, y, at.panel.w - 2, 1);
+        buf.hit_cells(width, WidgetKey::default(), grid_item(n, 0));
+    }
     match restore {
         Some(y) if view.restore.focused => {
-            let label = format!(" {} ", view.restore.label);
-            buf.print(at.label_x - 1, y, &label, bg, bar);
+            let kind = (PanelKind::KeyBindings, bg);
+            let label = &view.restore.label;
+            ctx.focus_bar(buf, kind, (at.label_x - 1, y), label, (bg, bar));
         }
         Some(y) => {
             buf.print(at.label_x, y, &view.restore.label, text, bg);
         }
         None => {}
     }
-    let border = c(EngineColor::Border);
-    if scrolled.above {
-        buf.print(at.right(), FIRST_ROW, "▲", border, bg);
-    }
-    if scrolled.below {
-        buf.print(at.right(), last, "▼", border, bg);
-    }
+    let colors = (c(EngineColor::Border), bg);
+    let rows = (FIRST_ROW, last);
+    paint_scroll_marks(buf, at.right(), rows, &window, lines(&placed), colors);
 
     if let Some(message) = &view.message {
         let row = at.message_row();
-        print_centred(buf, row, message, c(EngineColor::Warning), black);
+        print_centered(buf, row, message, c(EngineColor::Warning), black);
     }
     if let Some(question) = &view.question {
-        ask::glyph::paint(&ctx.palette, question, buf);
+        ask::glyph::paint_in(ctx, question, buf);
     }
     if let Some(choices) = &view.choices {
         let focused_y = view
@@ -350,23 +361,38 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
-    print_centred_styled(buf, bottom, &view.help, colors);
+    print_centered_styled(buf, bottom, &view.help, colors);
 }
 
 /// Paints the keyboard / controller switch from column `x`: the shown side
 /// highlighted (as a bar while the focus is on the switch), the other dim.
-fn paint_switch<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, switch: &SwitchView, x: i32) {
+/// Records each side (its name and a cell either side) as
+/// `grid_item(row, 0)` and `grid_item(row, 1)`.
+fn paint_switch<G: GameData>(
+    ctx: &Ctx<G>,
+    buf: &mut GlyphBuffer,
+    (switch, bg): (&SwitchView, Rgb),
+    x: i32,
+    row: usize,
+) {
     let c = |e| ctx.palette.engine(e);
-    let (bg, bar) = (c(EngineColor::Panel), c(EngineColor::Focus));
+    let bar = c(EngineColor::Focus);
     let mut x = x;
-    for (side, name) in [
+    for (col, (side, name)) in [
         (Side::Keyboard, switch.keyboard.as_str()),
         (Side::Controller, switch.controller.as_str()),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let w = buf.text_cells(name) + 2;
+        let side_rect = Rect::new(x - 1, SWITCH_Y, w, 1);
+        buf.hit_cells(side_rect, WidgetKey::default(), grid_item(row, col));
         if side != switch.shown {
             buf.print(x, SWITCH_Y, name, c(EngineColor::TextDim), bg);
         } else if switch.focused {
-            buf.print(x - 1, SWITCH_Y, &format!(" {name} "), bg, bar);
+            let at = (PanelKind::KeyBindings, bg);
+            ctx.focus_bar(buf, at, (x - 1, SWITCH_Y), name, (bg, bar));
         } else {
             buf.print(x, SWITCH_Y, name, c(EngineColor::Highlight), bg);
         }
@@ -382,16 +408,12 @@ fn paint_row<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
     view: &KeyBindingsView<G::Action>,
-    row: &RowView<G::Action>,
+    (row, bg): (&RowView<G::Action>, Rgb),
     at: &Layout,
     y: i32,
 ) {
     let c = |e| ctx.palette.engine(e);
-    let (bg, text, dim) = (
-        c(EngineColor::Panel),
-        c(EngineColor::Text),
-        c(EngineColor::TextDim),
-    );
+    let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
     let label_fg = if row.focused() {
         c(EngineColor::Highlight)
     } else if row.lost_key {
@@ -427,6 +449,8 @@ fn paint_row<G: GameData>(
             let pad = w.saturating_sub(text_width(&shown, buf.widths()));
             let bar = format!(" {shown}{}", " ".repeat(pad));
             buf.print(x, y, &bar, bg, c(EngineColor::Focus));
+            let cells = Rect::new(x, y, buf.text_cells(&bar), 1);
+            ctx.focus_row(buf, &FocusRow::new(PanelKind::KeyBindings, cells, bg));
         } else if let SlotView::Bound(name) = slot {
             buf.print(x + 1, y, &cut(name, at.name_w, buf.widths()), text, bg);
         } else if note_x.is_none_or(|n| n == after_slots(row, at)) {
@@ -487,12 +511,21 @@ fn paint_choices<G: GameData>(
     let x = at.slot_x(choices.slot).min(at.right() - CHOICE_W);
     let rect = Rect::new(x, y, CHOICE_W, CHOICE_H);
     let look = PanelLook::new(BoxStyle::Double, c(EngineColor::Text), bg).with_border(bar);
+    let look = ctx.panel_look(PanelKind::KeyBindings, look);
     buf.panel(rect, &look, None);
+    // What the box shows prints on the background the game gave it.
+    let bg = look.bg;
+    buf.hit_cells(rect, CHOICES_WIDGET, Hit::AREA);
     let inner = usize::try_from(CHOICE_W - 3).unwrap_or(0);
     for (i, choice) in (0..).zip(&choices.lines) {
         let (x, y) = (rect.x + 1, rect.y + 1 + i);
+        let item = u32::try_from(i).unwrap_or(u32::MAX);
+        buf.hit_cells(Rect::new(x, y, CHOICE_W - 2, 1), CHOICES_WIDGET, item);
         if usize::try_from(i).is_ok_and(|i| i == choices.focused) {
-            buf.print(x, y, &format!(" {choice:<inner$}"), bg, bar);
+            let shown = format!(" {choice:<inner$}");
+            buf.print(x, y, &shown, bg, bar);
+            let cells = Rect::new(x, y, buf.text_cells(&shown), 1);
+            ctx.focus_row(buf, &FocusRow::new(PanelKind::KeyBindings, cells, bg));
         } else {
             buf.print(x + 1, y, choice, c(EngineColor::Text), bg);
         }

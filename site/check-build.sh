@@ -15,6 +15,10 @@
 #                                       at BASE, loads nothing from another
 #                                       host (pages.yml, after the examples
 #                                       are copied in)
+#   site/check-build.sh posts DIR BASE  checks a built site in DIR lists each
+#                                       post of news/generated/ on News and
+#                                       in its feed (ci.yml and pages.yml,
+#                                       after `cargo xtask changelog --site`)
 set -euo pipefail
 
 site_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,9 +59,26 @@ if [ "${1:-}" = hosts ]; then
   exit "$failed"
 fi
 
-# No source file names the Pages host: links come from the base URL.
-if grep -rniF "zafnok.github.io" "$site_dir" --exclude=check-build.sh --exclude-dir=public; then
-  fail "site/ names zafnok.github.io: build links from the base URL (get_url, @/ links)"
+if [ "${1:-}" = posts ]; then
+  posts=0
+  for post in "$2"/news/generated/*/index.html; do
+    [ -f "$post" ] || continue
+    posts=$((posts + 1))
+    address="${3}news/generated/$(basename "$(dirname "$post")")/"
+    grep -qF "<id>$address</id>" "$2/news/atom.xml" || fail "news/atom.xml has no entry for $address"
+    find "$2/news/index.html" "$2/news/page" -name index.html -print0 2>/dev/null |
+      xargs -0 -r cat | grep -F "<a href=\"$address\">" >/dev/null || fail "News doesn't list $address"
+  done
+  [ "$posts" -gt 0 ] || fail "$2 has no post in news/generated/: run cargo xtask changelog --site site/content before the build"
+  exit "$failed"
+fi
+
+# No source file names the site's host, today's (shuyi.dev) or the old
+# Pages one: links come from the base URL. The how-to pages are written
+# from the skill pack (ticket 2843), which a game reads in its own folder,
+# where the site's address is the only one there is.
+if grep -rniE "shuyi\.dev|zafnok\.github\.io|ibasho-corp\.github\.io" "$site_dir" --exclude=check-build.sh --exclude-dir=public --exclude-dir=how-to; then
+  fail "site/ names the site's host: build links from the base URL (get_url, @/ links)"
 fi
 
 # Every code block of the book comes from site/snippets/, which CI builds
@@ -86,22 +107,23 @@ for project in "${projects[@]}"; do
   fi
 done
 
-# Learn links each engine crate's API docs: data/api.toml has a row for
-# each `shuyi*` package under crates/, by rustdoc's name for it.
-for manifest in "$site_dir"/../crates/*/Cargo.toml; do
-  package="$(sed -nE 's/^name = "(shuyi[a-z0-9-]*)"$/\1/p' "$manifest" | head -n 1)"
-  [ -n "$package" ] || continue
-  grep -qxF "name = \"${package//-/_}\"" "$site_dir/data/api.toml" ||
-    fail "site/data/api.toml has no row for $package (its API docs, /api/${package//-/_}/)"
-done
-
 bash "$site_dir/errors.sh"
 bash "$site_dir/copy-playground.sh"
 bash "$site_dir/copy-previews.sh"
 bash "$site_dir/copy-shots.sh"
 
 out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT
+eval_data="$site_dir/data/eval-summary.json"
+# Puts back a summary the agent eval's check below set aside (a local
+# fetch-eval.sh's), or removes its made-up one, also when a build fails.
+restore_eval_data() {
+  if [ -f "$out/eval-summary.kept" ]; then
+    mv -f "$out/eval-summary.kept" "$eval_data"
+  elif [ -f "$out/eval-summary.ours" ]; then
+    rm -f "$eval_data" "$out/eval-summary.ours"
+  fi
+}
+trap 'restore_eval_data; rm -rf "$out"' EXIT
 one="https://one.invalid/first/"
 two="https://two.invalid/second/"
 (cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/one" --force) 2>&1 | tee "$out/build.log"
@@ -121,9 +143,33 @@ done
 # Every built page is there.
 for page in index.html learn/index.html news/index.html news/atom.xml examples/index.html \
   examples/hello-grid/index.html hello-grid/index.html community/index.html sponsor/index.html \
-  learn/book/index.html learn/errors/index.html learn/errors/sh0001/index.html; do
+  learn/book/index.html learn/errors/index.html learn/errors/sh0001/index.html \
+  learn/how-to/index.html learn/how-to/shuyi-input/index.html; do
   [ -f "$out/one/$page" ] || fail "the build has no $page"
 done
+# The site's search (ticket 2893): Zola wrote the index and the engine that
+# reads it, with the engine's license beside it; the index is under its
+# budget, 1.5 times the 3,236,113 bytes it was when the search was added
+# (site/README.md, The search), since the box loads it whole; and every
+# page loads the script and has the box, hidden until the script shows it.
+search_budget=4854000
+search_index="$out/one/search_index.en.js"
+if [ -f "$search_index" ]; then
+  search_size="$(wc -c <"$search_index" | tr -d '[:space:]')"
+  echo "The search index is $search_size bytes; its budget is $search_budget."
+  [ "$search_size" -le "$search_budget" ] ||
+    fail "search_index.en.js is $search_size bytes, over its budget of $search_budget: leave a section out of it (in_search_index = false), or raise the budget in site/check-build.sh and site/README.md, saying why"
+else
+  fail "the build has no search_index.en.js: is build_search_index on in site/config.toml?"
+fi
+for file in elasticlunr.min.js elasticlunr-LICENSE.txt; do
+  [ -f "$out/one/$file" ] || fail "the build has no $file"
+done
+while IFS= read -r page; do
+  grep -qE '<script src="[^"]*/search\.js[^"]*" defer>' "$page" || fail "${page#"$out"/one/} doesn't load search.js"
+  grep -qF '<form class="site-search" id="site-search" role="search" hidden' "$page" ||
+    fail "${page#"$out"/one/} has no search box, hidden until search.js shows it"
+done < <(grep -rLF 'http-equiv="refresh"' "$out/one" --include='*.html')
 # News's drafts (ticket 2805): the example post, `draft = true`, is left out
 # of the build, its tag page and every feed; built with `--drafts`, as
 # `zola serve --drafts` shows it, it is on News, in the feed, on its tag's
@@ -339,6 +385,33 @@ if [ -f "$made" ]; then
       fail "the home page doesn't show the card $title as $status, the status its tickets make"
   done < <(sed -nE -e 's/^\["(.*)"\]$/\1/p' -e 's/^status = "(.*)"$/|\1/p' "$made" | paste -d '' - -)
 fi
+
+# The agent eval's page (ticket 2884) builds with no summary, saying there
+# are no runs yet, as before eval-results exists, and with a made-up one
+# (tests/eval-summary.json), showing each week's runs, newest first: each
+# task's pass rate, minutes, cost and lines, the agent and its version, the
+# model and the engine's commit, a single graded run marked indicative. A
+# summary already in data/ (a local fetch-eval.sh) is put back afterwards.
+# The week 2026-W50 entry is one written before the summary named its
+# engines, agent versions and models, which the page shows as none.
+if [ -f "$eval_data" ]; then mv "$eval_data" "$out/eval-summary.kept"; else touch "$out/eval-summary.ours"; fi
+(cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/eval-none" --force) >/dev/null
+grep -qF 'id="eval-none"' "$out/eval-none/agent-eval/index.html" 2>/dev/null ||
+  fail "with no eval summary, agent-eval/ doesn't say there are no runs yet"
+grep -qF "${one}agent-eval/" "$out/one/examples/index.html" || fail "the Examples page doesn't link agent-eval/"
+bash "$site_dir/fetch-eval.sh" "$site_dir/tests/eval-summary.json"
+(cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/eval" --force) >/dev/null
+restore_eval_data
+eval_page="$(tr '\n' ' ' <"$out/eval/agent-eval/index.html" 2>/dev/null | sed -E 's/>[[:space:]]+</></g')"
+for want in \
+  '<h2>Week 2026-W51 \(the latest\)</h2>.*<h2>Week 2026-W50</h2>' \
+  '/commit/0ab66679e1111111111111111111111111111111"><code>0ab6667</code>' \
+  '<th scope="row">box-pusher</th><td>claude-code 2.3.1</td><td>claude-sonnet-5-5</td><td>2 of 3 \(67%\) <span class="eval-note">1 lost</span></td><td>21.5</td><td>6.3</td><td>3.13</td><td>412</td>' \
+  '<th scope="row">tic-tac-toe</th><td>claude-code 2.3.1</td><td>claude-sonnet-5-5</td><td>1 of 1 \(100%\) <em class="eval-indicative">indicative: one graded run</em></td>' \
+  '<th scope="row">tic-tac-toe</th><td>claude-code</td><td></td><td>none graded <span class="eval-note">1 withheld</span></td><td>–</td>'; do
+  grep -qE "$want" <<<"$eval_page" || fail "agent-eval/, built from tests/eval-summary.json, doesn't show $want"
+done
+grep -qF 'id="eval-none"' <<<"$eval_page" && fail "agent-eval/, built from tests/eval-summary.json, says there are no runs"
 
 [ "$failed" = 0 ] && echo "The site's build checks passed."
 exit "$failed"

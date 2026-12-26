@@ -1,6 +1,6 @@
 ---
 id: "2502"
-title: "The new-game wizard: shuyi new asks one question per concern from the catalog, with multi-pick, a flag for every answer, and the questions as JSON for agents"
+title: "The new-game wizard's answers: one question per concern in the catalog, multi-pick, and a shuyi new flag for every answer"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed: 2026-11-24
 ---
 
-# 2502 — The new-game wizard
+# 2502 — The new-game wizard's answers
 
 ## Context
 
@@ -191,12 +191,12 @@ off too, as 3424.
 
 - [x] `shuyi new demo --no-input` makes the same game as `shuyi new
       demo --template grid`.
-- [x] ~~`shuyi new demo --questions --json` lists every catalog concern
+- [ ] ~~`shuyi new demo --questions --json` lists every catalog concern
       with each answer's status, and matches its schema.~~ (not done:
       split off to 3424, whose acceptance has it)
 - [x] A parked answer by flag (for example `--bodies procedural`)
       fails, naming its status and ticket 2701.
-- [x] ~~Running the printed command with `--no-input` into another
+- [ ] ~~Running the printed command with `--no-input` into another
       folder gives the same bytes.~~ (not done: split off to 3424, whose
       acceptance has it)
 - [x] With every ready answer picked, the new game builds and passes its

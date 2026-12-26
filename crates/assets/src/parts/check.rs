@@ -7,11 +7,19 @@ use alloc::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{Code, ContentError, codes};
 use crate::palette::parse_hex;
+use crate::ron::repeat_error;
+use crate::ron_text::{self, RepeatedKey};
 
 use super::{MAX_KINDS, MAX_PARTS, MAX_ROWS, MAX_SIDE, MAX_SLOTS, PartsDef};
 
-/// Every problem of `def`, read from `source`, the file shown as `file`.
-pub(super) fn problems(def: &PartsDef, file: &str, source: &str) -> Vec<ContentError> {
+/// Every problem of `def`, read from `source`, the file shown as `file`,
+/// whose maps repeat the keys `repeats`.
+pub(super) fn problems(
+    def: &PartsDef,
+    file: &str,
+    source: &str,
+    repeats: &[RepeatedKey],
+) -> Vec<ContentError> {
     let mut found = Found {
         file,
         lines: source.lines().collect(),
@@ -23,6 +31,7 @@ pub(super) fn problems(def: &PartsDef, file: &str, source: &str) -> Vec<ContentE
     found.colours(def, &keys);
     found.parts(def);
     found.kinds(def);
+    found.repeats(source, repeats);
     found.errors
 }
 
@@ -118,6 +127,24 @@ impl Found<'_> {
         self.errors.push(e);
     }
 
+    /// Reports each of `repeats`, a key a map of `source` writes twice, but
+    /// the key greys', which [`Self::keys`] reports by their value.
+    fn repeats(&mut self, source: &str, repeats: &[RepeatedKey]) {
+        if repeats.is_empty() {
+            return;
+        }
+        let greys = ron_text::parse(source)
+            .ok()
+            .and_then(|root| root.field("keys").map(ron_text::Node::span))
+            .unwrap_or_default();
+        self.errors.extend(
+            repeats
+                .iter()
+                .filter(|repeat| !greys.contains(&repeat.second()))
+                .map(|repeat| repeat_error(self.file, source, repeat)),
+        );
+    }
+
     fn size(&mut self, def: &PartsDef) {
         let (w, h) = def.size;
         if !(1..=MAX_SIDE).contains(&w) || !(1..=MAX_SIDE).contains(&h) {
@@ -190,7 +217,7 @@ impl Found<'_> {
 
     fn colours(&mut self, def: &PartsDef, keys: &BTreeMap<String, u8>) {
         let mut grouped: BTreeMap<&str, &str> = BTreeMap::new();
-        for (name, group) in &def.colours {
+        for (name, group) in &def.colors {
             let needle = entry(name);
             let at = under("colours", &needle);
             let what = format!("colour group \"{name}\"");
@@ -356,8 +383,8 @@ impl Found<'_> {
                     }
                 }
             }
-            for (group, rows) in &kind.colours {
-                match def.colours.get(group) {
+            for (group, rows) in &kind.colors {
+                match def.colors.get(group) {
                     None => self.report(
                         at,
                         Some(codes::UNKNOWN_NAME),

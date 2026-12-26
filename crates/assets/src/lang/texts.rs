@@ -20,6 +20,10 @@ pub enum TextPart {
     /// A pack's name for its language (`lang.ron`'s `name`), which the
     /// language menu shows whatever language is on.
     LangName,
+    /// A row of a page of a pack's name grid (`lang.ron`'s `name_grid`,
+    /// [`GridPage::rows`](super::GridPage::rows)), each listed under the
+    /// key `name_grid`.
+    NameGrid,
 }
 
 /// Where a text of [`Lang::texts`] is from.
@@ -31,7 +35,8 @@ pub struct TextAt<'a> {
     /// The part of the language.
     pub part: TextPart,
     /// Its key: a screen or data text's key, a line id or caption key, and
-    /// `name` for a [`TextPart::LangName`].
+    /// `name` for a [`TextPart::LangName`] and `name_grid` for a
+    /// [`TextPart::NameGrid`].
     pub key: &'a str,
     /// For a dialogue line, the stem of its source line's `.dlg` file
     /// ([`SourceLine::file`](super::SourceLine::file)); empty otherwise,
@@ -43,6 +48,8 @@ pub struct TextAt<'a> {
 
 /// The key a [`TextPart::LangName`] text is listed under.
 const NAME_KEY: &str = "name";
+/// The key a [`TextPart::NameGrid`] text is listed under.
+const NAME_GRID_KEY: &str = "name_grid";
 
 impl TextAt<'_> {
     /// The file the text is from, as messages name it. A pack's is its file
@@ -65,7 +72,7 @@ impl TextAt<'_> {
         match self.part {
             TextPart::Screen => format!("{code}/{}", super::UI_FILE),
             TextPart::Data => format!("{code}/{}", super::DATA_FILE),
-            TextPart::LangName => format!("{code}/{}", super::INFO_FILE),
+            TextPart::LangName | TextPart::NameGrid => format!("{code}/{}", super::INFO_FILE),
             TextPart::Dialogue if self.file.is_empty() => format!("{code}/{}", super::DIALOGUE_DIR),
             TextPart::Dialogue => format!(
                 "{code}/{}{}{}",
@@ -81,7 +88,8 @@ impl Lang {
     /// Every text the languages hold, with where each is from. First the
     /// source: its screen text, its data text (names included, as
     /// `names.<id>`), then its dialogue lines and captions, each in key
-    /// order. Then each pack in tag order: its name, its screen text, its
+    /// order. Then each pack in tag order: its name, its name grid's rows,
+    /// its screen text, its
     /// data text and its dialogue lines, every variant of a line with
     /// variants ([`LineText::all`](super::LineText::all)).
     pub fn texts(&self) -> Vec<(TextAt<'_>, &str)> {
@@ -110,6 +118,9 @@ impl Lang {
                 at(lang, TextPart::LangName, NAME_KEY, ""),
                 pack.info.name.as_str(),
             ));
+            for row in pack.info.name_grid.iter().flat_map(super::GridPage::rows) {
+                texts.push((at(lang, TextPart::NameGrid, NAME_GRID_KEY, ""), row));
+            }
             for (key, entry) in &pack.ui {
                 texts.push((at(lang, TextPart::Screen, key, ""), entry.text.as_str()));
             }
@@ -132,7 +143,7 @@ mod tests {
     use alloc::collections::BTreeMap;
 
     use super::*;
-    use crate::lang::{Entry, LangInfo, LangPack, LineEntry, LineText, MadeBy};
+    use crate::lang::{Entry, GridPage, LangInfo, LangPack, LineEntry, LineText, MadeBy};
     use crate::lang::{LineKind, SourceLang, SourceLine, SourceText};
     use crate::names::Names;
 
@@ -179,6 +190,7 @@ mod tests {
                 made_by: MadeBy::Machine,
                 wide_font: None,
                 wide_punctuation: false,
+                name_grid: vec![GridPage::Latin, GridPage::Rows(vec!["Жж".to_owned()])],
             },
             ui: [entry("menu.title", "Жa")].into(),
             data: [entry("names.king", "Осгар")].into(),
@@ -201,7 +213,7 @@ mod tests {
 
     #[test]
     fn texts_list_english_then_each_pack_with_part_key_and_file() {
-        use TextPart::{Data, Dialogue, LangName, Screen};
+        use TextPart::{Data, Dialogue, LangName, NameGrid, Screen};
         let lang = lang();
         let ru = LangCode::new("ru").unwrap();
         let found: Vec<(Option<&str>, TextPart, &str, &str, &str)> = lang
@@ -226,6 +238,11 @@ mod tests {
                 (en, Data, "names.king", "", "Osgar"),
                 (en, Dialogue, "gate.l1", "gate", "Halt."),
                 (ru, LangName, "name", "", "Русский"),
+                (ru, NameGrid, "name_grid", "", "ABCDEFGHIJKLM"),
+                (ru, NameGrid, "name_grid", "", "NOPQRSTUVWXYZ"),
+                (ru, NameGrid, "name_grid", "", "abcdefghijklm"),
+                (ru, NameGrid, "name_grid", "", "nopqrstuvwxyz"),
+                (ru, NameGrid, "name_grid", "", "Жж"),
                 (ru, Screen, "menu.title", "", "Жa"),
                 (ru, Data, "names.king", "", "Осгар"),
                 (ru, Dialogue, "gate.l1", "gate", "Стой."),
@@ -247,6 +264,11 @@ mod tests {
                 "en",
                 "en",
                 "gate.dlg",
+                "ru/lang.ron",
+                "ru/lang.ron",
+                "ru/lang.ron",
+                "ru/lang.ron",
+                "ru/lang.ron",
                 "ru/lang.ron",
                 "ru/ui.ron",
                 "ru/data.ron",

@@ -70,6 +70,16 @@ Plain Escape and Delete may not appear: the rebinding screen keeps them, Escape 
 out of a capture and Delete to empty a slot. `cargo shuyi check` reads the file and names
 a wrong line. On a Nintendo-style pad the engine swaps Confirm and Cancel by itself.
 
+Two buttons pressed together are a **button chord**, written `"East+West"` in `pad`. A
+button named in `layer_buttons` is a **layer button**: held, its chords' other buttons do
+the chord's action; tapped alone, it does its own. `InputState::held_layer` and
+`Keymap::chords_with` tell a guide what to show while it is held.
+
+```ron
+pad: { "Zoom": ["RightTrigger"], "NextTool": ["RightTrigger+West"], /* … */ },
+layer_buttons: ["RightTrigger"],
+```
+
 ## Naming a key in text
 
 In the language file, an action's name in braces shows the player's own key for it, and
@@ -144,36 +154,113 @@ The engine's Key bindings screen (`shuyi::ui::screens::key_bindings`) lets the p
 rebind three key slots and three button slots for each action, and saves them in the
 player's profile. It refuses to close while a required action has no key or no button. A
 keymap file with several layouts lets a player pick one on the layout picker the first
-time the game starts. Here it is in Hello, Grid, waiting for the key to put in Up's first
+time the game starts. A game with one layout and no picker names it in its `GameData`'s
+`default_layout`, and every profile that never picked one plays with it. A bare Shift,
+Ctrl or Alt goes in a slot when it is let go with no key pressed after it; Shift held
+for the next key binds the shifted key, `Shift+z`. Here it is in Hello, Grid, waiting for the key to put in Up's first
 slot:
 
 {{ shot(example="hello-grid", name="options", alt="The Key bindings screen: a table of the actions Up, Down, Left, Right, Confirm and Cancel, each with three key slots; Up's first slot is highlighted and says Press, and the line at the bottom says to press the key to put there or Escape to go back") }}
 
 You don't write any of this. It works since your code only ever asked for actions.
 
+A game for keys and the mouse alone says so where it is built, and this screen then shows
+only its keys:
+
+{{ snippet(file="src/actions.rs", anchor="no_controller") }}
+
 ## The mouse and taps
 
-A mouse or a finger points at the engine's menus: the row under it takes the focus as it
-moves, and a click or a tap on a row does what Confirm does there. It is no key, so
+A mouse or a finger points at the engine's menus and screens (the options, the key
+bindings, the profiles, the layout picker, a question, the letter grid): the row or cell
+under it takes the focus as it moves, a click or a tap does what Confirm does there, and a
+click on the `◄` or `►` of a value does what Left or Right does. It is no key, so
 nothing binds it, and it is never the only way: a menu takes its keys as before, and a
 target with no pointer (the Playdate) loses nothing. A screen of your own hands its menu
 the frame's pointer beside its actions, with `menu.point_with_sound(input.pointer(), &mut
-ctx.audio)`, and on a grid map `skin.tile_at(&scene, area, pixel)` gives the tile under
-it. A pointer moves the cursor and gives the click; only the command a key would send
+ctx.audio)`; a question takes it with `ask.point(input.pointer(), &mut ctx.audio)`. The
+wheel scrolls a menu that shows fewer rows than it has, and a list of your own with
+`cursor.scroll_by(-pointer.wheel, rows_shown, enabled)`. On a grid map
+`skin.tile_at(&scene, area, pixel)` gives the tile under it. A pointer moves the cursor and gives the click; only the command a key would send
 reaches the rules, so a game played with the mouse keeps the same record. It works in
 your desktop build and your web build, and on a touch screen a tap is a click.
+
+The engine times the pointer, never your screen, so a replay sees what the player saw. A
+press held on a hit area repeats as a held key does: `pointer.repeats` counts 1 after the
+keymap's repeat delay, then 1 every repeat interval, while the pointer stays on the row or
+button the press began on. A "+1" button adds on `pointer.pressed`, then `pointer.repeats`
+more each frame. A second press on the same hit area soon after the first is a double
+click, and its frame has that hit area in `pointer.double_clicked`: open the row it names.
+How soon and how near is the target's to say (`input.double_click_ms` and
+`input.double_click_px` in its profile, 400 ms and 4 pixels left out). `pointer.wheel_x`
+is the wheel's notches sideways, positive to the right, from a tilted wheel or a
+trackpad's swipe: scroll a wide panel by it.
+
+The system's cursor follows the screen. While a screen has something to click (a hit area
+in its last frame, as every engine menu records), the cursor stays shown however long the
+mouse rests; on a screen with none it hides after two seconds of rest and in fullscreen. It
+is a hand over what a click would choose and an arrow elsewhere, with no code of yours. A
+screen asks for another shape for one frame in its update, each frame it wants it:
+`ctx.set_cursor(CursorShape::Text)` over a text field, `Grab` for a drag, `Busy`.
+
+### The other buttons, and a shift-click
+
+The right, middle, back and forward buttons are keys: a keymap binds `MouseRight`,
+`MouseMiddle`, `MouseBack` and `MouseForward` to actions as it binds `Escape`, and help text
+and the key bindings screen name them so. To cancel on a right click on a grid map, give
+Cancel the button beside its key in each layout:
+
+```text
+"Cancel": ["k", "MouseRight"],
+```
+
+The screen reacts to Cancel as before, and reads where the click was from
+`input.pointer()`, as for the primary button. `Shift`, `Ctrl` and `Alt` are keys of their
+own too, never shifted. Bind one to an action of your game's (a `Split` that moves half a
+stack) and a click keeps the actions held as it went down: `pointer.held.contains(Split)`
+is a shift-click, read as data, and the player can move `Split` to another key. The keys
+and the mouse are read in the order they happened, so a Shift let go just after the click,
+before the next frame, still makes it a shift-click. Your
+desktop and web builds read the right and middle buttons. The back and forward buttons are
+read on the web and on Windows; on Linux and macOS they can be bound but never go down, so
+give an action bound to one another key too. The web page keeps the browser's menu off a
+right click over the game, and stays put when the back button goes up over it.
 
 ## Actions of a game's own
 
 The short path plays with `UiAction`'s six moves, which the engine's menus and screens
-react to too. A game that needs more (a watering can, a debug key) writes its own action
-enum, and implements `ActionSet` for it. The engine may add moves to `UiAction`, so a
-`match` on it ends with a `_` arm.
+react to too. A game that needs more (a watering can, a key to look around) writes its own
+action enum, an `ActionSet`. The engine may add moves to `UiAction`, so a `match` on it
+ends with a `_` arm.
 
 {% newcomer(to="rust", topic="an enum and a trait") %}
 An **enum** is a type that is one of a fixed list. A
 **trait** like `ActionSet` is a list of functions that a type promises to have.
 {% end %}
+
+The six moves and a few of the game's own are one macro:
+
+{{ snippet(file="src/actions.rs", anchor="action_set_macro") }}
+
+`shuyi::action_set!` writes the enum, the six first (`Up`, `Down`, `Left`, `Right`,
+`Confirm`, `Cancel`) and then yours, and its `ActionSet`. The six do what `UiAction`'s do:
+the engine's menus take them for their own, the four directions repeat while held, and
+plain Escape cancels. Each of yours means nothing to the menus, and repeats while held when
+its line says `: repeat`. Every action must keep a key and a button, and the player can
+rebind each. `: optional` lets the player leave one with no key. Its name in the keymap file is the variant's (`Water`), and its label on the
+Key bindings screen is the text key `key_bindings.action.water` (`NextUnit` is
+`key_bindings.action.next_unit`), so the language file gives each its words, and
+`KeyBindingsScreen::all(ctx)` lists every action with no table of rows to write. A game that
+saves its actions puts `#[derive(Serialize, Deserialize)]` above the enum.
+
+{% newcomer(to="rust", topic="a macro") %}
+A **macro** is code that writes code: `action_set!` is called with `!`, takes the lines in
+its braces, and puts the enum and its `impl` in their place as if you had typed them.
+{% end %}
+
+The macro writes the common set. A game whose actions don't fit it (two that share a key,
+one the player can't rebind, a Plant the menus take for Confirm) writes the long form, the
+`impl` by hand:
 
 {{ snippet(file="src/actions.rs", anchor="action_set") }}
 
@@ -184,7 +271,10 @@ An **enum** is a type that is one of a fixed list. A
 - `group` says which actions may share a key (`()` when none may);
 - `ui` says what the engine's widgets take each for, so menus keep working;
 - `fixed_keys` gives keys no player can move. `UiAction` has one, plain Escape for Cancel;
-  this game has none.
+  this game has none;
+- `label_key`, which it leaves out, would give each action's label on the Key bindings
+  screen; without it the game gives that screen its rows itself, with
+  `KeyBindingsScreen::new(ctx, &ROWS)`.
 
 {% newcomer(to="rust", topic="`Self`, `&'static` and `Copy`") %}
 `Self` is the type this `impl` is for, so `Self::Left` is `GardenAction::Left`.
@@ -214,7 +304,10 @@ Harness scripts press the game's default keys by name (`h.keys("Enter Right")`),
 `h.pad("South")` presses a button by its place, and `h.act(action)` presses whatever key
 the player bound to an action. A test of rebinding rebinds in the test, then presses the
 new key. `h.click_text("Play")` clicks a menu row by its words, and `h.point(x, y)` and
-`h.click(x, y)` move and click the pointer in console pixels.
+`h.click(x, y)` move and click the pointer in console pixels. `h.double_click(x, y)`
+clicks twice, `h.hold_at(x, y, seconds)` holds a press so it repeats, and `h.wheel(notches)`
+and `h.wheel_x(notches)` turn the wheel. `h.cursor_shape()` is the cursor's shape in the
+last frame.
 
 ## When it goes wrong
 

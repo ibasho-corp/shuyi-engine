@@ -3,7 +3,7 @@ id: "3051"
 title: "Parked: Signed packages that cost money: a Developer ID signature with notarization on macOS, and Windows exes signed through a signing service, with credentials only from CI secrets"
 type: feature
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3004", "3049", "3527"]
@@ -126,13 +126,13 @@ later: the free part (the ad-hoc signature and the player note) is in
     (recommended: it costs Nick nothing);
   - Nick pays for a year to check it himself.
 - **The engine's own example packages** (on the engine's GitHub
-  Release, through 3050's job in 2005's tag workflow):
+  Release, through 3050's job in 4250's tag workflow):
   - stay ad-hoc signed, with the player note (recommended);
   - or, on Windows, are signed for free through SignPath Foundation, if
     the engine qualifies (a follow-up ticket);
   - or are signed with Nick's paid accounts (a follow-up ticket with
     `nick_input: setup`); each secret the engine's own workflow then
-    holds gets a row in `docs/continuity.md` (2849, or 2016).
+    holds gets a row in `docs/continuity.md` (2869, or 2016).
 
 If he picks paying, the session gives him the exact setup steps then
 (the Apple membership, a Developer ID Application certificate, an App
@@ -243,8 +243,9 @@ account, its identity check and a certificate profile).
   3. `codesign --force --options runtime --timestamp --keychain <kc>
      --sign <identity>` on each piece of nested code, deepest first,
      then on the bundle. Not `--deep`, which Apple advises against for
-     signing. 3004's exporter joins architectures with `lipo`, so
-     signing comes after it, because `lipo` drops signatures.
+     signing. The exporter builds Apple silicon alone and runs no
+     `lipo` (3359, done), so nothing changes the program after it is
+     signed.
   4. No entitlements. The backend (macroquad, its audio, gilrs) needs
      no JIT, no unsigned memory and no library loaded from outside the
      system. If notarization or a run shows one is needed, add only
@@ -415,7 +416,7 @@ account, its identity check and a certificate profile).
 - signing the engine's own example packages, and any secret of the
   engine's own repository: SignPath or Nick's accounts are each a
   follow-up ticket if Nick picks them, and its secrets get rows in
-  `docs/continuity.md` (2849, or 2016).
+  `docs/continuity.md` (2869, or 2016).
 
 ## Implementation steps
 

@@ -7,6 +7,36 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-cli"
+keywords = ["game", "engine", "2d", "cli", "mcp"]
+categories = ["game-engines", "command-line-utilities", "development-tools"]
+# `.package/` holds the copies of what it embeds from outside this folder,
+# which git ignores and only an `include` packages (ADR-0258). The tests
+# read the repository, so they stay out.
+include = [
+    "/build.rs",
+    "/build/**",
+    "/errors/**",
+    "/.package/**",
+    "/schemas/**",
+    "/src/**",
+    "/toy/**",
+    "/web/**",
+    "/examples/**",
+    "/LICENSE-*",
+]
+# The crates.io page of the crate `cargo install` gets `shuyi` from is the engine's
+# README, whose install section recommends the engine's sidecar install
+# (ADR-0248).
+readme = "../../README.md"
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = ["toy", "jis", "corners"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -14,6 +44,17 @@ workspace = true
 [[bin]]
 name = "shuyi"
 path = "src/main.rs"
+
+# `cargo binstall shuyi-cli` downloads the prebuilt `shuyi` of the release
+# instead of compiling it: the archives `.github/workflows/binaries.yml`
+# attaches to each release (ticket 3562), each a folder named after it.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/shuyi-{ version }-{ target }{ archive-suffix }"
+bin-dir = "shuyi-{ version }-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [[example]]
 # The toy game's tool program: `frame-png` and `lang-status` on the toy
@@ -36,8 +77,9 @@ jis = ["dep:encoding_rs"]
 corners = ["shuyi-assets/corners"]
 
 [dependencies]
-# The state hash `replay` compares, and the turn rules it re-runs.
-shuyi-core = { workspace = true, features = ["default", "schema"] }
+# The state hash `replay` compares, and the turn rules it re-runs; `bots`
+# for `playtest` and `autobalance` (ADR-0173).
+shuyi-core = { workspace = true, features = ["default", "schema", "bots"] }
 # Fonts, images, palettes, languages and credits; with `png`, the
 # pictures a one-bit bake dithers, and the sources its contact sheet draws;
 # with `sfx`, sound effects, so a game's tools read and bake them whether
@@ -63,9 +105,9 @@ gif = { version = "0.14", default-features = false, features = ["std"] }
 # The contract's answers as JSON (`--json`), and their JSON schemas.
 serde_json = "1"
 schemars = { version = "1", default-features = false, features = ["derive", "std"] }
-# `new`'s template (`templates/shuyi-default` at the repository's root),
-# the skill pack it copies into a game (`skills/`) and the engine's target
-# profiles (`targets/`), embedded: `build.rs` writes their tables, and
+# `new`'s template (`templates/shuyi-default` at the repository's root), the
+# skill pack it copies into a game (`skills/`) and the corpus `docs`
+# searches, embedded: `build.rs` writes their tables, and
 # `shuyi_embed::files!` includes them.
 shuyi-embed = { workspace = true }
 # `add`: a game's `Cargo.toml` edited keeping its layout, and the
@@ -76,12 +118,20 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse", "
 semver = { version = "1", default-features = false, features = ["std", "serde"] }
 # A skill's frontmatter (`SKILL.md`'s YAML), for `check-skills`.
 serde_norway = "0.9"
+# The digest of each file of a skill the MCP server serves (MCP's skills
+# extension, ticket 3434).
+sha2 = { version = "0.11", default-features = false }
 # `export`'s archives: deflate and gzip for its zips and `tar.gz`
 # (miniz_oxide, in Rust), and the zip's CRC-32.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = { version = "1", default-features = false, features = ["std"] }
-# `reveal commit`: each commitment's salt, from the system's random source.
+# `reveal commit`: each commitment's salt, from the system's random source;
+# `attach --serve`'s token.
 getrandom = { version = "0.4", default-features = false }
+# `attach --serve` (ticket 2522, ADR-0190): the web page's WebSocket, served
+# on loopback, sync, its handshake only and no TLS. The version and features
+# `shuyi-app`'s `net` already brings.
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 # `export playdate`: a game's OGG and WAV files read at build time, to bake
 # them to ADPCM. Readers, on the developer's machine (`tools/layers.ron`).
 lewton = "0.9"
@@ -101,6 +151,13 @@ encoding_rs = { version = "0.8.35", default-features = false, features = ["alloc
 # `cpp_demangle` and `smallvec`. The developer's tools only: nothing of it
 # reaches a game.
 addr2line = { version = "0.27", default-features = false, features = ["loader", "rustc-demangle"] }
+# `font-atlas --px` and `text-font`: a TTF or OTF font's outlines, metrics
+# and character map (ADR-0178 §4), read at tool time only. Without the
+# default `autohint_shaping`: we draw unhinted. Not `fontdue` or
+# `ab_glyph`, which bring the unmaintained `ttf-parser`.
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+# The coverage of those outlines, drawn into pixels (ADR-0178 §4).
+ab_glyph_rasterizer = { version = "0.1.10", default-features = false, features = ["std"] }
 
 [build-dependencies]
 shuyi-embed = { workspace = true }
@@ -116,11 +173,19 @@ shuyi-assets = { path = "../assets", features = ["png", "jpeg", "webp", "qoi", "
 proptest.workspace = true
 # The toy's perf summary and trace, as committed snapshots.
 insta.workspace = true
+# The fixture TTF of `font-atlas --px` and `text-font`'s tests, built in
+# the tests (`font_atlas::outline::tests::fixture_ttf`), so no font file is
+# committed. Its `read-fonts` is `skrifa`'s.
+write-fonts = { version = "0.56", default-features = false, features = ["tables"] }
+# A port bound and held but not listened on: an address that refuses a
+# connection and that no other test can take (`test_port`, ticket 4237).
+# MIT OR Apache-2.0; already in the lock through tokio.
+socket2 = { version = "0.6", default-features = false }
 
 # `crash --symbols`'s tests (ticket 3441), where test builds carry DWARF:
 # `object` finds a function of the test program in its symbol table, and
 # `backtrace` takes a frame of its stack as the crash hook takes one, with
 # its module's base on Windows. The `object` version is `addr2line`'s.
 [target.'cfg(any(target_os = "linux", all(windows, target_env = "gnu")))'.dev-dependencies]
-object = { version = "0.40", default-features = false, features = ["read"] }
+object = { version = "0.41", default-features = false, features = ["read"] }
 backtrace = "0.3.77"

@@ -5,6 +5,7 @@
 - **Related tickets:** 2031, game#1190, 2030
 - **Extends:** [ADR-0038](0038-the-public-api-gate-a-listing-diff-and-semver-checks-on-every-pr-and-a-breaking-line-for-each-break.md)
   (the `api:` label a watcher reads)
+- **Governs:** `.github/workflows/notify-dependents.yml`
 
 ## Context
 

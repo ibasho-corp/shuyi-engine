@@ -478,7 +478,7 @@ gains a field additively (**from 2082 (done):** it is
 - [x] Only the top screen has hit areas: with an overlay over a screen
       with a menu, a click on a row of the lower menu outside the
       overlay does nothing (a unit test of `ScreenStack::draw`).
-- [x] ~~Hello, Grid: a turn played with the pointer (click your piece,
+- [ ] ~~Hello, Grid: a turn played with the pointer (click your piece,
       then a tile of its reach) sends the same commands and leaves the
       stage in the same state as `walk_to` by keys. A whole stage played
       out with the pointer gives the same commands as one played with
@@ -487,7 +487,7 @@ gains a field additively (**from 2082 (done):** it is
 - [x] With no pointer events, every existing test passes unchanged,
       `FrameInput::pointer()` is `None`, and the tests of `controls_fit`
       don't change.
-- [x] ~~`shuyi-app`'s pure parts are tested: the mapping inside the
+- [ ] ~~`shuyi-app`'s pure parts are tested: the mapping inside the
       frame, in the letterbox and at a DPI factor of 1.75; the wheel's
       accumulator for each unit; a press and a release in one frame; a
       touch's release followed by `PointerLeft`.~~ (not done: the split

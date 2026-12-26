@@ -3,7 +3,7 @@ id: "1149"
 title: "Parked: Networking, step 10: chat channels for lobbies, matches and friends, with filter, block, mute and report"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["1148", "2346"]
@@ -29,6 +29,14 @@ strangers brings legal duties to whoever runs the game:
 - ESRB's "Users Interact" notice.
 
 1150 studies global chat. For our game, global chat is Nick's decision.
+
+**Chat's base comes from 2635** (Nick's decision of 2026-11-28,
+`docs/decisions.md`): `shuyi_net::chat` gives channels (near, party,
+world, whisper), limits, mute and block per account, and a
+`ChatFilter` hook that passes everything by default; 3272 gives the
+`TextLine` and `ChatPanel`. When this ticket is unparked, it builds on
+them: its word filter (`rustrict`) is a `ChatFilter`, and it adds
+reports, the moderation hook, and lobby, match and friends channels.
 
 ## Nick input
 

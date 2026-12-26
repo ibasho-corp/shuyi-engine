@@ -1,6 +1,6 @@
 ---
 name: shuyi-cinematic
-description: Make a cinematic on Shuyi Engine, a file of timed shots of the game's own kinds over a length in seconds or a music cue's. Covers reading and checking it with the game's files, and a screen that draws each frame from the time alone, keeping its own time or the music's. Use when adding an opening, an ending or a cut scene of shots, a title that keeps time with its music, or a test of what plays at a moment. Not for a talk the player reads on (shuyi-dialogue), or for a screen that reacts to the player beyond skipping (shuyi-screen).
+description: Use when adding an opening, an ending or a cut scene of shots, a title that keeps time with its music, or a test of what plays at a moment. Covers a file of timed shots, its checks, and a screen drawing each frame from the time. Not for a talk the player reads on (shuyi-dialogue) or a screen that reacts beyond skipping (shuyi-screen).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -130,8 +130,8 @@ music, jump or loop, and a test can draw any moment.
 that keeps time with it reads `ctx.music_clock`. The engine's short
 path (`BasicData`) has no music: a game on it gives its cinematics a
 `Seconds` length, and its screen counts its own time. A game with music
-of its own writes its `GameData` with its manifest, as the game's
-`AGENTS.md` says under the long form.
+of its own writes its `GameData` with its manifest, as `shuyi-new-game`
+says under the long form.
 
 ## When it fails
 

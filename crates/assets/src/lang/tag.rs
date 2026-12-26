@@ -252,12 +252,6 @@ impl LangCode {
         }
     }
 
-    /// English, the source language when a game declares none.
-    #[deprecated(note = "a game's source language is `Lang::source_lang()`")]
-    pub fn english() -> Self {
-        Self(DEFAULT_SOURCE.to_owned())
-    }
-
     /// The tag as text.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -500,12 +494,6 @@ mod tests {
         let en = LangCode::default();
         let found: &str = en.borrow();
         assert_eq!(found, "en");
-    }
-
-    #[test]
-    #[expect(deprecated)]
-    fn english_is_the_default_source() {
-        assert_eq!(LangCode::english(), LangCode::default());
     }
 
     /// A tag built from the subset's parts, as subtags.

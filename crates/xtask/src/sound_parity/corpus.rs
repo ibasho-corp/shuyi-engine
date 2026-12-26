@@ -226,6 +226,7 @@ pub(crate) fn wav(signal: &Signal) -> Vec<u8> {
 
 /// A WAV with `edit` made to its bytes, each named for what is wrong with it: all
 /// of them a decoder must refuse.
+#[cfg(feature = "engine")]
 pub(crate) fn malformed_wavs() -> Vec<(&'static str, Vec<u8>)> {
     let good = wav(&Signal {
         rate: RATE,
@@ -254,6 +255,7 @@ pub(crate) fn malformed_wavs() -> Vec<(&'static str, Vec<u8>)> {
 }
 
 /// Bytes that are no file of any kind, the same every time.
+#[cfg(feature = "engine")]
 pub(crate) fn wav_noise() -> Vec<u8> {
     noise(0x2573_0007, 1024, HALF)
         .iter()

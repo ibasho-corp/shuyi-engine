@@ -18,7 +18,9 @@
 //! - **What the painter needs is kept beside the skin.** Which painter
 //!   goes with which skin (a tileset of the game's unit pictures, a
 //!   one-bit painter) is the game's: a small struct or enum of its own
-//!   holding the skin and that, not a trait.
+//!   holding the skin and that, not a trait. Its units' frames as data
+//!   ([`UnitClips`](super::UnitClips): a clip for standing, one for
+//!   walking) are one such thing.
 //! - **Zoom** is the skin's: [`zoom_levels`](GridSkin::zoom_levels),
 //!   [`zoom`](GridSkin::zoom) and [`at_zoom`](GridSkin::at_zoom), none
 //!   for a skin that can't.
@@ -78,7 +80,7 @@
 use alloc::rc::Rc;
 
 use shuyi_assets::lighting::Lighting;
-use shuyi_core::{Pos, TerrainId};
+use shuyi_core::{Pos, TerrainId, TerrainNames};
 
 use super::layout::{CELL_PX, Grid};
 use super::scene::{MapScene, RangeName};
@@ -115,7 +117,7 @@ impl<'a> TerrainGlyphs<'a> {
     message = "`{Self}` is not a game's terrains: it doesn't implement `Terrains`",
     label = "write `impl Terrains for {Self}`",
     note = "a game's terrains write `name` and `glyphs` for each terrain id",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
 pub trait Terrains {
     /// The name of terrain `id` (`"water"`), if the game has it.
@@ -123,6 +125,76 @@ pub trait Terrains {
 
     /// How the glyph skin draws terrain `id`, if the game has it.
     fn glyphs(&self, id: TerrainId) -> Option<TerrainGlyphs<'_>>;
+}
+
+/// A game's terrains as two tables: their [names](TerrainNames), which its
+/// rules keep for a `.map` legend, and how the glyph skin draws each, by
+/// [`TerrainId`]. Its [`Terrains`] reads both, so a game writes no
+/// `impl Terrains` of its own. Built in a `const` with
+/// [`TerrainLooks::new`] (ADR-0039).
+///
+/// ```
+/// use shuyi_core::{TerrainId, TerrainNames};
+/// use shuyi_ui::grid::{TerrainGlyphs, TerrainLooks, Terrains};
+///
+/// const NAMES: TerrainNames = TerrainNames::new(&["floor", "wall"]);
+/// const TERRAINS: TerrainLooks = TerrainLooks::new(
+///     NAMES,
+///     &[
+///         TerrainGlyphs::new(['·', ' '], "floor_fg", "floor_bg"),
+///         TerrainGlyphs::new(['▓', '▓'], "wall_fg", "wall_bg"),
+///     ],
+/// );
+///
+/// assert_eq!(TERRAINS.name(TerrainId(1)), Some("wall"));
+/// assert_eq!(TERRAINS.glyphs(TerrainId(1)).map(|g| g.fg), Some("wall_fg"));
+/// assert!(TERRAINS.glyphs(TerrainId(2)).is_none());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TerrainLooks {
+    names: TerrainNames,
+    looks: &'static [TerrainGlyphs<'static>],
+}
+
+impl TerrainLooks {
+    /// The terrains of `names`, each drawn as `looks` says at its
+    /// [`TerrainId`].
+    ///
+    /// # Panics
+    ///
+    /// When `looks` has not one look for each name: in a `const`, that
+    /// doesn't compile.
+    #[must_use]
+    pub const fn new(names: TerrainNames, looks: &'static [TerrainGlyphs<'static>]) -> Self {
+        assert!(
+            names.names().len() == looks.len(),
+            "a terrain's looks: one for each of its names"
+        );
+        Self { names, looks }
+    }
+
+    /// The terrains' names.
+    #[must_use]
+    pub const fn names(&self) -> TerrainNames {
+        self.names
+    }
+
+    /// Every terrain's look, by [`TerrainId`].
+    #[must_use]
+    pub const fn looks(&self) -> &'static [TerrainGlyphs<'static>] {
+        self.looks
+    }
+}
+
+impl Terrains for TerrainLooks {
+    fn name(&self, id: TerrainId) -> Option<&str> {
+        self.names.name(id)
+    }
+
+    fn glyphs(&self, id: TerrainId) -> Option<TerrainGlyphs<'_>> {
+        self.looks.get(usize::from(id.0)).copied()
+    }
 }
 
 /// The palette's names of the colors a grid skin paints the path, the
@@ -262,6 +334,7 @@ impl<'a> Looks<'a> {
 /// How fast a unit's walk is shown, in tiles per second: how long the
 /// player watches a move, never what the move does. A skin's setting.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct WalkSpeeds {
     /// As a rule.
     pub normal: f32,
@@ -281,6 +354,20 @@ impl WalkSpeeds {
             held: 4.0 * normal,
         }
     }
+
+    /// The same speeds, with fast animations at `fast`.
+    #[must_use]
+    pub const fn with_fast(mut self, fast: f32) -> Self {
+        self.fast = fast;
+        self
+    }
+
+    /// The same speeds, at `held` while a turn is hurried.
+    #[must_use]
+    pub const fn with_held(mut self, held: f32) -> Self {
+        self.held = held;
+        self
+    }
 }
 
 /// Paints a game's units on a grid skin's tiles: its letters, bars,
@@ -290,7 +377,7 @@ impl WalkSpeeds {
     message = "`{Self}` doesn't paint units `{U}`: it doesn't implement `UnitPainter`",
     label = "write `impl UnitPainter<{U}> for {Self}`, or use the engine's `NoUnits`",
     note = "a unit painter writes `paint`; the engine's `NoUnits` paints none",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
 pub trait UnitPainter<U> {
     /// What lies on the ground under the units (a light square under a
@@ -326,7 +413,7 @@ impl<U> UnitPainter<U> for NoUnits {
     message = "`{Self}` is not a grid skin of `{U}`: it doesn't implement `GridSkin`",
     label = "write `impl GridSkin<{U}> for {Self}`, or use the engine's `GlyphSkin` or `SpriteSkin`",
     note = "a grid skin paints a map's scene; the engine's `GlyphSkin` and `SpriteSkin` are two",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
 pub trait GridSkin<U>: core::fmt::Debug {
     /// A stable `snake_case` name for the kind of skin, e.g. `"glyph"`.
@@ -594,5 +681,23 @@ mod tests {
         assert!(core::ptr::eq(looks.palette, literal.palette));
         assert!(core::ptr::eq(looks.lights, literal.lights));
         assert!(core::ptr::addr_eq(looks.terrains, literal.terrains));
+    }
+
+    /// `with_fast` and `with_held` set one speed each, in a `const`.
+    #[test]
+    fn walk_speeds_are_set_by_name() {
+        const SPRITE: WalkSpeeds = WalkSpeeds::of(6.0).with_fast(8.0).with_held(12.0);
+        let literal = WalkSpeeds {
+            normal: 6.0,
+            fast: 8.0,
+            held: 12.0,
+        };
+        assert_eq!(SPRITE, literal);
+        let of = WalkSpeeds {
+            normal: 12.0,
+            fast: 12.0,
+            held: 48.0,
+        };
+        assert_eq!(WalkSpeeds::of(12.0), of);
     }
 }

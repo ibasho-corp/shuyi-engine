@@ -2,13 +2,19 @@
 // ADR-0151). `cargo xtask api` (crates/xtask/src/api/constructors.rs) reads
 // it.
 //
-// - The rule: a `pub fn` of a `#[non_exhaustive]` type that returns `Self`
-//   and takes no receiver takes no two neighbouring integers (of any widths),
-//   two floats, or two tuples of one type: a call could swap them and still
-//   compile. Name them instead: a named constructor, a `with_<field>`, or a
-//   plain value whose fields name them.
+// - The rule: a `pub fn` of a `#[non_exhaustive]` type, or of a type
+//   tools/exhaustive.ron lists as `private` (built only through its
+//   functions), that returns `Self`, `Result<Self, _>` or `Option<Self>` (or
+//   the same with the type's own path) and takes no receiver takes no two
+//   neighbouring integers (of any widths), two floats, two `bool`s, or two
+//   tuples of one type: a call could swap them and still compile (ticket 3556
+//   widened it to the results, the options, the `private` types and the
+//   `bool`s). Name them instead: a
+//   named constructor, a `with_<field>`, or a type that names the argument
+//   (`Channels` for `PcmFormat::new`).
 // - A constructor whose order is its meaning stays, listed here with why: a
-//   width then a height, an `x` then a `y`.
+//   width then a height, an `x` then a `y`, a start then an end when the
+//   type's doc says so.
 // - `path` is the function's path as the head's listing names it (where it
 //   is defined, not where it is re-exported), without generic arguments.
 // - The check fails an entry that no longer breaks the rule, or that no
@@ -18,14 +24,53 @@
         // The order is the meaning.
         (path: "shuyi_assets::font::FontAtlasDef::new", why: "a cell's width then its height (from 2095)"),
         (path: "shuyi_assets::image::ImageInfo::new", why: "a width then a height"),
+        (path: "shuyi_assets::dialogue::DialogueLimits::new", why: "the text box's width then its lines: a width then a height (from 2096)"),
         (path: "shuyi_ui::frame::painted::Painted::rgba", why: "a width then a height"),
         (path: "shuyi_ui::frame::painted::Painted::one_bit", why: "a width then a height"),
         (path: "shuyi_ui::frame::painted::Painted::indexed", why: "a width then a height"),
         (path: "shuyi_platform::platform::DisplayInfo::new", why: "a width then a height"),
         (path: "shuyi_app::Window::new", why: "a width then a height"),
         (path: "shuyi_ui::input::pointer::PointerInput::at", why: "an x then a y"),
+        (path: "shuyi_ui::frame::text::Shadow::new", why: "how far right then how far down: an x then a y (2334)"),
         (path: "shuyi_ui::dialogue::text_box::glyph::BoxPlace::new", why: "the text's column then its row: an x then a y"),
         (path: "shuyi_ui::input::pad::PadKind::from_ids", why: "a USB vendor id then a product id, in the order every tool writes them (045e:028e)"),
+        // A `private` type's, or one that returns a `Result` or an `Option`
+        // of its type (ticket 3556).
+        (path: "shuyi_assets::bitmap::convert::Rgba::new", why: "a width then a height"),
+        (path: "shuyi_assets::image::ImageInfo::checked", why: "a width then a height"),
+        (path: "shuyi_core::grid::Grid::filled", why: "a width then a height"),
+        (path: "shuyi_core::grid::Grid::from_cells", why: "a width then a height"),
+        (path: "shuyi_core::grid::TileSet::new", why: "a map's width then its height"),
+        (path: "shuyi_core::threat::GoalDistance::new", why: "a grid's width then its height"),
+        (path: "shuyi_ui::frame::glyph_buffer::GlyphBuffer::new", why: "a width then a height"),
+        (path: "shuyi_ui::frame::onebit::Image::new", why: "a width then a height"),
+        (path: "shuyi_ui::dialogue::text_box::TextBox::new", why: "a line's width then the lines a page: a width then a height"),
+        (path: "shuyi_cli::font_atlas::BitmapFont::new", why: "a cell's width then its height (from 3903)"),
+        (path: "shuyi_assets::tip::TipLimits::new", why: "a line's cells then the box's lines: a width then a height, as `DialogueLimits::new` (from 3902)"),
+        (path: "shuyi_core::toy::Dot::new", why: "an x then a y"),
+        (path: "shuyi_ui::grid::glyph::Layout::fitted", why: "a corner then a size, in the order a `Rect`'s fields read: an x and a y, then a width and a height"),
+        (path: "shuyi_ui::frame::glyph_buffer::GlyphStyle::new", why: "the glyph's offset, an x then a y (from 3901)"),
+        (path: "shuyi_ui::grid::camera::Camera::centered_on", why: "the map's width then its height (from 3901)"),
+        (
+            path: "shuyi_assets::audio::LoopRegion::new",
+            why: "a start then an end, as its doc says: swapped, the end comes before the start and `new` returns `None`",
+        ),
+        (
+            path: "shuyi_ui::audio::Samples::new",
+            why: "a rate then a channel count, as every audio API writes a format: swapped, the count is a rate's (thousands) where only 1 or 2 is taken, and `new` fails",
+        ),
+        (
+            path: "shuyi_ui::audio::Samples::from_u8",
+            why: "a rate then a channel count, as every audio API writes a format: swapped, the count is a rate's (thousands) where only 1 or 2 is taken, and it fails",
+        ),
+        (
+            path: "shuyi_sound::mix::Region::new",
+            why: "a start then an end, as its doc says: swapped, the end comes before the start and `new` returns `None`",
+        ),
+        (
+            path: "shuyi_sound_out::convert::Boundary::new",
+            why: "the output backend's own converter, built in one place (`system.rs`): a mix's channels and rate, a chunk's frames, then a device's channels and rate, as every audio API writes a format; a swap plays noise, heard in its tests",
+        ),
         (
             path: "shuyi_app::Window::console",
             why: "the console's scale then a margin in pixels, as every template writes it (`Window::console(\"Boxes\", CONSOLE, 2, 16)`): a swap opens a window sixteen times the console, seen at once",

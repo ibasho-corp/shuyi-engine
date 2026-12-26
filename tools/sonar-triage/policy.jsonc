@@ -9,8 +9,13 @@
 //   verdict  "fix" (default), "accept" (never file it), or "defer" (not now).
 //   paths    optional globs narrowing the entry. "**" crosses directories, "*" does not.
 //   message  optional regex the finding's message must match.
-//   reason   required for accept and defer. A reason appealing to a repo-wide design
-//            choice must cite an ADR or a ticket, so review can check it.
+//   reason   required for accept and defer, and for split false. A reason appealing to a
+//            repo-wide design choice must cite an ADR or a ticket, so review can check it.
+//   split    optional, default true. false keeps the rule's rule-wide batch one issue, however
+//            many findings past -MaxFindingsPerIssue: for a rule whose fix is one token or one
+//            line per finding, where parts only make more PRs (ticket 3554). An entry
+//            with no verdict, only split, decides no verdict: the findings' verdicts
+//            come from the other entries, in any order.
 //
 // Example:
 //   {
@@ -23,5 +28,11 @@
 // A verdict of accept or defer without a reason is a hard error: that is how a backlog
 // quietly rots. Nothing here is hidden - every run prints the suppressed count by rule.
 {
-  "rules": []
+  "rules": [
+    {
+      "rule": "rust:S8863",
+      "split": false,
+      "reason": "The fix is one token per finding: drop a redundant 'static. Split in 25s it made three PRs (#652, #653, #656) and two racing agents on #124 (ticket 3554)."
+    }
+  ]
 }

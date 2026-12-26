@@ -517,7 +517,7 @@ it.
       above, its new table between the two marker lines.
 - [x] `cargo xtask golden --bless` rewrites exactly the tables whose
       tests failed, and the tests pass after it.
-- [x] ~~`cargo xtask golden --breaks` fails on a PR that changes or
+- [ ] ~~`cargo xtask golden --breaks` fails on a PR that changes or
       removes a golden value without a `Breaking:` line naming its
       table, and passes with one, or when only rows were added (unit
       tests and the demo PR).~~ (not done: **Size** moved it out, so

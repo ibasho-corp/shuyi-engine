@@ -1,0 +1,14 @@
+{
+    "round 01": "Some(5) after 385 moves, seed 9b6bdda90c31fc48, 6a304a8008d2582b",
+    "round 02": "Some(7) after 294 moves, seed 62a754c966409507, 66735b82dd150c31",
+    "round 03": "Some(3) after 331 moves, seed 1324fb691312c7df, c5b52aee409998db",
+    "round 04": "Some(0) after 451 moves, seed 5be3328aa7dc968a, f5ab96dcbf9d5d29",
+    "round 05": "Some(3) after 209 moves, seed d4bffa7aa1b43645, b1da9c6e1b60509d",
+    "round 06": "Some(2) after 356 moves, seed 3d853c5fe1b27af0, 252a5f2085bdde80",
+    "round 07": "Some(1) after 308 moves, seed 22225acd47d220e2, 5bd9884222568237",
+    "round 08": "Some(3) after 173 moves, seed 827cfe10af7a8a5b, 23606b7553170282",
+    "round 09": "Some(5) after 219 moves, seed 854a286d235e3490, 9643ca907181c8fb",
+    "round 10": "Some(1) after 276 moves, seed 2b62dd790783c24e, abbf096eedf78f80",
+    "steps": "3407",
+    "wins": "[1, 2, 1, 3, 0, 2, 0, 1]",
+}

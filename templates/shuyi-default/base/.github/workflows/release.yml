@@ -31,6 +31,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download.
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -51,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       # The plan reads shuyi.ron's `targets`: each exporter's runner, image
@@ -265,7 +270,7 @@ jobs:
           BUTLER_SHA256: 5db7b053fc9b578b86ffaf3520a12b952eb95c9225171cc5720dfbc9fe4574b3
         run: |
           set -euo pipefail
-          curl -fsSL -o "$RUNNER_TEMP/butler.zip" "https://github.com/itchio/butler/releases/download/v$BUTLER_VERSION/butler-linux-amd64.zip"
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/butler.zip" "https://github.com/itchio/butler/releases/download/v$BUTLER_VERSION/butler-linux-amd64.zip"
           echo "$BUTLER_SHA256  $RUNNER_TEMP/butler.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
           chmod +x "$RUNNER_TEMP/butler/butler"

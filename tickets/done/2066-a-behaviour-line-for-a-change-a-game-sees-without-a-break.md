@@ -80,7 +80,7 @@ None.
 
 - [x] A done ticket with `Behaviour: shuyi-assets: …` shows in `cargo
       xtask changelog`'s output under its own heading.
-- [x] ~~The payload `notify-dependents` sends includes the line (shown by
+- [ ] ~~The payload `notify-dependents` sends includes the line (shown by
       a dry run or a test of the payload builder).~~ (not done: the
       payload is only the sha, ADR-0045 §2; the watcher reads the line
       from the PR body and the ticket's notes, see Deviations)

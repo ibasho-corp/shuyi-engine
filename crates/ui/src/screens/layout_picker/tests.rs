@@ -265,3 +265,42 @@ fn the_picker_says_what_it_is_and_is_found_by_type() {
     assert!(any.downcast_ref::<LayoutPickerScreen>().is_some());
     assert_eq!(p.clone().focused(), p.focused());
 }
+
+/// Each layout's panel is a hit area under the menu's key; hover focuses
+/// one and a click picks it, as the keys do.
+#[test]
+fn the_pointer_focuses_a_panel_and_a_click_picks_its_layout() {
+    use crate::frame::console::ConsoleSpec;
+    use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+    use crate::frame::hit::WidgetKey;
+    use crate::input::pointer::PointerInput;
+    let mut c = first_launch_ctx();
+    let mut p = picker(&c);
+    let black = crate::frame::Rgb::new(0, 0, 0);
+    let spec = ConsoleSpec::text(100, 32);
+    let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
+    p.draw(&c, &mut buf);
+    // The second panel: rows 17 to 29, columns 12 to 87.
+    let (cw, ch) = spec.cell_px();
+    let second = buf.hit_at(50 * cw, 20 * ch);
+    assert_eq!(
+        second.map(|h| (h.widget, h.item())),
+        Some((WidgetKey::default(), Some(1)))
+    );
+    let first = buf.hit_at(12 * cw, 3 * ch).and_then(|h| h.item());
+    assert_eq!(first, Some(0));
+    assert_eq!(buf.hit_at(11 * cw, 3 * ch), None);
+    let mut hover = PointerInput::at(50 * cw, 20 * ch);
+    hover.moved = true;
+    hover.over = second;
+    let t = p.update(&mut c, &input(&[]).with_pointer(Some(hover)));
+    assert_eq!(format!("{t:?}"), "None");
+    assert_eq!(p.focused(), Some(LEFT_HANDED));
+    let mut click = hover;
+    click.moved = false;
+    click.released = true;
+    click.clicked = second;
+    let t = p.update(&mut c, &input(&[]).with_pointer(Some(click)));
+    assert_eq!(format!("{t:?}"), "Pop");
+    assert_eq!(c.saved_layout(), Some(LEFT_HANDED));
+}

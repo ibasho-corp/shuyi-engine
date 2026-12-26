@@ -5,7 +5,8 @@
 //! vendored JS loaders (`web/mq_js_bundle.js`, and `web/sapp_jsutils.js`
 //! for the JS objects some plugins hand across) and the engine's own
 //! plugins (`web/storage.js` for `localStorage`, `web/gamepad.js` for
-//! controllers, `web/languages.js` for the system's languages,
+//! controllers, `web/mouse.js` for the mouse's side buttons,
+//! `web/languages.js` for the system's languages,
 //! `web/page-files.js` for the files the page hands the game,
 //! and the rest). The shell is built into this tool; see
 //! `web/README.md`, which also says how a game's binary gets the link
@@ -32,24 +33,28 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
+use crate::contract::paths::{emptiable, kept_below};
 use crate::export::paths;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
+use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, WasmOpt};
 
 /// The shell's files: name and contents. `index.html` has `%TITLE%`,
 /// `%WASM%` and `%PACK%` in it, for the game's title, its binary and the
 /// pack beside it (empty for a build that embeds its files).
-const SHELL: [(&str, &str); 10] = [
+const SHELL: [(&str, &str); 12] = [
     ("index.html", include_str!("../web/index.html")),
     ("mq_js_bundle.js", include_str!("../web/mq_js_bundle.js")),
     ("sapp_jsutils.js", include_str!("../web/sapp_jsutils.js")),
     ("storage.js", include_str!("../web/storage.js")),
     ("gamepad.js", include_str!("../web/gamepad.js")),
+    ("mouse.js", include_str!("../web/mouse.js")),
     ("languages.js", include_str!("../web/languages.js")),
     ("sound.js", include_str!("../web/sound.js")),
     ("player-files.js", include_str!("../web/player-files.js")),
     ("page-files.js", include_str!("../web/page-files.js")),
     ("pack-file.js", include_str!("../web/pack-file.js")),
+    ("net.js", include_str!("../web/net.js")),
 ];
 
 /// Where a file of [`SHELL`] comes from, for `NOTICES.txt`.
@@ -62,17 +67,19 @@ enum Origin {
 }
 
 /// Each file of [`SHELL`], by name, and where it comes from.
-const SHELL_NOTICES: [(&str, Origin); 10] = [
+const SHELL_NOTICES: [(&str, Origin); 12] = [
     ("index.html", Origin::Engine),
     ("mq_js_bundle.js", Origin::Vendored),
     ("sapp_jsutils.js", Origin::Vendored),
     ("storage.js", Origin::Engine),
     ("gamepad.js", Origin::Engine),
+    ("mouse.js", Origin::Engine),
     ("languages.js", Origin::Engine),
     ("sound.js", Origin::Engine),
     ("player-files.js", Origin::Engine),
     ("page-files.js", Origin::Engine),
     ("pack-file.js", Origin::Engine),
+    ("net.js", Origin::Engine),
 ];
 
 /// The row of [`notices::FILES`] of the shell's file `name`.
@@ -122,6 +129,7 @@ pub(crate) const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Parsed `web` arguments.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Options {
     /// Whether to build with `--release` (and run `wasm-opt` afterwards).
     pub release: bool,
@@ -267,10 +275,9 @@ fn target_dir_of(
 /// names and tools the build leaves; a binary that still holds them after
 /// it is refused, naming the sections.
 pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result<String, String> {
-    let cargo = crate::cargo();
     let target = target_dir(root);
     let workspace = workspace_root(root);
-    let mut build = Command::new(cargo);
+    let mut build = crate::cargo_command();
     build.args(cargo_args(rules, options)).current_dir(root);
     match &options.content {
         Some(content) => build.env(crate::export::CONTENT, content),
@@ -279,7 +286,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
     if options.release {
         let outside = paths::outside(root, &workspace);
         let remaps = paths::remaps(&workspace, &target, &rules.package, &outside);
-        build.env(paths::ENCODED, paths::remapped_flags_here(&remaps));
+        build.env(paths::ENCODED, paths::remapped_flags_here(&[], &remaps));
         build.env("CARGO_PROFILE_RELEASE_STRIP", "true");
     }
     let status = build
@@ -292,7 +299,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
         let needles = paths::needles(&[root, &workspace]);
         paths::check_file(&wasm_artifact_path(rules, &target, options), &needles)?;
     }
-    let encoded = crate::export::live_link::encoded_flags(options.release, &[]);
+    let encoded = crate::export::live_link::encoded_flags(options.release, &[], &[]);
     let mut works = notices::built_crates(
         root,
         &rules.package,
@@ -352,8 +359,16 @@ pub(crate) fn package(
         fs::remove_dir_all(&staging).map_err(|e| format!("clear {}: {e}", staging.display()))?;
     }
     fs::create_dir_all(&staging).map_err(|e| format!("create {}: {e}", staging.display()))?;
-    let made = fill(opt, rules, root, &staging, &wasm_src, options, works)
-        .and_then(|size| publish(&staging, &dist).map(|()| size));
+    let made = fill(opt, rules, root, &staging, &wasm_src, options, works).and_then(|size| {
+        // A build the next one would refuse isn't published.
+        match kept_below(&staging).map_err(|e| format!("read {}: {e}", staging.display()))? {
+            Some(kept) => Err(format!(
+                "the web build would hold {}, and no later build could replace `web.dist`",
+                kept.strip_prefix(&staging).unwrap_or(&kept).display()
+            )),
+            None => publish(&staging, &dist).map(|()| size),
+        }
+    });
     // Nothing is left to keep: on success its files have moved.
     let _ = fs::remove_dir_all(&staging);
     Ok(format!("{} ({} bytes)", dist.display(), made?))
@@ -361,7 +376,7 @@ pub(crate) fn package(
 
 /// `path` absolute with its `.` and `..` worked out, without reading the
 /// disk: what it names need not exist yet.
-fn resolved(path: &Path) -> PathBuf {
+pub(crate) fn resolved(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut out = PathBuf::new();
     for part in absolute.components() {
@@ -398,15 +413,17 @@ fn refuse_dist(rules: &Web, root: &Path, dist: &Path, wasm: &Path) -> Result<(),
             ));
         }
     }
-    for marker in [".git", "Cargo.toml"] {
-        if dist.join(marker).exists() {
-            return Err(format!(
-                "`web.dist` is `{configured}`, and each build replaces all of it, which holds \
-                 {marker}: give the web build a folder of its own, such as `dist/web`"
-            ));
-        }
-    }
-    Ok(())
+    // No proof is asked: its files are served as they are, and a folder of
+    // an older build has no mark.
+    // Asked of the path as written: `dist` has its `..` worked out already.
+    emptiable(root, &root.join(configured), |_| true)
+        .map(drop)
+        .map_err(|unfit| {
+            format!(
+                "`web.dist` is `{configured}`, and each build replaces all of it, but it {unfit}: \
+             give the web build a folder of its own, such as `dist/web`"
+            )
+        })
 }
 
 /// Replaces everything in `dist` with what is in `staging`. The folder
@@ -484,17 +501,8 @@ fn fill(
     if options.release {
         match run_wasm_opt(opt, &wasm_dst) {
             WasmOptRun::Ran => check_sections(&wasm_dst)?,
-            WasmOptRun::Missing if options.require_wasm_opt => {
-                return Err(format!(
-                    "{NO_WASM_OPT}, and a release export needs it: {WASM_OPT_HELP}; or set \
-                     `export.wasm_opt: optional` in {}",
-                    crate::project::FILE
-                ));
-            }
-            WasmOptRun::Failed if options.require_wasm_opt => {
-                return Err("wasm-opt failed, and a release export needs it".to_owned());
-            }
-            WasmOptRun::Missing | WasmOptRun::Failed => {}
+            WasmOptRun::Failed(why) if options.require_wasm_opt => return Err(why),
+            WasmOptRun::Failed(_) => {}
         }
     }
 
@@ -626,103 +634,53 @@ pub fn copy_tree(src: &Path, dst: &Path, keep: &dyn Fn(&Path) -> bool) -> Result
     Ok(copied)
 }
 
-/// Runs `wasm-opt -Oz` on a wasm binary, abstracted so tests can substitute a
-/// fake instead of depending on a real `wasm-opt` install (which `shuyi web`
-/// warns of when absent, and a release `export web` refuses).
-pub(crate) trait WasmOpt {
-    /// Optimizes `input` into `output` (mirroring `wasm-opt -Oz
-    /// --strip-debug --strip-producers -o <output> <input>`).
-    /// `Ok(true)`/`Ok(false)` is a completed process's exit status; `Err`
-    /// means it couldn't be spawned at all (not on `PATH`, say).
-    fn optimize(&self, input: &Path, output: &Path) -> Result<bool, String>;
-}
-
 /// What became of `wasm-opt` in a build ([`run_wasm_opt`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum WasmOptRun {
     /// It ran, and its output replaced the binary.
     Ran,
-    /// It ran and failed, or its output couldn't replace the binary: the
-    /// binary is as the build left it.
-    Failed,
-    /// It isn't installed: the binary is as the build left it.
-    Missing,
+    /// It isn't installed, it failed, or its output couldn't replace the
+    /// binary, which is as the build left it: the error of a build that
+    /// needs it.
+    Failed(String),
 }
-
-/// The start of the error of a release export with no `wasm-opt`.
-pub(crate) const NO_WASM_OPT: &str = "wasm-opt isn't installed";
-
-/// How to install `wasm-opt`.
-pub(crate) const WASM_OPT_HELP: &str = "install Binaryen, which has it, and put its `bin` \
-                                        folder on PATH: `apt-get install binaryen`, `brew \
-                                        install binaryen`, MSYS2's `pacman -S \
-                                        mingw-w64-x86_64-binaryen`, or a release from \
-                                        github.com/WebAssembly/binaryen";
-
-/// The Wasm features the pinned Rust turns on for [`TARGET`]
-/// (`rustc --print cfg --target wasm32-unknown-unknown`), named as Binaryen
-/// names them. A stripped binary has no `target_features` section to read
-/// them from, so `wasm-opt` is told: without them it validates the binary as
-/// the first Wasm, and refuses it.
-pub(crate) const WASM_FEATURES: [&str; 6] = [
-    "bulk-memory",
-    "multivalue",
-    "mutable-globals",
-    "nontrapping-float-to-int",
-    "reference-types",
-    "sign-ext",
-];
 
 /// The custom sections a shipped Wasm binary never holds: the functions'
 /// names and the tools that made it.
 pub(crate) const NAMED_SECTIONS: [&str; 2] = ["name", "producers"];
 
-/// The real `wasm-opt` binary on `PATH`.
-pub(crate) struct RealWasmOpt;
-
-impl WasmOpt for RealWasmOpt {
-    /// Not covered by mutation testing (`.cargo/mutants.toml` leaves it
-    /// out): its only job is spawning an optional external tool that isn't
-    /// guaranteed to be installed anywhere tests run, so there's no way to
-    /// exercise it without one; [`package`]'s tests cover every branch of
-    /// the logic that consumes its result via a fake [`WasmOpt`] instead.
-    fn optimize(&self, input: &Path, output: &Path) -> Result<bool, String> {
-        Command::new("wasm-opt")
-            .args(["-Oz", "--strip-debug", "--strip-producers"])
-            .args(WASM_FEATURES.map(|feature| format!("--enable-{feature}")))
-            .arg("-o")
-            .arg(output)
-            .arg(input)
-            .status()
-            .map(|status| status.success())
-            .map_err(|e| e.to_string())
-    }
-}
-
 /// Runs `opt` on `wasm_path` in place, replacing it with the optimized
-/// output on success, and says what became of it. A tool that isn't
-/// installed is a warning naming it and how to install it. Whatever a failed
-/// run left behind isn't shipped.
+/// output on success, and says what became of it, warning when it didn't
+/// run. Whatever a failed run left behind isn't shipped.
 fn run_wasm_opt(opt: &impl WasmOpt, wasm_path: &Path) -> WasmOptRun {
     let optimized = wasm_path.with_extension("wasm.opt");
-    let outcome = match opt.optimize(wasm_path, &optimized) {
-        Ok(true) => match fs::rename(&optimized, wasm_path) {
-            Ok(()) => WasmOptRun::Ran,
-            Err(e) => {
-                eprintln!("web: wasm-opt ran but replacing the binary failed: {e}");
-                WasmOptRun::Failed
+    let outcome = match wasm_opt::optimize(opt, wasm_path, &optimized) {
+        Ok(library) => {
+            if let Some(library) = library {
+                eprintln!("web: wasm-opt was {}", library.said());
             }
-        },
-        Ok(false) => {
-            eprintln!("web: wasm-opt exited with a failure, skipping optimization");
-            WasmOptRun::Failed
+            match fs::rename(&optimized, wasm_path) {
+                Ok(()) => WasmOptRun::Ran,
+                Err(e) => {
+                    let why = format!("wasm-opt ran but replacing the binary failed: {e}");
+                    eprintln!("web: {why}");
+                    WasmOptRun::Failed(why)
+                }
+            }
         }
-        Err(_) => {
-            eprintln!(
-                "web: warning: {NO_WASM_OPT}, so the binary isn't optimized, and nothing checks \
-                 that it holds no names: {WASM_OPT_HELP}"
-            );
-            WasmOptRun::Missing
+        Err(fault) => {
+            match &fault {
+                Fault::Broken(why) => {
+                    eprintln!(
+                        "web: warning: wasm-opt failed, so the binary isn't optimized: {why}"
+                    );
+                }
+                Fault::Missing => eprintln!(
+                    "web: warning: {NO_WASM_OPT}, so the binary isn't optimized, and nothing \
+                     checks that it holds no names: {WASM_OPT_HELP}"
+                ),
+            }
+            WasmOptRun::Failed(fault.refusal())
         }
     };
     let _ = fs::remove_file(&optimized);
@@ -789,10 +747,17 @@ pub(crate) fn check_sections(wasm: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
+    use std::io;
+
     use super::*;
+    use crate::wasm_opt::tests::{Machine, ended};
+    use crate::wasm_opt::{Ended, WASM_FEATURES};
 
     /// The Rust side of `web/gamepad.js`: the engine's web pads.
     const PADS_WEB: &str = include_str!("../../app/src/pads/web.rs");
+    /// The Rust side of `web/mouse.js`: the mouse's side buttons.
+    const POINTER_WEB: &str = include_str!("../../app/src/pointer/web.rs");
     /// The Rust side of `web/languages.js`: the system's languages.
     const LANGUAGES_WEB: &str = include_str!("../../app/src/languages/web.rs");
     /// The Rust side of `web/storage.js`: the engine's web saves.
@@ -811,11 +776,21 @@ mod tests {
     /// The Rust side of `web/pack-file.js`: the pack beside the page.
     const PACK_FILE: &str = include_str!("../../app/src/pack_file.rs");
 
+    /// The Rust side of `web/net.js`: the page's `WebSocket`s.
+    const WEB_SOCKET: &str = include_str!("../../app/src/web_socket.rs");
+
     struct FakeWasmOpt<F>(F);
 
+    /// Given the input and the output: whether it succeeded, or an error
+    /// for one that isn't installed.
     impl<F: Fn(&Path, &Path) -> Result<bool, String>> WasmOpt for FakeWasmOpt<F> {
-        fn optimize(&self, input: &Path, output: &Path) -> Result<bool, String> {
-            (self.0)(input, output)
+        fn run(&self, args: &[OsString], _first: Option<&Path>) -> io::Result<Ended> {
+            let [.., output, input] = args else {
+                panic!("{args:?}")
+            };
+            let ok = (self.0)(Path::new(input), Path::new(output))
+                .map_err(|e| io::Error::new(io::ErrorKind::NotFound, e))?;
+            Ok(ended(i32::from(!ok), "its last line\n"))
         }
     }
 
@@ -1060,11 +1035,13 @@ mod tests {
             ),
             ("storage.js", ""),
             ("gamepad.js", ""),
+            ("mouse.js", ""),
             ("languages.js", ""),
             ("sound.js", ""),
             ("player-files.js", ""),
             ("page-files.js", ""),
             ("pack-file.js", ""),
+            ("net.js", ""),
         ] {
             assert_eq!(
                 fs::read_to_string(dist.join(name)).unwrap(),
@@ -1242,6 +1219,22 @@ mod tests {
         fs::write(root.join("voice"), "a file").unwrap();
         package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
         assert!(!voice.exists());
+        // A build the next one could not replace is not published.
+        fs::remove_file(root.join("voice")).unwrap();
+        fs::create_dir_all(root.join("voice/en/Cargo.toml")).unwrap();
+        let err = package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        assert!(err.contains("Cargo.toml"), "{err}");
+        assert!(!voice.exists() && root.join("dist/web").is_dir());
+        // Nor is a `dist` named through a link and back: the system's folder
+        // is not the one on paper.
+        fs::create_dir_all(root.join("elsewhere/sub")).unwrap();
+        crate::contract::paths::link(&root.join("elsewhere/sub"), &root.join("back"));
+        let through = Web {
+            dist: "back/../dist/web".to_owned(),
+            ..rules()
+        };
+        let err = package(&opt, &through, &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        assert!(err.contains("back"), "{err}");
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -1314,13 +1307,16 @@ mod tests {
         fs::write(&wasm, b"built").unwrap();
         assert_eq!(run_wasm_opt(&ran, &wasm), WasmOptRun::Ran);
         assert_eq!(fs::read(&wasm).unwrap(), b"opt");
-        for (result, outcome) in [
-            (Ok(false), WasmOptRun::Failed),
-            (Err("not found".to_owned()), WasmOptRun::Missing),
+        for (result, says) in [
+            (Ok(false), "wasm-opt failed"),
+            (Err("not found".to_owned()), NO_WASM_OPT),
         ] {
             fs::write(&wasm, b"built").unwrap();
             let opt = FakeWasmOpt(|_: &Path, _: &Path| result.clone());
-            assert_eq!(run_wasm_opt(&opt, &wasm), outcome);
+            let WasmOptRun::Failed(why) = run_wasm_opt(&opt, &wasm) else {
+                panic!("{says}");
+            };
+            assert!(why.starts_with(says), "{why}");
             assert_eq!(fs::read(&wasm).unwrap(), b"built");
         }
         fs::remove_dir_all(&root).unwrap();
@@ -1332,6 +1328,31 @@ mod tests {
             require_wasm_opt: true,
             ..release()
         }
+    }
+
+    /// The owner's machine: Windows would hand `wasm-opt` another compiler's
+    /// library, and it works only with its own toolchain's.
+    #[test]
+    fn a_release_that_needs_wasm_opt_is_made_with_its_toolchains_library() {
+        let root = fixture("package-library");
+        write_wasm(&root, &release(), b"unoptimized");
+        let mut machine = Machine::with_a_wrong_library_on_path();
+        machine.writes = wasm_with(&[]);
+        package(
+            &machine,
+            &rules(),
+            &root,
+            &root.join("target"),
+            &required(),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read(root.join("dist/web/the-game.wasm")).unwrap(),
+            wasm_with(&[])
+        );
+        assert_eq!(machine.ran(), [Some(machine.toolchain())]);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     /// The smallest Wasm binary, with a custom section for each of `names`.
@@ -1721,6 +1742,55 @@ mod tests {
     }
 
     #[test]
+    fn mouse_js_provides_exactly_the_functions_the_app_imports() {
+        // A function missing on either side only shows up in the browser,
+        // as a warning and side buttons that do nothing.
+        let js = shell("mouse.js");
+        let provided: Vec<String> = identifiers_starting(js, "importObject.env.shuyi_mouse_")
+            .iter()
+            .map(|name| name.replace("importObject.env.", ""))
+            .collect();
+        let imported: Vec<String> = identifiers_starting(POINTER_WEB, "safe fn shuyi_mouse_")
+            .iter()
+            .map(|name| name.replace("safe fn ", ""))
+            .collect();
+        assert_eq!(
+            imported,
+            [
+                "shuyi_mouse_down",
+                "shuyi_mouse_pressed",
+                "shuyi_mouse_released"
+            ]
+        );
+        assert_eq!(provided, imported);
+    }
+
+    #[test]
+    fn mouse_js_version_matches_the_app() {
+        let js = shell("mouse.js");
+        assert_eq!(
+            number_after(js, "var VERSION = "),
+            number_after(POINTER_WEB, "const PLUGIN_VERSION: u32 = ")
+        );
+        assert!(js.contains("version: VERSION"));
+        assert!(js.contains(r#"name: "shuyi_mouse""#));
+        assert!(POINTER_WEB.contains("fn shuyi_mouse_crate_version() -> u32"));
+    }
+
+    #[test]
+    fn index_html_loads_mouse_js_between_the_bundle_and_the_game() {
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
+        let mouse = at(r#"<script src="mouse.js">"#);
+        let load = at(r#"load("%WASM%")"#);
+        assert!(bundle < mouse && mouse < load);
+    }
+
+    #[test]
     fn languages_js_provides_exactly_the_functions_the_app_imports() {
         // A function missing on either side only shows up in the browser,
         // as a warning and a game that never hears the system's languages.
@@ -1812,6 +1882,21 @@ mod tests {
     }
 
     #[test]
+    fn index_html_keeps_the_mouses_other_buttons_over_the_canvas_for_the_game() {
+        // A right click opens no menu, and the side buttons leave no page
+        // (ADR-0213).
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let canvas = at(r#"<canvas id="glcanvas""#);
+        let menu = at(r#"canvas.addEventListener("contextmenu", (e) => e.preventDefault());"#);
+        let side = at("if (e.button === 3 || e.button === 4) e.preventDefault();");
+        assert!(canvas < menu && menu < side);
+    }
+
+    #[test]
     fn index_html_loads_gamepad_js_between_the_bundle_and_the_game() {
         // The plugin registers itself with the bundle's
         // `miniquad_add_plugin`, and must have done so before `load(...)`.
@@ -1824,6 +1909,105 @@ mod tests {
         let gamepad = at(r#"<script src="gamepad.js">"#);
         let load = at(r#"load("%WASM%")"#);
         assert!(bundle < gamepad && gamepad < load);
+    }
+
+    #[test]
+    fn net_js_provides_exactly_the_functions_the_app_imports() {
+        // A function missing on either side only shows up in the browser,
+        // as a warning and a page whose link never opens. The Rust side
+        // declares those that take a pointer `unsafe fn`, the rest `safe fn`.
+        let js = shell("net.js");
+        let provided: Vec<String> = identifiers_starting(js, "importObject.env.shuyi_net_")
+            .iter()
+            .map(|name| name.replace("importObject.env.", ""))
+            .collect();
+        let mut imported: Vec<String> = ["safe fn shuyi_net_", "unsafe fn shuyi_net_"]
+            .iter()
+            .flat_map(|prefix| identifiers_starting(WEB_SOCKET, prefix))
+            .map(|name| name.replace("unsafe fn ", "").replace("safe fn ", ""))
+            .collect();
+        imported.sort();
+        assert_eq!(
+            imported,
+            [
+                "shuyi_net_buffered",
+                "shuyi_net_close",
+                "shuyi_net_close_code",
+                "shuyi_net_close_reason",
+                "shuyi_net_hash",
+                "shuyi_net_hash_len",
+                "shuyi_net_next_kind",
+                "shuyi_net_next_len",
+                "shuyi_net_open",
+                "shuyi_net_query",
+                "shuyi_net_query_len",
+                "shuyi_net_send",
+                "shuyi_net_send_bytes",
+                "shuyi_net_state",
+                "shuyi_net_take",
+            ]
+        );
+        assert_eq!(provided, imported);
+        // Strings cross at a pointer and a length, never as JS objects.
+        assert!(!js.contains("js_object"), "net.js passes no JS objects");
+        assert!(js.contains("var MAX_QUEUED = 64 * 1024 * 1024;"));
+    }
+
+    #[test]
+    fn net_js_counts_text_and_binary_messages_against_one_cap() {
+        // Every received message goes through `enqueue`, which alone reads
+        // MAX_QUEUED, so text and binary share the queue's cap (ticket
+        // 1142); the kinds are the Rust side's.
+        let js = shell("net.js");
+        assert_eq!(
+            js.matches("enqueue(socket, ").count(),
+            3,
+            "defined, and called twice"
+        );
+        assert!(js.contains("enqueue(socket, encoder.encode(event.data), TEXT)"));
+        assert!(js.contains("enqueue(socket, new Uint8Array(event.data), BINARY)"));
+        assert_eq!(js.matches("socket.queue.push(").count(), 1);
+        assert_eq!(js.matches("socket.queued += ").count(), 1);
+        assert!(js.contains("if (socket.queued + cost > MAX_QUEUED) {"));
+        assert!(js.contains("var MESSAGE_COST = 64;"));
+        assert!(js.contains(r#"ws.binaryType = "arraybuffer";"#));
+        assert_eq!(
+            number_after(js, "var TEXT = "),
+            number_after(WEB_SOCKET, "const TEXT: i32 = ")
+        );
+        assert_eq!(
+            number_after(js, "var BINARY = "),
+            number_after(WEB_SOCKET, "const BINARY: i32 = ")
+        );
+        assert_eq!(
+            number_after(js, "var NEVER_OPENED = "),
+            number_after(WEB_SOCKET, "const NEVER_OPENED: i32 = ")
+        );
+    }
+
+    #[test]
+    fn net_js_version_matches_the_app() {
+        let js = shell("net.js");
+        assert_eq!(
+            number_after(js, "var VERSION = "),
+            number_after(WEB_SOCKET, "const PLUGIN_VERSION: u32 = ")
+        );
+        assert!(js.contains("version: VERSION"));
+        assert!(js.contains(r#"name: "shuyi_net""#));
+        assert!(WEB_SOCKET.contains("fn shuyi_net_crate_version() -> u32"));
+    }
+
+    #[test]
+    fn index_html_loads_net_js_between_the_bundle_and_the_game() {
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
+        let net = at(r#"<script src="net.js">"#);
+        let load = at(r#"load("%WASM%")"#);
+        assert!(bundle < net && net < load);
     }
 
     #[test]

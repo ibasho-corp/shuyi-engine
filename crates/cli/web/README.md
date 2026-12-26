@@ -28,7 +28,10 @@ itself, so a game needs no copy of its own.
   press, click or touch until it runs: browsers keep audio off until the
   player's gesture, and the bundle's own unlock gives up after the first
   key.
-- `mq_js_bundle.js`: macroquad's JS loader, vendored (see below). It already
+- `mq_js_bundle.js`: macroquad's JS loader, vendored (see below). The web
+  build runs on it, not on `wasm-bindgen` (game ADR-0034): a crate that
+  needs `wasm-bindgen` doesn't work in the web build without a JS plugin
+  of our own. It already
   calls `preventDefault` on the sokol-mapped arrow/space/tab keys inside its
   own `canvas.onkeydown` handler; `index.html` adds a small backstop
   `keydown` listener for browser shortcuts it doesn't cover (Page Up/Down,
@@ -41,12 +44,15 @@ itself, so a game needs no copy of its own.
   not vendored. See below.
 - `gamepad.js`: controllers, a miniquad JS plugin over the browser's
   Gamepad API. The engine's own code, not vendored. See below.
+- `mouse.js`: the mouse's back and forward buttons, a miniquad JS plugin
+  over the canvas's mouse events, which miniquad's bundle reads as one
+  button. The engine's own code, not vendored. See below.
 - `languages.js`: the system's languages, a miniquad JS plugin over the
   browser's `navigator.languages`, which a game picks its first language
   from. The engine's own code, not vendored. See below.
-- `sound.js`: sound output, a miniquad JS plugin over Web Audio, which a build
-  with `shuyi-app`'s `in-house-sound` feature plays through. The engine's own
-  code, not vendored. See below.
+- `sound.js`: sound output, a miniquad JS plugin over Web Audio, which
+  every web build plays through. The engine's own code, not vendored. See
+  below.
 - `player-files.js`: the files the player keeps, a miniquad JS plugin
   that offers the browser a file (a download: a game's export, the debug
   menu's "Save session") and opens its file picker for a file the game
@@ -60,6 +66,9 @@ itself, so a game needs no copy of its own.
   streams the pack a release export ships (`<package>.pack`), starts the
   game once its index has arrived, and hands the game the rest as it
   comes. The engine's own code, not vendored. See below.
+- `net.js`: WebSockets, a miniquad JS plugin over the browser's
+  `WebSocket`, which a debug build's live link and a game's online play
+  dial out on. The engine's own code, not vendored. See below.
 
 In `dist`, each vendored script starts with one line naming its work
 and pointing at the notices, then the committed file:
@@ -128,9 +137,26 @@ home and the game's folders, and refused with `SH3009` if one is there.
 
 ## Vendored `mq_js_bundle.js`
 
+Every workaround of the bundle and of the plugins' loader (the local
+patch below, `index.html`'s `register_plugin`, its audio, focus and key
+backstops, the wheel's sign in `pointer.rs`, `--allow-undefined`) and
+every miniquad plugin here has its row in
+[`crates/app/WORKAROUNDS.md`](../../app/WORKAROUNDS.md), with what removes
+it; `cargo xtask check-pins` rule 6 keeps that register whole.
+
 - Source: https://github.com/not-fl3/macroquad, `js/mq_js_bundle.js`.
-- Version: matches the `macroquad` crate version pinned in the workspace
-  `Cargo.lock` (currently `0.4.16`).
+- Version: the `macroquad` the workspace pins exactly:
+  - Pinned: `macroquad = "=0.4.16"` (miniquad `=0.4.11` follows, exact in
+    macroquad's own manifest).
+
+  The bundle is one file, so it still carries the `macroquad_audio` plugin
+  of quad-snd, macroquad's sound, which no build calls since ticket 3079.
+
+  `cargo xtask check-pins` rule 5 fails a requirement that isn't exact or
+  names another version than these lines and `notices.rs`'s row (ticket
+  3346): a game's own `Cargo.lock` would otherwise take a newer macroquad
+  while `shuyi web` writes this loader, whose `gl.js` part refuses another
+  miniquad at load.
 - **No git tag `v0.4.16` exists in the macroquad repo** (its tags jump from
   `v0.4.14` straight to `v0.4.1x`+ series releases that were published to
   crates.io from untagged commits). Vendored instead from the exact commit
@@ -156,8 +182,8 @@ miniquad, the `quad-*` crates, `sapp-jsutils` and `gilrs` together (the
 ## Vendored `sapp_jsutils.js`
 
 - Source https://github.com/not-fl3/sapp-jsutils, `js/sapp_jsutils.js`.
-  Version matches the `sapp-jsutils` crate `shuyi-app` depends on
-  (currently `0.1.7`); the file ships inside the published crate itself
+  Version: the `sapp-jsutils` crate `shuyi-app` pins exactly
+  (Pinned: `sapp-jsutils = "=0.1.7"`, `check-pins` rule 5); the file ships inside the published crate itself
   (`js/sapp_jsutils.js`), so it was copied straight from there rather than
   from GitHub. License: dual MIT/Apache-2.0 per the crate's `Cargo.toml`;
   upstream ships no `LICENSE` file at all, so the standard MIT text was
@@ -311,6 +337,62 @@ version of the crate and update this note. It comes in Dependabot's
 - `index.html` loads it after `mq_js_bundle.js` (it calls the bundle's
   `miniquad_add_plugin`) and before `load(...)`.
 
+## The engine's own `mouse.js`
+
+- Exposes the mouse's back and forward buttons (the events' buttons 3 and
+  4, which miniquad's bundle hands the game as one `Unknown` button) to
+  `crates/app/src/pointer/web.rs` as its `shuyi_mouse_*` functions, each a
+  mask with bit 0 back and bit 1 forward: pressed since the last call,
+  released since the last call, and down now. The two files must list the
+  same functions and the same plugin version: `shuyi-cli`'s tests fail
+  otherwise.
+- A press counts on the canvas (`mousedown` there); its release counts
+  wherever it happens (`mouseup` on the window). `index.html` cancels the
+  browser's history step on their release over the canvas.
+- `index.html` loads it after `mq_js_bundle.js` and before `load(...)`.
+
+## The engine's own `net.js`
+
+- Exposes the browser's `WebSocket` to `crates/app/src/web_socket.rs` as
+  its `shuyi_net_*` functions: open a socket to a URL (its `binaryType` is
+  `arraybuffer`), read its state (0 connecting, 1 open, 2 closed), send a
+  text or a binary message, read what the browser holds unsent
+  (`bufferedAmount`), read the next received message's length and kind (0
+  text, 1 binary) and take it, read how it closed, close it, and read the
+  page's `location.hash` and `location.search`. The two files must list
+  the same functions and the same plugin version (`VERSION` here,
+  `PLUGIN_VERSION` there, 2 since ticket 1142): `shuyi-cli`'s tests fail
+  otherwise.
+- Strings cross as UTF-8 at a pointer and a length, never as
+  `sapp_jsutils.js`'s objects. The Rust functions that take a pointer
+  are `unsafe fn`, each called by one safe function.
+- Received messages, text and binary, wait in each socket's one queue
+  until the game takes them, a frame at a time; past 64 MiB waiting, of
+  both kinds together and 64 bytes more for each message (so empty ones
+  can't pile up), the socket is closed: `shuyi_net_close_code` reads
+  1009, and `shuyi_net_close_reason` says why. A `shuyi-cli` test holds every message to the one
+  `enqueue` that checks the cap.
+- How a socket closed: `shuyi_net_close_code` is -1 until the browser's
+  close event, 0 when it closed before it ever opened (a refused or failed
+  connect: the browser tells the page no more), else the event's code,
+  with its reason from `shuyi_net_close_reason`. A socket Rust closed is
+  forgotten at once.
+- A game's online play uses it through `shuyi_app::net::WsClient` (ticket
+  1142, `shuyi-app`'s `net` feature), which `shuyi::net::connect` adapts:
+  sends made before the socket opens wait in Rust and go when a frame sees
+  it open, the outbound cap counts those and `bufferedAmount`, and the
+  connect timeout is read on the loop's clock each frame. The page's
+  `?server=<url>` (`shuyi::net::page_server()`) is read from
+  `location.search`. Try it by hand against `cargo run -p shuyi-app
+  --example ws-echo --features net -- <port>`, a page opened with
+  `?server=ws://127.0.0.1:<port>`.
+- The live link's page uses it (ticket 2522, ADR-0190): a debug build
+  with `shuyi-app`'s `link` feature reads the hash, and with
+  `#link=<host:port>&token=<token>` there dials `shuyi attach --serve`.
+  Without it, nothing dials, and a game without the feature imports
+  none of these functions.
+- `index.html` loads it after `mq_js_bundle.js` and before `load(...)`.
+
 ## The engine's own `languages.js`
 
 - Exposes the browser's languages (`navigator.languages`, else
@@ -327,8 +409,7 @@ version of the crate and update this note. It comes in Dependabot's
 ## The engine's own `sound.js`
 
 - It and `crates/sound-out/src/sys.rs` list the same `shuyi_sound_*` functions and
-  the same plugin version: `shuyi-cli`'s tests fail otherwise. A build without
-  `in-house-sound` never calls it, and the loader logs that it is unused.
+  the same plugin version: `shuyi-cli`'s tests fail otherwise.
 - **What it needs:** a secure context (HTTPS, or `localhost`), as `AudioWorklet`
   does. No cross-origin isolation, no special headers and no atomics: nothing is
   shared but messages. A page's Content Security Policy has to allow `blob:` in
@@ -364,7 +445,9 @@ stripped binary has no `target_features` section to read them from; a test
 keeps the list equal to `rustc --print cfg`'s), then refuses a
 binary that still holds a `name` or `producers` section; without `wasm-opt` on
 `PATH` it prints a warning naming it and how to install it, and skips that
-step. A release `shuyi export web` fails there instead, unless `shuyi.ron`'s
+step, as it does when `wasm-opt` fails, saying why. On Windows it gives a
+`wasm-opt.exe` the `libstdc++-6.dll` it needs (`src/wasm_opt.rs`). A release
+`shuyi export web` fails instead, before it compiles the game, unless `shuyi.ron`'s
 `export` part says `wasm_opt: optional`. Writes `NOTICES.txt` beside the page.
 Prints the output folder and the wasm binary's size. Serve that folder over HTTP (any static file server; the
 WASM binary must not be opened as a `file://` URL).
@@ -390,27 +473,43 @@ with [`tools/web-check/check.py`](../../../tools/web-check/check.py)
 every console message, page error and failed request (a status of 400 or
 more, `/favicon.ico` aside). In order:
 
-1. `check.py fixtures`: the three pages in `tools/web-check/fixtures/`
-   must fail, naming a console error, a missing `.wasm` and a canvas of
-   one colour.
-2. `check.py boot` on every example `pages.yml` publishes (each one whose
+1. `check.py fixtures`: the four pages in `tools/web-check/fixtures/`
+   must fail, naming a console error, a missing `.wasm`, a canvas of
+   one colour and a right click that opens the browser's menu.
+2. `check.py js-tests crates/cli/web` (ticket 3598): the shell's JS tests,
+   [`tools/web-check/js-tests/index.html`](../../../tools/web-check/js-tests/index.html),
+   served at `/js-tests/` beside this folder's files. The page loads each
+   plugin under test over stubs of what it calls (`miniquad_add_plugin`,
+   `wasm_memory`, a fake `WebSocket`) and logs a line a case, `js-test: ok
+   <name>` or `js-test: FAIL <name>: <why>`, then `js-test: done`. A
+   `FAIL`, a console error, a page error, a failed request or no `done`
+   fails it. Only `net.js` has cases so far; a plugin gets its own when a
+   ticket changes it. Plain JS, with no npm and no framework. The job runs
+   the checker's `unittest`s first: `test_js_coverage.py` (V8's ranges to
+   lines, and lcov) and `test_check.py` (no request leaves the folders the
+   page is served from).
+3. `check.py boot` on every example `pages.yml` publishes (each one whose
    `shuyi.ron` has a `web` part), built with `cargo shuyi web --release`:
    five seconds of frames, then it fails on a console error, a page error,
-   a failed request, or a canvas of one colour.
-3. The same page with `var register_plugin;` taken out must fail (the
+   a failed request, a canvas of one colour, or a right click or a back or
+   forward button over the canvas that the browser acts on: `index.html`
+   cancels them, as the game binds those buttons (ticket 2415,
+   [ADR-0213](../../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)).
+4. The same page with `var register_plugin;` taken out must fail (the
    error game ticket 0225 fixed).
-4. `check.py frame` on Hello, Grid's page (ticket 3505): a site on
+5. `check.py frame` on Hello, Grid's page (ticket 3505): a site on
    another origin adds it in a frame (shown at once, or late) and
    fullscreens the frame, and in each case a key pressed with no click
    must reach the canvas. A copy that takes no focus on the fullscreen's
    resize must fail. Headless Chromium gives its pages focus, so the frame
    shown late passes there even without the fix; that case was checked by
    hand in Chrome and Edge (the ticket's Completion notes).
-5. `check.py capture` on Hello, Grid's capture build (`cargo shuyi web
+6. `check.py capture` on Hello, Grid's capture build (`cargo shuyi web
    --release --capture`, its `capture/frames.ron` beside the page as
    `capture.ron`) and on the render card (`shuyi-app`'s `render_card`
    example built for `wasm32-unknown-unknown` with `capture`, beside this
-   folder's `index.html` and scripts, at `--size 768x576`). A capture
+   folder's `index.html` and scripts, at `--size 896x784`, 3.5 times the
+   card, so it is drawn at a whole scale and at a fraction). A capture
    build runs its plan, reads the canvas in WebGL and compares it with the
    raster inside the page, and logs a line per capture to the console:
    `shuyi-capture: ` and its line of `capture.txt`, an error when it fails.
@@ -418,8 +517,32 @@ more, `/favicon.ico` aside). In order:
    that frame on the page. `check.py` waits for `done` (two minutes at
    most) and fails on a console error.
 
+The `web-tutorial` job (ticket 3502,
+[ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))
+runs `check.py boot` on every step of the book's project, built as
+`pages.yml` builds it: `cargo shuyi web --release` in its copy with its
+exercises' checks (`cargo xtask exercises --copy`). It runs beside
+`web-render`, in two legs of every other step, and each leg builds its
+steps in one folder, as a release web build's flags name the folder it
+is built in.
+
 Each page's canvas (`page.png`) and console (`console.txt`) are uploaded
 as the job's artifact, and the consoles are in its summary.
+
+**JS coverage.** `js-tests`, and `boot` with `--coverage <file>`, measure
+the plugins' lines as V8 runs them: precise block coverage over Chromium's
+DevTools protocol (`Profiler.startPreciseCoverage` with `callCount` and
+`detailed`, read back with `takePreciseCoverage`; Playwright for Python
+has no `page.coverage`). [`js_coverage.py`](../../../tools/web-check/js_coverage.py)
+turns V8's ranges, which count UTF-16 units, into a count a line, and
+merges each run into one lcov file, its paths from the repository's root
+(`crates/cli/web/net.js`). A script counts only when its name and its
+bytes are those of a file of this folder. The job writes
+`target/web-check/js-coverage.lcov` from `js-tests`, the examples' boots
+and the packed export's, and hands it to the `coverage` job, whose
+SonarCloud scan reads it (`sonar.javascript.lcov.reportPaths`). The two
+vendored files are left out of the measure (`sonar.coverage.exclusions`);
+no file of ours is.
 
 What the runner needed: no GPU, so Chromium draws WebGL with SwiftShader
 (`--use-angle=swiftshader --enable-unsafe-swiftshader`, always, so a
@@ -437,10 +560,15 @@ python3 -m venv .venv
 .venv/bin/pip install --require-hashes -r tools/web-check/requirements.txt
 .venv/bin/python -m playwright install chromium
 .venv/bin/python tools/web-check/check.py boot examples/hello-grid/dist/web
+.venv/bin/python tools/web-check/check.py js-tests crates/cli/web
+.venv/bin/python -m unittest discover -s tools/web-check -p "test_*.py"
 ```
 
 (`.venv\Scripts\` on Windows.) `--out <dir>` says where `page.png` and
-`console.txt` go (`target/web-check/<mode>` unless given), `--seconds N`
+`console.txt` go (`target/web-check/<mode>` unless given), `--coverage
+<file>` the lcov file `boot` and `js-tests` merge into
+(`target/web-check/js-coverage.lcov` for `js-tests` unless given; delete
+it to start over), `--seconds N`
 how long `boot` runs, `--size WxH` the page's size (`784x784`, Hello,
 Grid's window, unless given). `tools/web-check/requirements.txt` is made
 from `requirements.in` by hand with `pip-compile --generate-hashes

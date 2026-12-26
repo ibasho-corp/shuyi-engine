@@ -1,7 +1,7 @@
 name: Long run
 
-# The weekly long run (ticket 3509, ADR-0146): Hello, Grid's and Snake's
-# long scenarios (`examples/<name>/long/*.long.ron`) play headless for
+# The weekly long run (ticket 3509, ADR-0146): Hello, Grid's, Snake's and
+# Trails' long scenarios (`examples/<name>/long/*.long.ron`) play headless for
 # hundreds of thousands of frames, twice, each in a process of its own.
 # A run fails when the live heap or the sounds alive grow past the
 # scenario's slack after its warm-up, or when the second run hashes a
@@ -15,6 +15,13 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
 
 jobs:
   long-run:
@@ -32,6 +39,7 @@ jobs:
         run: bash scripts/setup-linux.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: long-run
       - name: Long runs of Hello, Grid, twice
         working-directory: examples/hello-grid
@@ -40,10 +48,14 @@ jobs:
         if: success() || failure()
         working-directory: examples/snake
         run: cargo shuyi bench --long --twice
+      - name: Long runs of Trails, twice
+        if: success() || failure()
+        working-directory: examples/trails
+        run: cargo shuyi bench --long --twice
       - name: Post the tables
         if: always()
         run: |
-          for game in hello-grid snake; do
+          for game in hello-grid snake trails; do
             table=examples/$game/dist/bench/long-report.md
             if [ -f "$table" ]; then cat "$table" >> "$GITHUB_STEP_SUMMARY"; fi
           done
@@ -54,6 +66,7 @@ jobs:
           path: |
             examples/hello-grid/dist/bench/long-report.*
             examples/snake/dist/bench/long-report.*
+            examples/trails/dist/bench/long-report.*
           retention-days: 30
       # The run's URL goes in through env, never into the script itself.
       - name: Open or update the long-run issue
@@ -70,7 +83,7 @@ jobs:
             gh issue comment "$number" --body "The long run failed again: $RUN_URL"
           else
             gh issue create --label long-run \
-              --title "Long run: a leak or a difference in Hello, Grid" \
+              --title "Long run: a leak or a difference in an example" \
               --body "The weekly long run failed: $RUN_URL
 
           Its report (the \`long-report\` artifact) names the scenario, the heap or sound counts of the first and last quarters, the memory tags that grew most, or the frame where the second run differed. Fix it with a ticket of its own (the \`write-ticket\` skill)."

@@ -322,7 +322,7 @@ fn the_harness_panics_on_an_action_the_game_lacks() {
 }
 
 #[test]
-#[should_panic(expected = "more than 2000 frames in one wait")]
+#[should_panic(expected = "Harness: step 1: wait: at most 33.3 seconds in one step")]
 fn the_harness_panics_on_a_wait_longer_than_its_longest() {
     let mut h: Harness<Toy> = Harness::new(toy::game());
     Script::new(vec![Step::Wait(crate::harness::MAX_WAIT + 1.0)]).play(&mut h);
@@ -406,6 +406,81 @@ fn a_drop_step_drops_the_file_by_its_name_in_one_frame() {
 fn the_harness_panics_on_a_file_it_cant_read() {
     let mut h: Harness<Toy> = Harness::new(toy::game());
     Script::new(vec![Step::Drop("no/such.file".to_owned())]).play(&mut h);
+}
+
+#[test]
+#[cfg(feature = "std")]
+fn a_step_passes_no_frame_only_when_it_says_it_changes_the_game_with_none() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/src/script/tests.rs");
+    // One of each kind, each playing something.
+    let steps = [
+        Step::Keys("Enter".to_owned()),
+        Step::Pad("South".to_owned()),
+        Step::Act("Confirm".to_owned()),
+        Step::Wait(1.0 / 60.0),
+        Step::Crank(15.0),
+        Step::Debug("grid".to_owned()),
+        Step::Drop(file.to_owned()),
+    ];
+    for step in steps {
+        let mut h: Harness<Toy> = Harness::new(toy::game());
+        Script::new(vec![step.clone()]).play(&mut h);
+        let passed = h.frame_count() > 0;
+        assert_eq!(passed, !step.changes_with_no_frame(), "{step}");
+    }
+}
+
+/// What `steps` answer as the toy plays them, and how many frames played.
+fn tried(steps: Vec<Step>) -> (Result<(), String>, u32) {
+    let mut h: Harness<Toy> = Harness::new(toy::game());
+    let answer = Script::new(steps).try_play(&mut h);
+    (answer, h.frame_count())
+}
+
+#[test]
+fn a_step_that_cant_play_is_answered_by_its_number_after_the_steps_before_it() {
+    // An action the keymap in use binds to nothing: the one lookup an
+    // action a layout switch unbound reaches as it plays.
+    let (answer, frames) = tried(vec![keys("Up"), act("Menu")]);
+    assert_eq!(
+        answer.unwrap_err(),
+        "step 2: act: Menu has neither a key nor a button in the player's keymap now"
+    );
+    assert_eq!(frames, 2, "the step before it played");
+    let (answer, frames) = tried(vec![act("Jump")]);
+    assert!(
+        answer
+            .unwrap_err()
+            .starts_with("step 1: act: the game has no action \"Jump\""),
+    );
+    assert_eq!(frames, 0);
+    let (answer, _) = tried(vec![keys("NoSuchKey")]);
+    assert!(answer.unwrap_err().starts_with("step 1: keys: "));
+    let (answer, _) = tried(vec![pad("NoSuchButton")]);
+    assert!(answer.unwrap_err().starts_with("step 1: pad: "));
+    let (answer, _) = tried(vec![Step::Crank(f32::NAN)]);
+    assert!(answer.unwrap_err().starts_with("step 1: crank: "));
+    let (answer, _) = tried(vec![Step::Debug("Not A Channel".to_owned())]);
+    assert!(answer.unwrap_err().starts_with("step 1: debug: "));
+    // A wait too long is refused before any step plays.
+    let (answer, frames) = tried(vec![keys("Up"), Step::Wait(crate::harness::MAX_WAIT + 1.0)]);
+    assert!(answer.unwrap_err().starts_with("step 2: wait: at most "));
+    assert_eq!(frames, 0);
+    assert_eq!(tried(vec![keys("Up"), Step::Wait(0.5)]), (Ok(()), 32));
+}
+
+#[test]
+#[cfg(feature = "std")]
+fn a_dropped_file_that_cant_be_read_is_answered_not_panicked() {
+    // A folder is there but can't be read as a file, on every system.
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/script");
+    let (answer, frames) = tried(vec![Step::Wait(1.0 / 60.0), Step::Drop(folder.to_owned())]);
+    let error = answer.unwrap_err();
+    assert!(
+        error.starts_with(&format!("step 2: drop: {folder}: ")),
+        "{error}"
+    );
+    assert_eq!(frames, 1, "the step before it played");
 }
 
 #[test]

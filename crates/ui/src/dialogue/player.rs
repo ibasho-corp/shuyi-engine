@@ -1,8 +1,9 @@
 //! Playing a dialogue [`Scene`] one text box at a time. [`DialoguePlayer`]
 //! is the state machine only (who stands where, what is said, which reply
-//! choice is open, which music the script asked for, and what the game's
-//! own lines have set: its [`DialogueHooks`]); a dialogue screen draws its
-//! [`View`] and asks for the music.
+//! choice is open, which music the script asked for, what the game's own
+//! lines have set (its [`DialogueHooks`]), and the story's variables as its
+//! `@set` lines leave them); a dialogue screen draws its [`View`] and asks
+//! for the music.
 
 use crate::prelude::*;
 use alloc::borrow::Cow;
@@ -13,6 +14,7 @@ use shuyi_assets::dialogue::{
     CharacterId, ChoiceOption, Directive, LineId, MusicLine, Present, Scene, Side, Step,
 };
 use shuyi_assets::names::Names;
+use shuyi_core::story::{Change, StoryState};
 
 /// What a game adds to playing a scene: its own lines
 /// ([`Directive`]s, such as a place behind the talk) and what they have set
@@ -115,6 +117,7 @@ impl Placed {
 
 /// A portrait on screen: who, with which expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Portrait<'a> {
     /// The character.
     pub character: &'a CharacterId,
@@ -122,9 +125,20 @@ pub struct Portrait<'a> {
     pub expression: &'a str,
 }
 
+impl<'a> Portrait<'a> {
+    /// `character`'s portrait, with `expression`.
+    pub const fn new(character: &'a CharacterId, expression: &'a str) -> Self {
+        Self {
+            character,
+            expression,
+        }
+    }
+}
+
 /// What the screen shows for the current text box, with the game's tokens
 /// filled in.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct View<'a, S> {
     /// The left portrait, if any.
     pub left: Option<Portrait<'a>>,
@@ -186,15 +200,26 @@ struct Reaction {
 /// `@music` lines passed on the way are kept for [`take_music`](Self::take_music).
 /// It plays the scene as it is for those present when it starts: the
 /// lines of an `@if` block whose character isn't there are no part of it,
-/// read or skipped. The game's own lines play on its stage as the scene
-/// reaches them ([`DialogueHooks::direct`]).
+/// read or skipped. It plays over a story's variables
+/// ([`with_story`](Self::with_story)): each `@set` line sets one as the
+/// scene reaches it, read or skipped, and each `@if <test>` is tested
+/// then. The game's own lines play on its stage as the scene reaches them
+/// ([`DialogueHooks::direct`]).
 /// Pure: no drawing, no clock, no sound. Cheap to clone (the scene is
 /// shared), so a copy can be kept as the scene was at a line (a dialogue
 /// log).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DialoguePlayer<H: DialogueHooks> {
-    /// The scene for those present: it has no `@if` blocks.
+    /// The scene for those present: it has no `@if` block of one
+    /// character, and each `@if <test>` it has passed is replaced by the
+    /// part that played.
     scene: Arc<Scene<H::Directive>>,
+    /// Who is there, for the tests that ask.
+    present: Present,
+    /// The story's variables as the scene has left them so far.
+    story: StoryState,
+    /// The story's variables as the scene started.
+    story_start: StoryState,
     /// Fills in the game's tokens and plays its lines.
     hooks: H,
     /// Index of the next scene step (after the text box on screen, or the
@@ -216,11 +241,27 @@ pub struct DialoguePlayer<H: DialogueHooks> {
 
 impl<H: DialogueHooks> DialoguePlayer<H> {
     /// Starts `scene` as it plays for those `present`, at its first text
-    /// box, with `hooks` filling its text and playing the game's lines. A
-    /// scene with nothing to say for them is finished at once.
+    /// box, with `hooks` filling its text and playing the game's lines,
+    /// over a story with no variables set ([`with_story`](Self::with_story)).
+    /// A scene with nothing to say for them is finished at once.
     pub fn new(scene: &Scene<H::Directive>, hooks: H, present: &Present) -> Self {
+        Self::with_story(scene, hooks, present, &StoryState::default())
+    }
+
+    /// Starts `scene` as [`new`](Self::new) does, over the story `story`:
+    /// its `@set` lines change a copy, which [`story`](Self::story) gives,
+    /// and its `@if <test>` blocks test it as playback reaches them.
+    pub fn with_story(
+        scene: &Scene<H::Directive>,
+        hooks: H,
+        present: &Present,
+        story: &StoryState,
+    ) -> Self {
         let mut player = Self {
             scene: Arc::new(scene.resolved(present)),
+            present: present.clone(),
+            story: story.clone(),
+            story_start: story.clone(),
             hooks,
             next: 0,
             reaction: None,
@@ -253,7 +294,25 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
         text_box: usize,
         replies: &[usize],
     ) -> Self {
-        let mut player = Self::new(scene, hooks, present);
+        let story = StoryState::default();
+        Self::from_text_box_with(scene, hooks, present, &story, text_box, replies)
+    }
+
+    /// Starts `scene` over the story `story` and plays it on to its text
+    /// box `text_box`, as [`from_text_box`](Self::from_text_box) does: the
+    /// `@set` lines before it are played too, so [`story`](Self::story) is
+    /// as reading up to that box leaves it, and the text boxes are those of
+    /// [`ParsedScene::text_boxes_with`](shuyi_assets::dialogue::ParsedScene::text_boxes_with)
+    /// over `story`.
+    pub fn from_text_box_with(
+        scene: &Scene<H::Directive>,
+        hooks: H,
+        present: &Present,
+        story: &StoryState,
+        text_box: usize,
+        replies: &[usize],
+    ) -> Self {
+        let mut player = Self::with_story(scene, hooks, present, story);
         let mut replies = replies.iter().copied();
         // The text boxes shown so far, the one on screen among them.
         let mut shown = usize::from(matches!(player.showing, Showing::Text(_)));
@@ -299,13 +358,27 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
         self.hooks.fill(text)
     }
 
+    /// The story's variables as the scene has left them so far.
+    pub fn story(&self) -> &StoryState {
+        &self.story
+    }
+
+    /// What the scene has set so far: the changes from the story it
+    /// started over ([`StoryState::changes_since`]). A turn game sends them
+    /// as one command when the scene ends; applied to the story the scene
+    /// started from, they give [`story`](Self::story).
+    pub fn story_changes(&self) -> Vec<Change> {
+        self.story.changes_since(&self.story_start)
+    }
+
     /// The id of the scene being played.
     pub fn scene_id(&self) -> &str {
         &self.scene.id
     }
 
     /// The scene being played: the one it was started with, as it is for
-    /// those present.
+    /// those present, each `@if <test>` it has passed replaced by the part
+    /// that played.
     pub fn scene(&self) -> &Scene<H::Directive> {
         &self.scene
     }
@@ -466,15 +539,14 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
     /// Applies steps up to the next text box or choice.
     fn step_on(&mut self) {
         if let Some(r) = self.reaction {
-            let steps = self
-                .options(r.choice)
-                .get(r.option)
-                .map_or(&[][..], |o| &o.steps[..]);
-            let rest: Vec<Step<H::Directive>> = steps.iter().skip(r.next).cloned().collect();
-            for (i, step) in (r.next..).zip(rest) {
+            for i in r.next.. {
                 let at = At {
                     step: r.choice,
                     reaction: Some((r.option, i)),
+                };
+                self.open_tests(at);
+                let Some(step) = self.step(at).cloned() else {
+                    break;
                 };
                 if self.apply(&step, at) {
                     self.reaction = Some(Reaction { next: i + 1, ..r });
@@ -484,35 +556,81 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
             // The reaction is over: on with the scene.
             self.reaction = None;
         }
-        let rest: Vec<(usize, Step<H::Directive>)> = self
-            .scene
-            .steps
-            .iter()
-            .cloned()
-            .enumerate()
-            .skip(self.next)
-            .collect();
-        for (index, step) in rest {
-            if let Step::Choice { options } = &step {
-                // A choice without replies (which the validator rejects)
-                // is passed over rather than waiting forever.
-                if !options.is_empty() {
-                    self.showing = Showing::Choice(index, self.last_text);
-                    self.next = index + 1;
-                    return;
-                }
-                continue;
-            }
+        for index in self.next.. {
             let at = At {
                 step: index,
                 reaction: None,
             };
-            if self.apply(&step, at) {
-                self.next = index + 1;
-                return;
+            self.open_tests(at);
+            let Some(step) = self.scene.steps.get(index).cloned() else {
+                break;
+            };
+            match step {
+                // A choice without replies (which the validator rejects)
+                // is passed over rather than waiting forever.
+                Step::Choice { options } if options.is_empty() => {}
+                Step::Choice { .. } => {
+                    self.showing = Showing::Choice(index, self.last_text);
+                    self.next = index + 1;
+                    return;
+                }
+                _ => {
+                    if self.apply(&step, at) {
+                        self.next = index + 1;
+                        return;
+                    }
+                }
             }
         }
         self.showing = Showing::Finished;
+    }
+
+    /// Puts in place of each `@if <test>` at `at` the part that plays
+    /// ([`Self::take_part`]), until what stands there is something else (a
+    /// part may start with another block). A block left in place stays, to
+    /// be passed over as a step that shows nothing, never spun on.
+    fn open_tests(&mut self, at: At) {
+        while let Some(block) = self
+            .step(at)
+            .filter(|s| matches!(s, Step::IfTest { .. }))
+            .cloned()
+        {
+            self.take_part(at);
+            if self.step(at) == Some(&block) {
+                return;
+            }
+        }
+    }
+
+    /// Tests the `@if <test>` at `at` over the story as it is now, and puts
+    /// the part that plays in its place.
+    fn take_part(&mut self, at: At) {
+        let scene = Arc::make_mut(&mut self.scene);
+        let Some(steps) = (match at.reaction {
+            None => Some(&mut scene.steps),
+            Some((option, _)) => match scene.steps.get_mut(at.step) {
+                Some(Step::Choice { options }) => options.get_mut(option).map(|o| &mut o.steps),
+                _ => None,
+            },
+        }) else {
+            return;
+        };
+        let i = at.reaction.map_or(at.step, |(_, i)| i);
+        let Some(Step::IfTest {
+            test,
+            then,
+            otherwise,
+        }) = steps.get_mut(i)
+        else {
+            return;
+        };
+        let present = &self.present;
+        let part = if test.holds(&self.story, &|c| present.has(c)) {
+            core::mem::take(then)
+        } else {
+            core::mem::take(otherwise)
+        };
+        steps.splice(i..=i, part);
     }
 
     /// Applies `step` (found at `at`). Returns whether it is a text box,
@@ -538,21 +656,27 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
             Step::Clear { side: Side::Right } => self.right = None,
             Step::Say {
                 speaker,
-                expression,
+                expression: Some(expression),
                 ..
             } => {
-                if let Some(expression) = expression {
-                    for p in [&mut self.left, &mut self.right].into_iter().flatten() {
-                        if &p.character == speaker {
-                            p.expression.clone_from(expression);
-                        }
+                for p in [&mut self.left, &mut self.right].into_iter().flatten() {
+                    if &p.character == speaker {
+                        p.expression.clone_from(expression);
                     }
                 }
             }
             Step::Music(music) => self.music = Some(music.clone()),
             Step::Directive(directive) => self.hooks.direct(&mut self.stage, directive),
-            // The scene was resolved for those present: it has no blocks.
-            Step::Narrate { .. } | Step::Choice { .. } | Step::If { .. } => {}
+            Step::Set { name, value } => {
+                let present = &self.present;
+                if let Some(value) = value.eval(&self.story, &|c| present.has(c)) {
+                    self.story.set(name.clone(), value);
+                }
+            }
+            // The scene was resolved for those present, and `step_on` takes
+            // each `@if <test>`'s part before it gets here: no blocks reach
+            // this. A step of a later format plays as nothing.
+            _ => {}
         }
         if step.text().is_some() {
             self.showing = Showing::Text(at);

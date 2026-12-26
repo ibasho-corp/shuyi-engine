@@ -3,9 +3,14 @@
 - **Status:** Accepted
 - **Date:** 2026-11-17
 - **Related tickets:** 3407, 2595, 2596, 3050, game#0171
-- **Amends:** ADR-0111 §5 (no artifact **and no cache** embeds the
-  private files; Dependabot's runs get no key) and ADR-0112 §2 step 6
-  (one key, for builds; no Dependabot secret)
+- **Amends:** ADR-0111 §5 (no artifact **and no cache** embeds the private
+  files; Dependabot's runs get no key; no cache either; Dependabot gets no
+  key; who can read the files); ADR-0112 §2 (step 6: one key, for builds; no
+  Dependabot secret)
+- **Governs:** `.github/workflows/ci.yml`, `.github/workflows/export.yml`,
+  `.github/workflows/playtest.yml`, `.github/workflows/mutants.yml`,
+  `crates/cli/src/contract/new/tests.rs`,
+  `templates/shuyi-default/base/.github/workflows/`
 
 ## Context
 
@@ -87,7 +92,7 @@ parses each workflow with `serde_norway`, and applies §1 to every job
 with the action. The guard is one constant there. A job that calls a
 workflow and passes it the key (by name or `secrets: inherit`) must call
 one the test reads: one of its own game's (`./…`) or the engine's
-(`Zafnok/shuyi-engine/.github/workflows/…@…`). Every file under
+(`ibasho-corp/shuyi-engine/.github/workflows/…@…`). Every file under
 `templates/**/.github/workflows/` must come from a part of the template
 and be in a game the test composes, so a workflow of a part no short
 name picks fails until the test makes a game with it. Each rule has a

@@ -3,7 +3,7 @@ id: "2911"
 title: "Parked: Research: ray- and path-traced light and sound as an opt-in module for PCs and current consoles, behind a new ray_tracing capability that every other target lacks"
 type: research
 milestone: "Engine: ray tracing"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: max
 status: blocked
 blocked_by: []
@@ -140,6 +140,18 @@ a question for Nick (the `ask-nick` skill), not a choice made here.
   same on the web if WebGPU runs it. Say which hardware was used; say
   so if no ray-tracing GPU was at hand, and leave the hardware numbers
   to the build tickets.
+- **The named techniques** (added 2026-12-20 from the game-vocabulary
+  list, `docs/ROADMAP.md`): the report gives a verdict, with the
+  capability each needs, for hardware ray tracing against inline ray
+  queries; acceleration structures (a BVH; bottom-level and top-level
+  structures, and who rebuilds them when things move); traced shadows,
+  ambient occlusion, reflections (and a hybrid that starts in screen
+  space and falls back to rays, for 3135), global illumination,
+  translucency and caustics; a path tracer; importance sampling and
+  blue-noise sampling; and denoisers (SVGF and other temporal ones
+  written here, and NRD-style libraries with the license of each
+  stated). The real-time global illumination methods that need no full
+  tracer are 2928's.
 - **The module shape**, recommended, not built: for example
   `shuyi-light-trace` (2D and HD-2D), `shuyi-rt` (3D, beside 3104's
   painter) and `shuyi-acoustics` (sound), or fewer; each module's

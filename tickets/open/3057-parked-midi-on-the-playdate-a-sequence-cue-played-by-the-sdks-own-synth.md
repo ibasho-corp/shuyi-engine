@@ -1,11 +1,12 @@
 ---
 id: "3057"
-title: "Parked: MIDI on the Playdate: a sequence cue played by the SDK's own synth"
+title: "MIDI on the Playdate: a sequence cue played by the SDK's own synth"
 type: feature
 milestone: "Engine: MIDI music"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2206", "3029"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3057 — MIDI on the Playdate
 
-> **Parked** (Nick, 2026-10-17, asked whether MIDI should be parked because the game doesn't need it, chose "Parked"): a follow-up of the parked MIDI tickets (2205, 2206), and a follow-up of parked work is parked, so it starts after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`), after 2206 is unparked and done, and after the Playdate's audio (3029). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): MIDI moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

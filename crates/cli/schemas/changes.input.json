@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChangesInput",
+  "description": "What `changes` reads.",
+  "type": "object",
+  "properties": {
+    "feed": {
+      "description": "The feed: a file (from the working folder) or a URL. None: the\nengine's site's, `changes/changes.json`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "from": {
+      "description": "The engine the game has: a commit (a sha, or 7 hex digits of it at\nleast) or a release (`0.2.0`). None: the game's `Cargo.lock`'s pin.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "to": {
+      "description": "The engine to move to, as `from`. None: the feed's newest commit.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false
+}

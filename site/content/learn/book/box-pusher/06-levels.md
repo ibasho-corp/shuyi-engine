@@ -1,6 +1,6 @@
 +++
 title = "Levels and a menu"
-description = "A level list as a file, a menu screen, and a result handed back to it when a level is won."
+description = "A level list as a file, the engine's level select, and a result handed back to it when a level is won."
 weight = 60
 aliases = ["learn/tutorial/06-levels/", "learn/tutorial/06-levels/play/"]
 
@@ -9,7 +9,7 @@ step = 6
 # The files its playground edits, in their tabs' order (ticket 2820).
 files = ["levels.ron", "levels/1.map", "levels/2.map", "levels/3.map", "levels/4.map", "levels/5.map", "palette.ron", "en.ron", "keymap.ron"]
 # The Rust files its playground edits in the book's Codespace, in their tabs' order (ticket 2841).
-rust = ["crates/game/src/level.rs", "crates/game/src/levels.rs", "crates/game/src/stages.rs", "crates/game/src/board.rs", "crates/game/src/lib.rs"]
+rust = ["crates/game/src/level.rs", "crates/game/src/stages.rs", "crates/game/src/board.rs"]
 follows = "games-and-screens"
 +++
 
@@ -24,10 +24,8 @@ The stack of screens gets a third card too, so you'll see how screens talk to on
 | `crates/game/files/levels/2.map` to `5.map` | New: four more levels |
 | `crates/game/files/levels.ron` | New: the list of levels |
 | `crates/game/src/level.rs` | Reads the list, and every level on it |
-| `crates/game/src/levels.rs` | New: the menu screen |
-| `crates/game/src/stages.rs` | `Own` holds every level, and the title starts the menu |
+| `crates/game/src/stages.rs` | `Own` holds every level, and the title starts the engine's level select |
 | `crates/game/src/board.rs` | Starts on a chosen level, and hands back a result |
-| `crates/game/src/lib.rs` | `pub mod levels;` |
 | `crates/game/files/en.ron` | The menu's words |
 | `crates/game/tests/board.rs` | `on_board` goes through the menu, and new tests |
 
@@ -89,6 +87,11 @@ You get to it as `.0`, the first field.
 every problem into `errors`, so when you run `cargo shuyi check` you see everything that's wrong at
 once.
 
+It also refuses a list with no level at all. The game starts on the first level, `Board::new(ctx, 0)`,
+and an empty list has no first: without that check the game would crash on the player's machine. With
+it, an empty `levels.ron` is one more problem `cargo shuyi check` names, on the file it's in. Whenever a
+screen will take an item of a list by its place, check there that the list has it.
+
 {% newcomer(to="rust", topic="`extend`") %}
 `errors.extend(...)` adds a whole list to a list.
 {% end %}
@@ -111,86 +114,54 @@ Also add `pub level: usize,` to the top of `struct Board`.
 
 ## The menu
 
-Make `crates/game/src/levels.rs` (with an `s`: `level.rs` is one level, and this is the screen that
-lists them).
-
-{% newcomer(to="shuyi", topic="the engine's widgets") %}
+{% newcomer(to="shuyi", topic="the engine's screens and widgets") %}
 Before you write a screen, look for it in the engine. `shuyi::ui::widgets` has menus, lists
-and question boxes.
+and question boxes, and `shuyi::ui::screens` has whole screens: options, key bindings, and a
+level select.
 {% end %}
 
-Your screen just wraps the engine's `Menu`, which handles moving the focus up and down,
-wrapping round, and sounds.
+A menu of levels is the same in most games with levels: a title, a row a level, the focus moved with
+the keys, a level opened with Confirm, and Cancel back to the title. So the engine has it, ready-made:
+`LevelSelect`. All it asks of your game is two things, how many levels there are and how to open one.
+In `stages.rs`:
 
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="uses") }}
+{{ snippet(step="06-levels", file="crates/game/src/stages.rs", anchor="uses") }}
 
-Each item of a menu carries the value it stands for, so the screen doesn't need a list beside it to
-know what was chosen. Say what those values can be:
+{{ snippet(step="06-levels", file="crates/game/src/stages.rs", anchor="levels") }}
 
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="choice") }}
+`LevelSelect<Data>` is a screen of your game, as `Board` is. Its first closure counts the levels on the
+list, and its second makes the screen that plays level `n`, counted from 0: a board.
 
-The screen remembers only which item has the focus.
-
-{% newcomer(to="rust", topic="`Default`") %}
-`Default` in the derive means a `LevelMenu` can be made with sensible starting values, and `focus`
-starts at 0.
+{% newcomer(to="rust", topic="a closure as a function") %}
+Neither closure uses anything from around it, only what it's handed, so Rust can pass each as a plain
+function, which is what `LevelSelect::new` asks for. `Box::new(...)` puts the board in a box, as
+`first` has done since step 1.
 {% end %}
 
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="struct") }}
-
-Then an `impl LevelMenu { ... }` block holds two functions. `new` makes one, using that default:
-
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="new") }}
-
-and `menu` makes the menu's items:
-
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="menu") }}
-
-{% newcomer(to="rust", topic="a range and `.map`") %}
-`0..levels` is a **range**: the numbers from 0 up to, but not including, `levels`. And
-`.map(|n| ...)` makes something from each one.
-{% end %}
-
-Here, a chain of builders makes a menu item: its text key, then what to fill `{n}` with, then its
-value.
-
-{% newcomer(to="programming", topic="counting from 0") %}
-`n + 1` is there since people count from 1 and programs count from 0.
-{% end %}
-
-The text comes from the key `levels.level`, so it's in `en.ron` as ever:
-
-{{ snippet(step="06-levels", file="crates/game/files/en.ron", anchor="levels", language="ron") }}
-
-{{ try_it(name="menu-words") }}
-
-Then the jobs of a screen, inside `impl Screen<Data> for LevelMenu`. Give it a `name` of `"levels"`,
-as you did for the others. Its actions are whichever its menu reads:
-
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="actions") }}
-
-`update` hands each action to the menu, which answers with what happened, if anything:
-
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="update") }}
-
-If a level is chosen, it pushes a board. If the player cancels, it pops back to the title. So only
-the title ever leaves the game, and only where the platform allows it, which means nothing here can
-leave a browser tab frozen.
-
-`draw` is the same shape you've written before, and `as_any` is the same as the board's:
-
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="draw") }}
-
-Then, in `stages.rs`, the title starts the menu rather than the board, and the menu goes on the list of
-screens:
+Then the title starts the select rather than the board, and the select goes on the list of screens:
 
 {{ snippet(step="06-levels", file="crates/game/src/stages.rs", anchor="first") }}
 
 {{ snippet(step="06-levels", file="crates/game/src/stages.rs", anchor="screens") }}
 
-{% newcomer(to="rust", topic="`let _ = ctx;`") %}
-`let _ = ctx;` only says that this function doesn't need its `ctx` yet. (It will in step 7.)
+{% newcomer(to="rust", topic="`_` for a parameter") %}
+`first(_: &mut Ctx<Data>)` takes the context the title hands it, and `_` says it doesn't need it.
 {% end %}
+
+The select's words are keys of the engine's, and your `en.ron` says them in your game's words: its
+title, a level's row with `{n}`, counted from 1 since people count from 1, and the help line:
+
+{{ snippet(step="06-levels", file="crates/game/files/en.ron", anchor="levels", language="ron") }}
+
+{{ try_it(name="menu-words") }}
+
+Up and Down move the focus, wrapping round, with the engine's sounds, and the pointer works too. If a
+level is chosen, the select pushes your board. If the player cancels, it pops back to the title. So
+only the title ever leaves the game, and only where the platform allows it, which means nothing here
+can leave a browser tab frozen.
+
+Only Level 1 is bright for now. The select opens a level once the one before it is won, and it
+remembers that: [step 7](@/learn/book/box-pusher/07-save.md) says where.
 
 ## A result
 
@@ -202,9 +173,9 @@ A screen that finishes can hand a value to the one below it. It pops with a **re
 and the one below hears it in `uncovered`. Neither has to know what the other is, beyond the type
 of the value that they agree on.
 
-So agree on a type, in `levels.rs`:
+The select and your board agree on the engine's `LevelWon`, which carries the level won. In `board.rs`:
 
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="result") }}
+{{ snippet(step="06-levels", file="crates/game/src/board.rs", anchor="result") }}
 
 When the level is won, Confirm pops the board with what happened. In the board's `update`, above
 `Action::Cancel`:
@@ -221,22 +192,10 @@ true too. If it's false, `match` goes on to try the next arm, which here is the 
 => {}`. So a Confirm on a level not yet won does nothing.
 {% end %}
 
-The menu hears it when it's uncovered, and moves on:
-
-{{ snippet(step="06-levels", file="crates/game/src/levels.rs", anchor="uncovered") }}
-
-`result.and_then(ScreenResult::take::<LevelWon>)` asks "is there a result, and is it a
-`LevelWon`?".
-
-{% newcomer(to="rust", topic="`if let` and a pattern inside a pattern") %}
-The `if let Some(LevelWon(level)) = ...` then opens it up, two layers at once, and calls
-the number inside `level`. Patterns like this can go as deep as you need.
-{% end %}
-
-{% newcomer(to="rust", topic="`saturating_sub` and `min`") %}
-`saturating_sub(1)` subtracts, but stops at 0 rather than going below. And `.min(last)` takes the
-smaller of the two, so that winning the last level doesn't move the focus off the end.
-{% end %}
+The select hears it in its own `uncovered`. It asks the result whether it is a `LevelWon`,
+`result.and_then(ScreenResult::take::<LevelWon>)`, and if so opens the next level and moves its focus
+there, stopping at the last. A screen of your own hears a result of your own the same way:
+[chapter 6](@/learn/book/games-and-screens.md#asking-the-screen-below) shows one.
 
 ## The tests
 
@@ -248,17 +207,17 @@ Every test that uses it keeps working. That's why it was a helper. Now a test of
 
 {{ snippet(step="06-levels", file="crates/game/tests/board.rs", anchor="test_result") }}
 
-It wins level 1, and checks that the board has gone, the menu's focus moved on, and that Enter opens
-level 2. `h.screen::<LevelMenu>()` is why screens need `as_any`.
+It wins level 1, and checks that the board has gone, the select's focus moved on, and that Enter opens
+level 2. `h.screen::<LevelSelect<game::Data>>()` finds the select on the stack, and `focus` asks it
+where its focus is.
 
 ## What you learned
 
 {% newcomer(to="rust", topic="the Rust in this step") %}
-In Rust: `Vec`, ranges, match guards, patterns inside patterns, and indexing with `[]`.
+In Rust: `Vec`, a closure passed as a function, match guards, and indexing with `[]`.
 {% end %}
 
-In Shuyi: the engine's `Menu`, items carrying values, `AssetKind` and `Ron`, and results between
-screens.
+In Shuyi: the engine's `LevelSelect`, `AssetKind` and `Ron`, and results between screens.
 
 [Chapter 6](@/learn/book/games-and-screens.md) explains screens and their results. Next: the game should
 remember how far you got.
@@ -271,7 +230,7 @@ level 5 to come first?
 
 - [x] Nothing: the order of the list is data, read from the file. — The list names the levels in the order they're played ([the list](#the-list)).
 - [ ] `Board::new` needs the new order of the levels. — The board takes a position on the list, and the list comes from the file ([the list](#the-list)).
-- [ ] The menu's items must be written again in the new order. — `menu` makes one item for each level on the list, whatever its order ([the menu](#the-menu)).
+- [ ] The select's rows must be written again in the new order. — The select counts the levels on the list, whatever its order, and makes a row for each ([the menu](#the-menu)).
 {% end %}
 
 {% check() %}
@@ -283,12 +242,28 @@ Two of the maps on the list are broken. What does `read_all` do?
 {% end %}
 
 {% check() %}
-The board pops with `LevelWon(1)`, and the menu's `uncovered` runs
-`self.focus = (level + 1).min(last);`. What does the player see?
+`levels.ron` holds `[]`. What happens?
 
-- [ ] The board of the next level, pushed by the menu at once. — `uncovered` only moves the focus. Enter, chosen in `update`, pushes a board ([a result](#a-result)).
-- [ ] The menu with its focus where it was, as the menu can't know which board was won. — The two screens agree on the type `LevelWon`, which carries the level ([a result](#a-result)).
-- [x] The menu, with the focus on the third item, ready for Enter to start it. — The focus moves on to the next level, and `.min(last)` keeps it on the list ([a result](#a-result)).
+- [ ] The game starts with no level, and the menu is empty. — The board starts on the first level, which an empty list doesn't have ([the list](#the-list)).
+- [x] `read_all` returns a problem on `levels.ron`, which `cargo shuyi check` shows. — It refuses a list with no level ([the list](#the-list)).
+- [ ] The game crashes when it opens the first level. — It would without the check: `read_all` refuses the list before any screen asks for a level ([the list](#the-list)).
+{% end %}
+
+{% check() %}
+The board pops with `LevelWon(1)`, and the select hears it in `uncovered`. What does the
+player see?
+
+- [ ] The board of the next level, pushed by the select at once. — `uncovered` opens the next level and moves the focus there. Enter pushes its board ([a result](#a-result)).
+- [ ] The select with its focus where it was, as it can't know which board was won. — The two agree on the type `LevelWon`, which carries the level ([a result](#a-result)).
+- [x] The select, with the focus on Level 3, ready for Enter to start it. — `LevelWon(1)` is the second level, counted from 0, and the focus moves on to the next ([a result](#a-result)).
+{% end %}
+
+{% check() %}
+The game has five levels. What does the code you wrote tell `LevelSelect` about them?
+
+- [x] How many there are, and how to open one: a board on level `n`. — Its two closures, in `levels()` ([the menu](#the-menu)).
+- [ ] Their names, so it can list them. — Its rows say `levels.level` with `{n}`, from your `en.ron` ([the menu](#the-menu)).
+- [ ] Which of them are open, from the levels' files. — The select opens a level once the one before it is won ([the menu](#the-menu)).
 {% end %}
 
 {% exercise(check="three-boxes", file="levels/2.map") %}

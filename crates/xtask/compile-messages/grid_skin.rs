@@ -1,7 +1,7 @@
 //~ `Pictures` is not a grid skin of `Piece`
 //~ write `impl GridSkin<Piece> for Pictures`
 //~ `GlyphSkin` and `SpriteSkin` are two
-//~ https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/
+//~ https://shuyi.dev/learn/book/frame-and-skins/
 //! A game's code with its own skin, its `impl GridSkin` missing (ticket 2510).
 
 use shuyi::core::Pos;

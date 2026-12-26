@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "What an operation answers.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "The problem code of its error (`SH1002`), or of its failure when\nit ran and failed on the setup (`doctor`); `shuyi explain <code>`\nprints its page.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "description": "The contract's version ([`VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "error": {
+      "description": "Why it could not run, if it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "help": {
+      "description": "How to fix it, with the code.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "What it could not determine, in plain words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ok": {
+      "description": "Whether it passed: nothing found by a check, runs that agree, a\ngame made, a toolchain complete. False too when it could not run.",
+      "type": "boolean"
+    },
+    "op": {
+      "description": "The operation.",
+      "type": "string",
+      "const": "changes"
+    },
+    "result": {
+      "description": "What it found or made; absent when it could not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChangesOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "op",
+    "ok",
+    "limits"
+  ],
+  "$defs": {
+    "CallSite": {
+      "description": "The place in the game's code a migration's `find` string occurs.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "Its 1-based column, in characters.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "file": {
+          "description": "The file, from the game's root, `/`-separated (`crates/game/src/lib.rs`).",
+          "type": "string"
+        },
+        "line": {
+          "description": "Its 1-based line.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "description": "The line, trimmed.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "column",
+        "text"
+      ]
+    },
+    "Changed": {
+      "description": "An item whose listing line changed: its one line before and after.",
+      "type": "object",
+      "properties": {
+        "new": {
+          "description": "Its line after.",
+          "type": "string"
+        },
+        "old": {
+          "description": "Its line before (`cargo public-api --simplified`).",
+          "type": "string"
+        },
+        "path": {
+          "description": "The item's path, a generic's parameters left out\n(`shuyi_core::timer::Timer::new`).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "old",
+        "new"
+      ]
+    },
+    "ChangesOutput": {
+      "description": "What `changes` answers.",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "description": "The others, oldest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          }
+        },
+        "from": {
+          "description": "The engine the game has: the commit (or, older than the feed, the\nsha given) the range starts after.",
+          "type": "string"
+        },
+        "quiet": {
+          "description": "The entries of the range with nothing a game sees, counted and not\nlisted.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "to": {
+          "description": "The commit the range ends at.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "quiet",
+        "entries"
+      ]
+    },
+    "CrateApi": {
+      "description": "What changed in one crate's public API.",
+      "type": "object",
+      "properties": {
+        "added": {
+          "description": "Its listing's lines added.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changed": {
+          "description": "Its items whose one line changed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Changed"
+          }
+        },
+        "crate": {
+          "description": "The crate's package name (`shuyi-core`).",
+          "type": "string"
+        },
+        "removed": {
+          "description": "Its listing's lines removed.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "crate",
+        "removed",
+        "added",
+        "changed"
+      ]
+    },
+    "Entry": {
+      "description": "An entry of the feed past the game's pin: what one build of the\nengine's site brought.",
+      "type": "object",
+      "properties": {
+        "api": {
+          "description": "Each crate whose public API changed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CrateApi"
+          }
+        },
+        "behaviour": {
+          "description": "Its `Behaviour:` lines: a change a game sees with no break. The\nfield is spelled the US way (ADR-0170); its key is the feed's,\n`behaviour`, and `behavior` reads too.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Line"
+          }
+        },
+        "breaking": {
+          "description": "Its `Breaking:` lines.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Line"
+          }
+        },
+        "from": {
+          "description": "The commit its range starts after; none for the feed's first entry.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "migrations": {
+          "description": "Its migrations, with their call sites in the game.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Migration"
+          }
+        },
+        "partial": {
+          "description": "Whether the answer's range starts or ends inside it: some of its\nchanges may already be in the game's engine (or, with `to`, past\nit), since the feed doesn't say which commit made which.",
+          "type": "boolean"
+        },
+        "prs": {
+          "description": "The pull requests of its commits past the game's pin (up to `to`\nof the answer).",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "to": {
+          "description": "Its range's last commit.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The engine's version at `to`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "to",
+        "version",
+        "prs",
+        "partial",
+        "api",
+        "breaking",
+        "behaviour",
+        "migrations"
+      ]
+    },
+    "Line": {
+      "description": "A `Breaking:` or `Behaviour:` line of a ticket.",
+      "type": "object",
+      "properties": {
+        "crates": {
+          "description": "The crates it names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "description": "The rest of it: the item, and what a game changes or sees.",
+          "type": "string"
+        },
+        "ticket": {
+          "description": "The ticket it is in (`2001`).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ticket",
+        "crates",
+        "text"
+      ]
+    },
+    "Migration": {
+      "description": "A ticket's `migration` block, with where the game's code holds it.",
+      "type": "object",
+      "properties": {
+        "after": {
+          "description": "The same code after.",
+          "type": "string"
+        },
+        "before": {
+          "description": "A game's code before.",
+          "type": "string"
+        },
+        "find": {
+          "description": "The strings in `before` that mark a call site.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "found": {
+          "description": "Each place a `find` string occurs in the game's `*.rs` and\n`Cargo.toml` files, by file, line and column.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CallSite"
+          }
+        },
+        "new": {
+          "description": "The item after.",
+          "type": "string"
+        },
+        "old": {
+          "description": "The item before.",
+          "type": "string"
+        },
+        "since": {
+          "description": "The version it came in.",
+          "type": "string"
+        },
+        "ticket": {
+          "description": "The ticket it is in.",
+          "type": "string"
+        },
+        "what": {
+          "description": "What changes, in a sentence.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ticket",
+        "since",
+        "what",
+        "old",
+        "new",
+        "before",
+        "after",
+        "find",
+        "found"
+      ]
+    }
+  }
+}

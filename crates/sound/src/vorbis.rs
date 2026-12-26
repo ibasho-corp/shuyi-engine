@@ -18,7 +18,7 @@ use lewton::inside_ogg::OggStreamReader;
 
 use crate::error::Error;
 use crate::guard::guarded;
-use crate::pcm::{Limits, PcmFormat};
+use crate::pcm::{Channels, Limits, PcmFormat};
 use crate::source::{Source, room};
 
 const FORMAT: &str = "Ogg Vorbis";
@@ -89,7 +89,7 @@ impl<B: AsRef<[u8]>> VorbisSource<B> {
             let reader = OggStreamReader::new(Cursor::new(bytes)).map_err(|e| malformed(&e))?;
             let format = PcmFormat::new(
                 reader.ident_hdr.audio_sample_rate,
-                u32::from(reader.ident_hdr.audio_channels),
+                Channels::from_count(u32::from(reader.ident_hdr.audio_channels))?,
                 limits,
             )?;
             let serial = reader.stream_serial();

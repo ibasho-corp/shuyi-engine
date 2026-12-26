@@ -3,7 +3,7 @@ id: "3071"
 title: "What a package loads, audited against a list per target, and a linux-arm64 package"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["3004"]
@@ -36,6 +36,9 @@ PR passed 600 changed lines, so two pieces of its scope moved here
   (its registry, read 2026-10-29), so this package builds in
   `debian:bullseye`, whose glibc (2.31) is the same floor.
 
+Amended 2026-12-22 (audit): a game can name a system library of its own,
+the contract's version stays, and the ticket says where it splits.
+
 ## Nick input
 
 None.
@@ -59,27 +62,55 @@ None.
     libraries, `libgcc_s.so.1`, `libasound.so.2` and `libudev.so.1`. The
     version needs (`SectionTable::gnu_verneed`) ask for no `GLIBC_`
     version above the list's floor (2.31).
-  - `macos`: each slice of the universal binary (`MachOFatFile`) loads
-    only from `/System/Library/` and `/usr/lib/`, and both slices are
-    there.
+  - `macos`: the program loads only from `/System/Library/` and
+    `/usr/lib/`, and it has an `arm64` slice. Macs are Apple silicon
+    alone (decision of 2026-11-29), so no Intel slice is asked for:
+    the export writes one `arm64` slice (3359, done), read as one
+    `MachOFile`.
   - A library the package itself carries beside the executable passes.
   - A failure refuses the package with a new problem code (the next free
-    `SH30nn`, its row and its page) and names the library and the rule.
+    `SH30nn`, its row and its page) and names the library, the rule and
+    the setting below.
+  - **A library the game itself needs.** The engine's list can't know
+    every one, and without a setting a game that links, say,
+    `libdbus-1.so.3` could be exported only by a new engine release (a
+    plausible case; no game has asked). So `TargetExport`
+    (`crates/cli/src/project.rs`, an entry of `export.targets`) gains
+    `loads: Vec<String>`, empty by default: the libraries of that target
+    the game says its players have, written as the program names them (on
+    macOS the whole path). They are allowed on top of the engine's list,
+    and the report marks each as the game's. It is per target, since a
+    library has another name on each system.
+    - MinGW's runtime DLLs are refused even when listed: no player's
+      Windows has them.
+    - The Linux launcher (3361, below) has no package names for such a
+      library, so it lists the bare name, as it does today for one it
+      doesn't know.
   - `export-report.json` gains `loads` (what each program loads) and,
-    on Linux, `glibc` (the newest version it asks for). The contract's
-    version goes up by one.
+    on Linux, `glibc` (the newest version it asks for). Both are added
+    answer fields, so `contract::VERSION` stays (ADR-0150).
   - `object` is Apache-2.0 OR MIT, both on `deny.toml`'s allow
     list. Use it with `default-features = false` and only the features
     `std`, `read_core`, `elf`, `macho` and `pe` (no `compression`).
     **From 3441 (done):** `shuyi-cli`'s `addr2line` 0.27 brought
     `object` 0.40 into `Cargo.lock` (and as a dev-dependency of
     `shuyi-cli`); use 0.40, so `Cargo.lock` holds one.
-  - **Either order with 3032:** if 3032 is done, audit the actual CPAL
-    graph and its packaged imports on x86-64 and Arm Linux; keep
-    `libasound.so.2` in the allowed lists when linked. Do not assume
-    CPAL opens ALSA through `dlopen`. If not, nothing to do (3032
-    updates the audit when its linkage is known). Final old-backend
-    removal is 3079, not a reason to remove a still-used system library.
+  - **From 3032 (done):** CPAL links ALSA; it doesn't open it with
+    `dlopen`. Built in the sniper SDK, the sound probe of each backend
+    needs `libasound.so.2`, `libc.so.6`, `libdl.so.2`, `libgcc_s.so.1`,
+    `libm.so.6` and `libpthread.so.0`, and asks for glibc 2.30 at the
+    newest (CI's `sound-linux-floor` job). So keep `libasound.so.2` in the
+    `linux` and `linux-arm64` lists, and audit a build with
+    `in-house-sound` on x86-64 and Arm Linux as well as the default one.
+    From 3351 (done): a Linux game keeps needing it (decision of
+    2026-12-03). **From 3361 (done):** the Linux package's launcher
+    (`crates/cli/src/export/launcher.sh`, its `packages` function, ADR-0193)
+    names the Debian/Ubuntu, Fedora and Arch package of
+    `libasound.so.2` and `libudev.so.1`: move those names into this
+    list's table, so one table holds them, and write the launcher's
+    `packages` from it at export. Final
+    old-backend removal is 3079, not a reason to remove a still-used
+    system library.
   - **From 3010 (done):** the Playdate's exporter
     (`crates/cli/src/export/playdate.rs`) runs 3004's path search on its
     ELF and DLL, but no audit, since this ticket's list file isn't
@@ -108,22 +139,26 @@ None.
   `System::Linux` package, so `linux-arm64` carries them as `linux`
   does, and its file list names hello-grid's
   `{base}/share/applications/io.github.zafnok.shuyi-engine.hello-grid.desktop`
-  as `linux.txt` does. **From 3050
+  as `linux.txt` does. **From 3361 (done):** every `System::Linux`
+  package's `<bin>` is the launcher and its program `<bin>.bin`
+  (ADR-0193); the launcher reads the program's loader (`PT_INTERP`,
+  `/lib/ld-linux-aarch64.so.1` on Arm) at export, so `linux-arm64`
+  needs nothing of its own, and its file list names `{base}/hello-grid`
+  and `{base}/hello-grid.bin` as `linux.txt` does. **From 3050
   (done):** `linux-arm64` fills `host()` (`Host::LinuxArm64`),
   `container()` and `ci()` (`InCi::Build`), which the trait requires;
   the tests `every_registered_exporter_says_where_ci_builds_it` and the
   templates job's plan check (`.github/workflows/ci.yml`, four entries
   today) list it, and `export.yml` maps `linux-arm64` to
   `ubuntu-24.04-arm` already. **Either order with 2504:** if
-  2504 is done, add a commented `linux-arm64` entry (in
-  `debian:bullseye` on `ubuntu-24.04-arm`) that the developer turns on
-  to the new game's CI matrix (`.github/workflows/ci.yml` in the
-  templates' base part); if not, nothing to do (2504 writes it).
+  2504 is done, its `packages.yml` builds `linux-arm64` from the plan with
+  nothing added; if not, nothing to do.
 - **Docs.** `docs/targets/desktop.md` gains the `linux-arm64` package:
   what it runs on (marked untested until someone runs it on a
   Raspberry Pi 5 or an Arm Chromebook, with how to report), and how to
   make it by hand in `debian:bullseye`; and the audit's lists, with
-  what to do when a game's program loads a library the list lacks.
+  what to do when a game's program loads a library the list lacks:
+  ship it beside the program, or name it in `loads`.
   [ADR-0058](../../docs/adr/0058-export-packages-carry-nothing-of-the-build-machine.md)
   §8 already says every exporter passes the audit: no new ADR unless the
   design changes.
@@ -137,6 +172,14 @@ None.
 - The game's identity in the packages (3049) and releases from a tag
   (3050).
 
+**Estimated size:** about 1,000 lines (code 500, tests 350, docs 150).
+**Split:** past 800 lines, split off the `linux-arm64` exporter (its bullet
+in **In**, step 5 and its criterion) into a new ticket blocked by this
+one. The two halves share only the list's `linux-arm64` entry. That PR then
+drops `linux-arm64` from this title, adds the new id to 3339's
+`blocked_by` (it uses both halves), and moves 2504's clause and ADR-0058
+§8's pointer to it.
+
 ## Implementation steps
 
 1. Add `object` to `crates/cli/Cargo.toml` with the features above; run
@@ -144,12 +187,13 @@ None.
 2. Write `crates/cli/export/libraries.ron` and
    `crates/cli/src/export/libraries.rs`: the lists, the reading of PE,
    ELF and Mach-O, and the rules; call it from `desktop::pack` and the
-   macOS packing after the path search.
+   macOS packing after the path search. Add `TargetExport::loads`.
 3. Add the problem code, its row in `contract::codes::TABLE` and its page
    in `crates/cli/errors/`.
-4. Add `loads` and `glibc` to `ExportOutput`, regenerate the schemas
-   and add their fingerprint to `versions.json` (added answer fields
-   keep `contract::VERSION`, ADR-0150).
+4. Add `loads` and `glibc` to `ExportOutput` (additive: **from 2096
+   (done)** it is `#[non_exhaustive]`), regenerate the schemas and add
+   their fingerprint to `versions.json` (added answer fields keep
+   `contract::VERSION`, ADR-0150).
 5. Add the `linux-arm64` exporter and its CI leg.
 6. Update `tools/export-check/check.sh`, `docs/targets/desktop.md`,
    `docs/contract.md`'s `export` row and the skill.
@@ -162,6 +206,9 @@ None.
       `/usr/lib/libSystem.B.dylib`).
 - [ ] A fixture list without one of those libraries refuses the package
       and names the library. A library inside the package passes.
+- [ ] A library outside the list passes when the target's `loads` names
+      it, and the report marks it as the game's; another target's `loads`
+      doesn't help it. `libwinpthread-1.dll` is refused either way (tests).
 - [ ] `libraries.ron` reads (test).
 - [ ] `shuyi export windows` on an example, on Nick's machine, lists only
       Windows' own DLLs and API sets in its report.
@@ -175,7 +222,8 @@ None.
 
 ## Tests required
 
-- Unit: the audit's rules over a fixture list; `libraries.ron` reads;
+- Unit: the audit's rules over a fixture list, and with the game's
+  `loads`; `libraries.ron` reads;
   the report's new fields.
 - Integration: the audit over the test binary itself on Windows, Linux
   and macOS (CI's `test` matrix); the `linux-arm64` export in CI with its

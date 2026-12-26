@@ -305,9 +305,9 @@ None.
 
 ## Acceptance criteria
 
-- [x] ~~The live site serves `/llms.txt` with an H1, a blockquote, the
+- [ ] ~~The live site serves `/llms.txt` with an H1, a blockquote, the
       version and the commit, and the H2 sections above, and every link
-      in it resolves.~~ (not done before the merge: the live site changes
+      in it resolves.~~ (not done: before the merge, the live site changes
       only when `pages.yml` runs on `main`. A build of the real site at
       the Pages URL, with `cargo xtask llms` over it, gives that
       `llms.txt` and its link check passes, the API links aside, which
@@ -331,7 +331,7 @@ None.
 - [x] `llms.txt` lists a `v<x.y>/llms-full.txt` put in the output
       folder, and says "none yet" without one (fixture tests).
 - [x] `--full-only --out <dir>` writes `llms-full.txt` alone.
-- [x] ~~`shuyi new` with `--engine-rev`, with the default and with
+- [ ] ~~`shuyi new` with `--engine-rev`, with the default and with
       `--engine-path` writes an `AGENTS.md` whose engine links name
       that commit, `main` and the site, or the checkout, and no file of
       a new game holds `{{`.~~ (not done: split into 2812, as the

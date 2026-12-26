@@ -1,0 +1,1018 @@
+# Each `cargo xtask` command's usage (ticket 3787), read by usage.rs.
+# An entry opens with `== <command words> | you` (a person or an agent
+# runs it) or `| ci` (CI or a bot does, and its first line says which);
+# its synopsis lines and what it does follow, up to the next entry. A
+# third mark, `| engine`, says the command needs the engine's crates: only
+# `cargo xtask` builds it, and `cargo xtask-process`, the light build,
+# refuses it (ticket 3963, ADR-0236).
+# Lines starting `#` before the first entry are this note.
+
+== ticket-lint | ci
+cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--crew-repo <path>] [--wip]
+    CI's tickets job runs this, and `gates --fast`.
+    Check tickets/open and tickets/done (tickets/README.md). `game#NNNN` ids
+    are checked against the game's checkout at <path>, or on GitHub with `gh`.
+    With --pr-branch, check the PR's ticket, read from <title> first
+    (`[NNNN] …` is in done/; `Ticket NNNN: …` changes only tickets, against
+    <rev>, by default where HEAD left origin/main); tickets/README.md,
+    *Pull requests*.
+    Warns, without failing, on a clause in an open ticket that waits on a
+    done one ("if NNNN is done"): settle it (the work-ticket skill, §5).
+    Each ticket or ADR whose number is not on the base (<rev>, by default
+    where HEAD left origin/main) needs its ref refs/shuyi/ids/<kind>/<n>,
+    naming the PR's head (<owner>/<repo>, by default origin's, and
+    <branch>, by default the current one): with --base an error, else a
+    warning (`next-id reserve`).
+    While the first release is open, fails an open MVP ticket it
+    doesn't wait for, an open ticket it waits for whose milestone is
+    neither MVP nor "Engine: public", and a row of docs/ROADMAP.md naming
+    a ticket in neither folder. It warns on a list *Left before the
+    release* or a `(done)` mark that `roadmap` would write otherwise: the
+    adr-index bot writes them on main after the merge.
+    With --wip (a work-in-progress push), a `t<NNNN>-`
+    branch whose ticket is still open passes that one check, with a
+    warning; every other check runs.
+
+== roadmap | ci
+cargo xtask roadmap [--check | --untouched <base-ref>]
+    The adr-index bot runs this, on main.
+    Write the list *Left before the release* at the top of phase 2 in
+    docs/ROADMAP.md from tickets/, and each table row's
+    first-cell mark: `NNNN (done)` for a done ticket, `NNNN` for an open
+    one. --check fails when either differs from tickets/ (the bot's last
+    step). --untouched fails when the list's block, or the mark of a row
+    <base-ref> has, differs from <base-ref>'s: a PR wrote them
+    (`check-docs` runs it).
+
+== tickets ready | you
+cargo xtask tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo <path>]
+    Print the tickets that can start, one a line (id, milestone, title):
+    open, `status: todo`, not parked, every blocked_by done (a game#NNNN
+    in the game's tickets/done/, read from <path> or with gh). In order:
+    by `rank:`, then the first docs/ROADMAP.md row naming the ticket, then
+    by id. When the game can't be read, the tickets waiting only on game
+    tickets come after, under a heading saying why. --all adds the other
+    open tickets with what each waits for. --json answers
+    the same as JSON, versioned (docs/ticket-commands.md).
+
+== tickets graph | you
+cargo xtask tickets graph [--json] [--game-repo <path>] [--crew-repo <path>]
+    Print every open ticket, ready or not, one a line: its id, its
+    milestone, then what holds it (the tickets it waits for, parked, in
+    progress, a need of Nick's) or `ready`. In `tickets ready`'s order,
+    ready ones first. --json answers Shuyi Crew's graph (each ticket's
+    milestone, waits, `nick_input`, park, reason, branch, model and
+    effort), versioned (docs/ticket-commands.md).
+
+== tickets footprint | you
+cargo xtask tickets footprint <NNNN> [--json]
+    Print the files, folders and shared resources (tools/resources.ron)
+    ticket <NNNN> will likely touch, each with why: the paths, crates and
+    skills it names, the resources they match or its words say and what
+    those imply, the areas that changed with them in the last 500 commits
+    of origin/main, and its `touches:` list; then the lift words it says.
+    Computed on demand; it writes nothing.
+
+== tickets conflicts | you
+cargo xtask tickets conflicts <NNNN> <MMMM>... [--open] [--json]
+    Say which of the named tickets may run together, pair by pair, and
+    why: apart when both write an exclusive resource of
+    tools/resources.ron or both say a word lifting at least its
+    hold_lift_permille, else when 1000 - the product of (1000 - p) over
+    what both write and the lower lift words both say reaches its
+    hold_at_permille. With --open, each named ticket against every open
+    PR too, a PR's footprint its diff (`gh pr list`; a warning when gh
+    fails). Text prints the tickets' matrix (* apart), then each pair's
+    reasons. An apart whose kind of reason measured a
+    precision of at least 500 permille in tools/conflict-precision.ron
+    (an exclusive resource's own support at least 4) is marked trusted.
+
+== conflict-report | ci
+cargo xtask conflict-report [--since YYYY-MM-DD] [--json] [--clone <dir>]
+    [--write-fixture] [--write-precision]
+    [--write-weights]
+    A weekly workflow runs this (conflict-report.yml).
+    Replay the merged ticket PRs' concurrent pairs from their own heads
+    in a bare clone (kept in <dir> with --clone), and report the pairs
+    that conflicted, P(conflict | both touch it) per file, each word's
+    lift when both tickets said it before the work, the
+    renumber commits, and the registry rule's and `tickets conflicts`'
+    backtest on the earlier and later half, with each kind of reason's
+    precision. The weights learned on the earlier half score the later half.
+    --since counts the pairs whose later PR merged from that day, and
+    can't be given with the --write flags.
+    --write-fixture writes crates/xtask/tests/fixtures/conflict-pairs.ron,
+    --write-precision tools/conflict-precision.ron, --write-weights
+    tools/conflict-weights.ron (read by tickets conflicts). The last two
+    go together: the precisions are measured with those weights.
+
+== tickets doubt | you
+cargo xtask tickets doubt [<NNNN>...] [--json]
+    Doubt the open tickets' blocked_by, warnings only: a
+    ticket naming a `name` another one's steps create (after new, add,
+    adds, write or writes, and in no tracked .rs file) with no path to it
+    through blocked_by and no *Either order with* clause; two tickets
+    creating one name; a blocker none of whose created names, predicted
+    paths or resources the blocked ticket names or touches; a word
+    tools/vocabulary.ron lists as a second word for one of the book's
+    glossary. With ids, only the doubts naming one of them.
+
+== tickets show | you
+cargo xtask tickets show <NNNN> [--json]
+    Print ticket <NNNN>, open or done, as a work item: its title, its
+    sections Context, Open questions, Scope, Implementation steps and
+    Tests required as written, then its acceptance criteria. --json
+    answers Shuyi Crew's item (title, goal, text, acceptance), versioned
+    (docs/ticket-commands.md). An unknown id fails, naming it.
+
+== charter | you
+cargo xtask charter [--check]
+    Print the standing rules every ticket keeps, short enough for each
+    context pack: the rules in force of the topics tools/charter.ron
+    names, read from docs/decisions.md, each once, in the order of
+    docs/standing-rules.md, as `- `D-…`: <its text>`. --check (CI's
+    tickets job) fails when the answer is over 10,240 bytes, or when a
+    topic of tools/charter.ron has no comment saying why.
+
+== tickets docs | you
+cargo xtask tickets docs <NNNN> [--limit N]
+    Print the docs search's hits for ticket <NNNN>'s title (open or done),
+    as `shuyi docs` prints them: it runs this checkout's `shuyi docs
+    <title> --limit N` (`cargo run -p shuyi-cli`), N 10 by default. An
+    unknown id fails, naming it.
+
+== outline | you
+cargo xtask outline [<path>...]
+    Print each path's outline, with no path the paths one a line on stdin:
+    a line `## <path>`, then one line an item with its line range. A .rs
+    file: its pub items at the top level and in pub modules, and its impl
+    blocks with their pub items indented under them (`pub fn draw
+    L120-L184`). A .md file: its headings. A folder: each .rs and .md file
+    right in it, in name order. Anything else, or a missing path:
+    `(no outline)`.
+
+== tickets peers | you
+cargo xtask tickets peers [--me <session>] [--json] [--all-repositories]
+    Read the harness's sessions as a JSON array on stdin (sessionId or
+    id, name, cwd, branch, title, state, prNumber) and print those a session's
+    [shuyi-intent] reaches, each with why, then those left out, each
+    with why: another repository (cwd in no worktree of this one, nor of
+    one listed in this clone's git config shuyi.peers.repository, off
+    by default),
+    no ticket (branch t<NNNN>-, its PR's title and its own title name
+    none of its repository), done (in tickets/done/ on origin/main, or
+    its PRs, its branch's and prNumber's, merged or closed; one paged
+    `gh api` call), itself
+    (--me). One with no cwd, or whose PRs `gh` failed to read, is
+    unknown and not told. --all-repositories tells another repository's
+    sessions for this run.
+
+== check-links | you
+cargo xtask check-links
+    Check that every relative link in the Markdown files resolves, and
+    every docs/ path a Rust comment under crates/ or examples/ names; not
+    the links of the ADR index's table, which the bot writes from the files.
+
+== check-docs | you
+cargo xtask check-docs
+    Check that the docs map (docs/README.md) links every Markdown file, and
+    that no two ADR files share a number, and the ADRs' forward and
+    Governs lines (`adrs`), and that no file a reader of the engine sees
+    names a game that isn't out yet (crates/xtask/src/unnamed.rs), and that
+    a branch other than main leaves the
+    ADR index's table and the changed-by blocks as its base has them
+    (`adrs --untouched`), and the roadmap's list and marks too
+    (`roadmap --untouched`).
+
+== check-context | you
+cargo xtask check-context [--write | --game]
+    CI's tickets job runs this, and the full `gates`.
+    Check the text an agent reads whole before code against its byte
+    budget, tools/context-budget.ron: each file's cap, the total, and a new
+    `grid` game's AGENTS.md files and largest skill (CRLF read as LF). A
+    cap more than 5 % above its file fails where this branch changed the
+    file or the cap, and warns elsewhere. Also checks that the run-gates
+    skill's table of gates is what crates/xtask/src/gates.rs writes;
+    --write writes it first. --game checks the new game's rows alone,
+    which read only code paths, for CI's checks job. Prints every row's
+    bytes and cap. ADR-0220.
+
+== adrs | ci
+cargo xtask adrs [--write | --check | --untouched <base-ref>]
+    The adr-index bot runs this with --write, on main; check-docs runs its --untouched.
+    Check the ADRs' forward lines (Extends, Amends, Narrows, Supersedes)
+    and Governs lines, and with no flag, that a branch other than main
+    leaves the generated text as its base has it. --write writes each
+    ADR's changed-by block and the table of docs/adr/README.md from the
+    files (the adr-index bot on main), --check fails when they differ from
+    it, --untouched fails when they differ from <base-ref>'s (a PR edited
+    them). `adr-index` is the same command. ADR-0182, ADR-0205.
+
+== adrs-for | you
+cargo xtask adrs-for <path>...
+    List each ADR whose Governs line covers each path, or names a path
+    under it (a folder), oldest first, with the ADRs that change it, or
+    say no ADR governs the path.
+
+== check-install | you
+cargo xtask check-install [--release]
+    Check that the book's quick start, llms.txt's header, the README and
+    the shuyi-new-game skill give the same install lines, which the
+    install scripts' headers name, and binaries.yml's triggers (never a
+    push) and permissions. --release checks instead what a tag fixes (the
+    README, Learn, the home page, llms.txt's header, skills/ and
+    templates/): none says that the engine isn't released, or installs
+    shuyi-cli with --git outside the quick start's section on it.
+    release.yml runs it.
+
+== check-readme | you
+cargo xtask check-readme
+    Check that the README stays a front door: each Rust block is the
+    site/snippets/ anchor its `<!-- snippet: <file>#<anchor> -->` names,
+    it has a picture and links to the quick start, /api/, /examples/ and
+    llms.txt, it names no game ADR, game ticket or ticket number, and its
+    block for a coding agent is site/llms-header.md's last paragraph.
+
+== cli-notices | ci | engine
+cargo xtask cli-notices --target <triple> --out <dir>
+    binaries.yml runs this.
+    Write NOTICES.txt for the release build of `shuyi` for <triple> into
+    <dir>: the crates compiled in, as `export` writes a game's.
+
+== check-paths | you
+cargo xtask check-paths
+    Check that no tracked path is over 150 characters: Cargo's git checkout
+    on Windows adds about 80, and libgit2 stops at 260.
+
+== check-doc-examples | you
+cargo xtask check-doc-examples
+    Check that each item of tools/doc-entry-points.ron, a type, function
+    or module a game starts from, has a Rust code fence in its own doc
+    comment.
+
+== check-merges | you
+cargo xtask check-merges [--base <rev>] [--head <rev>]
+    Check that no merge commit in <base>..<head> (origin/main..HEAD) changes
+    more than resolving its two parents needs (`git show --remerge-diff`):
+    a file git merged without a conflict, or a line outside a conflict,
+    fails, named.
+
+== mend-merges | you
+cargo xtask mend-merges
+    Split each merge check-merges refuses, among the branch's commits no
+    remote has, into the merge alone and a commit of its own changes, with
+    the same files at the end, so a plain push follows. The
+    post-commit hook runs it after every merge.
+
+== check-license-text | you
+cargo xtask check-license-text [--base <rev>]
+    Check that no line the branch adds since it left <rev> (origin/main),
+    untracked files included, holds license text (ADR-0250): a license's
+    name or opening words, an SPDX header or a copyright notice. It goes in
+    a notice file: LICENSE-* at the root, *LICENSE*.txt, *NOTICE*. tickets/,
+    docs/ and snapshots aren't read, and tools/license-text-allow.txt lists
+    the other paths that may hold some, each with why.
+
+== check-book | you
+cargo xtask check-book
+    Check the marks saying who a passage of Learn is for (ADR-0090 §5): an
+    audience of the four, a topic, closed, not nested, on lines of their
+    own, and no callout left in the old form (`> **Rust:**`); and that each
+    term the book bolds has a row in its glossary.
+
+== next-id | you
+cargo xtask next-id ticket <block> [--count <n>] [--dry-run]
+cargo xtask next-id adr [--count <n>] [--dry-run]
+    Print the next ticket id in <block> (its two digits, tickets/README.md)
+    or the next ADR number that neither origin/main, this checkout, an
+    open PR (`gh pr list`) nor a reservation has taken, and reserve it for
+    this branch's PR: the ref refs/shuyi/ids/<kind>/<n> on origin, created
+    only if no other run has it. --count <n> (1 to 9) takes
+    that many numbers, one per line; --dry-run reserves nothing. A push refused
+    for another reason than a lost race prints the number with `not
+    reserved: <reason>`. Without `gh`, warns that it read the rest only.
+
+== next-id reserve | you
+cargo xtask next-id reserve (ticket | adr) <n> [--for <owner>/<repo>:<branch>]
+    Reserve <n> for this branch's PR, or for the PR whose head --for
+    names (a fork's), or fail naming who holds it: origin/main, another
+    open PR, or another PR's ref. The ticket lint fails a PR that adds a
+    ticket or an ADR whose number is neither on its base nor reserved
+    for it.
+
+== fix key | you
+cargo xtask fix key <gate> [--from <file>]
+    Print the keys of a gate's failure, read from <file> or stdin, each
+    with the normalised lines it came from: one per failed
+    test, else one per `error` line with its location and per file of a
+    `cargo fmt --check` diff, else one of the whole output. Paths, the
+    repository's root, temporary folders, line numbers, times and run
+    ids are taken out, so two sessions that see one failure get one key.
+    `cargo xtask gates` prints a failed gate's keys itself.
+
+== fix claim | you
+cargo xtask fix claim <key>... --why <text>
+    Take each key's claim for this branch: the ref refs/shuyi/fixes/<key>
+    on origin, which only one push creates. A key another branch holds is
+    printed with its owner, and the status is 3 (`taken`): wait with
+    `fix wait`. A stale claim (`fix renew`) is taken over, leased on its
+    commit, and its open PR gets a comment naming the new owner. Prints
+    the `[shuyi-fix]` line to tell the other sessions.
+
+== fix who | you
+cargo xtask fix who <key>...
+    Print who fixes each key: its owner's branch, PR and the claim's age;
+    `won't fix` and why; fixed in a commit; stale; or nobody.
+
+== fix wontfix | you
+cargo xtask fix wontfix <key>... --why <text>
+    Record each key's failure as accepted for everyone: nobody fixes it,
+    nobody waits. <text> names the ticket that owns it (its id) or
+    tools/flaky.ron, where the flake is listed. A failure main still needs
+    fixed is never accepted: claim it, or wait on its owner.
+
+== fix release | you
+cargo xtask fix release <key> (--landed <sha> | --gave-up)
+    End this branch's claim: --landed rewrites it as fixed in <sha>, which
+    `fix wait` returns on once origin/main has it; --gave-up deletes it,
+    for another to claim. Refused when the claim is another branch's.
+
+== fix wait | you
+cargo xtask fix wait <key>...
+    Ask origin once a minute until each key is fixed on origin/main,
+    released, won't-fix or stale, and print what to do next (`git merge
+    origin/main`, or claim it). Returns at the first key released or
+    stale. Written to run in the background.
+
+== fix renew | you
+cargo xtask fix renew [<key>...]
+    Rewrite this branch's claims (on <key>s, or all) with the time. A
+    claim not renewed for 2 hours whose branch has no open PR, or for 24
+    hours whatever its PR, or whose PR was closed unmerged, is stale.
+    Every other `fix` command and the pre-push hook run it, and it warns
+    of each claim another branch took over from this one.
+
+== check-no-std | you
+cargo xtask check-no-std
+    Check that shuyi-core, shuyi-ui and shuyi-platform use no `std::` path
+    outside `cfg(feature = "std")` (ADR-0008 §5).
+
+== check-layers | you
+cargo xtask check-layers
+    Check the crates' layers against tools/layers.ron (ADR-0032): which
+    engine crate depends on which, the outside crates of the pure ones,
+    no device crate below them and the float ban in the simulations.
+
+== check-platform-facts | you
+cargo xtask check-platform-facts
+    CI's tickets job runs this, and the full `gates`.
+    Check tools/platform-facts.ron (ADR-0202): every device crate of
+    tools/layers.ron in Cargo.lock has an entry, read at the version
+    locked, each fact names its vendor pages and a guard that is there (a
+    test, a CI cell, or a sign-off's ticket), and what waits names an
+    open ticket. Apart from check-layers, as it reads the tickets.
+
+== check-imports | you | engine
+cargo xtask check-imports
+    Check that the template, the examples, the book's snippets and the
+    skills' worked examples name an engine item only through a prelude, or
+    through a deeper path tools/imports.ron allows with why (ADR-0161).
+
+== lint-copy | you
+cargo xtask lint-copy
+    Check that a crate copying the workspace's lints instead of inheriting
+    them holds every [workspace.lints] entry at its level, apart from the
+    entries the check's allowlist names.
+
+== check-siblings | you
+cargo xtask check-siblings
+    Check that nothing the engine ships names or needs Shuyi Crew or
+    Shuyi Studio (ADR-0214): no crate but xtask and no template names
+    them, a pack skill names them only in a step that opens "If Shuyi
+    Crew is installed,", and no Cargo.toml but tools/crew's names their
+    packages, which it pins as one release required exactly (=X.Y.Z).
+    The engine's Cargo.lock holds none of them, so no job that resolves
+    the engine downloads them (ADR-0255).
+    The engine's own hooks, workflows, gates and
+    .claude/skills/ may run them, and are not read.
+
+== check-bpy | you
+cargo xtask check-bpy
+    Check that no file git tracks or would add imports Blender's Python
+    API, bpy (ADR-0227): a script that calls it is GPL, and a game's
+    Blender scripts stay the game's. A line in an inline code span is
+    prose naming it, and passes.
+
+== crew | you
+cargo xtask crew [--check]
+    Build the Shuyi Crew that tools/crew/Cargo.toml pins, from the lock
+    beside it, and print the program's path, alone, on stdout. --check builds
+    nothing, and fails unless the program built is there and says it is
+    the pin's version.
+
+== crew-pin | ci
+cargo xtask crew-pin --check
+    CI runs this.
+    Check docs/crew-pins.md, the ledger of the pin's moves: the last
+    section moves the pin to the version tools/crew/Cargo.toml requires
+    and the lock beside it holds, each move starts
+    where the one before ended, and each of a section's N Shuyi Crew PRs
+    has a row with a decision (`fixed: …`, `adopt → NNNN` naming a
+    ticket, `nothing for the engine: …`).
+
+== check-targets | you
+cargo xtask check-targets
+    Check that no two workspace packages build a binary, or an example, of
+    the same name: their outputs are one file.
+
+== check-lld | ci
+cargo xtask check-lld
+    CI's tickets job runs this, and `gates --fast`.
+    Check that the engine's Windows GNU builds link with lld:
+    .cargo/config.toml's [target.x86_64-pc-windows-gnu] rustflags name
+    -fuse-ld=lld and its [env] sets WINAPI_NO_BUNDLED_LIBRARIES; a workflow
+    job whose cargo builds for that target keeps the link-arg in any
+    RUSTFLAGS it sets; a job that installs MSYS2's gcc installs its lld
+    too, and exports with --release.
+
+== check-publish | you
+cargo xtask check-publish [--order | --index]
+    Check that the engine crates are the publish list (ADR-0152): each takes the workspace's version and `publish`, every
+    other member says `publish = false` itself, an engine crate's normal
+    and build dependencies on engine crates come from
+    [workspace.dependencies] pinned to `=` the workspace's version, its
+    dev-dependencies on them are path-only, none depends on an unpublished
+    member, and they make no cycle. --order prints the engine crates in
+    the order they publish, one per line. --index also asks crates.io's
+    sparse index for each name (needs the network and `curl`), and fails
+    a name that isn't held. Each engine crate fills the fields crates.io
+    shows (description, keywords, categories, readme, documentation), and
+    its folder holds its README and the root's two license files.
+
+== package-files | you | engine
+cargo xtask package-files
+    Copy what shuyi-cli embeds from outside its folder (the template, the
+    skill pack, the docs' corpus) into crates/cli/.package/, which git
+    ignores and shuyi-cli's package holds (ADR-0258), and the module
+    catalog into crates/shuyi/.package/ (ADR-0261). CI and the release run
+    it before they package the crates.
+
+== check-modules | you
+cargo xtask check-modules
+    Check the modules against docs/modules.md and docs/modules.ron (ADR-0009):
+    no default crate depends on one, each has a README, its metadata and a
+    row, answers the concerns list, alternatives name each other, and each
+    feature of the shuyi crate names a row.
+
+== check-guides | you
+cargo xtask check-guides
+    CI's tickets job runs this, and the full `gates`.
+    Check the guides, docs/guides/, against docs/modules.ron: each answer
+    of perspective, kind and world-drawing (but flat) has one, each answer
+    they name is in docs/modules.ron, their links and tickets exist, a
+    planned one names an open ticket, and the README lists each. Apart
+    from check-modules, as it reads the tickets.
+
+== check-pins | you
+cargo xtask check-pins
+    Check that every workflow's actions are pinned by commit SHA, one SHA per
+    action, every template's workflows in .github/dependabot.yml, and the
+    templates' requirements equal to the root's (ADR-0037).
+
+== check-workflows | you
+cargo xtask check-workflows
+    Check that every cache of CI's workflows is saved from the default
+    branch only: each Swatinem/rust-cache step's save-if, no actions/cache
+    step, each actions/cache/save step's if, and a key that names each
+    matrix value its workspaces name (ADR-0207); and that a job needing a
+    job whose if calls always(), cancelled() or failure() calls one too,
+    so it isn't skipped silently; and that a workflow running cargo or
+    rustup sets CARGO_NET_RETRY and RUSTUP_MAX_RETRIES at its top env, at
+    least 40 and 10; and that each curl that downloads, in a workflow or
+    a composite action, retries for six minutes after any error (curl
+    --retry 40 --retry-delay 10 --retry-all-errors), no wget downloads,
+    and cargo-deny checks offline after .github/actions/cargo-deny
+    fetches with retries.
+
+== check-toolchain | you
+cargo xtask check-toolchain
+    Check that the pinned Rust is the same everywhere (the bump-rust skill):
+    the root's exact channel, the templates' channels, every workspace's
+    rust-version, the members' inherited one and Dependabot's folders.
+
+== check-devcontainers | you
+cargo xtask check-devcontainers
+    Check that the book's dev container (.devcontainer/book/) builds every
+    step of site/tutorial/, no more, in order, and keeps the root's image,
+    setup and remoteEnv.
+
+== book-pad | you
+cargo xtask book-pad [--out <dir>] [--no-build]
+    Serve the book from its Codespace: build the site as CI
+    does into <dir> (~/book-site), at the Codespace's forwarded port 4000
+    (http://127.0.0.1:4000/ outside one), and serve it on 127.0.0.1:4000,
+    each step's play/ from its own dist/web/. A step whose crates/ or
+    Cargo.toml changes is built again (`cargo shuyi web`), and its page
+    follows it (GET /pad/build/<step>). With --no-build, serve the site
+    already in <dir>. A port already taken: says the book is served.
+
+== api | ci
+cargo xtask api [--base <rev>] [--pr-branch <branch>] [--pr-title <title>] [--summary <file>] [--verdict <file>]
+    CI's api job runs this.
+    Show the public API change of the engine's crates, against <rev> (by
+    default `git merge-base HEAD main`): the listing diff (cargo-public-api)
+    and the breaks (cargo-semver-checks), appending the Markdown to <file>.
+    With --pr-branch, a break needs a `Breaking:` line in the PR's
+    ticket (ADR-0038), read from --pr-title first, and a change that
+    changes no file under site/content/learn/ or site/snippets/ a `Book:`
+    line saying why the book needs none. A change to the
+    contract's schemas that breaks a client raises its VERSION
+    (crates/cli/src/contract.rs) by exactly one over <rev>'s, any other
+    leaves it, and each break is a finding of shuyi-cli (ADR-0150). With --verdict, write `none`, `added` or `breaking`
+    to <file>, for the PR's `api:` label.
+
+== contract | you
+cargo xtask contract [--base <rev>]
+    List what in the contract's schemas breaks a client against <rev>'s
+    (origin/main), and check that contract::VERSION rose by one for a
+    break and stayed for anything else (ADR-0150): the api job's rule,
+    without its tools.
+
+== docs-rs | ci
+cargo xtask docs-rs [<crate>...]
+    CI's checks job runs this; pages.yml runs --features-flag.
+    Document each crate of API_CRATES (or those named) as docs.rs will:
+    in a copy of the workspace without the root's
+    [patch.crates-io], each crate the root of its own build, offline, on
+    the api check's nightly, with its [package.metadata.docs.rs] features,
+    `--cfg docsrs` and `-D warnings`; and check that shuyi-platform's
+    `Harness` carries the `harness` feature's label.
+cargo xtask docs-rs --features-flag
+    Print one `--features` value for the workspace, every crate's docs.rs
+    list (`shuyi-core/std,...`), which pages.yml builds /api/ with.
+
+== api-text | ci
+cargo xtask api-text (--out <dir> [--plain <dir>] | --plain <dir> | --check)
+    CI runs --check; pages.yml runs --out.
+    Write <dir>/<crate>.txt for each crate of site/data/api.toml: its
+    public items, a line each (cargo-public-api's), with the first doc
+    sentence, the doc aliases and the deprecation from rustdoc's JSON, on
+    the api check's nightly. --plain writes the listing's
+    lines alone to <dir>/<package>.txt, for `changes`. --check writes nothing, and
+    fails on a path of site/data/engine-terms.toml that names no public
+    item, an alias of it an item lacks, a doc(alias) it lacks, or a
+    "none yet" row whose ticket is done.
+
+== skill-examples | ci | engine
+cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]
+    CI runs this, in shards.
+    Run the worked example of each skill of the skill pack (skills/, ADR-0043)
+    on a fresh `shuyi new` game in target/skill-examples/, or of the skills
+    named, or of every <n>th from the <i>th: a verdict per step. The games
+    build in target/skill-examples-build with no incremental cache, `shuyi
+    new` in this repository's target folder, unless CARGO_TARGET_DIR is set.
+
+== eval-grade | you | engine
+cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]
+    Grade the game in <project> against an eval task (evals/tasks/):
+    each check through the tool contract or cargo, run in its folder,
+    and with --base (a fresh `shuyi new` of the task's template and name)
+    its lines over it, by `git diff --no-index`. Writes <file> (by default
+    eval-result.json). Exits 0 when every check passed, 1 when one failed,
+    2 when it couldn't grade.
+
+== eval-prompt | you | engine
+cargo xtask eval-prompt <task.ron>
+    Print what an unattended agent is sent first: the task's prompt,
+    verbatim, then the run line (its time box, that no one answers, and
+    PROBLEMS.md for what blocked it). The release smoke test sends it.
+
+== eval-problems | you | engine
+cargo xtask eval-problems <report>
+    Print the kinds an agent's PROBLEMS.md names on its first line
+    (install, network, tool, credential, docs, other), comma-separated,
+    each once, or `none`. A word the list lacks counts as other.
+
+== eval-plan | ci | engine
+cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]
+    The "Agent eval" workflow runs this.
+    Plan one run of the agent eval: the ready tasks of
+    evals/tasks/ (or the one named), k runs each (evals/budget.ron's
+    runs_per_task unless --runs), reserving per_run_usd for each run while
+    this UTC month's recorded cost in <results.json> plus what is reserved
+    stays within monthly_usd. Prints `matrix=<json>` and `count=<jobs>` for
+    $GITHUB_OUTPUT, and on stderr the step summary with the runs left out.
+    Refuses a k whose job would pass GitHub's 360-minute limit.
+
+== eval-run | ci | engine
+cargo xtask eval-run --task <id> --agent <id> --runs <k> --out <dir>
+    The "Agent eval" workflow runs this. Never run it on
+    your machine: it spends money, and exits 2 unless GITHUB_ACTIONS is
+    true. Linux only.
+    Run a real coding agent on a task k times: a fresh game from shuyi new
+    at GITHUB_SHA, the agent as the eval-agent user with its token, boxed
+    by the task's time, then graded; each run's game, cargo log and
+    eval-run.json go in <dir>/upload/<task>-<n>/ once the token was
+    searched for in that copy.
+
+== eval-record | ci | engine
+cargo xtask eval-record <results.json> --planned <matrix> [<eval-run.json>...]
+    The "Agent eval" workflow runs this.
+    Append the runs' records to <results.json>, a lost entry for each run
+    the plan's matrix names that has none, and write summary.json beside
+    it: per task, agent and ISO week, the pass rate and the medians.
+
+== eval-reference | ci | engine
+cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>]
+    [--template-only | --with-template [--template-out <dir>]]
+    CI runs this with --all.
+    Grade a task's reference solution, or with --all every task's that has
+    one (and list the ones that wait), with eval-grade, over a base: two
+    games `shuyi new` makes in target/eval/, one the reference is laid over
+    (a whole project is graded where it is), the other the base. Writes
+    <dir>/<id>.json (by default eval-results/). --shard grades the <i>th of
+    <n> shares of --all's tasks, dealt round-robin by id. With
+    --template-only, grade the plain template instead, on every check, to
+    show the checks can fail. With --with-template, grade each reference,
+    then its plain template on Check and the Scene checks alone into
+    <template-out>/<id>.json (by default eval-template/), and fail the task
+    unless Check passed and there is a Scene and every one failed. The games
+    build in target/eval-build with no incremental cache unless
+    CARGO_TARGET_DIR is set. Exits as eval-grade, its worst over the tasks.
+
+== compile-messages | ci
+cargo xtask compile-messages
+    CI runs this.
+    Check that the compiler tells a game what it misses: each
+    fixture in crates/xtask/compile-messages/ misses one impl of an engine
+    trait, and its `//~ <text>` lines at the top are text the compiler's
+    output for it must hold. Checked as one package in
+    target/compile-messages/, with none of the caller's RUSTFLAGS.
+
+== compile-times | ci | engine
+cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]
+    compile-times.yml runs this.
+    Time a new `grid` game's clean build, its rebuild after a one-line change
+    in main.rs and the same for `cargo check`, a fixed reference build, and
+    count a new `blank` game's crates, on games made in <dir>
+    (target/compile-times); the table names the CPU and its cores. With
+    --budget, fail over its numbers (tools/compile-budget.ron); with
+    --summary, append the table's Markdown to <file>; with --out, write the
+    JSON to <file>. With --count-only, only count the crates
+    (and hold the count to the budget): seconds, not minutes.
+
+== template-lines | ci | engine
+cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]
+    CI runs this with --check.
+    Count the lines a game's author owns: code, tests, data and
+    setup, in the game the template makes for each short name (`blank`,
+    `grid`, composed, none written) and each folder under examples/, or the
+    short names or game folders given. With --json, every file's path, kind
+    and lines too; with --summary, append the table's Markdown to <file>.
+    With --check, fail when the capped template's code is over
+    tools/line-budget.ron's cap, or 10 or more under it.
+
+== gates | you | engine
+cargo xtask gates [--base <rev>] [--fast] [--list] [--wip]
+    Run the local gates the diff from <rev> (by default origin/main's merge
+    base) needs, fast to slow, stopping at the first failure.
+    Which apply comes from .github/workflows/changes.yml's rules; the
+    commands are the run-gates skill's. Prints a summary block for the PR's
+    body on stdout: HEAD, each gate's result, each gate left to CI and why.
+    With --fast, only the quick gates (the pre-push hook's); with --wip, a
+    work-in-progress push's: the ticket lint skips only its check that
+    the branch's open ticket is done; with --list,
+    say what would run and run nothing. Locally (not with CI set), a full run
+    that passes ends with `trim-targets` with its defaults, in one line; a
+    --fast run that passes starts it in the background, at most once a day
+    (its log in .git/shuyi-trim/). SHUYI_NO_TRIM=1 turns both off.
+
+== trim-targets | you | engine
+cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes] [--log <file>]
+    Free the disk of this repository's other worktrees' target/, keeping
+    every worktree: in each one idle (no build in N days, by
+    default 3) and not locked (no cargo running), delete the `incremental`
+    folder of each profile folder of target/, target/gates/games,
+    target/tutorial and target/skill-examples*. With --merged, all of
+    target/ of a worktree whose branch has commits of its own merged into
+    origin/main or whose PR is merged (`gh`), never a fresh branch's.
+    With --stale-hashes, also the older
+    hashes of a crate in those profile folders (in deps/, or its units'
+    folders build/<package>/<hash>/) that no build read in the N days
+    before the worktree's last build, keeping the newest-read one;
+    skipped, said in the summary, where last-access updates are off. A
+    profile folder is read in either of cargo's layouts.
+    With --dry-run, list each with its target's size and delete nothing.
+    With --log, write the lines to <file> instead of stdout (the background
+    trim after `gates --fast`, ADR-0167).
+
+== pr-size | you
+cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]
+    Count the PR's changed lines (added + removed) from <rev>'s merge base
+    (by default origin/main's) to the working tree, untracked files
+    included: code, tests, docs and hand-written data, with
+    snapshots, golden tables, schemas, lock files and generated files left
+    out and totalled apart, as the tickets are. Past 1,000 lines it warns;
+    past 1,500 the PR's done ticket needs a `Size:` line with the measured
+    number and why it wasn't split. With --ticket <file>, or --pr-branch
+    (and --pr-title, CI), a missing or wrong `Size:` line fails; otherwise
+    it warns. --hook answers a Claude Code PreToolUse hook (its JSON on
+    stdin) with a warning before git commit, git push or gh pr create, or
+    nothing.
+
+== pr-title | you
+cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)
+    Check a PR's title against its head branch (by default the current
+    one) as CI's tickets job will: exit 1 with the reason
+    when they don't make a PR CI accepts. --note prints, when the branch
+    names no ticket, the titles its PR may take, and never fails (the
+    pre-push hook's note). --hook answers a Claude Code PreToolUse hook
+    (its JSON on stdin): it refuses a gh pr create or gh pr edit whose
+    --title it can read and CI would fail, or whose --body or --body-file
+    `cargo xtask pr-body` fails, and is silent otherwise.
+
+== pr-body | you
+cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]
+    CI's tickets job runs this, and pr-body.yml on an edit of the body.
+    Check a PR's body (<file>, or stdin) against <head> (by default HEAD)
+    and <rev> (by default origin/main): a contract version it names is the
+    head's `contract::VERSION`; an ADR or ticket it names as the PR's own
+    is one the diff adds or changes; it never says "all gates" but in the
+    ticket's criterion over a complete `gates` block, which lists every
+    gate the command runs; "no break" holds against the completed
+    ticket's `Breaking:` lines, and its own `Breaking:` lines are the
+    notes'; no bare `@word` outside code (AGENTS.md rule 11). Exit 1
+    naming each line. CI skips a Dependabot PR's body, by its author.
+    `pr-title --hook` runs it on a gh pr create or edit's --body or
+    --body-file.
+
+== docs-rules | you
+cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]
+    Check the docs map's rows as rules (tools/docs-rules.ron):
+    each rule whose trigger paths changed from <rev>'s merge base (by
+    default origin/main's) to <head> (by default the working tree,
+    untracked files included), and none of whose homes did, needs a line
+    starting with its mark (`Skills: none, <why>`) in the `## Completion
+    notes` of the PR's done ticket. With --pr-branch (and --pr-title, CI)
+    a missing line fails; otherwise it warns, and the ticket may still be
+    in tickets/open/. A ticket-only, bot, Sonar or game PR is reported,
+    not failed. A glob of the rules that matches no tracked file fails.
+
+== ticket-commands | you
+cargo xtask ticket-commands --write
+    Write tools/ticket-commands/<command>.v<N>.schema.json, the JSON
+    Schema of each ticket command's --json answer (ready, footprint,
+    conflicts, doubt) at its current version, from its report type.
+    An older version's file stays.
+cargo xtask ticket-commands --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>]
+    Fail a schema file that isn't what its type generates, then compare
+    each command's highest schema with the highest at <rev>'s merge base
+    (by default origin/main's), as a reader that validates against it: a
+    break must raise the version by one in a new file, the old file
+    staying, and the PR's done ticket's notes need a line `Ticket
+    commands: <command> v<N>: <what a reader changes>`; a version raised
+    with no break fails. With --pr-branch (CI) a missing line fails;
+    otherwise it warns (docs/ticket-commands.md).
+
+== check-games | you
+cargo xtask check-games
+    CI's tickets job runs this, and the full `gates`.
+    Check tools/games.ron, the list of games `game-green` reads (ticket
+    4241): at least one game, a context written once and without spaces,
+    a repository written `owner/name` once.
+
+== game-green | you
+cargo xtask game-green <commit> [--repo <owner>/<name>]
+    Whether <commit> (a commit, a tag or a branch, resolved first) may be
+    released: pass only when both are green on it. The games' reports
+    (tools/games.ron): for each game, the newest commit status of its
+    context, which the game sets when its CI passes at a pin on this
+    commit, is `success`. A game that holds a release (Visions of Shuyi)
+    must be; one reported only (Wurmvor Idle) is printed, its red or
+    missing report a warning that fails nothing. Our CI: the newest push run of ci.yml on it concluded
+    `success`; a cancelled, skipped or failed run fails with its
+    `gh run rerun` command. Reads <owner>/<name> (by default
+    ibasho-corp/shuyi-engine) with `gh api`, GET only: `gh` must be signed
+    in (`gh auth login`, or GH_TOKEN), and needs no extra scope.
+
+== ci-jobs | ci
+cargo xtask ci-jobs --check
+cargo xtask ci-jobs --measure [--runs N] [--branch B]
+    CI runs --check; --measure is run by hand to refresh the ledger.
+    The CI jobs' ledger, tools/ci-jobs.ron (ADR-0188): each job
+    of ci.yml and the seconds it holds a runner. --check fails a job with no
+    row, a row with no job, and a job under 90 seconds whose row gives no
+    reason to stand alone (it is a step of `lint` or `checks` instead).
+    --measure reads the last N (20) completed CI runs on pull requests (of
+    branch B) through `gh`, and writes each job's median back.
+
+== flaky matrices | ci
+cargo xtask flaky matrices
+    scripts/flaky-failures.sh runs this.
+    List the matrices of the flaky gates' ledger, tools/flaky.ron: a job and
+    its artifact a line.
+
+== flaky rerun | ci
+cargo xtask flaky rerun --failures <file> --attempt <n> --decision <file>
+    flaky-rerun.yml runs this.
+    Judge a failed CI attempt's jobs (scripts/flaky-failures.sh's JSON)
+    against tools/flaky.ron, and write `none`, `failed` or a job's id to
+    <file>: a first attempt whose every failure is a listed cell is re-run
+    once.
+
+== flaky report | ci
+cargo xtask flaky report --failures <file> --attempt <n>
+    flaky-rerun.yml runs this.
+    Warn what attempt <n> failed on, for its re-run.
+
+== flaky calibration | ci
+cargo xtask flaky calibration --job <name> --jobs <file> --dir <dir> --revision <sha> --summary <file>
+    calibrate.yml runs this.
+    Write a calibration run's table for tools/flaky.ron to <file>.
+
+== flaky sightings | ci
+cargo xtask flaky sightings --runs <dir> --days <n> --repo <owner>/<name> --summary <file>
+    flaky-sightings.yml runs this, through scripts/flaky-sightings.sh.
+    Read each <dir>/<run id>/jobs.json (scripts/flaky-failures.sh's, of a
+    run's first attempt), and write to <file> each cell no entry of
+    tools/flaky.ron lists, with its runs: those seen in two runs or more,
+    then those seen once. Exits 1 when one was seen twice.
+
+== changelog | ci
+cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--release <X.Y.Z> [--archives <version>]] [--base <rev>]
+    CI, pages.yml and release.yml run this.
+    Write the changelog from tickets/done/ and the first-parent history:
+    Markdown on stdout; with --site, Zola pages (changelog.md
+    and a post for each release, in news/generated/) in <content dir>; with
+    --format keep-a-changelog, the shape of CHANGELOG.md, and with --release
+    too, that version's GitHub Release's text: its introduction, the install
+    lines and archives (named by --archives' version, a rehearsal's, else by
+    <X.Y.Z>), then its section (cut at what GitHub takes). Needs the tags and the whole history (a full
+    clone). Fails a migration block, in a ticket added to tickets/done/
+    since <rev> (default: where HEAD left origin/main, else main), whose
+    `since` is not the workspace version.
+
+== changes | ci
+cargo xtask changes --previous <dir> --listings <dir> --out <dir> --base-url <url> --commit <sha>
+    pages.yml runs this.
+    Write the change feed into <dir> of --out: changes.json,
+    listing.json and index.md. The new entry covers the
+    first-parent commits after the last build's (--previous's listing.json)
+    up to <sha>: the API's lines changed since its listings (--listings,
+    from `api-text --plain`), and the Breaking: and Behaviour: lines and
+    migration blocks of the commits' tickets; then the previous
+    changes.json's entries, as they were. With no listing.json, the entry
+    starts the feed. Needs the whole history (a full clone).
+
+== llms | ci
+cargo xtask llms --public <dir> --base-url <url> --commit <sha>
+    pages.yml runs this.
+    After `zola build` into <dir> at <url>, write the docs for agents there:
+    a Markdown twin of each Learn page (its URL + index.md),
+    llms.txt, llms-full.txt and the contract's schemas, and check them: each
+    twin's page built, no shortcode left, every llms.txt link resolving, and
+    llms-full.txt under its budget.
+cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>
+    Write llms-full.txt alone into <dir>, for a release to attach.
+
+== site-data | ci
+cargo xtask site-data --site <dir>
+    pages.yml runs this.
+    Write <dir>/data/tickets.toml: the status of each feature
+    card of <dir>/data/features.toml that names `tickets`, Ready when all
+    are in tickets/done/, In progress when some are, Planned when none is,
+    and its link text when it has none. Fails on a card with both `tickets`
+    and `status`, or naming a ticket in neither tickets/open/ nor done/.
+    Also copies docs/guides/ into the book (<dir>/content/learn/book/guides/)
+    and writes a how-to page for each skill of skills/ into
+    <dir>/content/learn/how-to/.
+    Then copy docs/guides/ into <dir>/content/learn/book/guides/,
+    the README as its _index.md, with front matter and the links
+    made the site's.
+
+== tutorial-tries | you
+cargo xtask tutorial-tries [--check] [<name>...]
+    Render the tutorial's and the book's pictures from
+    site/tutorial/tries.toml, or those named: each game
+    as it is and, for a try with edits, a copy of it with them made, built
+    and run. Writes them to
+    site/static/tutorial-tries/; with --check, compares with those kept and
+    fails on a stale one. Fails on an edit that isn't exactly once in its
+    file and, for the whole list, on an orphan or a try no page shows.
+
+== exercises | ci
+cargo xtask exercises [--copy] [<step>...]
+    CI runs this; --copy for the steps' web builds.
+    Copy each step of site/tutorial/, or those named, to target/exercises/,
+    with site/exercises/'s checks of its page's exercises compiled into its
+    binary (ADR-0117), and check them: each page's exercises
+    against its step's checks, and in each copy fmt, Clippy and the checks'
+    tests. With --copy, only make the copies, for the steps' web builds.
+
+== tutorial-steps | you | engine
+cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)
+    The book's project's steps from their source (ADR-0168):
+    site/tutorial/01-new/, then site/tutorial-steps/patches/<step>.patch
+    applied in turn, each step's Cargo.lock from site/tutorial-steps/locks/.
+    --write makes the folders 02 to 10; --check fails on a folder that
+    differs, naming its first file; --record NN writes the patches of step
+    NN and the step after it from the folders as edited; --locks keeps the
+    steps' locks after a refresh.
+
+== update-locks | you | engine
+cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]
+cargo xtask update-locks --package <spec> [--precise <version>] [--allow-others]
+    Move one crate in every kept lock: `cargo update -p
+    <spec>` in each tracked Cargo.lock with a Cargo.toml beside it that
+    holds <spec> (a name, or name@version where a lock holds two; a lock
+    holding the name at other versions only is skipped and listed), then
+    tutorial-steps --locks and --check. Fails, naming the lock, when any
+    other package is added, removed or moved, unless --allow-others. On
+    a failure every tracked lock is written back as it was.
+
+== golden | you
+cargo xtask golden --bless
+    Write the golden tables (shuyi_assets::golden): run every
+    test with `golden` in its name with SHUYI_BLESS=1, write each table a
+    failed test printed (never outside the repository), show `git diff
+    --stat` over them, and run the tests again: they must pass. A changed
+    or removed row needs a `Breaking:` line in the ticket.
+
+== seed-target | you | engine
+cargo xtask seed-target [--keep-lock] --into <worktree>
+    Run in a warm worktree (usually the main one): start <worktree>'s
+    target/ from this one's target/debug. Third-party output
+    is hard-linked, what cargo rewrites is copied, what <worktree> already
+    built is kept, and the workspace's crates are left to build fresh with
+    their own paths. Only the cargo layout this one was last built in is
+    seeded. Refuses while a build runs in either, across volumes, and
+    when this one's target/ has no third-party units. Never writes this
+    one's Cargo.lock. --keep-lock changes nothing: the post-checkout hook
+    passes it, so a program older than it refuses before running.
+
+== tools-reuse | ci | engine
+cargo xtask tools-reuse <game>
+    CI's templates job runs this.
+    In a game whose `cargo test --workspace --locked` has run: its tool
+    program, built as the `cargo shuyi` alias and as shuyi.ron's `game`
+    build it, compiles no unit the test build lacks or would compile
+    again. CI runs it on each new game.
+
+== sound-parity corpus | ci
+cargo xtask sound-parity corpus --out <dir> [--oracle]
+    CI runs this (sound-parity.yml).
+    Write the sound gates' test signals into <dir>/corpus, each checked
+    against tools/sound-parity/corpus.ron; with --oracle, what `oggdec` makes
+    of each Ogg file into <dir>/oracle, checked too.
+
+== sound-parity gate | ci
+cargo xtask sound-parity gate --dir <dir> --revision <sha>
+    CI runs this (sound-parity.yml).
+    Hold what tools/sound-parity/capture.py recorded under <dir> to the
+    scenarios and budget, write <dir>/matrix.json, and fail unless every
+    mandatory cell passed.
+
+== sound-parity port-ready | ci
+cargo xtask sound-parity port-ready <platform> --matrix <file>
+    CI runs this (sound-parity.yml).
+    Fail unless <platform> has passed capture evidence: what a port's new
+    output work needs first.
+
+== sound-parity perf | ci
+cargo xtask sound-parity perf <platform> --dir <dir>
+    CI runs this (sound-parity.yml).
+    The timings alone of <platform>'s recording under <dir>, held to
+    their budget (tools/sound-parity/README.md).
+
+== sound-parity recordings | ci
+cargo xtask sound-parity recordings <platform> --dir <dir>
+    CI runs this (sound-parity.yml).
+    The scenarios alone of <platform>'s recording under <dir>, held to what
+    must come out; those that failed are listed for `capture.py --again`.
+
+== sound-parity cells | ci | engine
+cargo xtask sound-parity cells --dir <dir> --revision <sha>
+    CI runs this (sound-parity.yml).
+    Write <dir>/cells.json, the decoders' and the mixer's cells, which
+    `gate` reads; fail one that didn't pass.
+
+== sound-parity decoders | ci | engine
+cargo xtask sound-parity decoders --dir <dir>
+    CI runs this (sound-parity.yml).
+    Fail the decoders' correctness cells against the corpus and oracle
+    under <dir> (tools/sound-parity/README.md).
+
+== sound-parity mixer | ci | engine
+cargo xtask sound-parity mixer
+    CI runs this (sound-parity.yml).
+    Fail the mixer's cells (tools/sound-parity/README.md).
+
+== sound-parity budget | ci
+cargo xtask sound-parity budget --base <rev>
+    CI's tickets job runs this, and `gates --fast` with origin/main.
+    Hold tools/sound-parity/budget.ron to the one where HEAD left <rev>:
+    fail a limit loosened (a ceiling up, a floor down, a limit gone)
+    without a higher `version` and a `raises` entry of its path and values
+    naming two sightings and a ticket in tickets/.
+
+== end

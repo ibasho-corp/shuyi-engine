@@ -56,3 +56,54 @@ fn a_profile_added_by_typing_is_in_use_with_its_own_options() {
     assert_eq!(h.ctx().profiles().current(), ProfileId::FIRST);
     assert_eq!(h.ctx().settings().text_speed, TextSpeed::Normal);
 }
+
+/// The cell of the frame's text caret, and its glyph and the one before.
+fn caret(h: &Harness<Hello>) -> Option<(char, char)> {
+    let buffer = h.game().buffer();
+    let (x, y) = buffer.text_caret()?;
+    let glyph = |x| buffer.get(x, y).map_or(' ', |cell| cell.glyph);
+    Some((glyph(x - 1), glyph(x)))
+}
+
+/// Ticket 2346: the typing box says it takes typed text (where a platform
+/// turns its IME on) and where the caret is; the title and the grid don't.
+#[test]
+fn the_typing_box_takes_text_and_shows_where_the_grid_and_the_title_dont() {
+    let mut h = title(0);
+    h.steps(1);
+    assert!(!h.typing(), "the title takes no text");
+    h.keys("Down Down Enter Down Enter");
+    assert!(h.typing(), "from the frame that opens it");
+    h.type_text("Kai");
+    assert!(h.typing());
+    assert_eq!(caret(&h), Some(('i', '_')), "the cell after the name");
+    h.keys("Enter");
+    h.steps(1);
+    assert_eq!(h.screens(), ["title"]);
+    assert!(!h.typing(), "done: it takes no more");
+    assert_eq!(caret(&h), None);
+    // The grid a controller opens spells with the cursor: no typed text.
+    h.keys("Enter");
+    assert_eq!(h.screens(), ["title", "profiles"]);
+    h.pad("DpadDown South");
+    let view = profiles(&h).view(h.ctx());
+    assert!(view.grid.is_some(), "{}", h.snapshot());
+    h.steps(1);
+    assert!(!h.typing(), "the grid takes no typed text");
+}
+
+/// Ticket 2346: an accented name is typed as it is; a letter the game's
+/// font doesn't draw is refused.
+#[test]
+fn a_profile_named_zoe_is_added_by_typing_and_kana_the_font_lacks_are_refused() {
+    let mut h = title(0);
+    let drawn = h.ctx().game.font.drawn().collect();
+    h.ctx_mut().font_chars = Some(drawn);
+    h.keys("Down Down Enter Down Enter");
+    h.type_text("ゆき");
+    assert_eq!(profiles(&h).typed(), Some(""), "the atlas has no kana");
+    h.type_text("Zoë");
+    assert_eq!(profiles(&h).typed(), Some("Zoë"));
+    h.keys("Enter");
+    assert_eq!(names(&h), ["Player 1", "Zoë"]);
+}

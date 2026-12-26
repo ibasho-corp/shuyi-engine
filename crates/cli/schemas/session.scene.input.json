@@ -4,6 +4,11 @@
   "description": "What the session's `scene` answers beyond the scene: one value of its\ndata, or its data's shape, either in place of the scene.",
   "type": "object",
   "properties": {
+    "answer": {
+      "description": "`new`: the scene left out when it is the last one an answer\ncarried, and only the log's new lines; `all` (the default): the\nwhole scene and the log.",
+      "$ref": "#/$defs/Answering",
+      "default": "all"
+    },
     "path": {
       "description": "Answer only the value at this JSON Pointer (RFC 6901) in the\nscene's data, `/hero/x`.",
       "type": [
@@ -18,5 +23,22 @@
       "default": false
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "Answering": {
+      "description": "Everything since the start, or only what is new.",
+      "oneOf": [
+        {
+          "description": "Everything since the start.",
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "description": "Only what is new since the last answer; no modules.",
+          "type": "string",
+          "const": "new"
+        }
+      ]
+    }
+  }
 }

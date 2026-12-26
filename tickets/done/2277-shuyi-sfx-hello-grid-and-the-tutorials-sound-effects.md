@@ -147,7 +147,7 @@ chapter into a new ticket blocked by this one.
       `SfxDef`; `shuyi sfx nope` answers an error that lists the
       presets; a broken file answers `ok: false` with its line.
 - [x] `shuyi mcp` lists an `sfx` tool.
-- [x] ~~The tutorial's steps 08 to 10 play a sound on a push and on a win,
+- [ ] ~~The tutorial's steps 08 to 10 play a sound on a push and on a win,
       and their menus' cues: each step's test checks the cues are in its
       manifest and `format_problem` accepts what `audio::playable` gives
       for each file.~~ (not done: split off to 2853 at the ticket's split point)

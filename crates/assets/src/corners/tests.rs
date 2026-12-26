@@ -528,3 +528,14 @@ fn a_bad_rotated_recipe_says_its_file_and_line() {
     let e = bad("size: (16, 16)", "size: (16, 8)");
     assert!(e.starts_with("w.corners.ron: piece 0 is (16, 8)"), "{e}");
 }
+
+#[test]
+fn a_rims_color_is_read_under_either_spelling() {
+    let uk = recipe::parse("w.corners.ron", GENERATED).unwrap();
+    let us = recipe::parse("w.corners.ron", &GENERATED.replace("(colour:", "(color:")).unwrap();
+    assert_eq!(us.make, uk.make);
+    let Make::Generated { rim: Some(rim), .. } = &us.make else {
+        panic!("{:?}", us.make);
+    };
+    assert_eq!(rim.color, [0xE8, 0xF4, 0xFF]);
+}

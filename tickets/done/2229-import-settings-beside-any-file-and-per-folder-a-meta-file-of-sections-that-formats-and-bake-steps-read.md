@@ -347,7 +347,7 @@ After MVP, and the PR says so. `Bake::bake` keeps its check here.
       `_folder.meta` in it still loads (tests).
 - [x] `Bake::bake` refuses a bundle with a bad settings file; a good one
       is in the pack as its own bytes, and `Bake::check` passes (test).
-- [x] ~~`check` reports a bad settings file of the fake game's bundle,
+- [ ] ~~`check` reports a bad settings file of the fake game's bundle,
       `check --baked` reports it once, and `check` says in its `limits`
       that settings weren't checked for a game without `bake` (contract
       tests).~~ (not done: moved to 2571 by the Size rule)

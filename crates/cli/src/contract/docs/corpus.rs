@@ -8,7 +8,8 @@
 //! its front matter dropped, a `snippet` shortcode replaced by the code it
 //! shows, a `shot` by its picture's alt text and caption, the bodies of
 //! `newcomer`, `check` and `exercise` kept without their markers,
-//! `engine_terms` replaced by appendix A's table, and `try_it` dropped.
+//! `engine_terms` replaced by appendix A's table, `install_line` by the
+//! install script's one-liner on the engine's site, and `try_it` dropped.
 //! [`learn_page`] is that text.
 
 use std::collections::BTreeMap;
@@ -17,6 +18,7 @@ use std::fmt::Write as _;
 use serde::Deserialize;
 
 use super::HitKind;
+pub use super::example_text::example_text;
 use crate::contract::codes;
 use crate::skills::Pack;
 
@@ -26,7 +28,8 @@ static LEARN: &[(&str, &[u8])] = shuyi_embed::files!("learn");
 static SNIPPETS: &[(&str, &[u8])] = shuyi_embed::files!("snippets");
 /// The tutorial's steps' files a snippet shows, from `site/tutorial`.
 static TUTORIAL: &[(&str, &[u8])] = shuyi_embed::files!("tutorial");
-/// The examples' `.rs` and `.md` files, from `examples`.
+/// The examples' `.md` files and the [`example_text`] of their `.rs`
+/// files, from `examples` through `build.rs`.
 static EXAMPLES: &[(&str, &[u8])] = shuyi_embed::files!("examples");
 
 /// Where the Learn pages are in the engine's repository.
@@ -52,6 +55,7 @@ pub fn embedded_bytes() -> [(&'static str, usize); 4] {
 
 /// One chunk of the corpus: what a hit names.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Chunk {
     /// What it is from.
     pub kind: HitKind,
@@ -71,6 +75,7 @@ pub struct Chunk {
 
 /// A Learn page, cleaned.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Page {
     /// Its path under `site/content/learn` (`book/actions.md`).
     pub path: String,
@@ -85,6 +90,7 @@ pub struct Page {
 
 /// A part of a page cut at its headings.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Section {
     /// Its heading's text, none for the text before the first heading.
     pub heading: Option<String>,
@@ -162,7 +168,7 @@ fn embedded_file(step: Option<&str>, file: &str) -> Option<String> {
 }
 
 /// The other engines' words, appendix A's table.
-const ENGINE_TERMS: &str = include_str!("../../../../../site/data/engine-terms.toml");
+const ENGINE_TERMS: &str = include_str!(concat!(env!("OUT_DIR"), "/engine-terms.toml"));
 
 /// A row of `engine-terms.toml`, the columns the table shows.
 #[derive(Debug, Deserialize)]
@@ -180,6 +186,20 @@ struct Term {
 struct Terms {
     #[serde(default)]
     term: Vec<Term>,
+}
+
+/// The `install_line` shortcode: the install script's
+/// one-liner on the engine's site, as a code block, `shell="sh"` or
+/// `shell="powershell"`.
+fn install_line(args: &str) -> Result<String, String> {
+    let site = crate::contract::new::ENGINE_SITE;
+    match args.split_whitespace().collect::<String>().as_str() {
+        "shell=\"sh\"" => Ok(format!("```bash\ncurl -fsSL {site}/install.sh | sh\n```")),
+        "shell=\"powershell\"" => Ok(format!("```powershell\nirm {site}/install.ps1 | iex\n```")),
+        _ => Err(format!(
+            "install_line: it takes `shell=\"sh\"` or `shell=\"powershell\"`, and was given `{args}`"
+        )),
+    }
 }
 
 /// The `engine_terms` shortcode: appendix A's table, from `terms` (the
@@ -263,6 +283,10 @@ pub fn clean(
                 Err(e) => unknown.push(e),
             },
             ("{{", "try_it") => {}
+            ("{{", "install_line") => match install_line(args) {
+                Ok(code) => out.push_str(&code),
+                Err(e) => unknown.push(e),
+            },
             ("{{", "engine_terms") => match engine_terms(ENGINE_TERMS) {
                 Ok(table) => out.push_str(&table),
                 Err(e) => unknown.push(e),
@@ -632,62 +656,16 @@ fn skill_chunks(pack: &Pack) -> Vec<Chunk> {
     out
 }
 
-/// What an example's Rust file says of itself: its `//!` lines, then the
-/// names after `pub fn`, `pub struct`, `pub enum` and `impl`.
-pub fn example_text(source: &str) -> String {
-    let mut doc = Vec::new();
-    let mut names = Vec::new();
-    for line in source.lines() {
-        let bare = line.trim_start();
-        if let Some(said) = bare.strip_prefix("//!") {
-            doc.push(said.strip_prefix(' ').unwrap_or(said));
-            continue;
-        }
-        for item in ["pub fn ", "pub struct ", "pub enum "] {
-            if let Some(rest) = bare.strip_prefix(item) {
-                let end = rest
-                    .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-                    .unwrap_or(rest.len());
-                if end > 0 {
-                    names.push(rest[..end].to_owned());
-                }
-            }
-        }
-        if let Some(rest) = bare.strip_prefix("impl")
-            && rest.starts_with([' ', '<'])
-        {
-            let end = rest.find(['{', ';']).unwrap_or(rest.len());
-            let rest = rest[..end].split(" where").next().unwrap_or("");
-            let signature = rest.trim();
-            if !signature.is_empty() {
-                let gap = if signature.starts_with('<') { "" } else { " " };
-                names.push(format!("impl{gap}{signature}"));
-            }
-        }
-    }
-    let mut text = doc.join("\n").trim().to_owned();
-    if !names.is_empty() {
-        text.push_str("\n\n");
-        text.push_str(&names.join("\n"));
-    }
-    text.trim().to_owned()
-}
-
 /// The chunks of the examples: each `.rs` file's [`example_text`], each
-/// `.md` file whole.
+/// `.md` file whole. The table holds them so already: `build.rs` embeds a
+/// Rust file's `example_text`, not the file, so this only
+/// trims them.
 fn example_chunks() -> Vec<Chunk> {
     let mut out = Vec::new();
     for (path, bytes) in EXAMPLES {
-        let rust = has_extension(path, "rs");
-        if !rust && !has_extension(path, "md") {
+        if !has_extension(path, "rs") && !has_extension(path, "md") {
             continue;
         }
-        let source = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
-        let text = if rust {
-            example_text(&source)
-        } else {
-            source.trim().to_owned()
-        };
         out.push(Chunk {
             kind: HitKind::Example,
             title: (*path).to_owned(),
@@ -695,7 +673,10 @@ fn example_chunks() -> Vec<Chunk> {
             anchor: None,
             url: None,
             position: 0,
-            text,
+            text: String::from_utf8_lossy(bytes)
+                .replace("\r\n", "\n")
+                .trim()
+                .to_owned(),
         });
     }
     out

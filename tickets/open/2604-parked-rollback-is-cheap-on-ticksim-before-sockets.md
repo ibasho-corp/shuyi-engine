@@ -1,29 +1,29 @@
 ---
 id: "2604"
-title: "Parked: Rollback is shown to be cheap on TickSim before any socket exists: save, load and resimulation measured per step, and a check a game's tests run"
+title: "Rollback is shown to be cheap on TickSim before any socket exists: save, load and resimulation measured per step, and a check a game's tests run"
 type: feature
-milestone: "Parked: networking"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: networking"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["3525"]
+status: todo
+blocked_by: []
 nick_input: none
 completed:
 ---
 
 # 2604 — Rollback is shown to be cheap on TickSim before any socket exists
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"), like 1140–1150. It may start when Nick unparks networking, or when his answer to decision ticket 3525 puts a real-time core or real-time online play into 1.0. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): online play moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
 A blind-spot audit of the engine (2026-11-23) found that rollback, the
 sync model ADR-0006 gives tick games (§1, the *Sync model* row), is
 only research, and late research. 1147 spikes GGRS and a rollback of
-our own, but it is blocked by 1145 (sessions and lobbies), which waits
-for the relay (1141) and the LAN (1143). So nothing checks that
-`TickSim` can roll back cheaply until the whole turn-game network stack
-exists. If it can't, `TickSim` changes shape after games use it.
+our own, and waits for this ticket's numbers among others. So nothing
+checks yet that `TickSim` can roll back cheaply. If it can't, `TickSim`
+changes shape after games use it.
 
 Rollback asks three things of a simulation:
 
@@ -33,15 +33,17 @@ Rollback asks three things of a simulation:
 - **resimulate**: step again from there to now, inside one frame.
 
 None of these needs a socket. They need only `TickSim`
-(`crates/core/src/tick.rs:187`, ticket 2137, done) and a state that
+(`crates/core/src/tick.rs:275`, ticket 2137, done) and a state that
 clones.
 
 What is there today:
 
 - `TickSim` has `step` and `hash` and no save or load
-  (`crates/core/src/tick.rs:187-195`). 1147 assumes "save and load as
-  clone, which the arena makes cheap"; the arena (`Arena<T>`) is parked
-  ticket 1119's, and no code measures either.
+  (`crates/core/src/tick.rs:275`). 1147 assumes "save and load as
+  clone, which the arena makes cheap"; the arena (`Arena<T>`,
+  `crates/core/src/arena.rs`, 2170) is done since, and no code measures
+  either. It derives `Clone`, so its `clone_from` copies into new
+  memory each time.
 - `replay` (`tick.rs:309`) steps a record from the start and returns
   each step's hash; nothing rewinds a sim and compares.
 - `shuyi_ui::tick::TickDriver::rewind_to` (2137) sets the driver's steps
@@ -57,7 +59,7 @@ What is there today:
   `shuyi_alloc_count::global` in a test
   (`crates/assets/tests/lang_load.rs:104`, ticket 2266).
 
-The audit also found that `docs/modules.ron:67-68` points the online
+The audit also found that `docs/modules.ron:83-84` points the online
 answers `rollback` and `referee` at 1140. 1140 builds neither: its
 scope is lockstep over `TurnRules` (its Out leaves even command-driven
 tick lockstep to 2720), rollback is 1147's research, and the referee
@@ -75,8 +77,8 @@ None.
 
 **In:**
 - `shuyi_core::toy::Crowd`, behind the `toy` feature: a `TickSim` of N
-  movers in a box, with integer positions and velocities, a `SimRng` in
-  its state, and seat 0's input pushing every mover, so a wrong guess of
+  movers in a box, kept in an `Arena<Bouncer>` with `Fx` positions and
+  velocities, a `SimRng` in its state, and seat 0's input pushing every mover, so a wrong guess of
   the input changes the state. A mover hitting a wall is an event.
 - `shuyi_core::tick::check_rollback`, public, for a game's own tests:
   it runs the inputs straight, then again with rollbacks (guess each
@@ -88,7 +90,8 @@ None.
 - `TickSim`'s doc contract gains a **Rollback** bullet: a sim that rolls
   back is `Clone`, and keeps its state in containers whose `clone_from`
   reuses their memory (a `Vec`, an arena), so a warm save allocates
-  nothing.
+  nothing. For that, `Arena<T>` gets a `Clone` written by hand whose
+  `clone_from` reuses its two `Vec`s, as `Vec`'s own does.
 - A cost test that measures, for a `Crowd` of 100, 1,000 and 10,000
   movers: one save, one load and a rollback of 8 steps (one load, then 8
   steps each saved again), as instructions (Callgrind, once, written
@@ -120,24 +123,18 @@ there.
   `S: TickSim + Clone`, and only 1147's ADR may tighten the trait;
 - a wall-clock measurement (ADR-0081).
 
-**Either order with 1119:** if 1119 is done, `Crowd` keeps its movers
-in `Arena<Bouncer>` with `Fx` positions, and the note gives the arena's
-save cost; if not, `Crowd` keeps a `Vec<Bouncer>` of `i32` fields and the
-note says the arena is a `Vec` of slots that clones the same way, and
-nothing is left for 1119.
-
 **Estimated size:** about 700 lines (code 250, tests 300, docs 150).
 
 ## Implementation steps
 
 1. **`Crowd`.** In `crates/core/src/toy.rs` (or a `toy/crowd.rs` beside
    it), add `Crowd::new(movers: u32, seed: u64)`, its `Bouncer` (position
-   and velocity, integers only: the float ban of ADR-0002 and
+   and velocity, `Fx`: the float ban of ADR-0002 and
    `tools/layers.ron` holds), and `impl TickSim for Crowd`: each step
    seat 0's held directions add to every mover's velocity, movers move,
    and one that crosses a wall bounces and makes a `CrowdEvent::Bounced`.
-   `hash` is `state_hash(self)`'s, as `Dot`'s is. `Crowd` derives
-   `Clone`. Follow 1119 if it is done (the clause above).
+   `hash` is `state_hash(self)`'s, as `Dot`'s is. `Crowd` is
+   `Clone`, and its `clone_from` goes through the arena's.
 2. **`check_rollback`.** In `crates/core/src/tick.rs`:
    `pub fn check_rollback<S: TickSim + Clone>(start: &S, inputs: &[TickInput], window: usize) -> Result<(), RollbackMismatch>`.
    Run `inputs` straight from a clone of `start`, keeping each step's
@@ -173,7 +170,7 @@ nothing is left for 1119.
    If the 1,000-mover rollback is over budget, the note says why, and a
    ticket is written (`write-ticket`) for what `TickSim` or the toolkit
    must change, parked like this one.
-7. **Fix `docs/modules.ron`** lines 67-68 as the Scope says, and check
+7. **Fix `docs/modules.ron`** lines 83-84 as the Scope says, and check
    `cargo xtask check-modules`.
 8. **The book.** The tick part of
    `site/content/learn/book/rules-as-commands.md` (it introduces

@@ -1,11 +1,12 @@
 ---
 id: "2737"
-title: "Parked: Example: a card battle on the turn path, with a deck, a hand, energy and foes that show their intent"
+title: "Example: a card battle on the turn path, with a deck, a hand, energy and foes that show their intent"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2511", "2114"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2737 — Example: a card battle on the turn path
 
-> **Parked** (Nick, 2026-10-20, choosing a gallery of small games as a kind of game the engine serves; Visions of Shuyi is "the first game I want to be launched with the engine"): like real-time strategy, visual novels and detective games, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -30,12 +31,14 @@ with a bag of tiles, and duels.
 
 What Shuyi has today:
 
-- one example, `examples/hello-grid`, a turn game on a grid map;
+- three examples: `examples/hello-grid`, a turn game on a grid map,
+  `examples/snake`, and `examples/trails`, played online;
 - the turn path: `TurnRules` (`crates/core/src/turn.rs`); `Sides`,
   `Bot`, `play` and `RandomBot` (`crates/core/src/bots.rs`); and
   `SimRng` with `roll_below`, the `RandomSource` trait and
-  `ScriptedRng` (`crates/core/src/rng.rs`). There is no shuffle and no
-  stream per purpose, so a deck would be shuffled by hand;
+  `ScriptedRng` (`crates/core/src/rng.rs`). **From 2114 (done):**
+  `SimRng::stream` gives a stream per purpose, and `shuffle` and `pick`
+  are on `RandomSource`; its docs deal a shuffled deck;
 - widgets for a game with no map: `Menu` and `ListCursor`
   (`crates/ui/src/widgets/menu.rs`, `list.rs`), and
   `GlyphBuffer::panel` (a box with a title in its border) and
@@ -56,8 +59,6 @@ What Shuyi has today:
 
 What is planned:
 
-- 2114 (After MVP): `SimRng::stream`, and `shuffle`, `pick` and
-  `pick_weighted` on `RandomSource`. Its docs deal a shuffled deck;
 - 2113 (After MVP): `Minimax` and `Mcts` bots over `TurnRules`, which
   search only copies a game's `Determinize` makes, so they never see
   the luck to come. Its Out names this ticket;
@@ -227,7 +228,7 @@ None.
   does.
 - **The font:** the screens draw only glyphs of 2511's `BASIC_GLYPHS`
   (`crates/ui/src/basic.rs`), so `files/font` is a copy
-  of `templates/blank/crates/game/files/font`: Hello, Grid's atlas and
+  of `templates/shuyi-default/base/crates/game/files/font`: Hello, Grid's atlas and
   the Terminus license (OFL-1.1). The templates' Terminus row in
   `THIRD_PARTY_ASSETS.md` gains its path.
 - **Sounds:** the engine's four menu cues come from
@@ -282,19 +283,9 @@ None.
   `Run::invariants` (the deck whole while a fight is on, energy and
   health in range), and `cargo shuyi soak --tries 20` passes in the
   example's folder. If not, nothing.
-- **CI and Pages,** either order with the other examples (2735, 2736,
-  2738, 2739 and 2740):
-  - if the `wasm` job of `.github/workflows/ci.yml` and
-    `.github/workflows/pages.yml` still name each example by hand
-    (today `examples/hello-grid` alone), change both to a loop over
-    every `examples/*/shuyi.ron` that has a `web` section:
-    `cargo shuyi check --target all` and `cargo shuyi web --release` in
-    each folder, an uploaded artifact per example, and in `pages.yml`
-    each `dist/web` copied to a folder named after the example, with a
-    line on the index page from its `web.title`. The `run-gates` skill's
-    web-build step loops the same way;
-  - if an earlier example made the loop, this one needs no workflow
-    change;
+- **CI and Pages** loop over every `examples/*/shuyi.ron` already, so this
+  example, like the others planned (2735, 2736, 2738 and 2740), changes
+  no workflow for them:
   - the example gets its card in the Examples section,
     `site/content/examples/<name>.md` (2801, done).
     2019's `web-render` job (done) runs `check.py boot` on this build
@@ -362,7 +353,7 @@ the PR. The run then has one fight.
    Harness playthrough of fight 1 and the pictures of fight 1.
 5. Write the tools, the 50-seed test, the replay test and the `check`
    tests.
-6. Make the CI and Pages loop, or check that the example is picked up.
+6. Check that CI's and Pages' loop picks the example up.
    Write the README and the engine `README.md` line. Run the gates.
 7. Add the offer, the reward screen and fight 2: the rules, their unit
    tests, the playthrough carried on to fight 2, and the reward

@@ -1,8 +1,9 @@
 //! Input scripts: the steps of a player's input a tool plays (keys,
 //! controller buttons, an action by name, waits in seconds, the crank, the
 //! debug view's channels turned on, and a file dropped on the window) and the one plan that turns them into frames of raw input events
-//! ([`frames`]). The Harness plays a [`Script`] (`Script::play`, the
-//! `harness` feature), the live link's server plays a `Play` request's
+//! ([`frames`]). The Harness plays a [`Script`] (`Script::try_play`, which
+//! answers a step that can't play as it comes, or `Script::play`, a test's
+//! form that panics on it; the `harness` feature), the live link's server plays a `Play` request's
 //! steps, and a capture plan's input steps are these: a key
 //! press is written once.
 //!
@@ -40,10 +41,25 @@ pub(crate) const SCRIPT_PAD: PadId = 0;
 pub enum Step {
     /// Each whitespace-separated key chord pressed in one frame and let go
     /// in the next, in turn (`"Enter Up Shift+Space"`).
+    // Its schema's words, and those of `Pad`, `Crank`, `Debug` and `Drop`,
+    // are short: they are in every MCP tool that takes a script, which the
+    // tool list's budget counts (`shuyi_cli::mcp::TOOLS_LIST_BUDGET`).
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Key chords pressed in turn, a frame each (`\"Enter Up Shift+Space\"`)."
+        )
+    )]
     Keys(String),
     /// Each whitespace-separated controller button pressed in one frame
     /// and let go in the next, in turn (`"South"`; `"East+DpadDown"`:
     /// those buttons together).
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Controller buttons pressed in turn, a frame each (`\"South\"`; `\"East+DpadDown\"`: together)."
+        )
+    )]
     Pad(String),
     /// The game's action of that name (`Confirm`), pressed by the player's
     /// primary key for it, or its primary button if it has no key.
@@ -52,17 +68,35 @@ pub enum Step {
     Wait(f32),
     /// The crank wound that many degrees in one frame (backwards is
     /// negative), as a Playdate front end reports it.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "The crank wound that many degrees in one frame; backwards is negative."
+        )
+    )]
     Crank(f32),
     /// Debug tools and the debug view's channels of these comma-separated
     /// ids turned on from here on (`"grid,collision"`; `"all"` turns on
     /// every channel, offered or not), and the frame drawn again: no frame
     /// passes (ADR-0085). Played by the Harness only.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Debug channels turned on from here on, comma-separated (`\"grid,collision\"`, `\"all\"`); no frame passes. Harness only."
+        )
+    )]
     Debug(String),
     /// The file at this path, from the working folder (a game's project
     /// folder, for the tool contract), dropped on the game's window in one
     /// frame: the game's system hook hears it by its name, never its path
     /// ([`SystemEvent::FilesDropped`](crate::SystemEvent::FilesDropped)).
     /// Played by the Harness only, in a build with `std`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "A file of the game's folder dropped on its window in one frame: the game hears its name. Harness only."
+        )
+    )]
     Drop(String),
 }
 
@@ -76,6 +110,25 @@ fn is_channel_id(id: &str) -> bool {
 }
 
 impl Step {
+    /// Whether it changes the game with no frame passing: a debug step,
+    /// which turns channels on and draws the frame again (ADR-0085). Every
+    /// other step plays its input in frames, or plays nothing (an empty
+    /// `keys`, a wait of 0 seconds). A tool that tells where a game is by
+    /// its frames counts these steps too (MCP's `expect`): a new step that
+    /// passes no frame says so here.
+    #[must_use]
+    pub fn changes_with_no_frame(&self) -> bool {
+        match self {
+            Step::Debug(_) => true,
+            Step::Keys(_)
+            | Step::Pad(_)
+            | Step::Act(_)
+            | Step::Wait(_)
+            | Step::Crank(_)
+            | Step::Drop(_) => false,
+        }
+    }
+
     /// Whether it can be played: names `Chord::parse` and `Button::parse`
     /// know, an action named, a wait that is a number of seconds, 0 or
     /// more, and a crank's number of degrees. An action's name is looked
@@ -172,17 +225,68 @@ impl Script {
         Ok(())
     }
 
+    /// Plays the steps in `h`, as [`try_play`](Self::try_play) does: the
+    /// form of a test, which a step that can't play fails.
+    ///
+    /// # Panics
+    ///
+    /// On the error [`try_play`](Self::try_play) answers, after `Harness: `.
+    #[cfg(any(test, feature = "harness"))]
+    pub fn play<G: shuyi_ui::GameData>(&self, h: &mut crate::harness::Harness<G>) {
+        self.play_each(h, &mut |_| {});
+    }
+
+    /// As [`try_play_each`](Self::try_play_each), the form of a test.
+    ///
+    /// # Panics
+    ///
+    /// As [`play`](Self::play).
+    #[cfg(any(test, feature = "harness"))]
+    pub fn play_each<G: shuyi_ui::GameData>(
+        &self,
+        h: &mut crate::harness::Harness<G>,
+        each: &mut dyn FnMut(&crate::harness::Harness<G>),
+    ) {
+        if let Err(e) = self.try_play_each(h, each) {
+            panic!("Harness: {e}");
+        }
+    }
+
     /// Plays the steps in `h`, each frame [`FRAME_DT`] long: the frames of
     /// [`frames`] with the game's keymap and the Harness's pad, a crank
     /// step with `Harness::crank` and a drop with `Harness::drop_file`.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// On a step [`Step::check`] refuses, an action the game has no key or
-    /// button for, a wait longer than `harness::MAX_WAIT`, and a file to
-    /// drop that can't be read.
+    /// A step that can't play, named (`step 3: drop: levels/one.txt: …`),
+    /// with the steps before it played: a wait longer than
+    /// `harness::MAX_WAIT` (before any step plays), a step [`Step::check`]
+    /// refuses, an action the keymap in use as it plays binds to no key
+    /// or button (a step before it may have switched layouts), and a file
+    /// to drop that can't be read.
     #[cfg(any(test, feature = "harness"))]
-    pub fn play<G: shuyi_ui::GameData>(&self, h: &mut crate::harness::Harness<G>) {
+    pub fn try_play<G: shuyi_ui::GameData>(
+        &self,
+        h: &mut crate::harness::Harness<G>,
+    ) -> Result<(), String> {
+        self.try_play_each(h, &mut |_| {})
+    }
+
+    /// As [`try_play`](Self::try_play), calling `each` with the Harness
+    /// after every frame a key, a button, an action or a wait plays, and
+    /// after each crank, debug or drop step: what a clip paints its frames
+    /// from.
+    ///
+    /// # Errors
+    ///
+    /// As [`try_play`](Self::try_play).
+    #[cfg(any(test, feature = "harness"))]
+    pub fn try_play_each<G: shuyi_ui::GameData>(
+        &self,
+        h: &mut crate::harness::Harness<G>,
+        each: &mut dyn FnMut(&crate::harness::Harness<G>),
+    ) -> Result<(), String> {
+        check_waits(&self.steps, crate::harness::MAX_WAIT)?;
         for (i, step) in self.steps.iter().enumerate() {
             let pad = h.pad_kind();
             let planned = match step {
@@ -202,9 +306,13 @@ impl Script {
                 Step::Act(_) => step_frames(step, h.game().input().keymap(), pad),
                 _ => plain_frames(step, pad),
             };
-            let planned = planned.unwrap_or_else(|e| panic!("Harness: step {}: {e}", i + 1));
-            h.play_planned(&planned);
+            let planned = planned.map_err(|e| format!("step {}: {e}", i + 1))?;
+            if planned.is_empty() {
+                each(h);
+            }
+            h.play_planned_each(&planned, each);
         }
+        Ok(())
     }
 }
 

@@ -1,0 +1,5 @@
+---
+source: crates/cli/src/contract/clip/tests.rs
+expression: one.gif.digest
+---
+ad71853f11e6aadaf8b8f75c0caedda829d77d1f85b492f165f0d04e1e832671

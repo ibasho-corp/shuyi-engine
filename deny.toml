@@ -10,6 +10,11 @@
 [graph]
 all-features = false
 no-default-features = false
+# Every check runs with `--all-features` (CI's and the local gate's, by
+# name), so a feature that is off by default is
+# seen too: the WebSocket client's tungstenite, rustls and ring behind
+# `net` (ticket 2617). Not `features = [...]` here: the fuzz workspace
+# checks against this file, and has neither crate.
 
 [output]
 feature-depth = 1
@@ -54,6 +59,13 @@ exceptions = [
     # Nick's decision of 2026-11-08 (docs/decisions.md). Remove it when Rhai
     # drops smartstring (rhaiscript/rhai PR 1175 plans it for 2.0).
     { crate = "smartstring@1.0.1", allow = ["MPL-2.0"] },
+    # libfuzzer-sys is (MIT OR Apache-2.0) AND NCSA: it bundles LLVM's
+    # libFuzzer, under the University of Illinois/NCSA license, permissive
+    # and OSI-approved, which allows commercial use. Only the fuzz crate
+    # (`fuzz/`, ticket 2020, ADR-0172) depends on it, which never ships and
+    # isn't in the workspace: the fuzz job checks it against this file
+    # (`cargo deny --manifest-path fuzz/Cargo.toml`).
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
 ]
 
 # The engine's own crates are checked too: they are MIT OR Apache-2.0.
@@ -70,7 +82,15 @@ highlight = "all"
 workspace-default-features = "allow"
 external-default-features = "allow"
 allow = []
-deny = []
+deny = [
+    # TLS is rustls over ring (ticket 2617): aws-lc-rs needs NASM on the
+    # GNU toolchain, and webpki's bundled roots are CDLA-Permissive-2.0;
+    # the client trusts the system's roots instead.
+    { crate = "aws-lc-rs", reason = "needs NASM on the GNU toolchain: rustls runs over ring" },
+    { crate = "aws-lc-sys", reason = "needs NASM on the GNU toolchain: rustls runs over ring" },
+    { crate = "webpki-roots", reason = "CDLA-Permissive-2.0: the system's roots are trusted instead (rustls-native-certs)" },
+    { crate = "webpki-root-certs", reason = "CDLA-Permissive-2.0: the system's roots are trusted instead (rustls-native-certs)" },
+]
 skip = []
 skip-tree = []
 

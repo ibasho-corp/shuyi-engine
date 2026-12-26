@@ -3,7 +3,7 @@ id: "2776"
 title: "A maze chase example on TickSim: pellets, chasers on flow fields and power pellets, played on Pages"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2739", "2787"]
@@ -42,6 +42,15 @@ corner because the turn is held (the input rule of 2137's driver).
 character, maze layout, sound or art from it. Its maze is drawn for this
 example, its chasers are named by colour, and it is called "Maze Chase".
 Nothing comes from Visions of Shuyi either (`AGENTS.md` rule 4).
+
+**A tick game can be playtested.** 2164 (done) added pilots for tick
+games and `PlaytestPlan::ticks`. Snake uses them
+(`examples/snake/src/tools.rs`, `playtest.ron`): over seeds 0 to 19 its
+lookahead pilot eats a median of 15 and its random one 1.
+
+Amended 2026-12-22 (audit): the maze chase gets a playtest as Snake's and a
+test that every pellet can be reached, and it says how a chaser uses 4318's
+next step without reversing.
 
 ## Nick input
 
@@ -89,6 +98,13 @@ None. When it unparks is his call (above).
     session whose scene has the runner, the chasers and their modes, the
     pellets left, the score, the lives and the step, and `replay`
     through `ticks`.
+  - **the playtest**, as Snake's: a random pilot and a lookahead pilot,
+    the pellets eaten and the score measured, and a `playtest.ron` whose
+    check is that looking ahead eats a higher median of pellets than
+    tapping at random. The numbers it checks are measured here, and its
+    comment says over which seeds. **Either order with 4042:** if 4042 is
+    done, build the entrants from its parts (`PilotEntrant`, `Measured`);
+    if not, write them as Snake does (4042 moves them).
   - the targets snake lists, a frame the Playdate fits, the font copied
     as snake's is (with its `THIRD_PARTY_ASSETS.md` row), and a README
     in hello-grid's form with the lines of its own code.
@@ -105,19 +121,31 @@ None. When it unparks is his call (above).
     checked in CI's `determinism` job;
   - a property test: random inputs for 3 000 steps never panic, no
     actor is ever inside a wall, and the pellets never grow;
+  - every pellet of `files/maze.map` can be reached from the runner's
+    start, by a flood fill over the steps the runner may take, the tunnel
+    among them;
   - `frame-png` pictures: the start, and the first frightened chasers;
   - `cargo shuyi check`, `check --target all` and `check-keys` pass.
 - **CI and Pages:** the `wasm` job and `pages.yml` loop over every
   example with a `web` section (2739), so the example plays beside snake
   on Pages with no workflow change: it needs its card,
   `site/content/examples/maze-chase.md`. **From 2739 (done):** CI's
-  `export` job exports Hello, Grid alone; 3536 adds snake and makes its
-  checks take any game, after which this example can join it.
+  `export` job exports Hello, Grid alone; 3536 adds a job,
+  `export-games`, for snake and trails and makes the checks take any
+  game, after which this example can join that job.
+
+- **Either order with 4318:** if 4318 is done, a chaser's next tile and
+  its turns come from 4318's calls (`flow_steps_on`'s `next`), except
+  where that tile would reverse it: there it takes the open neighbour
+  with the least cost to enter plus distance; if not, write them here
+  and 4318 moves them. (Chasers here never reverse except when the mode
+  changes, and `next` knows no such rule.)
+- **Either order with 2163** (Reach in a tick game; written 2026-11-28 from the analysis of other engines): 2163 builds beside this ticket and its scope says what it takes from here. If 2163 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (2163 does its part when it lands).
 
 **Out (do not do):**
 - The eval task, `evals/tasks/maze-chase.ron`: 2572.
 - The Bevy side and the comparison: 2562.
-- Bots for the maze chase: `playtest` stays unsupported, as snake's.
+- A pilot that plays well: the engine's two are enough for the check.
 - Sound: the A/B (2562) measures the game without it. A follow-up
   ticket may add it once the example lands.
 - Any engine API the example finds missing: write it as a ticket
@@ -133,7 +161,7 @@ None. When it unparks is his call (above).
 2. Draw `files/maze.map` and write `files/tuning.ron`.
 3. Write the rules (`src/rules.rs`) and their unit tests, the chasers'
    targets one function each.
-4. Write the screens, the tools and the README.
+4. Write the screens, the tools with the playtest, and the README.
 5. Write the Harness tests, the golden record and the pictures.
 6. Run the `run-gates` skill.
 
@@ -146,13 +174,15 @@ None. When it unparks is his call (above).
 - [ ] Every test under *Tests required* passes, the golden record in the
       `determinism` job among them.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] `cargo shuyi playtest` passes on the example, and `cargo shuyi
+      replay` of a record it wrote agrees at every step.
 - [ ] The README states the example's lines over the template.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: each chaser's target tile, the mode table, a held turn at a
-  corner, the tunnel, scores, lives.
+  corner, the tunnel, scores, lives, every pellet reachable.
 - Property: random inputs for 3 000 steps (above).
 - Snapshot / integration: the Harness playthrough, the 1/30 s and
   1/60 s runs, the replay and its golden table, the `frame-png`

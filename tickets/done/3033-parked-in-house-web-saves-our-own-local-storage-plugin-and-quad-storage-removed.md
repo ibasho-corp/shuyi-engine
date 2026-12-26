@@ -96,7 +96,7 @@ None.
 
 ## Acceptance criteria
 
-- [x] ~~Saving, loading, deleting and listing work in Chrome and Firefox.~~
+- [ ] ~~Saving, loading, deleting and listing work in Chrome and Firefox.~~
       (not done: checked in Chromium only; Firefox not checked, see the
       completion notes)
 - [x] With storage turned off in the browser, the game starts, and saving

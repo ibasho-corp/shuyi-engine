@@ -1,0 +1,53 @@
+# The fuzz targets (ticket 2020, ADR-0172): cargo-fuzz's crate, on a dated
+# nightly, in CI only (`.github/workflows/fuzz.yml`). Outside the engine's
+# workspace (its own `[workspace]` below), so no gate builds it and
+# `cargo fmt --all` doesn't reach it: the fuzz job formats it and runs
+# cargo-deny over it. Never shipped. Each target calls a driver of a
+# crate's `fuzz` feature, which `cargo test --workspace` replays the kept
+# inputs through on stable.
+[package]
+name = "shuyi-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+shuyi-assets = { path = "../crates/assets", features = ["fuzz"] }
+shuyi-net = { path = "../crates/net", features = ["fuzz"] }
+shuyi-script = { path = "../crates/script", features = ["fuzz"] }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "formats"
+path = "fuzz_targets/formats.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "net_messages"
+path = "fuzz_targets/net_messages.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pack"
+path = "fuzz_targets/pack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "script"
+path = "fuzz_targets/script.rs"
+test = false
+doc = false
+bench = false

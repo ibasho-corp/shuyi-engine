@@ -13,30 +13,35 @@
 //! [`install`](crate::module::Module::install) and listed.
 
 use crate::prelude::*;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
 use core::fmt::Debug;
 
 use shuyi_assets::audio::AudioManifest;
 use shuyi_assets::dialogue::LineId;
-use shuyi_assets::font::CellWidths;
+use shuyi_assets::font::{CellWidths, FontTable};
 use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
-use shuyi_assets::lang::{Lang, LangCode, best_match};
+use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
 
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
-use crate::frame::color::{ColorSet, EngineColor, Palette};
-use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::Cell;
+use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
+use crate::frame::console::{ConsoleSpec, ScaleMode};
+use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
+use crate::frame::flash::Flash;
+use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
+use crate::frame::shake::Shake;
+use crate::frame::transition::TransitionLook;
 use crate::frame_cap::{CapRequest, CapStatus, FrameCap, Pacing};
 use crate::input::bindings::{LayoutBindings, PadBindings, PlayerKeys};
 use crate::input::help_keys::HelpKeys;
 use crate::input::keymap::Keymap;
+use crate::input::pointer::CursorShape;
 use crate::input::state::Device;
 use crate::log::{LOG_LINES, LogCategory, LogLevel, LogLine, LogRing};
 use crate::module;
@@ -85,7 +90,7 @@ pub const DEFAULT_MUSIC_SEED: u64 = 0;
     label = "write `impl GameData for {Self}`, or use the engine's `BasicData`",
     note = "a game's data names four types (`Action`, `Colors`, `Voice`, `Settings`) and gives its `lang`, `keymap_def`, `audio_manifest`, `palette_def` and `console`; `theme_def`, `voice_variant` and the rest have defaults",
     note = "`BasicData<UiAction>` is a whole one, read from the game's files, as the template's `Data` is (ADR-0036)",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/games-and-screens/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/games-and-screens/"
 )]
 pub trait GameData: Debug + Sized + 'static {
     /// The game's input actions.
@@ -113,6 +118,15 @@ pub trait GameData: Debug + Sized + 'static {
     /// The console the game starts on ([`Ctx::console`]).
     fn console(&self) -> ConsoleSpec;
 
+    /// The proportional fonts the game draws text runs in, by id
+    /// ([`GlyphBuffer::add_text`], ADR-0178). A game builds its table once,
+    /// from the image table it hands the platform as `Look::images`
+    /// ([`FontTable::load`]), and keeps it. By default an empty table: a
+    /// game that draws only cells sets nothing.
+    fn fonts(&self) -> &FontTable {
+        &NO_FONTS
+    }
+
     /// The palette of a color `theme`; `None` keeps the palette there is.
     /// By default the game has one palette: always `None`.
     fn theme_def(&self, theme: <Self::Settings as GameSettings>::Theme) -> Option<&PaletteDef> {
@@ -132,6 +146,27 @@ pub trait GameData: Debug + Sized + 'static {
     /// the game has one: without debug tools it is English.
     fn debug_lang(&self) -> Option<&str> {
         None
+    }
+
+    /// Whether the game takes a controller: `true` by default. A game
+    /// played with a mouse and keys alone answers `false` (on the short
+    /// path, `BasicGame::no_controller` says it). Where the platform has a
+    /// keyboard, the engine then shows and asks for keys only
+    /// ([`Ctx::shows_controller`]): help text names keys, the Key bindings
+    /// screen has no controller side and leaving it needs only a key for
+    /// each required action. `shuyi check --target` refuses such a game a
+    /// target with no keyboard. A button the keymap file still binds
+    /// keeps acting: the engine takes nothing away (ADR-0246).
+    fn takes_controller(&self) -> bool {
+        true
+    }
+
+    /// How the frame fills the window while the player hasn't picked
+    /// ([`Settings::scale`] is `None`): by default the settings'
+    /// [`GameSettings::DEFAULT_SCALE`]. A game whose settings aren't its own
+    /// says it here (on the short path, `BasicGame::scale` does).
+    fn default_scale(&self) -> ScaleMode {
+        <Self::Settings as GameSettings>::DEFAULT_SCALE
     }
 
     /// Which language a start shows while the player hasn't picked one
@@ -231,12 +266,94 @@ pub trait GameData: Debug + Sized + 'static {
     fn old_layout_key(&self) -> Option<&'static str> {
         None
     }
+
+    /// The layout used whenever the profile in use has none of its own: at
+    /// start, and after a switch to a profile that never chose one. It is
+    /// used, not chosen: it isn't saved into the profile's
+    /// settings. A layout its keymap file lacks is ignored. By default
+    /// `None`: a game with a layout picker opens it
+    /// ([`GameHooks::first_key`](crate::GameHooks::first_key)) until the
+    /// player picks one.
+    fn default_layout(&self) -> Option<Layout> {
+        None
+    }
+
+    /// The look the engine's box of `kind` is drawn in, given the `look`
+    /// its skin built (the engine's lines and colours): the same look
+    /// with a [`PanelFrame`] for a picture
+    /// frame, a [`TitlePlate`](crate::frame::draw::TitlePlate) behind its
+    /// title, or other colours. By default `look` in the game's named
+    /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s
+    /// `"panel"` or `"focus"`), so a game frames every engine box by
+    /// naming one picture; with no frame named, the engine's lines.
+    fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
+        let _ = kind;
+        named_look(self, look)
+    }
+
+    /// The picture frame the game calls `name`, if it has one. The engine
+    /// asks for two names: [`PANEL_FRAME`] (`"panel"`) for its
+    /// single-lined boxes (the options, key bindings, layout picker and
+    /// profiles screens' panels, the menu widget and the text box), and
+    /// [`FOCUS_FRAME`] (`"focus"`) for its double-lined ones (a question's
+    /// box, the name boxes, a key's choices, the layout picked, a
+    /// profile's actions), which wear `"panel"` when the game has no
+    /// `"focus"` ([`Ctx::panel_frame`]). The default
+    /// [`panel_look`](Self::panel_look) puts them on the boxes. None by
+    /// default: the engine's lines.
+    fn nine_slice(&self, name: &str) -> Option<PanelFrame> {
+        let _ = name;
+        None
+    }
+
+    /// Paints the focused `row` of one of the engine's boxes the game's way,
+    /// over the bar of cells its skin just painted there: a picture behind
+    /// it, its text in other colours, a pointer beside it. It gets the
+    /// whole `ctx`, so the look can follow the settings, the platform's
+    /// graphics tier and the clock. By default it paints nothing, so a game
+    /// that sets nothing keeps the engine's bar.
+    fn focus_row(_ctx: &Ctx<Self>, _buf: &mut GlyphBuffer, _row: &FocusRow) {}
 }
 
-/// Whether screens show their idle motion ([`Ctx::idle_motion`]).
+/// The frame `game` names for a box of `style`: [`FOCUS_FRAME`] for a
+/// double-lined one if it has it, else [`PANEL_FRAME`]
+/// ([`GameData::nine_slice`]).
+pub fn named_frame<G: GameData>(game: &G, style: BoxStyle) -> Option<PanelFrame> {
+    let focus = match style {
+        BoxStyle::Double => game.nine_slice(FOCUS_FRAME),
+        _ => None,
+    };
+    focus.or_else(|| game.nine_slice(PANEL_FRAME))
+}
+
+/// `look` in the frame `game` names for its lines ([`named_frame`]), or
+/// as it is when it has a frame already or the game names none: what
+/// [`GameData::panel_look`] gives by default.
+pub fn named_look<G: GameData>(game: &G, look: PanelLook) -> PanelLook {
+    if look.frame.is_some() {
+        return look;
+    }
+    look.with_frame(named_frame(game, look.style))
+}
+
+/// The fonts of a game that has none ([`GameData::fonts`]).
+static NO_FONTS: FontTable = FontTable::new();
+
+/// Whether screens show their idle motion ([`Ctx::idle_motion`]): a
+/// switch the platform turns on, and tests leave off. A screen's idle
+/// decoration reads [`Ctx::shows_idle_motion`], which is off too while the
+/// player's [`Motion`](crate::settings::Motion) is
+/// [`Reduced`](crate::settings::Motion::Reduced). The player's setting
+/// can't write this switch: the platform sets it, and tests rely on it
+/// being off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum IdleMotion {
-    /// Nothing moves while a screen is left alone.
+    /// Nothing moves by time alone while a screen is left alone: no
+    /// screen transition look plays either
+    /// ([`Ctx::transition_look`] is dropped, and every change of screen
+    /// is a cut), nor a shake or a flash ([`Ctx::shake`] and
+    /// [`Ctx::flash`] are dropped), so a test reads end states as they
+    /// are.
     #[default]
     Off,
     /// Decoration moves.
@@ -280,6 +397,42 @@ struct SessionState {
 
 /// The autoload, or singleton: resources shared by every screen, the
 /// engine's, and the game's in [`game`](Self::game).
+///
+/// # Example
+///
+/// A game's context made from its files, and what a screen reads from it:
+/// a line of text in the player's language, a colour of the palette, and
+/// the console it draws on.
+///
+/// ```
+/// use shuyi_assets::bundle::{Bundle, Layer};
+/// use shuyi_assets::keymap::UiAction;
+/// use shuyi_ui::frame::{ConsoleSpec, EngineColor};
+/// use shuyi_ui::{BasicData, Ctx};
+///
+/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
+/// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
+/// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
+/// # const PALETTE: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/palette.ron");
+/// // The game's files, by path: its English, font, keys and palette.
+/// static TABLE: &[(&str, &[u8])] = &[
+///     ("en.ron", EN),
+///     ("font/atlas.png", ATLAS_PNG),
+///     ("font/atlas.ron", ATLAS_RON),
+///     ("keymap.ron", KEYMAP),
+///     ("palette.ron", PALETTE),
+/// ];
+/// let files = Bundle::new(vec![Layer::table("files", TABLE)]);
+/// // A game of the six moves, with no part of its own: `()`.
+/// let data = BasicData::<UiAction>::load(files, ConsoleSpec::text(48, 24), |_| Ok(())).unwrap();
+/// let ctx = Ctx::new(data).unwrap();
+///
+/// assert_eq!(ctx.text("title.subtitle"), "made with Shuyi Engine");
+/// let ink = ctx.palette.engine(EngineColor::Text);
+/// assert_ne!(ink, ctx.palette.engine(EngineColor::Panel));
+/// assert_eq!(ctx.console, ConsoleSpec::text(48, 24));
+/// ```
 #[derive(Debug)]
 #[doc(alias = "autoload")]
 #[doc(alias = "Singleton")]
@@ -318,6 +471,9 @@ pub struct Ctx<G: GameData> {
     pub device: Device,
     /// The layout in use; `None` until the player has picked one.
     layout: Option<Layout>,
+    /// Where [`layout`](Self::layout) came from: a new storage works out
+    /// again one that came from the profile and the game's default.
+    layout_from: LayoutFrom,
     /// The player's key bindings for every layout and their controller
     /// buttons, loaded from `storage`.
     player_keys: PlayerKeys<G::Action>,
@@ -374,7 +530,11 @@ pub struct Ctx<G: GameData> {
     pub debug_view: DebugView,
     /// Whether screens show their idle motion. Off here, so a screen left
     /// alone in a test looks the same a moment later; the platform turns
-    /// it on.
+    /// it on. A screen's idle decoration reads
+    /// [`shows_idle_motion`](Self::shows_idle_motion), which the player's
+    /// [`Motion`](crate::settings::Motion) turns off too: the setting can't
+    /// write this field, which the platform sets and tests rely on being
+    /// off.
     pub idle_motion: IdleMotion,
     /// Sounds and music screens ask for this frame, e.g.
     /// `ctx.audio.play_sound("click")`. `Game` passes them to the
@@ -407,7 +567,9 @@ pub struct Ctx<G: GameData> {
     /// ([`pick_music`](Self::pick_music)).
     music_picks: u64,
     /// Seconds the game has been running: the sum of every frame's time
-    /// (`Game` adds it).
+    /// (`Game` adds it), none while the debug pause holds. In whole
+    /// milliseconds it is [`clock_ms`](Self::clock_ms), the clock a clip
+    /// plays on.
     pub clock_s: f64,
     /// Whether a screen waits for a key press before going on (and before
     /// playing music). Off here; the platform sets
@@ -430,6 +592,22 @@ pub struct Ctx<G: GameData> {
     /// the Steam Deck), if the platform has one: absent here, and the
     /// platform's `App` says so before every frame.
     pub system_keyboard: SystemKeyboard,
+    /// The characters the game's font draws, for a text box to refuse a
+    /// letter that would show as the atlas's fallback glyph: `None`, the
+    /// default, draws every one. The platform's `App` fills it from its
+    /// look's font atlas once the game has loaded, and again when its
+    /// files change ([`FontAtlasDef::drawn`]), through
+    /// [`Game::set_font_chars`](crate::Game::set_font_chars), which draws
+    /// the frame again; a test that needs a font sets it.
+    ///
+    /// [`FontAtlasDef::drawn`]: shuyi_assets::font::FontAtlasDef::drawn
+    pub font_chars: Option<BTreeSet<char>>,
+    /// Whether a text box takes typed text this frame
+    /// ([`takes_text`](Self::takes_text)).
+    taking_text: bool,
+    /// The cursor shape a screen asked for this frame
+    /// ([`set_cursor`](Self::set_cursor)).
+    cursor: Option<CursorShape>,
     /// The language screen text is shown in: the one the player picked
     /// ([`Settings::language`]), else the game's pick at start
     /// ([`GameData::first_language`]: by default the game's language that
@@ -449,6 +627,25 @@ pub struct Ctx<G: GameData> {
     /// The first screen the game starts over at, if a module asked
     /// ([`restart`](Self::restart)).
     restart: Option<FirstScreen<G>>,
+    /// The screen transition look asked for since `Game` last took one
+    /// ([`transition_look`](Self::transition_look)).
+    transition_look: Option<TransitionLook>,
+    /// The shakes asked for since `Game` last took them
+    /// ([`shake`](Self::shake)).
+    shakes: Vec<Shake>,
+    /// The flash asked for since `Game` last took one
+    /// ([`flash`](Self::flash)).
+    flash: Option<Flash>,
+}
+
+/// Where the layout in use came from ([`Ctx::layout`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LayoutFrom {
+    /// The game set it ([`Ctx::use_layout`]), or none is set yet.
+    Game,
+    /// Worked out from the profile's saved layout, else the game's
+    /// [default](GameData::default_layout).
+    Profile,
 }
 
 /// What makes the screen a game starts over at ([`Ctx::restart`]).
@@ -458,8 +655,9 @@ impl<G: GameData> Ctx<G> {
     /// The shared context over the game's part. Fails with the names of
     /// the colors the game's palette lacks. Starts with a
     /// [`MemoryStorage`](crate::storage::MemoryStorage), the default
-    /// settings and no layout chosen (so the layout picker's keys are
-    /// active).
+    /// settings and no layout chosen: the game's
+    /// [default layout](GameData::default_layout) in use if it has one,
+    /// else the layout picker's keys.
     pub fn new(game: G) -> Result<Self, Vec<&'static str>> {
         let palette = Palette::new::<G::Colors>(game.palette_def())?;
         let keymap = Keymap::layout_picker(game.keymap_def());
@@ -469,7 +667,7 @@ impl<G: GameData> Ctx<G> {
         let sound_groups = SoundGroups::new(&game.audio_config(), game.audio_manifest());
         let profiles = Profiles::first(&numbered_profile(game.lang(), ProfileId::FIRST.get()));
         let lang = game.lang().source_lang().code.clone();
-        Ok(Self {
+        let mut ctx = Self {
             console: game.console(),
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
@@ -478,6 +676,7 @@ impl<G: GameData> Ctx<G> {
             keymap,
             device: Device::default(),
             layout: None,
+            layout_from: LayoutFrom::Game,
             player_keys: PlayerKeys::default(),
             log_lines: LogRing::new(LOG_LINES),
             perf: PerfState::default(),
@@ -504,11 +703,48 @@ impl<G: GameData> Ctx<G> {
             crank_docked: false,
             platform: PlatformFacts::default(),
             system_keyboard: SystemKeyboard::default(),
+            font_chars: None,
+            taking_text: false,
+            cursor: None,
             lang,
             modules: module::States::default(),
             reload_errors: module::ReloadErrors::default(),
             restart: None,
-        })
+            transition_look: None,
+            shakes: Vec::new(),
+            flash: None,
+        };
+        if ctx.default_layout().is_some() {
+            ctx.resolve_layout();
+        }
+        Ok(ctx)
+    }
+
+    /// The game's [default layout](GameData::default_layout), if its
+    /// keymap file holds it.
+    fn default_layout(&self) -> Option<Layout> {
+        let def = self.game.keymap_def();
+        self.game.default_layout().filter(|l| def.has_layout(*l))
+    }
+
+    /// Whether a screen's idle decoration moves: [idle
+    /// motion](Self::idle_motion) is on and the player's
+    /// [`Motion`](crate::settings::Motion) is
+    /// [`Full`](crate::settings::Motion::Full).
+    pub fn shows_idle_motion(&self) -> bool {
+        self.idle_motion == IdleMotion::On && self.settings.motion == crate::settings::Motion::Full
+    }
+
+    /// Milliseconds the game has been running: [`clock_s`](Self::clock_s)
+    /// to the nearest whole millisecond, so it never drifts from it. The
+    /// one clock a clip plays on (ADR-0198): a screen keeps the clock its
+    /// clip started at and passes the difference to
+    /// [`frame_at`](shuyi_assets::anim::frame_at), and a grid screen puts
+    /// it in its scene's `MapScene::clock_ms`. A clock below 0 (one a test
+    /// set) is 0.
+    #[must_use]
+    pub fn clock_ms(&self) -> u64 {
+        crate::ease::millis_f64(self.clock_s)
     }
 
     /// Which characters take two cells of the console, for a screen that
@@ -531,6 +767,147 @@ impl<G: GameData> Ctx<G> {
                 chain.iter().find_map(|code| self.lang_widths.get(code))
             })
             .unwrap_or(&self.widths)
+    }
+
+    /// Whether the game's font draws `c` ([`font_chars`](Self::font_chars)):
+    /// always, without a set.
+    pub fn font_draws(&self, c: char) -> bool {
+        self.font_chars
+            .as_ref()
+            .is_none_or(|chars| chars.contains(&c))
+    }
+
+    /// The pages of the name grid in the language text is shown in
+    /// ([`effective_lang`](Self::effective_lang)): the `name_grid` of the
+    /// first pack along its chain ([`Lang::chain`]) that has one, else the
+    /// one `Latin` page (the source's, English's).
+    pub fn name_grid(&self) -> &[GridPage] {
+        const LATIN: &[GridPage] = &[GridPage::Latin];
+        let lang = self.game.lang();
+        lang.chain(self.effective_lang())
+            .iter()
+            .filter_map(|code| lang.pack(code))
+            .map(|pack| pack.info.name_grid.as_slice())
+            .find(|pages| !pages.is_empty())
+            .unwrap_or(LATIN)
+    }
+
+    /// Marks that a text box takes typed text this frame: a platform with
+    /// an input method (the IME a Japanese or Chinese player types with)
+    /// turns it on only then ([`FrameOutput::typing`]). A text box calls
+    /// it each frame it is open and typed in, as
+    /// [`NameBox::handle`](crate::widgets::name_entry::NameBox::handle)
+    /// does; the [`Game`](crate::Game) clears it before the screens
+    /// update.
+    ///
+    /// [`FrameOutput::typing`]: crate::FrameOutput::typing
+    pub fn takes_text(&mut self) {
+        self.taking_text = true;
+    }
+
+    /// Whether a text box took typed text this frame
+    /// ([`takes_text`](Self::takes_text)).
+    pub fn is_taking_text(&self) -> bool {
+        self.taking_text
+    }
+
+    /// Clears the [`takes_text`](Self::takes_text) mark, before the
+    /// screens update.
+    pub(crate) fn clear_taking_text(&mut self) {
+        self.taking_text = false;
+    }
+
+    /// Asks for the system's cursor to take `shape` this frame, in place
+    /// of the hand over a hit area and the arrow elsewhere
+    /// ([`CursorShape`]): a text field the pointer is over asks for
+    /// [`CursorShape::Text`], a drag for [`CursorShape::Grab`]. A screen
+    /// calls it each frame it wants the shape, in its update; the
+    /// [`Game`](crate::Game) clears it before the screens update, so the
+    /// next frame is the hand and the arrow again. Of two asks in a frame,
+    /// the last one counts. A target with no cursor ignores it.
+    pub fn set_cursor(&mut self, shape: CursorShape) {
+        self.cursor = Some(shape);
+    }
+
+    /// The cursor shape a screen asked for this frame
+    /// ([`set_cursor`](Self::set_cursor)), if one did.
+    pub fn cursor_asked(&self) -> Option<CursorShape> {
+        self.cursor
+    }
+
+    /// Clears the [`set_cursor`](Self::set_cursor) ask, before the screens
+    /// update.
+    pub(crate) fn clear_cursor(&mut self) {
+        self.cursor = None;
+    }
+
+    /// The look the engine's box of `kind` is drawn in, from the `look`
+    /// its skin built: the game's say ([`GameData::panel_look`]). Every
+    /// engine skin that draws a box asks this first.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::draw::{PanelKind, PanelLook};
+    /// use shuyi_ui::frame::{BoxStyle, Rgb};
+    /// let ctx = shuyi_ui::toy::ctx();
+    /// let look = PanelLook::new(BoxStyle::Single, Rgb::new(255, 255, 255), Rgb::new(0, 0, 0));
+    /// // A game that sets nothing keeps the engine's look.
+    /// assert_eq!(ctx.panel_look(PanelKind::Options, look), look);
+    /// ```
+    pub fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
+        self.game.panel_look(kind, look)
+    }
+
+    /// The picture frame the game names for a box drawn in `style`
+    /// ([`GameData::nine_slice`]): `"focus"` for
+    /// [`BoxStyle::Double`], falling back to `"panel"`, which every other
+    /// style wears. None when the game names neither.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::BoxStyle;
+    /// let ctx = shuyi_ui::toy::ctx();
+    /// // The toy names no frame.
+    /// assert_eq!(ctx.panel_frame(BoxStyle::Double), None);
+    /// ```
+    pub fn panel_frame(&self, style: BoxStyle) -> Option<PanelFrame> {
+        named_frame(&self.game, style)
+    }
+
+    /// Hands the focused `row` an engine skin just painted as a bar to the
+    /// game, to paint its own way ([`GameData::focus_row`]). Every engine
+    /// skin that paints a focused row as a bar asks this after it.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::draw::{FocusRow, PanelKind};
+    /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rect, Rgb};
+    /// let ctx = shuyi_ui::toy::ctx();
+    /// let black = Rgb::new(0, 0, 0);
+    /// let mut buf = GlyphBuffer::new(8, 1, Cell::new(' ', black, black));
+    /// let row = FocusRow::new(PanelKind::Options, Rect::new(0, 0, 5, 1), black);
+    /// ctx.focus_row(&mut buf, &row);
+    /// // A game that sets nothing keeps the engine's bar.
+    /// assert!(buf.items().is_empty());
+    /// ```
+    pub fn focus_row(&self, buf: &mut GlyphBuffer, row: &FocusRow) {
+        G::focus_row(self, buf, row);
+    }
+
+    /// `label` as the focused bar of a box of `kind` from column `x` of row
+    /// `y` ([`GlyphBuffer::bar_label`], in `fg` on `bar`), then handed to the
+    /// game ([`focus_row`](Self::focus_row)) with `bg`, the box's inside.
+    /// Returns the cells written, as `bar_label` does.
+    pub(crate) fn focus_bar(
+        &self,
+        buf: &mut GlyphBuffer,
+        (kind, bg): (PanelKind, Rgb),
+        (x, y): (i32, i32),
+        label: &str,
+        (fg, bar): (Rgb, Rgb),
+    ) -> u16 {
+        let written = buf.bar_label(x, y, label, fg, bar);
+        // The bar's whole width, a space each side: the buffer clips it.
+        let cells = Rect::new(x, y, buf.text_cells(label) + 2, 1);
+        self.focus_row(buf, &FocusRow::new(kind, cells, bg));
+        written
     }
 
     /// How the frame draws a key's name in styled text: as the game's key
@@ -577,6 +954,88 @@ impl<G: GameData> Ctx<G> {
     /// is asked no more.
     pub(crate) fn take_restart(&mut self) -> Option<FirstScreen<G>> {
         self.restart.take()
+    }
+
+    /// Paints the next change of screen as `look` (ADR-0230): a screen
+    /// asks in the update in which it returns its
+    /// [`Transition`](crate::screen::Transition), as it asks for a sound.
+    /// [`Game`](crate::Game) plays it from the last frame drawn, and while
+    /// it plays no screen gets a press. Asked with no change of screen, it
+    /// plays between the last frame and the next all the same (a screen
+    /// that changes all it shows). Asked twice before the next frame is
+    /// drawn, the last one plays. With [idle motion](Self::idle_motion)
+    /// off (every Harness, by default) it is dropped: the change is a cut.
+    ///
+    /// ```ignore
+    /// let black = ctx.palette.engine(EngineColor::Background);
+    /// ctx.transition_look(TransitionLook::fade(400, black));
+    /// Transition::Replace(Box::new(Play::new(ctx)))
+    /// ```
+    pub fn transition_look(&mut self, look: TransitionLook) {
+        self.transition_look = Some(look);
+    }
+
+    /// The look asked for ([`transition_look`](Self::transition_look)), if
+    /// one was: it is asked no more.
+    pub(crate) fn take_transition_look(&mut self) -> Option<TransitionLook> {
+        self.transition_look.take()
+    }
+
+    /// Shakes the whole frame with `shake` (ADR-0230 §3): a screen asks as
+    /// it asks for a sound, on a hit, a fall, a door slammed. The shakes
+    /// asked add up, and [`Game`](crate::Game) plays them from the next
+    /// frame drawn, the frame moved by whole console pixels until the
+    /// trauma has fallen to nothing ([`FrameShake`](crate::frame::shake::FrameShake)).
+    /// The player's settings rule it: each shake's trauma is scaled by
+    /// [`Settings::shake_strength`] (0 asks for none), and under
+    /// [`Motion::Reduced`](crate::settings::Motion::Reduced) nothing
+    /// shakes. With [idle motion](Self::idle_motion) off (every Harness,
+    /// by default) it is dropped. It changes what is painted, never what
+    /// happened.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::shake::Shake;
+    /// let mut ctx = shuyi_ui::toy::ctx();
+    /// // A hit: half the trauma, up to 2 console pixels.
+    /// ctx.shake(Shake::new(500).with_max_px(2));
+    /// ```
+    pub fn shake(&mut self, shake: Shake) {
+        self.shakes.push(shake);
+    }
+
+    /// The shakes asked for ([`shake`](Self::shake)), in order: they are
+    /// asked no more.
+    pub(crate) fn take_shakes(&mut self) -> Vec<Shake> {
+        core::mem::take(&mut self.shakes)
+    }
+
+    /// Flashes the whole frame with `flash`: a veil of its colour over
+    /// everything, fading from its strength to nothing over its time
+    /// ([`Flash::alpha`]). [`Game`](crate::Game) plays it from the next
+    /// frame drawn, in place of a fade's veil, and a newer flash replaces
+    /// the one showing; asked twice before then, the last one plays. The
+    /// photosensitivity rules hold whatever the screen asks: no more than
+    /// [`FLASHES_PER_S`](crate::frame::flash::FLASHES_PER_S) flashes start
+    /// in any one second (one asked sooner is dropped, WCAG 2.3.1), and
+    /// with the player's [`Settings::flashing`] off a flash is at most
+    /// [`GENTLE_FLASH`](crate::frame::flash::GENTLE_FLASH) strong. With
+    /// [idle motion](Self::idle_motion) off it is dropped.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::flash::Flash;
+    /// use shuyi_ui::frame::Rgb;
+    /// let mut ctx = shuyi_ui::toy::ctx();
+    /// // A white flash fading over a fifth of a second.
+    /// ctx.flash(Flash::new(Rgb::new(255, 255, 255), 200));
+    /// ```
+    pub fn flash(&mut self, flash: Flash) {
+        self.flash = Some(flash);
+    }
+
+    /// The flash asked for ([`flash`](Self::flash)), if one was: it is
+    /// asked no more.
+    pub(crate) fn take_flash(&mut self) -> Option<Flash> {
+        self.flash.take()
     }
 
     /// Takes how the asset `id` reloaded (`Hot::refresh`'s answer): a
@@ -824,6 +1283,17 @@ impl<G: GameData> Ctx<G> {
         };
     }
 
+    /// Whether the engine shows controller buttons and asks for them: not
+    /// for a game that takes no controller
+    /// ([`GameData::takes_controller`]) on a platform with a keyboard.
+    /// With no keyboard ([`Keyboard::Absent`]) the buttons are all the
+    /// player has, so they are shown whatever the game says. While it is
+    /// `false`, [`Game`](crate::Game) keeps [`device`](Self::device) on
+    /// the keyboard, so every help line names keys.
+    pub fn shows_controller(&self) -> bool {
+        self.game.takes_controller() || self.platform.keyboard == Keyboard::Absent
+    }
+
     /// What help text names keys from: the active bindings on the device
     /// the player pressed last, and the words of a key's name in the
     /// player's language.
@@ -971,14 +1441,26 @@ impl<G: GameData> Ctx<G> {
     /// else its defaults) for this session, without saving the choice.
     pub fn use_layout(&mut self, layout: Layout) {
         self.layout = Some(layout);
+        self.layout_from = LayoutFrom::Game;
         self.refresh_keymap();
     }
 
     /// Rebuilds [`keymap`](Self::keymap) from the layout in use (the
     /// layout picker's keys while there is none) and the player's
     /// bindings: also after the game changed its keymap file
-    /// ([`GameData::keymap_def`]), such as a console's own buttons.
+    /// ([`GameData::keymap_def`]), such as a console's own buttons. A layout
+    /// that came from the profile is worked out again (its chosen layout,
+    /// else its saved one, else the default), so one the keymap file
+    /// gets back is used again; with none chosen or saved, the one in use
+    /// stays while the file has it, even if the default moved. One the game
+    /// set that the file no longer has gives way to the profile's.
     pub fn refresh_keymap(&mut self) {
+        let def = self.game.keymap_def();
+        let gone = self.layout.is_some_and(|l| !def.has_layout(l));
+        if gone || self.layout_from == LayoutFrom::Profile {
+            self.layout = self.profile_layout();
+            self.layout_from = LayoutFrom::Profile;
+        }
         self.keymap = match self.layout {
             Some(layout) => self.keymap_for(layout),
             None => self
@@ -1016,7 +1498,7 @@ impl<G: GameData> Ctx<G> {
         self.player_keys
             .set(self.game.keymap_def(), layout, bindings);
         if self.layout == Some(layout) {
-            self.use_layout(layout);
+            self.refresh_keymap();
         }
         self.storage
             .write(KEYBINDINGS_KEY, &self.player_keys.to_ron())
@@ -1243,6 +1725,8 @@ impl<G: GameData> Ctx<G> {
     /// then asked again next launch).
     pub fn choose_layout(&mut self, layout: Layout) -> Result<(), StorageError> {
         self.use_layout(layout);
+        // The player's choice is the profile's, not the game's.
+        self.layout_from = LayoutFrom::Profile;
         self.settings.layout = Some(layout);
         // Only the layout is saved: a change an options screen hasn't
         // kept yet stays unsaved.
@@ -1280,6 +1764,15 @@ impl<G: GameData> Ctx<G> {
     /// The player's settings.
     pub fn settings(&self) -> &Settings<G::Settings> {
         &self.settings
+    }
+
+    /// How the frame fills the window now: the player's pick
+    /// ([`Settings::scale`]), else the game's own
+    /// ([`GameData::default_scale`]).
+    pub fn scale_mode(&self) -> ScaleMode {
+        self.settings
+            .scale
+            .unwrap_or_else(|| self.game.default_scale())
     }
 
     /// Lets `change` edit the settings and, if it changed anything, saves
@@ -1547,7 +2040,10 @@ impl<G: GameData> Ctx<G> {
     /// installs its own), loads the profiles from it ([`profiles::load`]:
     /// the last one used, the first made on a first launch, a player's
     /// keys from before profiles moved into it) and that profile's key
-    /// bindings and settings.
+    /// bindings and settings. A game with a
+    /// [default layout](GameData::default_layout) that hasn't set one with
+    /// [`use_layout`](Self::use_layout) switches to the profile's saved
+    /// layout, else the default.
     #[must_use]
     pub fn with_storage(mut self, mut storage: Box<dyn Storage>) -> Self {
         let old_keys = self.game.keys_before_profiles();
@@ -1561,6 +2057,11 @@ impl<G: GameData> Ctx<G> {
         self.profiles = profiles;
         self.load_player_keys();
         self.load_settings();
+        // A layout worked out from the last profile is worked out again; one
+        // the game set stays.
+        if self.layout_from == LayoutFrom::Profile {
+            self.resolve_layout();
+        }
         if self.debug_tools {
             self.load_debug_view();
         }
@@ -1604,7 +2105,9 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Makes `id` the profile in use: its settings, key bindings and layout
-    /// replace these (`None` if it has none yet: the layout picker's keys),
+    /// replace these (if it has no layout yet, the game's
+    /// [default](GameData::default_layout), else none: the layout picker's
+    /// keys),
     /// and whatever else it keeps is its own from the next read
     /// ([`storage`](Self::storage)). It is the one the next launch opens
     /// on. The switch happens even if the list can't be saved (the next
@@ -1622,8 +2125,31 @@ impl<G: GameData> Ctx<G> {
         self.storage.set_profile(self.profiles.current());
         self.load_player_keys();
         self.load_settings();
-        self.layout = self.settings.layout();
+        self.resolve_layout();
+    }
+
+    /// Makes the layout in use the profile's own, else the game's
+    /// [default](GameData::default_layout), else none (the layout picker's
+    /// keys).
+    fn resolve_layout(&mut self) {
+        // A new profile: the one in use before is not its own.
+        self.layout = None;
+        self.layout_from = LayoutFrom::Profile;
         self.refresh_keymap();
+    }
+
+    /// The profile's layout that the keymap file has: its chosen one, else
+    /// the one saved in its storage, else the one in use, else the game's
+    /// [default](GameData::default_layout), else none.
+    fn profile_layout(&self) -> Option<Layout> {
+        let def = self.game.keymap_def();
+        let has = |l: &Layout| def.has_layout(*l);
+        self.settings
+            .layout()
+            .filter(has)
+            .or_else(|| self.saved_layout())
+            .or_else(|| self.layout.filter(has))
+            .or_else(|| self.default_layout())
     }
 
     /// Adds a profile called `name`, starting from the default options and

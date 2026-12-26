@@ -7,6 +7,28 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-platform"
+readme = "README.md"
+keywords = ["game", "engine", "headless", "testing", "platform"]
+categories = ["game-engines", "no-std"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = [
+    "std",
+    "harness",
+    "link",
+    "heap",
+    "capture",
+    "schema",
+    "grid",
+    "dialogue",
+    "bots",
+]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -15,10 +37,18 @@ workspace = true
 # touch devices. `cargo xtask check-layers` (CI's `layers` job) keeps
 # macroquad, gilrs and every audio crate out of this crate's dependencies.
 [features]
-default = ["std"]
+default = ["std", "grid", "dialogue", "bots"]
 # Without it the crate is `no_std` + `alloc`, for the Playdate (ADR-0008 §5;
 # CI's `no-std` job builds it so, ticket 3005).
 std = ["shuyi-core/std", "shuyi-assets/std", "shuyi-ui/std", "serde/std", "ron/std", "shuyi-alloc-count?/std"]
+# The default engine's kits (ADR-0173), each on by default and without
+# `std`, each turning on its crate's: `grid`, the prelude's `grid` domain
+# (`shuyi-ui`'s grid kit); `dialogue`, `BasicGame`'s dialogue preview;
+# `bots`, the bots' items in the prelude's `test` domain (the playtest
+# runner and the autobalance search).
+grid = ["shuyi-ui/grid"]
+dialogue = ["shuyi-ui/dialogue"]
+bots = ["shuyi-core/bots"]
 # `harness`: the headless test driver for a game's integration tests
 # (game ADR-0017).
 harness = []
@@ -61,7 +91,7 @@ schemars = { version = "1", optional = true, default-features = false, features 
 
 [dev-dependencies]
 # The Harness and the toy game for the tests.
-shuyi-platform = { path = ".", default-features = false, features = ["harness", "link", "heap", "capture", "schema"] }
+shuyi-platform = { path = ".", default-features = false, features = ["harness", "link", "heap", "capture", "schema", "grid", "dialogue", "bots"] }
 shuyi-ui = { path = "../ui", default-features = false, features = ["toy"] }
 # The FLAC and MP3 formats, so the tests play a FLAC sound as a WAV
 # (ticket 2234). A game turns them on in its own `Cargo.toml`.

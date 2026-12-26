@@ -141,6 +141,70 @@ fn a_crate_under_one_hash_is_never_stale_and_kinds_are_groups_of_their_own() {
     assert_eq!(stale_files(&deps.join("missing"), days_ago(5)), []);
 }
 
+/// A unit `build/<package>/<hash>/` of `profile`, its files read `days`
+/// ago: a fingerprint, and an `out/` with a folder in it.
+fn unit(profile: &Path, package: &str, hash: &str, days: u64) {
+    let dir = profile.join("build").join(package).join(hash);
+    fs::create_dir_all(dir.join("fingerprint")).unwrap();
+    fs::create_dir_all(dir.join("out/generated")).unwrap();
+    file(&dir.join("fingerprint"), "lib", days);
+    file(&dir.join("out/generated"), "a.rs", days);
+}
+
+/// The stale units of `profile` with `cutoff` days ago, as
+/// `<package>/<hash>` with their files' count.
+fn stale_unit_names(profile: &Path, cutoff: u64) -> Vec<(String, usize)> {
+    stale_units(profile, days_ago(cutoff))
+        .iter()
+        .map(|unit| {
+            let relative = unit.dir.strip_prefix(profile.join("build")).unwrap();
+            (
+                relative.to_string_lossy().replace('\\', "/"),
+                unit.files.len(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_units_of_a_package_are_grouped_and_the_newest_read_one_kept() {
+    let profile = scratch("units");
+    unit(&profile, "foo", HASH_A, 20);
+    unit(&profile, "foo", HASH_B, 10);
+    unit(&profile, "foo", HASH_C, 2);
+    unit(&profile, "bar", HASH_A, 30);
+    unit(&profile, "bar", HASH_B, 40);
+    unit(&profile, "one", HASH_A, 90);
+    assert_eq!(
+        stale_unit_names(&profile, 5),
+        [
+            (format!("bar/{HASH_B}"), 2),
+            (format!("foo/{HASH_A}"), 2),
+            (format!("foo/{HASH_B}"), 2),
+        ]
+    );
+    // A unit is as new as its newest file.
+    file(
+        &profile.join("build/foo").join(HASH_A).join("out"),
+        "b.rs",
+        1,
+    );
+    assert_eq!(
+        stale_unit_names(&profile, 5),
+        [(format!("bar/{HASH_B}"), 2), (format!("foo/{HASH_B}"), 2),]
+    );
+    // An empty unit, and a folder that isn't a hash, are never stale; an
+    // old layout's build script folder is no package.
+    fs::create_dir_all(profile.join("build/bar/0000000000000000")).unwrap();
+    fs::create_dir_all(profile.join("build/bar/notahash/out")).unwrap();
+    fs::create_dir_all(profile.join(format!("build/dep-{HASH_A}/out"))).unwrap();
+    assert_eq!(
+        stale_unit_names(&profile, 5),
+        [(format!("bar/{HASH_B}"), 2), (format!("foo/{HASH_B}"), 2),]
+    );
+    assert_eq!(stale_units(&profile.join("missing"), days_ago(5)), []);
+}
+
 #[test]
 fn fsutil_is_read_by_its_words_then_by_its_value() {
     let off =

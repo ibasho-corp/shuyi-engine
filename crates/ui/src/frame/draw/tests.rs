@@ -112,33 +112,33 @@ fn a_title_longer_than_the_panel_is_cut() {
 #[test]
 fn centring_an_odd_and_an_even_width() {
     let mut buf = GlyphBuffer::new(7, 1, BLANK);
-    buf.print_centred(buf.bounds(), "abc", RED);
+    buf.print_centered(buf.bounds(), "abc", RED);
     assert_eq!(row(&buf, 0), "..abc..");
     let mut buf = GlyphBuffer::new(7, 1, BLANK);
-    buf.print_centred(buf.bounds(), "ab", RED);
+    buf.print_centered(buf.bounds(), "ab", RED);
     assert_eq!(row(&buf, 0), "..ab...");
     let mut buf = GlyphBuffer::new(8, 1, BLANK);
-    buf.print_centred(buf.bounds(), "abc", RED);
+    buf.print_centered(buf.bounds(), "abc", RED);
     assert_eq!(row(&buf, 0), "..abc...");
     let mut buf = GlyphBuffer::new(8, 1, BLANK);
-    buf.print_centred(buf.bounds(), "ab", RED);
+    buf.print_centered(buf.bounds(), "ab", RED);
     assert_eq!(row(&buf, 0), "...ab...");
 }
 
 #[test]
 fn centring_in_a_rectangle_cuts_and_keeps_the_background() {
     let mut buf = GlyphBuffer::new(8, 4, BLANK);
-    let written = buf.print_centred(Rect::new(2, 0, 4, 4), "abcdef", RED);
+    let written = buf.print_centered(Rect::new(2, 0, 4, 4), "abcdef", RED);
     assert_eq!(written, 4);
     assert_eq!(row(&buf, 1), "..abc…..");
     assert_eq!(buf.get(2, 1), Some(&Cell::new('a', RED, BLUE)));
-    assert_eq!(buf.print_centred(Rect::new(0, 0, 0, 1), "a", RED), 0);
+    assert_eq!(buf.print_centered(Rect::new(0, 0, 0, 1), "a", RED), 0);
     // Five rows: the third; two: the first.
     let mut buf = GlyphBuffer::new(1, 5, BLANK);
-    buf.print_centred(buf.bounds(), "a", RED);
+    buf.print_centered(buf.bounds(), "a", RED);
     assert_eq!(buf.get(0, 2).unwrap().glyph, 'a');
     let mut buf = GlyphBuffer::new(1, 2, BLANK);
-    buf.print_centred(buf.bounds(), "a", RED);
+    buf.print_centered(buf.bounds(), "a", RED);
     assert_eq!(buf.get(0, 0).unwrap().glyph, 'a');
 }
 
@@ -147,7 +147,7 @@ fn wide_text_is_centred_and_cut_by_its_cells() {
     let widths = CellWidths::wide(['あ', 'い']);
     let mut buf = GlyphBuffer::new(8, 1, BLANK).with_widths(widths.clone());
     // Four cells, centred in eight: two each side.
-    assert_eq!(buf.print_centred(buf.bounds(), "あい", RED), 4);
+    assert_eq!(buf.print_centered(buf.bounds(), "あい", RED), 4);
     assert_eq!(buf.get(2, 0).unwrap().glyph, 'あ');
     assert_eq!(buf.get(4, 0).unwrap().glyph, 'い');
     let mut buf = GlyphBuffer::new(8, 1, BLANK).with_widths(widths.clone());
@@ -349,6 +349,35 @@ fn a_panel_off_the_buffer_keeps_its_frame_where_it_is() {
 }
 
 #[test]
+fn a_panel_half_past_the_edge_is_cut_not_squeezed() {
+    let (frame, _) = pictures();
+    let look = PanelLook::new(BoxStyle::Single, WHITE, BLUE)
+        .with_frame(Some(PanelFrame::new(frame).with_outset(5)));
+    let mut buf = GlyphBuffer::new(16, 10, BLANK);
+    // Cells 12..20 of a 16-cell buffer: pixels 96..160 across, the buffer
+    // ends at 128.
+    buf.panel_border(Rect::new(12, 2, 8, 4), &look);
+    let sprites = buf.sprites();
+    let corner = |x, y| sprites.iter().any(|s| s.dest == Rect::new(x, y, 10, 10));
+    // The left corners where a whole frame's would be.
+    assert!(corner(96 - 5, 32 - 5), "the top-left corner");
+    assert!(corner(96 - 5, 96 + 5 - 10), "the bottom-left corner");
+    // The right corners lie past the buffer: none squeezed against its
+    // edge, and nothing drawn past it.
+    assert!(!corner(128 - 10, 32 - 5), "a top-right corner at the edge");
+    assert!(
+        !corner(128 - 10, 96 + 5 - 10),
+        "a bottom-right corner at the edge"
+    );
+    assert!(
+        sprites.iter().all(|s| s.clip.x + s.clip.w <= 128),
+        "{sprites:?}"
+    );
+    // The top edge runs on to where a whole frame's would end.
+    assert!(sprites.iter().any(|s| s.dest.x + s.dest.w == 160 + 5 - 10));
+}
+
+#[test]
 fn a_plate_at_a_zoom_scales_its_caps_height_and_text_row() {
     let (_, plate) = pictures();
     let plate = TitlePlate::new(plate.with_zoom(2))
@@ -361,4 +390,49 @@ fn a_plate_at_a_zoom_scales_its_caps_height_and_text_row() {
     assert_eq!(body.dest, Rect::new(64 - 3, 64 - 8, 16 + 6, 64));
     let left = buf.sprites().into_iter().find(|s| s.src.x == 0).unwrap();
     assert_eq!(left.dest, Rect::new(64 - 3 - 32, 64 - 8, 32, 64));
+}
+
+#[test]
+fn a_bar_label_is_the_label_with_a_space_either_side_in_the_bar() {
+    let mut buf = GlyphBuffer::new(10, 1, BLANK);
+    assert_eq!(buf.bar_label(2, 0, "Mei", BLUE, RED), 5);
+    assert_eq!(row(&buf, 0), ".. Mei ...");
+    for x in 2..7 {
+        let cell = buf.get(x, 0).unwrap();
+        assert_eq!((cell.fg, cell.bg), (BLUE, RED), "cell {x}");
+    }
+    assert_eq!(buf.get(7, 0), Some(&BLANK));
+    // Cut at the buffer's edge: the cells written.
+    assert_eq!(buf.bar_label(7, 0, "Mei", BLUE, RED), 3);
+    assert_eq!(row(&buf, 0), ".. Mei  Me");
+}
+
+#[test]
+fn a_framed_border_keeps_a_sprite_already_over_the_inside() {
+    let (frame, plate) = pictures();
+    let look =
+        PanelLook::new(BoxStyle::Single, WHITE, BLUE).with_frame(Some(PanelFrame::new(frame)));
+    let mut buf = GlyphBuffer::new(16, 10, BLANK);
+    // A sprite on the inside cells (24, 64) to (88, 112), and one on a
+    // border cell.
+    let inside = Sprite::new(
+        plate.picture.image,
+        Rect::new(0, 0, 4, 4),
+        Rect::new(30, 70, 20, 20),
+        Layer::Under,
+    );
+    buf.add_sprite(inside);
+    buf.panel_border(Rect::new(2, 3, 10, 5), &look);
+    let sprites = buf.sprites();
+    assert_eq!(sprites[0], inside, "kept, first");
+    assert!(sprites[1..].iter().all(|s| s.image == frame.picture.image));
+    // Without a frame, the lines, and the sprite kept as well.
+    let mut lines = GlyphBuffer::new(16, 10, BLANK);
+    lines.add_sprite(inside);
+    lines.panel_border(
+        Rect::new(2, 3, 10, 5),
+        &PanelLook::new(BoxStyle::Single, WHITE, BLUE),
+    );
+    assert_eq!(lines.sprites(), [inside]);
+    assert_eq!(lines.get(2, 3).map(|c| c.glyph), Some('┌'));
 }

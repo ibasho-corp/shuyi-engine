@@ -1,6 +1,7 @@
 //! Everything of this crate that isn't safe code (ADR-0021 §6): the hand-over that
-//! moves a boxed value between threads, which no lock or allocation may touch, and
-//! the web's functions, which `sound.js` provides.
+//! moves a boxed value between threads, which no lock or allocation may touch, the
+//! web's functions, which `sound.js` provides, and how a thread is raised on Windows
+//! and macOS.
 #![allow(unsafe_code)]
 
 use std::ptr;
@@ -293,6 +294,160 @@ pub(crate) mod raised {
                 after < THREAD_PRIORITY_TIME_CRITICAL.0,
                 "below the output's fallback, and so below the scheduler's realtime range"
             );
+        }
+    }
+}
+
+/// A worker raised on macOS. On a hosted runner a worker of the default
+/// class went unscheduled for 93 ms and more in most timed plays, past its ring of
+/// 4,096 frames, while the output's thread, which Core Audio runs with a Mach
+/// time-constraint policy, was never late. A game's main thread runs at the
+/// user-interactive class, so a class alone can't put the worker above it: it asks for
+/// a time-constraint policy of its own, a short computation in each period of its
+/// loop, which no rights a player lacks are needed for, and the user-interactive class
+/// where that is refused.
+#[cfg(target_os = "macos")]
+pub(crate) mod raised {
+    /// `THREAD_TIME_CONSTRAINT_POLICY` (`<mach/thread_policy.h>`).
+    const TIME_CONSTRAINT: u32 = 2;
+    /// `QOS_CLASS_USER_INTERACTIVE` (`<sys/qos.h>`).
+    const USER_INTERACTIVE: u32 = 0x21;
+    /// The worker's loop: it wakes every 10 ms (`in_house.rs`' `Worker`), and tops each
+    /// ring up in well under 2 ms, a few hundred frames of each track decoded.
+    const PERIOD_NS: u64 = 10_000_000;
+    const COMPUTATION_NS: u64 = 2_000_000;
+
+    /// `struct thread_time_constraint_policy`, in the machine's ticks.
+    #[repr(C)]
+    #[derive(Debug, Default)]
+    struct TimeConstraint {
+        period: u32,
+        computation: u32,
+        constraint: u32,
+        preemptible: i32,
+    }
+
+    /// `struct mach_timebase_info`: ticks times `numer` over `denom` are nanoseconds.
+    #[repr(C)]
+    #[derive(Debug, Default)]
+    struct Timebase {
+        numer: u32,
+        denom: u32,
+    }
+
+    unsafe extern "C" {
+        fn pthread_self() -> usize;
+        fn pthread_mach_thread_np(thread: usize) -> u32;
+        fn mach_timebase_info(info: *mut Timebase) -> i32;
+        fn thread_policy_set(thread: u32, flavor: u32, info: *mut i32, count: u32) -> i32;
+        #[cfg(test)]
+        fn thread_policy_get(
+            thread: u32,
+            flavor: u32,
+            info: *mut i32,
+            count: *mut u32,
+            get_default: *mut i32,
+        ) -> i32;
+        fn pthread_set_qos_class_self_np(class: u32, relative: i32) -> i32;
+    }
+
+    /// The fields of a time-constraint policy, as `TimeConstraint` holds them.
+    const FIELDS: u32 = 4;
+
+    /// `nanos` in the machine's ticks.
+    fn ticks(nanos: u64, timebase: &Timebase) -> u32 {
+        let ticks = nanos * u64::from(timebase.denom) / u64::from(timebase.numer.max(1));
+        u32::try_from(ticks).unwrap_or(u32::MAX)
+    }
+
+    /// The calling thread's Mach port: `pthread_mach_thread_np` adds no reference to it,
+    /// so nothing is released after.
+    fn this_thread() -> u32 {
+        // SAFETY: both only read the calling thread's own handle, live for this call.
+        unsafe { pthread_mach_thread_np(pthread_self()) }
+    }
+
+    /// Raises the calling thread, a worker that keeps a stream ahead of the mix, to a
+    /// time-constraint policy: at least 2 ms of computation in each 10 ms (the kernel
+    /// may grant more), preemptible, so the output's own thread, whose deadline is its
+    /// device's buffer, still goes first.
+    /// Where that is refused, the user-interactive class, a game's main thread's. It
+    /// lasts as long as the thread. Whether either was granted.
+    pub(crate) fn worker() -> bool {
+        let mut timebase = Timebase::default();
+        // SAFETY: `timebase` is a live `mach_timebase_info` the call fills.
+        let read = unsafe { mach_timebase_info(&raw mut timebase) } == 0;
+        if read {
+            let mut policy = TimeConstraint {
+                period: ticks(PERIOD_NS, &timebase),
+                computation: ticks(COMPUTATION_NS, &timebase),
+                constraint: ticks(PERIOD_NS, &timebase),
+                preemptible: 1,
+            };
+            // SAFETY: `policy` is a live `thread_time_constraint_policy`, `FIELDS`
+            // words long, which the kernel only reads, for this thread's own port.
+            let set = unsafe {
+                thread_policy_set(
+                    this_thread(),
+                    TIME_CONSTRAINT,
+                    (&raw mut policy).cast(),
+                    FIELDS,
+                )
+            };
+            if set == 0 {
+                return true;
+            }
+        }
+        // SAFETY: it changes only the calling thread's class.
+        unsafe { pthread_set_qos_class_self_np(USER_INTERACTIVE, 0) == 0 }
+    }
+
+    /// The calling thread's time-constraint policy, if it has one, for the tests.
+    #[cfg(test)]
+    fn policy() -> Option<TimeConstraint> {
+        let mut policy = TimeConstraint::default();
+        let mut count = FIELDS;
+        let mut default = 0;
+        // SAFETY: `policy` is `count` words the kernel fills, `count` and `default`
+        // live words it writes, for this thread's own port.
+        let got = unsafe {
+            thread_policy_get(
+                this_thread(),
+                TIME_CONSTRAINT,
+                (&raw mut policy).cast(),
+                &raw mut count,
+                &raw mut default,
+            )
+        };
+        (got == 0 && default == 0).then_some(policy)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// A worker gets its own time-constraint policy, which a thread starts
+        /// without, a short computation in each period of its loop.
+        #[test]
+        fn a_worker_is_raised_to_a_time_constraint_of_its_own() {
+            let raised = std::thread::spawn(|| (policy().is_none(), worker(), policy())).join();
+            let Ok((none_before, granted, after)) = raised else {
+                panic!("the worker's thread panicked");
+            };
+            assert!(none_before, "a thread starts without a time constraint");
+            assert!(granted, "neither a time constraint nor a class was granted");
+            let Some(after) = after else {
+                panic!("the time constraint wasn't granted");
+            };
+            let mut timebase = Timebase::default();
+            // SAFETY: as in `worker`.
+            assert_eq!(unsafe { mach_timebase_info(&raw mut timebase) }, 0);
+            assert_eq!(after.period, ticks(PERIOD_NS, &timebase));
+            // The kernel may grant more than was asked: 5 ms of 10 on a hosted runner.
+            assert!(after.computation >= ticks(COMPUTATION_NS, &timebase));
+            assert!(after.computation <= after.constraint);
+            assert_eq!(after.constraint, ticks(PERIOD_NS, &timebase));
+            assert_eq!(after.preemptible, 1, "the output's thread can go first");
         }
     }
 }

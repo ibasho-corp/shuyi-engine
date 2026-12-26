@@ -3,7 +3,7 @@ id: "2517"
 title: "Format upgrades: each engine format lists its old names, shuyi check warns on them, and shuyi upgrade rewrites a game's files keeping their comments"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2005", "2511"]
@@ -55,19 +55,24 @@ What Shuyi has (read on 2026-10-21):
 - `Format` (`crates/assets/src/format.rs`) has an id, extensions,
   `sniff`, `max_bytes` and `decode`. Nothing says what a format used to
   read. `DecodeCx` holds limits and a bundle, and no warnings.
-- `shuyi check` (`crates/cli/src/contract/check.rs`) reports the
-  content's errors only: `CheckOutput { errors, targets }`. Only
-  `--target` has warnings, inside its target reports.
+- Nearly every text format implements `TextFormat`, not `Format`: one
+  blanket `impl<T: TextFormat> Format for T` makes it a `Format`. So
+  `KeymapRon` or `TargetRon` can't override a method of `Format` itself:
+  the blanket impl must forward it, as it forwards `max_bytes`.
+- `shuyi check` (`crates/cli/src/contract/check.rs`) already has
+  `CheckOutput::warnings`: a `ContentError` marked with `as_warning()` is
+  listed there, printed after the errors, and doesn't fail it. Nothing
+  puts an old name in it.
 - `import` (`crates/cli/src/contract/import.rs`) reads a file as each
   kind of the game's `GameTools::importers()`. `Importers::standard()`
   has no keymap, map, language pack or target profile kind. hello-grid
   adds the map and the keymap (`examples/hello-grid/src/tools.rs`), the
   grid template adds the map only, and 2511's `BasicTools` adds none.
-- 2218's writers (`Encode`) write through RON's `PrettyConfig`, which
-  drops comments, and 2218 leaves `.dlg`, `.map`, keymaps, cinematics and
-  language packs out for that reason. A writer can't be how a
+- The RON formats that have an `Encode` write through RON's
+  `PrettyConfig`, which drops comments, and `.dlg`, `.map`, keymaps,
+  cinematics and language packs have none. A writer can't be how a
   hand-written, commented file is brought up to date.
-- Plans: 2005's version-policy ADR covers the crates' API and the
+- Plans: 4248's version-policy ADR covers the crates' API and the
   engine's text formats (the rule below), and leaves finding and
   rewriting old names to this ticket. 2804 lists `Breaking:` lines first in the changelog. 3017 (parked)
   moves `display.color` to `capabilities.colour` and reads older files
@@ -90,7 +95,7 @@ Why it matters:
   should run one command that rewrites the files and says what is left
   to do by hand.
 
-The rule for the engine's formats, as 2005's version-policy ADR states
+The rule for the engine's formats, as 4248's version-policy ADR states
 it (this ticket's ADR points to it):
 
 1. a field added with `#[serde(default)]` is not breaking;
@@ -102,6 +107,10 @@ it (this ticket's ADR points to it):
    the field.
 
 This ticket builds the tools that rule leans on.
+
+Amended 2026-12-22 (audit): changes hang on `TextFormat` too, `check`'s
+`warnings` field exists already, the wiring names today's `dispatch`,
+and no new `Encode` writer is assumed.
 
 ## Nick input
 
@@ -135,27 +144,17 @@ None.
     changes are found and left.
 - **One RON span parser, moved, not written again.** The `ron` crate
   gives positions only in its errors (`crates/assets/src/ron.rs`), but
-  `shuyi-cli` already reads RON for spans (re-read 2026-10-28, found by
-  an analysis of the engine for areas that do the same job twice):
-  `template/ron_merge.rs` (2501), private to `shuyi new`'s composer.
-  Its `Parser` reads text into a `Node` tree of where each value,
-  container, struct name, field name and item starts and ends. It skips
-  whitespace, nested comments, strings, raw strings and chars, and never
-  rewrites the text. `shuyi-assets` can't depend on `shuyi-cli`, so
-  move that parser and `Node` down into a public module of
-  `shuyi-assets` beside `format::changes` (`no_std` with `alloc`), and
-  `ron_merge` calls it from there with its tests passing unchanged.
-  `find` walks the tree for the paths below. Add what this ticket needs
-  and it lacks (byte strings, numbers, the `#![enable(…)]` line,
-  stopping at `---`). If the move can't keep `ron_merge`'s tests
-  unchanged, write the scanner private to `format::changes` as before,
-  and the completion notes say why. **Either order with 2244:** if 2244
-  is done, the parser is already public as `shuyi_assets::ron_text`
-  (moved for a game's comment-keeping edits, game#1220): don't move it
-  again, build `find` on its tree and add what this ticket lacks there,
-  keeping its `append_to_list` and `set_field` tests green; if not, move
-  it here as above, and 2244 adds its accessors and edits to the moved
-  module. Either way:
+  2244 (done) moved `shuyi new`'s span parser (`template/ron_merge.rs`,
+  2501) into `shuyi-assets` as the public `shuyi_assets::ron_text`
+  (`no_std` with `alloc`), for a game's comment-keeping edits
+  (game#1220). Its `parse` reads text into a `Node` tree of where each
+  value, container, struct name, field name and item starts and ends.
+  It skips whitespace, nested comments, strings, raw strings, byte
+  strings, chars and the `#![enable(…)]` line, and never rewrites the
+  text; `ron_merge` calls it. Don't move it again: build `find` on its
+  tree and add what this ticket lacks there (numbers as their own
+  scalars if needed, stopping at `---`), renaming nothing it has and
+  keeping its `append_to_list` and `set_field` tests green. Either way:
   - it skips whitespace, `//` and nested `/* */` comments, strings
     (`"…"` with escapes, raw `r"…"` and `r#"…"#`, byte strings), chars,
     numbers, and the `#![enable(…)]` line;
@@ -173,8 +172,11 @@ None.
   - with unbalanced brackets it finds nothing (`shuyi check` already
     reports the parse error).
 - **Each format lists its own changes:**
-  - `Format::changes(&self) -> &'static [Change]`, a provided method
-    that returns `&[]`, so no format changes today;
+  - `changes(&self) -> &'static [Change]`, a provided method that returns
+    `&[]`, on `TextFormat` and on `Format`; the blanket impl of `Format`
+    forwards it to `TextFormat`'s, as it does `max_bytes`. A text format
+    lists its changes on `TextFormat`; one that implements `Format`
+    itself (`SaveBundleRon`) lists them there. No format has any today;
   - a change stays in the list after its old name stops being read, so
     a game several versions behind still upgrades;
   - `Formats::changes::<K>(&self, file: &AssetPath, bytes: &[u8]) ->
@@ -186,13 +188,13 @@ None.
   the same way.
 - **`shuyi upgrade [--check] [--json]`**, a contract op
   (`crates/cli/src/contract/upgrade.rs`, `Op::Upgrade`):
-  - it runs the game (`contract::cli::runs_the_game` lists it): its
-    kinds come from `GameTools::importers()`, as `import`'s do. When
-    `shuyi.ron` names no game program, it uses `Importers::standard()`
-    and says so in its limits, as `import` does there
-    (`crates/cli/src/lib.rs`, `run`). The limits also name the kinds
-    tried, so a file of a kind the game doesn't list is known to be
-    skipped;
+  - it is answered where `import` is: an arm in
+    `contract::dispatch::dispatch` through `with_kinds`, which hands it
+    the game's `GameTools::importers()`, or `Importers::standard()` with
+    a limit when `shuyi.ron` names no game program. `without_its_game`
+    (`contract/cli.rs`) names it beside `Op::Import`. The limits also
+    name the kinds tried, so a file of a kind the game doesn't list is
+    known to be skipped;
   - it walks the project from its root, skipping `target/` and every
     folder whose name starts with `.`. It reads a file only when a
     format of one of the kinds claims it and lists changes;
@@ -224,15 +226,15 @@ None.
     ``files/swatch.ron:3:5: renamed `color` to `colour` (since 0.2.0)``,
     with `by hand:` before a manual one;
   - the schemas are written again
-    (`crates/cli/schemas/upgrade.input.json`, `upgrade.output.json` and
-    `check.output.json`), and `crates/cli/schemas/versions.json` gets the
-    new fingerprint. A new operation and an added field break no
-    client, so `contract::VERSION` stays (ADR-0150).
+    (`crates/cli/schemas/upgrade.input.json` and `upgrade.output.json`),
+    and `crates/cli/schemas/versions.json` gets the new fingerprint. A
+    new operation breaks no client, so `contract::VERSION` stays
+    (ADR-0150).
 - **Warnings in `shuyi check`:**
   - `check` walks the project the same way, with the same kind rule and
     `find` only;
-  - each old name is a warning in a new `CheckOutput::warnings:
-    Vec<Problem>` (`#[serde(default)]`): "`color` is an old name in the
+  - each old name goes into `CheckOutput::warnings` as a `ContentError`
+    with `as_warning()`: "`color` is an old name in the
     \"swatch\" format (since 0.2.0); it is `colour` now: `shuyi
     upgrade` renames it", or a manual change's `say`;
   - warnings don't fail `check`; the walk reads the project's root
@@ -240,20 +242,19 @@ None.
     (**from 2086 (done):** no new argument of `check::check`).
 - **The tools read a new game's keymap,** so `import`, `check` and
   `upgrade` see it:
-  - `templates/grid/crates/game/src/tools.rs` registers
-    `KeymapRon::<Action>` in `importers()` and adds the
+  - the grid stage's tools
+    (`templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs`)
+    register `KeymapRon::<Action>` in `importers()` and add the
     `KeymapDef<Action>` kind, as `examples/hello-grid/src/tools.rs`
     does;
   - the blank template's tools are `shuyi_cli::BasicTools` (2511), whose
     `importers()` is the default today. It becomes
     `Importers::standard()` with `KeymapRon::<A>` registered and the
     `KeymapDef<A>` kind added (the format `BasicData::formats()` already
-    registers). **Either order with 2558:** if 2558 is done,
-    `BasicTools::importers()` hands the game's own `add` function the
-    standard importers: register the keymap kind in them before `add`
-    runs, so a game's own kinds sit on top of it. If not, nothing to do
-    (2558 builds its `add` on top of the keymap kind, by its own
-    clause);
+    registers). **Either order with 2558:** if 2558 is done, its
+    `BasicTools::importers()` and the grid stage read the keymap, the
+    English and the palette already: add only what is missing. If not,
+    do it as written here (2558 keeps one registration when it lands);
   - each template's `AGENTS.md` gets a row for `cargo shuyi upgrade` in
     its table of tools;
   - templates are outside `cargo fmt --all`: format them as CI's
@@ -279,9 +280,9 @@ None.
     `upgrade` rewrites the swatch file keeping its comments, and leaves
     the label file as it was; `check` then has no warning.
 - **An ADR** (the next free number in `docs/adr/`):
-  - the four points of the rule in *Context*, for the engine's formats
-    (if 2005's ADR already states them, point to it instead);
-  - a format lists its changes as data (`Format::changes`);
+  - a pointer to the four points of the rule in *Context*, which
+    ADR-0254 §5 states (4248, done);
+  - a format lists its changes as data (`changes()`);
   - the tools find and rewrite old names in the text at token spans,
     never by writing the asset again;
   - a file's kind is the kind it reads as;
@@ -310,10 +311,12 @@ None.
     `cargo shuyi upgrade` in `examples/hello-grid`;
   - the `write-ticket` skill's *A new file format* bullet says the same
     for a ticket that changes a format.
-- **Either order with 2516:** 2516 adds `CheckOutput::files`, and this
-  ticket adds `CheckOutput::warnings`. Whichever lands second keeps the
-  other's field, prints its own after it in `check::text`, and adds
-  its own line to `versions.json`.
+- **Either order with 4545:** if 4545 is done, each folder's bundle
+  comes from `folder_layer`, which reads a file when a format asks for
+  it; if not, use `folder_bundle` as written, and 4545 moves this call.
+- **Either order with 2516:** if 2516 is done, `CheckOutput::files`
+  reports the files nothing read: old names stay out of it, in
+  `warnings`; if not, nothing to do.
 - **Problem codes (2509):** the warning and the manual change get new
   rows in 2509's table (content codes `SH2nnn`, named `old-name` and
   `upgrade-by-hand`), each with its page and a help naming `shuyi
@@ -321,12 +324,18 @@ None.
 - **Either order with 2523:** if 2523 is done, add a step to
   `skills/shuyi-upgrade/SKILL.md`, after the game builds on the new
   engine: run `cargo shuyi upgrade`, then `cargo shuyi check`. If 2523
-  isn't done, it writes that step itself (its step 7).
+  isn't done, it writes that step itself (its step 6).
 - **The templates (2501, done):** the templates' changes go where the
   parts of `templates/shuyi-default` hold those files.
 - **Public types (ADR-0039):** `UpgradeInput` (an input, its kind 4)
   and the new public types follow it.
-- **MCP:** `shuyi mcp` (1133, done) makes its tools from `Op::ALL`; a new operation needs its arm in `mcp::host::one_off` and in `mcp::description`, which the compiler asks for, and is in `contract::cli::runs_the_game` if it runs the game (so it takes `project` and runs in the game's tool program).
+- **The wiring:** beside its arm in `dispatch`, a new op is in
+  `Op::ALL`, `Op::name`, `Op::runs_the_game` and `schemas()`
+  (`crates/cli/src/contract.rs`), `usage_of` and `answer`
+  (`contract/cli.rs`), `flags.rs`, and, for the MCP server, which makes
+  its tools from `Op::ALL`, `description` and the access table
+  (`crates/cli/src/mcp.rs`) and `mcp/outputs.rs`. The compiler asks for
+  each `match`.
 - **Either order with 3017:** if 3017 is done, list its move of
   `display.color` as a `Change::manual` of `TargetRon`, and add the
   target profile kind to `Importers::standard()` so `upgrade` finds a
@@ -344,16 +353,15 @@ None.
   (2236 adds both when it lands).
 - **Size:** if the PR passes about 600 changed lines (the schemas,
   fixtures and snapshots not counted), the warnings in `shuyi check`
-  (`CheckOutput::warnings`, the walk from `CheckInput::project`, the 2516
-  clause) go to a follow-up ticket (`write-ticket`), After MVP, blocked
-  by this one, and the PR says so. `upgrade --check` already finds every
-  old name.
+  (the walk from `CheckInput::project` and the 2516 clause) go to a
+  follow-up ticket (`write-ticket`), After MVP, blocked by this one, and
+  the PR says so. `upgrade --check` already finds every old name.
 - **For the game:** nothing changes in its files. The library API only
-  grows: a new `Op` variant and a new field of `CheckOutput`, and the
-  check reads the root from `CheckInput::project`. **From 2086 (done):**
-  `Op` and `CheckOutput` are `#[non_exhaustive]` and `check::check`
-  keeps its signature, so none of these is a break and the PR needs no
-  `Breaking:` line for them.
+  grows: a new `Op` variant and two provided methods. `Op` is
+  `#[non_exhaustive]` (2086, done) and `check::check` keeps its
+  signature, so the PR needs no `Breaking:` line for them. A game type
+  with a method of its own named `changes` keeps it: an inherent method
+  comes first.
 
 **Out (do not do):**
 - Deleting a removed field by itself: in this first cut a removal is a
@@ -373,21 +381,20 @@ None.
   (its map, its language pack) in its own `importers()`.
 - Frozen copies of every format's fixtures from each release, tested to
   still read: a separate gate (2236), not this ticket.
-- Writing assets with 2218's `Encode`: the upgrade never re-serializes.
+- Writing assets with an `Encode`: the upgrade never re-serializes.
 
 ## Implementation steps
 
-1. Read ADR-0019, ADR-0022, 2005's version-policy ADR,
+1. Read ADR-0019, ADR-0022, 4248's version-policy ADR,
    `crates/assets/src/format.rs`, `crates/cli/src/contract/import.rs`,
    `crates/cli/src/contract/check.rs`, `crates/cli/src/contract/cli.rs`
    and 2511's `BasicTools`, and `crates/cli/src/template/ron_merge.rs`.
-2. Move `ron_merge`'s parser into `shuyi-assets` (or use 2244's
-   `ron_text` if it is done, or write the scanner, as above), then
+2. Build on 2244's `shuyi_assets::ron_text` (as above), then
    `find`, then `apply`, with their unit and property tests.
-3. Add `Format::changes`, `Formats::changes` and `project::CHANGES`.
-4. Write the op, its walk and its answer. Add it to `Op` and `Op::ALL`,
-   `schemas()`, `runs_the_game` and `with_game` in `contract/cli.rs`,
-   the no-game branch of `run` in `lib.rs`, the usage and the schemas.
+3. Add `changes` to `TextFormat` and `Format`, `Formats::changes` and
+   `project::CHANGES`.
+4. Write the op, its walk and its answer, its wiring (as above), the
+   usage and the schemas.
 5. Add the warnings to `check`.
 6. Write the test kinds and the end-to-end test. Add the keymap to the
    grid template's `importers()` and to `BasicTools::importers()`.
@@ -426,7 +433,8 @@ None.
   strings with `#`, chars, the `#![enable]` line, a `---` line, maps,
   lists, `Some(…)` and a variant's fields; `find` at a path; renames
   made in list order; a manual change found and not made; unbalanced
-  brackets find nothing; `Formats::changes` by sniff and by extension;
+  brackets find nothing; `Formats::changes` by sniff and by extension,
+  and for a `TextFormat` that lists its own (the blanket impl forwards);
   `shuyi.ron` not written when the result doesn't parse;
   `BasicTools::importers()` lists the keymap kind.
 - Property: for random text built of fields, comments, strings and

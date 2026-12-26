@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 647f42a25cce774b806dc2e7c1799f180bdd86c162f8d3d093b8bf07c18211c7 # shrinks to text = "(\n    // The list.\n    l: [\n        0\n    ],\n    m: {},\n    s: (a: 1, b: \"x\"),\n    t: (1, 2),\n    o: Some(3),\n)\n", edits = [Add { path: Pointer { segments: ["l", "0"] }, value: "7" }]
+cc 098188503ad1d9e56fcda31bd1c778744fef760b794019943a8554466afd6d1e # shrinks to text = "(\n    // The list.\n    l: [\n    ],\n    m: {},\n    s: (a: 1, b: \"x\"),\n    t: (1, 2),\n    o: Some(3),\n)\n", edits = [Move { from: Pointer { segments: ["o"] }, path: Pointer { segments: ["m"] } }]
+cc e1022b7d5a798884e14f2421362fa7d3e9f060866f661e387163df768db39351 # shrinks to pieces = ["*/"], segments = [], kind = 0

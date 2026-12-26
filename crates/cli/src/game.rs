@@ -7,10 +7,9 @@
 //! `lang-status`, `font-atlas` (which keeps the characters the game's text
 //! uses; `--no-text` runs it without the game), and the contract's
 //! `check`, `run`, `scene`, `replay`, `playtest`, `autobalance`,
-//! `import` and `bake`.
+//! `import`, `bake` and `voice make`.
 
 use std::collections::BTreeMap;
-use std::process::Command;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,7 +24,10 @@ use shuyi_assets::pack::Bake;
 use shuyi_assets::palette::PaletteDef;
 use shuyi_ui::input::fit::Controls;
 
-use shuyi_core::bots::playtest::{Check, PlayedTry, PlaytestReport, Tries};
+use shuyi_core::bots::playtest::{
+    Check, PlayedTry, PlaytestReport, TickEntrant, Tries, play_tick_try,
+};
+use shuyi_core::tick::TickSim;
 use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_by};
 use shuyi_platform::session::{SessionRecord, Stamps};
 
@@ -35,6 +37,7 @@ use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput, Summary};
 use crate::contract::replay::{Record, ReplayRun};
 use crate::contract::session::Session;
+use crate::contract::voice::GameVoices;
 use crate::frame_png::{Capture, Script, Shot, then_frames};
 use crate::project::Project;
 
@@ -260,6 +263,13 @@ pub struct PlaytestPlan {
     /// order, printed on its line: `won 83/100 · turns median 12`. An
     /// entrant past the end, or with none, has no summary.
     pub summary: Vec<Vec<Summary>>,
+    /// Whether a try keeps its commands, `true` by default. `false` for a
+    /// try of millions of turns: the command keeps no record of a try
+    /// (the count of its commands stays), and [`play`](Self::play) should
+    /// play it with
+    /// [`play_try_lean`](shuyi_core::bots::playtest::play_try_lean), which
+    /// holds no command in memory either.
+    pub keep_commands: bool,
 }
 
 impl PlaytestPlan {
@@ -282,7 +292,39 @@ impl PlaytestPlan {
             checks,
             play,
             summary: Vec::new(),
+            keep_commands: true,
         }
+    }
+
+    /// The plan titled `title` of a game that steps in time: `entrants`
+    /// play `stage`, judged by `checks`, each try played by
+    /// [`play_tick_try`] and stopped after the steps the tries' `turns`
+    /// say. A try's commands are its steps, and its record, if the entrant
+    /// keeps one, is its [`TickRecord`](shuyi_core::tick::TickRecord) in
+    /// RON, which `replay` reads back.
+    pub fn ticks<St, S>(
+        title: impl Into<String>,
+        stage: St,
+        entrants: Vec<Box<dyn TickEntrant<St, S> + Send + Sync>>,
+        checks: PlaytestChecks,
+    ) -> Self
+    where
+        St: Send + Sync + 'static,
+        S: TickSim + 'static,
+    {
+        let names = entrants
+            .iter()
+            .map(|e| (e.name().to_owned(), None))
+            .collect();
+        let play: PlayTry = Box::new(move |entrant, seed, steps| {
+            let played = play_tick_try(&stage, &*entrants[entrant], seed, steps);
+            let record = played.record.as_ref().map(ron::to_string).transpose();
+            let mut one = PlayedTry::new(played.tried, 0);
+            one.commands = one.tried.turns;
+            one.record = record.map_err(|e| format!("its record: {e}"))?;
+            Ok(one)
+        });
+        Self::new(title, names, checks, play)
     }
 }
 
@@ -291,7 +333,7 @@ impl PlaytestPlan {
 pub type PlaytestChecks = Box<dyn Fn(&[&str]) -> Vec<Check> + Send + Sync>;
 
 /// A plan's one try ([`PlaytestPlan::play`]): entrant index, seed, the
-/// turn it stops at.
+/// turn it stops at (a tick game's: the steps).
 pub type PlayTry = Box<dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Send + Sync>;
 
 /// What `autobalance` searches on one of the game's stages
@@ -414,6 +456,7 @@ pub trait TunableStage {
 
 /// What [`TunableStage::search`] found.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Searched {
     /// The changes, the reports before and after and why it stopped; the
     /// stage itself stays the game's.
@@ -471,7 +514,7 @@ impl<S: Clone + Sync> TunableStage for Tunable<S> {
     message = "`{Self}` is not a game's tools: it doesn't implement `GameTools`",
     label = "write `impl GameTools for {Self}`, or use the engine's `BasicTools`",
     note = "only `frame_options`, `frame` and `lang` are required; every other operation has a default that says the game doesn't offer it",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/tools-for-agents/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/tools-for-agents/"
 )]
 pub trait GameTools {
     /// The options the game adds to `frame-png`, which also start its
@@ -543,6 +586,21 @@ pub trait GameTools {
     fn session(&self, options: &[GameArg]) -> Result<Box<dyn Session>, String> {
         let _ = options;
         Err(unsupported("run and scene", "session"))
+    }
+
+    /// `compare`: as [`session`](Self::session), with the text of the
+    /// game's file `file` (its path in the game's files) changed by `edit`
+    /// before the game loads, most simply a layer of that one file laid
+    /// over the game's files. An error names the file: it isn't there or
+    /// isn't text, or `edit`'s error.
+    fn session_edited(
+        &self,
+        options: &[GameArg],
+        file: &str,
+        edit: &dyn Fn(&str) -> Result<String, String>,
+    ) -> Result<Box<dyn Session>, String> {
+        let _ = (options, file, edit);
+        Err(unsupported("compare", "session_edited"))
     }
 
     /// `bench` on a one-bit target: the game started headless as `options`
@@ -636,7 +694,10 @@ pub trait GameTools {
     }
 
     /// `import`: the kinds and formats to read a file with. The engine's
-    /// standard ones unless the game adds its own.
+    /// standard ones unless the game adds its own. `patch` checks its
+    /// edits with them too, and edits a file of a kind added with
+    /// [`Importers::map_kind`] or [`Importers::kind_written_back`] through
+    /// its value.
     fn importers(&self) -> Importers {
         Importers::standard()
     }
@@ -686,6 +747,15 @@ pub trait GameTools {
         let _ = target;
         Err(unsupported("audio for a target that bakes it", "audio"))
     }
+
+    /// `voice make`: where the game's voice clips go and the clips its plan
+    /// wants, each with its cast voice
+    /// ([`GameVoices::from_plan`](crate::contract::voice::GameVoices::from_plan)
+    /// over its `Cast<VoiceSettings>` and `voice::plan`). A game that
+    /// leaves this at its default has no voices to make.
+    fn voices(&self) -> Result<GameVoices, String> {
+        Err(unsupported("voice make", "voices"))
+    }
 }
 
 /// What [`unsupported`]'s errors start with, which
@@ -722,8 +792,7 @@ pub fn run_in_game_program(project: &Project, command: &str, args: &[String]) ->
     let Some(program) = &project.config.game else {
         return crate::contract::cli::no_game(command, args);
     };
-    let cargo = crate::cargo();
-    match Command::new(cargo)
+    match crate::cargo_command()
         .args(program.cargo_args(command, args))
         .current_dir(&project.root)
         .status()

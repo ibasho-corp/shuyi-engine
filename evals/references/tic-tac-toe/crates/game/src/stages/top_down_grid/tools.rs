@@ -26,8 +26,9 @@ use shuyi_cli::contract::session::{Headless, Scene, Session};
 use shuyi_cli::frame_png::{Script, Shot};
 use shuyi_cli::{BasicTools, GameArg, GameBake, GameLang, GameOption, GameTools, PlaytestPlan};
 
-use super::{Own, StageRecord, StageScreen};
+use super::{StageRecord, StageScreen};
 use crate::Data;
+use crate::stages::{Action, Own};
 
 /// The game's own options, for `frame-png`, `run` and `scene`.
 pub const OPTIONS: [GameOption; 1] =
@@ -158,24 +159,24 @@ fn session_of(harness: Harness<Data>) -> Box<dyn Session> {
     let session = Headless::new(harness)
         .with_scene(scene)
         .with_events(events)
-        .with_picture(|h, scale| BasicTools::<UiAction, Own>::picture(h, scale.unwrap_or(1)));
+        .with_picture(|h, scale| BasicTools::<Action, Own>::picture(h, scale.unwrap_or(1)));
     Box::new(session)
 }
 
 /// The game's tools: the engine's, and the stage's on top.
 #[derive(Debug, Clone, Copy)]
 pub struct Tools {
-    game: BasicGame<UiAction, Own>,
+    game: BasicGame<Action, Own>,
 }
 
 impl Tools {
     /// The tools of `game`.
-    pub fn new(game: BasicGame<UiAction, Own>) -> Self {
+    pub fn new(game: BasicGame<Action, Own>) -> Self {
         Self { game }
     }
 
     /// The engine's tools for the game.
-    fn basic(&self) -> BasicTools<UiAction, Own> {
+    fn basic(&self) -> BasicTools<Action, Own> {
         BasicTools::new(self.game)
     }
 
@@ -183,7 +184,7 @@ impl Tools {
     /// `seed`.
     pub fn harness(&self, seed: u64) -> Result<Harness<Data>, String> {
         let mut ctx = self.game.ctx()?;
-        ctx.game.own.seed = seed;
+        ctx.game.own.top_down_grid.seed = seed;
         let game = self.game.game(ctx).map_err(|e| e.to_string())?;
         Ok(Harness::new(game))
     }
@@ -202,7 +203,7 @@ impl GameTools for Tools {
     ) -> Result<Shot, String> {
         let mut h = self.harness(seed_of(options)?)?;
         script.play(&mut h);
-        let image = BasicTools::<UiAction, Own>::picture(&h, scale.unwrap_or(1))?;
+        let image = BasicTools::<Action, Own>::picture(&h, scale.unwrap_or(1))?;
         Ok(Shot::new(image, h.top_screen()))
     }
 

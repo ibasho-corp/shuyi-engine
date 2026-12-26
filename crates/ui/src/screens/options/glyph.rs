@@ -3,15 +3,27 @@
 //! about the look lives here (where things go, the box characters, the
 //! slider's blocks, the colours); nothing here decides what the screen
 //! shows or does. Another look is another `paint` of the same view.
+//!
+//! It records the pointer's hit areas under the default widget key: each
+//! row shown (the panel's inner width) as [`grid_item`]`(i, 0)`, `i` its
+//! place in [`OptionsView::rows`], then the focused value's `◄` and `►`,
+//! when they are shown, as `grid_item(i, 1)` and `grid_item(i, 2)`. The
+//! questions record theirs under their own keys ([`ask::glyph::paint`]).
+//! A game's own painter
+//! ([`OptionsScreen::painted_by`](super::OptionsScreen::painted_by))
+//! records the same, so the screen's pointer finds them.
 
 use super::view::{OptionsView, RowView, ValueView};
 use crate::ctx::{Ctx, GameData};
-use crate::frame::color::EngineColor;
-use crate::frame::draw::PanelLook;
+use crate::frame::color::{EngineColor, Rgb};
+use crate::frame::draw::{PanelKind, PanelLook, TitlePlate};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::hit::{WidgetKey, grid_item};
 use crate::prelude::*;
-use crate::screens::{print_centred, print_centred_styled};
+use crate::screens::{paint_scroll_marks, print_centered, print_centered_styled};
 use crate::widgets::ask;
+use crate::widgets::list::{Scroll, window_for};
+use core::ops::Range;
 
 /// The panel, in cells, at its widest and smallest, on a 100-cell
 /// console: on another it is centred on the console's width, and as wide
@@ -25,7 +37,7 @@ const LABEL_DX: i32 = 4;
 const VALUE_DX: i32 = 30;
 /// The highest the panel's top border rises when its rows need the room
 /// ([`panel`]): the screen's top row (a game's rows
-/// may fill it to row 1).
+/// may fill it to row 1), or lower under a title plate ([`top_min`]).
 const TOP_MIN: i32 = 0;
 /// Rows under the panel at the least: a blank one, the message's and the
 /// help line's.
@@ -33,9 +45,6 @@ const BELOW_PANEL: i32 = 3;
 /// Panel rows that aren't the screen's rows: the top border, a blank row
 /// under it and the bottom border.
 const PANEL_FRAME_H: i32 = 3;
-/// Rows the tallest panel leaves to the rest: those above [`TOP_MIN`] and
-/// [`BELOW_PANEL`]'s.
-const OFF_PANEL: i32 = TOP_MIN + BELOW_PANEL;
 /// Cells in a volume's bar.
 const VOLUME_BAR: u8 = 10;
 /// Cells of the number box, inside its highlight.
@@ -58,49 +67,74 @@ pub fn volume_text(level: u8, max: u8) -> String {
 /// width and no wider than it; no taller than leaves room for the message
 /// under it, unless its rows and the blank rows between their groups need
 /// more. A panel taller than that rises into the rows above [`PANEL`]'s
-/// top (to [`TOP_MIN`] at the highest), so the message still fits; at
-/// [`TOP_MIN`] it grows no more, and its rows scroll ([`first_shown`]).
-fn panel(view: &OptionsView, buf: &GlyphBuffer) -> Rect {
+/// top (to [`top_min`] at the highest), so the message still fits; at
+/// [`top_min`] it grows no more, and its rows scroll ([`shown`]). A plate
+/// that reaches past [`PANEL`]'s top moves the panel down to [`top_min`].
+fn panel(view: &OptionsView, buf: &GlyphBuffer, plate: Option<&TitlePlate>) -> Rect {
+    let top = top_min(plate, buf);
     let width = i32::from(buf.width());
     let w = PANEL.w.min(width);
-    // Rows from PANEL's top to the message's blank row: a panel that tall
+    // Where the panel rests: PANEL's top, or lower for a plate that
+    // reaches above it.
+    let rest = PANEL.y.max(top);
+    // Rows from there to the message's blank row: a panel that tall
     // still fits its message without rising.
-    let fits = i32::from(buf.height()) - PANEL.y - BELOW_PANEL;
+    let fits = i32::from(buf.height()) - rest - BELOW_PANEL;
     let room = fits - 1;
-    // The tallest panel: from TOP_MIN to the message's blank row, with a
-    // row for a line at the least.
-    let most = (i32::from(buf.height()) - OFF_PANEL).max(PANEL_FRAME_H + 1);
+    // The tallest panel: from its highest row to the message's blank row,
+    // with a row for a line at the least.
+    let most = (i32::from(buf.height()) - top - BELOW_PANEL).max(PANEL_FRAME_H + 1);
     let lines = i32::try_from(lines(view).len()).unwrap_or(i32::MAX);
     let h = PANEL
         .h
         .min(room)
         .max(lines.saturating_add(PANEL_FRAME_H))
         .min(most);
-    let y = PANEL.y - (h - fits).clamp(0, PANEL.y - TOP_MIN);
+    // Up as far as it needs, never above its highest row.
+    let y = (rest - (h - fits).max(0)).max(top);
     Rect::new((width - w) / 2, y, w, h)
 }
 
-/// The panel's lines, top to bottom: a row, or `None` for the blank line
-/// before a group.
-fn lines(view: &OptionsView) -> Vec<Option<&RowView>> {
+/// The highest row the panel's top border, where its title sits, rises
+/// to on `buf`: [`TOP_MIN`], or with a `plate` behind the title the first
+/// row whose plate lies whole on the screen. The plate's top is its
+/// `text_top` picture pixels, at its zoom, above the title's row
+/// ([`GlyphBuffer::title_plate`]); a plate at the screen's edge isn't
+/// pulled in, as its rim would cross the title. Never so low that the
+/// smallest panel (a line) and the rows under it leave the screen: on a
+/// console too short for both, the plate is cut instead.
+fn top_min(plate: Option<&TitlePlate>, buf: &GlyphBuffer) -> i32 {
+    let Some(plate) = plate else {
+        return TOP_MIN;
+    };
+    let reach = u64::from(plate.text_top) * u64::from(plate.slice.scale());
+    let cell = u64::from(buf.spec().cell_h).max(1);
+    let rows = i32::try_from(reach.div_ceil(cell)).unwrap_or(i32::MAX);
+    let lowest = i32::from(buf.height()) - BELOW_PANEL - (PANEL_FRAME_H + 1);
+    TOP_MIN.max(rows.min(lowest))
+}
+
+/// The panel's lines, top to bottom: a row and its place in
+/// [`OptionsView::rows`], or `None` for the blank line before a group.
+fn lines(view: &OptionsView) -> Vec<Option<(usize, &RowView)>> {
     let mut lines = Vec::with_capacity(view.rows.len() * 2);
-    for row in &view.rows {
+    for (i, row) in view.rows.iter().enumerate() {
         if row.starts_group {
             lines.push(None);
         }
-        lines.push(Some(row));
+        lines.push(Some((i, row)));
     }
     lines
 }
 
-/// The first of `lines` the panel shows, with `room` lines for them: the
-/// first line while the focused row fits under it, else the line that
-/// puts the focused row on the panel's last line (as the Key bindings
-/// screen scrolls).
-fn first_shown(lines: &[Option<&RowView>], room: usize) -> usize {
-    let focus = lines.iter().position(|l| l.is_some_and(|r| r.focused));
-    let last = lines.len().saturating_sub(room);
-    focus.map_or(0, |f| (f + 1).saturating_sub(room)).min(last)
+/// The `lines` the panel shows, with `room` lines for them: from the
+/// first line while the focused row fits under it, else from the line
+/// that puts the focused row on the panel's last line (as the Key
+/// bindings screen scrolls): [`window_for`], keeping no window.
+fn shown(lines: &[Option<(usize, &RowView)>], room: usize) -> Range<usize> {
+    let focus = lines.iter().position(|l| l.is_some_and(|(_, r)| r.focused));
+    let heights = vec![1; lines.len()];
+    window_for(&heights, focus.unwrap_or(0), room, Scroll::KeepInView, 0)
 }
 
 /// The values' column, from the panel's left edge: [`VALUE_DX`], or
@@ -124,77 +158,88 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &OptionsView, buf: &mut GlyphBuffe
     let (black, bg) = (c(EngineColor::Background), c(EngineColor::Panel));
     let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
     buf.fill_rect(buf.bounds(), Cell::new(' ', text, black));
-    let panel = panel(view, buf);
     let look = PanelLook::new(BoxStyle::Single, text, bg)
         .with_border(c(EngineColor::Border))
         .with_title(c(EngineColor::Highlight));
+    let look = ctx.panel_look(PanelKind::Options, look);
+    let panel = panel(view, buf, look.plate.as_ref());
     buf.panel(panel, &look, Some(&view.title));
+    // What the box shows prints on the background the game gave it.
+    let bg = look.bg;
 
     let lines = lines(view);
     let room = usize::try_from(panel.h - PANEL_FRAME_H).unwrap_or(0);
-    let first = first_shown(&lines, room);
+    let shown = shown(&lines, room);
     let top = panel.y + 2;
     let value_x = panel.x + value_dx(view, buf);
-    for (y, line) in (top..).zip(lines.iter().skip(first).take(room)) {
-        if let Some(row) = line {
-            paint_row(ctx, buf, row, (panel.x + LABEL_DX, value_x), y);
+    for (y, line) in (top..).zip(&lines[shown.clone()]) {
+        if let Some((i, row)) = line {
+            let width = Rect::new(panel.x + 1, y, panel.w - 2, 1);
+            buf.hit_cells(width, WidgetKey::default(), grid_item(*i, 0));
+            let arrows = paint_row(ctx, buf, (row, bg), (panel.x + LABEL_DX, value_x), y);
+            if let Some((left, right)) = arrows {
+                buf.hit_cells(
+                    Rect::new(left, y, 1, 1),
+                    WidgetKey::default(),
+                    grid_item(*i, 1),
+                );
+                buf.hit_cells(
+                    Rect::new(right, y, 1, 1),
+                    WidgetKey::default(),
+                    grid_item(*i, 2),
+                );
+            }
         }
     }
     // A mark on the right border where rows are hidden above or below.
-    let (right, border) = (panel.x + panel.w - 1, c(EngineColor::Border));
-    if first > 0 {
-        buf.print(right, top, "▲", border, bg);
-    }
-    if first + room < lines.len() {
-        buf.print(right, panel.y + panel.h - 2, "▼", border, bg);
-    }
+    let (right, rows) = (panel.x + panel.w - 1, (top, panel.y + panel.h - 2));
+    let colors = (c(EngineColor::Border), bg);
+    paint_scroll_marks(buf, right, rows, &shown, lines.len(), colors);
 
     if let Some(message) = &view.message {
         // The row under the panel's.
         let row = panel.y + panel.h + 1;
-        print_centred(buf, row, message, c(EngineColor::Highlight), black);
+        print_centered(buf, row, message, c(EngineColor::Highlight), black);
     }
     if let Some(question) = &view.question {
-        ask::glyph::paint(&ctx.palette, question, buf);
+        ask::glyph::paint_in(ctx, question, buf);
     }
     if let Some(leaving) = &view.leaving {
-        ask::glyph::paint(&ctx.palette, leaving, buf);
+        ask::glyph::paint_in(ctx, leaving, buf);
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
-    print_centred_styled(buf, bottom, &view.help, colors);
+    print_centered_styled(buf, bottom, &view.help, colors);
 }
 
 /// Paints `row` on console row `y`, its label and value at the columns
 /// `(label_x, value_x)`: the focused row's label is a highlight bar; a
 /// value the cursor changes sits between two arrows; the number box is a
-/// highlight bar where the value was.
+/// highlight bar where the value was. Returns the columns of the arrows,
+/// when they are shown. It prints on `bg`, the panel's.
 fn paint_row<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
-    row: &RowView,
+    (row, bg): (&RowView, Rgb),
     (label_x, value_x): (i32, i32),
     y: i32,
-) {
+) -> Option<(i32, i32)> {
     let c = |e| ctx.palette.engine(e);
-    let (bg, text, dim) = (
-        c(EngineColor::Panel),
-        c(EngineColor::Text),
-        c(EngineColor::TextDim),
-    );
+    let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
     let bar = c(EngineColor::Focus);
     if row.focused {
-        buf.print(label_x - 1, y, &format!(" {} ", row.label), bg, bar);
+        let at = (PanelKind::Options, bg);
+        ctx.focus_bar(buf, at, (label_x - 1, y), &row.label, (bg, bar));
     } else {
         buf.print(label_x, y, &row.label, text, bg);
     }
     let (value, adjustable) = match &row.value {
-        ValueView::None => return,
+        ValueView::None => return None,
         ValueView::NumberBox { digits, typing } => {
             let caret = if *typing { "_" } else { "" };
             let shown = format!(" {:<BOX_W$} ", format!("{digits}{caret}"));
             buf.print(value_x - 1, y, &shown, bg, bar);
-            return;
+            return None;
         }
         ValueView::Text { text, adjustable } => (text.clone(), *adjustable),
         ValueView::Volume { level, max } => (volume_text(*level, *max), true),
@@ -205,11 +250,13 @@ fn paint_row<G: GameData>(
         text
     };
     buf.print(value_x, y, &value, value_fg, bg);
-    if row.focused && adjustable {
-        buf.print(value_x - 2, y, "◄", dim, bg);
-        let after = value_x + buf.text_cells(&value) + 1;
-        buf.print(after, y, "►", dim, bg);
+    if !(row.focused && adjustable) {
+        return None;
     }
+    let (left, right) = (value_x - 2, value_x + buf.text_cells(&value) + 1);
+    buf.print(left, y, "◄", dim, bg);
+    buf.print(right, y, "►", dim, bg);
+    Some((left, right))
 }
 
 #[cfg(test)]
@@ -218,6 +265,7 @@ mod tests {
     use crate::frame::console::ConsoleSpec;
     use crate::toy::{ToyCtx, ctx};
     use crate::widgets::AskView;
+    use alloc::collections::BTreeSet;
 
     /// The console the skin is laid out for.
     const PC: ConsoleSpec = ConsoleSpec::text(100, 32);
@@ -561,25 +609,80 @@ mod tests {
         let c = ctx();
         let black = c.palette.engine(EngineColor::Background);
         let buf = GlyphBuffer::with_spec(ConsoleSpec::text(48, 6), Cell::new(' ', black, black));
-        assert_eq!(panel(&long_view(28, 0), &buf).h, PANEL_FRAME_H + 1);
+        let at = panel(&long_view(28, 0), &buf, None);
+        assert_eq!((at.y, at.h), (TOP_MIN, PANEL_FRAME_H + 1));
+        // A plate reaching four rows above its title: the line comes
+        // first, and the panel is where it is without one.
+        let seven = plate(&c.game, 7);
+        let v = long_view(28, 0);
+        assert_eq!(panel(&v, &buf, Some(&seven)), panel(&v, &buf, None));
+        // Where both fit, the plate keeps its rows, and the line is on
+        // the screen.
+        let buf = GlyphBuffer::with_spec(ConsoleSpec::text(48, 12), Cell::new(' ', black, black));
+        let at = panel(&v, &buf, Some(&seven));
+        assert_eq!(at.y, 4);
+        assert!(at.y + 2 < at.y + at.h - 1 && at.y + at.h <= 12 - BELOW_PANEL);
+        // A plate reaching six rows: cut at the lowest row that still
+        // leaves the line and the rows under it, row 5 of 12.
+        let tall = plate(&c.game, 11);
+        assert_eq!(top_min(Some(&tall), &buf), 5);
+        let at = panel(&v, &buf, Some(&tall));
+        assert_eq!((at.y, at.h), (5, PANEL_FRAME_H + 1));
     }
 
     #[test]
-    fn first_shown_keeps_the_focus_on_the_last_line_at_most() {
+    fn each_row_and_the_focused_values_arrows_are_hit_areas() {
+        use crate::frame::hit::grid_item;
+        let c = ctx();
+        let mut grouped = row("Layout", words("Right-handed", false), false);
+        grouped.starts_group = true;
+        let v = view(vec![
+            row("Text speed", words("Normal", true), true),
+            row("Music volume", words("65", true), false),
+            grouped,
+        ]);
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
+        paint(&c, &v, &mut buf);
+        let (cw, ch) = PC.cell_px();
+        let at = |x: i32, y: i32| {
+            let hit = buf.hit_at(x * cw + cw / 2, y * ch + ch / 2)?;
+            Some((hit.widget, hit.item()))
+        };
+        let item = |i, part| Some((WidgetKey::default(), Some(grid_item(i, part))));
+        // The panel's inner width, from column 21 to 78, on row 5 for the
+        // first row; the value from column 50, its `◄` at 48 and its `►`
+        // a cell after it.
+        assert_eq!(at(21, 5), item(0, 0));
+        assert_eq!(at(78, 5), item(0, 0));
+        assert_eq!(at(20, 5), None, "the border");
+        assert_eq!(at(79, 5), None, "the right border");
+        assert_eq!(at(48, 5), item(0, 1));
+        assert_eq!(at(57, 5), item(0, 2));
+        assert_eq!(at(56, 5), item(0, 0), "the space before the arrow");
+        // An unfocused row has no arrows; the blank row before a group is
+        // no row; the grouped row is the third.
+        assert_eq!(at(48, 6), item(1, 0));
+        assert_eq!(at(40, 7), None);
+        assert_eq!(at(40, 8), item(2, 0));
+    }
+
+    #[test]
+    fn the_lines_shown_keep_the_focus_on_the_last_line_at_most() {
         let r = row("Row", ValueView::None, true);
         let other = row("Row", ValueView::None, false);
-        let lines = |focus: usize, len: usize| -> Vec<Option<&RowView>> {
+        let lines = |focus: usize, len: usize| -> Vec<Option<(usize, &RowView)>> {
             (0..len)
-                .map(|i| Some(if i == focus { &r } else { &other }))
+                .map(|i| Some((i, if i == focus { &r } else { &other })))
                 .collect()
         };
-        assert_eq!(first_shown(&lines(0, 10), 4), 0);
-        assert_eq!(first_shown(&lines(3, 10), 4), 0);
-        assert_eq!(first_shown(&lines(4, 10), 4), 1);
-        assert_eq!(first_shown(&lines(9, 10), 4), 6);
+        assert_eq!(shown(&lines(0, 10), 4), 0..4);
+        assert_eq!(shown(&lines(3, 10), 4), 0..4);
+        assert_eq!(shown(&lines(4, 10), 4), 1..5);
+        assert_eq!(shown(&lines(9, 10), 4), 6..10);
         // All of them fit, or none focused: from the first.
-        assert_eq!(first_shown(&lines(9, 10), 12), 0);
-        assert_eq!(first_shown(&lines(20, 10), 4), 0);
+        assert_eq!(shown(&lines(9, 10), 12), 0..10);
+        assert_eq!(shown(&lines(20, 10), 4), 0..4);
     }
 
     #[test]
@@ -590,6 +693,7 @@ mod tests {
             text: "Show every tip again?".to_owned(),
             answers: Vec::new(),
             keys: Some("f yes / d no".into()),
+            widget: crate::frame::hit::WidgetKey::default(),
         });
         let top = (i32::from(PC.rows) - ask::glyph::HEIGHT) / 2;
         assert!(painted_row(&c, &v, top).contains("╔═══════════════════════╗"));
@@ -612,6 +716,7 @@ mod tests {
         v.leaving = Some(AskView {
             text: "Keep these changes?".to_owned(),
             keys: None,
+            widget: crate::frame::hit::WidgetKey::default(),
             answers: vec![
                 choice(LeaveChoice::Keep, "Keep"),
                 choice(LeaveChoice::Discard, "Discard"),
@@ -677,7 +782,7 @@ mod tests {
                 .map(|x| buf.get(x, y).map_or(' ', |c| c.glyph))
                 .collect()
         };
-        assert_eq!(panel(&v, &buf), Rect::new(0, 3, 48, 17));
+        assert_eq!(panel(&v, &buf, None), Rect::new(0, 3, 48, 17));
         assert_eq!(
             row(7),
             format!("│   {:<24}◄ ██████████ 100 ►{:>2}", "Music volume", "│")
@@ -702,7 +807,7 @@ mod tests {
             ),
         );
         paint(&c, &v, &mut buf);
-        assert_eq!(panel(&v, &buf), PANEL);
+        assert_eq!(panel(&v, &buf, None), PANEL);
     }
 
     #[test]
@@ -723,5 +828,257 @@ mod tests {
         view.help = crate::screens::options::OptionsScreen::new(crate::toy::option_rows).help(&c);
         let buf = painted_small(&c, &view);
         insta::assert_snapshot!(buf.to_snapshot(&c.palette));
+    }
+
+    /// The options panel in the game's `"panel"` frame: 4-pixel borders at
+    /// zoom 2 on 8 by 16 cells.
+    fn in_the_panel_frame() -> (ToyCtx, OptionsView, GlyphBuffer) {
+        let mut c = ctx();
+        let frame = c.game.whole_card_frame(4, 2);
+        c.game.frames.insert("panel".into(), frame);
+        let v = view(vec![
+            row("Speed", words("Fast", true), false),
+            row("Music", words("On", true), true),
+        ]);
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(SMALL, Cell::new(' ', black, black));
+        paint(&c, &v, &mut buf);
+        (c, v, buf)
+    }
+
+    #[test]
+    fn the_panel_frame_shows_over_the_border_cells_only_and_keeps_the_bar() {
+        let (c, v, buf) = in_the_panel_frame();
+        let p = panel(&v, &buf, None);
+        let bg = c.palette.engine(EngineColor::Panel);
+        // The border cells are blanks on the panel's background, but the
+        // title's.
+        let title_cells = 2..2 + i32::try_from("Options".len()).unwrap() + 2;
+        for x in p.x..p.x + p.w {
+            for y in p.y..p.y + p.h {
+                let border = x == p.x || x == p.x + p.w - 1 || y == p.y || y == p.y + p.h - 1;
+                if !border || (y == p.y && title_cells.contains(&(x - p.x))) {
+                    continue;
+                }
+                let cell = buf.get(x, y).unwrap();
+                assert_eq!((cell.glyph, cell.bg), (' ', bg), "({x}, {y})");
+            }
+        }
+        // The frame's sprites are under the glyphs, and none is over the
+        // inside cells.
+        let frame = crate::toy::card_sprites_over(&buf, p);
+        assert_ne!(frame.len(), 0);
+        assert!(frame.iter().all(|s| s.layer == crate::frame::Layer::Under));
+        let inside = Rect::new(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+        assert_eq!(crate::toy::card_sprites_over(&buf, inside), []);
+        // The corner is the card's 4 pixels at zoom 2, uncut.
+        let (cw, ch) = (8, 16);
+        let corner = Rect::new(p.x * cw, p.y * ch, 8, 8);
+        assert!(frame.iter().any(|s| s.dest == corner && s.clip == corner));
+        // The focused row's bar still shows.
+        let focus = c.palette.engine(EngineColor::Focus);
+        let on_bar = |y| (p.x..p.x + p.w).any(|x| buf.get(x, y).is_some_and(|c| c.bg == focus));
+        assert!((p.y..p.y + p.h).any(on_bar), "no bar");
+    }
+
+    #[test]
+    fn the_panel_frame_snapshot() {
+        let (c, _, buf) = in_the_panel_frame();
+        insta::assert_snapshot!(buf.to_snapshot(&c.palette));
+    }
+
+    #[test]
+    fn the_games_hook_frames_the_options_panel_by_its_kind() {
+        let c = crate::toy::framed();
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
+        paint(
+            &c,
+            &view(vec![row("Speed", words("Fast", true), true)]),
+            &mut buf,
+        );
+        let options = crate::toy::kind_tile(PanelKind::Options);
+        assert_eq!(crate::toy::framed_tiles(&buf), [options].into());
+    }
+
+    /// The plate behind Options' title in [`plated_one`] and
+    /// [`plated_three`]: the card's last tile, 8 by 4 picture pixels with a
+    /// 1-pixel rim, at zoom 8 (64 by 32 console pixels, two rows of a
+    /// text console), the title's row `text_top` picture pixels down.
+    fn plate(toy: &crate::toy::Toy, text_top: u16) -> TitlePlate {
+        let slice = toy.card_frame(PanelKind::Menu).slice.with_zoom(8);
+        TitlePlate::new(slice).with_text_top(text_top)
+    }
+
+    /// Every box framed, Options' title on a plate reaching 8 console
+    /// pixels above it: less than a row.
+    fn plated_one(toy: &crate::toy::Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+        let framed = look.with_frame(Some(toy.card_frame(kind)));
+        framed.with_plate((kind == PanelKind::Options).then(|| plate(toy, 1)))
+    }
+
+    /// As [`plated_one`], the plate reaching 24 console pixels above the
+    /// title: more than a row.
+    fn plated_three(toy: &crate::toy::Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+        let framed = look.with_frame(Some(toy.card_frame(kind)));
+        framed.with_plate((kind == PanelKind::Options).then(|| plate(toy, 3)))
+    }
+
+    /// As [`plated_one`], the plate reaching 56 console pixels above the
+    /// title: past [`PANEL`]'s top, so the panel rests lower.
+    fn plated_seven(toy: &crate::toy::Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+        let framed = look.with_frame(Some(toy.card_frame(kind)));
+        framed.with_plate((kind == PanelKind::Options).then(|| plate(toy, 7)))
+    }
+
+    /// With enough rows to rise as high as it goes, a panel whose title
+    /// sits on a plate stops at the first row where the plate lies whole
+    /// on the screen: its extent, from the title's row, `text_top` and
+    /// its height at its zoom, is inside the buffer, and each of its nine
+    /// slices is drawn uncut. Its rows scroll there, the message and the
+    /// help line under it. Without a plate it still reaches the top row.
+    #[test]
+    fn a_rising_panel_keeps_its_title_plate_on_the_screen() {
+        let hooks = [
+            (plated_one as crate::toy::PanelLookHook, 1, 1),
+            (plated_three, 3, 2),
+            (plated_seven, 7, 4),
+        ];
+        for (hook, text_top, highest) in hooks {
+            let mut c = ctx();
+            let game = core::mem::take(&mut c.game);
+            c.game = game.with_panel_look(hook);
+            let black = c.palette.engine(EngineColor::Background);
+            // The game's row count: about 25 rows, two gaps; and enough
+            // to scroll.
+            for count in [25, 28] {
+                let v = long_view(count, count - 1);
+                let mut buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
+                paint(&c, &v, &mut buf);
+                let plate = plate(&c.game, text_top);
+                let at = panel(&v, &buf, Some(&plate));
+                assert_eq!(at.y, highest, "{text_top} {count}");
+                // The title is on the panel's top row.
+                let title: String = (at.x..at.x + at.w)
+                    .map(|x| buf.get(x, at.y).map_or(' ', |cell| cell.glyph))
+                    .collect();
+                assert!(title.contains(" Options "), "{title}");
+                // The plate's extent, as `title_plate` lays it out.
+                let zoom = i32::try_from(plate.slice.scale()).unwrap();
+                let top = at.y * i32::from(PC.cell_h) - i32::from(text_top) * zoom;
+                let bottom = top + i32::try_from(plate.slice.picture.rect.h).unwrap() * zoom;
+                let screen = buf.pixel_bounds();
+                assert!(
+                    top >= screen.y && bottom <= screen.y + screen.h,
+                    "{top}..{bottom}"
+                );
+                // Each slice drawn, none cut by the screen.
+                let pic = plate.slice.picture.rect;
+                let band = |at: i32, from: u32, len: u32| match u32::try_from(
+                    at - i32::try_from(from).unwrap(),
+                )
+                .unwrap()
+                {
+                    0 => 0,
+                    n if n + 1 == len => 2,
+                    _ => 1,
+                };
+                let mut slices = BTreeSet::new();
+                for s in buf.sprites().into_iter().filter(|s| {
+                    let (x, y) = (
+                        u32::try_from(s.src.x).unwrap(),
+                        u32::try_from(s.src.y).unwrap(),
+                    );
+                    (pic.x..pic.x + pic.w).contains(&x) && (pic.y..pic.y + pic.h).contains(&y)
+                }) {
+                    assert_eq!(s.clip, s.dest, "{text_top} {count}: a slice cut");
+                    assert!(s.dest.y >= top && s.dest.y + s.dest.h <= bottom);
+                    slices.insert((band(s.src.x, pic.x, pic.w), band(s.src.y, pic.y, pic.h)));
+                }
+                assert_eq!(slices.len(), 9, "{text_top} {count}: {slices:?}");
+                // The message and the help line keep their rows, and the
+                // focused last row is on the panel.
+                let row = |y: i32| -> String {
+                    (0..i32::from(PC.cols))
+                        .map(|x| buf.get(x, y).map_or(' ', |cell| cell.glyph))
+                        .collect::<String>()
+                        .trim()
+                        .to_owned()
+                };
+                assert_eq!(row(30), "Defaults restored");
+                assert_eq!(row(31), "help");
+                // (The framed look draws no border glyphs: a line is its
+                // label and value.)
+                let focused = format!("Row {}", count - 1);
+                let lines: Vec<String> = (at.y + 2..at.y + at.h - 1).map(row).collect();
+                assert!(
+                    lines
+                        .iter()
+                        .any(|r| r.split("  ").next() == Some(&*focused)),
+                    "{count}: {lines:?}"
+                );
+            }
+        }
+        // Without a plate, in the same framed look, the top row.
+        let c = crate::toy::framed();
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
+        let v = long_view(28, 0);
+        paint(&c, &v, &mut buf);
+        assert_eq!(panel(&v, &buf, None).y, TOP_MIN);
+        assert_eq!(top_min(None, &buf), TOP_MIN);
+    }
+
+    #[test]
+    fn the_focused_row_is_handed_to_the_game_and_keeps_its_cells() {
+        let v = view(vec![
+            row("Speed", words("Fast", true), true),
+            row("Music", words("On", true), false),
+        ]);
+        let dark = ctx().palette.engine(EngineColor::Background);
+        let empty = Cell::new(' ', dark, dark);
+        let (mut plain, mut marked) = (
+            GlyphBuffer::with_spec(PC, empty),
+            GlyphBuffer::with_spec(PC, empty),
+        );
+        paint(&ctx(), &v, &mut plain);
+        paint(&crate::toy::marked(), &v, &mut marked);
+        let speed = (PanelKind::Options, " Speed ".to_owned());
+        assert_eq!(crate::toy::marked_text(&marked), [speed]);
+        assert_eq!(crate::toy::marked_rows(&plain), []);
+        // The hook added a picture: the cells are the engine's.
+        let cells = |buf: &GlyphBuffer| {
+            let shot = buf.to_snapshot(&ctx().palette);
+            shot.split("--- overlays ---")
+                .next()
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert_eq!(cells(&plain), cells(&marked));
+    }
+
+    #[test]
+    fn the_rows_print_on_the_background_the_hook_gives() {
+        let mut c = ctx();
+        let game = core::mem::take(&mut c.game);
+        c.game = game.with_panel_look(crate::toy::recolored);
+        let v = view(vec![
+            row("Speed", words("Fast", true), true),
+            row("Music", words("On", true), false),
+        ]);
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
+        paint(&c, &v, &mut buf);
+        let at = panel(&v, &buf, None);
+        let focus = c.palette.engine(EngineColor::Focus);
+        for y in at.y..at.y + at.h {
+            for x in at.x..at.x + at.w {
+                let bg = buf.get(x, y).unwrap().bg;
+                assert!(
+                    bg == crate::toy::RECOLORED || bg == focus,
+                    "({x}, {y}) on {bg:?}"
+                );
+            }
+        }
     }
 }

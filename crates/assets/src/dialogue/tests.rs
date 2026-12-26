@@ -20,6 +20,7 @@ pub(crate) const LIMITS: DialogueLimits = DialogueLimits {
     min_options: 2,
     max_options: 3,
     max_reaction_texts: 4,
+    text_chars: crate::dialogue::TextChars::Any,
 };
 
 /// The tests' game's directives.
@@ -406,6 +407,9 @@ fn bare(steps: &[TStep]) -> Vec<TStep> {
             }
             Step::If {
                 then, otherwise, ..
+            }
+            | Step::IfTest {
+                then, otherwise, ..
             } => {
                 *then = bare(then);
                 *otherwise = bare(otherwise);
@@ -508,6 +512,7 @@ fn a_fixture_script_parses_and_checks_with_custom_limits() {
             min_options: 2,
             max_options: 2,
             max_reaction_texts: 1,
+            text_chars: crate::dialogue::TextChars::Any,
         },
     };
     let scripts = scripts_from_sources(&[("story/gate.dlg", FIXTURE)], &roomy).unwrap();
@@ -949,8 +954,8 @@ fn if_structure_errors() {
             "@if\n@endif\n@if a b\n@endif\n@if Bad\n@endif\n@else\n@endif\n@if scout\n> x\n@else x\n@else\n@endif y\n@if scout\n> y"
         )),
         [
-            "t.dlg:4: @if needs one character id",
-            "t.dlg:6: @if needs one character id",
+            "t.dlg:4: @if needs a character id or a test",
+            "t.dlg:6: @if a b: expected and, or or the end, found \"b\"",
             "t.dlg:8: \"Bad\" is not a valid id; use lowercase letters, digits and _",
             "t.dlg:10: @else without an open @if",
             "t.dlg:11: @endif without an open @if",
@@ -1371,9 +1376,7 @@ fn duplicate_scene_ids_across_files_and_line_order() {
 fn parsed_files(sources: &[(&str, &str)]) -> Vec<DialogueFile<Cue>> {
     sources
         .iter()
-        .map(|(file, source)| DialogueFile {
-            scenes: parse_dlg(file, source).0,
-        })
+        .map(|(file, source)| parse_dlg_file(file, source).0)
         .collect()
 }
 
@@ -1789,7 +1792,13 @@ fn arb_side() -> impl Strategy<Value = Side> {
 fn arb_simple_step() -> impl Strategy<Value = TStep> {
     prop_oneof![
         arb_text().prop_map(|text| Step::Caption { text }),
-        (arb_side(), arb_id(), arb_id()).prop_map(|(side, c, e)| place(side, &c, &e)),
+        // `@left clear` empties the side, and `@music stop` stops the music.
+        (
+            arb_side(),
+            arb_id().prop_filter("clear", |c| c != "clear"),
+            arb_id()
+        )
+            .prop_map(|(side, c, e)| place(side, &c, &e)),
         arb_side().prop_map(|side| Step::Clear { side }),
         (arb_id(), proptest::option::of(arb_id()), arb_text()).prop_map(|(s, e, text)| say(
             &s,
@@ -1797,21 +1806,33 @@ fn arb_simple_step() -> impl Strategy<Value = TStep> {
             &text
         )),
         arb_text().prop_map(|text| narrate(&text)),
-        arb_id().prop_map(|cue| Step::Music(MusicLine::Cue(cue))),
+        arb_id()
+            .prop_filter("stop", |cue| cue != MusicLine::STOP)
+            .prop_map(|cue| Step::Music(MusicLine::Cue(cue))),
         Just(Step::Music(MusicLine::Stop)),
         arb_id().prop_map(|kind| Step::Directive(Cue::Weather(kind))),
         Just(Step::Directive(Cue::Shake)),
+        (story::arb_var(), story::arb_expr()).prop_map(|(name, value)| Step::Set { name, value }),
     ]
 }
 
 fn arb_with_ifs(leaf: impl Strategy<Value = TStep> + 'static) -> impl Strategy<Value = TStep> {
     leaf.prop_recursive(2, 8, 3, |inner| {
         let steps = || proptest::collection::vec(inner.clone(), 0..3);
-        (arb_id(), steps(), steps()).prop_map(|(c, then, otherwise)| Step::If {
-            character: id(&c),
-            then,
-            otherwise,
-        })
+        prop_oneof![
+            (arb_id(), steps(), steps()).prop_map(|(c, then, otherwise)| Step::If {
+                character: id(&c),
+                then,
+                otherwise,
+            }),
+            (story::arb_test(), steps(), steps()).prop_map(|(test, then, otherwise)| {
+                Step::IfTest {
+                    test,
+                    then,
+                    otherwise,
+                }
+            }),
+        ]
     })
 }
 
@@ -1864,3 +1885,7 @@ fn a_new_table_is_the_literal_read_from_no_file() {
         DialogueTable::default()
     );
 }
+
+mod story;
+mod walk;
+mod write;

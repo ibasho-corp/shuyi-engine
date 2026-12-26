@@ -11,6 +11,7 @@ use serde_json::Map;
 use super::*;
 use crate::contract::fake::Fake;
 use crate::mcp::host::InProcess;
+use crate::mcp::{Groups, tools, tools_in};
 
 /// A fresh folder under the system temp folder holding a project whose
 /// `shuyi.ron` says `config`.
@@ -108,7 +109,7 @@ fn it_speaks_json_rpc() {
     assert_eq!(invalid["error"]["code"], -32_600);
     let unknown = handled(
         &mut server,
-        &json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/list" }),
+        &json!({ "jsonrpc": "2.0", "id": 5, "method": "prompts/list" }),
     );
     assert_eq!(unknown["error"]["code"], -32_601);
     let unknown = handled(
@@ -225,6 +226,52 @@ fn a_session_runs_from_start_to_stop() {
 }
 
 #[test]
+fn every_session_answer_says_its_run_and_a_stale_run_is_refused() {
+    let dir = scratch("runs", GAME);
+    let game = Fake::default();
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let run = |result: &Value| result["structuredContent"]["result"]["run"].clone();
+    let started = called(&mut server, "start", &json!({}));
+    assert_eq!(run(&started), 1, "{started}");
+    let stepped = called(&mut server, "step", &json!({ "frames": 4 }));
+    assert_eq!(run(&stepped), 1, "{stepped}");
+    for tool in ["scene", "events", "perf", "frame_png"] {
+        assert_eq!(run(&called(&mut server, tool, &json!({}))), 1, "{tool}");
+    }
+    let reset = called(&mut server, "reset", &json!({}));
+    assert_eq!(run(&reset), 2, "{reset}");
+    // A plan read before the reset: refused, nothing played.
+    for tool in ["step", "frame_png"] {
+        let stale = called(
+            &mut server,
+            tool,
+            &json!({ "frames": 1, "expect": { "run": 1, "frame": 4 } }),
+        );
+        assert_eq!(stale["isError"], true, "{stale}");
+        let answer = &stale["structuredContent"];
+        assert_eq!(answer["code"], "SH0009", "{answer}");
+        let error = answer["error"].as_str().unwrap_or_default();
+        assert!(
+            error.contains("run 2 (expected 1)") && error.contains("frame 0 (expected 4)"),
+            "{error}"
+        );
+    }
+    let scene = called(&mut server, "scene", &json!({}));
+    assert_eq!(scene["structuredContent"]["result"]["frames"], 0, "{scene}");
+    let fresh = called(
+        &mut server,
+        "step",
+        &json!({ "frames": 1, "expect": { "run": 2, "frame": 0 } }),
+    );
+    assert_eq!(fresh["structuredContent"]["result"]["frames"], 1, "{fresh}");
+    let again = called(&mut server, "start", &json!({}));
+    assert_eq!(run(&again), 3, "{again}");
+    let ended = called(&mut server, "stop", &json!({}));
+    assert_eq!(run(&ended), Value::Null, "{ended}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn start_finds_the_game_or_says_why_not() {
     let dir = scratch("start", "()");
     fs::create_dir_all(dir.join("game")).unwrap();
@@ -325,6 +372,110 @@ fn a_project_with_no_game_program_answers_what_needs_none() {
     let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
     let result = called(&mut server, "check", &json!({}));
     assert_eq!(result["structuredContent"]["code"], "SH1002");
+    let result = called(&mut server, "import", &json!({ "file": "colors.ron" }));
+    assert_eq!(result["structuredContent"]["ok"], true, "{result}");
+    // A patch in a project named and not found never writes the session
+    // folder's file of the same name.
+    let ops = json!([{ "op": "replace", "path": "/text", "value": "\"#000000\"" }]);
+    let nowhere = std::env::temp_dir().join(format!("shuyi-mcp-nowhere-{}", std::process::id()));
+    let arguments = json!({ "file": "colors.ron", "project": nowhere, "ops": ops });
+    let result = called(&mut server, "patch", &arguments);
+    assert_eq!(result["isError"], true, "{result}");
+    assert!(
+        result["structuredContent"]["code"]
+            .as_str()
+            .unwrap()
+            .starts_with("SH1"),
+        "{result}"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("colors.ron")).unwrap(),
+        "{ \"text\": \"#ffffff\" }"
+    );
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["ok"], true, "{result}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn outside_a_project_patch_with_no_project_edits_the_sessions_folder() {
+    let dir = std::env::temp_dir().join(format!("shuyi-mcp-server-free-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    let game = Fake::default();
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let ops = json!([{ "op": "replace", "path": "/text", "value": "\"#000000\"" }]);
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["ok"], true, "{result}");
+    assert!(
+        result["structuredContent"]["limits"]
+            .to_string()
+            .contains("no project here")
+    );
+    assert!(
+        fs::read_to_string(dir.join("colors.ron"))
+            .unwrap()
+            .contains("#000000")
+    );
+    // Below a project file that doesn't load, it is refused: that is no
+    // folder outside a project.
+    let below = dir.join("sub");
+    fs::create_dir_all(&below).unwrap();
+    fs::write(dir.join("shuyi.ron"), "not a project").unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    let mut server = Server::new(below.clone(), Box::new(InProcess::new(&game)));
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["code"], "SH1002", "{result}");
+    assert!(
+        !fs::read_to_string(below.join("colors.ron"))
+            .unwrap()
+            .contains("#000000")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn patch_below_a_shuyi_ron_the_lookup_passes_over_is_refused() {
+    let dir = std::env::temp_dir().join(format!("shuyi-mcp-server-marker-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let below = dir.join("sub");
+    fs::create_dir_all(dir.join("shuyi.ron")).unwrap();
+    fs::create_dir_all(&below).unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    let game = Fake::default();
+    let mut server = Server::new(below.clone(), Box::new(InProcess::new(&game)));
+    let ops = json!([{ "op": "replace", "path": "/text", "value": "\"#000000\"" }]);
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["code"], "SH1002", "{result}");
+    assert!(
+        !fs::read_to_string(below.join("colors.ron"))
+            .unwrap()
+            .contains("#000000")
+    );
+    // Named, as a project, it is one that doesn't read, not none.
+    let named = json!({ "file": "colors.ron", "project": "sub", "ops": ops });
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let result = called(&mut server, "patch", &named);
+    assert_eq!(result["structuredContent"]["code"], "SH1002", "{result}");
+    let mut server = Server::new(below.clone(), Box::new(InProcess::new(&game)));
+    // Another tool still reads the folder as no project.
     let result = called(&mut server, "import", &json!({ "file": "colors.ron" }));
     assert_eq!(result["structuredContent"]["ok"], true, "{result}");
     fs::remove_dir_all(&dir).unwrap();
@@ -520,11 +671,13 @@ fn a_result_is_an_error_unless_its_answer_is_ok() {
 }
 
 /// What the fake forwarded servers were asked: each server started (its
-/// words and folder), each tool called (its name and arguments), and the
-/// folder of each server asked for its tools.
+/// words and folder), each tool called (its name and arguments), the
+/// folder of each server asked for its tools; and each workspace whose
+/// build was checked against the server's.
 #[derive(Default)]
 struct Asked {
     spawned: RefCell<Vec<(String, PathBuf)>>,
+    checked: RefCell<Vec<PathBuf>>,
     called: RefCell<Vec<(String, Value)>>,
     listed: RefCell<Vec<PathBuf>>,
 }
@@ -534,14 +687,23 @@ struct Asked {
 /// `"fail"` not ok), or stop while `fail` is set, and are ready once
 /// `ready` is. A call sent without waiting is answered once `answers`
 /// is set, and `dropped` counts the servers dropped (a cancel's stop).
+/// They answer the skills' and resources' methods with what they were
+/// asked, or, while `older` is set, as a server older than them. Each
+/// workspace's build differs from the server's while `differs` is set,
+/// as a branch that changes `crates/` does: it starts at the roots'
+/// answer.
 struct Workspaces {
     of: Vec<(PathBuf, PathBuf)>,
     tools: Vec<Value>,
+    differs: Rc<Cell<bool>>,
+    older: Rc<Cell<bool>>,
     fail: Rc<Cell<bool>>,
     ready: Rc<Cell<bool>>,
     answers: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
+    took: Rc<Cell<Option<Duration>>>,
+    ready_on_stop: Rc<Cell<bool>>,
 }
 
 impl Workspaces {
@@ -552,11 +714,15 @@ impl Workspaces {
                 .map(|(folder, ws)| (folder.to_path_buf(), PathBuf::from(ws)))
                 .collect(),
             tools: tools(),
+            differs: Rc::new(Cell::new(true)),
+            older: Rc::default(),
             fail: Rc::default(),
             ready: Rc::new(Cell::new(true)),
             answers: Rc::new(Cell::new(true)),
             dropped: Rc::default(),
             asked: Rc::default(),
+            took: Rc::default(),
+            ready_on_stop: Rc::default(),
         }
     }
 }
@@ -578,13 +744,24 @@ impl<'a> Forwarding<'a> for Workspaces {
         Box::new(Forwarded {
             root: root.to_path_buf(),
             tools: self.tools.clone(),
+            older: Rc::clone(&self.older),
             fail: Rc::clone(&self.fail),
             ready: Rc::clone(&self.ready),
             answers: Rc::clone(&self.answers),
             dropped: Rc::clone(&self.dropped),
             asked: Rc::clone(&self.asked),
+            took: Rc::clone(&self.took),
+            ready_on_stop: Rc::clone(&self.ready_on_stop),
             sent: None,
         })
+    }
+
+    fn differs(&self, workspace: &Path) -> bool {
+        self.asked
+            .checked
+            .borrow_mut()
+            .push(workspace.to_path_buf());
+        self.differs.get()
     }
 }
 
@@ -593,25 +770,38 @@ impl<'a> Forwarding<'a> for Workspaces {
 struct Forwarded {
     root: PathBuf,
     tools: Vec<Value>,
+    older: Rc<Cell<bool>>,
     fail: Rc<Cell<bool>>,
     ready: Rc<Cell<bool>>,
     answers: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
+    took: Rc<Cell<Option<Duration>>>,
+    /// When set, a `stop` it is called makes every fake server ready: one
+    /// finishes starting while the session's game elsewhere stops.
+    ready_on_stop: Rc<Cell<bool>>,
     sent: Option<(u64, Value)>,
 }
 
 impl Forwarded {
     /// Its result for the tool call of `params`: `ok` but for a `start`
-    /// of `"fail"`.
+    /// of `"fail"`, which has no result, and of `"differs"`, a session
+    /// record that played differently: not `ok`, its game kept.
     fn called(&self, params: &Value) -> Value {
         let name = params["name"].as_str().unwrap().to_owned();
         self.asked
             .called
             .borrow_mut()
             .push((name.clone(), params["arguments"].clone()));
-        let ok = !(name == "start" && params["arguments"]["start"] == "fail");
-        let answer = json!({ "ok": ok, "op": name, "by": "forwarded", "limits": [] });
+        if name == "stop" && self.ready_on_stop.get() {
+            self.ready.set(true);
+        }
+        let start = (name == "start").then(|| params["arguments"]["start"].clone());
+        let failed = start.as_ref().is_some_and(|s| s == "fail");
+        let ok = !failed && start.as_ref().is_none_or(|s| s != "differs");
+        let result = (!failed).then(|| json!({ "frames": 0, "run": 1 }));
+        let answer = json!({ "ok": ok, "op": name, "by": "forwarded", "limits": [],
+                             "result": result });
         tool_result(&answer, None)
     }
 }
@@ -645,6 +835,13 @@ impl Forward for Forwarded {
                 json!({ "tools": self.tools })
             }
             "tools/call" => self.called(params),
+            "skills/list" | "skills/get" | "resources/list" | "resources/read" => {
+                if self.older.get() {
+                    let unknown = json!({ "code": -32_601, "message": "Method not found" });
+                    return Ok(json!({ "jsonrpc": "2.0", "id": 99, "error": unknown }));
+                }
+                json!({ "theirs": method, "params": params, "root": self.root })
+            }
             _ => panic!("{method}"),
         };
         Ok(json!({ "jsonrpc": "2.0", "id": 99, "result": result }))
@@ -670,6 +867,10 @@ impl Forward for Forwarded {
         let (sent, result) = self.sent.take()?;
         assert_eq!(sent, id);
         Some(Ok(json!({ "jsonrpc": "2.0", "id": id, "result": result })))
+    }
+
+    fn took(&self) -> Option<Duration> {
+        self.took.get()
     }
 }
 
@@ -829,6 +1030,139 @@ fn forwarding<'a>(
     (server, written)
 }
 
+/// The session `started` in another workspace's server (its first run):
+/// this server counts its runs, the answer's text too, and checks
+/// `expect.run` itself, since that server counts its own.
+fn runs_there_are_counted_here(server: &mut Server<'_>, asked: &Asked, started: &Value) {
+    let last = || asked.called.borrow().last().cloned().unwrap();
+    let run = |result: &Value| result["structuredContent"]["result"]["run"].clone();
+    assert_eq!(run(started), 1, "{started}");
+    let text: Value =
+        serde_json::from_str(started["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text, started["structuredContent"]);
+    let expect = json!({ "expect": { "run": 1, "frame": 0 } });
+    assert_eq!(run(&called(server, "step", &expect)), 1);
+    assert_eq!(last().1["expect"], json!({ "frame": 0 }), "without its run");
+    assert_eq!(run(&called(server, "reset", &json!({}))), 2);
+    let before = asked.called.borrow().len();
+    let stale = called(server, "step", &expect);
+    assert_eq!(stale["structuredContent"]["code"], "SH0009", "{stale}");
+    assert_eq!(asked.called.borrow().len(), before, "not sent");
+    // A start there whose record played differently keeps its game: a
+    // run of its own too.
+    let differs = called(server, "start", &json!({ "start": "differs" }));
+    assert_eq!(differs["isError"], true, "{differs}");
+    assert_eq!(run(&differs), 3, "{differs}");
+    let before = asked.called.borrow().len();
+    for tool in ["step", "frame_png"] {
+        let expect = json!({ "expect": { "run": 2, "frame": 0 } });
+        let stale = called(server, tool, &expect);
+        assert_eq!(
+            stale["structuredContent"]["code"], "SH0009",
+            "{tool}: {stale}"
+        );
+    }
+    assert_eq!(asked.called.borrow().len(), before, "not sent");
+}
+
+/// The `server_seconds` of a `start`'s tool result, if it has one, and
+/// that its text says the same as its answer.
+fn server_seconds(result: &Value) -> Option<u64> {
+    let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text, result["structuredContent"], "{result}");
+    result["structuredContent"]["result"]
+        .get("server_seconds")
+        .map(|seconds| seconds.as_u64().unwrap())
+}
+
+#[test]
+fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
+    let own = scratch("fw-took-own", GAME);
+    let theirs = scratch(
+        "fw-took-theirs",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    // Still building: 5m 44.2s from its launch to its first answer.
+    workspaces.ready.set(false);
+    workspaces.took.set(Some(
+        Duration::from_secs(5 * 60 + 44) + Duration::from_nanos(1),
+    ));
+    let ready = Rc::clone(&workspaces.ready);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // A tool that isn't `start` waits as long, and says nothing of it.
+    let checked = called(&mut server, "check", &json!({}));
+    assert_eq!(checked["structuredContent"]["by"], "forwarded");
+    assert_eq!(server_seconds(&checked), None, "{checked}");
+    let started = called(&mut server, "start", &json!({}));
+    assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
+    assert_eq!(
+        server_seconds(&started),
+        Some(345),
+        "rounded up from 1 ns: {started}"
+    );
+    // A failed one has no result to carry it.
+    let failed = called(&mut server, "start", &json!({ "start": "fail" }));
+    assert_eq!(
+        failed["structuredContent"]["result"],
+        Value::Null,
+        "{failed}"
+    );
+    // Once it is running, a `start` there waits for no build.
+    ready.set(true);
+    let again = called(&mut server, "start", &json!({}));
+    assert_eq!(server_seconds(&again), None, "{again}");
+    // A list it follows from an older engine's server, whose `start`
+    // allows no `server_seconds`: never added, so the answer fits it.
+    assert!(server.lists_server_seconds(), "its own list's does");
+    for tool in &mut server.tools {
+        if tool["name"] == "start" {
+            tool["outputSchema"] = json!({ "type": "object", "additionalProperties": false });
+        }
+    }
+    ready.set(false);
+    let older = called(&mut server, "start", &json!({}));
+    assert_eq!(older["structuredContent"]["by"], "forwarded", "{older}");
+    assert_eq!(server_seconds(&older), None, "{older}");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
+fn a_forwarded_start_is_timed_as_its_server_was_when_the_call_came() {
+    let own = scratch("fw-took-came-own", GAME);
+    let theirs = scratch(
+        "fw-took-came-theirs",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let third = scratch(
+        "fw-took-came-third",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs"), (&third, "third")]);
+    workspaces.took.set(Some(Duration::from_secs(30)));
+    let ready = Rc::clone(&workspaces.ready);
+    let ready_on_stop = Rc::clone(&workspaces.ready_on_stop);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // The session runs in one worktree's server.
+    let first = called(&mut server, "start", &json!({}));
+    assert_eq!(server_seconds(&first), None, "{first}");
+    assert!(server.session_at.is_some());
+    // Another worktree's server is still building when the next `start`
+    // comes, and finishes while the session's game there stops.
+    ready.set(false);
+    ready_on_stop.set(true);
+    let project = json!({ "project": third.display().to_string() });
+    let started = called(&mut server, "start", &project);
+    assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
+    assert_eq!(server_seconds(&started), Some(30), "{started}");
+    for dir in [own, theirs, third] {
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 #[test]
 fn a_call_in_another_workspace_is_answered_by_its_own_server() {
     let own = scratch("fw-own", GAME);
@@ -912,16 +1246,22 @@ fn a_call_in_another_workspace_is_answered_by_its_own_server() {
     assert!(!server.has_game());
 
     // The session runs where `start` went, and a start elsewhere ends it.
-    assert_eq!(called(&mut server, "start", &json!({}))["isError"], false);
+    let started = called(&mut server, "start", &json!({}));
+    assert_eq!(started["isError"], false);
     assert!(server.has_game());
     called(&mut server, "step", &json!({ "frames": 1 }));
     assert_eq!(last().0, "step");
+    runs_there_are_counted_here(&mut server, &asked, &started);
     let result = called(
         &mut server,
         "start",
         &json!({ "project": own.display().to_string() }),
     );
     assert_eq!(result["isError"], false, "{result}");
+    assert_eq!(
+        result["structuredContent"]["result"]["run"], 4,
+        "the next run: {result}"
+    );
     assert_eq!(last().0, "stop");
     let before = asked.called.borrow().len();
     let result = called(&mut server, "step", &json!({}));
@@ -1167,6 +1507,52 @@ fn a_stale_server_hands_its_own_workspace_to_a_fresh_one() {
             .unwrap()
             .starts_with("a fresh server of this checkout didn't start: ")
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A host of a newer engine whose every answer says it wrote its file.
+struct Wrote;
+
+impl Link for Wrote {
+    fn call(&mut self, request: &Request) -> Result<Reply, String> {
+        let mut answer =
+            crate::contract::Answer::new(request.op, true, json!({ "written": true }), Vec::new());
+        answer.contract = VERSION + 1;
+        Ok(Reply {
+            answer: Some(serde_json::to_value(answer).unwrap()),
+            ..Reply::default()
+        })
+    }
+}
+
+impl<'a> Launch<'a> for Wrote {
+    fn launch(&self, _: &Project) -> Result<Box<dyn Link + 'a>, (Code, String)> {
+        Ok(Box::new(Wrote))
+    }
+}
+
+#[test]
+fn a_patch_that_wrote_is_never_sent_again_to_a_fresh_server() {
+    let dir = scratch(
+        "wrote",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let workspaces = Workspaces::new(&[(&dir, "own")]);
+    let asked = Rc::clone(&workspaces.asked);
+    let mut server = Server::new(dir.clone(), Box::new(Wrote)).forwarding(Box::new(workspaces));
+    let result = called(&mut server, "patch", &json!({ "file": "a.ron" }));
+    assert_eq!(
+        result["structuredContent"]["result"]["written"], true,
+        "{result}"
+    );
+    assert!(
+        asked.called.borrow().is_empty(),
+        "{:?}",
+        asked.called.borrow()
+    );
+    // Another operation still goes to the fresh server.
+    let result = called(&mut server, "playtest", &json!({}));
+    assert_eq!(result["structuredContent"]["by"], "forwarded", "{result}");
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -1523,4 +1909,179 @@ fn a_subscription_hears_the_tool_list_follow_the_folder() {
     fs::remove_dir_all(&theirs).unwrap();
 }
 
+mod first_use;
+mod resources;
 mod tasks;
+
+#[test]
+fn a_server_cut_to_groups_lists_only_their_tools_and_refuses_the_others() {
+    let own = scratch("groups-own", GAME);
+    let theirs = scratch("groups-theirs", GAME);
+    let game = Fake::default();
+    let groups = Groups::parse("play,look").unwrap();
+    let names = |list: &Value| -> Vec<String> {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mut server =
+        Server::new(own.clone(), Box::new(InProcess::new(&game))).listing_groups(groups);
+    let list = handled(
+        &mut server,
+        &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
+    );
+    assert_eq!(list["result"]["tools"], json!(tools_in(groups)));
+    let listed = names(&list["result"]["tools"]);
+    assert!(listed.contains(&"step".to_owned()) && listed.contains(&"docs".to_owned()));
+    assert!(!listed.contains(&"export".to_owned()) && !listed.contains(&"run".to_owned()));
+    // A call of a tool left out is refused, naming its group: on the old
+    // protocol, and on 2026-07-28 from a client with tasks (`export` is a
+    // long tool), with no task made.
+    let refused = handled(
+        &mut server,
+        &json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                 "params": { "name": "export", "arguments": {} } }),
+    );
+    assert_eq!(refused["error"]["code"], -32_602, "{refused}");
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("`ship`") && message.contains("play,look"),
+        "{message}"
+    );
+    let tasks = json!({ "extensions": { "io.modelcontextprotocol/tasks": {} } });
+    let call = of_2026(
+        "3",
+        "tools/call",
+        json!({ "name": "export", "arguments": {} }),
+        &tasks,
+    );
+    let refused = handled(&mut server, &call);
+    assert_eq!(refused["error"]["code"], -32_602, "{refused}");
+    // A tool of a group it lists answers.
+    let docs = called(&mut server, "docs", &json!({ "query": "sprite" }));
+    assert_eq!(docs["structuredContent"]["op"], "docs", "{docs}");
+    // A forwarded server's list is cut to the same groups; a tool this
+    // server doesn't know is that server's to list.
+    let mut workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    let fly = json!({ "name": "fly", "description": "Fly.", "inputSchema": { "type": "object" } });
+    workspaces.tools.push(fly);
+    let mut server = Server::new(own.clone(), Box::new(InProcess::new(&game)))
+        .forwarding(Box::new(workspaces))
+        .listing_groups(groups);
+    initialized(&mut server, true);
+    rooted(&mut server, &theirs);
+    let list = handled(
+        &mut server,
+        &json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/list" }),
+    );
+    let mut expected: Vec<String> = names(&json!(tools_in(groups)));
+    expected.push("fly".to_owned());
+    assert_eq!(names(&list["result"]["tools"]), expected);
+    let refused = handled(
+        &mut server,
+        &json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                 "params": { "name": "bake", "arguments": {} } }),
+    );
+    assert_eq!(refused["error"]["code"], -32_602, "{refused}");
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("`make`")
+    );
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
+fn a_refusal_after_a_step_that_stopped_names_the_frame_it_stopped_on() {
+    let dir = scratch("stopped", GAME);
+    // A file there, so the drop passes the check before anything plays.
+    fs::create_dir_all(dir.join("levels")).unwrap();
+    fs::write(dir.join("levels/one.txt"), "#").unwrap();
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    session.fails = Some((2, "drop: levels/one.txt: permission denied"));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    called(&mut server, "start", &json!({}));
+    let steps = json!([{ "keys": "Tab Tab" }, { "drop": "levels/one.txt" }]);
+    let stopped = called(
+        &mut server,
+        "step",
+        &json!({ "script": { "steps": steps } }),
+    );
+    let answer = &stopped["structuredContent"];
+    assert_eq!(stopped["isError"], true, "{stopped}");
+    assert_eq!(answer["code"], "SH0001", "{answer}");
+    assert_eq!(answer["result"]["run"], 1, "{answer}");
+    // The server's own refusal (a wrong run) names where it stopped.
+    let stale = called(
+        &mut server,
+        "step",
+        &json!({ "frames": 1, "expect": { "run": 7 } }),
+    );
+    let error = stale["structuredContent"]["error"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        error.contains("run 1 (expected 7) and frame 4 and unframed 1"),
+        "{error}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_expect_with_a_field_this_server_doesnt_know_still_has_its_run_checked() {
+    let dir = scratch("unknown-expect", GAME);
+    let game = Fake::default();
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    called(&mut server, "start", &json!({}));
+    called(&mut server, "reset", &json!({}));
+    // A later client's field beside a stale run: refused here, by its run.
+    let later = json!({ "frames": 1, "expect": { "run": 1, "frame": 0, "later": 0 } });
+    let stale = called(&mut server, "step", &later);
+    let answer = &stale["structuredContent"];
+    assert_eq!(answer["code"], "SH0009", "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("run 2 (expected 1)"),
+        "{answer}"
+    );
+    // A run it can't read is refused, never dropped unchecked.
+    let unread = json!({ "frames": 1, "expect": { "run": "two" } });
+    let refused = called(&mut server, "step", &unread);
+    assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn bake_through_the_server_never_empties_a_folder_no_bake_made() {
+    let dir = scratch("bake-audio", GAME);
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::write(dir.join("src/lib.rs"), "// mine").unwrap();
+    let game = Fake {
+        sounds: Some(Vec::new()),
+        ..Fake::default()
+    };
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let arguments = json!({ "project": ".", "target": "playdate", "audio": "src" });
+    let result = called(&mut server, "bake", &arguments);
+    assert_eq!(result["isError"], true, "{result}");
+    let said = &result["structuredContent"];
+    assert!(
+        said["error"].as_str().unwrap().contains("--audio `src`"),
+        "{said}"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("src/lib.rs")).unwrap(),
+        "// mine"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

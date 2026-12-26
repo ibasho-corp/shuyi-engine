@@ -1,7 +1,7 @@
 //~ `Terrain` is not a game's terrains
 //~ write `impl Terrains for Terrain`
 //~ `name` and `glyphs` for each terrain id
-//~ https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/
+//~ https://shuyi.dev/learn/book/frame-and-skins/
 //! A game's code with its terrains, their `impl Terrains` missing (ticket 2510).
 
 use shuyi::assets::lighting::Lighting;

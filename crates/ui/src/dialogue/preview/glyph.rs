@@ -10,14 +10,14 @@ use crate::frame::draw::cut;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::prelude::*;
 use shuyi_assets::lang::text_width;
-use shuyi_assets::text::word_wrap;
+use shuyi_assets::text::{word_wrap, wrap_hanging};
 
 /// The first row of a tab's list.
 const LIST_Y: i32 = 2;
 /// The column of a switch's value, from the right edge.
 const VALUE_DX: i32 = 12;
-/// How far a problem's fix sits in from its message.
-const FIX_INDENT: usize = 4;
+/// How far a problem's fix sits in from its message: every line of it.
+const FIX_INDENT: &str = "    ";
 
 /// Clears `buf` to the background, under the scene playing and the tabs.
 pub fn paint_back<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
@@ -75,7 +75,7 @@ fn paint_tabs<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuff
         } else {
             (text, bg)
         };
-        x += i32::from(buf.print(x, 0, &format!(" {name} "), fg, under)) + 1;
+        x += i32::from(buf.bar_label(x, 0, name, fg, under)) + 1;
     }
     if let Some(playing) = &view.playing {
         let at = format!("{} · {}", playing.file, playing.scene);
@@ -182,9 +182,8 @@ fn items(view: &PreviewView, width: usize, buf: &GlyphBuffer) -> Vec<Item> {
                 let head = format!("{}{at}: {}", p.file, p.message);
                 let mut lines = word_wrap(&head, width, buf.widths());
                 if let Some(fix) = &p.fix {
-                    let indent = " ".repeat(FIX_INDENT);
-                    let wrapped = word_wrap(fix, width - FIX_INDENT, buf.widths());
-                    lines.extend(wrapped.into_iter().map(|l| format!("{indent}{l}")));
+                    let fix = wrap_hanging(fix, width, FIX_INDENT, FIX_INDENT, buf.widths());
+                    lines.extend(fix);
                 }
                 Item {
                     lines,

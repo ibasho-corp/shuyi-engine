@@ -3,7 +3,8 @@ id: "3091"
 title: "The engine's built-in target profiles readable by id from a no_std crate, one copy for the engine and its games"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1227, which drops the game's copy of
    `targets/playdate.ron`
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1227-the-playdate-target-profile-from-the-engine.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1227-the-playdate-target-profile-from-the-engine.md`).
    It is not a blocker of this one. The game ticket game#1170 (the Playdate front end on
    the engine's backend) also reads the profile and says what it does
    in either order.
@@ -33,18 +34,28 @@ A request from the game.
    file of a git dependency; its own 12-line `playdate_facts` parses it,
    and an xtask test keeps it equal to `shuyi_cli`'s `engine_profiles()`
    (std, the CLI only). The engine itself reads its profiles through
-   private `include_str!`s: in production `crates/playdate/src/backend.rs:25`
-   and `crates/app/src/facts.rs` (`PROFILES`), and in seven test files
-   (`playdate/src/input.rs`, `ui/src/platform_facts.rs`,
+   private `include_str!`s: in production `crates/playdate/src/backend.rs`
+   (`PROFILE`) and `crates/app/src/facts.rs` (`PROFILES`), and in eight test
+   files (`playdate/src/input.rs`, `ui/src/platform_facts.rs`,
    `ui/src/input/fit/tests.rs`, `ui/src/input/pad/tests.rs`,
    `ui/tests/it/screens.rs`, `assets/src/pack/tests.rs`,
-   `platform/src/app/tests.rs`).
+   `assets/src/atlas/tests.rs`, `platform/src/app/tests.rs`).
 4. **The generic shape:** `targets/` embedded once in `shuyi-assets`,
    which is `no_std` + `alloc` without its `std` feature, read by id.
 5. **Examples from games that aren't tactics:** a puzzle game with its
    own Playdate front end that sets its screens' `PlatformFacts` from the
    Playdate's profile; a roguelike's tool that checks its HUD fits the
    Steam Deck's display.
+
+**From 4247 (done):** the profiles are in `crates/assets/targets/`, and
+`shuyi_assets::target::BUILTIN` and `builtin` exist, with their tests.
+`shuyi-app`, `shuyi-playdate` and `shuyi-cli` read the profiles through
+them, and the `targets` table of `crates/cli/build.rs` is gone. This ticket
+adds what is left of its Scope: `PlatformFacts::builtin`, the test files
+that still `include_str!` a profile, and the book's line.
+
+Amended 2026-12-22 (audit): the clause with 4247 replaces an Out line that
+ruled the move out, and the list of sites is corrected.
 
 ## Nick input
 
@@ -61,15 +72,14 @@ None.
 - `crates/ui/src/platform_facts.rs`: `PlatformFacts::builtin(id) ->
   Result<Self, String>`, `from_profile` of it, errors joined.
 - Every site above on `BUILTIN` / `builtin`.
-- A test that `BUILTIN` names every file of `targets/` (beside the
-  CLI's `engine_profiles`, which keeps `include_dir` for its listing).
+- `shuyi_cli::contract::target::engine_profiles` reads `BUILTIN`, and the
+  `targets` table `crates/cli/build.rs` writes for it goes.
+- A test that `BUILTIN` names every file of `targets/`.
 - Additive: no `Breaking:` line. The game's PR that moves the pin
   (game#1227) follows this one.
 
 **Out (do not do):**
 - A game's own or overriding profiles (they stay files of the game).
-- Moving `targets/` into the crate for publishing (the workspace has
-  `publish = false`); if that changes, `BUILTIN`'s paths move with it.
 - Changing any profile's contents.
 
 ## Implementation steps
@@ -92,7 +102,7 @@ about 40 test lines removed.
 - [ ] `cargo check -p shuyi-assets --no-default-features` builds with
       `builtin`.
 - [ ] `grep -rn 'include_str!(.*targets/' crates` finds only
-      `target.rs`.
+      `target.rs`, and `crates/cli/build.rs` names no `targets` folder.
 - [ ] Every file of `targets/` is in `BUILTIN` (a test).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.

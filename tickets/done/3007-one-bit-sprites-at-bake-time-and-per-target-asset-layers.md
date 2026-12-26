@@ -138,7 +138,7 @@ None. Which pictures the game redraws by hand is the game's choice
       bake report says so.
 - [x] `dither: none` on a colour image is an error naming the file.
 - [x] The equality test passes on every fixture.
-- [x] ~~An unknown field in an `onebit` section is an error with the
+- [ ] ~~An unknown field in an `onebit` section is an error with the
       settings file and line from `shuyi check`, with no Playdate bake
       running.~~ (not done: plain `shuyi check` doesn't run
       `Formats::check_import_settings` yet, which is 2571 per **Out**;

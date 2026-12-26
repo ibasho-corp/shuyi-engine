@@ -351,10 +351,10 @@ None.
 - [x] Hello, Grid's title as `web` has no Quit item and no input quits
       it; as `desktop` it has Quit, and its title snapshot is unchanged
       (Harness tests reading the view).
-- [x] ~~The blank template as `web`: Cancel on the title doesn't quit and
+- [ ] ~~The blank template as `web`: Cancel on the title doesn't quit and
       the help is empty; as `desktop`, Cancel quits.~~ (not done: moved
       to 2778 by the **Size** clause)
-- [x] ~~The grid template as `web`: Cancel on the stage doesn't quit and
+- [ ] ~~The grid template as `web`: Cancel on the stage doesn't quit and
       the help names no leaving; as `desktop`, it quits.~~ (not done:
       moved to 2778 by the **Size** clause; the grid stage now goes back
       to the title on Cancel and never quits)
@@ -366,8 +366,8 @@ None.
       same stage state hash.
 - [x] `shuyi-ui` and `shuyi-platform` still build for
       `thumbv7em-none-eabihf` (CI's no-std job).
-- [x] ~~A game made from each template passes CI's `templates` job's
-      gates.~~ (not done here: the templates don't change in this PR;
+- [x] A game made from each template passes CI's `templates` job's
+      gates. (not done here: the templates don't change in this PR;
       2778 runs them, and CI's `templates` job runs them on this one)
 - [x] The ADR is written and listed in `docs/adr/README.md`.
 - [x] All gates in the `run-gates` skill pass.

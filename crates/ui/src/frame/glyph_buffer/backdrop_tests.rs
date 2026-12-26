@@ -252,3 +252,55 @@ fn fade_is_clamped_and_full_brightness_changes_nothing() {
     assert!(b.backdrop().is_none());
     assert_eq!(b.get(1, 0).unwrap().fg, Rgb::new(100, 100, 100));
 }
+
+/// A 10×5 buffer showing [`scene`] through `clip` at `scale`.
+fn scaled(clip: Rect, origin_px: (f32, f32), scale: BackdropScale) -> GlyphBuffer {
+    let mut b = GlyphBuffer::new(10, 5, BLANK);
+    b.set_backdrop_scaled(scene(), clip, origin_px, scale);
+    b
+}
+
+#[test]
+fn set_backdrop_is_set_backdrop_scaled_at_a_whole_zoom() {
+    for zoom in [0, 1, 2, 3, 4, 5, u8::MAX] {
+        let clip = Rect::new(1, 1, 4, 2);
+        let whole = with_backdrop(clip, (3.5, -1.0), zoom);
+        assert_eq!(whole, scaled(clip, (3.5, -1.0), BackdropScale::Times(zoom)));
+        let backdrop = whole.backdrop().unwrap();
+        assert_eq!(backdrop.scale(), BackdropScale::Times(backdrop.zoom()));
+    }
+}
+
+#[test]
+fn at_half_size_the_zoom_is_1_and_the_scale_says_half() {
+    let b = scaled(Rect::new(1, 1, 4, 2), (6.0, 2.0), BackdropScale::Half);
+    let d = b.backdrop().unwrap();
+    assert_eq!(d.scale(), BackdropScale::Half);
+    assert_eq!(d.zoom(), 1);
+    assert_ne!(b, with_backdrop(Rect::new(1, 1, 4, 2), (6.0, 2.0), 1));
+}
+
+#[test]
+fn at_half_size_a_scene_pixel_is_half_a_window_pixel_a_console_pixel() {
+    let offset = |origin, scale| {
+        scaled(Rect::new(1, 1, 4, 2), origin, BackdropScale::Half)
+            .backdrop()
+            .unwrap()
+            .scene_offset(scale)
+    };
+    assert_eq!(offset((0.0, 0.0), 1), (0, 0));
+    // An even origin is half as many window pixels at scale 1.
+    assert_eq!(offset((10.0, 4.0), 1), (-5, -2));
+    assert_eq!(offset((-6.0, 8.0), 1), (3, -4));
+    // At scale 2 a scene pixel is a window pixel, at 3 one and a half.
+    assert_eq!(offset((10.0, 4.0), 2), (-10, -4));
+    assert_eq!(offset((10.0, 4.0), 3), (-15, -6));
+    // An odd origin is half a window pixel at scale 1, rounded away from
+    // zero.
+    assert_eq!(offset((1.0, -1.0), 1), (-1, 1));
+    assert_eq!(offset((3.0, 5.0), 1), (-2, -3));
+    assert_eq!(offset((3.0, 5.0), 3), (-5, -8));
+    // The whole zoom's placing, what the one-bit renderer draws with.
+    let d = scaled(Rect::new(1, 1, 4, 2), (3.0, 5.0), BackdropScale::Half);
+    assert_eq!(d.backdrop().unwrap().whole_offset(1), (-3, -5));
+}

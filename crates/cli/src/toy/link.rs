@@ -7,7 +7,7 @@
 //! toy's headless session does, so a perf read over the link has records,
 //! heap counts and snapshots.
 
-use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -122,7 +122,7 @@ fn serve(socket: &TcpListener, frames: u32, stop: &AtomicBool, attached: &Atomic
         let mut close = false;
         if let Some((stream, server, read)) = &mut client {
             let mut chunk = [0; 4096];
-            match stream.read(&mut chunk) {
+            match now(stream, |mut stream| stream.read(&mut chunk)) {
                 Ok(0) => close = true,
                 Ok(n) => read.extend_from_slice(&chunk[..n]),
                 Err(e) => close = !waiting(e.kind()),
@@ -135,6 +135,11 @@ fn serve(socket: &TcpListener, frames: u32, stop: &AtomicBool, attached: &Atomic
                         if let Some(last) = last {
                             push_line(&mut out, &last);
                         }
+                        close = true;
+                        break;
+                    }
+                    // The web bridge's own line, never a client's.
+                    Handled::Detached => {
                         close = true;
                         break;
                     }
@@ -178,7 +183,7 @@ fn accept(mut stream: TcpStream, client: &mut Option<Client>, refused: &mut Vec<
     // A client that hung up an instant ago makes way.
     if client
         .as_ref()
-        .is_some_and(|(old, _, _)| match old.peek(&mut [0]) {
+        .is_some_and(|(old, _, _)| match now(old, |old| old.peek(&mut [0])) {
             Ok(n) => n == 0,
             Err(e) => !waiting(e.kind()),
         })
@@ -190,11 +195,7 @@ fn accept(mut stream: TcpStream, client: &mut Option<Client>, refused: &mut Vec<
         let _ = stream.write_all(format!("{}\n", Answer::Busy.to_line()).as_bytes());
         let _ = stream.shutdown(Shutdown::Write);
         refused.push(stream);
-    } else if stream.set_nonblocking(false).is_ok()
-        && stream
-            .set_read_timeout(Some(Duration::from_millis(1)))
-            .is_ok()
-    {
+    } else if stream.set_nonblocking(false).is_ok() {
         let server = Server::new(TOKEN.to_owned(), GAME.to_owned());
         *client = Some((stream, server, Vec::new()));
     }
@@ -206,12 +207,20 @@ fn push_line(out: &mut String, line: &str) {
     out.push('\n');
 }
 
-/// Whether a read failed only because nothing came in time.
+/// `read` of `stream` without waiting: the socket is non-blocking for it
+/// alone, and never read with a timeout: on Windows, a read that times out
+/// can lose what arrives as it ends, and the next read goes on without it
+/// (4224).
+fn now<T>(stream: &TcpStream, read: impl FnOnce(&TcpStream) -> io::Result<T>) -> io::Result<T> {
+    stream.set_nonblocking(true)?;
+    let read = read(stream);
+    stream.set_nonblocking(false)?;
+    read
+}
+
+/// Whether a read failed only because nothing had come.
 fn waiting(kind: ErrorKind) -> bool {
-    matches!(
-        kind,
-        ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
-    )
+    matches!(kind, ErrorKind::WouldBlock | ErrorKind::Interrupted)
 }
 
 /// A host that answers one hello with another link version: its address,

@@ -1,9 +1,9 @@
 ---
 id: "3345"
-title: A resting game slows to a rest rate until its picture or input changes, and each frame's input latency is recorded
+title: A resting game slows to a rest rate until input or steady motion, idle clips and all, and each frame's input latency is recorded
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -11,14 +11,14 @@ nick_input: none
 completed:
 ---
 
-# 3345 — A resting game slows to a rest rate until its picture or input changes, and each frame's input latency is recorded
+# 3345 — A resting game slows to a rest rate until input or steady motion, idle clips and all, and each frame's input latency is recorded
 
 ## Context
 
 The engine's first games are turn and grid games. They sit still most of
 the time: a map waiting for the player's move, a menu, a dialogue line.
 Today they still run, draw and paint 60 frames a second while nothing on
-screen changes. On a laptop, a Steam Deck or a phone that is wasted
+screen changes, or only an idle clip does. On a laptop, a Steam Deck or a phone that is wasted
 battery and heat. 3013 names it as where "a careless engine shows", and
 its budget is 8 W on an idle battle map. Godot has a low-processor mode
 for this.
@@ -38,7 +38,9 @@ What exists now:
   `requestAnimationFrame` sets the rate, so `run` in
   `crates/app/src/lib.rs` skips the game on an early frame and calls
   `App::present_again` (`crates/platform/src/app.rs`), holding its input
-  for the next frame that runs.
+  for the next frame that runs. That call paints the whole last frame
+  again (`crates/app/src/lib.rs`, lines 664-669), so at rest the page
+  saves the game's work but no painting before 4167.
 - **The frame hash is not the picture.** `App::frame_hash` hashes "what
   happened in it, never its picture", and only while recording
   ([ADR-0072](../../docs/adr/0072-session-records-app-notes-what-the-platform-gives-a-hash-per-frame-of-what-happened-and-ron-never-migrated.md)).
@@ -52,12 +54,21 @@ What exists now:
   for `input latency|input lag|latency from` in `tickets/open` and `docs`
   finds nothing that plans it.
 
+**An idle map moves.** The budget's own scene, an idle battle map, is
+rarely frozen: the grid kit plays idle clips on it (`TileMotion`,
+`UnitClips`), and the documented example is water at 250 ms a frame
+(`crates/ui/src/grid/motion.rs`). That changes the picture 4 times in 60
+frames, so a rule that asks for a second of equal pictures would never let
+that map rest. So a few changes a second are part of being at rest, and
+the rest rate shows them, up to one rest period (50 ms) late.
+
 Why not "redraw only when the picture changes" outright: macroquad clears
 the window at the start of every frame (`Context::begin_frame` in
-macroquad 0.4.16 calls `clear`), so a frame that is shown must be painted
+macroquad 0.4.16 calls `clear`), so each frame shown draws into the window
 again, and the loop never waits on the system's events. So at rest this
 ticket shows frames less often, at a rest rate, instead of never. Waking
-at once on an event is a follow-up (Out).
+at once on an event is a follow-up (Out), and so is drawing a repeated
+frame from a kept texture instead of painting it whole (Out).
 
 The latency number matters for the real-time games (1119) and for the
 Deck: once frames slow at rest, the first key press after a rest waits
@@ -70,6 +81,10 @@ line to that page saying the rest rate is how a resting game lowers it
 (the number is measured again by a later Deck run, not here). If not,
 nothing to do here (3013 measures the idle draw with the rest on and off).
 
+**From 4119 (done):** the frame copy here uses `GlyphBuffer::clone_from`, which reuses the copy's memory.
+
+Amended 2026-12-22 (audit): a game whose picture changes only a few times a second rests too, steady motion wakes it, and the web's painting at rest depends on 4167.
+
 ## Nick input
 
 None.
@@ -77,23 +92,43 @@ None.
 ## Scope
 
 **In:**
-- A `Rest` setting the game chooses: after how many frames of the same
-  picture with no input the game rests, and the frames a second it shows
-  while resting. A `GameSettings::REST` constant, beside `BACKGROUND`,
-  with a default that rests (about 1 s, then 20 frames a second; both
+- A `Rest` setting the game chooses: after how many quiet frames the game
+  rests, and the frames a second it shows while resting. A
+  `GameSettings::REST` constant, beside `BACKGROUND`, with a default that rests (about 1 s, then 20 frames a second; both
   *Tunable*), and `Rest::NEVER` for a game that never rests.
 - A screen keeps the game awake for a frame
   (`Ctx::keep_awake`): for a timer that must fire on time, or a
   real-time game whose picture holds still while its world moves.
 - `App` decides each frame whether it is at rest, and says so on the
-  `Frame` it presents. A frame is still when its picture
-  (`Show::Game`'s buffer, background and look; a card's or the errors'
-  frame), its debug overlay and its fullscreen flag equal the last
-  frame's, it read no input and no system event, and nothing kept it
-  awake. Any change ends the rest on the next frame.
+  `Frame` it presents:
+  - A frame is *quiet* when it read no input and no system event, nothing
+    was reloaded, its debug overlay, its reload errors and its fullscreen
+    flag equal the last frame's, and nothing kept it awake.
+  - A frame is *changed* when its picture (`Show::Game`'s buffer,
+    background and look; a card's or the errors' frame) differs from the
+    last frame's.
+  - The game **rests** when the last `after_frames` frames were all quiet
+    and at most `after_frames × rest rate ÷ cap ÷ 2` of them changed: 10
+    of 60 at the defaults (60 × 20 ÷ 60 ÷ 2). With the cap off, count it
+    as 60.
+  - It **wakes** on a frame that isn't quiet, or on the third changed
+    frame in a row shown at rest. So a walk or a foe's turn that starts by
+    itself shows its first 3 frames at the rest rate (150 ms), and then
+    the cap's. The count starts again.
+  - Why half: motion that changes the picture on every frame of the rest
+    rate (20 times a second) would otherwise rest, wake and rest again.
+- The docs say it: an idle clip may show up to one rest period late, a map
+  whose clips run out of step (`TilePhase::ByTile` over many tiles) may
+  change too often to rest, and a slow scripted motion that must stay
+  smooth calls `keep_awake`.
 - The native pacer paces to the rest rate while at rest, and back to the
   cap at once. On the web the same rest skips the game on the browser's
   early frames, as the cap already does.
+- **Either order with 4167:** if 4167 is done, step 5 hands the pacer the
+  rest rate for `shuyi_frame_due`, holds no input, and its web test counts
+  paints (none on a browser frame that isn't due). If not, step 5 skips
+  through `Pacer::web_frame` as written, and 4167 moves the rest rate to
+  its export.
 - At rest the game still runs a frame at the rest rate: its time, its
   tick steps and its timers go on, so a session record replays the same
   (only `dt` differs, which the record already holds).
@@ -115,6 +150,16 @@ None.
   `blocking_event_loop` with `schedule_update`, which macroquad 0.4.16
   calls on its input events): a follow-up if the latency recorded here
   shows the first press after a rest is late.
+- Showing a repeated frame from a kept texture, as one quad, instead of
+  painting it whole. `Stretch` (`crates/app/src/render/target.rs`) keeps
+  such a texture between frames, but only a frame at a fractional scale
+  is drawn through it: at a whole scale, the default
+  (`GameSettings::DEFAULT_SCALE`), it would have to be painted there
+  first. Three places repeat a frame: the rest here, a game paused without
+  focus, and the web's skipped frames (`App::present_again`); with 4167
+  done the last no longer paint, so the follow-up is for native rest and a
+  paused window. This ticket's PR writes the follow-up ticket, with this one in its
+  `blocked_by`.
 - An options row for the player to turn the rest off: a follow-up if a
   game asks.
 - The background frame rate of a web tab without the focus (3043).
@@ -126,7 +171,8 @@ None.
   event waited before that is at most the interval before the frame,
   which `frame_us` already holds; the docs say so.
 
-**Estimated size:** about 1,400 lines (code 600, tests 600, docs 200).
+**Estimated size:** about 1,450 lines (code 620, tests 620, docs 210;
+estimated).
 
 **Split:** past 900 lines, split off steps 6–7 (the input latency in the
 perf record and the summary) into a new ticket.
@@ -145,11 +191,13 @@ perf record and the summary) into a new ticket.
 3. **`App` finds rest.** In `crates/platform/src/app.rs` keep what the
    last presented frame showed. Reuse the allocation
    (`GlyphBuffer::clone_from`), or keep a hash of it if the bench shows
-   the compare costs more; say which in the completion notes. Count
-   still frames as Scope defines them; at `REST.after_frames` the frame
-   is at rest. Add `rest: Option<u16>` to `Frame`
-   (`crates/platform/src/platform.rs`): the rest rate while at rest,
-   `None` otherwise.
+   the compare costs more; say which in the completion notes. Put the
+   rule of Scope in a small type of its own that takes, per frame, "quiet"
+   and "changed" and answers whether to rest, tested without a game. It
+   keeps the last `after_frames` frames' changes (a ring of bits, or the
+   frame numbers of the last few changes). Add `rest: Option<u16>` to
+   `Frame` (`crates/platform/src/platform.rs`): the rest rate while at
+   rest, `None` otherwise.
 4. **The native pacer.** In `crates/app/src/pacing.rs`, `Pacer` takes
    the rest rate with the cap (`set_cap` gains it, or a `set_rest`), and
    paces to the lower of the two while it is set. The rules of the file
@@ -183,9 +231,17 @@ perf record and the summary) into a new ticket.
   input is at rest from frame `after_frames` on (`Frame::rest` is the
   rest rate), and not on the frame before.
 - [ ] A key press, a mouse move, a system event (focus, resize), a change
-  of one cell, of the background, of the look, of the overlay's reload
-  errors, or `Ctx::keep_awake` each end the rest on that frame, and the
-  count starts again.
+  of the debug overlay or the reload errors, a reload, or
+  `Ctx::keep_awake` each end the rest on that frame, and the count starts
+  again.
+- [ ] A change of one cell, of the background or of the look doesn't end
+  the rest by itself; the third shown frame in a row that changes does.
+- [ ] A grid scene with a `TileMotion` clip of 250 ms frames and no input
+  is at rest from frame `after_frames` on, and stays there for 10 seconds.
+- [ ] A walk that moves every frame never rests. One that starts by itself
+  during a rest wakes the game by its third shown frame.
+- [ ] A clip that changes the picture 20 times a second never rests, so
+  the rate doesn't go up and down.
 - [ ] `Rest::NEVER` never rests; `Rest::new` with a rate over the cap
   is held to the cap, and one under `MIN_FPS` to `MIN_FPS`.
 - [ ] Pacer tests on the clock-free `Pacer`: at rest with a cap of 60
@@ -193,8 +249,8 @@ perf record and the summary) into a new ticket.
   ends starts at most one cap period (16.7 ms) after it, not 50 ms; with
   vsync limiting at 60 and no rest it still never waits.
 - [ ] The web pacer at rest runs the game on one browser frame in three
-  at 60 Hz with a rest of 20, and the held input reaches the next frame
-  that runs.
+  at 60 Hz with a rest of 20, and the input reaches the next frame that
+  runs (with 4167 done, the web test counts no paint on the other two).
 - [ ] A session recorded across a rest replays to the same frame hashes.
 - [ ] `FrameRecord::input_us` is set on the frame after one that read
   input and `None` otherwise; a record without the field loads.
@@ -208,13 +264,16 @@ perf record and the summary) into a new ticket.
 
 ## Tests required
 
-- Unit: `Rest`'s constructor and holding; `App`'s still-frame count for
-  each thing that ends a rest (the list in the criteria); the pacer's
-  rest pacing on native and the web; `input_us` filled and empty.
-- Property: for any sequence of still and changed frames, the frame is
-  at rest exactly when the last `after_frames` frames were all still.
-- Snapshot / integration: a harness run of a grid example that rests,
-  then takes a key, with its frames' `rest` and the record replayed;
+- Unit: `Rest`'s constructor and holding; the count for each thing that
+  ends a rest (the list in the criteria); the limit of changes with the
+  cap at 30, 60 and off; the pacer's rest pacing on native and the web;
+  `input_us` filled and empty.
+- Property: for any sequence of quiet and changed frames, a rest starts
+  exactly when the last `after_frames` frames since the last wake were
+  all quiet and no more of them changed than the limit, and ends exactly
+  on a frame that isn't quiet or on the third changed frame in a row.
+- Snapshot / integration: a harness run of a grid example with an idle
+  clip that rests, then takes a key, with its frames' `rest` and the record replayed;
   the perf summary's JSON with the input spread.
 
 ## Completion notes

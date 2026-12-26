@@ -61,6 +61,7 @@ const NAMED: usize = 20;
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum FileKind {
     /// A built program.
     Program,
@@ -137,6 +138,7 @@ impl Shipped {
 /// What the package was built from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct BuildInputs {
     /// The target.
     pub target: String,
@@ -192,6 +194,7 @@ pub enum Panic {
 /// A file of the export.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ExposedFile {
     /// Its path: from the package's root for a file of the package, else from
     /// the export's folder.
@@ -213,6 +216,7 @@ pub struct ExposedFile {
 /// A file of a pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ExposedEntry {
     /// The file holding the pack.
     pub file: String,
@@ -233,6 +237,7 @@ pub struct ExposedEntry {
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum FindingKind {
     /// A path of `disclosure.forbidden_paths`, as a path or as a program's
     /// text.
@@ -256,6 +261,7 @@ pub enum FindingKind {
 /// One thing that refuses the export.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Finding {
     /// The file: its [`ExposedFile::path`].
     pub path: String,
@@ -273,6 +279,7 @@ pub struct Finding {
 /// `exposure-report.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ExposureReport {
     /// Whether the package stands: false when a finding removed it.
     pub ok: bool,

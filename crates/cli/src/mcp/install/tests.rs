@@ -24,49 +24,83 @@ fn no_ready(_: &str) -> Result<Duration, String> {
 #[test]
 fn an_entry_runs_the_command_with_mcp() {
     assert_eq!(
-        claude().entry("shuyi"),
+        claude().entry("shuyi", None),
         json!({ "command": "shuyi", "args": ["mcp"] })
     );
     assert_eq!(
-        claude().entry("cargo run -q -p shuyi-cli --"),
+        claude().entry("cargo run -q -p shuyi-cli --", None),
         json!({ "command": "cargo", "args": ["run", "-q", "-p", "shuyi-cli", "--", "mcp"] })
     );
     let vscode = AGENTS.iter().find(|a| a.name == "VS Code").unwrap();
     assert_eq!(
-        vscode.entry("cargo shuyi"),
+        vscode.entry("cargo shuyi", None),
         json!({ "type": "stdio", "command": "cargo", "args": ["shuyi", "mcp"] })
+    );
+    // The groups of tools follow `mcp`, as `shuyi mcp --tools` takes them.
+    assert_eq!(
+        claude().entry("shuyi", Some("play,look")),
+        json!({ "command": "shuyi", "args": ["mcp", "--tools", "play,look"] })
     );
 }
 
 #[test]
+fn install_with_tools_writes_the_flag_into_each_entry() {
+    let dir = scratch("tools");
+    fs::create_dir_all(dir.join(".cursor")).unwrap();
+    let options = parse_args(&["--tools".to_owned(), "play,look".to_owned()]).unwrap();
+    install(
+        &dir,
+        &Options {
+            yes: true,
+            ..options
+        },
+        &Machine::default(),
+        "shuyi",
+        &mut |_| panic!("not asked"),
+        &mut |_| Ok(Duration::ZERO),
+    )
+    .unwrap();
+    for file in [".mcp.json", ".cursor/mcp.json"] {
+        let text: Value =
+            serde_json::from_str(&fs::read_to_string(dir.join(file)).unwrap()).unwrap();
+        assert_eq!(
+            text["mcpServers"]["shuyi"]["args"],
+            json!(["mcp", "--tools", "play,look"]),
+            "{file}"
+        );
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_file_keeps_everything_else_in_it() {
-    let new = claude().file_text(None, "shuyi").unwrap();
+    let new = claude().file_text(None, "shuyi", None).unwrap();
     assert_eq!(
         new,
         "{\n  \"mcpServers\": {\n    \"shuyi\": {\n      \"args\": [\n        \"mcp\"\n      ],\n      \"command\": \"shuyi\"\n    }\n  }\n}\n"
     );
     let old = r#"{"mcpServers": {"other": {"command": "x"}}, "theme": "dark"}"#;
     let new: Value =
-        serde_json::from_str(&claude().file_text(Some(old), "shuyi").unwrap()).unwrap();
+        serde_json::from_str(&claude().file_text(Some(old), "shuyi", None).unwrap()).unwrap();
     assert_eq!(new["mcpServers"]["other"]["command"], "x");
     assert_eq!(new["mcpServers"]["shuyi"]["command"], "shuyi");
     assert_eq!(new["theme"], "dark");
     // An entry of an older command is replaced.
     let again = claude()
-        .file_text(Some(&new.to_string()), "cargo shuyi")
+        .file_text(Some(&new.to_string()), "cargo shuyi", None)
         .unwrap();
     assert!(again.contains("\"cargo\""));
     assert!(!again.contains("\"command\": \"shuyi\""));
     assert_eq!(
-        claude().file_text(Some("  "), "shuyi").unwrap(),
-        claude().file_text(None, "shuyi").unwrap()
+        claude().file_text(Some("  "), "shuyi", None).unwrap(),
+        claude().file_text(None, "shuyi", None).unwrap()
     );
     for (old, said) in [
         ("{nope", "not JSON"),
         ("[]", "not a JSON object"),
         (r#"{"mcpServers": 3}"#, "`mcpServers` is not an object"),
     ] {
-        let error = claude().file_text(Some(old), "shuyi").unwrap_err();
+        let error = claude().file_text(Some(old), "shuyi", None).unwrap_err();
         assert!(
             error.starts_with(".mcp.json: ") && error.contains(said),
             "{error}"
@@ -213,9 +247,17 @@ fn its_arguments_are_a_dry_run_yes_and_a_command() {
         Options {
             dry_run: true,
             yes: true,
-            command: Some("cargo shuyi".to_owned())
+            command: Some("cargo shuyi".to_owned()),
+            tools: None,
         }
     );
+    // The groups of tools, as `shuyi mcp --tools` takes them: all is none.
+    let tools = parse_args(&args(&["--tools", "look, play"])).unwrap();
+    assert_eq!(tools.tools.as_deref(), Some("play,look"));
+    let all = parse_args(&args(&["--tools", "all"])).unwrap();
+    assert_eq!(all.tools.as_deref(), Some("all"));
+    assert!(parse_args(&args(&["--tools"])).is_err());
+    assert!(parse_args(&args(&["--tools", "fly"])).is_err());
     assert!(parse_args(&args(&["--command"])).is_err());
     assert!(parse_args(&args(&["--command", " "])).is_err());
     assert!(parse_args(&args(&["--force"])).is_err());
@@ -244,7 +286,7 @@ fn a_dry_run_writes_nothing_and_prints_each_file() {
     let expected = format!(
         "mcp install: would write .mcp.json (Claude Code):\n{}\
          mcp install: would write .claude/settings.json (Claude Code):\n{}",
-        claude().file_text(None, "shuyi").unwrap(),
+        claude().file_text(None, "shuyi", None).unwrap(),
         settings_text(None).unwrap()
     );
     assert_eq!(out, expected);

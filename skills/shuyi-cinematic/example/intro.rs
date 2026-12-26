@@ -91,7 +91,7 @@ impl ShotPainter for Shot {
     fn paint(&self, ctx: &Ctx<Data>, (): &(), _: Moment, text: String, buf: &mut GlyphBuffer) {
         let c = |e| ctx.palette.engine(e);
         let row = i32::from(buf.height()) / 2;
-        print_centred(
+        print_centered(
             buf,
             row,
             &text,

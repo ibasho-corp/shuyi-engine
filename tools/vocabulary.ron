@@ -1,0 +1,21 @@
+// Second words for one thing (ticket 3570, from 2925's row 75): each entry
+// is one word of the book's glossary (site/content/learn/book/glossary.md,
+// a comma-separated word of a row's first cell), and the words a ticket
+// should not use for it. `cargo xtask tickets doubt` warns on an open
+// ticket whose scope, steps, criteria or tests say one, or whose steps
+// create a name made of one (`InputMap`). Lower-case, whole words.
+//
+// List a second word only where it means the glossary's thing and nothing
+// else here: "golden file" is a file a test reads, not a golden table, and
+// "playback" is a sound playing, not a replay.
+[
+    (word: "Problem code", others: ["error code"]),
+    (word: "Keymap", others: ["input map", "key map file"]),
+    (word: "Text key", others: ["text id", "string key", "localization key"]),
+    (word: "Glyph buffer", others: ["glyph grid", "char grid", "character grid"]),
+    (word: "Stack", others: ["screen manager", "scene stack"]),
+    (word: "Bot", others: ["ai player"]),
+    (word: "Headless", others: ["windowless"]),
+    (word: "Palette", others: ["color scheme", "colour scheme"]),
+    (word: "Sprite atlas", others: ["texture atlas"]),
+]

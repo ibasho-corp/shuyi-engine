@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VerifyInput",
+  "description": "What `verify` plays.",
+  "type": "object",
+  "properties": {
+    "complete": {
+      "description": "The ship bar too, `play.ron`'s `ship:`.",
+      "type": "boolean",
+      "default": false
+    },
+    "guide": {
+      "description": "The guide as text, playing nothing.",
+      "type": "boolean",
+      "default": false
+    },
+    "scenarios": {
+      "description": "Only these scenarios; every one if empty.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

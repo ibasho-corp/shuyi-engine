@@ -14,6 +14,7 @@ use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame::onebit::{Font, Images, PatternMap};
 use shuyi_ui::frame_cap::FrameCap;
+use shuyi_ui::input::CursorShape;
 use shuyi_ui::perf::{HeapSnapshot, MemoryReading, MemoryScopes, PerfClock};
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::Storage;
@@ -188,6 +189,32 @@ pub enum Show<'a> {
 }
 
 /// One frame for the backend to show ([`Platform::present`]).
+///
+/// # Example
+///
+/// What a backend's [`present`](Platform::present) does with one: shows
+/// what it says, a game's frame, the loading card or why the game can't
+/// start.
+///
+/// ```
+/// use shuyi_platform::{Frame, Show};
+///
+/// /// A backend's present, here telling what it would draw.
+/// fn present(frame: &Frame<'_>) -> String {
+///     match frame.show {
+///         Show::Game { buffer, .. } => format!("the console, {} cells wide", buffer.width()),
+///         Show::Card(_) => "the loading card".to_string(),
+///         Show::Errors(why) => format!("why the game can't start: {why}"),
+///         // What a frame shows may grow.
+///         _ => "nothing yet".to_string(),
+///     }
+/// }
+///
+/// let frame = Frame::new(Show::Errors("en.ron: line 3: a quote is missing"));
+/// // Windowed until the player's settings say otherwise.
+/// assert!(!frame.fullscreen);
+/// assert_eq!(present(&frame), "why the game can't start: en.ron: line 3: a quote is missing");
+/// ```
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
 pub struct Frame<'a> {
@@ -218,12 +245,31 @@ pub struct Frame<'a> {
     /// under the card, in its ink ([`Card::ink`](crate::Card::ink)).
     /// `None` on a game's frame or the errors', and before the load counts.
     pub loading: Option<(u32, u32)>,
-    /// How the frame fills a window (the game's
-    /// [`GameSettings::DEFAULT_SCALE`](shuyi_ui::settings::GameSettings::DEFAULT_SCALE),
+    /// How the frame fills a window ([`Ctx::scale_mode`](shuyi_ui::Ctx::scale_mode):
+    /// the player's pick, else the game's own, which a card's frame has;
     /// ADR-0140): a windowed backend places it with
     /// [`place`](shuyi_ui::frame::console::place); a backend that shows
     /// its display 1:1 ignores it.
     pub scale: ScaleMode,
+    /// Whether a text box takes typed text on a game's frame
+    /// ([`FrameOutput::typing`](shuyi_ui::FrameOutput::typing)): a backend
+    /// with an input method (the IME a Japanese or Chinese player types
+    /// with) turns it on only while this holds, and off in play, so the
+    /// game's letter keys reach the game. It places the method's window
+    /// just under the frame's text caret
+    /// ([`GlyphBuffer::text_caret`](shuyi_ui::frame::GlyphBuffer::text_caret)).
+    /// `false` on a card's frame and the errors'.
+    pub typing: bool,
+    /// The shape the system's cursor takes over a game's frame
+    /// ([`Game::cursor`](shuyi_ui::Game::cursor)): a hand over a hit area
+    /// that can be clicked, an arrow elsewhere, or what a screen asked
+    /// for. A backend with a cursor sets it when it changes, as the
+    /// nearest shape its system has, and keeps the cursor shown while the
+    /// frame has hit areas
+    /// ([`GlyphBuffer::hits`](shuyi_ui::frame::GlyphBuffer::hits)): a
+    /// screen played with the pointer. An arrow on a card's frame and the
+    /// errors'.
+    pub cursor: CursorShape,
 }
 
 impl<'a> Frame<'a> {
@@ -240,6 +286,8 @@ impl<'a> Frame<'a> {
             reload_errors: &[],
             loading: None,
             scale: ScaleMode::Integer,
+            typing: false,
+            cursor: CursorShape::Arrow,
         }
     }
 

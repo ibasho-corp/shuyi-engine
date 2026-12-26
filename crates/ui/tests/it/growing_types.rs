@@ -1,10 +1,12 @@
 //! The frame's and the widgets' types that open tickets grow (ticket
-//! 2082), built from outside the crate as a game builds them: through
-//! their constructors, with a `_` arm on each enum (ADR-0039).
+//! 2082), and the errors and enums that moved before the first release
+//! (3556, 3901),
+//! built from outside the crate as a game builds them: through their
+//! constructors, with a `_` arm on each enum (ADR-0039).
 
 use shuyi_assets::image::{ImageInfo, ImageTable};
 use shuyi_ui::dialogue::SkipView;
-use shuyi_ui::frame::draw::PanelLook;
+use shuyi_ui::frame::draw::{FocusRow, PanelKind, PanelLook};
 use shuyi_ui::frame::{BoxStyle, Layer, Overlay, Paint, Rect, Rgb, Sprite};
 use shuyi_ui::grid::glyph::{CursorLook, FlashLook, RangeLook, ThreatLook};
 use shuyi_ui::grid::{GlyphSkin, GlyphStyle, Grid, Projection};
@@ -55,6 +57,21 @@ fn a_panel_look_is_built_with_new_and_its_with_methods() {
     assert_eq!(
         (LOOK.style, LOOK.border, LOOK.title, LOOK.text, LOOK.bg),
         (BoxStyle::Double, RED, RED, WHITE, BLUE)
+    );
+}
+
+#[test]
+fn a_focus_row_is_built_with_new_and_its_with_methods() {
+    const CELLS: Rect = Rect::new(2, 3, 7, 1);
+    const ROW: FocusRow = FocusRow::new(PanelKind::Menu, CELLS, BLUE);
+    assert_eq!(
+        (ROW.kind, ROW.cells, ROW.bg, ROW.enabled),
+        (PanelKind::Menu, CELLS, BLUE, true)
+    );
+    let off = ROW.with_enabled(false);
+    assert_eq!(
+        (off.kind, off.cells, off.bg, off.enabled),
+        (PanelKind::Menu, CELLS, BLUE, false)
     );
 }
 
@@ -118,4 +135,66 @@ fn screen_actions_are_built_through_their_constructors() {
         _ => "error",
     };
     assert_eq!(kind, "warning");
+}
+
+/// The errors that moved under ADR-0039 before the first release (ticket
+/// 3556): a game builds their variants as values, and matches them with a
+/// `_` arm, as the game's import matches `ProfileError`.
+#[test]
+fn the_errors_that_grow_are_matched_with_a_wildcard() {
+    use shuyi_ui::profiles::ProfileError;
+    use shuyi_ui::storage::StorageError;
+    let failed = |e: &ProfileError| match e {
+        ProfileError::TooMany => "full",
+        ProfileError::Storage(StorageError::Backend(_)) => "disk",
+        _ => "other",
+    };
+    assert_eq!(failed(&ProfileError::TooMany), "full");
+    let disk = ProfileError::Storage(StorageError::Backend("disk full".to_owned()));
+    assert_eq!(failed(&disk), "disk");
+    assert_eq!(failed(&ProfileError::NameTaken), "other");
+}
+
+/// The enums that moved under ADR-0039 before the first release (ticket
+/// 3901) and that a game matches: its colors for the engine's, a name for
+/// each cursor style, and its own skin of the Key bindings and Options
+/// screens. Each match has a `_` arm, so a new variant is no break.
+#[test]
+fn the_enums_a_game_matches_take_a_wildcard() {
+    use shuyi_ui::frame::EngineColor;
+    use shuyi_ui::grid::CursorStyle;
+    use shuyi_ui::screens::key_bindings::SlotView;
+    use shuyi_ui::screens::options::ValueView;
+
+    const fn painted(color: EngineColor) -> Rgb {
+        match color {
+            EngineColor::Text | EngineColor::Bright => WHITE,
+            EngineColor::Warning => RED,
+            _ => BLUE,
+        }
+    }
+    assert_eq!(painted(EngineColor::Warning), RED);
+    assert_eq!(painted(EngineColor::Panel), BLUE);
+
+    let named = |style| match style {
+        CursorStyle::Corners => "corners",
+        CursorStyle::LargeCorners => "large corners",
+        _ => "other",
+    };
+    assert_eq!(named(CursorStyle::TileGlow), "other");
+
+    let slot = |slot: &SlotView| match slot {
+        SlotView::Empty => "-".to_owned(),
+        SlotView::Bound(name) | SlotView::Capturing(name) => name.clone(),
+        _ => "?".to_owned(),
+    };
+    assert_eq!(slot(&SlotView::Bound("F".to_owned())), "F");
+
+    let value = |value: &ValueView| match value {
+        ValueView::Text { text, .. } => text.clone(),
+        ValueView::Volume { level, max } => format!("{level}/{max}"),
+        _ => String::new(),
+    };
+    assert_eq!(value(&ValueView::Volume { level: 3, max: 10 }), "3/10");
+    assert_eq!(value(&ValueView::None), "");
 }

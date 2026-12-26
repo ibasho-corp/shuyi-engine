@@ -237,14 +237,11 @@ fn sprite_field_with_the_grid_channel_snapshot() {
 fn with_debug_menu(storage: Box<dyn Storage>) -> Harness<Toy> {
     let mut ctx = toy::launch(storage);
     ctx.use_layout(toy::RIGHT_HANDED);
-    let hooks = GameHooks {
-        debug: Some(ScreenHook {
-            name: DebugMenuScreen::<Toy>::NAME,
-            open: |ctx| Box::new(DebugMenuScreen::new(ctx, Vec::new())),
-        }),
-        debug_screens: &[DebugMenuScreen::<Toy>::NAME, DebugViewScreen::NAME],
-        ..GameHooks::default()
-    };
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Toy>::NAME, |ctx| {
+        Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<Toy>::NAME, DebugViewScreen::NAME];
     Harness::new(Game::new(ctx, Box::new(Field::glyphs()), hooks))
 }
 

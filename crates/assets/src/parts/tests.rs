@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use shuyi_core::state_hash;
 
 use crate::format::builtin_tests::{bytes, edited};
-use crate::format::{Format, Formats};
+use crate::format::{Format, Formats, TEXT_MAX_BYTES};
 use crate::image::Png;
 
 /// The ticket's example, completed with the parts it names.
@@ -117,9 +117,9 @@ fn the_example_file_loads() {
 
 #[test]
 fn the_format_is_parts_and_reads_part_sets() {
-    assert_eq!(PartsRon.id(), "parts");
-    assert_eq!(PartsRon.extensions(), ["ron"]);
-    assert_eq!(PartsRon.max_bytes(), TEXT_MAX_BYTES);
+    assert_eq!(Format::id(&PartsRon), "parts");
+    assert_eq!(Format::extensions(&PartsRon), ["ron"]);
+    assert_eq!(Format::max_bytes(&PartsRon), TEXT_MAX_BYTES);
     assert_eq!(<PartsDef as AssetKind>::NAME, "part set");
     let mut formats = Formats::new();
     formats.register(PartsRon).unwrap();
@@ -331,11 +331,11 @@ fn a_kind_may_replace_a_groups_rows_and_its_rows_are_checked() {
     let set = def.resolve("faces.ron", "", &example_images()).unwrap();
     for seed in 0..20 {
         let elf = set.appearance("elf", seed, &[]).unwrap();
-        assert_eq!(elf.colours[&200], [0x5a, 0x8a, 0x3a]);
-        assert_eq!(elf.colours[&150], [0x3a, 0x6a, 0x2a]);
+        assert_eq!(elf.colors[&200], [0x5a, 0x8a, 0x3a]);
+        assert_eq!(elf.colors[&150], [0x3a, 0x6a, 0x2a]);
         // The base keeps the set's rows, and the hair the set's too.
         let plain = set.appearance("plain", seed, &[]).unwrap();
-        assert_eq!(elf.colours[&120], plain.colours[&120]);
+        assert_eq!(elf.colors[&120], plain.colors[&120]);
     }
     let wrong = green.replacen(r##"[["#5A8A3A", "#3A6A2A"]]"##, r##"[["#5A8A3A"]]"##, 1);
     let errors = shown(PartsDef::from_source("faces.ron", &wrong));
@@ -443,7 +443,7 @@ fn a_look_is_the_same_for_the_same_seed_and_varies_over_seeds() {
     assert_eq!(first.parts.len(), 7);
     // Every key a group colours has its colour.
     assert_eq!(
-        first.colours.keys().copied().collect::<Vec<_>>(),
+        first.colors.keys().copied().collect::<Vec<_>>(),
         [90, 120, 150, 200]
     );
     // Each slot's roll is its own: the head rolls both heads, the hair
@@ -489,8 +489,8 @@ fn a_slot_or_a_group_added_leaves_every_other_roll_as_it_was() {
                 let at = more.slots.iter().position(|s| s == slot).unwrap();
                 assert_eq!(&now.parts[at], part, "seed {seed} slot {slot}");
             }
-            for (key, colour) in &was.colours {
-                assert_eq!(now.colours.get(key), Some(colour), "seed {seed} key {key}");
+            for (key, colour) in &was.colors {
+                assert_eq!(now.colors.get(key), Some(colour), "seed {seed} key {key}");
             }
             rings.insert(now.parts[4].clone());
         }
@@ -510,7 +510,7 @@ fn a_kind_with_a_base_rolls_the_bases_lists_and_its_own() {
         for slot in [1, 4, 5] {
             assert_eq!(elf.parts[slot], plain.parts[slot], "seed {seed}");
         }
-        assert_eq!(elf.colours, plain.colours);
+        assert_eq!(elf.colors, plain.colors);
     }
 }
 
@@ -585,7 +585,7 @@ fn a_hidden_parts_own_hides_do_not_count() {
     // Shown, `b1` hides `a1`.
     let look = set.appearance("k", 3, &["b1"]).unwrap();
     assert_eq!(look.parts, [None, Some("b1".into()), None]);
-    assert!(look.colours.is_empty());
+    assert!(look.colors.is_empty());
 }
 
 #[test]
@@ -662,7 +662,7 @@ fn an_appearance_is_plain_data_with_a_fingerprint() {
     assert_eq!(back, look);
     assert_eq!(back.fingerprint(), look.fingerprint());
     let mut other = look.clone();
-    other.colours.insert(200, [0, 0, 0]);
+    other.colors.insert(200, [0, 0, 0]);
     assert_ne!(other.fingerprint(), look.fingerprint());
     let none = Appearance::new("capped".into(), vec![None; 4], BTreeMap::new());
     assert_ne!(none.fingerprint(), look.fingerprint());
@@ -722,7 +722,7 @@ fn generated(lists: &[(u8, bool)], rows: u8, extra: Option<(usize, u8)>) -> Part
     let row = |i: u8| vec![format!("#{i:02x}0000")];
     let mut colours = BTreeMap::from([(
         "g".to_owned(),
-        ColourGroupDef {
+        ColorGroupDef {
             keys: vec!["k".into()],
             rows: (0..rows).map(row).collect(),
         },
@@ -733,7 +733,7 @@ fn generated(lists: &[(u8, bool)], rows: u8, extra: Option<(usize, u8)>) -> Part
         let rows = (0..3).map(row).collect();
         colours.insert(
             "a".into(),
-            ColourGroupDef {
+            ColorGroupDef {
                 keys: vec!["new".into()],
                 rows,
             },
@@ -742,17 +742,17 @@ fn generated(lists: &[(u8, bool)], rows: u8, extra: Option<(usize, u8)>) -> Part
     let kind = KindDef {
         base: None,
         slots: lists,
-        colours: BTreeMap::new(),
+        colors: BTreeMap::new(),
     };
     let def = PartsDef {
         size: (8, 8),
         slots,
         keys,
-        colours,
+        colors: colours,
         parts,
         kinds: BTreeMap::from([("k".to_owned(), kind)]),
     };
-    assert_eq!(check::problems(&def, "x.ron", ""), []);
+    assert_eq!(check::problems(&def, "x.ron", "", &[]), []);
     let images = ImageTable::new([("x.png", ImageInfo::new(8, 8))].into());
     def.resolve("x.ron", "", &images).unwrap()
 }
@@ -774,7 +774,7 @@ proptest! {
         let now = more.appearance("k", seed, &[]).unwrap();
         let kept: Vec<_> = more.slots.iter().zip(&now.parts).filter(|(s, _)| *s != "new").map(|(_, p)| p.clone()).collect();
         prop_assert_eq!(kept, was.parts);
-        prop_assert_eq!(now.colours.get(&200), was.colours.get(&200));
+        prop_assert_eq!(now.colors.get(&200), was.colors.get(&200));
     }
 
     #[test]
@@ -809,4 +809,20 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_part_sets_colors_are_read_under_either_spelling() {
+    let uk = PartsDef::from_source("parts/faces.ron", FACES).unwrap();
+    let us_text = FACES.replace("    colours: {", "    colors: {");
+    assert_ne!(us_text, FACES);
+    let us = PartsDef::from_source("parts/faces.ron", &us_text).unwrap();
+    assert_eq!(us, uk);
+    assert_eq!(uk.colors.len(), 3);
+    // An appearance is written `colours`, and read under either.
+    let look = faces().appearance("capped", 7, &[]).unwrap();
+    let text = ::ron::to_string(&look).unwrap();
+    assert!(text.contains("colours:"), "{text}");
+    let back: Appearance = ::ron::from_str(&text.replace("colours:", "colors:")).unwrap();
+    assert_eq!(back, look);
 }

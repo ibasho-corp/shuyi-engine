@@ -1,0 +1,4 @@
+# Seeded from the root Cargo.lock by CI and README.md's command, so the
+# third-party crates are the versions the workspace locks.
+/Cargo.lock
+/target

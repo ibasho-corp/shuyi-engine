@@ -1,11 +1,12 @@
 ---
 id: "2550"
-title: "Parked: A relay or a referee inside a peers run: shuyi peers --via relay or referee, in the same headless process, with each player's view checked"
+title: "A relay or a referee inside a peers run: shuyi peers --via relay or referee, in the same headless process, with each player's view checked"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2529", "1141", "1146", "2616"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2550 — A relay or a referee inside a peers run
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need, 2529 among them): a follow-up of the parked peers run (2529), the parked relay (1141) and the parked referee (1146), and a follow-up of parked work is parked. The game doesn't ask for it, so it waits until after the MVP (`docs/ROADMAP.md`) and until all three are unparked and done. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): online play moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -55,13 +56,19 @@ The end goal (`docs/decisions.md`, 2026-10-19: the most AI-friendly
 game's online shapes with the tools it already uses.
 
 By the time this starts, everything it builds on exists. 1146 comes
-after 1145, which comes after 1141 and 1143, so the relay, sessions,
+after 1145, which comes after 1141, so the relay, sessions,
 `hello-grid`'s online mode and its `peers` (2529's or 1145's part,
-whichever landed later) are all done.
+whichever landed later) are all done. 1141's relay is a room kind in
+`shuyi-server` whose session work is pure, in `shuyi_net::relay`, so its
+room table needs no tokio and no clock to run here.
 
 ADR-0009 §4 still holds: `shuyi-cli` never depends on `shuyi-net`.
 The contract gains plain data and defaulted methods only, and
 `shuyi-net` builds the hubs behind its `tools` feature.
+
+Amended 2026-12-22 (audit): it uses 1141's relay as now planned, tests
+with stalls and cuts instead of a loss that touches nothing, and files no
+parked follow-up.
 
 ## Nick input
 
@@ -127,36 +134,37 @@ None.
   - **Links to the hub only.** 2613's `MemoryNetwork` links chosen
     pairs (`connect(a, b)`), so each peer is linked to the hub alone. A
     peer that could reach another peer directly would pass the relay
-    test without the relay.
-  - **The relay's pieces run with no I/O.** The room table (rooms by
-    code, the cap, forwarding with the sender's peer id, the rate and
-    size limits) and the client's side of the relay's protocol must
-    run with no tokio and no clock. If 1141 already built them so
-    inside `shuyi-net`, use them. If they sit in `crates/relay` with
-    tokio, move the pure part into a `shuyi_net::relay` module, and
-    `crates/relay` calls it. The room table takes the time as a whole
-    number from its caller: `crates/relay` passes its clock's, and the
-    in-memory relay passes the network's step count, with limits a
+    test without the relay. After a cut, 2529's `advance` links the same
+    pairs again, and only those.
+  - **The room table is 1141's,** in `shuyi_net::relay`. The in-memory
+    relay hands it the network's step count as its time, with limits a
     peers run never meets (the limits stay 1141's abuse tests' job).
-    `shuyi-net` never depends on `crates/relay`, which depends on it.
+    `shuyi-net` never depends on `shuyi-server`, which depends on it.
   - **`RelayLink<T: Transport>`**, a `Transport` over a transport to
     the relay, whose peers are the room's other members, unless 1141
-    already has one. If `WsTransport` can sit on it with a small
-    change, make it do so, so the protocol has one implementation.
+    already has one. `RelaySession` sits on it over what
+    `shuyi::net::connect` returns, if a small change does it, so the
+    protocol has one implementation.
+  - **A cut through a hub is a reconnect.** `--via relay` takes a `cut`
+    if `RelayLink` joins its room again when its link comes back, and
+    the room gives it its old peer id. If 1141 built no such rejoin, the
+    party refuses a `cut` above 0 and says so, and its checks use stalls
+    alone. The same goes for a referee and a client that comes back
+    (1146). `--via server` refuses it, as 2529's rooms do.
   - **`MemoryPeers::through_relay(count, net, peer, hashes)`**
     (`tools` feature), beside 2529's `MemoryPeers::start`. The hub
-    runs the room table on its own `MemoryTransport`. Seat 0 creates a
+    runs the room table on its own `MemoryEndpoint`. Seat 0 creates a
     room, and the other seats join it by its code before frame 0. The
     network steps until every seat is in the room, at most `64 + 4 ×
     delay` steps, or the start fails naming the seats still out.
-    `peer` gets a `RelayLink<MemoryTransport>` already in the room;
+    `peer` gets a `RelayLink<MemoryEndpoint>` already in the room;
     `hashes` reads the game's lockstep hashes as in 2529.
   - **`MemoryPeers::under_referee(count, net, referee, peer,
     hashes)`**, for `R: PlayerView` whose `R::View` is `Serialize`:
-    - `referee: impl FnOnce(MemoryTransport, &[PeerId]) ->
+    - `referee: impl FnOnce(MemoryEndpoint, &[PeerId]) ->
       Result<RefereeSession<R>, String>` builds 1146's session on the
       hub's transport, with the seats' peer ids in seat order;
-    - `peer: impl Fn(Seat, MemoryTransport) -> Result<Headless<G>,
+    - `peer: impl Fn(Seat, MemoryEndpoint) -> Result<Headless<G>,
       String>` starts one player's client, linked to the referee only;
     - `hashes: impl Fn(&Harness<G>) -> Vec<StateHash>` reads the
       hashes of the views the client holds, one per turn;
@@ -173,8 +181,10 @@ None.
   - `crates/net/README.md` names the two constructors.
 - **`hello-grid`:** `examples/hello-grid/src/tools.rs` offers
   `GameTools::peers_via` for `Direct` and `Relay` through
-  `MemoryPeers`, and a CI test runs `cargo shuyi peers 2 --via relay
-  --net seed=1,loss=10,delay=2` on it. It has no hidden information,
+  `MemoryPeers`, and a CI test runs 2529's *online check* on it with
+  `--via relay`: steps from both seats, `--frames`, and a seed that cuts
+  a link (or stalls one, where the party refuses a cut), which the
+  answer's `faults` prove. It has no hidden information,
   so it offers no referee: `--via referee`, if step 7 adds it, answers
   `SH3001`.
 - **The new game's online part, either order with 2551:** if 2551 is
@@ -184,10 +194,9 @@ None.
   relay, as `hello-grid`'s tools do. `WithPeers` (2551, in
   `contract/peers.rs`) answers `peers_via` itself, `Direct` through the
   `peers` it is given, and never passes it on to the tools it wraps.
-  CI's leg that makes a game with `--online lockstep` also runs `cargo
-  shuyi peers 2 --via relay --net seed=1,loss=10,delay=2` on it, which
-  must answer `ok`. If not, nothing to do (2551 offers `--via relay`
-  when it lands).
+  CI's leg that makes a game with `--online lockstep` also runs the same
+  check with `--via relay` on it. If not, nothing to do (2551 offers
+  `--via relay` when it lands).
 - **MCP:** the `peers` tool gains `via` from its schema, with no code
   here. If the MCP session holds peers (2529 kept them at its step 9,
   or its MCP follow-up ticket is done), `start` takes an optional
@@ -211,14 +220,15 @@ None.
   a break, the completion notes carry its `Breaking:` line. The game's
   PR that moves the pin follows this one.
 - **Size and the split:** the contract, its wiring and unit tests are
-  about 200 changed lines; the links and the relay's hub about 150
-  (more if the room table moves); the referee's hub with its test game
+  about 200 changed lines; the links and the relay's hub about 150;
+  the referee's hub with its test game
   about 200; `hello-grid` and the docs about 70. That is near one PR's
   worth, so the referee is the last code step (step 7). It stays in
   this PR only if the diff, fixtures and snapshots aside, is under 450
   changed lines when step 7 starts. Otherwise step 7 writes a follow-up
-  ticket with the `write-ticket` skill instead: parked like this one,
-  `blocked_by: ["2550"]`, holding the referee's pieces above
+  ticket with the `write-ticket` skill instead: tier 2, `status: todo`,
+  `blocked_by: ["2550"]`, never `Parked:`, holding the referee's pieces
+  above
   (`Via::Referee`, `Peers::expected_hashes`, `compare`'s branch and
   its limit, `MemoryPeers::under_referee` and its tests). Then none of
   them, and no line on the referee in the CLI, the docs or the skill,
@@ -247,8 +257,8 @@ None.
 1. Read 2529's `crates/cli/src/contract/peers.rs`, `contract/fake.rs`
    (`FakePeers`), `GameTools::peers` and `shuyi_net::tools::MemoryPeers`
    as built; 2613's `MemoryNetwork` (how it links transports, its
-   step); 1141's relay (the room table, the protocol's messages,
-   `WsTransport`, `RelaySession`) and its docs; 1146's
+   step); 1141's `shuyi_net::relay` (the room table, the protocol's
+   messages, `RelaySession`) and its docs; 1146's
    `PlayerView`, `RefereeSession` and how its tests inspect every
    message; `docs/contract.md`'s *Peers*; ADR-0006, ADR-0009 §4,
    ADR-0022 and ADR-0039.
@@ -256,9 +266,9 @@ None.
    `Relay`), `Hub`, the new fields, `Peers::via` and `Peers::hub`,
    `GameTools::peers_via`, `--via`, the text and the limits, with unit
    tests over `FakePeers`.
-3. In `shuyi-net`: link chosen pairs, move the relay's pure pieces if
-   they need it, add `RelayLink` if 1141 has none, and write
-   `MemoryPeers::through_relay` with its integration test.
+3. In `shuyi-net`: link chosen pairs, add `RelayLink` if 1141 has none,
+   settle what a cut does there, and write `MemoryPeers::through_relay`
+   with its integration test.
 4. Offer `--via relay` in `hello-grid`, with its CI test.
 5. Do the MCP lines (or add them to 2529's MCP follow-up ticket if it
    is still open).
@@ -276,14 +286,16 @@ None.
 ## Acceptance criteria
 
 - [ ] `shuyi-cli` has no dependency on `shuyi-net`, and `shuyi-net`
-      none on the relay's crate (`cargo metadata`).
+      none on `shuyi-server` (`cargo metadata`).
 - [ ] An input without `via` reads as `direct`, and 2529's tests pass
       with only `via: "direct"` and no hub added to the answers they
       compare.
 - [ ] Two peers of 2529's test game through the in-memory relay, with
-      `loss=20, delay=3, reorder=10, seed=7`, end with equal turn
-      hashes. The answer is `ok`, names `via: "relay"`, has the hub's
-      `NetStats`, and a second run gives the same JSON.
+      `delay=3, stall=30, stall_steps=6` and, if the relay takes one,
+      `cut=8`, end with equal turn hashes. The answer is `ok`, names
+      `via: "relay"`, has the hub's `NetStats`, counts at least one of
+      each fault asked for, and a second run gives the same JSON. A party
+      that takes no cut refuses it, with a test.
 - [ ] Through the relay, each peer's transport has one link, the
       hub's, and the hub's stats count every message the peers sent
       each other.
@@ -294,18 +306,20 @@ None.
       (GameTools::peers_via)" with code `SH3001`; an unknown party
       answers `SH0001`.
 - [ ] The limits name the party that ran and what it didn't try.
-- [ ] `hello-grid`'s CI test of `cargo shuyi peers 2 --via relay --net
-      seed=1,loss=10,delay=2` answers `ok`.
+- [ ] `hello-grid` passes 2529's *online check* with `--via relay` in
+      CI.
 - [ ] `peers.input.json` and `peers.output.json` are checked in,
       `versions.json` has their line, and `cargo xtask contract`
       passes.
 - [ ] Either the referee is here, or step 7 moved it out and the
-      follow-up ticket is in `tickets/open/`, parked, and named in the
-      completion notes. If it is here:
+      follow-up ticket is in `tickets/open/`, `status: todo`, and named
+      in the completion notes. If it is here:
   - [ ] two players of the test referee game under the in-memory
-        referee, with `loss=30, delay=5, reorder=10, duplicate=10,
-        seed=3`, answer `ok`, and every peer's view hashes equal the
-        referee's view for it at every turn both have;
+        referee, with `delay=5, stall=50, stall_steps=8` and a seed that
+        stalls, answer `ok`, and every peer's view hashes equal the
+        referee's view for it at every turn both have (with `loss`,
+        `reorder` and `duplicate` too, if 1146 sends anything
+        `Unreliable`);
   - [ ] no message the network delivered to a player holds the other
         player's secret;
   - [ ] a client forced to apply its view wrongly at turn 3 answers

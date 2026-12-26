@@ -9,7 +9,7 @@ use shuyi_assets::keymap::{Button, Chord, Key, RepeatDef};
 use crate::audio::AudioRequest;
 use crate::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use crate::input::help_keys::key_name;
-use crate::storage::MemoryStorage;
+use crate::storage::{FaultyStorage, MemoryStorage};
 use crate::toy::{Action, DEBUG_LANG, LEFT_HANDED, Prefs, RIGHT_HANDED, Theme, Toy, ToyCtx, Voice};
 use crate::toy::{ctx, first_launch};
 
@@ -21,22 +21,8 @@ fn code(code: &str) -> LangCode {
 }
 
 /// A storage whose every operation fails.
-#[derive(Debug)]
-struct Failing;
-
-impl Storage for Failing {
-    fn read(&self, _: &str) -> Result<Option<String>, StorageError> {
-        Err(StorageError::Backend("down".into()))
-    }
-    fn write(&mut self, _: &str, _: &str) -> Result<(), StorageError> {
-        Err(StorageError::Backend("down".into()))
-    }
-    fn delete(&mut self, _: &str) -> Result<(), StorageError> {
-        Err(StorageError::Backend("down".into()))
-    }
-    fn list(&self) -> Result<Vec<String>, StorageError> {
-        Err(StorageError::Backend("down".into()))
-    }
+fn failing() -> FaultyStorage {
+    FaultyStorage::new().failing_all()
 }
 
 /// A first launch on `storage`.
@@ -75,40 +61,11 @@ fn a_new_ctx_starts_on_the_games_palette_console_and_picker_keys() {
 
 #[test]
 fn a_palette_lacking_colors_is_refused_with_their_names() {
-    #[derive(Debug)]
-    struct Pale(Toy, PaletteDef);
-    impl GameData for Pale {
-        type Action = Action;
-        type Colors = EngineColor;
-        type Voice = Voice;
-        type Settings = Prefs;
-        fn lang(&self) -> &Lang {
-            self.0.lang()
-        }
-        fn keymap_def(&self) -> &KeymapDef<Action> {
-            self.0.keymap_def()
-        }
-        fn audio_manifest(&self) -> &AudioManifest {
-            self.0.audio_manifest()
-        }
-        fn palette_def(&self) -> &PaletteDef {
-            &self.1
-        }
-        fn console(&self) -> ConsoleSpec {
-            self.0.console()
-        }
-        fn theme_def(&self, _: Theme) -> Option<&PaletteDef> {
-            None
-        }
-        fn voice_variant(&self) -> Voice {
-            Voice::Only
-        }
-    }
     let toy = Toy::new();
     let mut def = toy.palette_def().clone();
     def.colors.remove("text");
     def.colors.remove("border");
-    let err = Ctx::new(Pale(toy, def)).unwrap_err();
+    let err = Ctx::new(toy.with_palette(def).without_themes()).unwrap_err();
     assert_eq!(err, ["text", "border"]);
 }
 
@@ -715,7 +672,7 @@ fn unreadable_settings_give_the_defaults_and_a_warning() {
 
 #[test]
 fn a_failing_storage_leaves_the_defaults_and_a_warning_for_each() {
-    let mut c = launch(Failing);
+    let mut c = launch(failing());
     assert_eq!(c.player_keys(), &PlayerKeys::default());
     assert_eq!(
         c.take_warnings(),
@@ -769,7 +726,7 @@ fn set_layout_bindings_saves_and_switches_the_layout_in_use() {
     let found = again.take_warnings();
     assert!(found.is_empty(), "{found:?}");
     // A failed save still switches them.
-    let mut failing = launch(Failing).with_layout(LEFT_HANDED);
+    let mut failing = launch(failing()).with_layout(LEFT_HANDED);
     assert!(
         failing
             .set_layout_bindings(LEFT_HANDED, left.clone())
@@ -810,7 +767,7 @@ fn set_pad_bindings_applies_in_every_layout_and_before_one_is_chosen() {
     let again = first_launch().with_storage(storage);
     assert_eq!(again.pad_bindings(), b);
     // A failed save still applies them.
-    let mut failing = launch(Failing);
+    let mut failing = launch(failing());
     assert!(failing.set_pad_bindings(b.clone()).is_err());
     assert_eq!(failing.pad_bindings(), b);
 }
@@ -919,27 +876,15 @@ fn profiles_are_renamed_and_deleted_with_their_keys() {
 
 #[test]
 fn a_list_that_cant_be_saved_changes_nothing() {
-    #[derive(Debug)]
-    struct NoWrites(MemoryStorage);
-    impl Storage for NoWrites {
-        fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-            self.0.read(key)
-        }
-        fn write(&mut self, _: &str, _: &str) -> Result<(), StorageError> {
-            Err(StorageError::Backend("full".into()))
-        }
-        fn delete(&mut self, key: &str) -> Result<(), StorageError> {
-            self.0.delete(key)
-        }
-        fn list(&self) -> Result<Vec<String>, StorageError> {
-            self.0.list()
-        }
-    }
     let mut storage = MemoryStorage::new();
     let two = "Profiles(version: 1, profiles: [(id: 1, name: \"A\"), (id: 2, name: \"B\")], \
                current: 1, next_id: 3)";
     storage.write(profiles::PROFILES_KEY, two).unwrap();
-    let mut c = launch(NoWrites(storage));
+    let mut c = launch(
+        FaultyStorage::over(storage)
+            .failing_writes()
+            .with_error("full"),
+    );
     let full = ProfileError::Storage(StorageError::Backend("full".into()));
     assert_eq!(c.add_profile("C"), Err(full.clone()));
     assert_eq!(c.profiles().all().len(), 2);
@@ -994,6 +939,11 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     let found = bare.keys_before_profiles();
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(bare.old_layout_key(), None);
+    // It takes a controller: a game says when it doesn't.
+    assert!(bare.takes_controller());
+    // No fonts, and the same empty table every time: nothing is made.
+    assert_eq!(bare.fonts(), &FontTable::new());
+    assert!(core::ptr::eq(bare.fonts(), bare.fonts()));
     let mut c = Ctx::new(bare).unwrap();
     c.lang = code(DEBUG_LANG);
     c.debug_tools = false;
@@ -1009,80 +959,42 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     // Settings change with no game to tell.
     c.change_settings(|s| s.game.speed = 1).unwrap();
     assert_eq!(c.settings().game.speed, 1);
+    // A focused row stays the engine's bar: the game paints nothing.
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(8, 1, Cell::new(' ', black, black));
+    let row = FocusRow::new(PanelKind::Options, Rect::new(0, 0, 5, 1), black);
+    c.focus_row(&mut buf, &row);
+    assert_eq!(buf.items().len(), 0);
 }
 
 /// The toy written in Japanese, with an English pack that translates its
 /// greeting only, and the toy's debug language.
-#[derive(Debug)]
-struct InJapanese(Toy, Lang);
-
-impl InJapanese {
-    fn new() -> Self {
-        use shuyi_assets::dialogue::{DialogueLimits, NoTokens};
-        use shuyi_assets::lang::{PackRules, SourceLang, pack_from_sources};
-        let ui: alloc::collections::BTreeMap<String, String> = [
-            ("home.greeting", "こんにちは、{name}"),
-            ("profile.numbered", "プレイヤー{n}"),
-        ]
-        .map(|(k, v)| (k.to_owned(), v.to_owned()))
-        .into();
-        let rules = PackRules::new(
-            |_, _| None,
-            &NoTokens,
-            DialogueLimits {
-                box_width: 40,
-                box_lines: 3,
-                max_text: 200,
-                max_option: 30,
-                min_options: 2,
-                max_options: 4,
-                max_reaction_texts: 3,
-            },
-            &CellWidths::NARROW,
-        );
-        let en_ui = r#"[(key: "home.greeting", source: "こんにちは、{name}", text: "Hi, {name}")]"#;
-        let info = r#"(name: "English", made_by: Machine)"#;
-        let en = pack_from_sources(("en/lang.ron", info), ("en/ui.ron", en_ui), &ui, &rules);
-        let lang = Lang::new(ui, [(code("en"), en.unwrap())].into())
-            .with_source_lang(SourceLang::new(code("ja"), "日本語"));
-        Self(Toy::new(), lang)
-    }
-}
-
-impl GameData for InJapanese {
-    type Action = Action;
-    type Colors = EngineColor;
-    type Voice = Voice;
-    type Settings = Prefs;
-    fn lang(&self) -> &Lang {
-        &self.1
-    }
-    fn debug_lang(&self) -> Option<&str> {
-        Some(DEBUG_LANG)
-    }
-    fn keymap_def(&self) -> &KeymapDef<Action> {
-        self.0.keymap_def()
-    }
-    fn audio_manifest(&self) -> &AudioManifest {
-        self.0.audio_manifest()
-    }
-    fn palette_def(&self) -> &PaletteDef {
-        self.0.palette_def()
-    }
-    fn console(&self) -> ConsoleSpec {
-        self.0.console()
-    }
-    fn theme_def(&self, theme: Theme) -> Option<&PaletteDef> {
-        self.0.theme_def(theme)
-    }
-    fn voice_variant(&self) -> Voice {
-        Voice::Only
-    }
+fn in_japanese() -> Toy {
+    use shuyi_assets::dialogue::{DialogueLimits, NoTokens};
+    use shuyi_assets::lang::{PackRules, SourceLang, pack_from_sources};
+    let ui: alloc::collections::BTreeMap<String, String> = [
+        ("home.greeting", "こんにちは、{name}"),
+        ("profile.numbered", "プレイヤー{n}"),
+    ]
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .into();
+    let rules = PackRules::new(
+        |_, _| None,
+        &NoTokens,
+        DialogueLimits::new(40, 3).with_max_text(200),
+        &CellWidths::NARROW,
+    );
+    let en_ui = r#"[(key: "home.greeting", source: "こんにちは、{name}", text: "Hi, {name}")]"#;
+    let info = r#"(name: "English", made_by: Machine)"#;
+    let en = pack_from_sources(("en/lang.ron", info), ("en/ui.ron", en_ui), &ui, &rules);
+    let lang = Lang::new(ui, [(code("en"), en.unwrap())].into())
+        .with_source_lang(SourceLang::new(code("ja"), "日本語"));
+    Toy::new().with_lang(|_| lang)
 }
 
 #[test]
 fn a_game_written_in_japanese_starts_in_japanese_and_falls_back_to_it() {
-    let mut c = Ctx::new(InJapanese::new()).unwrap();
+    let mut c = Ctx::new(in_japanese()).unwrap();
     assert_eq!(c.lang, code("ja"));
     assert_eq!(c.text("home.greeting"), "こんにちは、{name}");
     assert_eq!(c.profiles().all()[0].name, "プレイヤー1");
@@ -1135,7 +1047,7 @@ fn a_build_keeps_the_info_and_debug_lines_as_it_has_debug_tools() {
 
 #[test]
 fn saved_data_that_cant_be_read_is_logged_by_what_it_is_about() {
-    let mut c = launch(Failing);
+    let mut c = launch(failing());
     c.set_voice_manifest("not a manifest");
     let (lines, _) = c.take_log();
     let said: Vec<_> = lines.iter().map(|l| (l.level, l.category)).collect();
@@ -1207,4 +1119,167 @@ fn requests_about_the_players_files_queue_until_the_platform_takes_them() {
     assert!(matches!(&taken[1], FileRequest::Ask { accept, .. } if accept == &[".ron", ".txt"]));
     assert_eq!(taken[2], FileRequest::OpenFolder(Folder::Exports));
     assert_eq!(ctx.take_file_requests(), []);
+}
+
+/// A game with a default layout starts in it, and keeps it on a switch
+/// to a profile, just added, that has none of its own (ticket 2401). It
+/// is used, not chosen: nothing saves it into the profile.
+#[test]
+fn a_profile_with_no_layout_keeps_the_games_default() {
+    let mut toy = Toy::new();
+    toy.default_layout = Some(LEFT_HANDED);
+    let mut c = Ctx::new(toy)
+        .unwrap()
+        .with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED));
+    assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+    c.choose_layout(RIGHT_HANDED).unwrap();
+    let mei = c.add_profile("Mei").unwrap();
+    assert_eq!(c.layout(), Some(RIGHT_HANDED), "adding doesn't switch");
+    c.switch_profile(mei).unwrap();
+    assert_eq!(c.layout(), Some(LEFT_HANDED));
+    assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+    assert_ne!(c.keymap.chords_for(Action::Cancel), Vec::<Chord>::new());
+    assert_eq!(c.saved_layout(), None, "the default isn't saved");
+    // The first profile keeps the layout it chose.
+    c.switch_profile(ProfileId::FIRST).unwrap();
+    assert_eq!(c.layout(), Some(RIGHT_HANDED));
+    assert_eq!(c.keymap, c.keymap_for(RIGHT_HANDED));
+    // A launch on it opens in the layout it saved, not the default.
+    let storage = core::mem::take(&mut c.storage).into_computer();
+    let mut toy = Toy::new();
+    toy.default_layout = Some(LEFT_HANDED);
+    let again = Ctx::new(toy).unwrap().with_storage(storage);
+    assert_eq!(again.layout(), Some(RIGHT_HANDED));
+    assert_eq!(again.keymap, again.keymap_for(RIGHT_HANDED));
+}
+
+/// A default layout the keymap file lacks is no default: the layout
+/// picker's keys, as for a game with none.
+#[test]
+fn a_default_layout_the_keymap_lacks_is_ignored() {
+    let mut toy = Toy::new();
+    toy.default_layout = Some(Layout::named("Nowhere"));
+    let mut c = Ctx::new(toy)
+        .unwrap()
+        .with_storage(Box::new(MemoryStorage::new()));
+    let def = c.game.keymap_def().clone();
+    assert_eq!(c.layout(), None);
+    assert_eq!(c.keymap, Keymap::layout_picker(&def));
+    let mei = c.add_profile("Mei").unwrap();
+    c.switch_profile(mei).unwrap();
+    assert_eq!(c.layout(), None);
+    assert_eq!(c.keymap, Keymap::layout_picker(&def));
+}
+
+/// A layout the game set stays over a new storage, even the default one;
+/// a layout worked out from a profile is worked out again from the next.
+#[test]
+fn a_new_storage_works_out_the_layout_again_unless_the_game_set_it() {
+    let left_default = || {
+        let mut toy = Toy::new();
+        toy.default_layout = Some(LEFT_HANDED);
+        Ctx::new(toy).unwrap()
+    };
+    // A storage whose profile saved the right-handed layout.
+    let saved_right = || {
+        let mut c = left_default().with_storage(Box::new(MemoryStorage::new()));
+        c.choose_layout(RIGHT_HANDED).unwrap();
+        core::mem::take(&mut c.storage).into_computer()
+    };
+    let set = left_default()
+        .with_layout(LEFT_HANDED)
+        .with_storage(saved_right());
+    assert_eq!(set.layout(), Some(LEFT_HANDED), "the game set it");
+    let c = left_default().with_storage(saved_right());
+    assert_eq!(c.layout(), Some(RIGHT_HANDED));
+    let c = c.with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED), "no choice: the default");
+    assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+    // The player's new keys and the player's choice are the profile's,
+    // not the game's.
+    let mut c = left_default().with_storage(Box::new(MemoryStorage::new()));
+    let b = info_on_g(&c, LEFT_HANDED);
+    c.set_layout_bindings(LEFT_HANDED, b).unwrap();
+    let mut c = c.with_storage(saved_right());
+    assert_eq!(c.layout(), Some(RIGHT_HANDED), "after new keys");
+    c.choose_layout(RIGHT_HANDED).unwrap();
+    let c = c.with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED), "after a choice");
+}
+
+/// A profile with no layout of its own keeps the one in use when the
+/// game's default moves (a short-path game's keymap file reordered), while
+/// the keymap file still has it.
+#[test]
+fn a_moved_default_leaves_the_layout_in_use() {
+    let mut toy = Toy::new();
+    toy.default_layout = Some(LEFT_HANDED);
+    let mut c = Ctx::new(toy)
+        .unwrap()
+        .with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED));
+    c.game.default_layout = Some(RIGHT_HANDED);
+    c.refresh_keymap();
+    assert_eq!(c.layout(), Some(LEFT_HANDED));
+    assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+    // A profile switched to takes the new default.
+    let mei = c.add_profile("Mei").unwrap();
+    c.switch_profile(mei).unwrap();
+    assert_eq!(c.layout(), Some(RIGHT_HANDED));
+}
+
+/// Two different frames cut from the toy's card.
+fn two_frames(c: &ToyCtx) -> (PanelFrame, PanelFrame) {
+    (
+        c.game.card_frame(PanelKind::Options),
+        c.game.card_frame(PanelKind::Question),
+    )
+}
+
+#[test]
+fn a_double_lined_box_wears_focus_else_panel_else_nothing() {
+    let mut c = ctx();
+    let (panel, focus) = two_frames(&c);
+    assert_eq!(c.panel_frame(BoxStyle::Double), None);
+    assert_eq!(c.panel_frame(BoxStyle::Single), None);
+    c.game.frames.insert("panel".into(), panel);
+    assert_eq!(c.panel_frame(BoxStyle::Double), Some(panel));
+    assert_eq!(c.panel_frame(BoxStyle::Single), Some(panel));
+    c.game.frames.insert("focus".into(), focus);
+    assert_eq!(c.panel_frame(BoxStyle::Double), Some(focus));
+    assert_eq!(c.panel_frame(BoxStyle::Single), Some(panel));
+    // "focus" alone frames only the double-lined boxes.
+    c.game.frames.remove("panel");
+    assert_eq!(c.panel_frame(BoxStyle::Single), None);
+}
+
+#[test]
+fn the_default_look_wears_the_named_frame_and_keeps_one_given() {
+    let mut c = ctx();
+    let (panel, focus) = two_frames(&c);
+    let white = Rgb::new(255, 255, 255);
+    let single = PanelLook::new(BoxStyle::Single, white, Rgb::new(0, 0, 0));
+    assert_eq!(c.panel_look(PanelKind::Options, single), single);
+    c.game.frames.insert("panel".into(), panel);
+    let framed = c.panel_look(PanelKind::Options, single);
+    assert_eq!(framed, single.with_frame(Some(panel)));
+    // A look that has a frame keeps it.
+    let own = single.with_frame(Some(focus));
+    assert_eq!(c.panel_look(PanelKind::Menu, own), own);
+}
+
+#[test]
+fn idle_motion_shows_only_with_the_switch_on_and_the_players_motion_full() {
+    use crate::settings::Motion;
+    let mut seen = Vec::new();
+    for idle in [IdleMotion::Off, IdleMotion::On] {
+        for motion in Motion::ALL {
+            let mut c = crate::toy::ctx();
+            c.idle_motion = idle;
+            let _ = c.preview_settings(|s| s.motion = motion);
+            seen.push(c.shows_idle_motion());
+        }
+    }
+    assert_eq!(seen, [false, false, true, false]);
 }

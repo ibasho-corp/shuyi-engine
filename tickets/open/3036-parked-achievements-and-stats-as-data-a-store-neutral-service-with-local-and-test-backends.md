@@ -1,12 +1,12 @@
 ---
 id: "3036"
-title: "Parked: Achievements and stats as data, and the one shape of every store service: a StoreServices set the platform hands in, a local backend saved with the profile, a test backend, an unlock notice and an achievements screen"
+title: "Parked: Achievements and stats as data, and the one shape of every store service: a StoreServices set the platform hands in, a local backend saved with the profile and a test backend"
 type: feature
 milestone: "Engine: store services"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: blocked
-blocked_by: ["2367", "3040", "3527"]
+blocked_by: ["3040", "3527"]
 nick_input: decision
 completed:
 ---
@@ -45,12 +45,12 @@ presence (3055) follow. So this ticket also writes down in an ADR the
 shape every store service takes. Otherwise the second service would copy
 the first by example, and each would add its own `Platform` method.
 
-The notice must not stop the game under it. `ScreenStack::update`
-updates the top screen only (`crates/ui/src/screen.rs:290`), so a notice
-pushed as a plain screen would stop a tick stage for its few seconds,
-and over a turn-based screen it would take the player's presses. 2367
-(parked, in `blocked_by`) adds overlay screens that let the screen below
-run, and this notice is its first consumer.
+**The unlock notice and the achievements screen are a ticket of their
+own**, parked (*Split off*, in the Scope). The notice must not stop the
+game under it, which needs 2367's overlay screens, and 2367 is parked. The
+data, the service and Steam's backend (3037) need neither: a Steam build
+leaves the notice off, since Steam's overlay shows its own. The screen
+doesn't need 2367; it goes with the notice to keep this ticket small.
 
 Rules it keeps:
 
@@ -65,6 +65,9 @@ Rules it keeps:
   unlock nothing anywhere.
 - **Text by key** (ADR-0002 §6): names and descriptions are text keys,
   translated like the rest.
+
+Amended 2026-12-22 (audit): the notice and the screen are split off now,
+so the achievements data and Steam wait on no parked overlay work.
 
 ## Nick input
 
@@ -164,19 +167,6 @@ picks, and each becomes a ticket of its own when a game ships there.
   - `LocalAchievements`, kept through `Storage` per player profile
     (2310's profiles), for builds with no store;
   - `MemoryAchievements`, for tests, the harness, replays and bots.
-- **The notice:** an overlay screen whose `passes` is
-  `Passes::Everything` (2367), so a running game under it keeps running
-  and keeps getting the player's input. It shows "achievement unlocked"
-  with its name for a few seconds, counted by adding up
-  `FrameInput::dt()`, then pops itself. A game turns it on (a store
-  build leaves it off, since the store's overlay shows its own). It
-  takes its heading as a text key and its line as text, so another
-  service's notice (3054's "new best") reuses it.
-- **An achievements screen**, an engine screen like options and
-  profiles: the list, unlocked or not, progress, and hidden ones as
-  "hidden" until unlocked. **Either order with 2322:** if 2322 is done,
-  it describes itself for screen readers (`Screen::describe`); if not,
-  2322 describes it.
 - **The toy game** has two achievements, one with progress, and its
   tests unlock both.
 - **Either order with 2920:** if 2920 is done, keep `StoreServices`
@@ -184,10 +174,29 @@ picks, and each becomes a ticket of its own when a game ships there.
   implements it); if not, nothing to do (2920 names what an EOS backend
   needs and adds a line here).
 
+**Split off**, into one parked ticket, *The unlock notice and the
+achievements screen*, blocked by this one and by 2367 (step 1 writes it):
+- **The notice:** an overlay screen whose `passes` is
+  `Passes::Everything` (2367), so a running game under it keeps running
+  and keeps getting the player's input. `ScreenStack::update` updates the
+  top screen only (`crates/ui/src/screen.rs`), so a plain screen would
+  stop a tick stage and take a turn game's presses. It shows "achievement
+  unlocked" with its name for a few seconds, counted by adding up
+  `FrameInput::dt()`, then pops itself. A game turns it on. It takes its
+  heading as a text key and its line as text, so 3054's "new best" reuses
+  it. Its test: over a screen that counts `ticks()` and Confirm presses,
+  both go on while it shows.
+- **The screen**, an engine screen like options and profiles: the list,
+  unlocked or not, progress, and hidden ones as "hidden" until unlocked,
+  with a snapshot. **Either order with 2322:** nothing to do here in
+  either case; if 2322 is done, the split-off ticket has the screen
+  describe itself (`Screen::describe`), and if not, 2322 describes it.
+
 **Out (do not do):**
+- the notice and the screen (*Split off*);
 - Steam (3037), and any other store;
-- leaderboards (3054, which follows this ticket's shape and reuses its
-  notice; Steam's boards come with 3037 or 3054, whichever is done
+- leaderboards (3054, which follows this ticket's shape and reuses the
+  split-off notice; Steam's boards come with 3037 or 3054, whichever is done
   second; our own server's with 1148);
 - presence, the status line friends see (3055), which follows this
   ticket's shape: a trait the platform hands in, a memory backend, text
@@ -206,12 +215,15 @@ picks, and each becomes a ticket of its own when a game ships there.
   (the game's 1024 plans its own Workshop, on the one Steam client);
 - the Steam client (3037, or 1144 if it comes first).
 
+**Estimated size:** about 900 lines (code 400, tests 350, docs 150).
+
 ## Implementation steps
 
-1. Read `storage.rs`, `crates/platform/src/platform.rs` (`Platform`),
-   `Setup` and `App::load` in `crates/platform/src/app.rs`, `Ctx`,
-   ADR-0006 §5, ADR-0024, 2367's `Passes` and its ADR, the profiles
-   screen (2310) and the options screen.
+1. If no open ticket holds *Split off* yet, write it (`write-ticket`),
+   parked, and add it to 3054's `blocked_by`, whose "new best" needs the
+   notice. Then read `storage.rs`, `crates/platform/src/platform.rs`
+   (`Platform`), `Setup` and `App::load` in `crates/platform/src/app.rs`,
+   `Ctx`, ADR-0006 §5, ADR-0024 and the profiles screen (2310).
 2. Ask Nick the *Nick input* question (`ask-nick` skill) and record the
    answer. Don't wait on it to go on.
 3. Write the ADR (`write-adr` skill) and its row in
@@ -220,14 +232,8 @@ picks, and each becomes a ticket of its own when a game ships there.
 5. Write `StoreServices`, `Platform::store_services()` with its default
    body, the `Setup` field, the trait, `Ctx::unlock` and `set_stat`, the
    two backends, and the headless backend's `MemoryAchievements`.
-6. Write the notice (a `Passes::Everything` screen) and the achievements
-   screen, with snapshot tests. If the PR would pass about 600 changed
-   lines (fixtures and snapshots aside), keep everything else here and
-   move the notice and the screen to a new parked ticket (`write-ticket`
-   skill) blocked by this one and by 2367, and add that ticket to
-   3054's `blocked_by` (its "new best" reuses the notice).
-7. Add the toy game's achievements.
-8. Run the gates.
+6. Add the toy game's achievements.
+7. Run the gates.
 
 ## Acceptance criteria
 
@@ -237,8 +243,8 @@ picks, and each becomes a ticket of its own when a game ships there.
       (through `MemoryStorage` in a test).
 - [ ] A replay of the toy game unlocks nothing outside its
       `MemoryAchievements`.
-- [ ] Unless step 6 moved it: the achievements screen's snapshot (with a
-      hidden one) is committed and reviewed with `frame-png`.
+- [ ] The notice and the screen have a parked ticket blocked by this one
+      and 2367, and 3054 has it in its `blocked_by`.
 - [ ] Random bytes never panic the format; bad fixtures give errors with
       file and line.
 - [ ] The ADR and its row in `docs/adr/README.md` are in the PR, and
@@ -246,9 +252,6 @@ picks, and each becomes a ticket of its own when a game ships there.
 - [ ] A platform that doesn't override `store_services()` gets
       `LocalAchievements` over its storage, and the headless backend gets
       `MemoryAchievements`. Both say `available()`.
-- [ ] Unless step 6 moved it: Harness: the notice over a test screen
-      that counts `ticks()` and Confirm presses: the count and the
-      presses go on while it shows.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
@@ -259,8 +262,7 @@ picks, and each becomes a ticket of its own when a game ships there.
   `LocalAchievements` without one; `available()`.
 - Property: any order of `set_stat` calls ends with the largest value
   and the same unlocks.
-- Snapshot / integration: the notice over a screen that keeps running,
-  and the achievements screen; the toy game's run.
+- Integration: the toy game's run.
 
 ## Completion notes
 

@@ -1,11 +1,12 @@
 ---
 id: "2774"
-title: "Parked: A split-screen example: a couch game for one to four players on pads and keyboard halves, in every layout, tested in CI"
+title: "A split-screen example: a couch game for one to four players on pads and keyboard halves, in every layout, tested in CI"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2386", "2387", "2114", "2115"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2774 — A split-screen example: a couch game for one to four players
 
-> **Parked** (Nick, 2026-10-24: "These will be parked since they're not needed for Visions of Shuyi"): local split screen waits until Nick unparks it. Visions of Shuyi is turn-based and plays hotseat on one shared view, so nothing here is for the game. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): split screen moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -54,7 +55,7 @@ None. Unparking is Nick's call, as for every parked ticket.
 - **`examples/couch-gems`**, a crate in the workspace like
   `examples/hello-grid`, built for the desktop and the web as every
   example is:
-  - the rules as a `TickSim` (1119) in `Fx`: each seat's dot moves by
+  - the rules as a `TickSim` (2137) in `Fx` (2139): each seat's dot moves by
     its seat's input (`FrameInput::seat`, 2406) with a speed and a
     stop at the field's walls; gems placed by a named RNG stream
     (2114) from the round's seed; the round's clock an `Every` and a

@@ -4,6 +4,8 @@
 - **Date:** 2026-11-04
 - **Related tickets:** 3093 (this), 3042, 3043, 2342, 2394, 2739
 - **Extends:** ADR-0076
+- **Governs:** `crates/ui/src/settings.rs`, `crates/app/src/focus.rs`,
+  `crates/platform/src/app.rs`
 
 ## Context
 

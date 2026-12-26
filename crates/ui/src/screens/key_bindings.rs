@@ -4,6 +4,9 @@
 //! the two. Confirm on a slot captures the next key or button pressed into
 //! it; one taken from another slot moves; leaving is blocked while a
 //! required action has no key or no button; Restore defaults asks first.
+//! A bare Shift, Ctrl or Alt goes in the slot when it is let go with no
+//! key or modifier down after it; a key after it is captured instead
+//! (ADR-0217).
 //!
 //! The screen edits a copy of the layout's [`LayoutBindings`] and of the
 //! [`PadBindings`] and hands them to [`Ctx`] when it closes, so it is steered
@@ -23,8 +26,15 @@
 //! screen shows the controller side alone: no switch, and leaving asks
 //! only that every required action has a button.
 //!
+//! In a game that takes no controller ([`GameData::takes_controller`]),
+//! on a platform with a keyboard, the screen shows the keys alone
+//! ([`Ctx::shows_controller`], ADR-0246): no switch and no button slots,
+//! and leaving asks only that every required action has a key. The
+//! controller's saved buttons stay as they were.
+//!
 //! Capture is the one place that reads raw key presses
-//! ([`FrameInput::pressed_chords`]) and raw button presses
+//! ([`FrameInput::pressed_chords`]), the keys let go
+//! ([`FrameInput::released_keys`]) and raw button presses
 //! ([`FrameInput::pressed_buttons`]); which keys back out or clear a slot is
 //! asked of `input` ([`is_capture_abort`], [`is_clear_slot`]), and a
 //! button's name of [`PadKind::button_name`], never named here.
@@ -35,6 +45,16 @@
 //! glyphs, unless the game gives another painter
 //! ([`KeyBindingsScreen::painted_by`]). Tests of what happened read the
 //! view; only the painters' tests read cells.
+//!
+//! **The pointer** works beside the keys (ADR-0134): hover moves the focus
+//! to a slot, to Restore defaults or to the switch; a click on a slot or
+//! on Restore defaults does what Confirm does there, and one on a side of
+//! the switch shows that side. With the [`CHOICES`] open, hover moves
+//! their focus and a click takes a line. While a slot waits for a key or
+//! a button, and while the "restore the defaults?" question is open, the
+//! pointer does nothing. [`glyph::paint`] records the hit areas (its
+//! module says which, and under which key), and a game's own painter
+//! records the same.
 
 pub mod glyph;
 pub mod view;
@@ -46,14 +66,16 @@ pub use view::{
     ChoicesView, GroupView, KeyBindingsView, RestoreView, RowView, SlotView, SwitchView,
 };
 
+use alloc::borrow::Cow;
 use core::fmt;
 
-use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Layout, SLOTS, UiAction};
+use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Key, Layout, SLOTS, UiAction};
 
 use super::layout_picker;
 use crate::audio::MenuSound;
 use crate::ctx::{CHORD_JOIN_TEXT, Ctx, GameData, Keyboard};
 use crate::frame::glyph_buffer::GlyphBuffer;
+use crate::frame::hit::{Hit, WidgetKey, grid_cell};
 use crate::input::bindings::{LayoutBindings, PadBindings};
 use crate::input::fixed::{
     capture_abort_key_name, clear_slot_key_name, is_capture_abort, is_clear_slot,
@@ -61,12 +83,14 @@ use crate::input::fixed::{
 use crate::input::help_keys::{HelpKeys, SEPARATOR};
 use crate::input::keymap::Keymap;
 use crate::input::pad::PadKind;
+use crate::input::pointer::PointerInput;
 use crate::input::state::Device;
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::widgets::{Ask, AskView};
 
 /// What a row of the Key bindings screen sits under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RowGroup {
     /// The actions that must keep a key (or a button), under the screen's
     /// own heading for them.
@@ -136,6 +160,9 @@ pub const HOLD_TO_CANCEL: &str = "key_bindings.hold_to_cancel";
 /// Text keys of what Confirm on a slot offers when the controller was used
 /// last: put another key or button in it, or empty it.
 pub const CHOICES: [&str; 2] = ["key_bindings.change", "key_bindings.clear"];
+/// The widget key of the [`CHOICES`]' hit areas: another than the table's
+/// (the default one).
+pub const CHOICES_WIDGET: WidgetKey = WidgetKey(1);
 /// Text key of what shows when the key pressed for a slot is reserved.
 pub const RESERVED_MESSAGE: &str = "key_bindings.reserved";
 /// How long the row that just lost its key to another slot stays
@@ -210,16 +237,41 @@ pub fn blocked_message<G: GameData>(
     ctx.text_with(key, &[("action", &label(ctx, rows, action))])
 }
 
+/// The rows of [`KeyBindingsScreen::all`]: every action of `A` the player
+/// can rebind that has a [label](ActionSet::label_key), the required ones
+/// first, each group in [`ALL`](ActionSet::ALL)'s order.
+fn all_rows<A: ActionSet>() -> Vec<KeyRow<A>> {
+    let labelled = || {
+        A::ALL
+            .iter()
+            .filter(|a| a.is_rebindable())
+            .filter_map(|&a| Some((a, a.label_key()?)))
+    };
+    let required = labelled()
+        .filter(|(a, _)| a.is_required())
+        .map(|(a, label)| (a, label, RowGroup::Required));
+    let optional = labelled()
+        .filter(|(a, _)| !a.is_required())
+        .map(|(a, label)| (a, label, RowGroup::Optional));
+    required.chain(optional).collect()
+}
+
 /// The Key bindings screen for one layout and the controller. Cancel saves
 /// and closes it, unless a required action has no key or no button.
 pub struct KeyBindingsScreen<G: GameData> {
-    /// The game's rows, in the order the screen lists them.
-    rows: &'static [KeyRow<G::Action>],
+    /// The game's rows, in the order the screen lists them: the game's
+    /// own table ([`new`](Self::new)) or built from its actions
+    /// ([`all`](Self::all)).
+    rows: Cow<'static, [KeyRow<G::Action>]>,
     /// What paints the view.
     paint: Paint<G>,
     /// Whether the platform has a keyboard: without one only the
     /// controller side is shown.
     keyboard: Keyboard,
+    /// Whether the controller side is shown at all
+    /// ([`Ctx::shows_controller`]): not in a game that takes no
+    /// controller, where only the keys are.
+    controller: bool,
     /// The layout being edited.
     layout: Layout,
     /// The keymap the screen was opened with: what steers it (`Game` keeps
@@ -259,6 +311,9 @@ pub struct KeyBindingsScreen<G: GameData> {
     /// the slot (or held to back out) may be one under the opened-with
     /// keymap, still down and repeating.
     await_release: bool,
+    /// A modifier that went down while capturing with no key or modifier
+    /// down after it: let go so, it goes in the slot (ADR-0217).
+    modifier: Option<Chord>,
 }
 
 impl<G: GameData> fmt::Debug for KeyBindingsScreen<G> {
@@ -279,9 +334,10 @@ impl<G: GameData> fmt::Debug for KeyBindingsScreen<G> {
 impl<G: GameData> Clone for KeyBindingsScreen<G> {
     fn clone(&self) -> Self {
         Self {
-            rows: self.rows,
+            rows: self.rows.clone(),
             paint: self.paint,
             keyboard: self.keyboard,
+            controller: self.controller,
             layout: self.layout,
             opened_with: self.opened_with.clone(),
             side: self.side,
@@ -297,6 +353,7 @@ impl<G: GameData> Clone for KeyBindingsScreen<G> {
             moved: self.moved,
             restoring: self.restoring.clone(),
             await_release: self.await_release,
+            modifier: self.modifier,
         }
     }
 }
@@ -309,12 +366,32 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// first if none is chosen yet), focused on the first action's first
     /// slot, showing the side the player pressed last: the controller's
     /// buttons after a button press, else the keys. With no keyboard
-    /// ([`Keyboard::Absent`]) it shows the controller's alone.
+    /// ([`Keyboard::Absent`]) it shows the controller's alone, and in a
+    /// game that takes no controller the keys alone
+    /// ([`Ctx::shows_controller`]).
     pub fn new(ctx: &Ctx<G>, rows: &'static [KeyRow<G::Action>]) -> Self {
+        Self::listing(ctx, Cow::Borrowed(rows))
+    }
+
+    /// The screen listing every action the player can rebind that has a
+    /// [label](ActionSet::label_key): those that must keep a key under
+    /// [`RowGroup::Required`], then the others under
+    /// [`RowGroup::Optional`], each in [`ALL`](ActionSet::ALL)'s order. The
+    /// rows are built once, here, and kept in the screen. A set made with
+    /// `shuyi::action_set!` labels every action; one that shares keys
+    /// ([`RowGroup::Shared`]) gives its rows to [`new`](Self::new).
+    pub fn all(ctx: &Ctx<G>) -> Self {
+        Self::listing(ctx, Cow::Owned(all_rows()))
+    }
+
+    /// The screen listing `rows`, as [`new`](Self::new) says.
+    fn listing(ctx: &Ctx<G>, rows: Cow<'static, [KeyRow<G::Action>]>) -> Self {
         // The loader refuses a keymap without layouts.
         let layout = ctx.shown_layout().unwrap_or(Layout::named("none"));
+        let controller = ctx.shows_controller();
         let side = match ctx.device {
             _ if ctx.platform.keyboard == Keyboard::Absent => Side::Controller,
+            _ if !controller => Side::Keyboard,
             Device::Keyboard => Side::Keyboard,
             Device::Pad(_) => Side::Controller,
         };
@@ -322,6 +399,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             rows,
             paint: glyph::paint,
             keyboard: ctx.platform.keyboard,
+            controller,
             layout,
             opened_with: ctx.keymap.clone(),
             side,
@@ -337,6 +415,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             moved: None,
             restoring: None,
             await_release: false,
+            modifier: None,
         }
     }
 
@@ -352,6 +431,19 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// keyboard, so there is no switch.
     pub fn is_controller_only(&self) -> bool {
         self.keyboard == Keyboard::Absent
+    }
+
+    /// Whether only the keys are shown: the game takes no controller
+    /// ([`Ctx::shows_controller`]), so there is no switch and no button
+    /// slot, and leaving asks for keys only.
+    pub fn is_keyboard_only(&self) -> bool {
+        !self.controller
+    }
+
+    /// Whether the screen has both sides, and so the row that switches
+    /// between them.
+    fn has_switch(&self) -> bool {
+        !self.is_controller_only() && !self.is_keyboard_only()
     }
 
     /// The same screen editing `bindings` instead of the saved ones.
@@ -386,7 +478,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
 
     /// Whether the focus is on the keyboard / controller switch.
     pub fn is_on_switch(&self) -> bool {
-        !self.is_controller_only() && self.row == self.switch_row()
+        self.has_switch() && self.row == self.switch_row()
     }
 
     /// [`row`](Self::row) on Restore defaults, the row after the actions.
@@ -476,8 +568,11 @@ impl<G: GameData> KeyBindingsScreen<G> {
         }
     }
 
-    /// The first row of the screen whose required action has nothing on
-    /// `side`.
+    /// A required action the player can rebind that has nothing on
+    /// `side`: the first such row of the screen, else the first such
+    /// action of the set that has no row (one [`all`](Self::all) leaves
+    /// out for its missing label, or a game's table leaves out), so no
+    /// required action is ever saved with nothing.
     fn first_unmapped(&self, side: Side) -> Option<G::Action> {
         let unmapped = match side {
             Side::Keyboard => self.bindings.unmapped_required(),
@@ -485,6 +580,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         };
         let mut rows = self.rows.iter().map(|&(action, ..)| action);
         rows.find(|action| unmapped.contains(action))
+            .or_else(|| unmapped.into_iter().find(|a| a.is_rebindable()))
     }
 
     /// Counts the moved-row highlight down by `dt` seconds (a frame's:
@@ -502,7 +598,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// defaults, the switch (unless there is none), and the first action
     /// again.
     fn move_row(&mut self, ctx: &mut Ctx<G>, down: bool) {
-        let rows = self.rows.len() + if self.is_controller_only() { 1 } else { 2 };
+        let rows = self.rows.len() + if self.has_switch() { 2 } else { 1 };
         self.row = if down {
             (self.row + 1) % rows
         } else {
@@ -586,20 +682,106 @@ impl<G: GameData> KeyBindingsScreen<G> {
                 ctx.audio.menu(MenuSound::Move);
                 return false;
             }
-            Some(UiAction::Confirm) if line == 0 => {
-                self.capturing = true;
-                ctx.audio.menu(MenuSound::Select);
-            }
             Some(UiAction::Confirm) => {
-                if !self.clear_slot(ctx) {
-                    ctx.audio.menu(MenuSound::Select);
-                }
+                self.take_choice(ctx, line);
+                return true;
             }
             Some(UiAction::Cancel) => ctx.audio.menu(MenuSound::Cancel),
             _ => return false,
         }
         self.choice = None;
         true
+    }
+
+    /// Takes line `line` of the [`CHOICES`] (from Confirm or a click):
+    /// captures, or empties the slot; either closes them.
+    fn take_choice(&mut self, ctx: &mut Ctx<G>, line: usize) {
+        self.choice = None;
+        if line == 0 {
+            self.capturing = true;
+            ctx.audio.menu(MenuSound::Select);
+        } else if !self.clear_slot(ctx) {
+            ctx.audio.menu(MenuSound::Select);
+        }
+    }
+
+    /// This frame's pointer while the [`CHOICES`] are open: hover moves
+    /// their focus, a click takes a line. Returns whether they closed.
+    fn point_choices(&mut self, ctx: &mut Ctx<G>, pointer: Option<&PointerInput>) -> bool {
+        let Some(pointer) = pointer else {
+            return false;
+        };
+        let line = |hit: Option<Hit>| {
+            let hit = hit.filter(|h| h.widget == CHOICES_WIDGET)?;
+            let line = usize::try_from(hit.item()?).ok()?;
+            (line < CHOICES.len()).then_some(line)
+        };
+        if let Some(line) = line(pointer.clicked) {
+            self.take_choice(ctx, line);
+            return true;
+        }
+        if pointer.moved
+            && let Some(line) = line(pointer.over)
+            && self.choice != Some(line)
+        {
+            self.choice = Some(line);
+            ctx.audio.menu(MenuSound::Move);
+        }
+        false
+    }
+
+    /// This frame's pointer with nothing open on the table: hover moves the
+    /// focus to a slot, to Restore defaults or to the switch; a click on a
+    /// slot or on Restore defaults focuses it and does what Confirm does,
+    /// one on a side of the switch focuses the switch and shows that side.
+    /// Returns whether what it did ends the frame's input (a capture, the
+    /// choices or the question opened).
+    fn point(&mut self, ctx: &mut Ctx<G>, pointer: Option<&PointerInput>) -> bool {
+        let Some(pointer) = pointer else {
+            return false;
+        };
+        let (n, has_switch) = (self.rows.len(), self.has_switch());
+        // A hit of the table: the row and the slot, or the switch's side.
+        let target = |hit: Option<Hit>| {
+            let hit = hit.filter(|h| h.widget == WidgetKey::default())?;
+            let (row, col) = grid_cell(hit.item)?;
+            let fits = match row {
+                _ if row < n => col < SLOTS,
+                _ if row == n => col == 0,
+                _ if row == n + 1 => has_switch && col < 2,
+                _ => false,
+            };
+            fits.then_some((row, col))
+        };
+        if let Some((row, col)) = target(pointer.clicked) {
+            self.row = row;
+            if row == self.switch_row() {
+                let side = if col == 0 {
+                    Side::Keyboard
+                } else {
+                    Side::Controller
+                };
+                self.show(ctx, side);
+                return false;
+            }
+            if row < n {
+                self.slot = col;
+            }
+            self.confirm(ctx);
+            return self.capturing || self.restoring.is_some() || self.choice.is_some();
+        }
+        if pointer.moved
+            && let Some((row, col)) = target(pointer.over)
+        {
+            let slot = if row < n { col } else { self.slot };
+            if (row, slot) != (self.row, self.slot) {
+                self.row = row;
+                self.slot = slot;
+                self.message = None;
+                ctx.audio.menu(MenuSound::Move);
+            }
+        }
+        false
     }
 
     /// An action while the restore question is open: Confirm restores the
@@ -654,6 +836,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
     fn end_capture(&mut self) {
         self.capturing = false;
         self.held = None;
+        self.modifier = None;
         self.message = None;
     }
 
@@ -667,13 +850,38 @@ impl<G: GameData> KeyBindingsScreen<G> {
 
     /// A key pressed while capturing. Returns whether capturing ended.
     fn capture(&mut self, ctx: &mut Ctx<G>, chord: Chord) -> bool {
-        if is_clear_slot(chord) {
+        // A modifier goes down before the key it shifts: it waits, and
+        // goes in the slot only when let go with nothing down after it
+        // (`capture_modifier`). Any key after it drops it.
+        self.modifier = chord.key.is_modifier().then_some(chord);
+        if is_clear_slot(chord) || chord.key.is_modifier() {
             return false;
         }
         if is_capture_abort(chord) {
             self.abort_capture(ctx);
             return true;
         }
+        self.take(ctx, chord)
+    }
+
+    /// The waiting modifier, let go this frame (`released`) with no key or
+    /// modifier down after it, goes in the slot. Returns whether capturing
+    /// ended.
+    fn capture_modifier(&mut self, ctx: &mut Ctx<G>, released: &[Key]) -> bool {
+        match self.modifier {
+            // A modifier always goes down plain (ADR-0213 §3): the chord
+            // pressed is the one to bind.
+            Some(chord) if released.contains(&chord.key) => {
+                self.modifier = None;
+                self.take(ctx, chord)
+            }
+            _ => false,
+        }
+    }
+
+    /// `chord` goes in the focused slot of the keyboard side. Returns
+    /// whether capturing ended.
+    fn take(&mut self, ctx: &mut Ctx<G>, chord: Chord) -> bool {
         let Some((action, slot)) = self.focus() else {
             self.end_capture();
             return true;
@@ -747,9 +955,10 @@ impl<G: GameData> KeyBindingsScreen<G> {
     }
 
     /// Cancel: saves and returns `true` if every required action has a key
-    /// and a button (only a button, with no keyboard); otherwise shows the
-    /// side that lacks one and names the first action on the screen that
-    /// does (the shown side first).
+    /// and a button (only a button, with no keyboard; only a key, in a
+    /// game that takes no controller), on the screen or not; otherwise
+    /// shows the side that lacks one and names the first action that
+    /// does, those on the screen first (the shown side first).
     fn leave(&mut self, ctx: &mut Ctx<G>) -> bool {
         let other = match self.side {
             Side::Keyboard => Side::Controller,
@@ -757,6 +966,8 @@ impl<G: GameData> KeyBindingsScreen<G> {
         };
         let sides = if self.is_controller_only() {
             &[Side::Controller][..]
+        } else if self.is_keyboard_only() {
+            &[Side::Keyboard][..]
         } else {
             &[self.side, other][..]
         };
@@ -765,7 +976,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             .find_map(|&side| Some((side, self.first_unmapped(side)?)));
         if let Some((side, action)) = blocked {
             self.side = side;
-            self.message = Some(blocked_message(ctx, self.rows, side, action));
+            self.message = Some(blocked_message(ctx, &self.rows, side, action));
             ctx.audio.menu(MenuSound::Denied);
             return false;
         }
@@ -858,7 +1069,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         let km = ctx.help_keys().of(&self.opened_with);
         KeyBindingsView {
             title: ctx.text(TITLE).to_owned(),
-            switch: (!self.is_controller_only()).then(|| SwitchView {
+            switch: self.has_switch().then(|| SwitchView {
                 keyboard: format!(
                     "{}{SEPARATOR}{}",
                     ctx.text(KEYBOARD_SIDE),
@@ -956,9 +1167,16 @@ impl<G: GameData> Screen<G> for KeyBindingsScreen<G> {
             return Transition::None;
         }
         if self.capturing {
+            // Keys let go and pressed while suspended never came: the press
+            // the waiting modifier was is no longer the one held.
+            if input.resumed() {
+                self.modifier = None;
+            }
             // This frame's actions and repeats are ignored: the key or
             // button is for the slot.
-            if !input.pressed_chords().iter().any(|&c| self.capture(ctx, c)) {
+            if !input.pressed_chords().iter().any(|&c| self.capture(ctx, c))
+                && !self.capture_modifier(ctx, input.released_keys())
+            {
                 self.capture_buttons(ctx, input);
             }
             if !self.capturing {
@@ -977,6 +1195,9 @@ impl<G: GameData> Screen<G> for KeyBindingsScreen<G> {
             return Transition::None;
         }
         if self.choice.is_some() {
+            if self.point_choices(ctx, input.pointer()) {
+                return Transition::None;
+            }
             for &action in &input.actions {
                 if self.answer_choice(ctx, action) {
                     break;
@@ -986,6 +1207,10 @@ impl<G: GameData> Screen<G> for KeyBindingsScreen<G> {
         }
         if input.pressed_chords().iter().any(|&c| is_clear_slot(c)) {
             self.clear_slot(ctx);
+        }
+        if self.point(ctx, input.pointer()) {
+            // As for Confirm: nothing after it this frame counts.
+            return Transition::None;
         }
         self.await_release &= <G::Action as ActionSet>::ALL
             .iter()
@@ -1024,3 +1249,6 @@ impl<G: GameData> Screen<G> for KeyBindingsScreen<G> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pointer_tests;

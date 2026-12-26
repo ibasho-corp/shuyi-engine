@@ -11,8 +11,6 @@ pub mod action;
 pub mod app_info;
 pub mod board;
 pub mod level;
-pub mod levels;
-pub mod progress;
 pub mod rules;
 pub mod stages;
 pub mod title;
@@ -44,7 +42,7 @@ pub fn game() -> BasicGame<Action, stages::Own> {
         Box::new(title::Title)
     })
     .screens(screens)
-    .modules(shuyi::enabled_modules)
+    .modules(|_| shuyi::enabled_modules())
 }
 
 /// What made this build, for its records and saves: the game's id and

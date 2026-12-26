@@ -137,7 +137,7 @@ fn a_comment_before_a_section_is_skipped() {
     assert_eq!(sections.len(), 1);
     assert_eq!(
         sections.first().map(|s| (s.name.as_str(), s.at)),
-        Some(("onebit", Place { line: 4, column: 5 }))
+        Some(("onebit", TextPlace { line: 4, column: 5 }))
     );
 }
 
@@ -204,7 +204,7 @@ fn a_section_whose_name_isnt_right_before_its_colon_is_placed_at_its_value() {
         sections.first().map(|s| (s.name.as_str(), s.at)),
         Some((
             "onebit",
-            Place {
+            TextPlace {
                 line: 1,
                 column: 20
             }
@@ -375,4 +375,33 @@ proptest! {
     fn an_edited_settings_file_never_panics(text in edited(GOOD)) {
         never_panics(text.as_bytes());
     }
+}
+
+/// A section that holds a map.
+#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Tinted {
+    tints: std::collections::BTreeMap<String, u8>,
+}
+
+impl ImportSettings for Tinted {
+    const SECTION: &'static str = "tinted";
+}
+
+#[test]
+fn a_key_written_twice_in_a_section_is_an_error_at_its_place_in_the_file() {
+    let error = |source: &str| {
+        let sections = split(source).unwrap();
+        let error = read_section::<Tinted>("s.meta", &sections[0]).unwrap_err();
+        assert_eq!(error.code, Some(codes::DUPLICATE));
+        error.to_string()
+    };
+    assert_eq!(
+        error("(\n  tinted: (tints: {\"a\": 1, \"a\": 2}),\n)"),
+        "s.meta:2:28: the key \"a\" is written twice, here and on line 2: keep one"
+    );
+    assert_eq!(
+        error("(\n  tinted: (tints: {\n    \"a\": 1,\n    \"a\": 2,\n  }),\n)"),
+        "s.meta:4:5: the key \"a\" is written twice, here and on line 3: keep one"
+    );
 }

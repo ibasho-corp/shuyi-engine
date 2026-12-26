@@ -1,19 +1,20 @@
 ---
 id: "2105"
-title: "Parked: 2D skeletal animation: bones, slots and clips in fixed point, mixing two poses, and a skeleton drawn as rotated sprites"
+title: "2D skeletal animation: bones, slots and clips in fixed point, mixing two poses, and a skeleton drawn as rotated sprites"
 type: feature
 milestone: "Engine: animation"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["1119", "1120", "1123", "2109", "2335", "2337"]
+status: todo
+blocked_by: ["1120", "2109", "2335", "2337"]
 nick_input: none
 completed:
 ---
 
 # 2105 — 2D skeletal animation: bones, slots and clips
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): the game doesn't need it, so this waits until after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after 1119, 1120, 1123, 2109 (ease curves), 2335 (rotated sprites) and 2337 (tints). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -29,8 +30,8 @@ An artist animates bones in a tool; the game plays it back. Here:
 
 - the rig and its clips are our own RON (the source of truth, ADR-0007
   §4). 2216 imports DragonBones JSON into it;
-- poses are computed in `Fx` with 2335's `Angle` and sine table
-  (`shuyi_core::angle`), so a replay and `frame-png` give the same
+- poses are computed in `Fx` with 2139's `Angle` and sine table
+  (`shuyi_core::angle`, done), so a replay and `frame-png` give the same
   picture on every machine, and a game may read a bone's position for
   a hitbox;
 - the skin draws each slot as a rotated sprite. 2335 adds rotation to
@@ -40,6 +41,9 @@ Spine import is 2217: the official runtime in an opt-in module whose
 users bring their own Spine license, or a reader of our own into this
 module's `Rig`, which Nick picks when it is unparked (2026-10-20,
 `docs/decisions.md`).
+
+Amended 2026-12-22 (audit): 1123 leaves `blocked_by`, as an attachment
+needs only 2222's `Atlas` (done), and `Angle` is 2139's (done).
 
 ## Nick input
 
@@ -52,7 +56,7 @@ None.
   a crate of its own, `no_std` with `alloc`).
   - **The catalog** (2003, ADR-0041): register it in
     `docs/modules.ron` under the `bodies` concern ("Bodies and motion"),
-    as an answer named "drawn bones" beside "movers and drawn clips",
+    as an answer named "drawn bones" beside "movers",
     `by: "shuyi-bones"`, with its row in `docs/modules.md` and its
     `[package.metadata.shuyi]`.
   - **An ADR** (the `write-adr` skill): bones in `Fx`, no scale or
@@ -65,8 +69,8 @@ None.
   - `slots`, in draw order: name, bone, the attachment shown at rest,
     and a palette role for tint (optional), drawn as `Paint::Tinted`
     (2337);
-  - `attachments`: an atlas region (2222's `Atlas`, which 1123 imports sheets into) with an offset and
-    a rotation from its bone;
+  - `attachments`: an atlas region of 2222's `Atlas` (done) with an
+    offset and a rotation from its bone;
   - `skins`: named sets of attachments per slot (a sword and an axe on
     the same hand slot);
   - `clips`: a duration in ms, a repeat rule like 2231's clips
@@ -112,9 +116,13 @@ None.
 - **Fixtures:** a three-bone arm and a small walk clip (ours, CC0).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4301 (IK constraints),
+  4302 (root motion), 4303 (physics on bones);
 - bone scale and shear (a follow-up if a rig needs them; 2216 reports
   them as errors);
-- mesh attachments and deformation, IK constraints, physics on bones;
+- mesh attachments and deformation (2160, parked), IK constraints,
+  physics on bones;
 - DragonBones import (2216);
 - Spine import (2217);
 - a state machine that picks the clip (2104 picks clips; mixing two of
@@ -123,7 +131,7 @@ None.
 ## Implementation steps
 
 1. Read ADR-0010 §7, 2335's rotated sprites and `shuyi_core::angle`,
-   2222's `Atlas` and 1123's importers, 2109's `shuyi_core::ease`, and 1119's `Fx`. Check
+   2222's `Atlas`, 2109's `shuyi_core::ease`, and 2139's `Fx`. Check
    whether 2364 or 2104 is done (`crossed`).
 2. Write the ADR.
 3. Write the rig types, `RigRon`, its checks and its `Encode`, with

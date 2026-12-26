@@ -7,6 +7,7 @@ mod contract;
 mod files;
 mod focus;
 mod frames;
+mod playtest;
 mod playthrough;
 mod props;
 mod screens;
@@ -19,13 +20,13 @@ use std::path::{Path, PathBuf};
 use shuyi::core::prelude::{Dir, TickRecord};
 use shuyi::prelude::UiAction;
 use shuyi::prelude::test::Harness;
-use snake::Data;
+use shuyi_cli::prelude::BasicTools;
 use snake::screens::Stage;
-use snake::tools::Tools;
+use snake::{Data, Own};
 
 /// The game's tools.
-fn tools() -> Tools {
-    Tools::new(snake::game())
+fn tools() -> BasicTools<UiAction, Own> {
+    snake::tools::tools()
 }
 
 /// The example's folder, which holds its `shuyi.ron`.
@@ -43,7 +44,9 @@ fn scratch(name: &str) -> PathBuf {
 
 /// The game at its title, its first run seeded `seed`.
 fn at_title(seed: u64) -> Harness<Data> {
-    tools().harness(seed).unwrap_or_else(|e| panic!("{e}"))
+    tools()
+        .harness_seeded(seed)
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// The run open in `h`.
@@ -108,13 +111,15 @@ fn eat_first_food(h: &mut Harness<Data>) {
 }
 
 /// Seed 1 played from the title through actions only: Confirm, the snake
-/// steered to its first food and eaten ([`eat_first_food`]), then left to
-/// run into a wall. The Harness at the end of the run, and its record.
+/// steered to its first food and eaten ([`eat_first_food`]: right ahead,
+/// so no turn), then turned down and left to run into a wall. The Harness
+/// at the end of the run, and its record.
 fn playthrough() -> (Harness<Data>, TickRecord) {
     let mut h = at_title(1);
     h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title", "stage"]);
     eat_first_food(&mut h);
+    h.act(UiAction::Down);
     for _ in 0..2_000 {
         if h.top_screen() == "over" {
             break;

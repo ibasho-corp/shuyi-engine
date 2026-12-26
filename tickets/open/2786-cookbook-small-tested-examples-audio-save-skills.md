@@ -3,7 +3,8 @@ id: "2786"
 title: A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -22,9 +23,10 @@ or a book chapter.
 
 What there is (read on 2026-11-23):
 
-- `examples/` holds one crate, `examples/hello-grid`: 9,759 lines of
-  `.rs` (`find examples -name '*.rs' | xargs wc -l`). It is a whole game,
-  not a page per task.
+- `examples/` holds three crates (`hello-grid`, `snake` and `trails`),
+  each a whole game. `examples/hello-grid` alone was 9,759 lines of
+  `.rs` (`find examples -name '*.rs' | xargs wc -l`, 2026-11-23): not a page
+  per task.
 - The book (`site/content/learn/book/`, ticket 2802) teaches a concept
   per chapter, with tested code in `site/snippets/src/` (12 files, 2,481
   lines, crate `book-snippets`). Its code is one game, Moon Garden, cut
@@ -39,7 +41,7 @@ What there is (read on 2026-11-23):
   `crates/cli/examples/toy.rs`.
 - The planned examples are whole genre games, and most are parked
   (1125, 1126, 1127, 2704 and 2735 to 2738, among others).
-- The skill pack (`skills/`, ticket 1134) has 18 skills. None is about
+- The skill pack (`skills/`, ticket 1134) has 19 skills. None is about
   sound or saves: `ls skills/` has no `shuyi-audio` or `shuyi-save`,
   and a grep of `tickets/open` for `shuyi-audio` and `shuyi-save`
   finds nothing.
@@ -48,13 +50,32 @@ The engine already has what most recipes need, headless:
 `BasicGame::harness()` (`crates/platform/src/basic.rs`) gives a
 `Harness` (`crates/platform/src/harness.rs`) with `keys`, `act`, `pad`,
 `type_text`, `drop_file`, `wait`, `steps`, `top_screen`, `sounds`,
-`audio_log`, `music_log` and `into_storage`. So each recipe can be a
-program that opens a window and a test that plays it with no window.
+`audio_log`, `music_log` and `into_storage`. So each recipe can open a
+window, and be played by a test with no window.
+
+**One program, not one a recipe.** An `[[example]]` with `test = true` is
+a program of its own that links the engine and macroquad. The workspace
+takes `examples/*` (`Cargo.toml:2`), so `cargo test --workspace` and each
+leg of CI's `test` job would link all of them again after an engine edit.
+ADR-0206 counted 99 test programs; about 29 recipes would add 29 more, and
+one program with its test build adds 2 (the seconds saved weren't
+measured). So the recipes are modules of one program. What it costs:
+`cargo run -p cookbook --example <task>`, the form a Rust user expects, is
+gone, and the README and each recipe's first lines give the command
+instead.
 
 A cookbook is a different shape from the book: one file per task, under
 about 120 lines, which a reader or an agent copies whole. 3412 indexes
-`examples/` for search, and 2843 can show these files to people as
-how-to pages.
+`examples/` for search, and the website shows them to people as how-to
+pages (below, from 2843).
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
+
+Amended 2026-12-22 (audit): the recipes are modules of one program in
+place of about 29 linked examples, and the last step runs the fast gates.
 
 ## Nick input
 
@@ -68,36 +89,43 @@ None.
   by path, as a game does, and on nothing else but `serde` and `ron`
   where a recipe saves. It is caught by the workspace's `examples/*`
   member glob, so no root `Cargo.toml` change.
-- About 25 recipes. Each is one Cargo example,
-  `examples/cookbook/examples/<task>.rs`:
+- About 25 recipes. Each is one file, whole enough to copy as a game's
+  `main.rs`, `examples/cookbook/examples/<task>.rs`:
   - a `//!` doc comment whose first line is the task as a reader asks
     it ("Play a sound when a key is pressed."), then two or three lines
-    on what it shows;
-  - its game, `fn game() -> BasicGame<…>`, and `fn main()` calling
-    `run_game(game())`, so `cargo run -p cookbook --example <task>`
-    opens it in a window;
+    on what it shows, with its command, `cargo run -p cookbook -- <task>`;
+  - its game, `fn game() -> BasicGame<…>`, and `pub fn main()` calling
+    `run_game(game())`;
   - a `#[cfg(test)] mod tests` that plays it through `game().harness()`
     and checks what happened by the scene, the state, the screens or the
     sounds asked for, never by cells (`AGENTS.md` rule 9);
   - at most 120 lines, the test included, counted with `wc -l`;
   - actions, never keys, in the game's code (`AGENTS.md` rule 8). The
     harness scripts in tests may name keys.
-- Each recipe declared in `examples/cookbook/Cargo.toml` as
-  `[[example]] name = "<task>"` with `test = true`, so
-  `cargo test --workspace` runs its tests (Cargo builds an example by
-  default but runs its tests only with `test = true`).
+- **The one program**, `examples/cookbook/src/main.rs`: it includes each
+  recipe as a module (`#[path = "../examples/<task>.rs"]`), with a table
+  of `(name, main)`. `cargo run -p cookbook -- play_sound` runs that one
+  in a window, and with no name, or a wrong one, it prints the list. The
+  manifest says `autoexamples = false`, so Cargo builds no example of its
+  own, and `cargo test -p cookbook` runs every recipe's tests.
+- **Pictures come first** (the audit of 2026-12-21): `draw_a_picture`,
+  `move_a_picture` and `animate_a_picture`, each over a small PNG of our
+  own and with a headless test. **Either order with 4157:** if 4157 is
+  done, they use its one call and `shuyi::prelude::draw`; if not, they use
+  `Sprite::new`, and 4157 shortens them.
 - Shared files in `examples/cookbook/files/` (English, keymap, palette,
   font), and a recipe's own files in `files/<task>/`, embedded with
   `shuyi::files!`.
 - An index, `examples/cookbook/README.md`: a table of task, file and the
   engine's types it uses, grouped (screens and text, input, sound,
   saves and settings, rules and time, files and tools).
-- A test, `examples/cookbook/tests/index.rs`, that fails when:
+- An index test, a unit test of the program (`src/index.rs`, since a test
+  in `tests/` can't read a binary's table), that fails when:
   - a file in `examples/` has no row in the README, or a row names a
     missing file;
+  - a file is not in the program's table (it would not be compiled);
   - a file is over 120 lines;
-  - a file has no `//!` first line;
-  - a file has no `[[example]]` entry with `test = true`.
+  - a file has no `//!` first line.
 - A new skill, `skills/shuyi-audio/`: `SKILL.md` (when to use it and
   when not, steps, the problem codes it meets) and a worked example
   `example.ron` run by `cargo xtask skill-examples`. It covers a sound
@@ -119,6 +147,26 @@ None.
 - `docs/README.md` (the docs map, the `document` skill) gets a row for
   the cookbook: what it is for, where it lives, who reads it.
 
+- **From 2843 (done): the recipes' how-to pages.** The website's
+  *How-to* section is written by `cargo xtask site-data` from the skill
+  pack (`crates/xtask/src/how_to.rs`, into `site/content/learn/how-to/`,
+  never committed). 2843 ran before the cookbook, so its generator has no
+  recipe pages: add them there, one page a recipe of
+  `examples/cookbook/examples/<task>.rs`, its title from the `//!` first
+  line, the rest of the `//!` comment as text, then the code in a Rust
+  block and a link to the file on GitHub, with a unit test in
+  `how_to.rs`. They stay out of `llms-full.txt` with the section
+  (`extra.skills`).
+
+- **Either order with 3802** (Tunes from text; written 2026-11-28 from the analysis of other engines): 3802 builds beside this ticket and its scope says what it takes from here. If 3802 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3802 does its part when it lands).
+
+- **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
+
+- **Step 10's *Where next*** (`box-pusher/10-ship.md`) links a recipe, or
+  a chapter's section, for each idea it gives. **Either order with
+  2898:** if 2898 is done, its links to chapters 5, 6 and 7 are there:
+  add the recipes' beside them; if not, write both, and 2898 leaves them.
+
 **Out (do not do):**
 - Whole genre games: the example tickets (1125, 1126, 1127, 2704, 2739,
   2776, and the parked 27xx ones) build those.
@@ -127,9 +175,8 @@ None.
   lists it under "Not yet" with the ticket that builds it. Its ticket
   adds the recipe.
 - Doc examples on the entry-point types and the `shuyi` crate root's
-  game: 2842.
-- Publishing the recipes as how-to pages on the website, and site
-  search: 2843's job.
+  game: 2842 (done).
+- Site search: 2893's.
 - **From 3412 (done):** add a row to `site/data/how-do-i.toml` for
   each recipe (`go = "example/cookbook/examples/<task>.rs"`, with the
   task phrases from its `//!` line), and run its how-do-I table test
@@ -150,6 +197,16 @@ None.
   own `GameData` with its manifest (as Hello, Grid does) and says that
   music on the short path waits for 2384 (2384 adds that section and
   the recipe).
+- **Either order with 4071:** if 4071 is done, move the sound and music
+  rows of `site/data/how-do-i.toml` from `skill/shuyi-new-game#sounds`
+  and `games-and-screens.md#the-context` to `shuyi-audio`'s sections,
+  and change the two tests in `crates/cli/src/contract/docs/tests.rs`
+  that name the old target; if not, point the rows there all the same,
+  and 4071 keeps them.
+- **Either order with 4316:** if 4316 is done, `shuyi-save` and the save
+  recipe keep a typed save with its calls and check it with
+  `check_saved_forms`; if not, they use `SaveFormat` and `SaveHeader` as
+  the book does, and 4316 moves them.
 - **Either order with 2110:** if 2110 is done, `shuyi-save` teaches its
   migration chain and golden fixtures, and a `save_migrate` recipe
   shows one step; if not, `shuyi-save` says a save of another version is
@@ -161,25 +218,28 @@ None.
 **Estimated size:** about 4,400 lines (code 2,600, tests 900, docs 900).
 The 120-line cap bounds the recipes at 3,000; the rest is doubled.
 
-**Split:** past 900 lines, ship steps 1–4 (the crate, the index test and
-the first ten recipes) and split steps 5–6 (the other recipes) into one
-new ticket and step 7 (the two skills) into another.
+**Split:** past 900 lines. The first PR is a starter: the crate, the index test and about
+seven recipes (`draw_a_picture`, `move_a_picture`, `animate_a_picture`,
+`hello_screen`, `move_with_actions`, `play_sound` and `save_and_load`),
+about 900 lines. Past 900 lines, split the other recipes into one new
+ticket and step 7 (the two skills) into another.
 
 ## Implementation steps
 
 1. **The crate.** `examples/cookbook/Cargo.toml` as
    `site/snippets/Cargo.toml` is written (workspace version, edition,
    rust-version, licence, `[lints] workspace = true`), with `shuyi` by
-   path. `src/lib.rs` holds only the crate doc pointing at the README
-   (a Cargo package needs a target; no shared code, so each recipe
-   reads alone). `files/` with `en.ron`, `keymap.ron`, `palette.ron`
-   and a font, copied from `site/snippets/files/`.
-2. **The index test** (`tests/index.rs`), as the Scope lists, reading
-   `examples/`, `Cargo.toml` and `README.md` from
-   `env!("CARGO_MANIFEST_DIR")`. Write it first, so each recipe is
-   checked as it lands.
-3. **Screens and text** (each in `examples/<task>.rs`, with its row):
-   `hello_screen` (a screen that prints a line, `print_centred`),
+   path and `autoexamples = false`. `src/main.rs` holds the table and the
+   crate doc pointing at the README, and no code a recipe uses, so each
+   recipe reads alone. `files/` with `en.ron`, `keymap.ron`,
+   `palette.ron` and a font, copied from `site/snippets/files/`.
+2. **The index test** (`src/index.rs`), as the Scope lists, reading
+   `examples/` and `README.md` from `env!("CARGO_MANIFEST_DIR")`, and the
+   program's table. Write it first, so each recipe is checked as it
+   lands.
+3. **Pictures:** `draw_a_picture`, `move_a_picture` and
+   `animate_a_picture`. Then **screens and text** (each in `examples/<task>.rs`, with its row):
+   `hello_screen` (a screen that prints a line, `print_centered`),
    `text_from_files` (player text by key from `en.ron`),
    `menu` (a list picked with `UiAction`), `pause_overlay` (a screen
    pushed over another with `Transition::Push`, popped with a value,
@@ -208,6 +268,13 @@ new ticket and step 7 (the two skills) into another.
    `play_to`). Read each type's docs first: a recipe uses the API as it
    is and adds none. If one doesn't fit in 120 lines, it is two recipes
    or it is left out with a "Not yet" row.
+   And four more that change the finished box pusher (`site/tutorial/10-ship`),
+   for the wishes its last page has no worked answer to:
+   `second_kind_of_piece` (a new map feature, its rule and its look),
+   `foe_takes_a_turn` (a piece the rules move after the player),
+   `reset_the_level` (a new action that starts a new `History`) and
+   `move_limit` (a level lost after a number of moves). Each stands alone
+   in its file, with the same names the box pusher uses.
 7. **The skills.** `skills/shuyi-audio/` and `skills/shuyi-save/`, each
    modelled on `skills/shuyi-dialogue/` (frontmatter `name`,
    `description` with when to use and when not, `license`,
@@ -223,7 +290,8 @@ new ticket and step 7 (the two skills) into another.
    `games-and-screens.md` and `saves-and-settings.md` each end with a
    line pointing at the cookbook's recipes for their topic.
 9. Write the engine lint's rule into the recipes: units spelled out in
-   strings, no lone letter that reads as a key. Run `cargo xtask gates`.
+   strings, no lone letter that reads as a key. Run `cargo xtask gates
+   --fast` and the crate's clippy and tests (ADR-0166).
 
 ## Acceptance criteria
 
@@ -232,13 +300,16 @@ new ticket and step 7 (the two skills) into another.
       task line and a test.
 - [ ] `cargo test -p cookbook` runs every recipe's test (the count of
       tests run is at least the count of recipes).
-- [ ] `tests/index.rs` fails when a recipe has no README row, when a row
-      names a missing file, when a file is 121 lines, and when an
-      `[[example]]` has no `test = true` (a unit test of its check over
-      a fixture of each case).
+- [ ] The index test fails when a recipe has no README row, when a row
+      names a missing file, when a file is 121 lines, and when a file is
+      not in the program's table (a unit test of its check over a fixture
+      of each case).
+- [ ] The crate builds one program: `cargo test -p cookbook --no-run`
+      lists one executable.
+- [ ] Each idea of step 10's *Where next* links a recipe or a section.
 - [ ] No recipe's game code names a key, and the engine lint (`cargo xtask gates --fast`) passes.
 - [ ] No recipe's test reads cells or colours.
-- [ ] `cargo run -p cookbook --example play_sound` opens a window and
+- [ ] `cargo run -p cookbook -- play_sound` opens a window and
       plays the sound (checked by hand once, said in the completion
       notes).
 - [ ] `skills/shuyi-audio/` and `skills/shuyi-save/` pass

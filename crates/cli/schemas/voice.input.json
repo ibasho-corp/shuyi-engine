@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VoiceInput",
+  "description": "What `voice` makes.",
+  "type": "object",
+  "properties": {
+    "only": {
+      "description": "Only this clip, made again even if it is up to date: its file, from\nthe clips' folder (`intro/intro_1a2b3c4d.ogg`), or its line id (each\nof the line's clips). Nothing is removed.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false
+}

@@ -34,7 +34,7 @@ use core::fmt;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::ContentError;
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::palette::{PaletteDef, format_hex};
 use crate::ron::parse_ron_implicit_some;
 
@@ -80,6 +80,7 @@ fn rows_where(black: impl Fn(usize, usize) -> bool) -> Rows {
 /// One of the fixed patterns, before any inversion: black and white
 /// solids, three ordered dithers, four kinds of line, a checker and dots.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Base {
     /// Every pixel black.
     Black,
@@ -415,6 +416,7 @@ impl AssetKind for PatternMapDef {
 /// in.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct PatternMapDef {
     /// Each role's patterns, by the palette's name for it.
     pub roles: BTreeMap<String, RolePatterns>,
@@ -430,6 +432,17 @@ pub struct PatternMapDef {
 }
 
 impl PatternMapDef {
+    /// The map of `roles`' patterns, with no distinct group and no text
+    /// role.
+    #[must_use]
+    pub const fn new(roles: BTreeMap<String, RolePatterns>) -> Self {
+        Self {
+            roles,
+            distinct: Vec::new(),
+            text: Vec::new(),
+        }
+    }
+
     /// The patterns of `role`, if the map has them.
     pub fn get(&self, role: &str) -> Option<&RolePatterns> {
         self.roles.get(role)
@@ -470,28 +483,20 @@ impl PatternMapDef {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PatternMapRon;
 
-impl Format for PatternMapRon {
+impl TextFormat for PatternMapRon {
     type Asset = PatternMapDef;
 
     fn id(&self) -> &'static str {
         "pattern-map"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<PatternMapDef, Vec<ContentError>> {
-        PatternMapDef::from_source(file.shown(), text(file, bytes)?)
+        PatternMapDef::from_source(file.shown(), text)
     }
 }
 
@@ -513,6 +518,7 @@ pub enum Severity {
 
 /// Which rule a [`Problem`] breaks.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Rule {
     /// A role of the palette has no patterns.
     Missing,
@@ -520,7 +526,7 @@ pub enum Rule {
     Unknown,
     /// Two roles of one colour have different patterns: the frame holds
     /// colours, so it can't tell them apart.
-    SharedColour,
+    SharedColor,
     /// Two roles of a distinct group have foregrounds that look alike.
     Distinct,
     /// A text role isn't black on white or white on black (a warning), or
@@ -530,6 +536,7 @@ pub enum Rule {
 
 /// What [`check`] found wrong with a pattern map.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Problem {
     /// An error or a warning.
     pub severity: Severity,
@@ -558,7 +565,7 @@ impl Problem {
 /// - errors: a role of the palette with no patterns ([`Rule::Missing`]),
 ///   a role of the map, a group or the text roles that the palette lacks
 ///   ([`Rule::Unknown`]), two roles of one colour with different patterns
-///   or a different `edge` or `invert` ([`Rule::SharedColour`]), two
+///   or a different `edge` or `invert` ([`Rule::SharedColor`]), two
 ///   roles of a distinct group whose foregrounds look alike
 ///   ([`Rule::Distinct`], [`Pattern::looks_like`]), and a text role with
 ///   `invert` ([`Rule::Text`]: its glyphs would flip);
@@ -608,7 +615,7 @@ pub fn check(palette: &PaletteDef, map: &PatternMapDef) -> Vec<Problem> {
         for &(other, theirs) in &roles[1..] {
             if drawn(theirs) != drawn(patterns) {
                 out.push(Problem::error(
-                    Rule::SharedColour,
+                    Rule::SharedColor,
                     vec![first.clone(), other.clone()],
                     format!(
                         "roles \"{first}\" and \"{other}\" are both {} in the palette, so the \

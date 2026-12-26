@@ -1,44 +1,61 @@
 ---
 id: "2705"
-title: "Parked: Research: units at scale: an arena of structs, columns, or an ECS at 1 000, 5 000 and 10 000 units"
+title: "Parked: Research: units at scale: an arena of structs or columns at 1 000, 5 000 and 10 000 units"
 type: research
 milestone: "Engine: real-time strategy"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
-blocked_by: ["1119", "2116", "2139"]
+blocked_by: ["2116", "2139", "2170"]
 nick_input: none
 completed:
 ---
 
-# 2705 — Research: units at scale, an arena, columns or an ECS
+# 2705 — Research: units at scale, an arena or columns
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): the genre packs wait until Shuyi Crew and Shuyi Studio are fully ready, and this is part of the real-time strategy pack. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
 Nick, 2026-10-18 (`docs/decisions.md`): "I wanna be able to support high
 unit count RTS games".
 
-2904 (after MVP, not parked) researches an ECS as an opt-in module for
-any game, against the same rules. If it ran first, reuse its harness
-in `research/ecs/` and its numbers, and measure only what is new here
-(columns, and the scale of an army).
 [ADR-0015](../../docs/adr/0015-real-time-strategy-at-scale-command-sims-columns-flow-fields-and-ai-in-layers.md)
 §3 decides that the RTS module keeps its units in a table of columns
 (`UnitTable`), not in an `Arena<T>` of structs. Its last bullet says this
-ticket measures first.
+ticket measures first. The answer decides how 2707 is written.
 
+**Whether an ECS wins is answered.** ADR-0015 §3 and
 [ADR-0003](../../docs/adr/0003-game-styles-stages-two-kinds-of-simulation-cameras-and-projections.md)
-§4 left a spike open: if an example needs thousands of things, compare
-`hecs` and `bevy_ecs` against the engine's rules (determinism, WASM size,
-compile time, a readable dump). This ticket is that spike, at the scale
-of an RTS.
+§4 also asked for `hecs` and `bevy_ecs`, and an ECS replaces the columns
+only if it wins on every rule. 2904 (done) measured both and an ECS of
+our own against the arena
+([`docs/research/ecs.md`](../../docs/research/ecs.md)), and none can win
+the size rule: they add 53 242, 482 985 and 17 715 bytes to a small
+game's `.wasm`, where the arena adds 1 298. `bevy_ecs` also adds 57
+crates and holds 14 804 KiB at 10 000 units against 2 632.
+[ADR-0189](../../docs/adr/0189-an-opt-in-ecs-of-our-own-beside-the-arena.md)
+made the ECS an opt-in module, `shuyi-ecs` (2107), beside the arena.
+2904's workload had no columns and wasn't an army, so its speeds don't
+answer arena against columns: that is what is left here.
 
-It needs 2139 (`Fx`, `FxVec2`, `Arena<T>`) and 1119, and 2116 (golden
-tables, and the wasm32 runner of CI's `determinism` job). The core's
-seeded random numbers and hash are there already (`shuyi_core::rng`,
-`shuyi_core::hash`). The answer decides how 2707 is written.
+It needs 2139 (`Fx`, `FxVec2`, done), 2170 (`Arena<T>`, done) and 2116
+(golden tables, and the wasm32 runner of CI's `determinism` job). The
+core's seeded random numbers and hash are there already
+(`shuyi_core::rng`, `shuyi_core::hash`).
+
+2904's harness, `research/ecs/`, has a `Candidate` trait, a determinism
+test and `src/bin/bench.rs` to copy from. **Either order with 3915:** if
+3915 is done, the harness is gone from the tree: read it at the commit
+`docs/research/ecs.md` links; if not, read it in `research/ecs/`, and
+leave it there (3915 deletes it).
+
+Amended 2026-12-22 (audit): two contenders and five measures instead of
+five and seven, since 2904 settled the ECS question, and the ECS
+harness's life no longer hangs on this parked ticket.
 
 ## Nick input
 
@@ -47,25 +64,13 @@ None.
 ## Scope
 
 **In:**
-- **Four contenders**, each running the same workload:
-  - **A:** `shuyi_core::arena::Arena<UnitStruct>` from 2139, one struct
-    per unit;
+- **Two contenders**, each running the same workload:
+  - **A:** `shuyi_core::Arena<UnitStruct>` from 2170, one struct per
+    unit;
   - **B:** a prototype column table as ADR-0015 §3 describes: one `Vec`
     per field, a generational id, an index from id to row, and removal
-    by swapping the last row in. Write only what the workload needs;
-  - **C:** `hecs`;
-  - **D:** `bevy_ecs`, only if it builds for `wasm32-unknown-unknown`
-    without `wasm-bindgen` (game ADR-0034). Check with
-    `cargo tree --target wasm32-unknown-unknown -i wasm-bindgen` and a
-    build. If it doesn't, record why and skip it.
-  - Check each crate's license from its `Cargo.toml` and repository on
-    the day (both are believed MIT OR Apache-2.0) and run `cargo deny
-    check licenses` on the bench crate. Record the versions.
-  - **Either order with 2107:** if 2107 is done, `shuyi-ecs`'s `World`
-    is a fifth contender, E (the report says which crate it wraps, if
-    any), and if an ECS wins, the new ADR says which one 2707 builds
-    on; if not, the four above.
-- **The workload**, the same for all four, in `Fx` only (no floats):
+    by swapping the last row in. Write only what the workload needs.
+- **The workload**, the same for both, in `Fx` only (no floats):
   - a 256 × 256 tile map, units placed by the core's seeded random
     numbers, half on each of two teams;
   - each step:
@@ -78,110 +83,90 @@ None.
        range through the grid, ties broken by the unit's serial number;
   - every 10 steps, 1 % of the units are removed and as many spawned, so
     inserts and removals are measured too;
-  - every unit has a `serial: u32` given at spawn, so the four contenders
-    can be compared on equal terms whatever their ids look like;
+  - every unit has a `serial: u32` given at spawn, so the two can be
+    compared on equal terms whatever their ids look like;
   - sizes: 1 000, 5 000 and 10 000 units, 600 steps each.
 - **What to measure**, per contender and size:
   1. **Step time, native**, release build: median and p99 over the 600
      steps, on one named machine (CPU, OS, toolchain). Wall time is fine
      here: this is research, not a gate (ADR-0008 §6).
-  2. **Instructions per step:**
-     - as a `.bench.ron` scenario through `shuyi bench` (3008, done);
-     - if a scenario can't drive the workload, a counted proxy:
-       counters in the workload for field reads, field writes and
-       neighbour checks. The report
-       says which method was used.
-  3. **WASM size added:** a release `cdylib` per contender for
-     `wasm32-unknown-unknown` with the web build's profile, minus an
-     empty baseline.
-  4. **Compile time:** a clean `cargo build --release` of each
-     contender's feature, three runs, the median, with
-     `cargo build --timings` saved.
-  5. **Peak heap**, through a counting `GlobalAlloc` in the bench binary.
-  6. **Determinism:**
-     - a hash of every unit, in serial order, after every step;
-     - two native runs give the same 1 000-step hash list;
-     - native and wasm32 give the same list: the 1 000-step hash list
-       is a golden table (2116's `shuyi_assets::golden`), and the bench
-       crate joins the wasm32 run of CI's `determinism` job (or runs
-       under the same runner locally). The crate is outside the
-       workspace, so it joins as a step of its own with
-       `--manifest-path research/units-at-scale/Cargo.toml`, and the
-       last commit removes that step with the crate;
-     - for `hecs` and `bevy_ecs`, write down what it took to make the
-       result independent of query and archetype order.
-  7. **Readability of a text dump:** a dump of 10 units from each, put in
+  2. **Instructions per step:** Callgrind over the bench binary on
+     Linux, or, if it can't run, counters in the workload for field
+     reads, field writes and neighbour checks. The report says which.
+     (`shuyi bench` plays a game's tool program, not a bench binary.)
+  3. **Peak heap**, through a counting `GlobalAlloc` in the bench binary.
+  4. **Determinism:** a hash of every unit, in serial order, after every
+     step. Two native runs and a wasm32 run give the same 1 000-step
+     list, which is a golden table (2116's `shuyi_assets::golden`),
+     checked under the `determinism` job's wasm32 runner, run by hand.
+  5. **Readability of a text dump:** a dump of 10 units from each, put in
      the report. Judge: one line per unit, every field shown, in a fixed
      order; and how much code the dump took.
-- **The report**, `docs/research/units-at-scale.md`:
-  - a table per measure (contenders × sizes);
-  - the machine, the versions, the licenses with where and when they
-    were checked;
-  - the exact commands to reproduce it;
-  - the verdict, rule by rule.
+- **The report**, `docs/research/units-at-scale.md`: a table per measure
+  (contenders × sizes), the machine and the versions, the exact commands
+  to reproduce it, and the verdict, rule by rule.
 - **The outcome**, one of two:
-  - **ADR-0015 §3 holds:** the report says so, and 2707 starts as
-    written;
-  - **an ECS wins on every rule:** write a new ADR (`write-adr` skill)
-    that supersedes ADR-0015 §3, and in this PR update 2707's scope and
-    the open RTS tickets written on its rows and columns (2708, 2711,
-    2712, 2713 and 2717 among them).
+  - **ADR-0015 §3 holds:** at 5 000 units, B's median step takes at most
+    three quarters of A's. 2707 starts as written;
+  - **the columns don't pay for their code:** they save less than that.
+    Write a new ADR (`write-adr` skill) that supersedes ADR-0015 §3 with
+    an `Arena<Unit>`, and in this PR update 2707's scope and the open RTS
+    tickets written on its rows and columns (2708, 2711, 2712, 2713 and
+    2717 among them).
+
+  Either way, ADR-0015 stops saying that this ticket times `hecs` and
+  `bevy_ecs` (§3's last bullet, and *An ECS* in its alternatives), and
+  cites `docs/research/ecs.md` instead.
 - **Where the prototype code lives:** in a throwaway crate,
   `research/units-at-scale/`, listed under `exclude` in the root
-  `Cargo.toml`, so this PR adds no `hecs` or `bevy_ecs` to the
-  workspace's `Cargo.lock`. The last commit of the PR deletes the
-  crate. The report links to the PR's commit before the deletion
-  (GitHub keeps a PR's commits). 2707 writes `UnitTable` from scratch,
-  with the report's lessons. If 2904 left its harness in
-  `research/ecs/` for this ticket (it keeps it until this one is done),
-  the same last commit deletes it too, with its `exclude` line.
+  `Cargo.toml`. The last commit of the PR deletes the crate. The report
+  links to the PR's commit before the deletion (GitHub keeps a PR's
+  commits). 2707 writes `UnitTable` from scratch, with the report's
+  lessons. `UnitId` serializes as one `u64`, the generation in the high
+  32 bits and the index in the low 32, as `shuyi-ecs`'s `Entity` and
+  2170's `Id<T>` do (ADR-0189 §3, §7).
 
 **Out (do not do):**
+- timing `hecs`, `bevy_ecs` or `shuyi-ecs` again (2904);
 - the real `UnitTable` (2707) and the real spatial grid (2708);
 - any change to `Arena<T>` or to other tick stages (ADR-0003 §4 stays
   the rule for small stages);
-- parallel passes (2717);
-- adding `hecs` or `bevy_ecs` to the workspace.
+- parallel passes (2717).
 
 ## Implementation steps
 
 1. Write `research/units-at-scale/` with the workload as a generic
    function over a small `Units` trait (spawn, remove, iterate, read and
-   write a field), one implementation per contender behind a feature.
-2. Check that all contenders reach the same hash after 600 steps at
-   1 000 units. Fix the workload until they do; until then the timings
-   compare different work.
-3. Run the measures, natively and for the web.
-4. Write `docs/research/units-at-scale.md`.
+   write a field), one implementation per contender.
+2. Check that both reach the same hash after 600 steps at 1 000 units.
+   Fix the workload until they do; before that, the timings compare
+   different work.
+3. Run the measures.
+4. Write `docs/research/units-at-scale.md` and amend ADR-0015.
 5. Write the superseding ADR and update 2707 and the RTS tickets built
    on its rows and columns, only if the verdict says so.
-6. Delete the crate in the last commit, and 2904's `research/ecs/` with
-   its `exclude` line if it is there.
+6. Delete the crate and its `exclude` entry in the last commit.
 
 ## Acceptance criteria
 
-- [ ] `docs/research/units-at-scale.md` has a table for each of the seven
-      measures, with every contender (or the reason one was skipped), at
-      1 000, 5 000 and 10 000 units where the measure depends on size.
+- [ ] `docs/research/units-at-scale.md` has a table for each of the five
+      measures, with both contenders, at 1 000, 5 000 and 10 000 units
+      where the measure depends on size.
 - [ ] The report states which instruction-count method was used.
-- [ ] All contenders end with the same hash after 600 steps at 1 000
+- [ ] Both contenders end with the same hash after 600 steps at 1 000
       units, and the report shows it.
 - [ ] Each contender's 1 000-step hash list is the same twice natively
       and on wasm32, or the report says why not.
-- [ ] The licenses of `hecs` and `bevy_ecs` are recorded with their
-      source and date.
-- [ ] The verdict is written. If it goes against ADR-0015 §3, the new
-      ADR exists, and 2707 and the RTS tickets built on its rows and
-      columns are updated.
-- [ ] This PR adds no `hecs` or `bevy_ecs` to the workspace
-      `Cargo.lock`. At the end of the PR, `research/units-at-scale/`
-      is gone, and so is 2904's `research/ecs/` with its `exclude`
-      line, if it was there.
+- [ ] The verdict is written against the three-quarters rule. If it goes
+      against ADR-0015 §3, the new ADR exists, and 2707 and the RTS
+      tickets built on its rows and columns are updated.
+- [ ] ADR-0015 cites `docs/research/ecs.md` for the ECS question.
+- [ ] At the end of the PR, `research/units-at-scale/` is gone.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Equivalence: the four contenders' hashes after 600 steps at 1 000
+- Equivalence: the two contenders' hashes after 600 steps at 1 000
   units are equal.
 - Determinism: native twice, and native against wasm32 through the
   golden table, for each contender.

@@ -3,7 +3,7 @@ id: "2264"
 title: "Parked: A pack's paths read from its index when asked, not leaked, for the DS's heap"
 type: feature
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2263"]
@@ -56,7 +56,7 @@ None.
     build;
   - a pack per part of the game, each with its own small index.
 - The build it decides, with the `Breaking:` lines a path type's change
-  needs (this is after the first release: a 0.x break, 2005's policy).
+  needs (this is after the first release: a 0.x break, 4248's policy).
 - **Either order with 3024:** if 3024 is done, its source over the
   ROM's file system is the one measured here; if not, nothing to do
   (3024 reads its pack through 2263's `Source`).

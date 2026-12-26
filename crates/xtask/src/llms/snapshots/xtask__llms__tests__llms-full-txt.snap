@@ -4,7 +4,7 @@ expression: "fixture.read(\"llms-full.txt\")"
 ---
 # Shuyi Engine 0.3.0: every page of Learn
 
-From commit 0123456789abcdef0123456789abcdef01234567 of 2026-10-28. The list of them, and the rest of the docs, are in https://docs.invalid/engine/llms.txt. It leaves out the book's projects, which teach people from nothing, and the pages and passages written for a newcomer to programming, to making games or to Rust: an agent has the chapters, the API docs and the projects' sources. It keeps the passages for a newcomer to Shuyi, each a blockquote under "New to Shuyi?".
+From commit 0123456789abcdef0123456789abcdef01234567 of 2026-10-28. The list of them, and the rest of the docs, are in https://docs.invalid/engine/llms.txt. It leaves out the book's projects, which teach people from nothing, and the pages and passages written for a newcomer to programming, to making games or to Rust: an agent has the chapters, the API docs and the projects' sources. It leaves out the how-to pages too, as an agent has the skill pack they are written from. It keeps the passages for a newcomer to Shuyi, each a blockquote under "New to Shuyi?". A section whose pages are each read on their own, by name, as the problem codes are (`cargo shuyi explain <code>` prints one), keeps its own page here and lists its pages under it, each title linked to its page.
 
 ---
 

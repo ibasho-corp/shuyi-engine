@@ -74,7 +74,7 @@ and the logs folder: once the game has started again, the crashed run's log is
 ## Reading a report
 
 `shuyi crash` reads a report, in `shuyi` itself, with no game and no project
-([contract.md](contract.md#the-operations)):
+([contract.md](contract.md#crash)):
 
 ```text
 cargo shuyi crash crash-1700000000123.ron --json
@@ -261,13 +261,12 @@ panic stops the page at once, so a web report has no record.
 
 Stack overflows, aborts, running out of memory and faults in native code end
 the game without a panic, and write nothing. A panic the engine catches on
-purpose (a music file that fails to decode) is not a crash.
+purpose (the game's own record failing as it is asked for) is not a crash.
 
 A panic the game survives still writes a report, but it isn't offered as a
-crash. On a Linux machine with no sound card the sound library's own threads
-panic as the game starts, and the game runs on without sound: their reports,
-`fatal: false` and naming their `thread`, say why, and the next start's
-`last_crash` skips them
+crash. One on another thread (a worker of the game's own, a library's) leaves
+the game running: its report, `fatal: false` and naming its `thread`, says why,
+and the next start's `last_crash` skips it
 ([ADR-0083](adr/0083-a-crash-report-says-whether-the-panic-ended-the-game-and-only-those-are-offered.md)).
 A panic on the thread that runs the game ends it, so its report is fatal. A game
 that catches a panic of its own on purpose runs it in `shuyi_app::crash::quiet`,

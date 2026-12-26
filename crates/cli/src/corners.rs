@@ -22,17 +22,19 @@ use crate::codec::encode_png;
 pub const COMMAND: &str = "cargo shuyi corners";
 
 /// The sheet `recipe` makes, with `read` reading a file the recipe names,
-/// at its path as the recipe writes it (from the recipe's folder), and the
-/// pictures decoded as PNG.
+/// at its path as the recipe writes it (from the recipe's folder), the
+/// pictures decoded as PNG and a Tiled `.tsx` as UTF-8 text.
 ///
 /// # Errors
-/// `read`'s, a picture that isn't a PNG, a tile or piece outside its
-/// picture, or the sheet's ([`shuyi_assets::corners::CornersError`]).
+/// `read`'s, a picture that isn't a PNG, a `.tsx` that isn't UTF-8, a
+/// tile, piece or kit outside its picture, or the recipe's sheet's
+/// ([`Recipe::sheet_reading`]).
 pub fn make(
     recipe: &Recipe,
     read: impl Fn(&str) -> Result<Vec<u8>, String>,
 ) -> Result<Image, String> {
-    recipe.sheet(|path| {
+    let text = |path: &str| String::from_utf8(read(path)?).map_err(|e| e.to_string());
+    recipe.sheet_reading(text, |path| {
         let (width, height, rgba) = png_pixels(&read(path)?)?;
         Ok(Image {
             width,

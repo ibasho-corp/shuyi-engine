@@ -58,31 +58,34 @@ python -m http.server --directory public 1111
 
 | Path | What |
 | ---- | ---- |
-| `config.toml` | The site's settings. `base_url` is for `zola serve`; the build passes `--base-url` |
+| `config.toml` | The site's settings. `base_url` is for `zola serve`; the build passes `--base-url`. `build_search_index` has Zola write the search's index ([The search](#the-search)) |
 | `content/` | The pages: `_index.md` (the home page's text), `learn/`, `community.md`, `sponsor.md`, `news/` (one Markdown file a post) and `examples/` (one page an example, named as its folder in `examples/`) |
-| `content/changelog.md`, `content/news/generated/` | **Never committed**: `cargo xtask changelog --site site/content` writes the Changelog page and a News post for each release (`release-vX-Y-Z.md`, or `changes-YYYY-MM.md` before the first tag), and `pages.yml` runs it before `zola build`. It needs the tags and the whole history (`git clone` in full, not shallow) |
+| `content/changelog.md`, `content/news/generated/` | **Never committed**: `cargo xtask changelog --site site/content` writes the Changelog page and a News post for each release (`release-vX-Y-Z.md`), and one for each month before the first tag (`changes-YYYY-MM.md`), with the `_index.md` that puts them on News and in its feed, and `pages.yml` runs it before `zola build`. `site/check-build.sh posts` fails a build whose News or feed lacks one. It needs the tags and the whole history (`git clone` in full, not shallow) |
 | `content/news/` | News's posts (ticket 2805, [Posts](#posts)): one `YYYY-MM-DD-slug.md` a post, or a folder `YYYY-MM-DD-slug/` with `index.md` and its pictures; `_template.md`, the file a post is copied from, which `config.toml`'s `ignored_content` keeps from being a page; and `2026-11-27-an-example-post/`, the draft that shows every field |
 | `content/community/how-to-post.md` | How to post, for Nick: in the browser, or with the agent |
 | `data/authors.toml` | The posts' authors, by the key a post names in `extra.author` |
-| `content/news/intro/` | An optional introduction for a release post, `vX.Y.Z.md`, which goes above the generated notes. Start it with `+++` / `draft = true` / `+++`, so Zola leaves the file out of the site and the tool drops the front matter |
-| `content/learn/` | Learn: `_index.md`, the one way in; `book/`, the book ([The book's order](#the-book-s-order)); `errors/`, which `errors.sh` writes; and `playground.md`, the playground ([The playground](#the-playground)) |
+| `content/news/intro/` | An optional introduction for a release post, `vX.Y.Z.md`, which goes above the generated notes and opens the GitHub Release's text. Start it with `+++` / `draft = true` / `+++`, so Zola leaves the file out of the site and the tool drops the front matter. It also opens the GitHub Release's text, where the tool writes its `@/` links as whole addresses |
+| `content/learn/` | Learn: `_index.md`, the one way in; `book/`, the book ([The book's order](#the-book-s-order)); `errors/`, which `errors.sh` writes; `how-to/`, a page for each skill of the pack, which `cargo xtask site-data` writes from `skills/` ([The how-to pages](#the-how-to-pages)); and `playground.md`, the playground ([The playground](#the-playground)) |
 | `content/learn/book/` | The book ([ADR-0090](../docs/adr/0090-one-book-the-project-folded-into-the-chapters-a-newcomer-mark-around-a-passage-and-a-readers-filter-kept-in-the-browser.md)): `_index.md`, its front page, whose `extra.parts` gives its order; its flat pages, each naming its part in `extra.part` (`before-you-start.md`; the chapters, numbered by `extra.chapter`; the appendices, lettered by `extra.appendix`, the glossary the last); `box-pusher/`, its project; and `guides/`, the guides |
 | `content/learn/book/guides/` | **Never committed**: the guides, which `cargo xtask site-data` copies from `docs/guides/` before each build ([The book's order](#the-book-s-order)) |
 | `content/learn/book/box-pusher/` | The book's project: `_index.md`, its landing page (`extra.project = true`, its code's folder in `extra.code`, its game's name in `extra.game` and its files' folder in a step in `extra.game_files`), and a page per step, named as its folder in `tutorial/`, its number in `extra.step`, the chapter it comes after in `extra.follows` and the files its playground edits in `extra.files` ([The playground](#the-playground)) |
-| `tutorial/` | The project's code: one folder per step, a whole game project and no member of the workspace, with its own `Cargo.lock` and a path dependency on the engine's crates. CI's `tutorial` job builds and tests each with `--locked`, so a lock `cargo test` would rewrite fails there (ticket 2062). `shuyi new`'s files for agents and CI, and the pinned Rust (the root's applies), are left out. It keeps its name while the book has one project (ADR-0090 §2) |
+| `tutorial/` | The project's code: one folder per step, a whole game project and no member of the workspace, with its own `Cargo.lock` and a path dependency on the engine's crates. CI's `tutorial` job builds and tests each with `--locked`, so a lock `cargo test` would rewrite fails there (ticket 2062). `shuyi new`'s files for agents and CI, and the pinned Rust (the root's applies), are left out. It keeps its name while the book has one project (ADR-0090 §2). Only `01-new` is written by hand: the later steps are made from `tutorial-steps/` |
+| `tutorial-steps/` | The source of the project's steps after the first (ticket 2858, ADR-0168): `patches/<step>.patch`, the diff from the step before, lock files left out, and `locks/<step>/Cargo.lock`, the lock of each group of steps that `LOCK_GROUPS` (`crates/xtask/src/tutorial_steps.rs`) lists. `cargo xtask tutorial-steps --write` makes the folders of `tutorial/` from them, `--check` (CI's `tickets` job) fails on one that differs, `--record NN` writes a step's patch from its edited folder, and `--locks` keeps the locks after a refresh (the `run-gates` skill, [`reference/tutorial.md`](../.claude/skills/run-gates/reference/tutorial.md)) |
 | `tutorial/tries.toml`, `static/tutorial-tries/` | The pictures of the book's project and its chapters: each try names a step, or `book` for Moon Garden (`snippets/`), its keys and, for a before-and-after, the edits a page asks of the reader. `cargo xtask tutorial-tries` renders them into `static/tutorial-tries/<name>/`, where they are checked in. CI's `tutorial-tries` job renders them again and compares |
 | `exercises/` | The checks of the project's exercises, one file a step, the binary each step's copy runs and their shared helpers: `cargo xtask exercises` compiles each step's into a copy of it, and CI's `exercises` job tests them ([Exercises](#exercises)) |
 | `snippets/` | The book's code: a crate of the workspace, `book-snippets`, which CI builds and tests with the rest |
 | `data/features.toml` | The home page's feature cards, the first rows from `docs/ROADMAP.md`, *Bevy's homepage*. A card names its `tickets`, and its status is made from them; a card with none has its own `status` ([What follows the tickets](#what-follows-the-tickets)) |
 | `data/tickets.toml` | **Never committed**: `cargo xtask site-data --site site` writes each card's status and link text made from its tickets, and `pages.yml` and CI run it before `zola build`. Without it, each card shows its own `status`, or "Planned" |
+| `fetch-eval.sh`, `data/eval-summary.json`, `content/agent-eval.md`, `templates/agent-eval.html` | The agent eval's page (ticket 2884), linked from Examples: `fetch-eval.sh` copies `summary.json` from the data branch `eval-results` ([`evals/README.md`](../evals/README.md), *The scheduled runs*) to `data/eval-summary.json`, **never committed**, and `pages.yml` runs it before `zola build`. Without the branch it copies nothing, and the page says there are no runs yet. Only the summary is copied, never `results.json`, a transcript or a report. `fetch-eval.sh FILE` copies a summary of your own: `check-build.sh` builds the page with `tests/eval-summary.json`, a made-up one, and without any |
 | `data/api.toml` | The crates whose API docs Learn links, at `/api/`, where `pages.yml` puts `cargo doc`'s output |
-| `templates/` | The HTML, our own (no theme): `base.html` has the menu, the footer and a Learn page's link to its twin; `book.html` the book's front page and contents, `chapter.html` every page of the book, a step's too, `project.html` a project's landing page, `guides.html` the guides' landing page, and `book-macros.html` the book's order, the pager through it, the reader's filter's bar, popup and order as JSON ([The reader's filter](#the-reader-s-filter)), and the book's contents and the page's headings beside each page ([Beside each page](#beside-each-page)); `shortcodes/snippet.md` shows the book's code, `shortcodes/newcomer.md` marks a passage for a newcomer ([Marking a passage](#marking-a-passage)), `shortcodes/check.html` is a quick check ([Quick checks](#quick-checks)), and `shortcodes/exercise.html` an exercise ([Exercises](#exercises)) |
+| `templates/` | The HTML, our own (no theme): `base.html` has the menu, the footer and a Learn page's link to its twin; `book.html` the book's front page and contents, `chapter.html` every page of the book, a step's too, `project.html` a project's landing page, `guides.html` the guides' landing page, and `book-macros.html` the book's order, the pager through it, the reader's filter's bar, popup and order as JSON ([The reader's filter](#the-reader-s-filter)), and the book's contents and the page's headings beside each page ([Beside each page](#beside-each-page)); `shortcodes/snippet.md` shows the book's code, `shortcodes/newcomer.md` marks a passage for a newcomer ([Marking a passage](#marking-a-passage)), `shortcodes/check.html` is a quick check ([Quick checks](#quick-checks)), and `shortcodes/exercise.html` an exercise ([Exercises](#exercises)), and `shortcodes/install_line.md` the install script's one-liner ([The install line](#the-install-line)) |
 | `static/book-filter.js` | The reader's filter: plain JavaScript with no build step ([The reader's filter](#the-reader-s-filter)) |
 | `static/book-side.js` | The folds of the book's contents and of the page's headings beside each page of the book, and the heading being read: plain JavaScript ([Beside each page](#beside-each-page)) |
 | `static/book-check.js` | The quick checks' answers as buttons, plain JavaScript too ([Quick checks](#quick-checks)) |
 | `static/book-pad.js` | A step's page served from the book's Codespace following the step's builds there; nothing on the public site ([The code pad](#the-code-pad)) |
 | `templates/playground.html`, `templates/playground-macros.html`, `static/playground.js` | Hello, Grid's playground page, the playground every page shows (a step's too), and its script, which runs the exercises' checks too ([The playground](#the-playground), [Exercises](#exercises)) |
 | `static/ron-paint.js`, `tests/ron-paint.mjs` | The playground's RON colors: a tokenizer by `syntaxes/ron.sublime-syntax`'s rules, and its test against Zola's own output, which CI's `site` job runs with Node ([The playground](#the-playground)) |
+| `static/search.js`, `tests/search.mjs`, `static/elasticlunr-LICENSE.txt` | The site's search: the script of the box in `base.html`'s menu, plain JavaScript, its test over a built site's index, which CI's `site` job runs with Node, and the license of the engine Zola writes beside the index ([The search](#the-search)) |
 | `copy-previews.sh`, `static/previews/` | `copy-previews.sh` copies each example's `preview.png` to `static/previews/<name>.png`, which its Examples card plays, **never committed**; `pages.yml` and CI run it before `zola build` |
 | `copy-shots.sh`, `static/shots/` | `copy-shots.sh` copies each example's `shots/*.png` to `static/shots/<name>/`, which the `shot` shortcode shows, **never committed**; `pages.yml` and CI run it before `zola build` |
 | `copy-playground.sh`, `static/playground/`, `static/learn/` | `copy-playground.sh` copies the playgrounds' files: Hello, Grid's from `examples/hello-grid/files/` into `static/playground/files/`, and each step's from its project into `static/learn/book/box-pusher/<step>/files/`, **never committed**; `pages.yml` and CI run it before `zola build` |
@@ -144,7 +147,7 @@ no author, and the `release` tag).
   written in the page are `bash`, the commands to type, and the build
   checks fail any other. A step's page links its web build at `play/`,
   which `pages.yml` puts there (`templates/chapter.html`), and CI's
-  `web-render` job boots each.
+  `web-tutorial` job boots each.
 - The book is for a reader new to programming: each word of Rust or of the
   engine is explained the first time a page uses it, or links the page that
   did, and its row goes in the one glossary, `book/glossary.md`, with the
@@ -162,6 +165,11 @@ no author, and the `release` tag).
   ([Marking a passage](#marking-a-passage)), a new one too.
 - Every chapter and every step of a project ends with two or more quick
   checks on what it taught ([Quick checks](#quick-checks)), a new one too.
+- Each chapter and step holds at most its cap of words in
+  [`tools/book-budget.ron`](../tools/book-budget.ron) (ticket 2890), counted
+  outside its newcomer marks, checks and exercises: `cargo xtask check-book`
+  fails one over, names the lower cap of one 10 % under, and fails a raise
+  with no comment saying why the words can't go to another page.
 - Each chapter stands on its own: it says what an idea is for before its
   name, explains each word of Rust or of the engine its code uses, or links
   where a step does, and has a section *When it goes wrong* with real
@@ -205,8 +213,10 @@ no author, and the `release` tag).
   shots side by side are two in a row inside `<div
   class="figure-pair">`, a blank line around each, and stand one above
   the other on a narrow screen.
-- A new engine crate gets its row in `data/api.toml`, or the build
-  checks fail.
+- A new engine crate gets its row in `data/api.toml`, under its
+  rustdoc name, or `cargo xtask llms` fails (ticket 3955). A crate
+  whose own `Cargo.toml` says `publish = false` is a tool of this
+  repository and gets none.
 
 ## Marking a passage
 
@@ -354,7 +364,7 @@ with `main.rs` in place of the step's and the folder's files in
 each page's exercises and its step's `CHECKS` name the same checks, and
 in each copy `cargo fmt --check`, Clippy and the tests. `--copy` only makes
 the copies: `pages.yml` builds each step's `play/` from its copy, and CI's
-`web-render` job boots them.
+`web-tutorial` job boots them.
 
 In the page, `static/playground.js` shows each exercise's two buttons once
 the game's files are fetched: **Open `files/<file>`**, which opens the
@@ -475,7 +485,7 @@ and the feature cards' text:
 | Part | Made at each build from | Follows the tickets |
 | ---- | ----------------------- | ------------------- |
 | The Changelog and the release posts | `tickets/done/` and the merges | yes |
-| The API docs at `/api/` | `cargo doc` | yes |
+| The API docs at `/api/` | `cargo doc`, with every crate's docs.rs features (`cargo xtask docs-rs --features-flag`, ticket 2872), so an item behind a feature off by default is there too | yes |
 | The problem codes' pages | `crates/cli/errors/` | yes |
 | The Examples | each example's web build | yes |
 | The feature cards' statuses | the `tickets` each card names (`cargo xtask site-data`, ticket 2815) | yes: **Ready** when all are in `tickets/done/`, **In progress** when some are, **Planned** when none is |
@@ -712,24 +722,37 @@ the shape of <https://llmstxt.org/>:
 - a Markdown twin of each Learn page that isn't a draft, at its URL with
   `index.md` on the end (`/learn/book/quick-start/index.md`): its title,
   a `Source:` line, and its text, each `snippet` shortcode replaced by the
-  code it shows, each `try_it` and `shot` by its pictures as Markdown
+  code it shows, each `install_line` by the install script's one-liner on
+  the build's base URL, each `try_it` and `shot` by its pictures as Markdown
   images (a `shot`'s caption a line in italics under it, and a shot not in
   `static/shots/` an error naming the page and the line), each passage marked for a newcomer a blockquote under its
   label and topic (`` > **New to Rust?** `match` ``), and each link made absolute (a `@/` link to a Learn page
   goes to that page's twin). The page's HTML links its twin
   (`templates/base.html`);
-- `llms.txt`: [`llms-header.md`](llms-header.md), written by hand, the
-  version and the commit, then a list of links for each section of Learn,
-  the contract, the API docs, the released versions' copies and the
+- `llms.txt`: [`llms-header.md`](llms-header.md), written by hand, with
+  its `install_line` shortcodes expanded the same way, the version and the
+  commit, then a list of links for each section of Learn,
+  the contract, the API docs, the released versions' copies
+  (`fetch-released-docs.sh` takes them from the GitHub Releases) and the
   optional reading;
 - `llms-full.txt`: every twin but a project's (a section whose `_index.md`
-  has `extra.project = true`), which teaches people from nothing, and a page
+  has `extra.project = true`), which teaches people from nothing, a how-to
+  page's (`extra.skills = true`), as an agent has the skills themselves and
+  their 174 KB would crowd the budget, and a page
   written whole for a newcomer to programming, to making games or to Rust
   (`extra.newcomer`), nor the passages marked for one: an agent has the
   chapters, the API docs and the steps' sources. It keeps the passages for a
-  newcomer to Shuyi. It is one file, which fails above
-  `FULL_BUDGET_BYTES` (400 000 bytes, about 100 000 tokens). Raising it is
-  a change in a PR, on purpose;
+  newcomer to Shuyi. A table with a `New to` column, the glossary's, loses
+  the rows whose cell names only those newcomers, and a heading whose
+  table lost them all (ticket 2886); a row can't carry a mark, so the
+  column is the mark, and a word in it that names no newcomer fails. A section whose `_index.md` has `extra.lookup =
+  true`, the problem codes' (`errors.sh` sets it) and the guides'
+  (`cargo xtask site-data` sets it, ticket 2895), keeps its own page and
+  lists its pages under it, each title linked to its twin, since each is
+  read on its own, by name (ADR-0197). It is one file, which fails above
+  `FULL_BUDGET_BYTES` (400 000 bytes, about 100 000 tokens) and warns, on
+  the PR, within `FULL_MARGIN_BYTES` (20 000) of it. Raising it is a
+  change in a PR, on purpose;
 - the contract's schemas, `crates/cli/schemas/`, at
   `/contract/schemas/v<N>/`, with an `index.md`.
 
@@ -740,6 +763,13 @@ ticket 3413) writes each crate's API as text beside its HTML,
 and its deprecation from rustdoc's JSON. It needs the `api` job's nightly
 and `cargo-public-api` (the consts in `crates/xtask/src/api.rs`), which
 pages.yml installs.
+
+After it, `cargo xtask changes` writes the change feed into
+`public/changes/` from the live site's feed and the listings
+`api-text --plain` wrote (ticket 3455); `llms.txt` links it under
+*Changes*, and News links its `atom.xml` (ticket 3460), which pages.yml
+checks parses as XML. What it holds:
+[`docs/change-feed.md`](../docs/change-feed.md).
 
 Appendix A's table, *Coming from another engine*, is drawn from
 [`data/engine-terms.toml`](data/engine-terms.toml) by the `engine_terms`
@@ -762,6 +792,86 @@ zola build --output-dir public
 cargo xtask llms --public public --base-url http://127.0.0.1:1111/ --commit HEAD
 ```
 
+## The how-to pages
+
+`cargo xtask site-data` (`crates/xtask/src/how_to.rs`, ticket 2843)
+writes `content/learn/how-to/` before Zola runs, never committed: an
+`_index.md`, and for each `skills/<name>/SKILL.md` a page `<name>.md`.
+Its title is the skill's first `# ` heading, its description the skill's
+`description`, and its order the pack's `README.md` list. Its first line
+says it is written for a coding agent, and links its source on GitHub; a
+link to another skill's `SKILL.md` goes to that skill's page, a link to a
+file of the skill (`example.ron`, `references/…`) to the file on GitHub,
+and a `{{` or `{%` that opens a shortcode's call (a name, then `(`) is
+escaped as Zola escapes one (`{{/*` … `*/}}`); Zola shows any other, a
+workflow's `${{ … }}`, as written. The skill is the page's one home: a page
+that reads badly is fixed in its skill. The README and `skills/` name the
+site's host, so the host check below leaves `content/learn/how-to/` out.
+
+## The search
+
+The box at the end of the menu searches every page of the site: the book,
+the problem codes, the how-to pages, and the few pages outside Learn
+(ticket 2893). There is no service and no build step.
+
+- **The index.** `config.toml`'s `build_search_index = true` has Zola
+  write two files into the build's root: `search_index.en.js`, each
+  page's title and whole text with the index over them, and
+  `elasticlunr.min.js`, the engine that reads it
+  ([elasticlunr.js](http://elasticlunr.com/), MIT, compiled into Zola;
+  its license is `static/elasticlunr-LICENSE.txt`, and its row is in
+  [`THIRD_PARTY_ASSETS.md`](../THIRD_PARTY_ASSETS.md)). Neither is
+  committed. A section or a page is left out of the index with
+  `in_search_index = false` in its front matter; none is today.
+- **The box.** `base.html` holds it, a `form#site-search` with the
+  `hidden` attribute, and every text it shows, as the form's `data-*`.
+  `static/search.js` unhides it, so with no JavaScript there is no box.
+  No page loads the index: the script loads the engine and the index the
+  first time the box is focused, and says so under the box meanwhile.
+- **The results.** Every word typed must be in a page, a word in the
+  title counts three times a word in the text, and the start of a word
+  finds the word. The list shows the best eight, and always the best
+  page of each kind: where the best eight leave a kind out, its best
+  page takes the place of the last page of a kind listed more than once,
+  so a how-to isn't lost under chapters that say the word more often.
+  Each has its kind by
+  its address (`KINDS` in the script: *Book* under `learn/book/`,
+  *Problem code* under `learn/errors/`, *How-to* under `learn/how-to/`,
+  *News* under `news/`, *Site* for the rest), and ends with *Search the
+  API docs for …*, a link to `/api/shuyi/?search=<the words>`, rustdoc's
+  own search, which is there before the index has loaded and when no page
+  is found. A new section that should have its own kind adds a line to
+  `KINDS` and a `data-kind-<kind>` to the form; `tests/search.mjs` fails a
+  kind with no page or no name.
+- **The keyboard.** Down and Up move a mark through the list, round its
+  ends; Enter opens the marked result, or the first when none is marked;
+  Escape shuts the list. The focus stays in the box
+  (`aria-activedescendant` names the marked result), and the list shuts
+  when the focus leaves the box.
+- **The budget.** The box loads the index whole, so `check-build.sh`
+  fails a `search_index.en.js` over **4,854,000 bytes**: 1.5 times the
+  3,236,113 bytes it measured when the search was added (152 pages, built
+  at `https://one.invalid/first/`; about 400 kB as the host sends it,
+  gzipped). Every address in the index is whole, so a longer base URL
+  makes it bigger. Past the budget, leave a section out, or raise the
+  number there and here, saying why.
+- **The test.** `node tests/search.mjs <a built site>` loads the built
+  index with the built engine and calls the script's own `find`: "quick
+  start" lists the quick start first, "SH0001" that problem code's page,
+  and "rebinding" the input how-to page, each under its kind.
+
+## The install line
+
+`static/install.sh` and `static/install.ps1` install the prebuilt `shuyi`
+of a GitHub Release (ticket 3562), served at the site's root. A page gives
+the line that runs them with the `install_line` shortcode,
+`{{/* install_line(shell="sh") */}}` or
+`{{/* install_line(shell="powershell") */}}`, never with the address: the
+shortcode builds it with `get_url`, so a new base URL moves it too. `cargo
+xtask llms` and the docs search (`shuyi docs`) expand it, and `cargo xtask
+check-install` (`crates/xtask/src/install_lines.rs`) holds it, and every
+page that gives the line, to the same lines as the README and the skills.
+
 ## The checks
 
 CI's `site` job, on every pull request:
@@ -779,14 +889,19 @@ bash check-build.sh
 
 then builds the site once more and runs `cargo xtask llms` over it, so a
 shortcode left unexpanded, a broken `llms.txt` link or a full file over
-its budget fails before the merge. The API docs aren't built there, so
-their links are checked by `pages.yml`.
+its budget fails before the merge, and runs `node tests/ron-paint.mjs` and
+`node tests/search.mjs` over that build ([The playground](#the-playground),
+[The search](#the-search)). The API docs aren't built there, so
+their files are checked by `pages.yml`; the CI build holds each API link
+to a crate of `data/api.toml`, the one list `llms.txt` and `api-text`
+both read, and fails a published `shuyi*` crate with no row there, or a
+row naming no crate (ticket 3955).
 
 `cargo xtask check-book` checks the newcomers' marks ([Marking a
 passage](#marking-a-passage)), and that each term the book bolds has its
 row in the glossary ([The rules](#the-rules)). `zola check` checks the
 `@/` links and their anchors. `check-build.sh` fails on a fenced Rust block in the book, on a code block of a project's
-that isn't `bash`, and on an engine crate with no row in `data/api.toml`;
+that isn't `bash`;
 then it builds the site with two base URLs, fails if either output names
 the other's or lacks a page, if a step's page doesn't link its `play/` or
 follows no chapter, if an old address (`aliases`) doesn't send the reader
@@ -801,7 +916,9 @@ highlighting turned off, or if an example's preview isn't in the build as
 the example has it, or isn't in its card, or if an example's shot isn't
 in the build as the example has it, or a page that shows one has no
 picture of it with alt text, or if the draft example post is in the
-build or the template post is a page; built once more with `--drafts`, it
+build or the template post is a page, or if the search's index is
+missing or over its budget, or a page doesn't load `search.js` or has no
+hidden search box ([The search](#the-search)); built once more with `--drafts`, it
 fails unless the example is on News, in the feed, on its tag's page and in
 its tag's feed. The `test` job builds and
 tests `snippets/`.

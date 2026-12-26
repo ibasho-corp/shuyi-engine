@@ -3,7 +3,7 @@ id: "3337"
 title: A native crash leaves a crash report, with a minidump on Windows, and an ADR decides the release builds' Windows toolchain
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -85,9 +85,9 @@ the game and to `shuyi crash`.
 **The game:** it turns reports on with
 `CrashReports::new(APP.version).with_record_in_release()`
 (`crates/app/src/main.rs`; `gh search code --repo
-Zafnok/visions-of-shuyi 'CrashReports'`, pin `50472bbc`). It gets
+ibasho-corp/visions-of-shuyi 'CrashReports'`, pin `50472bbc`). It gets
 native-fault reports with no change. `gh search code --repo
-Zafnok/visions-of-shuyi 'minidump'` finds nothing, so minidumps are its
+ibasho-corp/visions-of-shuyi 'minidump'` finds nothing, so minidumps are its
 choice to turn on.
 
 ## Nick input

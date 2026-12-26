@@ -106,9 +106,12 @@ fn license_files_are_found_by_name_in_any_case_with_the_license_file() {
 }
 
 #[test]
-fn the_engines_crates_with_no_file_get_the_engines_texts() {
+fn the_engines_crates_get_the_engines_texts() {
     let (root, works) = fixture("engine");
-    assert_eq!(ENGINE_REPOSITORY, "https://github.com/Zafnok/shuyi-engine");
+    assert_eq!(
+        ENGINE_REPOSITORY,
+        "https://github.com/ibasho-corp/shuyi-engine"
+    );
     let game = find(&works, "game-web");
     assert_eq!(game.texts, engine_texts());
     assert!(game.texts[0].body.starts_with("MIT License"));
@@ -244,19 +247,20 @@ fn the_same_works_give_the_same_bytes() {
 }
 
 #[test]
-fn hello_grids_web_build_holds_macroquad_and_quad_snd_and_no_dev_or_build_crate() {
+fn hello_grids_web_build_holds_macroquad_and_its_sounds_decoder_and_no_dev_or_build_crate() {
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hello-grid");
     let works = crates(&example, "hello-grid", "wasm32-unknown-unknown", &[]).unwrap();
     let listed = names(&works);
-    for shipped in ["hello-grid", "macroquad", "quad-snd", "shuyi-core"] {
+    for shipped in ["hello-grid", "macroquad", "lewton", "shuyi-core"] {
         assert!(listed.contains(&shipped), "{shipped} in {listed:?}");
     }
     for left_out in ["insta", "autocfg"] {
         assert!(!listed.contains(&left_out), "{left_out} in {listed:?}");
     }
-    let snd = find(&works, "quad-snd");
-    assert_eq!(snd.license, "MIT/Apache-2.0");
-    assert!(snd.texts[0].body.contains("Copyright (c) Fedor Logachev"));
+    // The old sound's own crates are gone (ticket 3079).
+    for gone in ["quad-snd", "audrey"] {
+        assert!(!listed.contains(&gone), "{gone} in {listed:?}");
+    }
     assert_eq!(find(&works, "shuyi-core").texts, engine_texts());
     // A feature of the package is named through it.
     let tools = crates(

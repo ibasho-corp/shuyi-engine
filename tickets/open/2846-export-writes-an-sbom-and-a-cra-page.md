@@ -3,7 +3,8 @@ id: "2846"
 title: shuyi export writes an SBOM beside each package, and a page says what the engine gives a game for the EU Cyber Resilience Act
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -32,8 +33,9 @@ inside it, the engine included. Two dates matter:
 
 Free open-source software that is not monetised is largely outside the
 CRA, and an "open-source software steward" (Article 24) has lighter
-duties. So the engine's own position is a product question for Nick
-(decision ticket 3529). A game's maker has the duties whatever the
+duties. **From 3529 (done):** Nick decided the engine is a
+non-commercial open-source project, free and never charging money,
+sponsors or not (`D-2026-12-19.1`). A game's maker has the duties whatever the
 engine's position is. An engine that hands them an SBOM and a clear page
 saves every game that work.
 
@@ -72,11 +74,11 @@ What exists, checked on 2026-11-23:
   built, not what is in it. It moves into `release/` every file but
   `*.json`. Its `export.yml` uploads the packages, `*.debug` and the two
   reports.
-- `SECURITY.md` doesn't exist yet: 2005 writes it.
+- **From 4248 (done):** `SECURITY.md` is at the root.
 
 The game, checked on 2026-11-23 at its pin
 `50472bbcd3084555a61728a5d07518f720bd6514`:
-`gh search code --repo Zafnok/visions-of-shuyi 'ExportOutput'` finds only
+`gh search code --repo ibasho-corp/visions-of-shuyi 'ExportOutput'` finds only
 `docs/engine/pins.md`, which says twice "the game builds none of them
 field by field". `scripts/check-release-package.sh` reads
 `export-report.json` and lists the files of the package itself, never
@@ -90,8 +92,8 @@ finding 94.
 
 ## Nick input
 
-None. The engine's own CRA position (non-commercial project or steward)
-is Nick's, asked in 3529; this ticket works with either answer.
+None. The engine's own CRA position is Nick's answer to 3529
+(`D-2026-12-19.1`): a non-commercial open-source project.
 
 ## Scope
 
@@ -106,9 +108,9 @@ is Nick's, asked in 3529; this ticket works with either answer.
 - `Work` gains `origin`, Cargo's `source` of the crate (empty for a path
   crate). `Work` is `#[non_exhaustive]`, so the field is additive.
 - `ExportOutput` gains `sbom: Option<FileSize>`, the SBOM's path from
-  the export's folder and its size. A `Breaking:` line (no
-  `#[non_exhaustive]` on it), the contract's next version, the schema
-  regenerated.
+  the export's folder and its size: additive in Rust (**from 2096
+  (done)** it is `#[non_exhaustive]`), the contract's next version, the
+  schema regenerated.
 - The disclosure check knows the SBOM as made by this export.
 - Optional `cargo-auditable`: `shuyi.ron`'s `export.auditable: true`
   builds the desktop programs with `cargo auditable build`, which embeds
@@ -120,30 +122,28 @@ is Nick's, asked in 3529; this ticket works with either answer.
 - A page, `docs/cyber-resilience.md`: what the engine gives a game's
   maker for the CRA, and what stays theirs. Plainly not legal advice. A
   row for it in the docs map.
-- **Either order with 2005:** if 2005 is done, the page links
-  `SECURITY.md` for the supported versions and how to report a
-  vulnerability; if not, the page names the Security tab's private
-  reporting and says `SECURITY.md` comes with the first release, and
-  2005 links the page from `SECURITY.md` when it writes it.
-- **Either order with 3512:** if 3512 is done, the page's statement on
-  how the engine handles vulnerabilities links 3512's ADR on security
-  releases; if not, the page says the engine fixes only its latest
-  release (2005's policy), and 3512 adds the link to its ADR on this page
-  when it lands.
-- **Either order with 3529:** if 3529 is done, the CRA docs page states
-  the engine's own position (its section *The engine's own position*) as
-  Nick answered question 1 in `docs/decisions.md`; if not, the page says
-  the engine's own position is not decided yet, and 3529 adds that
-  paragraph when it lands.
+- **From 4248 (done):** the page links `SECURITY.md` for the supported
+  versions and how to report a vulnerability, and `SECURITY.md` gets one
+  line linking the page. Both links are this ticket's.
+- **From 3512 (done):** the page's statement on how the engine handles
+  vulnerabilities links
+  [ADR-0244](../../docs/adr/0244-security-releases.md) on security
+  releases.
+- **From 3529 (done):** the page's section *The engine's own position*
+  says the engine is a non-commercial open-source project under the
+  CRA (`D-2026-12-19.1`): free and open source, never charging money,
+  sponsors or not, so it takes on no duties of its own, and it still
+  gives a game's maker the SBOM and this page. Not legal advice.
 - Behaviour: every export writes one more file beside its package.
 
 **Out (do not do):**
-- `SECURITY.md` itself, the community files and the issue forms: 2005
-  and 2849.
-- How a security fix is released, advised and yanked: 3512.
-- Deciding the engine's CRA position, or whether the game's own CRA
-  duties are tracked on the game's side: 3529 asks Nick. This ticket
-  takes no position.
+- `SECURITY.md` itself: 4248; the community files and the issue forms:
+  1132 (parked).
+- How a security fix is released, advised and yanked: 3512 (done,
+  ADR-0244).
+- The engine's CRA position: Nick decided it in 3529
+  (`D-2026-12-19.1`). The game's own CRA duties: the game's ticket
+  `game#0938` (`D-2026-12-19.2`).
 - The game's third-party asset files (art, sound, fonts) as SBOM
   components. `NOTICES.txt` and 2223 list those; an SBOM here covers
   software components only.
@@ -239,12 +239,12 @@ into a new ticket.
       optional `export.auditable`, `NOTICES.txt`, the release's
       checksums and attestations, `cargo deny` and the weekly advisory
       check (ADR-0037), the supported-version policy and how to report
-      a vulnerability (the 2005 and 3512 clauses).
+      a vulnerability (the 4248 and 3512 clauses).
     - *What stays yours*: your own support period, your reports to
       ENISA's single reporting platform, your conformity assessment and
       technical documentation, and an SBOM of anything you add outside
       Cargo.
-    - *The engine's own position* (the 3529 clause).
+    - *The engine's own position* (the 3529 line above).
 11. Docs: a row for the page in `docs/README.md`'s first table; the SBOM
     file in `docs/targets/desktop.md`, `docs/targets/playdate.md`,
     `docs/contract.md`'s export section, `skills/shuyi-ship/SKILL.md` and
@@ -277,9 +277,8 @@ into a new ticket.
 - [ ] `docs/cyber-resilience.md` exists with the four sections, says it
       is not legal advice, cites each date by article, and follows the
       three either-order clauses; `cargo xtask check-docs` passes.
-- [ ] The completion notes have a `Breaking:` line for
-      `ExportOutput.sbom` with its `migration` block, and a `Behaviour:`
-      line for the new file beside every package.
+- [ ] The completion notes have a `Behaviour:` line for the new file
+      beside every package.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

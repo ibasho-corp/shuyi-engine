@@ -45,6 +45,7 @@ pub const TOP_SPEED: i32 = 4;
 
 /// What happened in a step of a [`Dot`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum DotEvent {
     /// It stopped here, its direction let go.
     Stopped {
@@ -57,6 +58,7 @@ pub enum DotEvent {
 
 /// A dot on an endless plane, in pixels, and how it moves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Dot {
     /// Where it is, across.
     pub x: i32,

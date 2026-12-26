@@ -1,11 +1,12 @@
 ---
 id: "2318"
-title: "Parked: Level layouts in the debug view: world layers, the camera's dead zone and bounds, sort keys, and Tiled and LDtk objects"
+title: "Level layouts in the debug view: world layers, the camera's dead zone and bounds, sort keys, and Tiled and LDtk objects"
 type: feature
 milestone: "Engine: real time"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2315", "1120", "1124"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2318 — Level layouts in the debug view
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): a follow-up of the parked world layers (1120) and map import (1124), so it starts after both are unparked and done, and after the debug view (2315). Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

@@ -49,6 +49,7 @@ pub const WINDOW_ICON_SIDES: [u32; 3] = [16, 32, 64];
 
 /// A problem of the `app` part.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AppProblem {
     /// An error or a warning.
     pub level: Level,

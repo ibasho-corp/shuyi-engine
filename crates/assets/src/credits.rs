@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audio::{self, AudioManifest};
 use crate::error::{ContentError, line_of};
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
 impl AssetKind for CreditsFile {
@@ -50,32 +50,24 @@ impl Default for CreditsRon {
     }
 }
 
-impl Format for CreditsRon {
+impl TextFormat for CreditsRon {
     type Asset = CreditsFile;
 
     fn id(&self) -> &'static str {
         "credits"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<CreditsFile, Vec<ContentError>> {
         let places = Places {
             audio_manifest: &self.audio_manifest,
             private_root: &self.private_root,
         };
-        from_source(file.shown(), text(file, bytes)?, &places)
+        from_source(file.shown(), text, &places)
     }
 }
 
@@ -102,6 +94,7 @@ pub const LICENSES: [&str; 15] = [
 /// The kinds of work the credits screen groups by, in the order it shows
 /// them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
+#[non_exhaustive]
 pub enum CreditGroup {
     /// Music tracks (from the audio manifest's music cues).
     Music,
@@ -239,6 +232,7 @@ impl CreditsFile {
 
 /// One work as the credits screen shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CreditEntry {
     /// The heading it goes under.
     pub group: CreditGroup,
@@ -252,15 +246,43 @@ pub struct CreditEntry {
     pub source: String,
 }
 
+impl CreditEntry {
+    /// The work `title` by `author` under `license`, found at `source`,
+    /// in the group `group`.
+    #[must_use]
+    pub fn new(
+        group: CreditGroup,
+        title: impl Into<String>,
+        author: impl Into<String>,
+        license: impl Into<String>,
+        source: impl Into<String>,
+    ) -> Self {
+        Self {
+            group,
+            title: title.into(),
+            author: author.into(),
+            license: license.into(),
+            source: source.into(),
+        }
+    }
+}
+
 /// Every credit the screen shows: sorted by group ([`CreditGroup::ALL`]),
 /// audio works by title within their group, the file's in file order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Credits {
     /// The entries, in display order.
     pub entries: Vec<CreditEntry>,
 }
 
 impl Credits {
+    /// The credits `entries`, in the order shown.
+    #[must_use]
+    pub const fn new(entries: Vec<CreditEntry>) -> Self {
+        Self { entries }
+    }
+
     /// The entries under `group`, in display order.
     pub fn in_group(&self, group: CreditGroup) -> impl Iterator<Item = &CreditEntry> {
         self.entries.iter().filter(move |e| e.group == group)
@@ -269,6 +291,7 @@ impl Credits {
 
 /// Where the game keeps what a credits file's errors point to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Places<'a> {
     /// The audio manifest, as errors show it (`base/audio/audio.ron`):
     /// where music and sound credits go.
@@ -276,6 +299,18 @@ pub struct Places<'a> {
     /// The private folder of bought files, as errors show it
     /// (`private`).
     pub private_root: &'a str,
+}
+
+impl<'a> Places<'a> {
+    /// The audio manifest at `audio_manifest` and the private folder at
+    /// `private_root`, as errors show them.
+    #[must_use]
+    pub const fn new(audio_manifest: &'a str, private_root: &'a str) -> Self {
+        Self {
+            audio_manifest,
+            private_root,
+        }
+    }
 }
 
 /// Parses and validates credits `source`, attributing errors to `file`

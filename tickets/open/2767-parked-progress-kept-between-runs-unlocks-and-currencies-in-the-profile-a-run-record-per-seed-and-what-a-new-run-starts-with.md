@@ -1,11 +1,12 @@
 ---
 id: "2767"
-title: "Parked: Progress kept between runs: unlocks and currencies in the profile, a run record per seed, and what a new run starts with"
+title: "Progress kept between runs: unlocks and currencies in the profile, a run record per seed, and what a new run starts with"
 type: feature
 milestone: "Engine: roguelikes"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: []
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2767 — Progress kept between runs
 
-> **Parked** (Nick, 2026-10-20, choosing roguelikes as a kind of game the engine serves, and 2026-10-22: "I also want support for roguelikes, and Diablo-likes"): like the other roguelike tickets, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -35,6 +36,14 @@ share storage.
 
 **Either order with 2110:** if 2110 is done, `Meta`'s saved form migrates through it; if not, a version number, and 2110 adds its part when it lands. Every `Storage` write is flushed (3045, done), so `Meta`'s is too.
 
+**A run must replay after the profile moved on.** Ending a run adds its
+record, and later unlocks and spending change the profile again. A hash of
+the profile at the start would never match it later, and a hash can't give
+the start back on another machine. So a run keeps what it started with,
+not a hash of it.
+
+Amended 2026-12-22 (audit): a run's record holds the unlocks and currencies it started with instead of a hash of `Meta`.
+
 ## Nick input
 
 None.
@@ -42,24 +51,29 @@ None.
 ## Scope
 
 **In:**
-- **`Meta`** in `shuyi_core::meta` (pure): unlocks (a set of the game's
-  ids), currencies (named counters, never below zero), and run records
-  (`RunRecord { seed, started_at_run: u32, measures: Vec<(String, i64)>,
-  ended: String }`, the measures and ending named by the game), with a
-  cap on records kept.
+- **`Meta`** in `shuyi_core::meta` (pure), in two parts:
+  - `MetaStart`: unlocks (a set of the game's ids) and currencies (named
+    counters, never below zero). It is the only part a run reads;
+  - the past runs, with a cap on how many are kept: `RunRecord { seed,
+    start: MetaStart, started_at_run: u32, measures: Vec<(String, i64)>,
+    ended: String }`, the measures and ending named by the game.
   - `unlock(id)`, `spend(currency, amount) -> Result`, `earn`, `record`;
-  - `hash()`; serialisable with a format version (2110's migrations if
+  - `MetaStart::hash()`, for the state hash of a run that holds it;
+    `Meta` is serialisable with a format version (2110's migrations if
     done).
 - **Kept in the profile** through the storage the engine has, one key
   per profile, written when a run ends (and flushed, as every `Storage`
   write is since 3045).
-- **The start of a run**: `Meta` is an argument to the game's run setup,
-  so a run is still its seed, its starting `Meta` hash and its commands:
-  a record of a run names the `Meta` hash it started from, and a replay
-  checks it.
+- **The start of a run**: the game's run setup takes a seed and
+  `&MetaStart`, never the profile. So a run is its seed, its `MetaStart`
+  and its commands. The game's own record type for `replay` (as the grid
+  template's `StageRecord`) holds all three, and a replay never reads the
+  profile. The docs show it with a small example.
 - **A runs screen** in `shuyi_ui::screens`: past runs with their seed,
-  measures and ending; choosing one copies its seed to start the same
-  floors again. Actions only.
+  measures and ending. Choosing one hands the game its seed and its
+  `MetaStart`, so the same floors come back even after a later unlock
+  changed the tables. What that run then earns goes to the profile as it
+  is now. Actions only.
 - Harness test and `frame-png` snapshot.
 
 **Out (do not do):**
@@ -71,7 +85,7 @@ None.
 
 ## Implementation steps
 
-1. `Meta` and its rules.
+1. `MetaStart`, `Meta` and their rules.
 2. Storage and the run-start contract.
 3. The runs screen; tests.
 
@@ -80,9 +94,12 @@ None.
 - [ ] Spending more than a currency holds is refused and changes
       nothing.
 - [ ] `Meta` survives a save round trip.
-- [ ] A replay of a run started from a different `Meta` hash fails with
-      a clear error.
-- [ ] A Harness test restarts a past run's seed from the runs screen.
+- [ ] A record made on a fresh profile replays to the same hashes after
+      ten more runs and two unlocks were added to the profile. The test
+      game's setup reads one of the two unlocks.
+- [ ] A record reads back from its RON equal, `MetaStart` included.
+- [ ] A Harness test restarts a past run from the runs screen after an
+      unlock, and gets the past run's first state.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

@@ -6,9 +6,13 @@ use core::alloc::{GlobalAlloc, Layout};
 
 use crate::Counts;
 
+pub mod calls;
+mod lanes;
 mod tagged;
 pub mod tags;
+mod thread;
 
+use lanes::{Claim, LANES, Lane, Lanes, Level, Part};
 pub use tagged::Tagged;
 
 /// A global allocator around `inner` that counts what is asked of it: the
@@ -34,16 +38,115 @@ pub use tagged::Tagged;
 /// also counts by memory tag ([`tags`]), with a header in front of each
 /// block ([`Tagged`]).
 ///
-/// On a target with atomics each count is one atomic read-modify-write, so
-/// any thread may allocate; on one without (an old ARM console) the
-/// counts are plain cells, and the target has one thread.
+/// **Any thread may allocate**, and with `std` none waits for another:
+/// each counts for itself, and a reading adds them up (ADR-0263). The live
+/// bytes and the calls are exact; a reading taken while other threads
+/// allocate may miss what they are in the middle of counting. The peak is
+/// exact while one thread allocates and frees between two readings, and
+/// otherwise within 64 KiB for each thread that does. On a target without atomics
+/// (an old ARM console) the counts are plain cells, and the target has one
+/// thread.
 #[derive(Debug)]
 pub struct CountingAlloc<A, T = Untagged> {
     inner: A,
-    live: Word,
-    peak: Word,
-    allocs: Word,
+    total: Total,
     tags: T,
+}
+
+/// The whole heap's counts.
+#[derive(Debug)]
+struct Total {
+    live: Level,
+    /// The calls already given by a reading.
+    taken: Word,
+    lanes: Lanes<TotalWords>,
+}
+
+/// One lane's part of the whole heap's counts.
+#[derive(Debug)]
+struct TotalWords {
+    live: Part,
+    /// The calls since the start, wrapping.
+    allocs: Word,
+}
+
+/// Who calls: its lane, and its current tag. Finding it counts the call
+/// as the thread's own ([`calls`]).
+#[derive(Clone, Copy)]
+struct Caller {
+    claim: Claim,
+    tag: u16,
+}
+
+impl Caller {
+    /// The caller of `alloc`, `alloc_zeroed` or `realloc`, the call
+    /// counted in `total` too.
+    fn allocating(total: &Total) -> Self {
+        let caller = thread::with(|thread| {
+            calls::count(&thread.allocs);
+            Self {
+                claim: thread.lane(),
+                tag: thread.tag(),
+            }
+        })
+        .unwrap_or(Self {
+            claim: Claim::shared(),
+            tag: tags::OTHER,
+        });
+        caller.claim.add(&total.lanes.of(caller.claim).allocs, 1);
+        caller
+    }
+
+    /// The lane of the caller of `dealloc`.
+    fn freeing() -> Claim {
+        thread::with(|thread| {
+            calls::count(&thread.frees);
+            thread.lane()
+        })
+        .unwrap_or(Claim::shared())
+    }
+}
+
+impl Total {
+    const fn new() -> Self {
+        Self {
+            live: Level::new(),
+            taken: Word::new(),
+            lanes: Lanes(
+                [const {
+                    Lane(TotalWords {
+                        live: Part::new(),
+                        allocs: Word::new(),
+                    })
+                }; LANES],
+            ),
+        }
+    }
+
+    fn parts(&self) -> impl Iterator<Item = &Part> + Clone {
+        self.lanes.used().map(|words| &words.live)
+    }
+
+    /// `size` more bytes live.
+    fn grew(&self, claim: Claim, size: usize) {
+        self.change(claim, size.cast_signed());
+    }
+
+    /// `size` fewer bytes live.
+    fn shrank(&self, claim: Claim, size: usize) {
+        self.change(claim, size.cast_signed().wrapping_neg());
+    }
+
+    /// A block of `old` bytes now `new` bytes: the live bytes moved by the
+    /// difference.
+    fn resized(&self, claim: Claim, old: usize, new: usize) {
+        self.change(claim, new.wrapping_sub(old).cast_signed());
+    }
+
+    fn change(&self, claim: Claim, more: isize) {
+        let part = &self.lanes.of(claim).live;
+        self.live.change(claim, part, more, || self.parts());
+    }
 }
 
 /// What a [`CountingAlloc::new`] counts by tag: nothing, and no header in
@@ -58,9 +161,7 @@ impl<A> CountingAlloc<A> {
     pub const fn new(inner: A) -> Self {
         Self {
             inner,
-            live: Word::new(),
-            peak: Word::new(),
-            allocs: Word::new(),
+            total: Total::new(),
             tags: Untagged,
         }
     }
@@ -69,26 +170,37 @@ impl<A> CountingAlloc<A> {
 impl<A, T> CountingAlloc<A, T> {
     /// The bytes allocated and not yet freed.
     pub fn live_bytes(&self) -> usize {
-        self.live.get()
+        self.total.live.live(self.total.parts())
     }
 
     /// The most bytes live at once since the start or the last
     /// [`reset_peak`](Self::reset_peak).
     pub fn peak_bytes(&self) -> usize {
-        self.peak.get()
+        self.total.live.peak(self.total.parts())
     }
 
     /// Starts the peak again from the bytes live now. A tag's peak
     /// ([`TagCounts::peak_bytes`](crate::TagCounts::peak_bytes)) stays.
     pub fn reset_peak(&self) {
-        self.peak.set(self.live.get());
+        self.total.live.reset_peak(self.total.parts());
     }
 
     /// The calls to `alloc`, `alloc_zeroed` and `realloc` since the last
     /// take (or the start), read and reset in one step; at most
     /// `u32::MAX`.
     pub fn take_allocs(&self) -> u32 {
-        u32::try_from(self.allocs.take()).unwrap_or(u32::MAX)
+        loop {
+            let taken = self.total.taken.get();
+            let calls = self.total.lanes.sum(|words| &words.allocs);
+            // Below zero when another thread's take saw calls this sum
+            // missed: they are in that one's answer.
+            let new = calls.wrapping_sub(taken).cast_signed().max(0);
+            let calls = taken.wrapping_add(new.cast_unsigned());
+            // Again, if another thread took some meanwhile.
+            if self.total.taken.changed(taken, calls) {
+                return u32::try_from(new).unwrap_or(u32::MAX);
+            }
+        }
     }
 
     /// All three: the live bytes, their peak, and the calls, taken
@@ -99,30 +211,6 @@ impl<A, T> CountingAlloc<A, T> {
             .with_peak_bytes(wide(self.peak_bytes()))
             .with_allocs(self.take_allocs())
     }
-
-    /// Counts a call that asked for `size` bytes and got `ptr`.
-    fn allocated(&self, ptr: *mut u8, size: usize) {
-        self.allocs.add(1);
-        if !ptr.is_null() {
-            self.grew(size);
-        }
-    }
-
-    /// `size` more bytes live, and the peak raised to them.
-    fn grew(&self, size: usize) {
-        let live = self.live.add(size);
-        self.peak.max(live);
-    }
-
-    /// A block of `old` bytes now `new` bytes: the live bytes moved by the
-    /// difference.
-    fn resized(&self, old: usize, new: usize) {
-        if new >= old {
-            self.grew(new - old);
-        } else {
-            self.live.sub(old - new);
-        }
-    }
 }
 
 // SAFETY: every method hands its call to `inner` unchanged, under the
@@ -130,17 +218,23 @@ impl<A, T> CountingAlloc<A, T> {
 // is `inner`'s, as `inner` gives it.
 unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A> {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let caller = Caller::allocating(&self.total);
         // SAFETY: the caller keeps `alloc`'s contract (a size above zero),
         // which is all `inner.alloc` asks.
         let ptr = unsafe { self.inner.alloc(layout) };
-        self.allocated(ptr, layout.size());
+        if !ptr.is_null() {
+            self.total.grew(caller.claim, layout.size());
+        }
         ptr
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        let caller = Caller::allocating(&self.total);
         // SAFETY: as `alloc`: the caller's layout, unchanged.
         let ptr = unsafe { self.inner.alloc_zeroed(layout) };
-        self.allocated(ptr, layout.size());
+        if !ptr.is_null() {
+            self.total.grew(caller.claim, layout.size());
+        }
         ptr
     }
 
@@ -148,23 +242,23 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A> {
         // SAFETY: the caller says `ptr` came from this allocator, so from
         // `inner`, with this `layout`.
         unsafe { self.inner.dealloc(ptr, layout) };
-        self.live.sub(layout.size());
+        self.total.shrank(Caller::freeing(), layout.size());
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         // SAFETY: the caller says `ptr` came from this allocator, so from
         // `inner`, with `layout`, and that `new_size` is valid for it.
         let moved = unsafe { self.inner.realloc(ptr, layout, new_size) };
-        self.allocs.add(1);
+        let caller = Caller::allocating(&self.total);
         if !moved.is_null() {
-            self.resized(layout.size(), new_size);
+            self.total.resized(caller.claim, layout.size(), new_size);
         }
         moved
     }
 }
 
-/// One count, a machine word, on a target with atomics: each change one
-/// atomic read-modify-write.
+/// One count, a machine word, on a target with atomics: any thread may
+/// read or write it.
 #[cfg(target_has_atomic = "ptr")]
 #[derive(Debug)]
 struct Word(core::sync::atomic::AtomicUsize);
@@ -189,18 +283,21 @@ impl Word {
         old.wrapping_add(n)
     }
 
-    fn sub(&self, n: usize) {
-        self.0.fetch_sub(n, core::sync::atomic::Ordering::Relaxed);
-    }
-
     /// Raises the count to `n`, if `n` is more.
     fn max(&self, n: usize) {
         self.0.fetch_max(n, core::sync::atomic::Ordering::Relaxed);
     }
 
-    /// The count, and 0 in its place.
-    fn take(&self) -> usize {
-        self.0.swap(0, core::sync::atomic::Ordering::Relaxed)
+    /// The count, and `n` in its place.
+    fn replace(&self, n: usize) -> usize {
+        self.0.swap(n, core::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Puts `n` in place of `old`, and says so; `false` if the count is no
+    /// longer `old`.
+    fn changed(&self, old: usize, n: usize) -> bool {
+        use core::sync::atomic::Ordering::Relaxed;
+        self.0.compare_exchange(old, n, Relaxed, Relaxed).is_ok()
     }
 }
 
@@ -243,18 +340,24 @@ mod single {
             new
         }
 
-        pub(super) fn sub(&self, n: usize) {
-            self.0.set(self.0.get().wrapping_sub(n));
-        }
-
         /// Raises the count to `n`, if `n` is more.
         pub(super) fn max(&self, n: usize) {
             self.0.set(self.0.get().max(n));
         }
 
-        /// The count, and 0 in its place.
-        pub(super) fn take(&self) -> usize {
-            self.0.replace(0)
+        /// The count, and `n` in its place.
+        pub(super) fn replace(&self, n: usize) -> usize {
+            self.0.replace(n)
+        }
+
+        /// Puts `n` in place of `old`, and says so; `false` if the count is
+        /// no longer `old`.
+        pub(super) fn changed(&self, old: usize, n: usize) -> bool {
+            let same = self.0.get() == old;
+            if same {
+                self.0.set(n);
+            }
+            same
         }
     }
 }

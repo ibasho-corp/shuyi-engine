@@ -172,19 +172,19 @@ over  135,181 1x7  path
 over  136,182 1x5  path
 over  137,183 1x3  path
 over  138,184 1x1  path
-over  124,172 6x4  background
-over  124,172 4x6  background
-over  142,172 6x4  background
-over  144,172 4x6  background
-over  124,192 6x4  background
-over  124,190 4x6  background
-over  142,192 6x4  background
-over  144,190 4x6  background
-over  125,173 4x2  cursor
-over  125,173 2x4  cursor
-over  143,173 4x2  cursor
-over  145,173 2x4  cursor
-over  125,193 4x2  cursor
-over  125,191 2x4  cursor
-over  143,193 4x2  cursor
-over  145,191 2x4  cursor
+over  124,172 6x4  background sort=300,0,0
+over  124,172 4x6  background sort=300,0,0
+over  142,172 6x4  background sort=300,0,0
+over  144,172 4x6  background sort=300,0,0
+over  124,192 6x4  background sort=300,0,0
+over  124,190 4x6  background sort=300,0,0
+over  142,192 6x4  background sort=300,0,0
+over  144,190 4x6  background sort=300,0,0
+over  125,173 4x2  cursor sort=300,0,0
+over  125,173 2x4  cursor sort=300,0,0
+over  143,173 4x2  cursor sort=300,0,0
+over  145,173 2x4  cursor sort=300,0,0
+over  125,193 4x2  cursor sort=300,0,0
+over  125,191 2x4  cursor sort=300,0,0
+over  143,193 4x2  cursor sort=300,0,0
+over  145,191 2x4  cursor sort=300,0,0

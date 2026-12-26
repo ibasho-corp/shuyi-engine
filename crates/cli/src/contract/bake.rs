@@ -33,7 +33,7 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use schemars::JsonSchema;
@@ -45,10 +45,12 @@ use shuyi_assets::format::{AssetKind, Formats};
 use shuyi_assets::image::PNG_SIGNATURE;
 use shuyi_assets::pack::{Bake, Baked, Index, Pack};
 
+use super::paths::{Unfit, emptiable, inside, readied};
 use super::{Answer, Op, Problem, codes, target};
 use crate::export::CONTENT;
 use crate::export::playdate;
 use crate::game::{GameBake, GameTools, code_of, is_unsupported};
+use crate::progress;
 use crate::project::{self, GameProgram, Project};
 
 pub mod sheet;
@@ -108,6 +110,7 @@ pub struct BakeInput {
 /// What `bake` made.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct BakeOutput {
     /// Every error of the sources: the pack is made only when there is
     /// none.
@@ -309,15 +312,17 @@ fn out_file(input: &BakeInput) -> String {
 /// The absolute path of `content`, a folder of the project at `root` written
 /// from it with `/`; or why it isn't one.
 pub fn content_folder(root: &Path, content: &str) -> Result<PathBuf, String> {
-    let outside = content.starts_with('/')
-        || content.contains([':', '\\'])
-        || content
-            .split('/')
-            .any(|part| matches!(part, "" | "." | ".."));
-    if outside {
+    // Inside the project as an output path is ([`inside`]), and written
+    // with `/` alone: the game's tool program is built with it.
+    let refused = if content.contains('\\') {
+        Some("it has a `\\`".to_owned())
+    } else {
+        inside(content).err().map(|why| why.to_string())
+    };
+    if let Some(why) = refused {
         return Err(format!(
             "the content root `{content}`: write it from the project's root, with `/`, and no \
-             empty part, `.` or `..`"
+             empty part, `.` or `..` ({why})"
         ));
     }
     let folder = root.join(content);
@@ -385,7 +390,7 @@ fn bake_content(project: &Project, content: &str, input: &BakeInput) -> Answer<B
         );
     };
     let out = out_file(input);
-    let ran = Command::new(crate::cargo())
+    let ran = crate::cargo_command()
         .args(content_cargo_args(program, input, &out))
         .current_dir(&project.root)
         .env(CONTENT, &folder)
@@ -425,31 +430,83 @@ fn audio_cache(project: &Project) -> PathBuf {
     playdate::audio::cache_dir(&project.root.join(OUT_DIR))
 }
 
-/// Writes the sounds and music `game` ships on `target` into `folder`, a
-/// folder of `project` from its root: how many files, or none if the game's
-/// tools offer no audio.
-fn bake_audio(
+/// The file that says `bake --audio` made a folder, so a later bake may
+/// empty it.
+pub(crate) const AUDIO_MARKER: &str = ".shuyi-bake-audio";
+
+/// What [`AUDIO_MARKER`] says to whoever opens it.
+const AUDIO_MARK: &str = "`shuyi bake --audio` made this folder, and each bake empties it: keep nothing of yours here.\n";
+
+/// Whether `--audio` may empty `folder`: an earlier bake marked it.
+fn made_by_bake(folder: &Path) -> bool {
+    folder.join(AUDIO_MARKER).is_file()
+}
+
+/// The failure of `--audio` on `folder`, which is `unfit`.
+fn unfit_audio(folder: &str, unfit: &Unfit) -> (codes::Code, String) {
+    (
+        codes::FILE,
+        format!(
+            "--audio `{folder}`: the folder {unfit}. Each bake empties it, so name a new or \
+             empty folder of its own, such as `dist/audio`; if an earlier bake made this one, \
+             delete it and bake again"
+        ),
+    )
+}
+
+/// The audio's folder, emptied and marked, and what to bake into it.
+struct Audio {
+    into: PathBuf,
+    jobs: Vec<playdate::audio::Job>,
+}
+
+/// Readies `folder`, a folder of `project` from its root, for the sounds and
+/// music `game` ships on `target`: its sources are read first, then what an
+/// earlier bake wrote there is removed, so it isn't taken for this one's.
+/// `None`, and no folder, if the game's tools offer no audio.
+fn ready_audio(
     game: &dyn GameTools,
     project: &Project,
     target: &str,
     folder: &str,
-) -> Result<Option<u32>, (codes::Code, String)> {
-    let shipped = match game.audio(target) {
-        Ok(shipped) => shipped,
-        Err(e) if is_unsupported(&e) => return Ok(None),
+) -> Result<Option<Audio>, (codes::Code, String)> {
+    let file_error = |e: String| (codes::FILE, format!("the game's audio: {e}"));
+    let jobs = match game.audio(target) {
+        Ok(shipped) => Some(playdate::audio::jobs(&shipped, &project.root).map_err(file_error)?),
+        Err(e) if is_unsupported(&e) => None,
         Err(e) => return Err((codes::GAME_ERROR, format!("the game's audio: {e}"))),
     };
-    let file_error = |e: String| (codes::FILE, format!("the game's audio: {e}"));
-    let jobs = playdate::audio::jobs(&shipped, &project.root).map_err(file_error)?;
-    let into = project.root.join(folder);
-    fs::create_dir_all(&into).map_err(|e| file_error(format!("{folder}: {e}")))?;
-    playdate::audio::bake(&jobs, &audio_cache(project), &into).map_err(file_error)?;
-    Ok(Some(u32::try_from(jobs.len()).unwrap_or(u32::MAX)))
+    let into = readied(&project.root, &project.root.join(folder), made_by_bake)
+        .map_err(|unfit| unfit_audio(folder, &unfit))?;
+    let Some(jobs) = jobs else {
+        return Ok(None);
+    };
+    fs::create_dir_all(&into)
+        .and_then(|()| fs::write(into.join(AUDIO_MARKER), AUDIO_MARK))
+        .map_err(|e| file_error(format!("{folder}: {e}")))?;
+    Ok(Some(Audio { into, jobs }))
 }
 
-/// Empties `input`'s audio folder, so what an earlier bake wrote there isn't
-/// taken for this one's; or why it can't be, or `input` has no target for it.
-fn clear_audio(project: &Project, input: &BakeInput) -> Result<(), (codes::Code, String)> {
+/// Writes `audio`'s files into its folder: how many there are.
+fn bake_audio(project: &Project, audio: Audio) -> Result<u32, (codes::Code, String)> {
+    let Audio { into, jobs } = audio;
+    playdate::audio::bake(&jobs, &audio_cache(project), &into)
+        .map_err(|e| (codes::FILE, format!("the game's audio: {e}")))?;
+    Ok(u32::try_from(jobs.len()).unwrap_or(u32::MAX))
+}
+
+/// Writes `bytes` to `file`, from the folder `root`, making its folder.
+fn write_under(root: &Path, file: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = root.join(file);
+    path.parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(&path, bytes))
+        .map_err(|e| e.to_string())
+}
+
+/// Why `input`'s audio can't be baked, before anything is written: it names
+/// no target, or a folder that isn't to be emptied. A check bakes no audio.
+fn check_audio(project: &Project, input: &BakeInput) -> Result<(), (codes::Code, String)> {
     let Some(folder) = &input.audio else {
         return Ok(());
     };
@@ -459,21 +516,20 @@ fn clear_audio(project: &Project, input: &BakeInput) -> Result<(), (codes::Code,
             "--audio bakes the sounds and music of a target: give --target too".to_owned(),
         ));
     }
-    let path = project.root.join(folder);
-    if path.exists() {
-        fs::remove_dir_all(&path).map_err(|e| (codes::FILE, format!("clear {folder}: {e}")))?;
+    if input.check {
+        return Ok(());
     }
-    Ok(())
+    emptiable(&project.root, &project.root.join(folder), made_by_bake)
+        .map(drop)
+        .map_err(|unfit| unfit_audio(folder, &unfit))
 }
 
 /// `bake`: `game`'s pack for `input`, written under `project`'s root, and its
 /// sounds and music if `input` asks; with a content root, those of the game's
 /// tool program built with it.
 pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answer<BakeOutput> {
-    if let Err((code, why)) = clear_audio(project, input) {
-        return Answer::failed(Op::Bake, code, why);
-    }
     if let Some(content) = &input.content {
+        // The program built with the folder takes `--audio`, and checks it.
         return bake_content(project, content, input);
     }
     let target = input.target.as_deref();
@@ -482,9 +538,15 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
     {
         return Answer::failed(Op::Bake, code, why);
     }
+    if let Err((code, why)) = check_audio(project, input) {
+        return Answer::failed(Op::Bake, code, why);
+    }
     if input.check {
         return check_file(game, project, input);
     }
+    // The stages a task's status counts (`crate::progress`).
+    let stage = |at, words: &str| progress::stage(at, 5, &format!("bake: {words}"));
+    stage(1, "reading the sources");
     let GameBake {
         bake,
         bundle,
@@ -493,6 +555,7 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         Ok(prepared) => prepared,
         Err(e) => return Answer::failed(Op::Bake, code_of(&e), e),
     };
+    stage(2, "baking the pack");
     let start = Instant::now();
     let baked = match bake.bake(&formats, &bundle, target) {
         Ok(baked) => baked,
@@ -507,39 +570,36 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         }
     };
     let bake_us = micros(start.elapsed());
+    // Emptied before the pack and the sheet are written: either may be in it.
+    let audio = match (&input.audio, target) {
+        (Some(folder), Some(target)) => match ready_audio(game, project, target, folder) {
+            Ok(audio) => audio,
+            Err((code, why)) => return Answer::failed(Op::Bake, code, why),
+        },
+        _ => None,
+    };
+    stage(3, "writing the pack");
     let file = out_file(input);
-    let path = project.root.join(&file);
-    let written = path
-        .parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| fs::write(&path, &baked.bytes));
-    if let Err(e) = written {
+    if let Err(e) = write_under(&project.root, &file, &baked.bytes) {
         return Answer::failed(Op::Bake, codes::FILE, format!("{file}: {e}"));
     }
     let (dithered, replaced) = one_bit_pictures(&baked, &bundle, target);
     if let Some(sheet) = &input.sheet {
         let drawn = opened(&baked.bytes, bake.stamp())
             .and_then(|pack| sheet::draw(&bundle, &pack, &dithered))
-            .and_then(|png| {
-                let path = project.root.join(sheet);
-                path.parent()
-                    .map_or(Ok(()), fs::create_dir_all)
-                    .and_then(|()| fs::write(&path, png))
-                    .map_err(|e| e.to_string())
-            });
+            .and_then(|png| write_under(&project.root, sheet, &png));
         if let Err(e) = drawn {
             return Answer::failed(Op::Bake, codes::FILE, format!("{sheet}: {e}"));
         }
     }
-    let audio_files = match (&input.audio, target) {
-        (Some(folder), Some(target)) => match bake_audio(game, project, target, folder) {
-            Ok(files) => files,
-            Err((code, why)) => return Answer::failed(Op::Bake, code, why),
-        },
-        _ => None,
+    stage(4, "baking the audio");
+    let audio_files = match audio.map(|audio| bake_audio(project, audio)).transpose() {
+        Ok(files) => files,
+        Err((code, why)) => return Answer::failed(Op::Bake, code, why),
     };
     let shown = |paths: Vec<String>| paths.iter().map(|p| bundle.display_path(p)).collect();
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    stage(5, "timing the loads");
     let pack = PackMade {
         file,
         target: input.target.clone(),

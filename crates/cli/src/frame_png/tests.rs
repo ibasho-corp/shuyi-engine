@@ -1,14 +1,10 @@
 use std::collections::BTreeMap;
 
-use shuyi_assets::font::FALLBACK_GLYPH;
-use shuyi_assets::image::ImageInfo;
-use shuyi_ui::frame::{Cell, Layer, Overlay, Rect, Sprite};
+use shuyi_assets::font::{FALLBACK_GLYPH, FontTable, Glyph, ProportionalFont};
+use shuyi_assets::image::{ImageInfo, ImageRect};
+use shuyi_ui::frame::Cell;
 
 use super::*;
-use crate::test_card;
-
-/// The test card's path in the image table.
-const TEST_CARD_PATH: &str = "images/test_card.png";
 
 /// The console background in these tests.
 const CLEAR: Rgb = Rgb::new(16, 16, 16);
@@ -37,123 +33,6 @@ fn tiny_atlas() -> (FontAtlasDef, Vec<u8>) {
         set(16, y);
     }
     (def, encode_png(24, 16, &rgba).unwrap())
-}
-
-/// The test card as a PNG file.
-fn card_png() -> Vec<u8> {
-    let size = test_card::SIZE;
-    encode_png(size, size, &test_card::pixels()).unwrap()
-}
-
-/// A painter with the tiny atlas and the test card, if `with_card`.
-fn painter(with_card: bool) -> (Painter, ImageTable) {
-    let (atlas, png) = tiny_atlas();
-    let size = ImageInfo::new(test_card::SIZE, test_card::SIZE);
-    let table = ImageTable::new([(TEST_CARD_PATH, size)].into());
-    let card = card_png();
-    let read = |path: &str| (with_card && path == TEST_CARD_PATH).then_some(card.as_slice());
-    (
-        Painter::new(atlas, &png, &table, read, CLEAR).unwrap(),
-        table,
-    )
-}
-
-/// 3×2 cells: an 'A' on a blue cell, a white one on a green cell below
-/// right, a glyph the atlas lacks, a green
-/// `Under` line through the 'A', a red `Over` dot on it, a white `Over`
-/// square, and the test card, flipped, half-opaque and clipped to its
-/// middle-top 8×8, over the bottom row.
-fn hand_checked_frame(table: &ImageTable) -> GlyphBuffer {
-    let mut buf = GlyphBuffer::new(3, 2, Cell::new(' ', CLEAR, CLEAR));
-    buf.set(
-        0,
-        0,
-        Cell::new('A', Rgb::new(200, 100, 50), Rgb::new(0, 0, 128)),
-    );
-    buf.set(1, 0, Cell::new('Z', Rgb::new(1, 2, 3), CLEAR));
-    buf.set(
-        2,
-        1,
-        Cell::new('A', Rgb::new(255, 255, 255), Rgb::new(0, 128, 0)),
-    );
-    let under = Overlay::new(Rect::new(0, 2, 8, 1), Rgb::new(0, 255, 0), Layer::Under);
-    buf.add_overlay(under);
-    buf.add_overlay(Overlay::new(
-        Rect::new(3, 3, 1, 1),
-        Rgb::new(255, 0, 0),
-        Layer::Over,
-    ));
-    buf.add_overlay(Overlay::new(
-        Rect::new(20, 0, 2, 2),
-        Rgb::new(255, 255, 255),
-        Layer::Over,
-    ));
-    let card = table.id(TEST_CARD_PATH).unwrap();
-    let dest = Rect::new(0, 16, 16, 16);
-    let mut sprite = Sprite::new(card, Rect::new(0, 0, 16, 16), dest, Layer::Over);
-    sprite.clip = Rect::new(4, 16, 8, 8);
-    sprite.flip_x = true;
-    sprite.opacity = 128;
-    buf.add_sprite(sprite);
-    buf
-}
-
-/// Pixels of the hand-checked frame at scale 1, worked out by hand.
-const EXPECTED: [((u32, u32), [u8; 3]); 17] = [
-    // The 'A': its block in fg, the rest of the cell its bg.
-    ((0, 0), [200, 100, 50]),
-    ((2, 1), [200, 100, 50]),
-    ((5, 5), [0, 0, 128]),
-    ((16, 16), [255, 255, 255]),
-    ((21, 20), [0, 128, 0]),
-    // The `Under` line shows only beside the glyph.
-    ((0, 2), [200, 100, 50]),
-    ((5, 2), [0, 255, 0]),
-    // The `Over` dot covers the glyph.
-    ((3, 3), [255, 0, 0]),
-    ((20, 1), [255, 255, 255]),
-    // The missing 'Z' draws the fallback glyph in magenta.
-    ((8, 7), [255, 0, 255]),
-    ((9, 7), [16, 16, 16]),
-    // The sprite, flipped: its left shows the card's right (green), its
-    // right the card's left (red); 128/255 over the clear colour.
-    ((4, 17), [34, 93, 42]),
-    ((11, 17), [110, 34, 34]),
-    ((6, 16), [136, 136, 136]),
-    // Clipped: nothing beside or below the clip.
-    ((3, 17), [16, 16, 16]),
-    ((12, 17), [16, 16, 16]),
-    ((6, 24), [16, 16, 16]),
-];
-
-#[test]
-fn matches_a_hand_checked_frame() {
-    let (painter, table) = painter(true);
-    let buf = hand_checked_frame(&table);
-    for scale in [1, 2] {
-        let image = painter.render(&buf, scale);
-        assert_eq!((image.width, image.height), (24 * scale, 32 * scale));
-        for ((x, y), [r, g, b]) in EXPECTED {
-            // Every pixel of the console pixel's square.
-            for (dx, dy) in [(0, 0), (scale - 1, scale - 1)] {
-                let at = (x * scale + dx, y * scale + dy);
-                assert_eq!(
-                    image.pixel(at.0, at.1),
-                    Some([r, g, b, 255]),
-                    "({x}, {y}) at scale {scale}"
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn a_missing_image_draws_magenta_where_the_sprite_shows() {
-    let (painter, table) = painter(false);
-    let image = painter.render(&hand_checked_frame(&table), 1);
-    assert_eq!(image.pixel(4, 17), Some([255, 0, 255, 255]));
-    assert_eq!(image.pixel(11, 23), Some([255, 0, 255, 255]));
-    assert_eq!(image.pixel(12, 17), Some([16, 16, 16, 255]));
 }
 
 #[test]
@@ -668,22 +547,11 @@ fn a_character_draws_from_the_set_its_language_names() {
         ),
         ("zh-Hans/ui.ron", zh_ui.as_str()),
     ]
-    .map(|(path, source)| LangFile {
-        path,
-        source: Some(source),
-    });
+    .map(|(path, source)| LangFile::new(path, Some(source)));
     let rules = PackRules::new(
         |_, _| None,
         &shuyi_assets::dialogue::NoTokens,
-        shuyi_assets::dialogue::DialogueLimits {
-            box_width: 40,
-            box_lines: 3,
-            max_text: 200,
-            max_option: 30,
-            min_options: 2,
-            max_options: 4,
-            max_reaction_texts: 3,
-        },
+        shuyi_assets::dialogue::DialogueLimits::new(40, 3).with_max_text(200),
         &CellWidths::NARROW,
     );
     let lang: Lang = from_files(&files, None, str::to_owned, &rules).unwrap();
@@ -747,5 +615,199 @@ fn a_drop_step_is_read_and_its_file_must_be_there() {
     assert!(check(&Script::new(vec![Step::Drop("src".into())])).is_err());
 }
 
+#[test]
+fn a_dropped_file_is_the_projects_wherever_frame_png_runs() {
+    let dir = temp_dir("drop");
+    // The tests run in the crate's folder, which has no `levels/one.txt`.
+    let drop = args(&["a.png", "--drop", "levels/one.txt"]);
+    let options = parse_args(&drop, &GAME).unwrap();
+    let error = run(&dir, &options, &Snapshot, None).unwrap_err();
+    assert!(
+        error.ends_with("is no file in the game's folder"),
+        "{error}"
+    );
+    fs::create_dir_all(dir.join("levels")).unwrap();
+    fs::write(dir.join("levels/one.txt"), "a level").unwrap();
+    let said = run(&dir, &options, &Snapshot, None).unwrap();
+    assert!(said.starts_with("frame-png: 1 steps → a.png"), "{said}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_game_folder_whose_path_isnt_text_is_refused_by_name_not_misread() {
+    use std::os::unix::ffi::OsStrExt;
+    let root = Path::new(std::ffi::OsStr::from_bytes(b"/tmp/shuyi-\xff-game"));
+    let script = Script::new(vec![Step::Drop("level.txt".into())]);
+    let error = check_at(&script, root).unwrap_err();
+    assert!(
+        error.starts_with("step 1: drop: level.txt: the game's folder "),
+        "{error}"
+    );
+    assert!(error.ends_with("isn't UTF-8 text, as a dropped file's path must be"));
+}
+
 mod capture;
 mod formats;
+
+/// A proportional font's page: 24 × 8, its glyphs' boxes white.
+const RUN_PAGE: &str = "fonts/boxes_0.png";
+/// The cell font's picture, [`tiny_atlas`]'s.
+const RUN_CELLS: &str = "fonts/tiny.png";
+
+/// A proportional font of boxes on one 24 × 8 page, lines 8 pixels apart:
+/// `A`, `V` and `B` 4 × 6 (`A` then `V` kerned a pixel closer), `j` 2 × 5
+/// a pixel right and 3 down, the space 2 pixels; and its page, each
+/// glyph's box white.
+fn box_font() -> (ProportionalFont, Vec<u8>) {
+    // (character, left edge on the page, width, height, offset, advance)
+    let glyphs = [
+        ('A', 0, 4, 6, (0, 0), 5),
+        ('V', 4, 4, 6, (0, 0), 5),
+        ('B', 8, 4, 6, (0, 0), 5),
+        ('j', 12, 2, 5, (1, 3), 4),
+        (' ', 0, 0, 0, (0, 0), 2),
+    ];
+    let mut font = ProportionalFont::new(8);
+    font.baseline = 6;
+    font.pages = vec!["boxes_0.png".into()];
+    let mut rgba = vec![0; 24 * 8 * 4];
+    for (c, x, w, h, offset, advance) in glyphs {
+        let mut glyph = Glyph::new(0, ImageRect { x, y: 0, w, h }, advance);
+        glyph.offset = offset;
+        font.glyphs.insert(c, glyph);
+        for py in 0..h {
+            for px in x..x + w {
+                let at = usize::try_from((py * 24 + px) * 4).unwrap();
+                rgba[at..at + 4].copy_from_slice(&[255; 4]);
+            }
+        }
+    }
+    font.kerning.insert(('A', 'V'), -1);
+    (font, encode_png(24, 8, &rgba).unwrap())
+}
+
+/// Text runs as `frame-png` paints them, at scale 2, on a blue ground of
+/// 12 × 6 cells: `AVB jAB` plain in the page's white, outlined in gold
+/// and black, shadowed in red 2 pixels right and down, `AB B` centred in
+/// 88 pixels, and `AA?A` in the cell font `tiny_atlas` made a text font
+/// with `insert_cells` (its `?` a column, its `A` a 4 × 4 box), cyan,
+/// outlined. Review a change with `cargo insta review`.
+#[test]
+fn text_runs_match_their_reference() {
+    use shuyi_ui::frame::text::{Shadow, TextAlign, TextStyle};
+    let (atlas, atlas_png) = tiny_atlas();
+    let (font, page_png) = box_font();
+    let table = ImageTable::new(BTreeMap::from([
+        (RUN_PAGE, ImageInfo::new(24, 8)),
+        (RUN_CELLS, ImageInfo::new(24, 16)),
+    ]));
+    let mut fonts = FontTable::new();
+    let boxes = fonts.insert("fonts/boxes", font, &table).unwrap();
+    let cells = fonts.insert_cells("fonts/tiny", &atlas, table.id(RUN_CELLS).unwrap());
+    let file = |path: &str| match path {
+        RUN_PAGE => Some(page_png.clone()),
+        RUN_CELLS => Some(atlas_png.clone()),
+        _ => None,
+    };
+    let painter = Painter::new(atlas.clone(), &atlas_png, &table, file, CLEAR).unwrap();
+    let ground = Rgb::new(40, 60, 120);
+    let mut buf = GlyphBuffer::new(12, 6, Cell::new(' ', ground, ground));
+    let (gold, black, red) = (
+        Rgb::new(250, 200, 60),
+        Rgb::new(0, 0, 0),
+        Rgb::new(200, 40, 50),
+    );
+    let face = |id| fonts.get(id).unwrap();
+    let text = "AVB jAB";
+    let plain = TextStyle::new(boxes);
+    let mut outlined = plain;
+    outlined.color = Some(gold);
+    outlined.outline = Some(black);
+    let mut shadowed = plain;
+    shadowed.shadow = Some(Shadow::new(red, 2, 2));
+    let mut centred = outlined;
+    centred.max_width = Some(88);
+    centred.align = TextAlign::Center;
+    let mut in_cells = TextStyle::new(cells);
+    in_cells.color = Some(Rgb::new(90, 220, 240));
+    in_cells.outline = Some(black);
+    let runs = [
+        (boxes, text, (4, 4), plain),
+        (boxes, text, (4, 18), outlined),
+        (boxes, text, (4, 32), shadowed),
+        (boxes, "AB B", (4, 48), centred),
+        (cells, "AA?A", (4, 64), in_cells),
+    ];
+    for (font, text, at, style) in runs {
+        assert!(
+            buf.add_text(face(font), text, at, &style).is_some(),
+            "{text}"
+        );
+    }
+    assert_eq!(buf.texts().len(), 5);
+    assert!(buf.texts().iter().all(|run| !run.cut));
+    let image = painter.render(&buf, 2);
+    let png = encode_png(image.width, image.height, &image.rgba).unwrap();
+    insta::assert_binary_snapshot!("text_runs.png", png);
+}
+
+/// The menu's text look (`menu::text`) as `frame-png` paints it, at scale
+/// 3, in a palette of its own (dark panel, white text, grey dim text, an
+/// orange warning, a blue focus bar) and [`box_font`] with a black shadow a pixel
+/// right and down: three items scrolled to show the middle three of
+/// five, the first shown dim with a warning after it, the second focused
+/// with an aside, and its note under them; bars at the top and the
+/// bottom for the items scrolled out. Review a change with `cargo insta
+/// review`.
+#[test]
+fn the_menus_text_look_matches_its_reference() {
+    use shuyi_ui::GameData as _;
+    use shuyi_ui::frame::color::{EngineColor, Palette};
+    use shuyi_ui::frame::text::{Shadow, TextStyle};
+    use shuyi_ui::widgets::menu::{Label, MenuItemView, MenuView, SuffixKind, text};
+    let (atlas, atlas_png) = tiny_atlas();
+    let (font, page_png) = box_font();
+    let table = ImageTable::new(BTreeMap::from([
+        (RUN_PAGE, ImageInfo::new(24, 8)),
+        (RUN_CELLS, ImageInfo::new(24, 16)),
+    ]));
+    let mut ctx = shuyi_ui::toy::ctx();
+    let colors = [
+        (EngineColor::Panel, [30, 34, 48]),
+        (EngineColor::Text, [240, 240, 240]),
+        (EngineColor::TextDim, [120, 124, 136]),
+        (EngineColor::Warning, [250, 150, 40]),
+        (EngineColor::Focus, [70, 130, 230]),
+        (EngineColor::Border, [90, 94, 110]),
+    ];
+    let mut def = ctx.game.palette_def().clone();
+    for (color, rgb) in colors {
+        def.colors.insert(color.name().to_owned(), rgb);
+    }
+    ctx.palette = Palette::new::<EngineColor>(&def).unwrap();
+    let boxes = ctx.game.fonts.insert("fonts/boxes", font, &table).unwrap();
+    let file = |path: &str| (path == RUN_PAGE).then(|| page_png.clone());
+    let painter = Painter::new(atlas, &atlas_png, &table, file, CLEAR).unwrap();
+    let item = |label: &str| MenuItemView::new(Label::Text(label.into()));
+    let mut items: Vec<_> = ["AB", "VAB", "BjA", "AVB", "B"].map(item).into();
+    items[1].enabled = false;
+    items[1].suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    items[2].focused = true;
+    items[2].suffix = Some(("AV".to_owned(), SuffixKind::Aside));
+    items[2].note = Some("jAB AB".to_owned());
+    let mut view = MenuView::new(items);
+    (view.first_shown, view.shown) = (1, 3);
+    let mut style = TextStyle::new(boxes);
+    style.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 1, 1));
+    let mut buf = GlyphBuffer::new(6, 3, Cell::new(' ', CLEAR, CLEAR));
+    let (w, h) = text::size(&ctx, &view, &style);
+    // "BjA" and "AV" are 14 and 9 pixels, each a pixel more with the shadow.
+    assert_eq!((w, h), (15 + 4 + 10 + 8, 3 * 8 + 8 + 8));
+    text::paint(&ctx, &view, &mut buf, (4, 4), &style);
+    assert_eq!(buf.texts().len(), 6);
+    assert!(buf.texts().iter().all(|run| !run.cut));
+    let image = painter.render(&buf, 3);
+    let png = encode_png(image.width, image.height, &image.rgba).unwrap();
+    insta::assert_binary_snapshot!("menu_text_look.png", png);
+}

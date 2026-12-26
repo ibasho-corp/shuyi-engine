@@ -1,15 +1,17 @@
 //! The player's settings: the engine's (the text speed, fullscreen, the
-//! sound groups' volumes, the frame cap, the language picked) and the
+//! sound groups' volumes, the frame cap, the picture's scale, the language picked, the motion,
+//! the shake strength and flashing) and the
 //! game's own, the map's look; saved as one RON record.
 
 #[allow(unused_imports)]
 use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
+use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::frame_cap::FrameCap;
 use shuyi::ui::settings::{
-    GameSettings, Settings, TextSpeed, Volumes, language_from_text, language_to_text,
-    read_old_volumes,
+    GameSettings, MAX_SHAKE_STRENGTH, Motion, Settings, TextSpeed, Volumes, language_from_text,
+    language_to_text, read_old_volumes,
 };
 
 /// How the stage is drawn: which of the engine's skins.
@@ -52,7 +54,11 @@ struct File {
     fullscreen: bool,
     volumes: Volumes,
     frame_cap: FrameCap,
+    scale: Option<ScaleMode>,
     language: Option<String>,
+    motion: Motion,
+    shake_strength: u8,
+    flashing: bool,
     #[serde(skip_serializing, deserialize_with = "shuyi::ui::settings::old_volume")]
     music_volume: Option<u8>,
     #[serde(skip_serializing, deserialize_with = "shuyi::ui::settings::old_volume")]
@@ -73,7 +79,11 @@ impl File {
             fullscreen: s.fullscreen,
             volumes: s.volumes.clone(),
             frame_cap: s.frame_cap,
+            scale: s.scale,
             language: language_to_text(s.language.as_ref()),
+            motion: s.motion,
+            shake_strength: s.shake_strength,
+            flashing: s.flashing,
             music_volume: None,
             sound_volume: None,
         }
@@ -97,7 +107,11 @@ impl GameSettings for Prefs {
         s.volumes = file.volumes;
         read_old_volumes(&mut s.volumes, file.music_volume, file.sound_volume, None);
         s.frame_cap = file.frame_cap;
+        s.scale = file.scale;
         s.language = language_from_text(file.language.as_deref());
+        s.motion = file.motion;
+        s.shake_strength = file.shake_strength.min(MAX_SHAKE_STRENGTH);
+        s.flashing = file.flashing;
         Ok(s)
     }
 }
@@ -116,7 +130,11 @@ mod tests {
         s.volumes.set(MUSIC, 3);
         s.volumes.set(SFX, 7);
         s.frame_cap = FrameCap::Off;
+        s.scale = Some(ScaleMode::Fit);
         s.language = shuyi::prelude::text::LangCode::new("ja");
+        s.motion = Motion::Reduced;
+        s.shake_strength = 40;
+        s.flashing = false;
         let saved = Prefs::to_ron(&s);
         assert_eq!(Prefs::from_ron(&saved), Ok(s));
         assert_eq!(
@@ -127,12 +145,20 @@ mod tests {
         // A save from before the frame cap reads the default.
         let old = Prefs::from_ron("Settings(look: Tiles)").map(|s| s.frame_cap);
         assert_eq!(old, Ok(FrameCap::Fps(60)));
+        // A save from before the scale picks none.
+        let old = Prefs::from_ron("Settings(look: Tiles)").map(|s| s.scale);
+        assert_eq!(old, Ok(None));
         // A save from before the language, or with text that isn't a tag,
         // picks none.
         let none = Prefs::from_ron("Settings(look: Tiles)").map(|s| s.language);
         assert_eq!(none, Ok(None));
         let odd = Prefs::from_ron("Settings(language: Some(\"?\"))").map(|s| s.language);
         assert_eq!(odd, Ok(None));
+        // A save from before the motion, the shake and flashing reads their
+        // defaults.
+        let old = Prefs::from_ron("Settings(look: Tiles)")
+            .map(|s| (s.motion, s.shake_strength, s.flashing));
+        assert_eq!(old, Ok((Motion::Full, 100, true)));
     }
 
     /// A save from before the loudness curve: its linear volumes are read

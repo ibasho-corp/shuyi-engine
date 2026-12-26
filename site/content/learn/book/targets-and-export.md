@@ -21,9 +21,12 @@ the engine that talks to that machine's window, files and sound. A game that nee
 a target has doesn't export there, and the tools say why before anyone builds for it.
 
 The profiles are the engine's
-[`targets/`](https://github.com/Zafnok/shuyi-engine/tree/main/targets) folder: `desktop`
+[`targets/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/crates/assets/targets) folder: `desktop`
 (Windows, Linux and macOS), `web` and `steam-deck` on the macroquad backend, and `playdate`
 for its own backend, with phones and the Switch planned.
+
+On the macroquad backend, sound plays through the engine's own mixer and its output on each
+system.
 
 **Exporting** means making the package a player downloads. The order to work in is: list your
 targets, check against them, and export.
@@ -70,6 +73,11 @@ machine, with a screen you couldn't test:
   lowest tier the look plays at, and the look's still below it. A debug build on the desktop
   shows another tier when `SHUYI_GRAPHICS` names one (`SHUYI_GRAPHICS=reduced`), to see a lesser
   target's stills without the device.
+
+  A look's data names its tier and stills as a `Motion` (`shuyi::assets::target`):
+  `motion: (lowest: Reduced, stills: { Minimal: (show: FirstFrame) })`. A skin draws what
+  `motion.drawn(tier)` says, and a content test hands every moving look to `target::check`,
+  which reports a tier with no still.
 
 A dropped file reaches the game's system hook (`Start::on_system`, or `BasicGame::on_system`
 on the short path) as
@@ -133,7 +141,9 @@ checks, for each target the game lists, that:
 - every screen's required actions bind to distinct inputs the target has
   ([chapter 4](@/learn/book/actions.md)). A target with no keyboard (a Steam Deck) plays with the
   buttons of the keymap file's table named after it, `targets: { "steam-deck": { … } }`; when the
-  actions don't fit, the screen changes, since the engine never folds actions onto fewer buttons;
+  actions don't fit, the screen changes, since the engine never folds actions onto fewer buttons.
+  A game that takes no controller has no buttons to check, and fails on a target with no
+  keyboard ([`SH3027`](@/learn/errors/sh3027.md));
 - on a one-bit target, every palette role has a pattern;
 - the `app` part keeps its rules, its icon is a square PNG of 512 pixels or more, and the files
   `app-info` writes are up to date. An id under `com.example.` is a warning: two games with it share
@@ -180,8 +190,8 @@ optimized, as you would for players. Serve that folder over HTTP and open it in 
 opened from the disk can't load its `.wasm`. The engine's examples on this site are such folders.
 
 The folder belongs to the build. Each build replaces everything in it, so a file from an older
-build can't ship, and keep nothing of your own there: `web.dist` that holds your project or a
-repository is refused. A server already running in the folder keeps serving the new build.
+build can't ship, and keep nothing of your own there: `web.dist` that holds your project, a
+repository or a `Cargo.toml` is refused. A server already running in the folder keeps serving the new build.
 
 ## Export
 
@@ -198,16 +208,20 @@ game for the target and writes into `dist/export/<target>/`:
   baked to ADPCM from what its tools' `GameTools::audio` names. A game adds a `playdate` feature and
   says how it starts with `shuyi_playdate::main!`, where `report = RunReport::new()` makes every run
   say in the console how its start went and how fast it runs ([the Playdate's
-  page](https://github.com/Zafnok/shuyi-engine/blob/main/docs/targets/playdate.md#the-run-report));
+  page](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/playdate.md#the-run-report));
 
 - `windows`: a zip of the `.exe`;
-- `linux`: a `tar.gz` that runs on any Linux with glibc 2.31 or newer;
-- `macos`: a folder with one `.app` for Apple silicon and Intel Macs, signed ad hoc;
+- `linux`: a `tar.gz` that runs on any Linux with glibc 2.31 or newer and ALSA's library
+  (`libasound.so.2`, on every desktop Linux and SteamOS; a bare container or server may lack it).
+  Players start `<bin>`, a launcher that runs the program `<bin>.bin` beside it, or, where a library
+  it needs is missing, names the library and the package to install, in a dialog too;
+- `macos`: a folder with one `.app` for Macs with Apple silicon (the M1 and later) on macOS 14.2 or
+  newer, signed ad hoc; Intel Macs aren't supported;
 - `web`: the web build's folder and a zip of it, `index.html` at its root, as itch.io takes it. A
   file in it that the build didn't make is refused by its path.
 
-Each desktop package builds on its own system: Windows on Windows, Linux on Linux, macOS on a Mac
-(CI has all three). Every package carries `NOTICES.txt`. The Windows and macOS ones also carry
+Each desktop package builds on its own system (CI has all three). Every package
+carries `NOTICES.txt`. The Windows and macOS ones also carry
 `HOW-TO-OPEN.txt`: they aren't signed by a developer, so a player opens them once by hand.
 
 Each desktop package also says who the game is, from `shuyi.ron`'s `app` part: its name, id,
@@ -222,10 +236,11 @@ and a program that still holds one is refused. Nor does it carry what only you n
 has no symbol table (the names of its functions), and a build without debug tools leaves out its
 log's info and debug lines. On Windows and Linux, `<package>.debug` beside the package keeps the
 symbols and line tables for reading crash reports, and is never shipped. A release `web` export needs
-Binaryen's `wasm-opt`, which makes the `.wasm` smaller; without it the export says how to install it,
-unless the `export` part says `wasm_opt: optional`.
+Binaryen's `wasm-opt`, which makes the `.wasm` smaller; missing or broken, the export says so before
+compiling, unless the `export` part says `wasm_opt: optional`.
 `export-report.json` beside it gives the version, the sizes, the check's warnings and the signing,
-and `--run` runs the package.
+and `--run` runs the package. `cargo shuyi try-package <archive>` starts a desktop one with no window
+and [reports how it went](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/desktop.md#a-start-without-a-window).
 
 A release build of the desktop or the web also ships the game's files as one *pack* beside the
 program, `<package>.pack`: every file of `files/`, its text read and stored in a binary form, so the
@@ -234,10 +249,18 @@ game's tools (`cargo shuyi bake`), checks that every asset in it reads the same 
 builds the program with the `packed` feature a new game has, which reads the pack in place of the files
 it would embed. In a `.app` the pack is in `Contents/Resources`. On the web the page fetches the pack
 and the game's `.wasm` together, starts the game once the pack's index has arrived, and streams the
-rest to it in the order the bake laid it, so name the folders your first frame reads with
-`Bake::first` and let your load wait for them ([the pack](@/learn/book/assets-and-formats.md#the-pack)). Any web
-host serves it, even `python -m http.server`. `cargo run` and `cargo shuyi run` still embed the files,
-so you never need a pack to play. A player who copies the program without its pack sees why the game can't start.
+rest to it in the order the bake laid it. A game made with `shuyi new` (a `BasicGame`) waits for its
+whole pack, the loading card counting its folders and files as they arrive, so a big pack means a longer
+card. A game with its own load names the folders its first frame reads with `Bake::first` and
+[waits for them](#size-and-speed) ([the pack](@/learn/book/assets-and-formats.md#the-pack)). Any web
+host serves it, even `python -m http.server`. On the default sound, it plays sound from an HTTPS page
+or one on `localhost` or a loopback address (`127.0.0.1`) only: the engine's sound in a browser needs
+what browsers give those pages alone, so a page opened over plain HTTP from another machine runs
+silent, and its log says why. `cargo run` and `cargo shuyi run` still embed the files,
+so you never need a pack to play. A player who copies the program without its pack sees why the game can't start. On
+desktop the program opens its pack by its index, so it starts without checking every file first: a
+file of the pack damaged after the export reads as missing when the game first asks for it, and the
+game's load says which.
 
 A game whose build needs a feature, or whose soundtrack ships as loose files, says so in the `export`
 part of `shuyi.ron`:
@@ -322,14 +345,14 @@ What a game must not give away, leave out of the build.
 Shipping it packed or hidden doesn't change that. Whatever the game decodes, draws, plays or simulates
 on the player's machine can be taken from that machine as it runs, by tools anyone can download, and
 no setting of the engine changes that
-([the research](https://github.com/Zafnok/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#5-runtime-extraction-on-desktop-defeats-any-at-rest-protection)).
+([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#5-runtime-extraction-on-desktop-defeats-any-at-rest-protection)).
 
 ## A public demo
 
 A demo that hides the rest of the game behind a menu still ships the rest of the game. A web demo is
 a published copy of every file and rule it was built with: anyone can open it, and every file is a
 download its page already makes
-([the research](https://github.com/Zafnok/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#4-the-web-build-is-the-cheapest-extraction-surface)).
+([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#4-the-web-build-is-the-cheapest-extraction-surface)).
 So a demo is built from
 less, as an *edition* of the game: `shuyi.ron`'s `editions` name each one, and `export --edition <name>`
 builds it, on any target.
@@ -428,7 +451,7 @@ long there starts with `Start::in_steps` instead of `Start::new`. You give it a 
 `Setup` and gives back a step, which the engine calls again and again. Each call does one small part (a
 file, a check) and gives `Progress::More`, until the last gives `Progress::done` with the game. On a PC or
 the web every step runs in one frame. On the Playdate a second's worth runs each frame, the loading card
-on the screen, and the [run report](https://github.com/Zafnok/shuyi-engine/blob/main/docs/targets/playdate.md#the-run-report)
+on the screen, and the [run report](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/playdate.md#the-run-report)
 says how long each frame took.
 
 A step can also say how far the load is: `Progress::Of { done, of }` means `done` of `of` units are done,
@@ -441,8 +464,64 @@ same bar. `of` may grow as the load finds more to read. Hello, Grid counts its s
 A step that needs something the platform hasn't given yet, such as a file the web page is still
 fetching, gives `Progress::Wait`. The engine runs no more steps in that frame, shows the card, and calls
 the same step again in the next frame. Without it a step on the web, where every step runs in one frame,
-would wait forever. A run recorded while its load waited plays back in a test, where nothing waits: the
+would wait forever. For files you don't write that by hand: `Arrivals::of(&["en.ron", "title/"])`, polled
+at the start of a step, gives the count and the wait to return until they have all arrived, then `None`
+(Hello, Grid's load does this too). A run recorded while its load waited plays back in a test, where nothing waits: the
 record counts the frames the load waited in as one.
+
+## On GitHub
+
+When you want your game on GitHub, with its CI running the gates on every change,
+the tools set it up with [`gh`](https://cli.github.com), GitHub's own command-line
+tool, signed in to your account (`gh auth login`):
+
+```bash
+cargo shuyi repos --dry-run
+cargo shuyi repos
+```
+
+The first says what it would make and changes nothing. The second makes it: a
+repository on your account named from the game (Moon Garden's is `moon-garden`),
+public unless you say `--visibility private`, since GitHub's CI is free for a public
+one, and it pushes the game there, `Cargo.lock` included. A game with private files also gets their
+private repository, with a README and a folder for each kind of file, the game
+pinned to it, and the read-only key and secret its CI reads them with. Anyone you
+give write access to the game's repository can read the private one too, since a
+workflow they push runs with that key. It creates these on your account, so a coding agent should ask you before running it. Run it
+again if a step fails: it makes only what isn't there. `shuyi doctor` lists `gh`
+and `ssh-keygen` as optional, since only this command needs them.
+
+It also sets git's hooks to the game's `scripts/git-hooks`, which [Fast
+compiles](@/learn/book/fast-compiles.md#many-worktrees) says more of.
+
+`shuyi new` asks the same when you make the game, and runs it for you: whether to
+put the game on GitHub, whether its repository is public, and which kinds of files
+(writing, sprites, sounds, music, data, or folders you name) go in a second, private
+repository, `<you>/moon-garden-assets`. Each answer has its flag (`--github`,
+`--no-github`, `--visibility`, `--private sprites,music` or `--private none`,
+`--private-folder files/levels`), and `--no-github` asks none of these. If a step fails, the
+game is still written: fix what it says, and run `cargo shuyi repos` in its folder.
+
+{% newcomer(to="programming", topic="a repository") %}
+A **repository** is a project's folder with the history of every change, kept by
+git. On GitHub, others can read it, and its CI runs on each change you push.
+{% end %}
+
+
+A game whose writing, art or sounds must not be copied from its public code (a
+story not out yet, art you bought) keeps them in a second, private repository.
+`--set private-files=yes --private-url https://github.com/<you>/<repo>.git` adds
+that part: `cargo shuyi private-assets` checks the private files out into
+`private/files/`, and the build lays them over the game's own files, a private
+file in place of the public one at its path. Without access, the game still builds
+and runs on its public files. The game's `AGENTS.md` says the rest, and its
+`shuyi-private-files` skill the steps of a change to them: a pull request in the
+private repository first, then one in the game's moving the commit it builds with.
+`cargo shuyi check-leaks`, which the game's CI runs, fails on a public file that
+quotes a line of the private scripts, a row of the private maps or a string of a
+private language pack or table, or copies a private file whole, naming the
+places but never the text, and on a CI job with the private files that caches its
+build or uploads it.
 
 ## Releasing
 
@@ -491,7 +570,7 @@ To let a few people play before the game is public, the stores' own tools are a 
 no cost: a Steam Playtest with limited signup, or release override keys and a password-protected beta
 branch, or an itch.io page set to Restricted with download keys. What they don't give: an NDA, a key
 you can take back from one person alone, or a way to tell who leaked a copy
-([the research](https://github.com/Zafnok/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#8-what-steam-and-itchio-already-give-for-free)).
+([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#8-what-steam-and-itchio-already-give-for-free)).
 For the last, [*Closed builds*](#closed-builds) below marks each person's copy: a deterrent, not
 proof.
 
@@ -500,10 +579,10 @@ proof.
 The day you first show the game in public, its idea can be copied from the footage alone: a
 clone needs no build of yours. Nothing stops that. Once a build is out, agents now port whole games from shipped
 programs as a matter of routine, so assume someone can rebuild yours from its files
-([the research](https://github.com/Zafnok/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#6-attacker-capability-has-moved-whole-game-ports-are-routine)).
+([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#6-attacker-capability-has-moved-whole-game-ports-are-routine)).
 Tools that add noise to pictures to spoil an AI's copy of a style are unproven on small sprites with
 few colors, so don't count on them for pixel art
-([the research](https://github.com/Zafnok/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#10-art-style-cloning-and-asset-side-protection)).
+([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#10-art-style-cloning-and-asset-side-protection)).
 What helps later is evidence: which pictures
 and clips are yours, which build made them, which store page is the real one, and when each
 existed. The **reveal kit** keeps that, made before the first trailer or screenshot goes out.
@@ -560,7 +639,7 @@ nothing opens.
 which copy leaked, not who leaked it: a copy can be stolen, or passed on. Two recipients who
 compare their copies find every mark and can remove them all, and changing a copy removes some of
 them. It deters a casual leak. It doesn't stop a determined one
-([the research](https://github.com/Zafnok/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#7-fingerprinting-the-build-artifact-to-trace-a-leak)).
+([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#7-fingerprinting-the-build-artifact-to-trace-a-leak)).
 
 A press, playtest or publisher build is a **closed build**: a copy you give one person before the
 public has the game. Make each recipient's copy from your release build, which needs the reveal
@@ -628,7 +707,7 @@ settings or saves, and it stays on the player's machine. The player sends it to 
 version in it is `shuyi.ron`'s `app.version`. On Windows and Linux its `frames` are the stack as
 offsets into the program, which that version's debug file turns into functions, files and lines:
 `cargo shuyi crash crash-<when>.ron --symbols <package>.debug`, with the debug file kept for that
-release ([crash-reports.md](https://github.com/Zafnok/shuyi-engine/blob/main/docs/crash-reports.md#reading-the-frames)).
+release ([crash-reports.md](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/crash-reports.md#reading-the-frames)).
 
 Beside the reports, in the `logs` folder, the game keeps its log: `latest.log` of the last run
 and `previous-1.log` to `previous-3.log` of the three before, a line each for its warnings, its errors
@@ -636,14 +715,14 @@ and a panic's message. A Windows release build has no console, so this is where 
 for the folder along with the report. Chasing a bug yourself, set `SHUYI_LOG` before you start the game
 for more detail: `SHUYI_LOG=debug` keeps every line of the engine's, and
 `SHUYI_LOG=warn,audio=debug,gilrs=info` the audio's and the controller library's, and they go to
-the terminal too ([the filter](https://github.com/Zafnok/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
+the terminal too ([the filter](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
 A log names files, and a file's path may name the player's
 account, so a game asks before it sends one anywhere ([the
-logs](https://github.com/Zafnok/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
+logs](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
 
 At the next start the game's load hears of it once, in `Setup::last_crash`: whether the player sees
-anything, and in what words, is up to the game. A panic the game survived, like a sound library's on a
-machine with no sound card, keeps its report but isn't offered as a crash. A game that gives `Start::crash_record` a function
+anything, and in what words, is up to the game. A panic the game survived, like one on a
+thread of its own, keeps its report but isn't offered as a crash. A game that gives `Start::crash_record` a function
 writing its record of play (the record its `replay` reads) gets that in the report too, on a computer,
 so a crash can be replayed to the panic; a game on the short path gives it to `BasicGame::crash_record`.
 A release build adds the record only if the game asks, with `CrashReports::with_record_in_release` or

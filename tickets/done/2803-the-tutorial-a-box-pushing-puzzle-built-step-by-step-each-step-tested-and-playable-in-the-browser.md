@@ -129,8 +129,8 @@ None.
 ## Acceptance criteria
 
 - [x] Ten steps, each building and passing its tests in CI.
-- [x] ~~Each step plays in the browser from its page.~~ (not fully
-      verified by hand: only step 10 was played; CI boots all ten.
+- [ ] ~~Each step plays in the browser from its page.~~ (not done:
+      verified by hand only in part: only step 10 was played; CI boots all ten.
       The remaining per-step browser-play evidence is ticket 2817.)
 - [x] Step 10's scene data has `moves` and `won`, and its actions keep
       the six names and undo (*The agent eval's reference*).

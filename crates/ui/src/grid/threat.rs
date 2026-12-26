@@ -21,7 +21,7 @@ use shuyi_core::Pos;
 use super::layout::Grid;
 use super::scene::{MapScene, ThreatView};
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
 
 /// How far short of the tile's middle an arrow's tip stops, in pixels.
 /// *Tunable.*
@@ -98,6 +98,7 @@ pub enum Start {
 
 /// The colours of the arrows and marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Colors {
     /// The arrow's line and barbs.
     pub arrow: Rgb,
@@ -378,7 +379,7 @@ pub fn threat_overlays_shaped(
     let mut out = Vec::new();
     let mut add = |rect: PxRect, color: Rgb| {
         if let Some(rect) = grid.zoomed(grid.corner, rect).intersect(&view) {
-            out.push(Overlay::new(rect, color, Layer::Over));
+            out.push(Overlay::new(rect, color, Layer::Over).with_sort(SortKey::UI));
         }
     };
     let draw = |enemy: Pos| match shape {
@@ -472,6 +473,28 @@ mod tests {
         let of = overlays.iter().filter(|o| o.color == color);
         of.map(|o| (o.rect.x, o.rect.y, o.rect.w, o.rect.h))
             .collect()
+    }
+
+    /// The tints are a mark of the interface (ADR-0245): a game's unit
+    /// keyed in [`SortKey::UNITS`] and added after them is drawn under them.
+    #[test]
+    fn a_unit_added_after_the_tints_is_drawn_under_them() {
+        use crate::frame::glyph_buffer::Cell;
+        let tints = threat_overlays(&threat(p(2, 2), &[p(4, 2)]), &grid(), Start::Middle, COLORS);
+        assert!(tints.len() >= 2, "{tints:?}");
+        assert!(tints.iter().all(|o| o.sort == SortKey::UI));
+        let mut buf = GlyphBuffer::new(20, 10, Cell::new(' ', COLORS.mark, COLORS.edge));
+        for &tint in &tints {
+            buf.add_overlay(tint);
+        }
+        let unit_color = Rgb::new(1, 2, 3);
+        let unit = Overlay::new(Rect::new(32, 32, 16, 16), unit_color, Layer::Over)
+            .with_sort(SortKey::UNITS.with_y(47));
+        buf.add_overlay(unit);
+        buf.seal();
+        let drawn = buf.overlays();
+        assert_eq!(drawn.first(), Some(&unit));
+        assert_eq!(drawn.len(), tints.len() + 1);
     }
 
     /// Every pixel the rectangles cover.
@@ -752,7 +775,7 @@ mod tests {
             .map(|o| {
                 let r = o.rect;
                 let rect = Rect::new(8 + 2 * r.x, 16 + 2 * r.y, 2 * r.w, 2 * r.h);
-                Overlay::new(rect, o.color, o.layer)
+                Overlay::new(rect, o.color, o.layer).with_sort(o.sort)
             })
             .collect();
         assert_eq!(twice, doubled);

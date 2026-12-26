@@ -3,7 +3,8 @@ id: "3449"
 title: "pr-size, its commit hook and the gates runner in shuyi-process, set up per repository"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3448"]
@@ -22,19 +23,26 @@ whether games get its tools.
 **What the game has.** Its `crates/xtask/src/pr_size.rs` (968 lines, 446
 before its tests) is a fork of the engine's `crates/xtask/src/pr_size.rs`
 (639). They share `numstat`, `untracked_lines`, `thousands`,
-`changed_files`, `repo_of`, `hook_input`, `hook_json`, `hook_answer` and
-`runs_a_pr_step`.
+`changed_files`, `repo_of`, `hook_input`, `hook_json`, `hook_answer` and,
+in the game's copy, `runs_a_pr_step` (the engine's is now `pr_step` in
+`crates/xtask/src/pr_size/command.rs`, ticket 3950).
 
-**What the game plans.** game#0145 ports the engine's gates runner
-(`crates/xtask/src/gates.rs`, 1,720 lines, engine 2054), about 900
-lines with its tests, and says so: "this ticket ports it rather than
-designing one".
+**The gates runner is ported already.** game#0145 is done: it ported the
+engine's runner (`crates/xtask/src/gates.rs`, engine 2054) into the game.
+So the game has its own copy of both, and only pr-size still differs
+enough to need a decision.
+
+**3448's answer decides this ticket too.** If Nick picks Shuyi Crew there,
+delete this ticket and 3448 together, after game#1423 (which has
+engine#3449 in its `blocked_by`) waits on the Shuyi Crew ticket instead.
 
 **What stays per repository.** The game's pr-size has rules the engine
 lacks: the moved-marker warnings (`changed_lines`, `touches`,
 `moved_warnings` and `moved_markers`, about 110 lines). Each repository
 keeps its own list of gates, read from its own `ci.yml` and
 `changes.yml`.
+
+**Either order with 4209:** if 4209 is done, move its concurrent fast-gates pool with the gates runner; if not, 4209 puts the pool where the runner then is.
 
 ## Nick input
 
@@ -64,6 +72,9 @@ None. 3448 asks Nick whether games get these tools.
   pr-size` and `cargo xtask gates` give the same output before and
   after.
 - The game's adoption: game#1423.
+- `pr_step`, which reads the hook's shell command: it stays in xtask,
+  which passes the step and its directory to `shuyi-process`. That crate
+  has no shell reader and may not depend on `shuyi-guard` (3448's limit).
 
 ## Implementation steps
 

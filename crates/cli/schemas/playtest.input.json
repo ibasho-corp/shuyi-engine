@@ -66,6 +66,16 @@
       "default": null,
       "minimum": 0
     },
+    "time": {
+      "description": "Stop after this many seconds, with the tries of the seeds every\nentrant finished.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
     "tries": {
       "description": "How many tries of each entrant.",
       "type": [
@@ -77,7 +87,7 @@
       "minimum": 0
     },
     "turns": {
-      "description": "The turn a try stops at if it hasn't ended.",
+      "description": "The turn a try stops at if it hasn't ended; in a game that steps in\ntime, the steps it stops after.",
       "type": [
         "integer",
         "null"

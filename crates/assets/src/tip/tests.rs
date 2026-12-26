@@ -11,24 +11,19 @@ enum Trigger {
     Swam,
 }
 
-const LIMITS: TipLimits = TipLimits {
-    text_lines: 2,
-    line_chars: 10,
-    title_chars: 6,
-    how_lines: 1,
-};
+const LIMITS: TipLimits = TipLimits::new(10, 2).with_title_chars(6).with_how_lines(1);
 
 fn rules_with<'a>(
     placeholder: &'a dyn Fn(&str) -> bool,
     face_problem: &'a dyn Fn(&str) -> Option<String>,
 ) -> TipRules<'a> {
-    TipRules {
-        limits: LIMITS,
-        widths: &CellWidths::NARROW,
+    TipRules::new(
+        LIMITS,
+        &CellWidths::NARROW,
         placeholder,
         face_problem,
-        default_face: "calm",
-    }
+        "calm",
+    )
 }
 
 /// Every error for tips `source`: placeholders `{Jump}` only, and no `sad`

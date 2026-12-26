@@ -51,7 +51,7 @@
       "description": "What it found or made; absent when it could not run.",
       "anyOf": [
         {
-          "$ref": "#/$defs/RunOutput"
+          "$ref": "#/$defs/StepOutput"
         },
         {
           "type": "null"
@@ -424,6 +424,29 @@
         "debug_entries"
       ]
     },
+    "PatchOp": {
+      "description": "One change of a JSON Patch (RFC 6902), at `path`, a JSON Pointer (RFC 6901) into the value.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "enum": [
+            "add",
+            "remove",
+            "replace"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "value": {
+          "description": "With `add` and `replace`: the value added, or now."
+        }
+      },
+      "required": [
+        "op",
+        "path"
+      ]
+    },
     "PerfSummary": {
       "description": "What a trace's records add up to.",
       "type": "object",
@@ -515,128 +538,6 @@
         "present",
         "spans",
         "heap_tags"
-      ]
-    },
-    "RunOutput": {
-      "description": "What `run` saw.",
-      "type": "object",
-      "properties": {
-        "dropped": {
-          "description": "The plays the cue rules dropped, in order (ADR-0139); each is under\n`sounds` too. Left out when none.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Dropped"
-          }
-        },
-        "events": {
-          "description": "What happened, in frame order, then the game's own events.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Event"
-          }
-        },
-        "frame": {
-          "description": "The last frame drawn, in the snapshot text format.",
-          "type": "string"
-        },
-        "frames": {
-          "description": "The frames run in all.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "log": {
-          "description": "The game's log, oldest first: its last lines.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/LogEntry"
-          }
-        },
-        "modules": {
-          "description": "The modules installed in the game, in install order, with the\nhooks the game calls on each.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ModuleEntry"
-          }
-        },
-        "perf": {
-          "description": "The frames' times, with `perf`: none without it, or when nothing\nwas measured.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PerfSummary"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "quit": {
-          "description": "The frame the game asked to quit in, if it did.",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "scene": {
-          "description": "The scene on screen, if a stage is open.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Scene"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "screens": {
-          "description": "The open screens, bottom first.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "session": {
-          "description": "How far the session record played, with `session`.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SessionPlayed"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sounds": {
-          "description": "The sound cues asked for, in order.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Sound"
-          }
-        },
-        "sounds_added": {
-          "description": "The sounds the game added at run time and hadn't removed at the\nend of the run, in cue order; left out when none.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/AddedSound"
-          }
-        },
-        "top_screen": {
-          "description": "The top screen's name; empty once every screen has closed.",
-          "type": "string"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "frames",
-        "top_screen",
-        "screens",
-        "frame",
-        "events",
-        "sounds",
-        "log",
-        "modules"
       ]
     },
     "Scene": {
@@ -832,6 +733,198 @@
         "mean"
       ]
     },
+    "StepOutput": {
+      "description": "What `step` saw: `run`'s answer, everything since the start; with\n`answer: \"new\"`, only what is new since the last answer that carried\nit.",
+      "type": "object",
+      "properties": {
+        "dropped": {
+          "description": "The plays the cue rules dropped, in order (with `answer: \"new\"`,\nthe new ones); left out when none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dropped"
+          }
+        },
+        "events": {
+          "description": "What happened, in frame order, then the game's own events; with\n`answer: \"new\"`, those since the last answer that carried them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        },
+        "frame": {
+          "description": "The last frame drawn, in the snapshot text format; with `answer:\n\"new\"`, empty when it is the last answer's (`frame_unchanged`).",
+          "type": "string"
+        },
+        "frame_unchanged": {
+          "description": "With `answer: \"new\"`, true when the frame is the last answer's.",
+          "type": "boolean"
+        },
+        "frames": {
+          "description": "The frames run in all.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "log": {
+          "description": "The game's log, oldest first: its last lines (with `answer: \"new\"`,\nthose since the last answer that carried it).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogEntry"
+          }
+        },
+        "modules": {
+          "description": "The modules installed in the game, in install order, with the\nhooks the game calls on each; empty with `answer: \"new\"` (they\ndon't change in a session: an `all` answer lists them).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModuleEntry"
+          }
+        },
+        "new_problems": {
+          "description": "The warnings and errors in the log since the last answer that\ncarried it: the limits name the first.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
+        },
+        "perf": {
+          "description": "Null: a session's `step` measures no times (`perf` reads them).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerfSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quit": {
+          "description": "The frame the game asked to quit in, if it did.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "run": {
+          "description": "The session's run: it rises by one at each `start` and `reset`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "scene": {
+          "description": "The scene on screen, null if no stage is open. With `answer:\n\"new\"`, left out when it is unchanged (`scene_unchanged`) or\npatched (`scene_patch`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scene"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scene_patch": {
+          "description": "With `answer: \"new\"`, the scene on the last one's screen and of its\nkind, whose data or text changed: the changes from the last scene's\ndata an answer carried, as RFC 6902 operations (`add`, `remove`,\n`replace`), to apply in order. Left out otherwise.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/PatchOp"
+          }
+        },
+        "scene_text": {
+          "description": "With `scene_patch`, the scene's text, if it changed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scene_unchanged": {
+          "description": "With `answer: \"new\"`, true when the scene is the last one an\nanswer carried.",
+          "type": "boolean"
+        },
+        "screens": {
+          "description": "The open screens, bottom first.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "session": {
+          "description": "Null: a session's `step` plays no record (`start` does).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionPlayed"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "since": {
+          "description": "With `answer: \"new\"`, the frames run at the last answer that\ncarried the events and the log (the earlier, if two did).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "sounds": {
+          "description": "The sound cues asked for, in order (with `answer: \"new\"`, the new\nones).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sound"
+          }
+        },
+        "sounds_added": {
+          "description": "The sounds the game added at run time and hasn't removed, in cue\norder; left out when none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AddedSound"
+          }
+        },
+        "top_screen": {
+          "description": "The top screen's name; empty once every screen has closed.",
+          "type": "string"
+        },
+        "unframed": {
+          "description": "The session's changes that no frame counts since its run started:\nit rises by one at each `step` that played a `debug` step or\nstopped part way. `expect` it with `run` and `frames`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "until": {
+          "description": "With `until`, whether it matched and at which frame; left out\notherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UntilAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "frames",
+        "top_screen",
+        "screens",
+        "frame",
+        "events",
+        "sounds",
+        "log",
+        "modules"
+      ]
+    },
     "TagClass": {
       "description": "What a memory tag names (ADR-0046 §6): the heap counter counts each\nblock under the innermost tag entered when it was allocated. Its number\nis the class a backend's counter keeps with each name\n([`MemoryScopes::tag`]); `Other` is 0, the class of the counter's own\n`other` and `overflow`.",
       "oneOf": [
@@ -933,6 +1026,27 @@
         "live_blocks",
         "allocated_bytes",
         "peak_bytes"
+      ]
+    },
+    "UntilAnswer": {
+      "description": "How a `step`'s `until` ended.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "description": "The frames run in all when it stopped.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "met": {
+          "description": "True if the value matched; false if `max_frames` ran first.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "met",
+        "frame"
       ]
     }
   }

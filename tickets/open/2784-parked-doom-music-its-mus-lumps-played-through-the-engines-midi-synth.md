@@ -1,11 +1,12 @@
 ---
 id: "2784"
-title: "Parked: DOOM's music: its MUS lumps turned to MIDI and played through the engine's MIDI synth"
+title: "DOOM's music: its MUS lumps turned to MIDI and played through the engine's MIDI synth"
 type: feature
 milestone: "Engine: demos"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2780", "2206"]
 nick_input: none
 completed:
@@ -13,13 +14,13 @@ completed:
 
 # 2784 — DOOM's music
 
-> **Parked** (Nick, 2026-11-03: the DOOM and Bad Apple tickets are open, after the maze chase; this one needs MIDI, 2205 and 2206, which Nick parked on 2026-10-17): it is parked with them. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): MIDI moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
 Nick, 2026-11-03 ([`docs/decisions.md`](../../docs/decisions.md),
 *Bad Apple and DOOM*). 2780 runs DOOM on the engine, from
-`github.com/Zafnok/shuyi-doom` (GPL), with its sound effects but no
+`github.com/ibasho-corp/shuyi-doom` (GPL), with its sound effects but no
 music. DOOM's music is in its WAD as **MUS** lumps (`D_*`), a compact
 form of MIDI. doomgeneric converts MUS to a standard MIDI file
 (`mus2mid.c`); playing it needs a MIDI synth, and the engine's is
@@ -35,7 +36,7 @@ None.
 
 ## Scope
 
-**In** (in `Zafnok/shuyi-doom`, unless it says this repository):
+**In** (in `ibasho-corp/shuyi-doom`, unless it says this repository):
 - Each `D_*` lump converted with doomgeneric's `mus2mid` when DOOM
   starts the song, and played through 2206's sequence cues, looping
   when DOOM asks. DOOM's music volume maps to the engine's music
@@ -45,6 +46,9 @@ None.
   synth voices if 2206 ships them.
 - Desktop and the web.
 - **This repository**: the PR moves the ticket to `done/`.
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - OPL (AdLib) emulation.

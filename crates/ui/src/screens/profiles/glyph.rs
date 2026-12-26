@@ -5,16 +5,28 @@
 //! about the look lives here; nothing here decides what the screen shows.
 //! Another look is another `paint` of the same view
 //! ([`ProfilesScreen::painted_by`](super::ProfilesScreen::painted_by)).
+//!
+//! It records the pointer's hit areas: each row (the panel's inner width)
+//! as its place in [`ProfilesView::rows`], under the default widget key;
+//! the menu of what can be done as its box ([`Hit::AREA`]), then each
+//! item's row as the item's index, under the menu's key
+//! ([`MenuView::widget`](crate::widgets::MenuView::widget)); the name
+//! grid and the questions under their own keys, as their painters record
+//! them. A game's own painter records the same.
 
 use super::RowKind;
 use super::view::{ActionsView, ProfilesView, RowView};
 use crate::ctx::{Ctx, GameData};
-use crate::frame::color::EngineColor;
+use crate::frame::color::{EngineColor, Rgb};
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::hit::{Hit, WidgetKey};
 use crate::prelude::*;
-use crate::screens::{print_centred, print_centred_styled};
+use crate::screens::{print_centered, print_centered_styled};
 use crate::widgets::ask;
-use crate::widgets::name_entry::glyph::{TYPING_HEIGHT, grid_height, paint_grid, paint_typing};
+use crate::widgets::name_entry::glyph::{
+    TYPING_HEIGHT, grid_height, paint_grid_in, paint_typing_in,
+};
 
 /// The panel's top and width, in cells; it is centred on the buffer's
 /// width (and no wider than it) and as tall as its rows ([`panel`]).
@@ -38,79 +50,85 @@ fn panel(rows: usize, buf: &GlyphBuffer) -> Rect {
 }
 
 /// A rect `w` wide (no wider than `buf`) and `h` tall in the middle of
-/// `buf`.
+/// `buf`, its top no higher than the buffer's.
 fn middle(buf: &GlyphBuffer, w: i32, h: i32) -> Rect {
-    let w = w.min(i32::from(buf.width()));
-    Rect::new(
-        (i32::from(buf.width()) - w) / 2,
-        ((i32::from(buf.height()) - h) / 2).max(0),
-        w,
-        h,
-    )
+    let rect = Rect::centered_in(buf.bounds(), w.min(i32::from(buf.width())), h);
+    Rect::new(rect.x, rect.y.max(0), rect.w, rect.h)
+}
+
+/// The look of the profiles' panel, in `style` with its border in
+/// `border`.
+fn look<G: GameData>(ctx: &Ctx<G>, style: BoxStyle, border: EngineColor) -> PanelLook {
+    let c = |e| ctx.palette.engine(e);
+    PanelLook::new(style, c(EngineColor::Text), c(EngineColor::Panel))
+        .with_border(c(border))
+        .with_title(c(EngineColor::Highlight))
 }
 
 /// Paints `view` over the whole of `buf`.
 pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuffer) {
     let c = |e| ctx.palette.engine(e);
-    let (black, bg) = (c(EngineColor::Background), c(EngineColor::Panel));
+    let black = c(EngineColor::Background);
     let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
     let panel = panel(view.rows.len(), buf);
     buf.fill_rect(buf.bounds(), Cell::new(' ', text, black));
-    buf.fill_rect(panel, Cell::new(' ', text, bg));
-    buf.draw_box(panel, BoxStyle::Single, c(EngineColor::Border), bg);
-    let title = format!(" {} ", view.title);
-    buf.print(panel.x + 2, panel.y, &title, c(EngineColor::Highlight), bg);
+    let look = look(ctx, BoxStyle::Single, EngineColor::Border);
+    let look = ctx.panel_look(PanelKind::Profiles, look);
+    buf.panel(panel, &look, Some(&view.title));
+    // What the box shows prints on the background the game gave it.
+    let bg = look.bg;
 
     let mut y = panel.y + 2;
-    for row in &view.rows {
+    for (i, row) in (0..).zip(&view.rows) {
         if row.kind == RowKind::Add {
             // A blank row between the profiles and the row that adds one.
             y += 1;
         }
-        paint_row(ctx, buf, row, &view.current_mark, panel.x, y);
+        paint_row(ctx, buf, (row, bg), &view.current_mark, panel.x, y);
+        let width = Rect::new(panel.x + 1, y, panel.w - 2, 1);
+        buf.hit_cells(width, WidgetKey::default(), i);
         y += 1;
     }
 
     if let Some(message) = &view.message {
         // One blank row under the panel.
         let y = panel.y + panel.h + 1;
-        print_centred(buf, y, message, c(EngineColor::Highlight), black);
+        print_centered(buf, y, message, c(EngineColor::Highlight), black);
     }
     if let Some(actions) = &view.actions {
         paint_actions(ctx, buf, actions);
     }
     if let Some(grid) = &view.grid {
         let rect = middle(buf, NAME_BOX_W, grid_height(grid));
-        paint_grid(&ctx.palette, buf, rect, grid);
+        paint_grid_in(ctx, buf, rect, grid);
     }
     if let Some(typing) = &view.typing {
         let rect = middle(buf, NAME_BOX_W, TYPING_HEIGHT);
-        paint_typing(&ctx.palette, buf, rect, typing);
+        paint_typing_in(ctx, buf, rect, typing);
     }
     if let Some(question) = &view.leaving {
-        ask::glyph::paint(&ctx.palette, question, buf);
+        ask::glyph::paint_in(ctx, question, buf);
     }
     if let Some(question) = &view.deleting {
-        ask::glyph::paint(&ctx.palette, question, buf);
+        ask::glyph::paint_in(ctx, question, buf);
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
-    print_centred_styled(buf, bottom, &view.help, colors);
+    print_centered_styled(buf, bottom, &view.help, colors);
 }
 
 /// Paints `row` on console row `y` of the panel at column `x`: the focused
 /// row's label is a highlight bar, the profile in use has `mark` beside
-/// it, a row that does nothing is dim.
+/// it, a row that does nothing is dim. It prints on `bg`, the panel's.
 fn paint_row<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
-    row: &RowView,
+    (row, bg): (&RowView, Rgb),
     mark: &str,
     x: i32,
     y: i32,
 ) {
     let c = |e| ctx.palette.engine(e);
-    let bg = c(EngineColor::Panel);
     let fg = if row.enabled {
         c(EngineColor::Text)
     } else {
@@ -118,8 +136,10 @@ fn paint_row<G: GameData>(
     };
     let label_x = x + LABEL_DX;
     if row.focused {
-        let bar = c(EngineColor::Focus);
-        buf.print(label_x - 1, y, &format!(" {} ", row.label), bg, bar);
+        buf.bar_label(label_x - 1, y, &row.label, bg, c(EngineColor::Focus));
+        let cells = Rect::new(label_x - 1, y, buf.text_cells(&row.label) + 2, 1);
+        let focus = FocusRow::new(PanelKind::Profiles, cells, bg).with_enabled(row.enabled);
+        ctx.focus_row(buf, &focus);
     } else {
         buf.print(label_x, y, &row.label, fg, bg);
     }
@@ -134,21 +154,25 @@ fn paint_row<G: GameData>(
 /// highlight bar.
 fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &ActionsView) {
     let c = |e| ctx.palette.engine(e);
-    let (bg, text) = (c(EngineColor::Panel), c(EngineColor::Text));
+    let text = c(EngineColor::Text);
     let items = &actions.menu.items;
     let labels: Vec<String> = items.iter().map(|i| ctx.label(&i.label)).collect();
     let widest = labels.iter().map(|l| buf.text_cells(l)).max();
     let w = widest.unwrap_or(0).max(buf.text_cells(&actions.title) + 2) + 6;
     let h = i32::try_from(items.len()).unwrap_or(0) + 4;
     let rect = middle(buf, w, h);
-    buf.fill_rect(rect, Cell::new(' ', text, bg));
-    buf.draw_box(rect, BoxStyle::Double, c(EngineColor::Focus), bg);
-    let title = format!(" {} ", actions.title);
-    buf.print(rect.x + 2, rect.y, &title, c(EngineColor::Highlight), bg);
-    for ((item, label), y) in items.iter().zip(&labels).zip(rect.y + 2..) {
+    let look = look(ctx, BoxStyle::Double, EngineColor::Focus);
+    let look = ctx.panel_look(PanelKind::Profiles, look);
+    buf.panel(rect, &look, Some(&actions.title));
+    // What the box shows prints on the background the game gave it.
+    let bg = look.bg;
+    let widget = actions.menu.widget;
+    buf.hit_cells(rect, widget, Hit::AREA);
+    for (i, ((item, label), y)) in (0..).zip(items.iter().zip(&labels).zip(rect.y + 2..)) {
+        buf.hit_cells(Rect::new(rect.x + 1, y, rect.w - 2, 1), widget, i);
         if item.focused {
-            let bar = c(EngineColor::Focus);
-            buf.print(rect.x + 2, y, &format!(" {label} "), bg, bar);
+            let at = (PanelKind::Profiles, bg);
+            ctx.focus_bar(buf, at, (rect.x + 2, y), label, (bg, c(EngineColor::Focus)));
         } else {
             buf.print(rect.x + 3, y, label, text, bg);
         }
@@ -268,6 +292,7 @@ mod tests {
                 answer(DeleteChoice::No, "No", true),
             ],
             keys: None,
+            widget: crate::frame::hit::WidgetKey::default(),
         });
         let buf = painted(&c, &v);
         let top = (i32::from(PC.rows) - ask::glyph::HEIGHT) / 2;
@@ -309,5 +334,28 @@ mod tests {
             "{}",
             row(&buf, top)
         );
+    }
+
+    #[test]
+    fn the_focused_profile_is_handed_to_the_game() {
+        let c = crate::toy::marked();
+        let v = view(vec![
+            profile("Mei", true, false),
+            profile("Ann", false, true),
+        ]);
+        let buf = painted(&c, &v);
+        let ann = (PanelKind::Profiles, " Ann ".to_owned());
+        assert_eq!(crate::toy::marked_text(&buf), [ann]);
+    }
+
+    #[test]
+    fn the_games_hook_frames_the_profiles_panel_by_its_kind() {
+        let c = crate::toy::framed();
+        let buf = painted(&c, &view(vec![profile("Mei", true, true)]));
+        let kind = crate::toy::kind_tile(PanelKind::Profiles);
+        assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
+        // Its title is the panel's, as before.
+        let top = panel(1, &buf).y;
+        assert!(row(&buf, top).contains("Profile"), "{}", row(&buf, top));
     }
 }

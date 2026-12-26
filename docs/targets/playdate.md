@@ -2,7 +2,7 @@
 
 What `shuyi export playdate` makes, what a game adds to run there, how to
 sideload it, and what doesn't work yet. The target's numbers are its
-profile's ([`targets/playdate.ron`](../../targets/playdate.ron)); the
+profile's ([`targets/playdate.ron`](../../crates/assets/targets/playdate.ron)); the
 backend is `shuyi-playdate` ([`crates/playdate`](../../crates/playdate/README.md)).
 The choices behind it are
 [ADR-0062](../adr/0062-the-playdate-backend-a-c-shim-a-one-bit-look-in-the-frames-look-and-a-game-library-built-as-a-static-library.md).
@@ -104,7 +104,7 @@ ships one language starts in it with `FirstLanguage::Fixed` instead.
 ## The game's stack
 
 The device gives the C stack about 10 KB, and a game's load or search can go
-deeper: a first device build of Visions of Shuyi crashed while loading, and the
+deeper: one game's first device build crashed while loading, and the
 same code used 15,256 bytes on a bigger stack. So on the device every call from
 the SDK into the game runs on a stack of its own from the heap, 64 KB unless
 the game says. The Simulator stays on the computer's stack, so it can run what

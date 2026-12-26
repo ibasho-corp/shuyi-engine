@@ -5,18 +5,18 @@ use std::any::Any;
 
 use shuyi::core::History;
 use shuyi::core::Pos;
-use shuyi::core::{Dir, TerrainId, TurnRules};
+use shuyi::core::{Dir, TurnRules};
 use shuyi::prelude::*;
 use shuyi::ui::frame::Palette;
 use shuyi::ui::grid::{
     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
-    Terrains, UnitPainter, WalkSpeeds, glyph,
+    TerrainLooks, UnitPainter, WalkSpeeds, glyph,
 };
+use shuyi::ui::screens::levels::LevelWon;
 
 use crate::Data;
 use crate::action::Action;
 use crate::level::TERRAIN_NAMES;
-use crate::levels::LevelWon;
 use crate::rules::{Command, Event, Puzzle};
 
 // ANCHOR: sounds
@@ -32,28 +32,16 @@ pub const WIN: &str = "win";
 /// The cells a level is shown in: all but the top and bottom rows.
 pub const AREA: Rect = Rect::new(0, 1, 48, 22);
 
-/// Each terrain's two glyphs and colors, by [`TerrainId`]: floor, wall,
-/// target.
-pub const TERRAIN_LOOKS: [([char; 2], &str, &str); 3] = [
-    ([' ', ' '], "floor_fg", "floor_bg"),
-    (['▓', '▓'], "wall_fg", "wall_bg"),
-    (['<', '>'], "target_fg", "floor_bg"),
-];
-
-/// The terrains as the skin sees them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Terrain;
-
-impl Terrains for Terrain {
-    fn name(&self, id: TerrainId) -> Option<&str> {
-        TERRAIN_NAMES.get(usize::from(id.0)).copied()
-    }
-
-    fn glyphs(&self, id: TerrainId) -> Option<TerrainGlyphs<'_>> {
-        let &(glyphs, fg, bg) = TERRAIN_LOOKS.get(usize::from(id.0))?;
-        Some(TerrainGlyphs::new(glyphs, fg, bg))
-    }
-}
+/// The terrains as the skin sees them: their names, and each one's two
+/// glyphs and colors, by terrain id: floor, wall, target.
+pub const TERRAINS: TerrainLooks = TerrainLooks::new(
+    TERRAIN_NAMES,
+    &[
+        TerrainGlyphs::new([' ', ' '], "floor_fg", "floor_bg"),
+        TerrainGlyphs::new(['▓', '▓'], "wall_fg", "wall_bg"),
+        TerrainGlyphs::new(['<', '>'], "target_fg", "floor_bg"),
+    ],
+);
 
 /// The glyph skin: two cells a tile.
 // check-text: not player text, the palette's names
@@ -183,7 +171,7 @@ impl Board {
     pub fn scene(&self, view: (i32, i32)) -> MapScene<Piece> {
         let tiles = self.puzzle.tiles();
         let player = self.puzzle.player();
-        let camera = Camera::centred_on(player, tiles.width(), tiles.height(), view);
+        let camera = Camera::centered_on(player, tiles.width(), tiles.height(), view);
         let mut scene = MapScene::new(camera.origin, view);
         scene.set_terrain(|pos| tiles.get(pos).copied());
         let targets = self.puzzle.targets();
@@ -295,7 +283,7 @@ impl Screen<Data> for Board {
         buf.print(right, 0, &view.moves, c(EngineColor::Text), bg);
         let last = i32::from(buf.height()) - 1;
         buf.print(1, last, &view.help, c(EngineColor::TextDim), bg);
-        let looks = Looks::new(palette, &Terrain, &ctx.game.own.lights);
+        let looks = Looks::new(palette, &TERRAINS, &ctx.game.own.lights);
         let scene = self.scene(Self::view_tiles());
         GLYPHS.paint(&looks, &scene, AREA, &Pieces { palette }, buf);
     }

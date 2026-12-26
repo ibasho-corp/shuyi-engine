@@ -1,19 +1,23 @@
-//! The sound device behind the `in-house-sound` feature (ADR-0066, ADR-0075): the
-//! shared player's rules over `shuyi-sound`'s mixer and `shuyi-sound-out`'s output.
+//! The sound device (ADR-0066, ADR-0075): the shared player's rules over `shuyi-sound`'s mixer and `shuyi-sound-out`'s output.
 //!
 //! The mixer stays on the game's thread until the first play, so that sounds loading
 //! at the start go straight into its bank, and then moves to the callback, which only
 //! ever applies what comes and mixes. From there:
 //!
-//! - **Commands** go as words through the mixer's own queue ([`Remote`]).
+//! - **Commands** go as words through the mixer's own queue ([`Remote`]). A stop, a
+//!   pause, a resume or a volume the queue has no room for, before a device's first
+//!   callback, waits here and goes first once it has (`kept`).
 //! - **Sounds and streams** go through a hand-over of boxes, which the callback fills
 //!   in and sends back to be freed here: it allocates and frees nothing. This side
 //!   names their places ([`Remote::reserve_sound`]), so nothing waits on the audio
 //!   thread, and a play sent after its sound always finds it (`Inbox::apply_with`).
+//!   A job that empties a place, refused while every box is away, waits here and goes
+//!   once one comes back (`emptying`): a place is never lost to a late callback.
 //! - **Music and voices** stream. A [`Feeding`] on a worker decodes ahead into a ring
 //!   a track's length doesn't change. It loops by starting its decoder again, so a
 //!   loop's way back is in the ring before the mix gets there; round a loop region,
-//!   the decoder of an Ogg file seeks to the region's exact frame. In the browser there
+//!   the decoder of an Ogg file seeks to the region's exact frame. A WAV, FLAC or MP3
+//!   track streams the same way, and goes round a region by decoding from its start. In the browser there
 //!   are no threads, and the feeding is done as the page asks for frames.
 //!
 //! **What the web hands the adapters.** A library's panic stops the program there, as
@@ -29,19 +33,24 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use shuyi_assets::audio::LoopRegion;
 use shuyi_platform::audio::player::{Backend, Looping};
+use shuyi_sound::flac::FlacSource;
 use shuyi_sound::mix::queue::{Inbox, Remote};
 use shuyi_sound::mix::stream::{self, Feeder, LoopedRegion};
 use shuyi_sound::mix::{
-    Config, Mixer, Params, Region, SharedPcm, SoundId, StreamId, UNITY, VoiceId,
+    Config, Full, Mixer, Params, Region, SharedPcm, SoundId, StreamId, UNITY, VoiceId,
 };
+use shuyi_sound::mp3::Mp3Source;
 use shuyi_sound::vorbis::{SEEK_LEAD, VorbisSource};
 use shuyi_sound::wav::WavSource;
 use shuyi_sound::{Channels, Error, Limits, Pcm, PcmFormat, Source, read_all};
-use shuyi_sound_out::{HandOut, HandTo, Output, OutputConfig, handover};
+use shuyi_sound_out::{HandOut, HandTo, Output, OutputConfig, OutputError, handover};
 use shuyi_ui::audio::{Samples, SharedSamples};
 
 #[cfg(not(target_arch = "wasm32"))]
-use super::native_music::Pending;
+use super::pending::Pending;
+
+mod kept;
+use kept::Kept;
 
 /// The most voices at once: what the cue rules let sound, while no manifest says.
 const VOICES: usize = 32;
@@ -61,24 +70,49 @@ const FEED_FRAMES: usize = 4096;
 const BLOCK_FRAMES: u32 = 256;
 /// A volume change's ramp, in milliseconds: a step in a mix's level clicks.
 const VOLUME_RAMP_MS: u64 = 8;
-/// The mix's rate when the device doesn't say: the corpus's own.
+/// The mix's rate when the device isn't asked ([`ASKS_THE_RATE`]) or doesn't say:
+/// the corpus's own.
 const DEFAULT_RATE: u32 = 44_100;
+/// Whether the backend asks the device its rate before it opens the output, on the
+/// game's thread: not on Windows. There the answer is an audio client activated on
+/// the device, which waits on a device asleep as its stream's build does: on a
+/// Realtek laptop's S/PDIF output it held the game's thread 0.56 to 2.5 s after a
+/// quiet minute, and 0.17 to 0.43 s warm, never within a frame. The
+/// mix is then [`DEFAULT_RATE`]'s, fixed from its start, and WASAPI's shared-mode
+/// stream takes it and converts to the device's itself (CPAL's output streams ask
+/// for `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM`). Elsewhere the device's own rate is
+/// still asked: on macOS CPAL sets a device's own rate to what its stream asks, for
+/// every program that plays on it, and neither there nor on Linux was a hold
+/// measured.
+const ASKS_THE_RATE: bool = !cfg!(windows);
+
+/// What a play is told while a stop, a pause or a volume sent before it still
+/// waits for room in the queue.
+const QUEUE_FULL: &str = "the sound queue is full: a sound was skipped";
+
+/// What a file of none of the kinds is told.
+const UNREAD: &str = "not a readable OGG, WAV, FLAC or MP3 file";
 
 /// A file's kind, from what it starts with: an asset kind's formats, not its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Wav,
     Ogg,
+    Flac,
+    Mp3,
 }
 
 impl Kind {
+    /// As `shuyi-assets`' formats sniff them: an MP3 file starts with an `ID3v2`
+    /// tag, or a frame's sync (eleven bits set).
     fn of(bytes: &[u8]) -> Result<Self, String> {
-        if bytes.starts_with(b"RIFF") {
-            Ok(Self::Wav)
-        } else if bytes.starts_with(b"OggS") {
-            Ok(Self::Ogg)
-        } else {
-            Err("not a readable OGG or WAV file".to_owned())
+        match bytes {
+            [b'R', b'I', b'F', b'F', ..] => Ok(Self::Wav),
+            [b'O', b'g', b'g', b'S', ..] => Ok(Self::Ogg),
+            [b'f', b'L', b'a', b'C', ..] => Ok(Self::Flac),
+            [b'I', b'D', b'3', ..] => Ok(Self::Mp3),
+            [0xff, second, ..] if second & 0xe0 == 0xe0 => Ok(Self::Mp3),
+            _ => Err(UNREAD.to_owned()),
         }
     }
 }
@@ -89,6 +123,8 @@ fn decode(bytes: &[u8]) -> Result<SharedPcm, String> {
     let pcm = match Kind::of(bytes)? {
         Kind::Wav => WavSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
         Kind::Ogg => VorbisSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
+        Kind::Flac => FlacSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
+        Kind::Mp3 => Mp3Source::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
     };
     pcm.map(SharedPcm::new).map_err(|e| e.to_string())
 }
@@ -96,7 +132,8 @@ fn decode(bytes: &[u8]) -> Result<SharedPcm, String> {
 /// `samples` a game made, as the bank holds them: copied as they are.
 fn pcm_of(samples: &Samples) -> Result<SharedPcm, String> {
     let limits = Limits::default();
-    let format = PcmFormat::new(samples.rate(), u32::from(samples.channels()), &limits);
+    let format = Channels::from_count(u32::from(samples.channels()))
+        .and_then(|channels| PcmFormat::new(samples.rate(), channels, &limits));
     let pcm = format.and_then(|format| Pcm::new(format, samples.samples().to_vec(), &limits));
     pcm.map(SharedPcm::new).map_err(|e| e.to_string())
 }
@@ -122,7 +159,8 @@ fn track_limits() -> Limits {
 /// A source of a track's bytes, decoding as it is asked, going round `region` if it
 /// has one. An Ogg file's way round a region that starts far in is an exact seek,
 /// so the intro isn't decoded again on the worker each time round:
-/// decoding a long one would hold the ring up past what it holds.
+/// decoding a long one would hold the ring up past what it holds. A FLAC or MP3
+/// file's starts its decoder again, as a WAV file's does.
 fn track_source(track: &Track, region: Option<Region>) -> Result<Box<dyn Source + Send>, String> {
     let limits = track_limits();
     let bytes = Arc::clone(&track.bytes);
@@ -133,6 +171,25 @@ fn track_source(track: &Track, region: Option<Region>) -> Result<Box<dyn Source 
             looping(
                 first,
                 move || WavSource::new(Arc::clone(&bytes), &limits),
+                region,
+            )
+        }
+        Kind::Flac => {
+            let first = FlacSource::new(Arc::clone(&bytes), &limits).map_err(failed)?;
+            looping(
+                first,
+                move || FlacSource::new(Arc::clone(&bytes), &limits),
+                region,
+            )
+        }
+        // `Track::new` read the length: a play and each time round skip the walk over
+        // the frames that finds it, which on a long file without a LAME tag would hold
+        // the worker up.
+        Kind::Mp3 => {
+            let first = Mp3Source::unscanned(Arc::clone(&bytes), &limits).map_err(failed)?;
+            looping(
+                first,
+                move || Mp3Source::unscanned(Arc::clone(&bytes), &limits),
                 region,
             )
         }
@@ -158,7 +215,7 @@ pub struct Track {
     name: Arc<str>,
     bytes: Arc<[u8]>,
     kind: Kind,
-    /// How long it plays, if it is an OGG file.
+    /// How long it plays, if it is an OGG, FLAC or MP3 file that says.
     length_ms: Option<u32>,
     /// Its frames a second.
     rate: u32,
@@ -173,17 +230,38 @@ impl Track {
     /// player says why.
     fn new(path: &str, bytes: Vec<u8>) -> Result<Self, String> {
         let kind = Kind::of(&bytes)?;
-        let length_ms = shuyi_assets::audio::ogg_length_ms(&bytes);
         let limits = track_limits();
         let failed = |e: Error| e.to_string();
-        let (rate, file_region) = match kind {
+        // A FLAC or MP3 file's length is what its adapter reads, as `shuyi-assets`'
+        // `track_length_ms` reads it, which only has it with its own features on.
+        let said = |source: &dyn Source| {
+            let format = source.format();
+            (
+                format.rate,
+                source
+                    .total_frames()
+                    .and_then(|frames| length_ms(frames, format.rate)),
+            )
+        };
+        let (rate, length_ms, file_region) = match kind {
             Kind::Wav => {
                 let source = WavSource::new(&bytes[..], &limits).map_err(failed)?;
-                (source.format().rate, Ok(None))
+                (source.format().rate, None, Ok(None))
             }
             Kind::Ogg => {
                 let source = VorbisSource::new(&bytes[..], &limits).map_err(failed)?;
-                (source.format().rate, source.loop_region().map_err(failed))
+                let length_ms = shuyi_assets::audio::ogg_length_ms(&bytes);
+                let region = source.loop_region().map_err(failed);
+                (source.format().rate, length_ms, region)
+            }
+            Kind::Flac => {
+                let (rate, length_ms) =
+                    said(&FlacSource::new(&bytes[..], &limits).map_err(failed)?);
+                (rate, length_ms, Ok(None))
+            }
+            Kind::Mp3 => {
+                let (rate, length_ms) = said(&Mp3Source::new(&bytes[..], &limits).map_err(failed)?);
+                (rate, length_ms, Ok(None))
             }
         };
         Ok(Self {
@@ -206,6 +284,14 @@ impl Track {
             end: secs(region.end()),
         }
     }
+}
+
+/// How long `frames` frames at `rate` play, in milliseconds to the nearest, as
+/// `shuyi-assets` rounds a track's length; `None` if that doesn't fit.
+fn length_ms(frames: u64, rate: u32) -> Option<u32> {
+    let rate = u64::from(rate);
+    let ms = frames.checked_mul(1000)?.checked_add(rate / 2)? / rate;
+    u32::try_from(ms).ok()
 }
 
 /// A decoded sound in the bank, or a track.
@@ -326,6 +412,8 @@ impl AudioSide {
         });
         run_jobs(jobs, back, mixer);
         mixer.render(out);
+        #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+        self.reached.peak(out);
     }
 }
 
@@ -476,6 +564,13 @@ impl Feedings {
         all
     }
 
+    /// Each track being fed now, leaving what the next [`stats`](Self::stats) says.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    fn feeding_now(&self) -> Vec<TrackStats> {
+        let list = self.list.lock().unwrap_or_else(PoisonError::into_inner);
+        list.iter().map(Feeding::stats).collect()
+    }
+
     fn take_problems(&self) -> Vec<String> {
         std::mem::take(&mut *self.problems.lock().unwrap_or_else(PoisonError::into_inner))
     }
@@ -539,6 +634,12 @@ struct Engine {
     back: HandOut<Job>,
     /// How many boxes are away.
     away: usize,
+    /// What the queue refused, sent first once it has room.
+    kept: kept::Queue<VoiceId>,
+    /// Jobs that empty a place, refused while every box was away: given again,
+    /// oldest first, until they go. Each place has at most one, so they are at most
+    /// [`STREAMS`] and [`SOUNDS`] together.
+    emptying: VecDeque<Job>,
     live: VecDeque<Live>,
     feedings: Feedings,
     #[cfg(not(target_arch = "wasm32"))]
@@ -547,6 +648,13 @@ struct Engine {
     output: Option<Output>,
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     reached: Arc<Reached>,
+    /// When the output was asked to open: what its firsts are counted from.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    opened: std::time::Instant,
+    /// How long the game's thread waited on the device's rate, and on the output's
+    /// open, as the engine was made.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    holds: (std::time::Duration, std::time::Duration),
 }
 
 /// Makes the mixer and its two sides, with no output yet.
@@ -576,6 +684,8 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         jobs: to_audio,
         back: from_audio,
         away: 0,
+        kept: kept::Queue::default(),
+        emptying: VecDeque::new(),
         live: VecDeque::new(),
         #[cfg(not(target_arch = "wasm32"))]
         _worker: Worker::start(feedings.clone()),
@@ -583,29 +693,85 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         output: None,
         #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
         reached,
+        #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+        opened: std::time::Instant::now(),
+        #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+        holds: Default::default(),
     };
     (engine, side)
 }
 
+/// `command`, through the mixer's queue.
+fn deliver(remote: &Remote, command: Kept<VoiceId>) -> Result<(), Full> {
+    match command {
+        Kept::Stop(voice) => remote.stop(voice),
+        Kept::Pause(voice) => remote.pause(voice),
+        Kept::Resume(voice) => remote.resume(voice),
+        Kept::Fade(voice, volume, millis) => remote.fade_to(voice, volume, millis),
+    }
+}
+
 impl Engine {
-    /// Hands `job` over, or does it here while the mixer is here. Whether that was
-    /// done: with every box away it wasn't.
-    fn give(&mut self, mut job: Job) -> bool {
+    /// Sends `command` after what was kept, or keeps it while the queue has no
+    /// room: a stop the game sent is never lost to a device that wakes late.
+    fn send(&mut self, command: Kept<VoiceId>) {
+        let remote = &self.remote;
+        self.kept.send(command, |command| deliver(remote, command));
+    }
+
+    /// Sends what was kept, as far as the queue has room: whether nothing is kept
+    /// now.
+    fn flush(&mut self) -> bool {
+        let remote = &self.remote;
+        self.kept.flush(|command| deliver(remote, command))
+    }
+
+    /// Whether a play may go: not while a command sent before it is still kept,
+    /// which the play would overtake, as the queue may find room in between.
+    fn may_play(&mut self) -> Result<(), String> {
+        if self.flush() {
+            Ok(())
+        } else {
+            Err(QUEUE_FULL.to_owned())
+        }
+    }
+
+    /// Hands `job` over, or does it here while the mixer is here. With every box
+    /// away it is refused, and back it comes.
+    fn give(&mut self, mut job: Job) -> Result<(), Job> {
         if let Some(here) = &mut self.here {
             job.run(&mut here.0);
             self.done(&job);
-            return true;
+            return Ok(());
         }
         self.collect();
         if self.away >= JOBS {
-            return false;
+            return Err(job);
         }
         match self.jobs.send(Box::new(job)) {
             Ok(()) => {
                 self.away += 1;
-                true
+                Ok(())
             }
-            Err(_) => false,
+            Err(job) => Err(*job),
+        }
+    }
+
+    /// Gives `job`, which empties a place, after those kept before it, or keeps it
+    /// until a box comes back: its place is freed when it does (`done`), however
+    /// late, and never lost.
+    fn empty(&mut self, job: Job) {
+        self.emptying.push_back(job);
+        self.give_emptying();
+    }
+
+    /// Gives the jobs that empty a place kept, oldest first, until one is refused.
+    fn give_emptying(&mut self) {
+        while let Some(job) = self.emptying.pop_front() {
+            if let Err(job) = self.give(job) {
+                self.emptying.push_front(job);
+                return;
+            }
         }
     }
 
@@ -646,9 +812,7 @@ impl Engine {
                 continue;
             }
             live.stop.store(true, Ordering::Release);
-            if !self.give(Job::Take(live.stream, None)) {
-                self.live.push_back(live);
-            }
+            self.empty(Job::Take(live.stream, None));
         }
     }
 }
@@ -662,6 +826,70 @@ fn level(volume: f32) -> u16 {
     level
 }
 
+/// The rate the sound gates record at, which their probe mixes at so that nothing
+/// resamples what they compare: `SHUYI_SOUND_PROBE_RATE`, set by
+/// `capture.py` where the system's own default isn't the sink's.
+#[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+fn probe_rate() -> Option<u32> {
+    std::env::var("SHUYI_SOUND_PROBE_RATE").ok()?.parse().ok()
+}
+
+/// No rate but the system's, outside the probe.
+#[cfg(not(all(feature = "sound-probe", not(target_arch = "wasm32"))))]
+const fn probe_rate() -> Option<u32> {
+    None
+}
+
+/// How long the game's thread is held as the engine is made: on the device's rate,
+/// then on the output's open. Counted for the probe alone.
+#[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+struct Holds {
+    start: std::time::Instant,
+    rated: Option<std::time::Instant>,
+}
+
+#[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+impl Holds {
+    fn start() -> Self {
+        Self {
+            start: std::time::Instant::now(),
+            rated: None,
+        }
+    }
+
+    /// The rate is known.
+    fn rated(self) -> Self {
+        Self {
+            rated: Some(std::time::Instant::now()),
+            ..self
+        }
+    }
+
+    /// The output opened: both holds go to `engine`.
+    fn opened(self, engine: &mut Engine) {
+        let rated = self.rated.unwrap_or(self.start);
+        engine.holds = (rated - self.start, rated.elapsed());
+    }
+}
+
+/// Nothing counted outside the probe.
+#[cfg(not(all(feature = "sound-probe", not(target_arch = "wasm32"))))]
+struct Holds;
+
+#[cfg(not(all(feature = "sound-probe", not(target_arch = "wasm32"))))]
+impl Holds {
+    const fn start() -> Self {
+        Self
+    }
+
+    const fn rated(self) -> Self {
+        self
+    }
+
+    #[allow(clippy::unused_self)]
+    const fn opened(self, _: &mut Engine) {}
+}
+
 /// Plays through the mixer, which it opens with the first sound.
 #[derive(Default)]
 pub struct InHouse {
@@ -669,9 +897,21 @@ pub struct InHouse {
     /// Whether a frame of the player's is open: its commands are held back until
     /// it closes, so that what it starts starts at one block.
     framing: bool,
+    /// Why the output discards, for the probe's log, which has no logger.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    silent_because: Option<String>,
     #[cfg(test)]
     said: Vec<String>,
+    /// What a test opens in place of the system's output, and the rate it asks.
+    #[cfg(test)]
+    open_with: Option<(u32, TestOpen)>,
 }
+
+/// How a test opens an output for the backend: from the config and the callback.
+#[cfg(test)]
+type TestOpen = Box<
+    dyn FnMut(OutputConfig, Box<dyn FnMut(&mut [i16]) + Send>) -> (Output, Option<OutputError>),
+>;
 
 impl InHouse {
     /// Says a problem in the log, as the player's are.
@@ -682,16 +922,42 @@ impl InHouse {
         log::warn!(target: "audio", "{line}");
     }
 
+    /// Says once why the output discards: it wouldn't open, or it gave its device up.
+    fn silent(&mut self, problem: &OutputError) {
+        self.say(&format!("the game runs silent: {problem}"));
+        #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+        {
+            self.silent_because = Some(problem.to_string());
+        }
+    }
+
     /// The engine, opened on the system's output, or an output that discards: no
     /// sound, and one line to say so, rather than a crash.
     fn engine(&mut self) -> &mut Engine {
         if self.engine.is_none() {
-            let rate = Output::preferred_rate().unwrap_or(DEFAULT_RATE);
+            let held = Holds::start();
+            #[cfg(test)]
+            let asked = self.open_with.as_ref().map(|(rate, _)| *rate);
+            #[cfg(not(test))]
+            let asked = None;
+            let rate = asked
+                .or_else(probe_rate)
+                .or_else(|| ASKS_THE_RATE.then(Output::preferred_rate).flatten())
+                .unwrap_or(DEFAULT_RATE);
+            let held = held.rated();
             let (mut engine, mut side) = sides(rate);
             let config = OutputConfig::new(rate, Channels::Stereo, BLOCK_FRAMES);
-            let (output, problem) = Output::open_or_null(config, move |out| side.fill(out));
+            let fill = move |out: &mut [i16]| side.fill(out);
+            #[cfg(test)]
+            let (output, problem) = match &mut self.open_with {
+                Some((_, open)) => open(config, Box::new(fill)),
+                None => Output::open_or_null(config, fill),
+            };
+            #[cfg(not(test))]
+            let (output, problem) = Output::open_or_null(config, fill);
+            held.opened(&mut engine);
             if let Some(problem) = problem {
-                self.say(&format!("the game runs silent: {problem}"));
+                self.silent(&problem);
             }
             engine.output = Some(output);
             if self.framing {
@@ -717,7 +983,7 @@ impl InHouse {
             .remote
             .reserve_sound()
             .map_err(|_| "the bank of sounds is full".to_owned())?;
-        if !engine.give(Job::Sound(id, Some(pcm))) {
+        if engine.give(Job::Sound(id, Some(pcm))).is_err() {
             engine.remote.release_sound(id);
             return Err("the sound queue is full".to_owned());
         }
@@ -738,13 +1004,17 @@ impl InHouse {
     ) -> Result<VoiceId, String> {
         let source = track_source(track, region)?;
         let engine = self.engine();
+        engine.may_play()?;
         engine.seat();
         let (feeder, feed) = stream::feed(source.format(), FEED_FRAMES);
         let stream = engine
             .remote
             .reserve_stream()
             .map_err(|_| "no stream is free".to_owned())?;
-        if !engine.give(Job::Stream(stream, Some(Box::new(feed)))) {
+        if engine
+            .give(Job::Stream(stream, Some(Box::new(feed))))
+            .is_err()
+        {
             engine.remote.release_stream(stream);
             return Err("the sound queue is full".to_owned());
         }
@@ -758,7 +1028,7 @@ impl InHouse {
         }
         let Ok(voice) = engine.remote.play_stream(stream, params) else {
             stop.store(true, Ordering::Release);
-            let _ = engine.give(Job::Take(stream, None));
+            engine.empty(Job::Take(stream, None));
             return Err("no voice is free".to_owned());
         };
         engine.live.push_back(Live {
@@ -775,7 +1045,9 @@ impl InHouse {
         let Some(engine) = &mut self.engine else {
             return;
         };
+        let _ = engine.flush();
         engine.collect();
+        engine.give_emptying();
         engine.sweep();
         let problems = engine.feedings.take_problems();
         for problem in problems {
@@ -793,6 +1065,94 @@ impl InHouse {
             .map_or((0, 0), Output::stats)
     }
 
+    /// How many commands the queue refused and were kept to be sent later, and the
+    /// most kept at once. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_kept(&self) -> (u32, usize) {
+        self.engine
+            .as_ref()
+            .map_or((0, 0), |engine| (engine.kept.kept, engine.kept.most))
+    }
+
+    /// Why the output discards, if it does: the system's wouldn't open. For the probe's
+    /// log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_problem(&self) -> Option<&str> {
+        self.silent_because.as_deref()
+    }
+
+    /// How many callbacks the output's system made, and the frames they asked for. For
+    /// the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_calls(&self) -> (u32, u32) {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or((0, 0), Output::calls)
+    }
+
+    /// Why the output's stream was last built again. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_rebuilt_because(&self) -> String {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(String::new, Output::rebuilt_because)
+    }
+
+    /// How many times the output's system said its buffer ran dry, and how many streams
+    /// were built again for stalling. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_glitches(&self) -> (u32, u32, u32) {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or((0, 0, 0), Output::glitches)
+    }
+
+    /// How far ahead of their playing the output's samples were at the most, in
+    /// milliseconds. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_ahead_ms(&self) -> f64 {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or(0.0, |output| output.ahead().as_secs_f64() * 1000.0)
+    }
+
+    /// When the output's system first called for samples, and first took samples that
+    /// weren't silence, each `None` until it has. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_firsts(&self) -> (Option<std::time::Instant>, Option<std::time::Instant>) {
+        let Some(engine) = &self.engine else {
+            return (None, None);
+        };
+        engine.output.as_ref().map_or((None, None), Output::firsts)
+    }
+
+    /// When the output was opened. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_opened(&self) -> Option<std::time::Instant> {
+        self.engine.as_ref().map(|engine| engine.opened)
+    }
+
+    /// How long the game's thread was held as the output opened: asking the device's
+    /// rate, then opening it; `None` before the output was asked for. For the
+    /// probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_holds(&self) -> Option<(std::time::Duration, std::time::Duration)> {
+        self.engine.as_ref().map(|engine| engine.holds)
+    }
+
+    /// The device and format the output plays on, empty with none. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_device(&self) -> String {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(String::new, Output::device)
+    }
+
     /// How often the output's buffer ran dry, a gap heard, and whether its thread
     /// runs above the game's. For the probe's log.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
@@ -805,6 +1165,43 @@ impl InHouse {
             })
     }
 
+    /// The longest from one of the output's callbacks to the next, and the longest
+    /// one ran (`Output::callback_pace`). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_pace(&self) -> (std::time::Duration, std::time::Duration) {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(Default::default, Output::callback_pace)
+    }
+
+    /// The least the output's buffer held as a callback came, the gap before that
+    /// callback and how long the one before it ran (`Output::least_margin`). For the
+    /// probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_margin(
+        &self,
+    ) -> Option<(
+        std::time::Duration,
+        std::time::Duration,
+        std::time::Duration,
+    )> {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .and_then(Output::least_margin)
+    }
+
+    /// The callbacks that led to the least margin, oldest first
+    /// (`Output::margin_trail`). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_trail(&self) -> Vec<(std::time::Duration, u32, std::time::Duration)> {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(Vec::new, Output::margin_trail)
+    }
+
     /// Each track since the last ask, those done with included: its file's name, the
     /// frames a mix waited on its ring, and the fewest frames its ring held when the
     /// worker came round, its margin. For the probe's log.
@@ -813,6 +1210,27 @@ impl InHouse {
         self.engine
             .as_ref()
             .map_or_else(Vec::new, |engine| engine.feedings.stats())
+    }
+
+    /// Each track being fed now, as [`stream_stats`](Self::stream_stats) says them,
+    /// with the tracks playing: a probe's state at a step.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn streams_now(&mut self) -> (usize, Vec<(String, u64, Option<usize>)>) {
+        self.tidy();
+        self.engine.as_ref().map_or((0, Vec::new()), |engine| {
+            (engine.live.len(), engine.feedings.feeding_now())
+        })
+    }
+
+    /// The loudest sample the mix gave the output since the last ask, of full scale's
+    /// 32,767: nothing while it was silent, whatever the device did with it. Beside
+    /// what was heard, it says whether a silence was the mix's or below it.
+    /// For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn take_mix_peak(&self) -> u32 {
+        self.engine
+            .as_ref()
+            .map_or(0, |engine| engine.reached.take_peak())
     }
 
     /// Whether the worker that feeds the tracks runs above the game's thread.
@@ -835,6 +1253,19 @@ impl InHouse {
         let playing = self.play(sound, 0.0, false);
         let waited = reached.wait_after(started)?;
         self.stop_playing(playing);
+        Some(waited * 1000.0)
+    }
+
+    /// How long the command sent first after `started` waited for the callback that
+    /// took it, in milliseconds, waiting a second at the most: the part of a play's
+    /// latency that its moment within the output's period decides. The rest is the
+    /// output's own path. For the probe's `perf` order, which splits the marker's
+    /// latency in the two.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    #[must_use]
+    pub fn taken_ms_since(&self, started: std::time::Instant) -> Option<f64> {
+        let engine = self.engine.as_ref()?;
+        let waited = engine.reached.wait_after(started)?;
         Some(waited * 1000.0)
     }
 }
@@ -911,10 +1342,12 @@ impl Backend for InHouse {
                 let engine = self.engine();
                 engine.seat();
                 let params = if looped { params.looped() } else { params };
-                let played = engine
-                    .remote
-                    .play(*id, params)
-                    .map_err(|_| "no voice is free: a sound was skipped".to_owned());
+                let played = engine.may_play().and_then(|()| {
+                    engine
+                        .remote
+                        .play(*id, params)
+                        .map_err(|_| "no voice is free: a sound was skipped".to_owned())
+                });
                 if let Ok(voice) = played {
                     let remote = &mut engine.remote;
                     let mut voices = voices.borrow_mut();
@@ -975,13 +1408,13 @@ impl Backend for InHouse {
 
     fn set_playing_volume(&mut self, playing: &Option<VoiceId>, volume: f32) {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.fade_to(*voice, level(volume), VOLUME_RAMP_MS);
+            engine.send(Kept::Fade(*voice, level(volume), VOLUME_RAMP_MS));
         }
     }
 
     fn stop_playing(&mut self, playing: Option<VoiceId>) {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.stop(voice);
+            engine.send(Kept::Stop(voice));
         }
     }
 
@@ -990,7 +1423,7 @@ impl Backend for InHouse {
         playing: &Option<VoiceId>,
     ) -> Result<(), shuyi_platform::audio::player::Unsupported> {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.pause(*voice);
+            engine.send(Kept::Pause(*voice));
         }
         Ok(())
     }
@@ -1000,7 +1433,7 @@ impl Backend for InHouse {
         playing: &Option<VoiceId>,
     ) -> Result<(), shuyi_platform::audio::player::Unsupported> {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.resume(*voice);
+            engine.send(Kept::Resume(*voice));
         }
         Ok(())
     }
@@ -1042,6 +1475,14 @@ impl Backend for InHouse {
         Ok(found.map_or(Looping::Whole, |found| track.seconds(found)))
     }
 
+    /// Whether the callback has taken the play: an output whose device wakes late
+    /// calls back late, and the mix starts the voice from its first frame then.
+    /// A play that found no voice plays nothing to wait for.
+    fn reached(&mut self, playing: &Option<VoiceId>) -> Option<bool> {
+        let engine = self.engine.as_ref()?;
+        Some(playing.is_none_or(|voice| engine.remote.reached(voice)))
+    }
+
     fn hold_output(&mut self, on: bool) {
         if let Some(output) = self.engine.as_ref().and_then(|e| e.output.as_ref()) {
             if on {
@@ -1054,12 +1495,22 @@ impl Backend for InHouse {
 
     fn frame(&mut self, open: bool) {
         self.framing = open;
+        let mut silent = None;
         if let Some(engine) = &mut self.engine {
             if open {
                 engine.remote.hold();
             } else {
+                // What the queue refused goes in this frame's, ahead of nothing.
+                let _ = engine.flush();
+                engine.give_emptying();
                 engine.remote.publish();
+                // Given once by the output, at the frame after: the device it gave
+                // up, said whatever the game asks of the player (ticket 3350).
+                silent = engine.output.as_ref().and_then(Output::take_problem);
             }
+        }
+        if let Some(problem) = silent {
+            self.silent(&problem);
         }
     }
 
@@ -1069,10 +1520,9 @@ impl Backend for InHouse {
 
     fn remove_sound(&mut self, sound: Clip) {
         self.stop(&sound);
-        if let Clip::Effect { id, .. } = sound
-            && !self.engine().give(Job::Unsound(id, None))
-        {
-            self.say("the sound queue is full: a sound removed stays in memory");
+        // With every box away, it waits for one to come back, and leaves the bank then.
+        if let Clip::Effect { id, .. } = sound {
+            self.engine().empty(Job::Unsound(id, None));
         }
     }
 
@@ -1098,6 +1548,8 @@ fn clip_of(track: Track) -> Clip {
 pub(crate) struct Reached {
     anchor: std::sync::OnceLock<std::time::Instant>,
     micros: std::sync::atomic::AtomicU64,
+    /// The loudest sample the mix gave the output since the probe last asked.
+    peak: std::sync::atomic::AtomicU32,
 }
 
 #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
@@ -1106,6 +1558,23 @@ impl Reached {
         let anchor = self.anchor.get_or_init(std::time::Instant::now);
         let micros = u64::try_from(anchor.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.micros.store(micros.max(1), Ordering::Release);
+    }
+
+    /// Keeps the loudest sample of `out`, with no wait: natively only, where a
+    /// fetch-and-max is there to take.
+    fn peak(&self, out: &[i16]) {
+        let loudest = out
+            .iter()
+            .map(|s| u32::from(s.unsigned_abs()))
+            .max()
+            .unwrap_or(0);
+        if loudest > self.peak.load(Ordering::Relaxed) {
+            self.peak.fetch_max(loudest, Ordering::Relaxed);
+        }
+    }
+
+    fn take_peak(&self) -> u32 {
+        self.peak.swap(0, Ordering::Relaxed)
     }
 
     /// The seconds from `started` to the next stamp after it, within a second.
@@ -1136,7 +1605,7 @@ mod web {
         loop {
             match shuyi_sound_out::web::vetted(number) {
                 Some(true) => return Ok(()),
-                Some(false) => return Err("not a readable OGG or WAV file".to_owned()),
+                Some(false) => return Err(super::UNREAD.to_owned()),
                 None => macroquad::window::next_frame().await,
             }
         }

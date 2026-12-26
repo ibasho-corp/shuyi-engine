@@ -3,7 +3,7 @@ id: "3531"
 title: Every seam between two engine systems is reviewed, and each one missing is wired or ticketed
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3530"]

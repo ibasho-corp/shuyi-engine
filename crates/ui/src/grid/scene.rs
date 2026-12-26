@@ -52,13 +52,23 @@ pub struct MapScene<U> {
     /// The cursor, if it is shown and on a visible tile.
     pub cursor: Option<CursorView>,
     /// The selected unit's path, its own tile first; empty = none. Its
-    /// tiles may lie outside the view.
+    /// tiles may lie outside the view. Each step must be a four-way one, to
+    /// a tile beside the last ([`Dir`](shuyi_core::Dir)): the path arrow
+    /// takes four-way steps only, and draws a diagonal one wrong.
     pub path: Vec<Pos>,
     /// Those that could attack a tile, if the game shows them; `None` =
     /// nothing to show.
     pub threat: Option<ThreatView>,
     /// The screen's animation clock, in milliseconds: what a skin or a
-    /// unit painter moves its marks by. It only ever goes forward.
+    /// unit painter moves its marks by. It only ever goes forward. A screen
+    /// fills it from [`Ctx::clock_ms`](crate::Ctx::clock_ms), the clock a
+    /// clip plays on (ADR-0198), and leaves it where it is while
+    /// [`Ctx::shows_idle_motion`](crate::Ctx::shows_idle_motion) is false
+    /// (idle motion off, or the player's motion reduced): a skin can't see
+    /// the context, so
+    /// that is how a screen left alone in a test paints the same moving
+    /// tiles ([`TileMotion`](super::TileMotion)) a moment later. A walk
+    /// goes by its own time, not this clock, and still moves.
     pub clock_ms: u64,
     /// Where and when the ranges were opened (a unit selected), for a
     /// skin whose ranges spread out from there
@@ -187,6 +197,7 @@ impl MapEdges {
 
 /// One visible tile.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct TileView {
     /// Its terrain; `None` = off the map.
     pub terrain: Option<TerrainId>,
@@ -197,6 +208,18 @@ pub struct TileView {
     /// The terrain it would turn into (a spell being aimed at it): shown
     /// in place of its own, so the tile reads as terrain, not as a target.
     pub becomes: Option<TerrainId>,
+}
+
+impl TileView {
+    /// A tile of `terrain` (`None` = off the map), not flashing and not
+    /// becoming another: assign the rest (ADR-0039, kind 3).
+    pub fn new(terrain: Option<TerrainId>) -> Self {
+        Self {
+            terrain,
+            flashes: Vec::new(),
+            becomes: None,
+        }
+    }
 }
 
 /// A kind of range a map shows (where a unit can move, what it can
@@ -217,11 +240,19 @@ impl RangeName {
 /// A range shown on the map: its kind, and the visible tiles in it in the
 /// order given.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RangeLayer {
     /// Which range.
     pub kind: RangeName,
     /// Its visible tiles.
     pub tiles: Vec<Pos>,
+}
+
+impl RangeLayer {
+    /// The range `kind` over `tiles`.
+    pub fn new(kind: RangeName, tiles: Vec<Pos>) -> Self {
+        Self { kind, tiles }
+    }
 }
 
 /// The ranges each visible tile of a scene is in, in the order laid on:
@@ -252,6 +283,7 @@ impl Tints {
 /// How the cursor is drawn: corner marks by default; bigger corners and
 /// the tile glow are for players who need them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum CursorStyle {
     /// Corner marks.
     #[default]
@@ -302,6 +334,7 @@ impl CursorView {
 /// Those that could attack a tile in their next turn: an arrow from each
 /// to the tile, and a mark over each.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ThreatView {
     /// The tile they could attack.
     pub tile: Pos,
@@ -310,13 +343,20 @@ pub struct ThreatView {
     pub enemies: Vec<Pos>,
 }
 
+impl ThreatView {
+    /// `enemies` could attack `tile`.
+    pub fn new(tile: Pos, enemies: Vec<Pos>) -> Self {
+        Self { tile, enemies }
+    }
+}
+
 /// What a scene needs of a game's view of a unit: which unit it is, the
 /// tile it is shown on, and its line in the scene's text.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a unit on a map: it doesn't implement `MapUnit`",
     label = "write `impl MapUnit for {Self}`",
     note = "a map unit names its `Id` and writes `id` (which unit), `pos` (its tile) and `text` (its line in the scene)",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
 pub trait MapUnit {
     /// What tells units apart.
@@ -1105,6 +1145,34 @@ mod tests {
                 pos: Pos::new(2, 3),
                 brightness: 0.5,
                 style: CursorStyle::TileGlow,
+            }
+        );
+    }
+
+    /// The scene's parts a game builds, through their constructors.
+    #[test]
+    fn a_tile_a_range_and_a_threat_build_as_their_literals() {
+        assert_eq!(
+            TileView::new(Some(GRASS)),
+            TileView {
+                terrain: Some(GRASS),
+                flashes: Vec::new(),
+                becomes: None,
+            }
+        );
+        let range = RangeName("move");
+        assert_eq!(
+            RangeLayer::new(range, vec![p(1, 2)]),
+            RangeLayer {
+                kind: range,
+                tiles: vec![p(1, 2)],
+            }
+        );
+        assert_eq!(
+            ThreatView::new(p(3, 2), vec![p(5, 3)]),
+            ThreatView {
+                tile: p(3, 2),
+                enemies: vec![p(5, 3)],
             }
         );
     }

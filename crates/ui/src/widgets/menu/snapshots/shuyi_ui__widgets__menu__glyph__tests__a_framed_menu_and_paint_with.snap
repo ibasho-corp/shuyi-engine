@@ -1,0 +1,30 @@
+---
+source: crates/ui/src/widgets/menu/glyph.rs
+expression: buf.to_snapshot(&c.palette)
+---
+                    
+                    
+   Go               
+                    
+                    
+                    
+--- colours ---
+aaaaaaaaaaaaaaaaaaaa
+abbbbbbaaaaaaaaaaaaa
+abccccbaaaaaaaaaaaaa
+abbbbbbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:#000000 bg:#000000
+b = fg:text bg:panel
+c = fg:panel bg:focus
+--- overlays ---
+under sprite 8,16 1x1  card.png 8,12 1x1
+under sprite 9,16 46x1  card.png 9,12 6x1
+under sprite 55,16 1x1  card.png 15,12 1x1
+under sprite 8,17 1x46  card.png 8,13 1x2
+under sprite 55,17 1x46  card.png 15,13 1x2
+under sprite 8,63 1x1  card.png 8,15 1x1
+under sprite 9,63 46x1  card.png 9,15 6x1
+under sprite 55,63 1x1  card.png 15,15 1x1

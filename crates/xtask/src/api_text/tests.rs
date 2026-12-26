@@ -65,15 +65,44 @@ fn matching() -> Terms {
 }
 
 #[test]
-fn options_read_out_or_check() {
+fn options_read_out_plain_or_check() {
     let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+    let write = |out: Option<&str>, plain: Option<&str>| {
+        Some(Options::Write {
+            out: out.map(PathBuf::from),
+            plain: plain.map(PathBuf::from),
+        })
+    };
     assert_eq!(Options::parse(&args(&["--check"])), Some(Options::Check));
     assert_eq!(
         Options::parse(&args(&["--out", "site/public/api"])),
-        Some(Options::Out(PathBuf::from("site/public/api")))
+        write(Some("site/public/api"), None)
+    );
+    assert_eq!(
+        Options::parse(&args(&["--plain", "listings"])),
+        write(None, Some("listings"))
+    );
+    assert_eq!(
+        Options::parse(&args(&["--plain", "p", "--out", "o"])),
+        write(Some("o"), Some("p"))
     );
     assert_eq!(Options::parse(&args(&["--out"])), None);
+    assert_eq!(Options::parse(&args(&["--out", "o", "--plain"])), None);
+    assert_eq!(Options::parse(&args(&["--out", "a", "--out", "b"])), None);
     assert_eq!(Options::parse(&args(&["--check", "--out", "x"])), None);
+    assert_eq!(Options::parse(&args(&[])), None);
+}
+
+#[test]
+fn the_plain_listing_is_its_lines_as_they_are() {
+    let listing = listing();
+    let text = plain(&listing);
+    assert_eq!(text.lines().collect::<Vec<_>>(), listing);
+    assert!(text.ends_with('\n'));
+    // No header and no doc sentence.
+    assert!(!text.starts_with('#'));
+    assert!(!text.contains(" // "));
+    assert_eq!(plain(&[]), "");
 }
 
 #[test]
@@ -331,7 +360,7 @@ fn the_workflows_install_the_api_jobs_tools_and_run_api_text() {
     let ci = include_str!("../../../../.github/workflows/ci.yml");
     for pinned in [
         format!(
-            "rustup toolchain install {} --profile minimal",
+            "bash scripts/install-rust.sh toolchain install {} --profile minimal",
             api::NIGHTLY
         ),
         format!(
@@ -354,18 +383,309 @@ fn the_workflows_install_the_api_jobs_tools_and_run_api_text() {
 fn site_crates_pairs_each_crate_of_api_toml_with_its_check() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let crates = site_crates(&root).unwrap();
-    // Not a count: the `sound-give-up` job runs the tests with the sound
-    // crates removed from api.toml.
-    for (krate, entry) in &crates {
-        assert_eq!(entry.name.replace('-', "_"), krate.name);
+    // Not a count, which each new crate would change.
+    for Documented { row, entry } in &crates {
+        assert_eq!(entry.name.replace('-', "_"), row.name);
     }
     for lib in ["shuyi", "shuyi_core", "shuyi_ui", "shuyi_platform"] {
-        assert!(crates.iter().any(|(krate, _)| krate.name == lib), "{lib}");
+        assert!(crates.iter().any(|krate| krate.row.name == lib), "{lib}");
     }
-    let (ui, entry) = crates
+    let ui = crates
         .iter()
-        .find(|(krate, _)| krate.name == "shuyi_ui")
+        .find(|krate| krate.row.name == "shuyi_ui")
         .unwrap();
-    assert_eq!(entry.name, "shuyi-ui");
-    assert!(ui.text.contains("frame"));
+    assert_eq!(ui.entry.name, "shuyi-ui");
+    assert!(ui.row.text.contains("frame"));
+    // The repository's own lists agree, as `cargo xtask llms` checks.
+    let rows = site_rows(&root).unwrap();
+    let packages = engine_packages(&root).unwrap();
+    assert_eq!(check_rows(&rows, &packages), Vec::<String>::new());
+}
+
+/// A scratch workspace at a folder of its own: each `(folder, manifest)`
+/// under `crates/`, and `api.toml` with a row for each of `rows`.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str, crates: &[(&str, &str)], rows: &[&str]) -> Self {
+        let root =
+            std::env::temp_dir().join(format!("xtask-api-rows-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (folder, manifest) in crates {
+            let dir = root.join("crates").join(folder);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("Cargo.toml"), manifest).unwrap();
+        }
+        let mut toml = String::new();
+        for row in rows {
+            let _ = write!(toml, "[[crate]]\nname = \"{row}\"\ntext = \"words\"\n\n");
+        }
+        fs::create_dir_all(root.join("site/data")).unwrap();
+        fs::write(root.join(API_TOML), toml).unwrap();
+        Self(root)
+    }
+
+    fn check(&self) -> Vec<String> {
+        check_rows(
+            &site_rows(&self.0).unwrap(),
+            &engine_packages(&self.0).unwrap(),
+        )
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+const CORE: (&str, &str) = (
+    "core",
+    "[package]\nname = \"shuyi-core\"\ndescription = \"The core.\"\n",
+);
+const APP: (&str, &str) = (
+    "app",
+    "[package]\nname = \"shuyi-app\"\n\n[lib]\nname = \"shuyi_window\"\n",
+);
+const GUARD: (&str, &str) = (
+    "guard",
+    "[package]\nname = \"shuyi-guard\"\npublish = false\n",
+);
+const HELPER: (&str, &str) = ("helper", "[package]\nname = \"helper\"\n");
+
+#[test]
+fn a_rustdoc_name_is_the_lib_name_or_the_package_s_with_underscores() {
+    assert_eq!(rustdoc_name("shuyi-alloc-count", None), "shuyi_alloc_count");
+    assert_eq!(
+        rustdoc_name("shuyi-app", Some("shuyi_window")),
+        "shuyi_window"
+    );
+}
+
+#[test]
+fn the_packages_are_the_shuyi_ones_by_rustdoc_name_with_publish_read() {
+    let scratch = Scratch::new("packages", &[CORE, APP, GUARD, HELPER], &[]);
+    let packages = engine_packages(&scratch.0).unwrap();
+    let names: Vec<(&str, &str, bool)> = packages
+        .iter()
+        .map(|p| (p.name.as_str(), p.lib.as_str(), p.published))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("shuyi-core", "shuyi_core", true),
+            ("shuyi-guard", "shuyi_guard", false),
+            ("shuyi-app", "shuyi_window", true),
+        ]
+    );
+    assert_eq!(packages[0].description, "The core.");
+}
+
+#[test]
+fn every_published_package_has_a_row_by_its_rustdoc_name() {
+    // Each published package with its row, the unpublished one without:
+    // the lists agree.
+    let scratch = Scratch::new(
+        "agree",
+        &[CORE, APP, GUARD, HELPER],
+        &["shuyi_core", "shuyi_window"],
+    );
+    assert_eq!(scratch.check(), Vec::<String>::new());
+
+    // A published package with no row.
+    let scratch = Scratch::new("missing", &[CORE, APP], &["shuyi_window"]);
+    assert_eq!(
+        scratch.check(),
+        ["site/data/api.toml has no row for shuyi-core (its API docs, /api/shuyi_core/)"]
+    );
+
+    // A row under the package's name, not its library's, names no package,
+    // and leaves the package without its row.
+    let scratch = Scratch::new("lib-name", &[CORE, APP], &["shuyi_core", "shuyi_app"]);
+    assert_eq!(
+        scratch.check(),
+        [
+            "site/data/api.toml has no row for shuyi-app (its API docs, /api/shuyi_window/)",
+            "site/data/api.toml: the row shuyi_app names no shuyi package under crates/",
+        ]
+    );
+
+    // A row naming no package at all.
+    let scratch = Scratch::new("stray", &[CORE], &["shuyi_core", "shuyi_gone"]);
+    assert_eq!(
+        scratch.check(),
+        ["site/data/api.toml: the row shuyi_gone names no shuyi package under crates/"]
+    );
+}
+
+#[test]
+fn site_crates_finds_a_crate_by_its_lib_name() {
+    let scratch = Scratch::new("site-crates", &[CORE, APP], &["shuyi_window", "shuyi_core"]);
+    let crates = site_crates(&scratch.0).unwrap();
+    let pairs: Vec<(&str, &str)> = crates
+        .iter()
+        .map(|krate| (krate.row.name.as_str(), krate.entry.name))
+        .collect();
+    assert_eq!(
+        pairs,
+        [("shuyi_window", "shuyi-app"), ("shuyi_core", "shuyi-core")]
+    );
+    let scratch = Scratch::new("site-crates-stray", &[CORE], &["shuyi_gone"]);
+    let error = site_crates(&scratch.0).unwrap_err();
+    assert!(
+        error.contains("the row shuyi_gone names no shuyi package"),
+        "{error}"
+    );
+}
+
+/// An index of a crate `spelled` with a module `screens` that holds the
+/// functions `print_centred` (deprecated when `deprecated`) and
+/// `print_centered`, the enum `Rule` with the variant `SharedColour`, and the
+/// struct `Rim` with the field `colour`; `print_centred` is re-exported at
+/// the root as `old_centre`.
+fn spelled(deprecated: bool) -> Index {
+    let item = |name: &str, inner: serde_json::Value| {
+        serde_json::json!({
+            "name": name,
+            "docs": null,
+            "attrs": [],
+            "deprecation": null,
+            "inner": inner,
+        })
+    };
+    let mut old = item("print_centred", serde_json::json!({ "function": {} }));
+    if deprecated {
+        old["deprecation"] =
+            serde_json::json!({ "since": null, "note": "renamed `print_centered`" });
+    }
+    let json = serde_json::json!({
+        "root": 0,
+        "index": {
+            "0": item("spelled", serde_json::json!({ "module": { "items": [1, 6] } })),
+            "1": item("screens", serde_json::json!({ "module": { "items": [2, 3, 4, 7] } })),
+            "2": old,
+            "3": item("print_centered", serde_json::json!({ "function": {} })),
+            "4": item("Rule", serde_json::json!({ "enum": { "variants": [5], "impls": [] } })),
+            "5": item("SharedColour", serde_json::json!({ "variant": {} })),
+            "6": {
+                "name": null,
+                "inner": { "use": { "id": 2, "name": "old_centre", "is_glob": false } },
+            },
+            "7": item("Rim", serde_json::json!({ "struct": {
+                "kind": { "plain": { "fields": [8] } },
+                "impls": [],
+            } })),
+            "8": item("colour", serde_json::json!({ "struct_field": {} })),
+        },
+    });
+    Index::read(&json.to_string()).unwrap()
+}
+
+#[test]
+fn the_uk_spellings_are_the_tickets_with_their_us_ones() {
+    let uk: Vec<&str> = UK_SPELLINGS.iter().map(|(uk, _)| *uk).collect();
+    assert_eq!(
+        uk,
+        [
+            "centre",
+            "centred",
+            "colour",
+            "behaviour",
+            "normalise",
+            "initialise",
+            "favour",
+            "licence"
+        ]
+    );
+    for (uk, us) in UK_SPELLINGS {
+        assert_eq!(us_name(uk), us);
+        assert_eq!(uk_spelling(uk), Some((uk, us)));
+    }
+    assert!(!uk.contains(&"grey"));
+}
+
+#[test]
+fn a_uk_spelling_is_found_in_any_case_the_longest_first() {
+    assert_eq!(uk_spelling("print_centred"), Some(("centred", "centered")));
+    assert_eq!(uk_spelling("centre_x"), Some(("centre", "center")));
+    assert_eq!(uk_spelling("SharedColour"), Some(("colour", "color")));
+    assert_eq!(uk_spelling("GIF_COLOURS"), Some(("colour", "color")));
+    assert_eq!(uk_spelling("print_centered"), None);
+    assert_eq!(uk_spelling("grey"), None);
+    assert_eq!(uk_spelling(""), None);
+}
+
+#[test]
+fn the_us_name_keeps_each_words_case() {
+    assert_eq!(us_name("print_centred_styled"), "print_centered_styled");
+    assert_eq!(us_name("centre_x"), "center_x");
+    assert_eq!(us_name("Centred"), "Centered");
+    assert_eq!(us_name("SharedColour"), "SharedColor");
+    assert_eq!(us_name("GIF_COLOURS"), "GIF_COLORS");
+    assert_eq!(us_name("CentreFill"), "CenterFill");
+    assert_eq!(us_name("favourite_behaviour"), "favorite_behavior");
+    assert_eq!(us_name("print_centered"), "print_centered");
+}
+
+#[test]
+fn the_spelling_check_names_each_public_uk_name_not_deprecated() {
+    let errors = spellings(&[spelled(false)]);
+    let named: Vec<&str> = errors
+        .iter()
+        .map(|e| e.split('`').nth(1).unwrap())
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "spelled::old_centre",
+            "spelled::screens::print_centred",
+            "spelled::screens::Rule::SharedColour",
+            "spelled::screens::Rim::colour",
+        ],
+        "{errors:#?}"
+    );
+    assert!(
+        errors[1].contains("holds the UK spelling `centred`"),
+        "{}",
+        errors[1]
+    );
+    assert!(
+        errors[1].contains("name it `print_centered`"),
+        "{}",
+        errors[1]
+    );
+    assert!(errors[1].contains("`#[deprecated]` alias"), "{}", errors[1]);
+    assert!(errors[2].contains("name it `SharedColor`"), "{}", errors[2]);
+    assert!(errors[3].contains("name it `color`"), "{}", errors[3]);
+    assert!(errors[3].contains("a field has no alias"), "{}", errors[3]);
+    assert!(
+        !errors[3].contains("`#[deprecated]` alias"),
+        "{}",
+        errors[3]
+    );
+}
+
+#[test]
+fn the_spelling_check_passes_a_deprecated_uk_name() {
+    let errors = spellings(&[spelled(true)]);
+    let named: Vec<&str> = errors
+        .iter()
+        .map(|e| e.split('`').nth(1).unwrap())
+        .collect();
+    // The deprecated function at both its paths is passed; the variant and
+    // the field are not deprecated.
+    assert_eq!(
+        named,
+        [
+            "spelled::screens::Rule::SharedColour",
+            "spelled::screens::Rim::colour",
+        ],
+        "{errors:#?}"
+    );
+}
+
+#[test]
+fn the_spelling_check_passes_the_fixture_crate() {
+    // `Align::Centered` is the US spelling, and `reset` isn't spelled.
+    assert_eq!(spellings(&[index()]), Vec::<String>::new());
 }

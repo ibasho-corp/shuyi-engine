@@ -2,8 +2,8 @@
 //! allocates nothing to learn their forms, and a load the size of a
 //! game's menus (833 screen texts, 33 of them plurals or selects, about
 //! 350 with a placeholder, and two packs of them) parses each text at most
-//! twice. One test: the heap counter is the whole process's, so nothing
-//! runs beside it.
+//! twice. It counts this thread's own calls (`global::thread_reading`):
+//! the test harness's thread allocates beside it (ticket 3929).
 //!
 //! `cargo test -p shuyi-assets --test lang_load -- --nocapture` prints the
 //! load's heap peak and allocations.
@@ -88,15 +88,7 @@ fn files(keys: core::ops::Range<usize>) -> Vec<(String, String)> {
 const RULES: PackRules<'static> = PackRules::new(
     |_, _| None,
     &NoTokens,
-    DialogueLimits {
-        box_width: 40,
-        box_lines: 3,
-        max_text: 200,
-        max_option: 30,
-        min_options: 2,
-        max_options: 4,
-        max_reaction_texts: 3,
-    },
+    DialogueLimits::new(40, 3).with_max_text(200),
     &CellWidths::NARROW,
 );
 
@@ -106,19 +98,17 @@ const RULES: PackRules<'static> = PackRules::new(
 fn load(files: &[(String, String)]) -> Lang {
     let files: Vec<LangFile<'_>> = files
         .iter()
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        })
+        .map(|(path, source)| LangFile::new(path, Some(source)))
         .collect();
     let source = SourceLang::default();
     from_files_in(&source, &files, None, ToOwned::to_owned, &RULES)
         .unwrap_or_else(|e| panic!("{e:?}"))
 }
 
-/// The heap's counts: only a build that counts runs this test.
+/// This thread's calls to the heap since the last reading: only a build
+/// that counts runs this test.
 fn allocs() -> u32 {
-    global::reading()
+    global::thread_reading()
         .unwrap_or_else(|| panic!("this build doesn't count"))
         .allocs
 }

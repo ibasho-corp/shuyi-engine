@@ -34,6 +34,80 @@ fn a_map_gains_its_entries_and_a_list_only_the_items_it_lacks() {
 }
 
 #[test]
+fn a_lists_struct_with_an_id_merges_into_the_one_of_that_id() {
+    let base = "(
+    layouts: [
+        (
+            id: \"Arrows\",
+            keys: {
+                \"Up\": [\"Up\"],
+            },
+        ),
+        (id: \"Pad\", keys: {}),
+    ],
+)
+";
+    let other = "(
+    layouts: [
+        (
+            id: \"Arrows\",
+            keys: {
+                // Travel.
+                \"Travel\": [\"t\"],
+            },
+        ),
+        (id: \"Wasd\", keys: {}),
+    ],
+)
+";
+    let merged = merge(base, other).unwrap();
+    assert_eq!(
+        merged,
+        concat!(
+            "(
+",
+            "    layouts: [
+",
+            "        (
+",
+            "            id: \"Arrows\",
+",
+            "            keys: {
+",
+            "                \"Up\": [\"Up\"],
+",
+            "                // Travel.
+",
+            "                \"Travel\": [\"t\"],
+",
+            "            },
+",
+            "        ),
+",
+            "        (id: \"Pad\", keys: {}),
+",
+            "        (id: \"Wasd\", keys: {}),
+",
+            "    ],
+",
+            ")
+",
+        )
+    );
+    let _: ron::Value = ron::from_str(&merged).unwrap();
+    // A value of the same id that differs names the id.
+    let (at, _) = merge("[(id: 1, a: 1)]", "[(id: 1, a: 2)]").unwrap_err();
+    assert_eq!(at, "[id: 1].a");
+    // Two of one `id` in the other text would each add to the base's: they
+    // fail, whether the base has it or not.
+    for base in ["[(id: 1)]", "[]"] {
+        let (at, message) = merge(base, "[(id: 1, a: 1), (id: 1, a: 2)]").unwrap_err();
+        assert_eq!(at, "[id: 1]", "{base}");
+        assert_eq!(message, "a second struct with this `id` in one text");
+    }
+}
+
+#[test]
 fn deep_structs_merge_and_the_same_value_twice_is_fine() {
     let base = "Config(\n    keys: (\n        rust: [\"crates/game/src\"],\n        hint: \"h\",\n    ),\n)\n";
     let other =
@@ -157,4 +231,36 @@ fn a_merge_never_panics_on_any_text() {
     proptest!(|(a in pieces.clone(), b in pieces)| {
         let _ = merge(&a.concat(), &b.concat());
     });
+}
+
+#[test]
+fn a_field_written_raw_merges_with_the_same_field_written_plain() {
+    // `r#b` is the field `b`, as `ron` reads it: one field, never two.
+    assert_eq!(merge("(b: [1])", "(r#b: [2])").unwrap(), "(b: [1, 2])");
+    assert_eq!(merge("(r#b: [1])", "(b: [2])").unwrap(), "(r#b: [1, 2])");
+    assert!(merge("(b: 1)", "(r#b: 2)").is_err());
+    // A struct's name and a map's key the same way; `r#true` stays no bool.
+    assert_eq!(
+        merge("Game(a: [1])", "r#Game(a: [2])").unwrap(),
+        "Game(a: [1, 2])"
+    );
+    assert_eq!(merge("{k: [1]}", "{r#k: [2]}").unwrap(), "{k: [1, 2]}");
+    assert_eq!(
+        merge("{true: 1}", "{r#true: 2}").unwrap(),
+        "{true: 1, r#true: 2}"
+    );
+    // An `id` written raw is the same `id`.
+    let (_, why) = merge("(l: [])", "(l: [(id: Wall), (id: r#Wall)])").unwrap_err();
+    assert!(why.contains("a second struct with this `id`"), "{why}");
+    // A record matched by its `id` merges whichever way the `id` is written.
+    assert_eq!(
+        merge("[(id: Wall, a: [1])]", "[(id: r#Wall, a: [2])]").unwrap(),
+        "[(id: Wall, a: [1, 2])]"
+    );
+    assert!(merge("(a: true)", "(a: r#true)").is_err());
+    // A list gains only the items it lacks, as `ron` reads them.
+    assert_eq!(
+        merge("[Wall]", "[r#Wall, r#true]").unwrap(),
+        "[Wall, r#true]"
+    );
 }

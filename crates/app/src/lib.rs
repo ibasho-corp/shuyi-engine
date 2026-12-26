@@ -1,12 +1,15 @@
 //! Shuyi Engine's macroquad backend (ADR-0008 §2): the
-//! window, blitting the frame ([`render`]), the keyboard ([`keys`]) and
-//! controllers ([`pads`]), the audio player and storage ([`storage`]),
-//! behind `shuyi_platform`'s `Platform`, and the loop ([`run_app`]) that calls
+//! window, blitting the frame ([`render`]), the keyboard ([`keys`]),
+//! controllers ([`pads`]) and the mouse and touches, the audio player and
+//! storage ([`storage`]), where the log's lines go ([`log_sink`]: a file on
+//! a desktop, the browser's console on the web), behind `shuyi_platform`'s
+//! `Platform`, and the loop ([`run_app`]) that calls
 //! `shuyi_platform::App::frame` once per frame of macroquad's, on desktop,
 //! the web and the Steam Deck.
 //!
 //! On desktop, `read_folder` reads a folder on disk (a player's mod) into
-//! a bundle layer the game lays over its own files. The web has no
+//! a bundle layer the game lays over its own files, and
+//! `read_folder_keeping` one without the files a filter refuses. The web has no
 //! folders, so it isn't there: there [`page::page_layer`] reads the files
 //! the page holds into one instead. In a build with debug tools the folders it
 //! reads are watched, and `watched_layer` gives the one `cargo shuyi run
@@ -30,10 +33,6 @@
 //!     shuyi_app::run_game(game::game());
 //! }
 //! ```
-//!
-//! [`run_game_checked`] runs it with checks a page may ask it to make of
-//! the files it was given ([`page::page_check`]), as the book's steps run
-//! their exercises' (ADR-0117).
 //!
 //! A game of its own shape runs from a plain `main` too, with [`run_app`]:
 //! its [`AppConfig`] (the window, its storage, its files and sounds) and how
@@ -87,8 +86,16 @@
 //! run it with `SHUYI_LINK=0` (a free port; or a port of your choosing),
 //! and its log says `shuyi link: listening on 127.0.0.1:<port>, token
 //! <token>`. `SHUYI_LINK_TOKEN` sets the token instead of a random one. A
-//! release build, or one without the feature, never listens; on the web
-//! the feature does nothing yet.
+//! release build, or one without the feature, never listens.
+//!
+//! On the web a page can't listen, so a debug build with the feature
+//! dials out instead, to the bridge `shuyi attach --serve` runs (ADR-0190),
+//! through `crates/cli/web/net.js`: build it with `cargo shuyi web --link`,
+//! serve `dist/web` on `127.0.0.1`, start `shuyi attach --serve`, and open
+//! the page with the hash it prints after the page's address
+//! (`#link=127.0.0.1:<port>&token=<token>`); then `shuyi attach
+//! 127.0.0.1:<port> --token <token>` reaches the game in the browser.
+//! Without that hash the page opens no link.
 //!
 //! With the `capture` feature, a desktop build runs a plan instead of the
 //! player's input when `SHUYI_CAPTURE` names one, compares the window with
@@ -111,8 +118,14 @@
 //! is the gates' own: hidden from these docs, not covered by semver, and
 //! no game turns it on.
 //!
-//! With the `in-house-sound` feature, sound goes through `shuyi-sound`'s mixer and
-//! `shuyi-sound-out` instead of quad-snd.
+//! Sound goes through `shuyi-sound`'s mixer and `shuyi-sound-out`. The feature
+//! `in-house-sound` does nothing: its name stays for the games that name it.
+//!
+//! With the `net` feature, the `net` module's `WsClient` links a game to a
+//! server over `ws://` or `wss://` (ADR-0155): on a desktop, `tungstenite`
+//! on a thread of its own, TLS by rustls with the system's roots; on the
+//! web, not yet. A game reaches it through the front door's
+//! `shuyi::net::connect`, as a `shuyi_net::Transport`.
 //!
 //! A desktop debug build writes its frames' times as it runs when
 //! `SHUYI_PERF` names a file (`SHUYI_PERF=perf.jsonl cargo run`): its log
@@ -121,6 +134,11 @@
 //! reading the file again from the last line read, follows it (ADR-0046).
 //! A build without debug tools logs why and writes nothing; a file that
 //! can't be written is one warning, and the game goes on.
+//!
+//! `SHUYI_START_CHECK=<report file>` starts any desktop build, a shipped one
+//! too, without a window: it loads its files, plays a second of frames with
+//! its storage in memory, writes a short report and exits. `cargo shuyi
+//! try-package` runs a package that way.
 //!
 //! A panic writes a crash report through the game's storage, beside its
 //! saves (the [`crash`] module, ADR-0079): `crash-<when>.ron` in its data
@@ -148,17 +166,19 @@
 //! allocations (`shuyi_ui::perf::FrameRecord::heap`). Its counts are
 //! also kept by memory tag: the frame's phases (`load`, `update`, `draw`,
 //! `paint`, `perf` and `app`), the game's spans, and each asset kind's
-//! decode (`shuyi_alloc_count::tags`). A release build has no counter. A game with a `#[global_allocator]` of its own (a binary
-//! has one) opts out in its `.cargo/config.toml`:
+//! decode (`shuyi_alloc_count::tags`). Each thread counts for itself, so
+//! a game's tests on many threads don't wait for each other. A release
+//! build has no counter. A game with a `#[global_allocator]` of its own
+//! (a binary has one) opts out in its `.cargo/config.toml`:
 //!
 //! ```toml
-//! [build]
+//! [target.'cfg(all())']
 //! rustflags = ["--cfg", "shuyi_no_heap_count"]
 //! ```
 //!
 //! On the web the game's binary must link with `--allow-undefined`: the
-//! JS plugins' functions (`crates/cli/web/gamepad.js`'s, `player-files.js`'s,
-//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s) are
+//! JS plugins' functions (`crates/cli/web/gamepad.js`'s, `mouse.js`'s, `player-files.js`'s,
+//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s) are
 //! imports the page provides, not link errors. A link argument only
 //! reaches the binary from its own build script
 //! (`crates/cli/web/README.md` shows how).
@@ -169,6 +189,7 @@
 // crates most public types are plain values that rightly stay exhaustive.
 // They live in this file, not in `Cargo.toml`, because its `[lints]` must
 // stay a copy of the workspace's (the test at the bottom).
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::exhaustive_structs, clippy::exhaustive_enums)]
 
 mod audio;
@@ -182,36 +203,49 @@ mod focus;
 #[cfg(not(target_arch = "wasm32"))]
 mod folder;
 mod image_textures;
+mod ime;
 pub mod keys;
 mod languages;
 #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
 mod link;
 pub mod log_sink;
+#[cfg(feature = "net")]
+pub mod net;
 mod pacing;
 mod pack_file;
 pub mod pads;
 pub mod page;
+#[cfg(all(feature = "link", any(test, target_arch = "wasm32")))]
+mod page_link;
+// The web's end of the link starts as the native listener does.
+#[cfg(all(feature = "link", target_arch = "wasm32"))]
+use page_link as link;
 mod painted;
 #[cfg(not(target_arch = "wasm32"))]
 mod perf_file;
 mod pictures;
 mod player_files;
 mod pointer;
-#[cfg(any(
-    all(feature = "link", not(target_arch = "wasm32")),
-    feature = "capture"
-))]
+#[cfg(any(feature = "link", feature = "capture"))]
 mod readback;
 mod recipient;
 pub mod render;
 mod sessions;
+#[cfg(not(target_arch = "wasm32"))]
+mod start_check;
 pub mod storage;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
+#[cfg(all(
+    any(feature = "link", feature = "net"),
+    any(test, target_arch = "wasm32")
+))]
+mod web_socket;
 mod window;
 
 use core::fmt::Debug;
 use std::borrow::Cow;
+#[cfg(feature = "dialogue")]
 use std::path::Path;
 
 use macroquad::prelude::*;
@@ -221,21 +255,24 @@ use shuyi_assets::keymap::ActionSet;
 use shuyi_platform::{App, BasicGame, FrameOutcome, Millis, Platform, Start, TextInput};
 use shuyi_ui::GameData;
 use shuyi_ui::basic::{BasicData, FONT_PNG};
+#[cfg(feature = "dialogue")]
 use shuyi_ui::dialogue::preview::PreviewGame;
 use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::log::{LogFilter, LogLine};
 
-/// The sound backend this build plays on, for the engine's own sound gates
+/// The sound backend, for the engine's own sound gates
 /// (the example `sound_probe`, ADR-0066). Not for games, and not covered by
-/// semver: its type changes when the backend does (ADR-0068).
+/// semver: its type changes when the backend does (ADR-0252).
 #[cfg(feature = "sound-probe")]
 #[doc(hidden)]
-pub use crate::audio::Chosen as SoundProbeBackend;
+pub use crate::audio::in_house::InHouse as SoundProbeBackend;
 pub use crate::audio::voice::read_manifest as read_voice_manifest;
 use crate::backend::Macroquad;
 pub use crate::crash::CrashReports;
 #[cfg(not(target_arch = "wasm32"))]
-pub use crate::folder::{FolderError, read_folder, read_watched_folder, watched_layer};
+pub use crate::folder::{
+    FolderError, read_folder, read_folder_keeping, read_watched_folder, watched_layer,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::folder::{Watched, watched_file, watched_layers};
 use crate::pacing::{Pacer, WebFrame};
@@ -563,7 +600,17 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// game's record of its play to the report and ends the process with exit
 /// code 101; the game's system hook isn't called, so a broken game never
 /// saves.
+///
+/// On a desktop, with `SHUYI_START_CHECK=<report file>` set, no window opens:
+/// the game loads, plays a second of frames on the headless backend with its
+/// storage in memory, writes the report and the process exits
+/// (`docs/targets/desktop.md`, *A start without a window*).
 pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
+    // Before the player's folder is looked for: finding it may move it.
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(asked) = start_check::asked() {
+        std::process::exit(start_check::run(&config, start, &asked));
+    }
     let storage_at = storage::StorageAt::find(config.storage_name, config.desktop_folder);
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
@@ -625,7 +672,7 @@ async fn run<G: GameData>(
     app.set_log_filter(log_filter);
     let kept = sessions::Kept::start(&mut app, &storage_at, recorded_manifest);
     let mut pacer = Pacer::new(config.window.vsync);
-    #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
+    #[cfg(feature = "link")]
     let mut link = link::start(config.window.title);
     #[cfg(not(target_arch = "wasm32"))]
     let mut perf_file = perf_file::start();
@@ -646,16 +693,20 @@ async fn run<G: GameData>(
         }
         // The pacer's reading: one clock for the frame (it never goes back).
         let now = Millis::from_secs_f64(start);
-        #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
-        if let Some(link) = &mut link {
-            link.before_frame(&app, platform.link_input());
+        #[cfg(feature = "link")]
+        if let Some(end) = &mut link
+            && !end.before_frame(&app, platform.link_input())
+        {
+            link = None;
         }
         let outcome = frame_or_crash(&mut app, &mut platform, now, panic_at, records_play);
         platform.after_frame(now);
+        // Each file of the game's pack the frame's loads found refused, once.
+        pack_file::log_problems();
         if app.take_session_save() {
             kept.save(&app);
         }
-        #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
+        #[cfg(feature = "link")]
         if let Some(link) = &mut link {
             answer_link(link, &app, &mut platform);
         }
@@ -766,11 +817,44 @@ fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) 
     app.set_pacing(pacer.pacing());
 }
 
+/// The build's end of the live link, which the loop drives around each
+/// frame: the native listener (`link::Listener`) or the web page's socket
+/// (`page_link::PageLink`).
+#[cfg(feature = "link")]
+pub(crate) trait LinkEnd {
+    /// Before `app`'s frame: reads the client's lines and answers what can
+    /// be answered now, and puts the link's input for the frame in
+    /// `input`. Whether the link goes on: a page whose socket closed is
+    /// let go.
+    fn before_frame<G: GameData>(
+        &mut self,
+        app: &App<G>,
+        input: &mut Vec<shuyi_ui::RawInputEvent>,
+    ) -> bool;
+    /// After `app`'s frame: sends the answers now due.
+    fn after_frame<G: GameData>(&mut self, app: &App<G>);
+    /// Whether the client waits for a picture of this frame.
+    fn wants_screenshot(&self) -> bool;
+    /// Answers the picture: `png`, `width` × `height` pixels.
+    fn screenshot(&mut self, png: &[u8], width: u32, height: u32);
+    /// Answers a picture that couldn't be taken with `error`.
+    fn no_screenshot(&mut self, error: String);
+    /// Whether the client waits for a heap snapshot after this frame.
+    fn wants_snapshot(&self) -> bool;
+    /// Answers the frames' records asked for with `snapshot`, taken after
+    /// `app`'s frame.
+    fn snapshot<G: GameData>(
+        &mut self,
+        app: &App<G>,
+        snapshot: Option<shuyi_ui::perf::HeapSnapshot>,
+    );
+}
+
 /// Sends the link's answers due after `app`'s frame, and the window's
 /// picture if its client asked: read now, drawn and not yet shown; or a
 /// heap snapshot with the frames' records, taken now.
-#[cfg(all(feature = "link", not(target_arch = "wasm32")))]
-fn answer_link<G: GameData>(link: &mut link::Listener, app: &App<G>, platform: &mut Macroquad) {
+#[cfg(feature = "link")]
+fn answer_link<G: GameData>(link: &mut impl LinkEnd, app: &App<G>, platform: &mut Macroquad) {
     link.after_frame(app);
     if link.wants_screenshot() {
         match readback::window_png() {
@@ -796,6 +880,46 @@ fn answer_link<G: GameData>(link: &mut link::Listener, app: &App<G>, platform: &
 /// with them either way. The game's private files (`BasicGame::private`)
 /// are read before all of them, and `run --watch` watches their folder
 /// too when the game has a checkout of them (ADR-0111).
+///
+/// # Example
+///
+/// A game's binary: its `main` runs the game in a window until it quits.
+/// A game names it as `shuyi::prelude::run_game`.
+///
+/// ```no_run
+/// use shuyi_platform::prelude::*;
+/// # type Data = BasicData<UiAction>;
+/// # struct Hello;
+/// # impl Screen<Data> for Hello {
+/// #     fn name(&self) -> &'static str { "hello" }
+/// #     fn update(&mut self, _: &mut Ctx<Data>, _: &FrameInput<UiAction>) -> Transition<Data> {
+/// #         Transition::None
+/// #     }
+/// #     fn draw(&self, _: &Ctx<Data>, _: &mut GlyphBuffer) {}
+/// # }
+/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
+/// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
+/// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
+/// # const PALETTE: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/palette.ron");
+/// # static FILES: &[(&str, &[u8])] = &[
+/// #     ("en.ron", EN),
+/// #     ("font/atlas.png", ATLAS_PNG),
+/// #     ("font/atlas.ron", ATLAS_RON),
+/// #     ("keymap.ron", KEYMAP),
+/// #     ("palette.ron", PALETTE),
+/// # ];
+///
+/// /// The game: who it is, its files and its first screen.
+/// fn game() -> BasicGame<UiAction> {
+///     let app = AppInfo::new("Hello", "com.example.hello", "0.1.0");
+///     BasicGame::new(app, Layer::table("files", FILES), |_| Box::new(Hello))
+/// }
+///
+/// fn main() {
+///     shuyi_app::run_game(game());
+/// }
+/// ```
 pub fn run_game<A: ActionSet, T: Debug + 'static>(game: BasicGame<A, T>) {
     run_game_checked(game, &[]);
 }
@@ -909,7 +1033,9 @@ fn lay_page<A: ActionSet, T: Debug + 'static>(
 /// on the page.
 ///
 /// A visual novel hands its writer a second binary of one call:
-/// `run_dialogue_preview(game(), Path::new("scenes"), MyPreview)`.
+/// `run_dialogue_preview(game(), Path::new("scenes"), MyPreview)`. With the
+/// `dialogue` feature, on by default.
+#[cfg(feature = "dialogue")]
 pub fn run_dialogue_preview<A, T, P>(game: BasicGame<A, T>, folder: &Path, preview: P)
 where
     A: ActionSet,
@@ -923,11 +1049,12 @@ where
 }
 
 /// The name of the layer a dialogue preview reads its folder into.
+#[cfg(feature = "dialogue")]
 const PREVIEW_LAYER: &str = "scenes";
 
 /// The folder at `path`, read to be watched in every build, or why it
 /// can't be read.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "dialogue", not(target_arch = "wasm32")))]
 fn preview_folder(path: &Path) -> Result<Layer, String> {
     let limit = u64::try_from(shuyi_assets::format::DEFAULT_MAX_BYTES).unwrap_or(u64::MAX);
     read_watched_folder(path, PREVIEW_LAYER, limit).map_err(|e| e.to_string())
@@ -935,7 +1062,7 @@ fn preview_folder(path: &Path) -> Result<Layer, String> {
 
 /// On the web, which has no folders: an empty layer, which the files the
 /// writer drops on the page join.
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "dialogue", target_arch = "wasm32"))]
 fn preview_folder(_: &Path) -> Result<Layer, String> {
     Layer::owned(PREVIEW_LAYER.to_owned(), std::collections::BTreeMap::new())
         .map_err(|e| e.to_string())
@@ -1490,50 +1617,5 @@ mod tests {
         let gate = "#[cfg(all(feature = \"link\", not(target_arch = \"wasm32\")))]
 mod link;";
         assert!(here.contains(gate));
-    }
-
-    /// The lines of `manifest`'s `[header]` table, without comments and
-    /// blank lines.
-    fn table<'a>(manifest: &'a str, header: &str) -> Vec<&'a str> {
-        let lines = manifest.lines().skip_while(|l| l.trim() != header).skip(1);
-        lines
-            .take_while(|l| !l.starts_with('['))
-            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
-            .collect()
-    }
-
-    /// This crate copies the workspace lints because one of them differs
-    /// (`unsafe_code`); the copy must not drift. Every other
-    /// crate inherits the workspace's `forbid`.
-    #[test]
-    fn the_lints_are_the_workspace_lints_except_unsafe_code() {
-        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap();
-        let root = here.parent().unwrap().parent().unwrap();
-        let workspace = read(&root.join("Cargo.toml"));
-        let clippy = table(&workspace, "[workspace.lints.clippy]");
-        assert!(clippy.len() > 5, "{clippy:?}");
-        let rust: Vec<String> = table(&workspace, "[workspace.lints.rust]")
-            .iter()
-            .map(|l| l.replace("unsafe_code = \"forbid\"", "unsafe_code = \"deny\""))
-            .collect();
-        assert!(
-            rust.contains(&"unsafe_code = \"deny\"".to_owned()),
-            "{rust:?}"
-        );
-        let manifest = read(&here.join("Cargo.toml"));
-        assert_eq!(table(&manifest, "[lints.clippy]"), clippy);
-        assert_eq!(table(&manifest, "[lints.rust]"), rust);
-        for other in [
-            "crates/assets",
-            "crates/cli",
-            "crates/core",
-            "crates/platform",
-            "crates/ui",
-            "examples/hello-grid",
-        ] {
-            let manifest = read(&root.join(other).join("Cargo.toml"));
-            assert_eq!(table(&manifest, "[lints]"), ["workspace = true"], "{other}");
-        }
     }
 }

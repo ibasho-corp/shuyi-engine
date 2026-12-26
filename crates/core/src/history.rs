@@ -24,10 +24,15 @@ use crate::turn::TurnRules;
 
 /// A game's first state and the commands applied since, oldest first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(bound(
     serialize = "R: Serialize, R::Command: Serialize",
     deserialize = "R: Deserialize<'de>, R::Command: Deserialize<'de>"
 ))]
+#[cfg_attr(
+    feature = "schema",
+    schemars(bound = "R: schemars::JsonSchema, R::Command: schemars::JsonSchema")
+)]
 pub struct History<R: TurnRules> {
     initial: R,
     commands: Vec<R::Command>,

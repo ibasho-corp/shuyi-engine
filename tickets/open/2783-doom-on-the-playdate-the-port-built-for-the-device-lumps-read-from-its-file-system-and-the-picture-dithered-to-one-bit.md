@@ -3,7 +3,7 @@ id: "2783"
 title: "DOOM on the Playdate: the port built for the device, its WAD read from the device's files a lump at a time, and its picture dithered to one bit"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2780"]
@@ -17,7 +17,7 @@ completed:
 
 Nick, 2026-11-03 ([`docs/decisions.md`](../../docs/decisions.md),
 *Bad Apple and DOOM*). 2780 runs DOOM on the engine on the desktop,
-from `github.com/Zafnok/shuyi-doom` (GPL). The Playdate is the engine's
+from `github.com/ibasho-corp/shuyi-doom` (GPL). The Playdate is the engine's
 smallest target (ADR-0008): a 400 × 240 one-bit screen, a 168 MHz
 Cortex-M7 and 16 MB of memory. If DOOM runs there through the engine,
 the engine's claim to run "anything" on it holds.
@@ -68,7 +68,7 @@ how it plays with the d-pad and crank (if the crank is used, below).
 
 ## Scope
 
-**In** (in `Zafnok/shuyi-doom`, unless it says this repository):
+**In** (in `ibasho-corp/shuyi-doom`, unless it says this repository):
 - **The build**: `shuyi export playdate` of the port, with the C built
   for the device by the SDK's compiler from `build.rs`. If the engine's
   Playdate export can't take a crate that compiles C, write the engine
@@ -98,6 +98,9 @@ how it plays with the d-pad and crank (if the crank is used, below).
   too if Nick has one.
 - **This repository**: the PR moves the ticket to `done/`, and the
   ROADMAP's demos part says where DOOM runs.
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - A render of DOOM at 400 × 240: the original 320 × 200 only.

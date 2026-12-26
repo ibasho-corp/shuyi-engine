@@ -18,8 +18,8 @@ Example(
         // luck to come redrawn, which a bot that plans plays on.
         Edit(
             file: "crates/rules/src/lib.rs",
-            find: "use shuyi_core::prelude::{Dir, Grid, Pos, RandomSource, Sides, SimRng, TerrainId, TurnRules};",
-            replace: "use shuyi_core::prelude::{\n    Determinize, Dir, Grid, Pos, RandomSource, Sides, SimRng, TerrainId, TurnRules,\n};",
+            find: "    Dir, Grid, Pos, RandomSource, Sides, SimRng, TerrainId, TerrainNames, TurnRules,",
+            replace: "    Determinize, Dir, Grid, Pos, RandomSource, Sides, SimRng, TerrainId, TerrainNames, TurnRules,",
         ),
         Edit(
             file: "crates/rules/src/lib.rs",

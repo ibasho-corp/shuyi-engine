@@ -1,0 +1,23 @@
+# The shopkeeper of a farming game, who greets you differently after the
+# festival: `@var` declares what the story remembers, `@set` sets it, and
+# `@if` tests it when the scene reaches the line.
+@var $festival_done false
+@var $visits 0
+
+@scene intro
+@caption The general store
+@left guide calm
+@set $visits = $visits + 1
+guide: Seeds, tools, a bite to eat?
+@choice
+* earnest: How was the festival?
+  @set $festival_done = true
+  guide: Loud. Lanterns everywhere.
+* wry: Just looking.
+@endchoice
+@if $festival_done and $visits > 0
+guide: Come back for the harvest.
+@else
+guide: Mind the step.
+@endif
+@end

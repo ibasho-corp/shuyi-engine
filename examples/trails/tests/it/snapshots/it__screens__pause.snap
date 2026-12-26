@@ -1,0 +1,267 @@
+---
+source: examples/trails/tests/it/screens.rs
+expression: h.snapshot()
+---
+  you 0   0   0   0   0   0   0   0       Round 1 
+                                                  
+                                                  
+       ┌─────────────────────────────────┐        
+       │              Paused             │        
+       │      ┌───────────────────┐      │        
+       │      │ Resume            │      │        
+       │      │ Back to the title │      │        
+       │      └───────────────────┘      │        
+       │ Enter choose · Backspace resume │        
+       └─────────────────────────────────┘        
+                                                  
+                                                  
+                                                  
+                                                  
+--- colours ---
+aabbbbbaaacaaadaaaeaaafaaagaaahaaaiaaaaaaajjjjjjja
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkklllllllllllllllllllllllllllllllllllkkkkkkkk
+kkkkkkkljjjjjjjjjjjjjjmmmmmmjjjjjjjjjjjjjlkkkkkkkk
+kkkkkkkljjjjjjllllllllllllllllllllljjjjjjlkkkkkkkk
+kkkkkkkljjjjjjlnnnnnnnnnnnnnnnnnnnljjjjjjlkkkkkkkk
+kkkkkkkljjjjjjljjjjjjjjjjjjjjjjjjjljjjjjjlkkkkkkkk
+kkkkkkkljjjjjjllllllllllllllllllllljjjjjjlkkkkkkkk
+kkkkkkkljoooooppppppppppooooooooopppppppjlkkkkkkkk
+kkkkkkklllllllllllllllllllllllllllllllllllkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+--- legend ---
+a = fg:panel bg:panel
+b = fg:seat0 bg:panel
+c = fg:seat1 bg:panel
+d = fg:seat2 bg:panel
+e = fg:seat3 bg:panel
+f = fg:seat4 bg:panel
+g = fg:seat5 bg:panel
+h = fg:seat6 bg:panel
+i = fg:seat7 bg:panel
+j = fg:text bg:panel
+k = fg:background bg:background
+l = fg:border bg:panel
+m = fg:highlight bg:panel
+n = fg:panel bg:focus
+o = fg:key bg:panel
+p = fg:text_dim bg:panel
+--- overlays ---
+under sprite 9,5 6x6  tile.png 0,0 6x6 solid=seat0
+under sprite 73,5 6x6  tile.png 0,0 6x6 solid=seat1
+under sprite 105,5 6x6  tile.png 0,0 6x6 solid=seat2
+under sprite 137,5 6x6  tile.png 0,0 6x6 solid=seat3
+under sprite 169,5 6x6  tile.png 0,0 6x6 solid=seat4
+under sprite 201,5 6x6  tile.png 0,0 6x6 solid=seat5
+under sprite 233,5 6x6  tile.png 0,0 6x6 solid=seat6
+under sprite 265,5 6x6  tile.png 0,0 6x6 solid=seat7
+under 8,20 384x28  floor
+under 8,176 384x60  floor
+under 8,48 48x128  floor
+under 336,48 56x128  floor
+under sprite 8,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 14,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 20,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 26,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 32,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 38,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 44,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 50,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 56,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 62,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 68,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 74,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 80,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 86,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 92,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 98,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 104,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 110,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 116,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 122,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 128,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 134,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 140,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 146,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 152,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 158,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 164,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 170,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 176,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 182,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 188,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 194,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 200,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 206,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 212,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 218,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 224,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 230,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 236,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 242,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 248,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 254,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 260,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 266,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 272,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 278,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 284,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 290,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 296,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 302,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 308,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 314,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 320,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 326,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 332,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 338,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 344,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 350,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 356,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 362,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 368,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 374,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 380,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,20 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,26 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,26 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,32 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,32 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,38 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,38 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,44 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,44 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,50 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,50 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,56 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,56 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,62 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,62 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,68 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,68 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,74 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,74 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,80 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,80 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,86 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,86 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,92 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,92 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,98 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,98 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,104 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,104 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,110 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,110 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,116 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,116 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,122 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,122 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,128 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,128 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,134 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,134 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,140 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,140 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,146 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,146 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,152 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,152 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,158 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,158 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,164 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,164 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,170 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,170 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,176 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,176 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,182 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,182 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,188 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,188 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,194 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,194 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,200 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,200 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,206 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,206 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,212 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,212 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,218 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,218 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,224 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,224 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 8,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 14,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 20,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 26,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 32,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 38,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 44,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 50,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 56,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 62,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 68,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 74,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 80,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 86,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 92,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 98,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 104,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 110,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 116,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 122,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 128,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 134,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 140,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 146,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 152,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 158,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 164,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 170,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 176,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 182,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 188,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 194,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 200,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 206,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 212,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 218,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 224,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 230,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 236,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 242,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 248,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 254,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 260,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 266,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 272,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 278,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 284,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 290,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 296,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 302,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 308,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 314,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 320,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 326,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 332,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 338,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 344,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 350,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 356,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 362,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 368,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 374,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 380,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 386,230 6x6  tile.png 0,0 6x6 solid=wall
+under sprite 194,44 6x6  tile.png 6,0 6x6 solid=seat2 clip=194,44 6x4
+under sprite 200,206 6x6  tile.png 6,0 6x6 solid=seat3
+under sprite 44,68 6x6  tile.png 6,0 6x6 solid=seat4
+under sprite 350,182 6x6  tile.png 6,0 6x6 solid=seat5
+under sprite 350,68 6x6  tile.png 6,0 6x6 solid=seat6
+under sprite 44,182 6x6  tile.png 6,0 6x6 solid=seat7

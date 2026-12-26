@@ -3,7 +3,7 @@ id: "2583"
 title: The debug step plays over the live link and in a capture plan
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -37,6 +37,8 @@ None.
 - The schemas and `docs/contract.md` say so, with the schemas' line in
   `versions.json`. `contract::VERSION` rises only if `cargo xtask
   contract` finds a break (ADR-0150).
+
+- **Either order with 3472** (The script holds and lets go of keys, buttons and actions, and moves, clicks and scrolls the pointer, in run, scene, frame-png, MCP and the live link; written 2026-11-28 from the analysis of other engines): 3472 builds beside this ticket and its scope says what it takes from here. If 3472 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3472 does its part when it lands).
 
 **Out (do not do):**
 - New debug channels.

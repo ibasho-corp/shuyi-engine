@@ -1,6 +1,6 @@
 ---
 name: shuyi-ship
-description: Get a game on Shuyi Engine ready to ship. A package per target (`cargo shuyi export <target>`); the web build (`cargo shuyi web --release`, and what a game needs for it); the targets it ships on and their controls (`check --target`); a baked pack; the credits of every third-party work it uses; the reveal kit, its evidence before the first public footage (`cargo shuyi reveal prepare`); and a closed build's copy marked for one recipient (`export --recipient`), a deterrent, never proof. Use when building a game for players or the web, adding a target such as the Steam Deck, writing its credits, making pictures for a store page, or before showing the game in public. Not for the checks before a commit (shuyi-gates) or a new game (shuyi-new-game).
+description: Use when building a game for players or the web, adding a target such as the Steam Deck, writing its credits, making store pictures, or before showing it in public. Covers `export`, the web build, targets' controls, a baked pack, credits, the reveal kit, a marked closed build. Not for pre-commit checks (shuyi-gates) or a new game (shuyi-new-game).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -25,7 +25,7 @@ Ship only what `check --target` passes.
 
 ## When not to
 
-- The checks before every commit: `shuyi-gates`.
+- The checks before a push: `shuyi-gates`.
 - Controls and key names: `shuyi-input` (this skill only adds a
   target's buttons).
 - Starting a game: `shuyi-new-game`.
@@ -34,8 +34,8 @@ Ship only what `check --target` passes.
 
 1. **Pass the gates first** (`shuyi-gates`). Give the game its own id
    in `shuyi.ron`'s `app` (`io.github.<you>.<game>` in place of
-   `com.example.…`), and its icon (`icon`, one square PNG of 512 pixels
-   or more), then run `cargo shuyi app-info`: the player's saves are
+   `com.example.…`; `created_with` keeps the first one), and its icon
+   (`icon`, one square PNG of 512 pixels or more), then run `cargo shuyi app-info`: the player's saves are
    kept under the id, so it never changes after a release, and the
    window's icons are downscaled from the icon, except the sizes
    `icon_sizes` draws by hand (`{ 16: "art/icon-16.png" }`, for art that
@@ -62,7 +62,7 @@ Ship only what `check --target` passes.
    check the `desktop` profile) and builds nothing on an error. Then it
    writes the package into `dist/export/<target>/`: `windows` a zip,
    `linux` a `tar.gz`, `macos` a folder with one `.app` for Apple
-   silicon and Intel Macs, signed ad hoc, `web` the web build's
+   silicon on macOS 14.2 and later (no Intel Macs), signed ad hoc, `web` the web build's
    folder and its zip (step 3 first), and `playdate` a `.pdx` and its zip
    (`docs/targets/playdate.md`). Each desktop target builds on its
    own system, and a missing Rust target says its `rustup target add`.
@@ -87,6 +87,12 @@ Ship only what `check --target` passes.
    - `export-report.json` beside it gives the version, the sizes, the
      check's warnings and the signing; `--run` runs the package, on its
      own system.
+   - Before a desktop package goes out, start it with no window:
+     `cargo shuyi try-package dist/export/windows/<package>.zip`, on its own
+     system. It loads the real pack, plays 60 frames in memory and prints a
+     report; exit code 0 is a pass. `--saves <folder>` gives it an old save
+     to read, and `--script <file.ron>` the steps to reach it
+     (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
    - `exposure-report.json` beside it lists what the final package holds:
      each file with its source and SHA-256, each file of each pack, the
      debug file and the features. Before a public demo, add a `disclosure`
@@ -158,7 +164,9 @@ Ship only what `check --target` passes.
    binary's size. With `wasm-opt` on `PATH` (Binaryen's) a release
    build is made smaller too; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
-   `wasm_opt: optional`. Serve the folder over HTTP to play it: a page opened as
+   `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
+   `cargo install` built can load the wrong `libstdc++-6.dll`, which the
+   tools work round or explain. Serve the folder over HTTP to play it: a page opened as
    a file doesn't load the binary.
 
    Beside the page it writes `NOTICES.txt`, which the build owes the
@@ -223,6 +231,9 @@ Ship only what `check --target` passes.
    `bake --out <file> --check` proves a pack file already made. A game made
    with `shuyi new` bakes its English, palette and font atlas
    (`BasicTools::bake`), and a release export bakes it for you (step 2).
+   On the web the pack arrives while the game runs: a `BasicGame` waits for
+   all of it, and a game with its own load (`Start::in_steps`) polls
+   `shuyi::platform::Arrivals` before it reads, or a late file is an error.
    For a black-and-white target, its tools bake every picture
    as a one-bit picture (`Bake::under_as("", OneBitFile)`) from the
    bundle `Bundle::for_target` lays out, its `assets@<target>/` folder

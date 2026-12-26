@@ -1,0 +1,31 @@
+[package]
+name = "shuyi-probe"
+description = "A module written from outside Shuyi Engine's workspace, to try its extension API: a hook, state on the context, a debug entry, and a file format with import settings"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# What the catalog reads (ADR-0041 §2), in the shape
+# `shuyi_cli::catalog::ModuleInfo` parses (its test says so). It answers no
+# concern of `docs/modules.ron`: a probe is no answer a game picks.
+[package.metadata.shuyi]
+answers = []
+serves = ["top-down-grid"]
+formats = "shuyi_probe::formats"
+
+[dependencies]
+# The engine by its front door, as an outside author names it, with its
+# defaults off: a module turns on no window, no kit and no `std` of the
+# game's.
+shuyi.workspace = true
+# Its import settings are read with serde.
+serde.workspace = true
+
+[dev-dependencies]
+# The catalog's reader of `[package.metadata.shuyi]`, and of a module's
+# skill folder.
+shuyi-cli.workspace = true

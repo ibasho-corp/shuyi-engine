@@ -2,13 +2,12 @@
 
 - **Covers:** `perspective/top-down-grid`, `kind/tactics`, `time/turns`
 - **Status:** ready
-- **Tickets:** 2117, 2787
+- **Tickets:** 2787
 
 A board seen from above, cut into square tiles, where the game waits for
 the player: tactics, board games, puzzles, a roguelike's moves. The
 player picks a piece and a tile, the rules answer, and nothing moves
-between turns. It is the direction the engine was carved for, and the
-one it builds first.
+between turns. It is the direction the engine builds first.
 
 ## What starts it
 
@@ -45,6 +44,17 @@ All of it is in the default engine: no module to turn on.
   `reachable`, and how far every tile is from a goal, `flow_field`
   (`path`); the tiles each piece can strike, and the danger at a tile
   (`threat`).
+- **Four-way or eight-way.** Pieces step four ways by default. A game
+  that moves eight ways, as a king does, passes `Topology::Square8` to
+  `reachable_on` and `flow_field_on`, with its `Diagonals`: the weights
+  of a straight and a diagonal step (`Diagonals::OCTILE`, 10 and 14, or
+  `Diagonals::KING`, 1 and 1) and whether a diagonal may cut a wall's
+  corner (`Corners`). `Topology::step_weight` checks a single move
+  against the same rule. To walk from one tile to another in one call,
+  `find_path` runs an A\* and stops at the goal; its `PathOptions` pick
+  the topology, and with `with_partial(true)` a goal out of reach gives
+  the path to the nearest tile instead of none. The grid kit's screen
+  still draws and steers four-way steps (ticket 2374).
 - **Timers in turns**, `Countdown` and `Every` (`timer`): a foe that waits
   two turns, a door that opens every third.
 - **Bots** that play the rules to the end (`bots`): a random one, a
@@ -111,6 +121,11 @@ A grid that steps in real time is [Snake](../../examples/snake/README.md)
 ([ADR-0148](../adr/0148-a-grid-stage-may-run-in-real-time.md)): its rules
 are a `TickSim` timed in steps with `shuyi_core::timer`'s `Every`, never
 with `dt`, stepped by `TickDriver` and drawn through `MapScene` as a turn
-stage is. The template part that starts one (`--template arcade`) and
-this section in full wait for ticket 2787. A turn game times its rules in
-turns, with the same `Countdown` and `Every`.
+stage is. [Trails](../../examples/trails/README.md) steps eight seats,
+seven of them bots, and moves its riders at a speed of its own: a
+`TickSim` of one round moves every rider a cell a step, and another,
+stepped 60 times a second, latches the player's turns, fills the bots'
+seats and steps the round every few steps; its skin paints each cell in a
+picture of 6 × 6 pixels. The template part that starts one (`--template
+arcade`) and this section in full wait for ticket 2787. A turn game times
+its rules in turns, with the same `Countdown` and `Every`.

@@ -1,11 +1,16 @@
 name: Flaky re-run
 
-# A failed CI run whose every failed job failed on a cell tools/flaky.ron lists
-# is re-run once (ticket 2064); `cargo xtask flaky rerun` decides. A cell not
-# listed gets no re-run. The re-run attempt's `ci-result` names the entries in
+# A failed CI run whose every failed job failed on a cell tools/flaky.ron lists,
+# or gave its runner up (`runner given up`, ticket 4234), is re-run once (ticket
+# 2064); `cargo xtask flaky rerun` decides. A cell not listed gets no re-run. The re-run attempt's `ci-result` names the entries in
 # a warning, so a re-run never passes without a trace. A run can only be
 # re-run once it has finished, so this runs after it, from main: it checks out
 # main's code, never the run's, and reads the run's logs and matrix as data.
+#
+# pr-title.yml's `completed` job doesn't run when this job does (its `if:` is
+# this one's negation), as GitHub refuses a re-run while the run runs again:
+# this job's last step decides for it instead (ticket 3927). After a re-run
+# here the run is going, and the decision waits for its completion.
 
 on:
   workflow_run:
@@ -13,6 +18,13 @@ on:
     types: [completed]
 
 permissions: {}
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
 
 jobs:
   rerun:
@@ -26,8 +38,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: What the run failed on
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,3 +62,12 @@ jobs:
             failed) gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY" ;;
             *) gh run rerun "$RUN" --job "$decision" --repo "$GITHUB_REPOSITORY" ;;
           esac
+      # A retitle's re-run (ticket 3927): `wait` after a re-run above, as the
+      # run is going again; else it decides, as pr-title.yml would have.
+      - name: Re-run CI's jobs that read an old title
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: bash scripts/pr-title-rerun.sh

@@ -3,15 +3,16 @@ id: "2353"
 title: "A generated pseudo-language and a Harness walk over every screen for cut text and text not from a key"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2511"]
+blocked_by: ["2511", "4073"]
 nick_input: none
 completed:
 ---
 
 # 2353 — A generated pseudo-language and a walk over every screen
+
 
 ## Context
 
@@ -66,6 +67,16 @@ Why it matters:
   A walk that answers in a list, run by the tests, and a `--lang` flag
   on `frame-png`, `run` and `scene`, give an agent and CI a check with
   no translator.
+
+**A game already lists its screens.** `BasicGame::every_screen`
+(`crates/platform/src/basic.rs`) builds each screen a short-path game
+declares, and 4073 makes `check` draw them. So `check` finds cut text on
+those screens with no test to write, and a hand-written stop is only for
+a screen that needs play to reach.
+
+Amended 2026-12-22 (audit): `check` looks for cut text on the screens a
+game lists, stops are for the rest, and the engine's walk covers every
+engine screen.
 
 ## Nick input
 
@@ -123,6 +134,9 @@ None.
     `with_pseudo` after `with_engine_english`, so the engine's own keys
     get pseudo text too, and the users below do so; if not, 2351 puts
     its `with_engine_english` calls before `with_pseudo`.
+  - **Either order with 4163:** if 4163 is done, a short-path game's packs
+    are read by its one function in `shuyi_assets::lang`: `BasicData` adds
+    the pseudo pack to what that function gives. If not, 4163 does.
   - `LangPack::texts(&self) -> impl Iterator<Item = (&str, &str)>`: key
     and text of every screen and data entry and every one-text line, for
     the walk to name a key.
@@ -172,14 +186,20 @@ None.
     (`capture::Plan::parse`, as it refuses a crank).
 - **The walk, `shuyi_platform::harness::walk`** (`crates/platform/src/harness/walk.rs`,
   behind the `harness` feature, `no_std` with `alloc` like the Harness):
+  - **One reader of a drawn frame**, which the walk and `check` share:
+    `text_problems(buffer: &GlyphBuffer, pack: &LangPack, skip: &[Rect],
+    allow: &[&str])`, giving the `Cut` and `NotFromKey` problems below
+    without a screen's name, which the caller adds.
   - `pub struct Stop<G: GameData> { pub screen: &'static str, pub reach: fn(&mut Harness<G>), pub skip: Vec<Rect> }`:
     a screen, the script that opens it from the start, and the cells
     not to read (a map, a picture), as `shuyi_ui::frame::Rect`s.
   - `pub fn walk_text<G: GameData>(start: impl Fn() -> Harness<G>, stops: &[Stop<G>], allow: &[&str]) -> Vec<TextProblem>`.
     For each stop: a fresh Harness from `start`, `set_lang(PSEUDO)`,
     text speed `TextSpeed::Instant` (through `Ctx::preview_settings`, so
-    a text box has finished showing), `reach`, then it reads the glyph
-    buffer's cells (`Game::buffer`) in reading order, outside `skip`.
+    a text box has finished showing), `reach`, then `text_problems`
+    reads the glyph buffer's cells (`Game::buffer`) in reading order,
+    outside `skip`. The walk turns on 4073's collector in `Ctx::text`,
+    so a missing key is one more problem it lists and doesn't end it.
     Brackets pair in reading order over the whole buffer, so a text
     wrapped over rows keeps its pair.
   - `TextProblem`, with `Display` naming the screen and the cell:
@@ -206,36 +226,53 @@ None.
     `check_text_sizes` and this walk share `Stop` and the cut finding,
     and the walk runs at every offered size; if not, 2323 builds its
     check on this walk.
-  - **Either order with 2334:** if 2334 is done, the walk also reads
-    the buffer's text runs (`GlyphBuffer::texts()`), leaving out a run
-    inside `skip`: a run with `cut` set is a `Cut`, and two or more
-    letters of its text outside a bracket pair are a `NotFromKey`, each
-    at the cell under the run's top-left with the run's text as `row`.
-    A test screen draws a cut run. If not, 2334 does it.
-- **Who runs it:**
+  - **From 2334 (done):** the walk also reads the buffer's text runs
+    (`GlyphBuffer::texts()`), leaving out a run inside `skip`: a run
+    with `cut` set is a `Cut`, and two or more letters of its text
+    outside a bracket pair are a `NotFromKey`, each at the cell under
+    the run's top-left with the run's text as `row`. A test screen
+    draws a cut run.
+- **`check` looks for cut text** on every screen the game lists: when
+  the game's data holds the `PSEUDO` pack, the draw 4073 added
+  (`BasicTools`, `crates/cli/src/basic.rs`) draws each screen of
+  `every_screen` once more with `lang` at `PSEUDO`, and each `Cut` is a
+  warning with a problem code (the first free `SH2nnn`), naming the
+  screen, the row and the key. It reports no `NotFromKey`: a listed
+  screen gives no `skip` and no `allow`, so a glyph map or a player's
+  name would warn on every run of a sound game. `docs/contract.md` says
+  so, and that the walk finds those. A game with no `PSEUDO` pack gets a
+  limit saying cut text was not looked for.
+- **Who runs the walk:**
   - the toy (`crates/ui/src/toy.rs`): `Toy::new` always adds the pack
     (it is a test game). It has no font, so its `can_draw` accepts every
     character and its text snapshots show the accents. A test in
     `crates/ui/tests/it/pseudo.rs` walks every screen the toy opens:
     its `home`, `menu`, `picker`, `gallery`, `lobby`, `talk` and
-    `field`, and the engine's `options`, `key_bindings` and
-    `layout_picker`. It calls `walk_text` once per start: `toy::game()`,
-    `toy::lobby()`, and a `Field` game as `crates/ui/tests/it/grid.rs`
-    makes one;
+    `field`, and every engine screen: `OptionsScreen`,
+    `KeyBindingsScreen`, `LayoutPickerScreen`, `ProfilesScreen`,
+    `LevelSelect`, `PauseMenu` and `RunOver`. It calls `walk_text` once
+    per start: `toy::game()`, `toy::lobby()`, a `Field` game as
+    `crates/ui/tests/it/grid.rs` makes one, and a `Game` on the toy's
+    context for an engine screen the toy never opens. A test compares
+    the engine screens walked with the `impl<G: GameData> Screen<G> for`
+    lines under `crates/ui/src/screens/`, so a new engine screen fails
+    until it is walked;
   - `examples/hello-grid`: `Hello::load_from` adds the pack under
     `DEBUG_TOOLS` with `|c| font.draws(c)` (`FontAtlasDef::draws`,
     2350's one answer to "can the atlas draw this?"); a test in
     `examples/hello-grid/tests/it/pseudo.rs` walks `title`, `talk`,
     `stage` (its map in `skip`), `leave` and `end`, and the engine's
     `options` and `profiles` from the title;
+  - **Either order with 4588:** if 4588 is done, the example has no `end`
+    screen: walk `over` (the engine's `RunOver`) in its place; if not,
+    walk `end`, and 4588 renames it.
   - the templates: the line in `BasicData::load`
     (`crates/ui/src/basic.rs`, 2511), so every game on the short path
-    has the check, the template's grid stage too (2501 moved it onto
-    `BasicData`), and a test in the `base` part's
-    `crates/game/tests/it/main.rs` (`templates/shuyi-default/base`) that
-    walks its screens, and one in the grid stage's
-    `crates/game/tests/stage.rs` that walks its stage. A game made with
-    `shuyi new` has the check from its first commit.
+    has the pack and so `check`'s warnings from its first commit, the
+    template's grid stage too (2501 moved it onto `BasicData`). One
+    template test, in the grid stage's `crates/game/tests/stage.rs`,
+    walks `title` and the `stage` reached by play, its map in `skip`:
+    the worked example of a stop. The blank template gets no test.
   - Fix what the walk finds in the engine's own screens
     (`crates/ui/src/screens/`, `crates/ui/src/widgets/`) and the toy's
     (its lobby's items are literals today, `Lobby::ITEMS`) when the fix
@@ -252,9 +289,12 @@ None.
   that only builds steps needs nothing. Say so in the PR.
 - **Size:** if the PR would pass about 600 changed lines (snapshots and
   schemas not counted), the walk and its runs on the toy, hello-grid
-  and the templates (steps 5 and 6) go to a follow-up ticket written
-  with the `write-ticket` skill (After MVP, blocked by 2353), with
-  their acceptance criteria. The PR says so.
+  and the grid template (steps 5 and 6, but not `text_problems` and
+  `check`'s draw) go to a follow-up ticket written with the
+  `write-ticket` skill (After MVP, blocked by 2353), with their
+  acceptance criteria. The PR says so.
+
+- **Either order with 3483** (Frame lint; written 2026-11-28 from the analysis of other engines): 3483 builds beside this ticket and its scope says what it takes from here. If 3483 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3483 does its part when it lands).
 
 **Out (do not do):**
 
@@ -263,7 +303,7 @@ None.
   half, not a replacement.
 - Reading 2329's `Layout::overflows()`: the walk reads what was drawn.
 - Text in pictures (sprites), which the walk can't read. 2334's text
-  runs are read (its clause above).
+  runs are read (the clause above).
 - Markup inside text files: 2347 keeps its styles out of them (its
   Out), and the ticket that adds markup adds it to what `pseudo_text`
   copies as it is.
@@ -297,15 +337,17 @@ None.
 4. Add `Harness::set_lang`, `Step::Lang` and `--lang`; regenerate the
    schemas (`cargo shuyi schema --out crates/cli/schemas`) and add
    their line to `versions.json`.
-5. Write the walk, `mod walk;` in `harness.rs`, and its tests in
+5. Write `text_problems`, then the draw in `PSEUDO` that `check` makes
+   beside 4073's, its problem code and its page. Then the walk, `mod
+   walk;` in `harness.rs`, and its tests in
    `crates/platform/tests/it/walk.rs`: two test screens on the toy
    (`Game::new(toy::ctx(), …, toy::hooks())`, as the other test screens
    in `crates/platform/tests/it/main.rs`), one that prints a literal and
    one that `cut`s a toy text key into a box too narrow for its pseudo
    text.
-6. Add the walk to the toy's tests, then the pack and the walk to
-   hello-grid, the grid template and `BasicData::load` with the blank
-   template's test; fix or skip what it finds. The templates aren't
+6. Add the walk to the toy's tests with the guard over the engine's
+   screens, the pack to `BasicData::load`, and the pack and the walk to
+   hello-grid and the grid template; fix or skip what it finds. The templates aren't
    formatted by `cargo fmt --all`: run the template job's checks too.
 7. Write the docs, then run the gates.
 
@@ -330,8 +372,14 @@ None.
 - [ ] On a test screen, a literal string is reported as `NotFromKey` and
       a label in a box too narrow for it as `Cut` naming its key, each
       with the screen's name (integration test).
-- [ ] The walk finds no problem on the toy, hello-grid and both
-      templates, with every `skip` and `allow` commented.
+- [ ] The walk finds no problem on the toy, hello-grid and the grid
+      template, with every `skip` and `allow` commented.
+- [ ] On a new blank game whose title prints a key's text into a box too
+      narrow for its pseudo text, `check` still passes and warns, naming
+      the screen and the key. A new blank and a new grid game get no
+      such warning (integration tests).
+- [ ] The toy's walk covers every `Screen` under
+      `crates/ui/src/screens/`, and the test fails when one is left out.
 - [ ] `shuyi-assets`, `shuyi-ui` and `shuyi-platform` still build for
       `thumbv7em-none-eabihf` (3005's gate).
 - [ ] All gates in the `run-gates` skill pass.
@@ -347,8 +395,9 @@ None.
   `pack_from_files` (text and source have the same placeholders).
 - Snapshot / integration: an insta text snapshot (`Harness::snapshot`)
   of the toy's options screen in the pseudo-language; `frame-png` and
-  `run` with `--lang`; the walk on the toy, hello-grid and the
-  templates; the walk failing on the test screens.
+  `run` with `--lang`; the walk on the toy, hello-grid and the grid
+  template; the walk failing on the test screens; `check` on a new
+  blank game with a cut text.
 
 ## Completion notes
 

@@ -262,8 +262,8 @@ None.
       It is reviewed by eye in the PR.
 - [x] In `examples/hello-grid`, `cargo shuyi frame-png --preview`
       remakes it, and `check` passes on the result.
-- [x] ~~Hello, Grid's preview test passes on Windows, Linux and macOS in
-      CI's `test` job.~~ (not done here: CI's `test` job on the PR checks
+- [x] Hello, Grid's preview test passes on Windows, Linux and macOS in
+      CI's `test` job. (not done here: CI's `test` job on the PR checks
       it; it passes on Windows locally)
 - [x] On the toy, `check` fails, naming the frame, when one pixel of
       one frame differs, and it fails when the frame count or a delay
@@ -278,9 +278,9 @@ None.
       `public/previews/hello-grid.png` is the same file as
       `examples/hello-grid/preview.png`, and the Examples page's HTML
       names it in Hello, Grid's card.
-- [x] ~~On the live site, Hello, Grid's card plays the preview, and with
-      reduced motion turned on it shows no moving picture.~~ (not done
-      here: the live site has it only after the merge; a local build
+- [ ] ~~On the live site, Hello, Grid's card plays the preview, and with
+      reduced motion turned on it shows no moving picture.~~ (not done:
+      the live site has it only after the merge; a local build
       served over HTTP plays it, and its reduced-motion rule is loaded)
 - [x] The clauses with 2738 and 2739, and with 2565, are settled.
 - [x] All gates in the `run-gates` skill pass.

@@ -15,7 +15,7 @@ use super::{
     CornerLayer, Layer, Look, MIX_IN, MIX_OUT, MIXES, TerrainTiles, TileLayer, mix_name, parse_mix,
 };
 use crate::error::{ContentError, codes};
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::grid_map::DEFAULT_TILES;
 use crate::image::{ImageId, ImageInfo, ImageRect, ImageTable};
 use crate::ron::parse_ron;
@@ -114,6 +114,7 @@ impl PropAt {
 /// pictures by cell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub enum LayerDef {
     /// A [`CornerLayer`].
     Corners {
@@ -165,6 +166,7 @@ pub enum LayerDef {
 /// The picture of one mix of a corner layer, as written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CornersAt {
     /// The mix: four of [`MIX_IN`] and [`MIX_OUT`] (`"..##"`).
     pub corners: String,
@@ -175,6 +177,7 @@ pub struct CornersAt {
 /// The picture of one mix of a tile layer's sides, as written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SidesAt {
     /// The mix: four of [`MIX_IN`] and [`MIX_OUT`] (`".#.#"`).
     pub sides: String,
@@ -655,29 +658,21 @@ impl TerrainTilesRon {
     }
 }
 
-impl Format for TerrainTilesRon {
+impl TextFormat for TerrainTilesRon {
     type Asset = TerrainTilesDef;
 
     fn id(&self) -> &'static str {
         "terrain-tiles"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<TerrainTilesDef, Vec<ContentError>> {
         let shown = file.shown();
-        let def: TerrainTilesDef = parse_ron(shown, text(file, bytes)?).map_err(|e| vec![e])?;
+        let def: TerrainTilesDef = parse_ron(shown, text).map_err(|e| vec![e])?;
         let problems = def.problems(&self.rules);
         if problems.is_empty() {
             Ok(def)

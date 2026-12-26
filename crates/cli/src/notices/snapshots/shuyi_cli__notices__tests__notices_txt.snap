@@ -12,7 +12,7 @@ covers.
 The crates compiled in
 ----------------------
 
-- game-web 0.1.0, MIT OR Apache-2.0, https://github.com/Zafnok/shuyi-engine
+- game-web 0.1.0, MIT OR Apache-2.0, https://github.com/ibasho-corp/shuyi-engine
 - lib-a 1.2.0, MIT OR Apache-2.0, https://example.com/lib-a
 - odd-e 0.3.0, Zlib, https://example.com/odd-e (no license text found)
 - old-b 0.2.8, MIT/Apache-2.0, https://crates.io/crates/old-b

@@ -3,7 +3,7 @@ id: "2909"
 title: "Parked: Research: video playback with permissive decoders, the browser's own player on the web, and sync with the music clock"
 type: research
 milestone: "Engine: visual novels"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: []
@@ -235,9 +235,8 @@ skill), not a choice made here.
   - whether a baked form (a flipbook, a `.pdv`) is "the same asset"
     under ADR-0007 §4's rule for lossy formats;
   - ADR-0007 §5 for a decoder: its size limits, its fuzz target
-    (2020 fuzzes every registered format; either order: if 2020 is
-    done, say how a video format joins it; if not, say how it would
-    join the harness 2020's ticket plans), and determinism. A video's
+    (2020 fuzzes every registered format: say how a video format joins
+    it, by `docs/formats.md`'s *Fuzzing*), and determinism. A video's
     pixels reach only the screen, never the simulation, and the
     browser's own player can't promise the same pixels on every
     browser: say what that means for content hashes and look tests.
@@ -275,6 +274,9 @@ skill), not a choice made here.
   the ADR written, the build tickets and the edits to the five tickets
   and `docs/ROADMAP.md` become a follow-up ticket with this one's note
   and milestone, blocked by this one; the PR says so.
+- **From 2847 (done):** GPL and LGPL source (FFmpeg, GStreamer) is never
+  pasted into, or opened in, a session that edits this repository
+  (ADR-0250 §5): read their documentation.
 
 **Out (do not do):**
 - building any of it: the tickets it writes do;

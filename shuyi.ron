@@ -18,10 +18,16 @@
             "crates/playdate/src/input.rs",
             "crates/platform/src/harness.rs",
             "crates/platform/src/script.rs",
+            // The mouse's other buttons, which are keys (ADR-0213): the
+            // pointer's reader, and the Harness's right click.
+            "crates/app/src/pointer.rs",
+            "crates/platform/src/harness/pointer.rs",
             // The keymap format, the fixed key of `UiAction::Cancel`
-            // (ADR-0036) and the sample game's actions.
+            // (ADR-0036), the same key in the sets `action_set!` writes
+            // (ADR-0237), and the sample game's actions.
             "crates/assets/src/keymap.rs",
             "crates/assets/src/keymap/action_set.rs",
+            "crates/shuyi/src/action_set_macro.rs",
             "crates/assets/src/keymap/sample.rs",
             // The input runtime.
             "crates/ui/src/input/bindings.rs",
@@ -39,9 +45,11 @@
             // The tools: they take keys as text the player of a game
             // types (`--keys "Enter Up"`), scan for key names, and print
             // `s` for seconds, `[x]` for a ticked box, and read the book's
-            // quick checks, whose right answers are `- [x] `.
+            // quick checks, whose right answers are `- [x] `, and the
+            // done tickets' criteria (`criteria.rs`, ticket 3554).
             "crates/cli/src/check_keys.rs",
             "crates/cli/src/contract/attach.rs",
+            "crates/cli/src/contract/clip.rs",
             // `shuyi new`'s prompts, in the developer's terminal: their help
             // lines ("space to tick, Enter when done") name the terminal's
             // keys, no game's (ticket 3423).
@@ -52,6 +60,7 @@
             "crates/cli/src/frame_png.rs",
             "crates/xtask/src/book.rs",
             "crates/xtask/src/tickets.rs",
+            "crates/xtask/src/tickets/criteria.rs",
         ],
         // The rebinding screens' keyboard pictures.
         picture_files: [

@@ -7,6 +7,18 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-net"
+readme = "README.md"
+keywords = ["game", "multiplayer", "netcode", "lockstep", "deterministic"]
+categories = ["game-engines", "network-programming"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = ["testing", "commit-reveal", "debug", "fuzz"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -14,22 +26,54 @@ workspace = true
 # What it answers (ADR-0009 §4), read by the catalog, `shuyi modules` and
 # `shuyi add`.
 [package.metadata.shuyi]
-answers = [{ concern = "online", answer = "server" }]
-serves = ["fixed-ticks"]
+answers = [
+    { concern = "online", answer = "server" },
+    { concern = "online", answer = "lockstep" },
+]
+serves = ["fixed-ticks", "turns"]
 
 [features]
 # `testing`: `room::testing::Dots`, a tiny room game for the tests of
-# rooms and what is built on them (the director, a server). Off by
+# rooms and what is built on them (the director, a server), and
+# `lockstep::testing::TicTacToe`, a turn game for lockstep's. Off by
 # default: a game builds none of it.
 testing = []
+# `commit-reveal`: `lockstep::reveal`, rolls both peers make, each
+# committed by SHA-256 before either is shown (`sha2`, ADR-0215). Off by
+# default (rule 13): a game whose rolls come from its seed builds none of
+# it.
+commit-reveal = ["dep:sha2"]
+# `debug`: `lockstep::debug`, the `net` channel of the debug view
+# (ADR-0085), which draws, so it needs `shuyi-ui`. The front door's `net`
+# feature turns it on; a server built on this crate leaves it off.
+debug = ["dep:shuyi-ui"]
+# `fuzz`: the fuzz driver of lockstep's messages (ADR-0172), `fuzz::messages`.
+# The fuzz crate (`fuzz/`, outside the workspace) calls it, and
+# `tests/fuzz.rs` replays the kept inputs through it on stable. The engine's
+# own: no game turns it on.
+fuzz = ["testing"]
 
 [dependencies]
 # The faults draw from the core's `SimRng` (without `std`, as the
-# workspace names it). No outside crate: the crate is pure (ADR-0155).
+# workspace names it), and lockstep hashes a state with its `state_hash`.
+# The crate stays pure (ADR-0155): no I/O, no clock, no threads.
 shuyi-core = { workspace = true }
+# Lockstep's messages: the game's command and the stamps in a binary form
+# of the crate's own, written over serde (ADR-0218), which every game
+# already has through `shuyi-assets`.
+serde.workspace = true
+# Commit-reveal's commitments, SHA-256 (the `commit-reveal` feature).
+sha2 = { version = "0.11", default-features = false, optional = true }
+# The `net` channel of the debug view (the `debug` feature).
+shuyi-ui = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true
-# `room::testing::Dots` for the integration tests in tests/ and the docs'
-# examples.
-shuyi-net = { path = ".", features = ["testing"] }
+# A `Roll` read back from a saved game's RON, in the tests and the docs'
+# examples of commit-reveal.
+ron.workspace = true
+# `room::testing::Dots` and `lockstep::testing::TicTacToe` for the
+# integration tests in tests/ and the docs' examples, commit-reveal, the
+# debug channel and the fuzz driver, whatever features the test build
+# names.
+shuyi-net = { path = ".", features = ["testing", "commit-reveal", "debug", "fuzz"] }

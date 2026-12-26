@@ -1,0 +1,44 @@
+#!/bin/sh
+# The pre-push hook's refusal of a forced update (ticket 3741), apart so
+# its tests run it alone: it reads the hook's lines on stdin, `<local ref>
+# <local sha> <remote ref> <remote sha>`, and exits 1, naming each, when a
+# ref's remote commit is not an ancestor of the pushed one (a forced push,
+# on any branch), or when the push deletes `main`. A new ref (the remote
+# id all zeros) passes, and so does deleting another branch. A remote
+# commit this clone hasn't fetched is no ancestor: fetch, merge, push.
+#
+# Git skips the pre-push hook on `git push --no-verify`; the command guard
+# (`shuyi-guard`, `scripts/guard-hook.sh`) refuses that flag where a
+# harness runs it. Refs under refs/shuyi/ (`next-id`'s reservations) are
+# pushed by `shuyi` itself and not read here.
+refused=
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  [ -n "$remote_ref" ] || continue
+  case "$remote_ref" in
+    refs/shuyi/*) continue ;;
+  esac
+  case "$local_sha" in
+    *[!0]*) ;;
+    *)
+      if [ "$remote_ref" = refs/heads/main ]; then
+        refused="$refused
+  $remote_ref: the push deletes main"
+      fi
+      continue
+      ;;
+  esac
+  case "$remote_sha" in
+    *[!0]*) ;;
+    *) continue ;;
+  esac
+  if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    refused="$refused
+  $remote_ref: its commit on the remote, $remote_sha, is not in what this pushes ($local_sha)"
+  fi
+done
+if [ -n "$refused" ]; then
+  echo "pre-push: a forced update is refused (ticket 3741):$refused" >&2
+  echo "A push never needs force: fetch, merge the remote's commits (\`cargo xtask mend-merges\` keeps the merge clean), and push again. A history that really must change is a new branch and a new PR." >&2
+  exit 1
+fi
+exit 0

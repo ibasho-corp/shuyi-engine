@@ -3,7 +3,8 @@ id: "3206"
 title: "A grid Viewport (cursor, camera, view and map size kept together), reading-order cycling over tiles, and walk progress beside walk::steps"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1217, which moves its battle screen, AI
    phase, flight and cinematic walks onto these once this lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1217-the-battles-cursor-camera-and-walks-on-the-kits-viewport.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1217-the-battles-cursor-camera-and-walks-on-the-kits-viewport.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** move a cursor over a grid map bigger
    than the screen with the camera keeping up, jump it to the next of a
@@ -45,6 +46,15 @@ A request from the game.
    what is in sight; a board game's token walking its squares, with a
    step sound per square entered.
 
+Hello, Grid's `StageScreen::point` (`screens/stage.rs:291`) builds a whole
+`MapScene`, and in the Tiles look a new `SpriteSkin`, to turn the
+pointer's pixel into a tile, on every frame the pointer is over the
+window, still or not. It is cheap on a 12 × 10 map, but new grid games
+copy it.
+
+Amended 2026-12-22 (audit): Hello, Grid looks for the tile under the
+pointer only on a frame the pointer moved or was let go.
+
 ## Nick input
 
 None.
@@ -58,7 +68,7 @@ None.
     view `(i32, i32)`, the map `(u16, u16)` and a margin
     (`Camera::MARGIN` by default) private. `#[non_exhaustive]`
     (ADR-0039) with `Viewport::new(at, map, view)` (camera
-    `centred_on(at)`) and `with_margin`.
+    `centered_on(at)`) and `with_margin`.
   - `step(dir) -> bool` (`Cursor::step`, then `follow` if it moved);
     `jump(pos)` (`Cursor::jump`, then follow); `follow(pos)` (the
     camera alone); `followed(pos) -> Camera` (where `follow` would put
@@ -77,12 +87,27 @@ None.
   `steps` has them.
 - `UiAction::dir(self) -> Option<Dir>`
   (`crates/assets/src/keymap/action_set.rs`) if no other ticket added
-  it (below).
+  it (below), and beside it `UiAction::of_dir(dir: Dir) -> UiAction`.
+  Snake and Trails use the two: Snake's `turns_of`
+  (`examples/snake/src/rules.rs:73`) and Trails' `turns_of`, `dir_of`
+  and `action_of` (`examples/trails/src/rules.rs:125`, 135, 143) go.
+- `Camera::follow` takes a view of 0 or fewer tiles on either axis
+  without a panic, as `centered_on` does. Today `follow_axis`
+  (`crates/ui/src/grid/camera.rs:46`) gives `clamp` a lowest above its
+  highest for a view of 0 and panics, and `SpriteSkin::view_tiles`
+  (`crates/ui/src/grid/sprite.rs:144`) can answer 0.
 - The toy's `Field` holds a `Viewport` and uses `tile_at`, `arrived`
-  and `UiAction::dir`. Hello, Grid uses `tile_at`, `arrived` and
+  and `UiAction::dir` (**from 2096 (done)** it is `#[non_exhaustive]`,
+  built with `Field::new` or `Field::glyphs`). Hello, Grid uses `tile_at`, `arrived` and
   `UiAction::dir`; its camera stays centred on its hero (its own look).
+- Hello, Grid's `point` returns before it calls `tile_at` unless
+  `pointer.moved` or `pointer.released` (about three lines). No new
+  method: a caller that needs only the tile can already hand
+  `GridSkin::tile_at` a bare `MapScene::new(origin, view)`, since the
+  engine's skins read only a scene's origin and size for it. The skill's
+  line says so.
 - `skills/shuyi-stage-grid/SKILL.md`: a line on `Viewport`, `cycle` and
-  the walk helpers beside its `Camera::centred_on` line; `check-skills`
+  the walk helpers beside its `Camera::centered_on` line; `check-skills`
   passes.
 - **What changes for the game:** the API grows; no break, no
   `Breaking:` line. The game's PR that moves the pin follows (game#1217).
@@ -93,6 +118,9 @@ use it and add nothing; if not, add it here as 2354's Scope describes
 
 **Either order with 2355:** if 2355 is done, `UiAction::dir` exists:
 use it and add nothing; if not, add it here, and 2355 uses it.
+
+**Either order with 2787:** if 2787 is done, `UiAction::dir` exists:
+use it and add nothing; if not, add it here, and 2787 uses it.
 
 **Out (do not do):**
 - Camera feel: smoothing, look-ahead, rooms, blends (2362, parked).
@@ -109,11 +137,12 @@ use it and add nothing; if not, add it here, and 2355 uses it.
    or 2355 is done.
 2. Write `viewport.rs` and its tests in `grid/viewport/tests.rs`.
 3. Add the three walk helpers and their tests.
-4. Add `UiAction::dir` with a unit test, unless 2354 or 2355 did.
+4. Add `UiAction::dir` with a unit test, unless 2354 or 2355 did, and
+   `UiAction::of_dir`. Move Snake and Trails onto them.
 5. Move the toy and Hello, Grid; their Harness tests and snapshots pass
    unchanged.
 6. The skill's line; run the gates, `thumbv7em-none-eabihf` included.
-   Expect about 120 production lines added and 15 removed, about 300
+   Expect about 150 production lines added and 50 removed, about 410
    changed in all.
 
 ## Acceptance criteria
@@ -129,8 +158,18 @@ use it and add nothing; if not, add it here, and 2355 uses it.
       `path.get(steps(..))`, `arrived` is `steps + 1 >= len`, and
       `entered(len, a, b)` is `steps(b) - steps(a)` for `a <= b`, and 0
       for `a > b`.
+- [ ] `Viewport::step`, `jump`, `follow` and `refit` with a view of
+      (0, 0), (0, 5) and (5, 0) never panic, and a later `refit` to a
+      real size shows the cursor.
+- [ ] `camera.rs`'s property test draws views from 0, asserting that the
+      target is visible only where the view has tiles (the `Guard:`).
+- [ ] No example has its own map between the direction actions and
+      `Dir`: `turns_of`, `dir_of` and `action_of` are gone.
 - [ ] The toy's `Field` holds a `Viewport`; neither the toy nor Hello,
       Grid calls `walk::steps` or matches `UiAction` onto `Dir` itself.
+- [ ] With the pointer resting over the map, Hello, Grid's `update` builds
+      no scene (by the code); its pointer tests
+      (`examples/hello-grid/tests/it/pointer.rs`) pass unchanged.
 - [ ] Every existing test and snapshot passes unchanged.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
@@ -138,7 +177,7 @@ use it and add nothing; if not, add it here, and 2355 uses it.
 ## Tests required
 
 - Unit: `Viewport` moves, `refit`, `followed` (nothing moves), `cycle`;
-  `UiAction::dir` if added here.
+  `UiAction::dir` if added here, and `of_dir` as its inverse.
 - Property: the walk helpers against `steps`.
 - Snapshot / integration: the toy's and Hello, Grid's existing ones.
 

@@ -392,7 +392,7 @@ privacy question for Nick, which parked 3047 asks for crash reports).
 
 ## Acceptance criteria
 
-- [x] ~~For random scripts on the toy game (keys, pad buttons, waits of 0
+- [ ] ~~For random scripts on the toy game (keys, pad buttons, waits of 0
       to 100 ms frames, a suspend and a resume), a session recorded with
       `Harness::start_recording` and played with `Harness::from_session`
       has no differing frame, ends on the same screens, and leaves the
@@ -405,7 +405,7 @@ privacy question for Nick, which parked 3047 asks for crash reports).
       records, music positions bit for bit (property test).
 - [x] `SessionRecord::from_ron` on any text gives a record or an error,
       never a panic (property test).
-- [x] ~~Removing one key press from a recorded toy session at frame N
+- [ ] ~~Removing one key press from a recorded toy session at frame N
       makes `play_all` report its first difference at frame N.~~ (not done:
       `play_all` is 2575's. `Playback::next` reports it at frame N:
       `a_key_press_taken_out_is_found_at_its_frame`.)

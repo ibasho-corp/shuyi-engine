@@ -3,10 +3,10 @@ id: "2618"
 title: "Host the trails server on Oracle Cloud Always Free: Nick's setup, a reproducible setup script, TLS on an IP certificate, and a systemd service"
 type: infra
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2789"]
+blocked_by: ["2789", "2640", "2654"]
 nick_input: setup
 completed:
 ---
@@ -18,13 +18,20 @@ completed:
 Nick decided on 2026-11-25 ([decisions](../../docs/decisions.md)) that
 the next example, trails (2788), goes online. It runs on hosting that is
 always free and holds about 10 rooms at once. 2616 builds the headless
-server library `shuyi-server`, and 2789 builds the `trails-server`
+server library `shuyi-server` (2640 adds its TLS and its cost guard), and 2789 builds the `trails-server`
 binary on it. CI builds that binary for Linux x86_64 and aarch64 as the
 artifacts `trails-server-<arch>`. ADR-0155 (2613) gives the sync model:
 the server sends only inputs, and a full catch-up only on join or
 resync. This ticket puts that binary on a free VM that Nick owns,
 behind TLS, so the GitHub Pages web build (2790) can reach it over
 `wss://`.
+
+2654 comes first. A catch-up also goes on every join, so it is not rare:
+a client that sends `Leave` and `Play` each step is sent the round's whole
+history each step. By arithmetic from ADR-0155 that is up to 480 KB/s a
+link at a round's end, and about half that on average, so the four links
+of one address could spend 2640's 1 TB budget in about 12 days. No limit
+or counter of the server sees it.
 
 **Research of 2026-11-25** (recorded here and in the hosting ADR). Only Oracle
 Cloud Infrastructure (OCI) Always Free has both a VM that is always on
@@ -85,6 +92,25 @@ hours, about 6 days):
   from GitHub Pages, and browsers block plain `ws://` from it.
 
 The Nick-only steps below can be done while 2789 is still in progress.
+
+**From 2789 (done):** CI's `trails-server` job uploads two artifacts,
+`trails-server-x86_64` and `trails-server-aarch64`, each holding one
+stripped file named `trails-server` (built on `ubuntu-24.04` and
+`ubuntu-24.04-arm`, so glibc 2.39 or later). A pushed tag
+`trails-server-v*` attaches the same builds to a release of that tag as
+`trails-server-x86_64` and `trails-server-aarch64`, with `SHA256SUMS`
+(`.github/workflows/trails-server-release.yml`). `--config <file>` reads
+`ServerConfig`'s RON (`examples/trails/server.ron` is the dev default,
+field by field); `--version` prints the `Made`; SIGTERM stops it cleanly.
+
+The game's own join is 2790's client, which this ticket doesn't need: it
+proves the server with a hand-built handshake. Delve starts when trails
+runs on a real server and is played from its title screen
+(D-2026-12-21.7), so one of the two tickets has to check that join.
+
+Amended 2026-12-22 (audit): the first criterion no longer needs 2790's
+client, whichever ticket is done second checks the real join, and 2654
+became a blocker.
 
 ## Nick input
 
@@ -175,7 +201,7 @@ worked.
   - A deploy hook in `/etc/letsencrypt/renewal-hooks/deploy/`. It
     installs copies of `fullchain.pem` and `privkey.pem` into
     `/etc/trails-server/tls/` (owner root, group `trails`, mode 0640),
-    then runs `systemctl reload trails-server`. 2616 reloads the
+    then runs `systemctl reload trails-server`. 2640 reloads the
     certificate on SIGHUP.
     - Copies, not `LoadCredential=`. systemd copies a credential only
       when the service starts, so it may not refresh one on reload.
@@ -192,10 +218,11 @@ worked.
     `CapabilityBoundingSet`, so it binds 443 without root.
   - `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`,
     `PrivateTmp=yes`.
-  - `StateDirectory=trails-server` for 2616's monthly egress counter.
+  - `StateDirectory=trails-server` for 2640's monthly egress counter.
   - `ExecReload=/bin/kill -HUP $MAINPID`.
 - **`deploy/trails/trails-server.ron`**: the production config, in
-  2616's config format with its field names. It is named apart from the
+  2616's config format with its field names (2640's `tls`, `state_dir`
+  and `monthly_egress_budget` among them). It is named apart from the
   client's `server.ron` below.
   - `rooms_max` 10 and `rooms_warm` 1.
   - The connection cap, the cap per address and the messages per second
@@ -213,7 +240,7 @@ worked.
   - Takes the run id of a green `main` CI run, and finds the arch over
     SSH (`uname -m`).
   - Fetches the artifact `trails-server-<arch>` **by artifact id**
-    (`gh api repos/Zafnok/shuyi-engine/actions/runs/<run>/artifacts`,
+    (`gh api repos/ibasho-corp/shuyi-engine/actions/runs/<run>/artifacts`,
     then `.../actions/artifacts/<id>/zip`). `gh run download` can return
     an earlier attempt's artifact after a re-run.
   - Copies it over with `scp`, and keeps the running binary as
@@ -247,6 +274,10 @@ worked.
   xtask next-id adr`, written into the tickets that name "2618's ADR").
   It records the host choice, the rejected hosts with their numbers, the
   fallback, the paid exits and the caveats.
+- **Either order with 2790:** if 2790 is done, check that the published
+  web build, opened from the site in Chromium and in Firefox, rides in a
+  room on the live server, and that a second tab sees its rider; if not,
+  nothing to do (2790 makes that check when it lands).
 
 **Caveats the runbook and the hosting ADR state:**
 - (a) **Free terms change without notice.** Oracle halved the A1
@@ -274,8 +305,8 @@ worked.
 - (h) **The protocol sends inputs only** (ADR-0155), with a full
   catch-up only on join and resync. Sending the whole grid every step
   would be about 6.6 TB a month.
-- (i) **The raw IP is exposed.** The server's own limits (2616) on
-  connections, messages and egress are the defence.
+- (i) **The raw IP is exposed.** The server's own limits (2616, and
+  2640's on egress) on connections, messages and egress are the defence.
 
 **Out (do not do):**
 - Deploying from CI: no SSH key goes into GitHub secrets. A later ticket
@@ -318,9 +349,12 @@ the CI job 40, ADR 100, runbook 100).
 
 ## Acceptance criteria
 
-- [ ] The trails web build on GitHub Pages joins a room at
-      `wss://<ip>/play` with no certificate warning, in Chromium and
-      Firefox.
+- [ ] From an `https://` page in Chromium and in Firefox, a WebSocket to
+      `wss://<ip>/play` opens with no certificate warning, and the server
+      answers the bytes of a `ClientMsg::hello` of its own build (from
+      its `--version` stamp) with `Welcome`.
+- [ ] If 2790 is done: the published web build rides in a room on the
+      live server, in both browsers, and a second tab sees it.
 - [ ] `certbot renew --dry-run` passes, and the deploy hook runs in it
       (`--run-deploy-hooks`; check the flag on the day). After one
       forced renewal, the server serves the new certificate's serial
@@ -350,7 +384,8 @@ the CI job 40, ADR 100, runbook 100).
   and exits 0.
 - Manual, recorded in the completion notes: the setup run and its
   second run, the deploy, the rollback, the reboot, the forced
-  renewal, and the browser join.
+  renewal, the handshake from a browser page, and the web build's join
+  if 2790 is done.
 
 ## Completion notes
 

@@ -1,11 +1,12 @@
 ---
 id: "2743"
-title: "Parked: Crawl skins in 2D: a wireframe of lines, pictures per slot from a crawlskin file, a check for missing pieces, and steps and turns that move"
+title: "Crawl skins in 2D: a wireframe of lines, pictures per slot from a crawlskin file, a check for missing pieces, and steps and turns that move"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2742", "2336", "2109"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2743 — Crawl skins in 2D: lines and pictures
 
-> **Parked** (Nick, 2026-10-22: "if we can have tickets to add support for this type of game too"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 
 ## Context
 
@@ -28,9 +29,8 @@ completed:
 It builds on 2742 (the view), 2336 (line shapes in the frame) and 2109
 (tweens drawn from the time alone).
 
-**Either order with 2340:** if 2340 is done, a step or turn is instant
-when the player's reduced-motion setting is on. If not, 2340 adds that
-here when it lands.
+**From 2340 (done):** a step or turn is instant while the player's
+`Settings::motion` is `Motion::Reduced`.
 
 **Either order with 2744:** if 2744 is done, `draw` already pulls in
 `shuyi-ui` with its `tools/layers.ron` line (keep both), and 2744's
@@ -99,8 +99,8 @@ None.
     already moved, so a command sent during the motion finishes it at
     once and starts the next;
   - a `Bump` flash for a refused step, from the refusal, not from an
-    event. If 2340 is done, the bump also asks for a short `Ctx::shake`;
-    if not, 2340 adds that shake when it lands.
+    event. The bump also asks for a short `Ctx::shake` (4153,
+    done).
 - **Snapshots**: `frame-png` pictures of both skins at three places of
   a test map, and the frame's text snapshot.
 
@@ -110,6 +110,10 @@ None.
 - the battle screen (2749);
 - a raycasting skin (ADR-0033, *Alternatives*);
 - art beyond a test skin made from shapes (2754 makes the example's).
+
+**Estimated size:** about 1,400 lines (code 700, tests 450, data and docs 250).
+
+**Split:** past 1,000 lines, split off `LinesSkin` (the wireframe of lines) into a new ticket that 2754 then also waits for; delve needs only `PictureSkin` (3605).
 
 ## Implementation steps
 

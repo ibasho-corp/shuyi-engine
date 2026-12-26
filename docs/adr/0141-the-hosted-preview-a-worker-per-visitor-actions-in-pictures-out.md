@@ -6,6 +6,8 @@
   2610 (the quotas), 2611 (the page, the load test and the cost), which
   2602's split made; 3083 and 2603 (parked: marks, and content held back,
   on top of it); 2322 (parked: an accessibility tree)
+- **Governs:** `crates/cli/src/preview.rs`, `crates/cli/src/preview/`,
+  `crates/cli/src/contract/session.rs`
 
 ## Context
 

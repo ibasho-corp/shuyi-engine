@@ -3,7 +3,7 @@ id: "3415"
 title: Build failures come back as a list of the compiler's diagnostics, and the compile-time gate times edits to the game's library and rules crate
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -25,7 +25,11 @@ runs the game's tool program with `cargo run --quiet … mcp-host`
 (`crates/cli/src/mcp/child.rs`, `Cargo::launch`, through
 `Program::cargo_args` in `crates/cli/src/project.rs`). Cargo's stderr is
 copied on and its last bytes are kept: `const TAIL: usize = 6000`
-(`child.rs:20`, `keep_tail`). When the program doesn't build, the answer
+(`child.rs:38`, `keep_tail`). **From 3785 (done):** the build already runs
+with `--message-format=json-render-diagnostics` (`child.rs:35`, put in by
+`run_args`), to count the crates. In that form cargo prints the errors
+itself and leaves them out of the JSON, so the list this ticket needs
+isn't in what the server reads today. When the program doesn't build, the answer
 is `SH3005` (`codes::GAME_PROGRAM`) with "the last of its output"
 (`Program::stopped`; `crates/cli/errors/SH3005.md`). Cargo prints errors
 in order, and the first one is usually the cause, so a long cascade
@@ -59,7 +63,23 @@ dependency count, so it can slow down unseen.
 
 Related: 2510 adds `#[diagnostic::on_unimplemented]` text to the traits a
 game implements; that text arrives in this ticket's diagnostics as any
-other message does. 2905 researches hot reload of code.
+other message does. Hot reload of code is ADR-0177 (2905), built by
+3724.
+
+Amended 2026-12-22 (audit): the MCP server reads the errors from the one `cargo run` it already watches, with no blocking build before it, and the other places that hide cargo's errors go to a follow-up.
+
+**Either order with 3384:** if 3384 is done, calibrate the new edit
+budgets on the opt-levels it left in the template; if not, nothing to do
+(3384 times these edits at each level, and sets the budgets again if it
+changes one).
+
+**Either order with 3383:** if 3383 is done, the clean tools build it times is part of this report; if not, 3383 adds it.
+
+**Either order with 4255:** if 4255 is done, put this ticket's measured
+library-edit times in the book's table (`fast-compiles.md`) in place of
+its row measured by hand; if not, 4255 takes them from this report.
+
+**Either order with 4210:** if 4210 is done, add the diagnostics beside its top-10 units and critical path; if not, 4210 adds those beside this report.
 
 ## Nick input
 
@@ -72,17 +92,25 @@ None.
   compiler message as a `Diagnostic` (level, rustc code, message, file,
   line, column, the rendered text, and rustc's suggestions).
 - The MCP server builds the game's tool program with
-  `--message-format=json` before it runs it, and answers a failed build
+  `--message-format=json` in place of 3785's form (its count of crates
+  stays, and the server prints each message's `rendered` text itself), and answers a failed build
   with `SH3005` and the build's errors in order, the first first, in a new
   answer field `diagnostics`. The error's text names the first error with
   its place. The stderr tail stays only for a program that built and then
-  stopped (a panic).
-- `shuyi mcp --ready`, `bake --content` and `bench` use the same build
-  step, so their `SH3005` carry the same list.
+  stopped (a panic), and for a build that failed with no compiler error (a
+  missing linker). There is still one `cargo run`, read while it builds:
+  a build made before it, inside `Cargo::launch`, would hold the server
+  for the whole of a cold build, with no task id, progress or cancel.
+- `shuyi mcp --ready`, `bake --content` and `bench` have no host to watch:
+  they share a build step, so their `SH3005` carry the same list.
 - A new contract operation `build`: compiles the game's tool program (or,
   with `workspace: true`, the whole workspace with every target, tests
   included) and answers its diagnostics, `ok` when there is no error. It
   starts no session and runs no game. CLI `shuyi build`, MCP tool `build`.
+  In a game, `cargo shuyi build` can't answer a broken build: the alias is
+  a `cargo run` of the tool program, so cargo fails first with its own
+  text and exit code 101. The docs say so, and name the MCP tool and the
+  installed `shuyi`.
 - `cargo xtask compile-times` also times a change in the game's library
   and one in the rules crate, each through `cargo build`, the `tools`
   build that `cargo shuyi` makes, and `cargo test --no-run`; the tools
@@ -90,23 +118,40 @@ None.
   as ADR-0120 does.
 - Public types (ADR-0039): `Diagnostic`, `Suggestion`, `BuildInput` and
   `BuildOutput` may grow, so each is `#[non_exhaustive]` with a
-  constructor or `Default`. `Answer` gains a field: `Answer` is not
-  `#[non_exhaustive]` and has `deny_unknown_fields`, so this breaks the
-  Rust API: write a `Breaking:` line and a `migration` block. In the
+  constructor or `Default`. `Answer` gains a field, additively in
+  Rust: **from 2096 (done)** it is `#[non_exhaustive]`, built with
+  `Answer::new` and its kin. In the
   JSON it is a field added to every answer, which breaks no client, so
   the contract's `VERSION` stays and the schemas add their line to
   `versions.json` (ADR-0150). A search of the
-  game (`gh search code --repo Zafnok/visions-of-shuyi 'Answer::failed'`,
+  game (`gh search code --repo ibasho-corp/visions-of-shuyi 'Answer::failed'`,
   at its pin 50472bbc) found no code that builds an `Answer`; its copies of
   the skill pack name `SH3005` and are refreshed at its next pin bump.
 - A `Behaviour:` line: an `SH3005` from a failed build reads differently
   (the first error and its place, not the tail).
+
+- **Either order with 3484** (`shuyi test`; written 2026-11-28 from the analysis of other engines): 3484 builds beside this ticket and its scope says what it takes from here. If 3484 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3484 does its part when it lands).
+
+- **Either order with 3968:** if 3968 is done, each new edit ratio
+  (`lib`/`rules`, through `tools` and `test`) is judged by its spread
+  rule: give each a `pair_spread` from this ticket's calibration, and the
+  re-measure covers them; if not, nothing to do (3968 writes its rule
+  over every budgeted ratio a round gives).
 
 **Out (do not do):**
 - The forwarded server's own build (`crates/cli/src/mcp/forward.rs`, a
   project's own server built from another workspace): it keeps its tail.
   Its compile errors are in the engine of that workspace, and the game's
   build it answers for carries this ticket's diagnostics.
+- The other places that run cargo on the game and lose its errors: a
+  ticket this PR files (`write-ticket`), built on step 1's reader. They
+  are `ExportCx::build` (`crates/cli/src/export.rs`), `web::run`
+  (`crates/cli/src/web.rs`) and the Playdate's cargo steps (`execute` in
+  `crates/cli/src/export/playdate.rs`), so `SH3011` and `verify
+  --complete`'s `SH2213`, which over MCP say only that cargo exited with
+  101; and `run_in_game_program` (`crates/cli/src/game.rs:791`), where the
+  installed `shuyi`'s `--json` commands on a game that doesn't compile
+  print no document and exit 101, against `docs/contract.md`'s promise.
 - Saying that a running session's build is older than the sources, and
   answering on first contact in a new worktree: 3414 does it.
 - Messages on the traits themselves: 2510 does them.
@@ -115,7 +160,7 @@ None.
 - A lighter `tools` feature or a separate tools crate so a library edit
   doesn't build `shuyi-cli` twice: this ticket measures it first. If the
   numbers call for it, write that ticket.
-- Hot reload of code: 2905.
+- Hot reload of code: 3724 (ADR-0177).
 - A timeout on the `compile-times` job: 3508 sets CI's timeouts.
 
 **Estimated size:** about 1,400 lines (code 650, tests 550, docs 200).
@@ -137,7 +182,8 @@ new edits and budgets) into a new ticket.
    suggestions come from the children's spans that carry
    `suggested_replacement`. Move `messages` and `place` from
    `contract/lint.rs` here and make `lint` use them.
-2. In `build.rs`, `pub fn build_tool_program(project: &Project, program:
+2. In `build.rs`, for the callers with no host to watch (steps 5 and 6,
+   never the MCP server's launch), `pub fn build_tool_program(project: &Project, program:
    &GameProgram, extra: &[String]) -> Result<(), BuildFailed>`: runs
    `cargo` with `program.cargo_build_args()` plus
    `--message-format=json` and `extra`, copies each message's `rendered`
@@ -154,16 +200,27 @@ new edits and budgets) into a new ticket.
    `crates/cli/schemas/versions.json`. When more errors were found than
    kept, add a line to `limits` with the count; add one with the count of
    warnings left out.
-4. `crates/cli/src/mcp/child.rs`: `Cargo::launch` calls
-   `build_tool_program` first. A failure returns `SH3005` with the error
-   text "the game's tool program didn't build: N errors; the first:
-   `<file>:<line>:<column>: error[<code>]: <message>`" and the
-   diagnostics. `Launch::launch`'s error becomes a struct carrying the
-   code, the text and the diagnostics (`mcp/server.rs`), and the
-   server's `failed` answers keep the diagnostics, in `structuredContent`
-   and in the tool result's text (the first error's `rendered`). The
-   `cargo run --quiet` that follows has nothing left to compile. `TAIL`
-   and `keep_tail` stay for a program that built and then stopped.
+4. `crates/cli/src/mcp/child.rs`: `Cargo::launch` still only spawns
+   cargo, and its error stays `(Code, String)`.
+   - `MESSAGE_FORMAT` becomes `--message-format=json`. `Watched::read`
+     gets an arm for `compiler-message`: it reads the message with step
+     1's line reader, prints `rendered` to stderr, and keeps the first 50
+     errors and the count of all.
+   - Its `build-finished` arm reads `success`. Today it sets `built` and
+     says "built in …" either way; on `false` it keeps the errors and
+     reports no build.
+   - `Program::stopped` returns a struct: the code `SH3005`, the text and
+     the diagnostics. After a failed build with errors the text is "the
+     game's tool program didn't build: N errors; the first:
+     `<file>:<line>:<column>: error[<code>]: <message>`"; else it is
+     today's, with the tail. The replies' channel closes only when the
+     reading thread ends, so every error is in before `stopped` runs.
+   - The errors of `Link`'s `call`, `send` and `reply` carry that struct
+     in place of a `String`. Its implementations are `child.rs`,
+     `host.rs` and the fakes in `mcp/server/tests.rs` and
+     `mcp/server/tests/tasks.rs`. The server's `failed` answers keep the
+     diagnostics, in `structuredContent` and in the tool result's text
+     (the first error's `rendered`).
 5. `crates/cli/src/mcp.rs`, `ready`: build through `build_tool_program`
    and print the first error's rendered text and the count.
    `crates/cli/src/contract/bake.rs`, `bake_content`: build with the
@@ -181,7 +238,9 @@ new edits and budgets) into a new ticket.
    --message-format=json`, and its diagnostics keep warnings too (at
    most 50 in all). A project with no `game` part answers `SH1002` as
    `start` does. It does not run the game: `runs_the_game` stays false
-   for it, so the server answers it itself (`one_off`).
+   for it, so the server answers it itself (`one_off`), and like `lint`
+   it holds the server while it compiles: the tool's description says to
+   make a first, cold build with `start`, which runs as a task.
 7. Wire `build` into the CLI (`contract/cli.rs`, the usage, `shuyi
    build [--workspace]`, a text output of each error's rendered text then
    the counts) and the MCP tool list (`mcp.rs`, `tool` and `tools`), with
@@ -193,8 +252,8 @@ new edits and budgets) into a new ticket.
    say "the last of its output"), and each skill of the pack that names
    `SH3005` (`skills/shuyi-*/SKILL.md`: balance-bots, cinematic,
    debug-replay, dialogue, gates, new-game, screen, test): "read the
-   answer's `diagnostics`, the first one first; call `build` to check a
-   change compiles". Write an ADR (the `write-adr` skill) for an answer
+   answer's `diagnostics`, the first one first; call the `build` tool to
+   check a change compiles". Write an ADR (the `write-adr` skill) for an answer
    that carries the compiler's diagnostics and the `build` operation,
    amending ADR-0022.
 9. `crates/xtask/src/compile_times.rs`: beside `MAIN`, `const LIB: &str =
@@ -242,6 +301,15 @@ new edits and budgets) into a new ticket.
       replace) carries it in `suggestions`, with its place and
       replacement.
 - [ ] More than 50 errors keep 50, and `limits` says how many there were.
+- [ ] While the game's program builds (a fake cargo that prints its JSON
+      slowly), `start` as a task answers its id at once, `tasks/get` shows
+      the count of units, a cancel ends the build, and a cold build is
+      still reported as cold.
+- [ ] A build whose `build-finished` says `success: false` reports no
+      `build_seconds` and no "built in" step.
+- [ ] The follow-up ticket of *Out* (export, the web and Playdate builds,
+      the installed `shuyi`'s one-off commands) is in `tickets/open/`, and
+      the `Follow-ups:` line names it.
 - [ ] A game that builds and panics before it answers still answers
       `SH3005` with the tail of its output and no `diagnostics`.
 - [ ] `build` on a game that compiles is `ok` with zero errors, starts no
@@ -273,7 +341,9 @@ new edits and budgets) into a new ticket.
   `compile_times`' new edits and ratios with the faked `Runner`, as its
   tests do today; `Budget` parsing with and without the new map, and
   `check` failing each new measure.
-- Integration: the MCP server with a faked `Launch` whose build fails
+- Unit: `Watched::read` over recorded cargo output, a build that fails
+  and one that passes.
+- Integration: the MCP server with a faked `Link` whose build fails
   answers `SH3005` with the diagnostics in `structuredContent`; the CLI
   binary test (`crates/cli/tests/it/binary.rs`) runs `shuyi build` on a
   game from `shuyi new blank` with an error written into its library,

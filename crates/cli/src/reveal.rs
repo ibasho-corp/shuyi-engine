@@ -27,7 +27,7 @@ use crate::contract::codes::{self, Code, help_of};
 use crate::project::Project;
 
 mod commitment;
-mod kit;
+pub(crate) mod kit;
 mod text;
 
 pub use commitment::{Salts, open, opens};
@@ -48,7 +48,7 @@ fn usage(command: &str) -> String {
 }
 
 /// `reveal --help`.
-fn help(command: &str) -> String {
+pub(crate) fn help(command: &str) -> String {
     format!(
         "\
 {usage}

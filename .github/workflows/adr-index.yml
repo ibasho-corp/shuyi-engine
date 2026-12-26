@@ -1,0 +1,216 @@
+name: Indexes
+
+# The generated parts of two files are written only here, on `main`, after
+# a merge, never by a PR:
+# - the table of docs/adr/README.md, from the ADR files (ticket 3565,
+#   ADR-0182), so two PRs that each add an ADR no longer conflict in it;
+# - each ADR's changed-by block, from the newer ADRs' forward lines
+#   (ticket 3516, ADR-0205), so two PRs that each extend one old ADR touch
+#   only their own new files;
+# - docs/ROADMAP.md's `(done)` marks and its list *Left before the
+#   release*, from tickets/ (ticket 3906, ADR-0182's amendment), so a PR
+#   merged beside another no longer leaves them stale on `main`;
+# - docs/standing-rules.md, the decisions' rules in force by topic, from
+#   docs/decisions.md (ticket 3917, ADR-0221), so two PRs that each add a
+#   decision touch only decisions.md.
+# `cargo xtask check-docs` fails a PR that edits any of them; the ticket
+# lint only warns on a stale list or mark.
+#
+# It pushes to `main` with ADR_INDEX_DEPLOY_KEY, the private half of the
+# `adr-index bot` deploy key (write access), a secret of the `adr-index`
+# environment, which only `main` may deploy to. The `protect main` ruleset
+# lets deploy keys bypass it; that key is the only write-enabled deploy key
+# the repository holds (ADR-0182 §4). Without the secret the run writes a
+# notice and ends green, as notify-dependents.yml does without its token.
+#
+# Its own commit, by shuyi-bot, changes docs/ROADMAP.md, which the paths
+# below name: `refresh` skips a push whose head commit is the bot's, so it
+# never starts itself. When `main` moves under all its pushes, `refresh`
+# fails and `redispatch` starts it once more; the daily `schedule` catches
+# what a failed dispatch or a push outside the paths left stale.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/adr/*.md"
+      - "!docs/adr/README.md"
+      - "tickets/**"
+      - "docs/ROADMAP.md"
+      - "docs/decisions.md"
+      # A change to how the rows, marks or list are made writes them again.
+      - "crates/xtask/src/adr_index.rs"
+      - "crates/xtask/src/adrs.rs"
+      - "crates/xtask/src/decisions.rs"
+      - "crates/xtask/src/generated.rs"
+      - "crates/xtask/src/ids.rs"
+      - "crates/xtask/src/tickets/release.rs"
+      - "crates/xtask/src/tickets/marks.rs"
+      - ".github/workflows/adr-index.yml"
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+    inputs:
+      redispatched:
+        description: "Started by `redispatch` after a run's pushes ran out: it never dispatches again."
+        type: boolean
+        default: false
+      tries:
+        description: "Pushes to try (0 tests the path where they run out)."
+        type: number
+        default: 3
+
+permissions: {}
+
+# One run at a time, never cancelled: a queued run starts from the newest
+# `main`, so the last merge's rows are always written.
+concurrency:
+  group: adr-index
+  cancel-in-progress: false
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+
+jobs:
+  refresh:
+    name: refresh
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name != 'push' || github.event.head_commit.author.name != 'shuyi-bot')
+    runs-on: ubuntu-latest
+    environment: adr-index
+    permissions:
+      contents: read
+    outputs:
+      exhausted: ${{ steps.write.outputs.exhausted }}
+    steps:
+      - name: Look for the deploy key
+        id: key
+        env:
+          KEY: ${{ secrets.ADR_INDEX_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::notice::No ADR_INDEX_DEPLOY_KEY in the adr-index environment; the indexes are not refreshed (ADR-0182, Nick's setup)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      # `main`'s tip, not the event's commit: a run that waited in the queue
+      # writes what `main` holds now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.ready == 'true'
+        with:
+          ref: main
+          persist-credentials: false
+      - if: steps.key.outputs.ready == 'true'
+        run: bash scripts/install-rust.sh
+      # The light xtask (ticket 3963, ADR-0236): the generators need none of
+      # the engine's crates. The binary, features and folder `cargo
+      # xtask-process` runs below (.cargo/config.toml), so the next step
+      # builds nothing again (`-p xtask` unified other features, and the
+      # next step built 56 units a second time).
+      - name: Build the generators
+        if: steps.key.outputs.ready == 'true'
+        run: cargo build --bin xtask --no-default-features --target-dir target/process
+      # The key never meets the generators: `cargo` runs with KEY taken out
+      # of its environment, and the key is written to the runner's
+      # temporary folder only for each push, then deleted; GitHub's
+      # published host key is the only one trusted. After a push refused as
+      # not fast-forward, the new `main` is fetched over HTTPS without a
+      # credential, both files written again, and the push tried again:
+      # TRIES pushes at most (3; a dispatch may ask for 0, which tests the
+      # way out below). When they run out, `exhausted` tells `redispatch`.
+      - name: Write the indexes and push them
+        id: write
+        if: steps.key.outputs.ready == 'true'
+        env:
+          KEY: ${{ secrets.ADR_INDEX_DEPLOY_KEY }}
+          REPOSITORY: ${{ github.repository }}
+          TRIES: ${{ inputs.tries }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tries="${TRIES:-3}"
+          case "$tries" in
+            ''|*[!0-9]*) echo "::error::tries must be a whole number, not '$tries'."; exit 1 ;;
+          esac
+          ssh_dir="$RUNNER_TEMP/adr-index-ssh"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          push() {
+            mkdir -p "$ssh_dir"
+            printf '%s\n' "$KEY" > "$ssh_dir/key"
+            echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$ssh_dir/known_hosts"
+            local status=0
+            out=$(GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes" \
+              git push "git@github.com:$REPOSITORY.git" HEAD:refs/heads/main 2>&1) || status=$?
+            rm -rf "$ssh_dir"
+            return "$status"
+          }
+          files=(docs/adr docs/ROADMAP.md docs/standing-rules.md)
+
+          for attempt in $(seq 1 "$tries"); do
+            base=$(git rev-parse --short HEAD)
+            env -u KEY cargo xtask-process adrs --write
+            env -u KEY cargo xtask-process roadmap
+            # `git status`, not `git diff`: a page the run writes for the
+            # first time is untracked, and `git diff` doesn't see it.
+            if [ -z "$(git status --porcelain -- "${files[@]}")" ]; then
+              echo "The indexes already match $base; nothing to push."
+              exit 0
+            fi
+            git add -- "${files[@]}"
+            git -c user.name=shuyi-bot -c user.email=shuyi-bot@users.noreply.github.com \
+              commit -q -m "Indexes: refresh after $base" -- "${files[@]}"
+            if push; then
+              echo "$out"
+              echo "Pushed the indexes after $base."
+              exit 0
+            fi
+            echo "$out"
+            if ! printf '%s' "$out" | grep -q -E 'non-fast-forward|fetch first|\[rejected\]'; then
+              echo "::error::The push of the indexes was refused, not as out of date."
+              exit 1
+            fi
+            if [ "$attempt" -ge "$tries" ]; then
+              break
+            fi
+            echo "main moved (push $attempt of $tries); writing the indexes again on its new tip."
+            # A fetch that fails leaves nothing to write on: the way out
+            # below, so `redispatch` still runs.
+            if ! git fetch -q --depth=1 origin main || ! git reset -q --hard FETCH_HEAD; then
+              echo "::warning::Fetching the new main failed after push $attempt of $tries."
+              break
+            fi
+          done
+          echo "exhausted=true" >> "$GITHUB_OUTPUT"
+          echo "::error::The indexes were not pushed in $tries tries (main kept moving, or its new tip couldn't be fetched). The redispatch job starts this workflow once more."
+          exit 1
+      # The freshness checks run only here, where something can fix them: a
+      # stale table, list or mark on `main` is a red run of this workflow.
+      - name: Check the indexes
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          cargo xtask-process adrs --check
+          cargo xtask-process roadmap --check
+
+  # `main` moved under every push: start this workflow once more on `main`.
+  # GitHub starts a run for a `workflow_dispatch` sent with GITHUB_TOKEN, and
+  # the concurrency group above queues it behind this one. A redispatched run
+  # never dispatches again.
+  redispatch:
+    name: redispatch
+    needs: refresh
+    if: failure() && needs.refresh.outputs.exhausted == 'true' && !inputs.redispatched
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the workflow again on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh workflow run adr-index.yml --repo "$REPOSITORY" --ref main -f redispatched=true

@@ -288,9 +288,78 @@ fn one_field_is_built_per_kind() {
 
 // ---------------------------------------------------------------- properties
 
-/// A random grid of up to 8 × 8 with some stop tiles on it.
+/// The per-tile strike before ticket 2197, kept as the oracle of the
+/// word-at-a-time one: each row's two bands inserted a tile at a time.
+fn strike_into_per_tile(area: &mut TileSet, from: Pos, ranges: &Ranges, reach: Option<u32>) {
+    let width = i32::from(area.width());
+    area.insert(from);
+    let Some(reach) = reach else {
+        return;
+    };
+    let reach = i32::try_from(reach).unwrap_or(i32::MAX);
+    let top = from.y.saturating_sub(reach).max(0);
+    let end = from
+        .y
+        .saturating_add(reach)
+        .saturating_add(1)
+        .min(i32::from(area.height()));
+    for y in top..end {
+        let dy = from.y.abs_diff(y);
+        for &(min, max) in ranges {
+            let Some(far) = max.checked_sub(dy) else {
+                continue;
+            };
+            let far = i32::try_from(far).unwrap_or(i32::MAX);
+            let near = i32::try_from(min.saturating_sub(dy)).unwrap_or(i32::MAX);
+            let left = from.x.saturating_sub(far).max(0)..=from.x.saturating_sub(near);
+            let right = from.x.saturating_add(near)
+                ..from.x.saturating_add(far).saturating_add(1).min(width);
+            for x in left.chain(right) {
+                area.insert(Pos::new(x, y));
+            }
+        }
+    }
+}
+
+/// [`strike_area`] by [`strike_into_per_tile`].
+fn per_tile_area(stops: &TileSet, ranges: &Ranges) -> TileSet {
+    let mut area = TileSet::new(stops.width(), stops.height());
+    if ranges.is_empty() {
+        return area;
+    }
+    let reach = ranges
+        .iter()
+        .filter(|(min, max)| min <= max)
+        .map(|&(_, max)| max)
+        .max();
+    for stop in stops.iter() {
+        strike_into_per_tile(&mut area, stop, ranges, reach);
+    }
+    area
+}
+
+/// A random grid of up to 140 × 12, wide enough that a row's bands cross
+/// one or two word boundaries, with a few stops on it.
+fn arb_wide_stops() -> impl Strategy<Value = TileSet> {
+    (1u16..=140, 1u16..=12).prop_flat_map(|(width, height)| {
+        let tile = (0..i32::from(width), 0..i32::from(height));
+        prop::collection::vec(tile, 0..4).prop_map(move |tiles| set(width, height, &tiles))
+    })
+}
+
+/// Ranges reaching up to past the widest grid, some empty, some unbounded.
+fn arb_wide_ranges() -> impl Strategy<Value = Vec<(u32, u32)>> {
+    let range = prop_oneof![
+        4 => (0u32..80, 0u32..150),
+        1 => (0u32..4).prop_map(|min| (min, u32::MAX)),
+    ];
+    prop::collection::vec(range, 0..=3)
+}
+
+/// A random grid of up to 8 × 16 with some stop tiles on it: taller than
+/// most ranges, so rows out of reach are common.
 fn arb_stops() -> impl Strategy<Value = TileSet> {
-    (1u16..=8, 1u16..=8).prop_flat_map(|(width, height)| {
+    (1u16..=8, 1u16..=16).prop_flat_map(|(width, height)| {
         let tile = (0..i32::from(width), 0..i32::from(height));
         prop::collection::vec(tile, 0..6).prop_map(move |tiles| set(width, height, &tiles))
     })
@@ -336,5 +405,21 @@ proptest! {
                 prop_assert_eq!(threats.safe(p(x, y)), !zone.contains(p(x, y)), "{:?}", p(x, y));
             }
         }
+    }
+
+    #[test]
+    fn strike_areas_equal_the_per_tile_oracle(
+        stops in arb_wide_stops(),
+        ranges in arb_wide_ranges(),
+        (x, y) in (-2i32..142, -2i32..14),
+    ) {
+        prop_assert_eq!(strike_area(&stops, &ranges), per_tile_area(&stops, &ranges));
+        let (width, height) = (stops.width(), stops.height());
+        let mut one = TileSet::new(width, height);
+        one.insert(p(x, y));
+        prop_assert_eq!(
+            strike_area_from(width, height, p(x, y), &ranges),
+            per_tile_area(&one, &ranges)
+        );
     }
 }

@@ -3,7 +3,7 @@ id: "2227"
 title: "Parked: Translator exchange files: a language pack out to PO and back, with notes and fuzzy entries"
 type: feature
 milestone: "Engine: localization"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2302"]
@@ -47,9 +47,11 @@ Shuyi today:
   order.
 - Nothing reads or writes PO, XLIFF or CSV, and a key has nowhere to
   carry a note for its translator.
-- 2218 writes the engine's simpler text formats and leaves language
-  packs out: their files hold comments and layout a writer would lose,
-  "a ticket of their own if wanted". This is that ticket.
+- `shuyi import --print` gives a file of our own text back as it is
+  (2218), so nothing writes a language pack. This ticket does.
+
+Amended 2026-12-22 (audit): 2218 adds no writers, so the text about them
+is gone.
 
 Why it is parked: Visions of Shuyi's languages are translated by the agent,
 "until a human translation replaces it" (game#0718), and the agent reads
@@ -172,7 +174,7 @@ CSV is needed too (see *Out*).
     PO (each printed with its file and line), 2 for wrong arguments.
   - `lang-import` refuses to overwrite or remove a pack file that holds
     a comment (`//` or `/*` outside a string), naming it, unless
-    `--force` (2218's reason: a writer loses comments).
+    `--force` (a writer loses comments).
   - It prints the files it wrote, with their entry counts, the files it
     removed, and the counts of unconfirmed and obsolete entries it left
     out. Then it says to run `shuyi check`, which checks the pack with
@@ -218,8 +220,8 @@ calls changes, so the next pin bump needs no change in the game.
   registry): the RON pack stays what a game loads and what tools treat as
   the source (`AGENTS.md` rule 10). A follow-up if a game wants to ship
   PO.
-- An `Encode` of `LangPack` for `import --print` (2218's writers): a
-  pack is several files, and `lang-import` writes them itself.
+- An `Encode` of `LangPack` for `import --print`: a pack is several
+  files, and `lang-import` writes them itself.
 - Plurals and grammatical gender in PO (`msgid_plural`): packs have
   none; 2348's messages travel inside the string.
 - Notes on data text and dialogue lines (their English is the game's

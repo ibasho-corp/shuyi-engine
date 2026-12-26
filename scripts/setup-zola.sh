@@ -10,6 +10,9 @@
 # there at this version is kept.
 set -euo pipefail
 
+# check_sha256, which uses no tool's check mode (ticket 4243).
+source "$(dirname "${BASH_SOURCE[0]}")/sha256.sh"
+
 version=v0.21.0
 # zola-v0.21.0-x86_64-unknown-linux-gnu.tar.gz, as the release lists it.
 sha256=5c37a8f706567d6cad3f0dbc0eaebe3b9591cc301bd67089e5ddc0d0401732d6
@@ -22,9 +25,10 @@ fi
 archive="zola-${version}-x86_64-unknown-linux-gnu.tar.gz"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
-curl --proto '=https' --tlsv1.2 -fsSL -o "$dir/$archive" \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 40 --retry-delay 10 --retry-all-errors \
+  -o "$dir/$archive" \
   "https://github.com/getzola/zola/releases/download/${version}/${archive}"
-echo "${sha256}  $dir/$archive" | sha256sum --check --strict
+check_sha256 "$dir/$archive" "$sha256"
 tar -xzf "$dir/$archive" -C "$dir"
 sudo=""
 [ "$(id -u)" -eq 0 ] || sudo=sudo

@@ -3,7 +3,8 @@ id: "3251"
 title: "Help bars in styled text: wrap that keeps a key cap whole, joined hints, a HelpBar of shown hints, and a frame's widths from the context"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1412, which deletes its own copies once this
    lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1412-help-bars-on-the-engines-styled-help.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1412-help-bars-on-the-engines-styled-help.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** build a screen's help line from the
    hints its state allows. Each key the line names is drawn as a key

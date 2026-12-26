@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use shuyi::core::Sides;
-use shuyi::core::{Dir, Grid, Pos, TerrainId, TurnRules};
+use shuyi::core::{Dir, Grid, Pos, SearchKey, TerrainId, TurnRules};
 
 use crate::level::{Feature, Level, TARGET, WALL};
 
@@ -207,3 +207,16 @@ impl Sides for Puzzle {
     }
 }
 // ANCHOR_END: sides
+
+// ANCHOR: key
+/// What the level solver compares (`solve_keyed`): where the player stands
+/// and where the boxes are. Not the turn, which the rules never read, and
+/// not the tiles, which never change.
+impl SearchKey for Puzzle {
+    type Key = (Pos, BTreeSet<Pos>);
+
+    fn search_key(&self) -> Self::Key {
+        (self.player, self.boxes.clone())
+    }
+}
+// ANCHOR_END: key

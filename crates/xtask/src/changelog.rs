@@ -6,7 +6,8 @@
 //! lines and `migration` blocks) and `git log --first-parent`, whose one
 //! commit per PR is titled `[NNNN] …` for a ticket. A commit's decoration
 //! names the release tag (`vX.Y.Z`) it is, and every older commit belongs to
-//! that release. Before any tag the entries group by month.
+//! that release. Before any tag the entries group by month, and the site keeps
+//! those months' posts beside the tags' (ADR-0262).
 //!
 //! Three outputs: Markdown on stdout, the same as Zola pages (`--site`), and
 //! the Keep a Changelog shape for `CHANGELOG.md`. The one call to `git` goes
@@ -20,15 +21,23 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use crate::tickets::{behaviour_lines, breaking_lines, extract_frontmatter, read_ticket_files};
+use crate::install_lines::{LINES, SITE};
+use crate::tickets::{
+    behaviour_lines, breaking_lines, extract_frontmatter, read_ticket_files, security_lines,
+};
+use crate::unnamed;
 
 /// The repository, for the links to a ticket and a PR.
-const REPO_URL: &str = "https://github.com/Zafnok/shuyi-engine";
+pub(crate) const REPO_URL: &str = "https://github.com/ibasho-corp/shuyi-engine";
 /// A release post's introduction, if Nick or Claude wrote one, is
 /// `INTRO_DIR/<tag>.md` (relative to the repository's root).
 const INTRO_DIR: &str = "site/content/news/intro";
 /// Where `--site` writes the posts, below its content folder.
 const POSTS_DIR: &str = "news/generated";
+/// The `_index.md` of [`POSTS_DIR`]: without it Zola takes the posts for
+/// orphans, on no list and in no feed. `transparent` puts them in News.
+const POSTS_INDEX: &str = "+++\ntitle = \"Generated posts\"\nsort_by = \"date\"\n\
+                           transparent = true\nrender = false\npage_template = \"post.html\"\n+++\n";
 
 /// The `git log` the history is read from, one line a commit: its date, its
 /// decoration and its subject.
@@ -49,20 +58,39 @@ pub struct Options {
     /// The revision the PR's new done tickets are read against (`--base`);
     /// without it, where `HEAD` left `origin/main`, else `main` (ticket 2058).
     pub base: Option<String>,
+    /// With `--format keep-a-changelog`, the one version (`X.Y.Z`) whose
+    /// section is written, as its GitHub Release's text (`--release`).
+    pub release: Option<String>,
+    /// With `--release`, the version the archives' names carry, if not the
+    /// release's: a rehearsal's is `X.Y.Z-pre.<commit>` (`--archives`).
+    pub archives: Option<String>,
 }
 
+/// The most bytes [`release_text`] writes: GitHub refuses a Release whose
+/// text is over 125,000 characters, and the first release's section is
+/// about 900 KB.
+const RELEASE_TEXT: usize = 120_000;
+/// The limit holds the line that says a text was cut.
+const _: () = assert!(RELEASE_TEXT > CUT.len());
+
 impl Options {
-    /// Reads `[--site <dir>] [--format markdown|keep-a-changelog] [--base
-    /// <rev>]`, or `None` when they are wrong (`--site` has its own shape).
+    /// Reads `[--site <dir>] [--format markdown|keep-a-changelog] [--release
+    /// <X.Y.Z> [--archives <version>]] [--base <rev>]`, or `None` when they
+    /// are wrong (`--site` has its own shape, `--release` is of the Keep a
+    /// Changelog one, and `--archives` is of `--release`).
     pub fn parse(args: &[String]) -> Option<Self> {
         let mut site = None;
         let mut format = Format::Markdown;
         let mut base = None;
+        let mut release = None;
+        let mut archives = None;
         let mut rest = args.iter();
         while let Some(arg) = rest.next() {
             match (arg.as_str(), rest.next()) {
                 ("--site", Some(dir)) => site = Some(PathBuf::from(dir)),
                 ("--base", Some(rev)) => base = Some(rev.clone()),
+                ("--release", Some(version)) => release = Some(version.clone()),
+                ("--archives", Some(version)) => archives = Some(version.clone()),
                 ("--format", Some(f)) if f == "markdown" => format = Format::Markdown,
                 ("--format", Some(f)) if f == "keep-a-changelog" => {
                     format = Format::KeepAChangelog;
@@ -73,7 +101,19 @@ impl Options {
         if site.is_some() && format != Format::Markdown {
             return None;
         }
-        Some(Self { site, format, base })
+        if release.is_some() && format != Format::KeepAChangelog {
+            return None;
+        }
+        if archives.is_some() && release.is_none() {
+            return None;
+        }
+        Some(Self {
+            site,
+            format,
+            base,
+            release,
+            archives,
+        })
     }
 }
 
@@ -193,6 +233,9 @@ struct Entry {
     /// Its `Behaviour:` lines (ticket 2066): what a game sees change with no
     /// break.
     behaviour: Vec<String>,
+    /// Its `Security:` lines (ticket 3512, ADR-0244 §6): a hole it fixed,
+    /// listed before everything else.
+    security: Vec<String>,
     migrations: Vec<Migration>,
 }
 
@@ -230,6 +273,10 @@ fn read_entry(file: &str, content: &str) -> Result<Entry, String> {
         behaviour: behaviour_lines(body)
             .into_iter()
             .map(|l| l.trim_start_matches("Behaviour:").trim().to_string())
+            .collect(),
+        security: security_lines(body)
+            .into_iter()
+            .map(|l| l.trim_start_matches("Security:").trim().to_string())
             .collect(),
         migrations: migrations(&path, &content)?,
     })
@@ -324,9 +371,17 @@ impl Release {
         self.tickets.iter().map(|t| t.breaking.len()).sum()
     }
 
+    fn security_count(&self) -> usize {
+        self.tickets.iter().map(|t| t.security.len()).sum()
+    }
+
     fn description(&self) -> String {
         let n = self.tickets.len();
         let mut text = format!("{n} ticket{} done", plural(n));
+        let fixes = self.security_count();
+        if fixes > 0 {
+            let _ = write!(text, ", {fixes} security fix{}", plural_es(fixes));
+        }
         let b = self.breaking_count();
         if b > 0 {
             let _ = write!(text, ", {b} breaking change{}", plural(b));
@@ -334,6 +389,10 @@ impl Release {
         text.push('.');
         text
     }
+}
+
+fn plural_es(n: usize) -> &'static str {
+    if n == 1 { "" } else { "es" }
 }
 
 fn plural(n: usize) -> &'static str {
@@ -347,7 +406,7 @@ struct Commit<'a> {
 }
 
 /// `vX.Y.Z`, with numbers.
-fn is_release_tag(tag: &str) -> bool {
+pub(crate) fn is_release_tag(tag: &str) -> bool {
     tag.strip_prefix('v').is_some_and(|v| {
         let parts: Vec<&str> = v.split('.').collect();
         parts.len() == 3
@@ -378,13 +437,13 @@ fn parse_log(log: &str) -> Result<Vec<Commit<'_>>, String> {
 }
 
 /// The ticket id of a `[NNNN] …` subject.
-fn subject_ticket(subject: &str) -> Option<&str> {
+pub(crate) fn subject_ticket(subject: &str) -> Option<&str> {
     let id = subject.strip_prefix('[')?.split_once(']')?.0;
     (id.len() == 4 && id.chars().all(|c| c.is_ascii_digit())).then_some(id)
 }
 
 /// The PR number of a squash or merge subject ending in `(#N)`.
-fn subject_pr(subject: &str) -> Option<u64> {
+pub(crate) fn subject_pr(subject: &str) -> Option<u64> {
     subject
         .trim_end()
         .strip_suffix(')')?
@@ -495,6 +554,70 @@ fn build(tickets: &[(String, String)], log: &str) -> Result<Vec<Release>, Vec<St
             .sort_by(|a, b| (area(&a.id).0, &a.id).cmp(&(area(&b.id).0, &b.id)));
     }
     Ok(releases)
+}
+
+/// The oldest tag's release is the first one.
+fn is_first(releases: &[Release], release: &Release) -> bool {
+    releases
+        .iter()
+        .rev()
+        .find(|r| matches!(r.kind, Kind::Tag(_)))
+        .is_some_and(|first| first.kind == release.kind)
+}
+
+/// The months of the history up to the first tag, newest first, as [`build`]
+/// grouped them before that tag: the site keeps their posts, so their
+/// addresses don't go (ADR-0262). None when there is no tag, as `releases` are
+/// the months then.
+fn months_before_first_tag(
+    releases: &[Release],
+    tickets: &[(String, String)],
+    log: &str,
+) -> Result<Vec<Release>, Vec<String>> {
+    let Some(first) = releases.iter().find(|r| is_first(releases, r)) else {
+        return Ok(Vec::new());
+    };
+    let mut lines: Vec<&str> = log.lines().filter(|l| !l.trim().is_empty()).collect();
+    let tagged = parse_log(log)
+        .map_err(|e| vec![e])?
+        .iter()
+        .rposition(|c| c.tag.is_some());
+    lines.drain(..tagged.unwrap_or(0));
+    // The first release's tickets, and those done by its date that a commit of
+    // these names: a later commit naming one puts it in a later release.
+    let named: Vec<&str> = lines
+        .iter()
+        .filter_map(|line| subject_ticket(line.splitn(3, '\t').nth(2)?))
+        .collect();
+    let earlier = |t: &Entry| {
+        named.contains(&t.id.as_str()) && first.date.as_ref().is_some_and(|d| t.completed <= *d)
+    };
+    let held: Vec<&str> = first
+        .tickets
+        .iter()
+        .chain(
+            releases
+                .iter()
+                .flat_map(|r| &r.tickets)
+                .filter(|t| earlier(t)),
+        )
+        .map(|t| t.file.as_str())
+        .collect();
+    let tickets: Vec<(String, String)> = tickets
+        .iter()
+        .filter(|(file, _)| held.contains(&file.as_str()))
+        .cloned()
+        .collect();
+    // Without their decorations, no commit of these has a tag.
+    let untagged: Vec<String> = lines
+        .iter()
+        .map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            let date = parts.next().unwrap_or_default();
+            format!("{date}\t\t{}", parts.nth(1).unwrap_or_default())
+        })
+        .collect();
+    build(&tickets, &untagged.join("\n"))
 }
 
 /// The oldest tag dated on or after `completed`, or Unreleased.
@@ -620,94 +743,118 @@ fn migration_guide(release: &Release, level: usize) -> String {
 fn notes(release: &Release, style: Format, level: usize) -> String {
     let mut out = String::new();
     match style {
-        Format::Markdown => {
-            if release.breaking_count() > 0 {
-                out.push_str(&heading(level, "Breaking changes"));
-                for t in &release.tickets {
-                    for b in &t.breaking {
-                        let _ = writeln!(out, "- {} ({})", escape_md(b), ticket_line(t));
-                    }
-                }
-                out.push('\n');
-            }
-            if release.tickets.iter().any(|t| !t.behaviour.is_empty()) {
-                out.push_str(&heading(level, "Behaviour changes"));
-                for t in &release.tickets {
-                    for b in &t.behaviour {
-                        let _ = writeln!(out, "- {} ({})", escape_md(b), ticket_line(t));
-                    }
-                }
-                out.push('\n');
-            }
-            out.push_str(&migration_guide(release, level));
-            let mut current = None;
-            for t in &release.tickets {
-                let (block, name) = area(&t.id);
-                if current != Some(block) {
-                    if current.is_some() {
-                        out.push('\n');
-                    }
-                    out.push_str(&heading(level, name));
-                    current = Some(block);
-                }
-                let _ = writeln!(out, "- {}", ticket_line(t));
-            }
+        Format::Markdown => markdown_notes(release, level, &mut out),
+        Format::KeepAChangelog => keep_a_changelog_notes(release, level, &mut out),
+    }
+    out
+}
+
+/// One section of lines read from the tickets' notes (`Security:`,
+/// `Breaking:`, `Behaviour:`), each with its ticket; none if no line.
+fn lines_section(
+    release: &Release,
+    level: usize,
+    name: &str,
+    lines: impl Fn(&Entry) -> &[String],
+    out: &mut String,
+) {
+    if release.tickets.iter().all(|t| lines(t).is_empty()) {
+        return;
+    }
+    out.push_str(&heading(level, name));
+    for t in &release.tickets {
+        for line in lines(t) {
+            let _ = writeln!(out, "- {} ({})", escape_md(line), ticket_line(t));
+        }
+    }
+    out.push('\n');
+}
+
+fn markdown_notes(release: &Release, level: usize, out: &mut String) {
+    lines_section(release, level, "Security", |t| &t.security, out);
+    lines_section(release, level, "Breaking changes", |t| &t.breaking, out);
+    lines_section(release, level, "Behaviour changes", |t| &t.behaviour, out);
+    out.push_str(&migration_guide(release, level));
+    let mut current = None;
+    for t in &release.tickets {
+        let (block, name) = area(&t.id);
+        if current != Some(block) {
             if current.is_some() {
                 out.push('\n');
             }
-            let others = counts(release);
-            if !others.is_empty() {
-                out.push_str(&heading(level, "Other changes"));
-                for line in others {
-                    let _ = writeln!(out, "- {line}");
-                }
-                out.push('\n');
-            }
+            out.push_str(&heading(level, name));
+            current = Some(block);
         }
-        Format::KeepAChangelog => {
-            let mut added = Vec::new();
-            let mut fixed = Vec::new();
-            let mut changed = Vec::new();
-            for t in &release.tickets {
-                for b in &t.breaking {
-                    changed.push(format!(
-                        "**Breaking:** {} ({})",
-                        escape_md(b),
-                        ticket_line(t)
-                    ));
-                }
-            }
-            for t in &release.tickets {
-                for b in &t.behaviour {
-                    changed.push(format!(
-                        "**Behaviour:** {} ({})",
-                        escape_md(b),
-                        ticket_line(t)
-                    ));
-                }
-            }
-            for t in &release.tickets {
-                match t.kind.as_str() {
-                    "feature" => added.push(ticket_line(t)),
-                    "bug" => fixed.push(ticket_line(t)),
-                    _ => changed.push(ticket_line(t)),
-                }
-            }
-            changed.extend(counts(release));
-            for (name, lines) in [("Added", added), ("Changed", changed), ("Fixed", fixed)] {
-                if lines.is_empty() {
-                    continue;
-                }
-                out.push_str(&heading(level, name));
-                for line in lines {
-                    let _ = writeln!(out, "- {line}");
-                }
-                out.push('\n');
-            }
-            out.push_str(&migration_guide(release, level));
+        let _ = writeln!(out, "- {}", ticket_line(t));
+    }
+    if current.is_some() {
+        out.push('\n');
+    }
+    let others = counts(release);
+    if !others.is_empty() {
+        out.push_str(&heading(level, "Other changes"));
+        for line in others {
+            let _ = writeln!(out, "- {line}");
+        }
+        out.push('\n');
+    }
+}
+
+fn keep_a_changelog_notes(release: &Release, level: usize, out: &mut String) {
+    let mut added = Vec::new();
+    let mut fixed = Vec::new();
+    let mut changed = Vec::new();
+    let security: Vec<String> = release
+        .tickets
+        .iter()
+        .flat_map(|t| {
+            t.security
+                .iter()
+                .map(move |s| format!("{} ({})", escape_md(s), ticket_line(t)))
+        })
+        .collect();
+    for t in &release.tickets {
+        for b in &t.breaking {
+            changed.push(format!(
+                "**Breaking:** {} ({})",
+                escape_md(b),
+                ticket_line(t)
+            ));
         }
     }
-    out
+    for t in &release.tickets {
+        for b in &t.behaviour {
+            changed.push(format!(
+                "**Behaviour:** {} ({})",
+                escape_md(b),
+                ticket_line(t)
+            ));
+        }
+    }
+    for t in &release.tickets {
+        match t.kind.as_str() {
+            "feature" => added.push(ticket_line(t)),
+            "bug" => fixed.push(ticket_line(t)),
+            _ => changed.push(ticket_line(t)),
+        }
+    }
+    changed.extend(counts(release));
+    for (name, lines) in [
+        ("Security", security),
+        ("Added", added),
+        ("Changed", changed),
+        ("Fixed", fixed),
+    ] {
+        if lines.is_empty() {
+            continue;
+        }
+        out.push_str(&heading(level, name));
+        for line in lines {
+            let _ = writeln!(out, "- {line}");
+        }
+        out.push('\n');
+    }
+    out.push_str(&migration_guide(release, level));
 }
 
 fn dated(release: &Release) -> String {
@@ -724,8 +871,8 @@ fn markdown(releases: &[Release], title: bool) -> String {
         out.push_str(&heading(1, "Changelog"));
     }
     out.push_str(
-        "Every ticket done, by release and then by area, with the engine's breaking \
-         changes and the behaviour a game sees change first. Written from `tickets/done/` and the merges by `cargo xtask \
+        "Every ticket done, by release and then by area, with the security fixes, the \
+         engine's breaking changes and the behaviour a game sees change first. Written from `tickets/done/` and the merges by `cargo xtask \
          changelog`.\n\n",
     );
     for release in releases {
@@ -784,6 +931,161 @@ fn keep_a_changelog(releases: &[Release]) -> String {
     out
 }
 
+/// What stands for a cut text's end.
+const CUT: &str = "\nThe rest is in `CHANGELOG.md`, attached to this release.\n";
+
+/// The archives of the prebuilt `shuyi` (`binaries.yml`): the system, then
+/// the end of the file's name.
+const ARCHIVES: [(&str, &str); 4] = [
+    ("Linux, x86-64", "x86_64-unknown-linux-gnu.tar.gz"),
+    ("Linux, ARM64", "aarch64-unknown-linux-gnu.tar.gz"),
+    ("Windows, x86-64", "x86_64-pc-windows-msvc.zip"),
+    ("macOS, Apple silicon", "aarch64-apple-darwin.tar.gz"),
+];
+
+/// What every Release's text says after its introduction: how to install the
+/// engine's tool, which archive is for which system, and the News post.
+fn install_block(version: &str, post: &str) -> String {
+    let [sh, ps, next] = LINES;
+    let mut out = format!(
+        "### Install\n\nOn Linux and macOS:\n\n```sh\n{sh}\n```\n\nOn Windows, in \
+         PowerShell:\n\n```powershell\n{ps}\n```\n\nThen:\n\n```sh\n{next}\n```\n\nWith Rust \
+         installed, `cargo install --locked shuyi-cli` builds `shuyi` instead.\n\n\
+         ### Which archive\n\n"
+    );
+    for (system, end) in ARCHIVES {
+        let _ = writeln!(out, "- {system}: `shuyi-{version}-{end}`");
+    }
+    let _ = write!(
+        out,
+        "\nThe other archives are Hello, Grid, an example game.\n\nThe News post of this release: <{SITE}{POSTS_DIR}/{post}/>\n\n"
+    );
+    out
+}
+
+/// The introduction of `tag`'s release, ready to write, if there is one.
+fn introduction(intro: &dyn Fn(&str) -> Option<String>, tag: &str) -> Option<String> {
+    // A checkout on Windows may have CRLF endings.
+    let text = intro(tag)?.replace("\r\n", "\n");
+    let text = strip_front_matter(&text).trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// The address on the site of the page a Zola `@/` link names, without the
+/// `@/`: `learn/_index.md#start` is `learn/#start`.
+fn page_address(path: &str) -> String {
+    let (file, anchor) = path.split_at(path.find('#').unwrap_or(path.len()));
+    let page = file.strip_suffix(".md").unwrap_or(file);
+    let (folder, mut name) = page.rsplit_once('/').unwrap_or(("", page));
+    let mut folder = folder.to_string();
+    if name == "_index" || name == "index" {
+        name = "";
+    }
+    // A post's date is no part of its address: `news/2026-11-27-slug.md`, or
+    // the folder of that name with `index.md`.
+    if name.is_empty() {
+        folder = folder.split('/').map(undated).collect::<Vec<_>>().join("/");
+    } else {
+        name = undated(name);
+    }
+    let mut address = String::from(SITE);
+    for part in [folder.as_str(), name] {
+        if !part.is_empty() {
+            let _ = write!(address, "{part}/");
+        }
+    }
+    address + anchor
+}
+
+/// `name` without a leading `YYYY-MM-DD-`.
+fn undated(name: &str) -> &str {
+    let dated = name.len() > 11
+        && name.bytes().take(11).enumerate().all(|(at, b)| match at {
+            4 | 7 | 10 => b == b'-',
+            _ => b.is_ascii_digit(),
+        });
+    if dated { &name[11..] } else { name }
+}
+
+/// `text` with each Zola link, `](@/…)`, written as a whole address: GitHub
+/// reads no `@/`.
+fn whole_addresses(text: &str) -> String {
+    let mut parts = text.split("](@/");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let end = part
+            .find(|c: char| c == ')' || c.is_whitespace())
+            .unwrap_or(part.len());
+        let (path, rest) = part.split_at(end);
+        let _ = write!(out, "]({}{rest}", page_address(path));
+    }
+    out
+}
+
+/// The warning for a tag with no introduction. It stops no release: a patch
+/// or a security release doesn't wait for words.
+fn intro_warning(tag: &str, intro: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    introduction(intro, tag).is_none().then(|| {
+        format!(
+            "::warning::no introduction in {INTRO_DIR}/{tag}.md: the Release's text opens with \
+             the install lines"
+        )
+    })
+}
+
+/// The text of `version`'s GitHub Release (ADR-0262): the introduction, if
+/// there is one, the install block, then the version's section of
+/// `CHANGELOG.md` without the heading; the first release has a count of its
+/// tickets for its section. Past `limit` bytes the whole is cut after a whole
+/// line, and says that the file, attached to the Release, holds the rest.
+fn release_text(
+    releases: &[Release],
+    version: &str,
+    archives: &str,
+    limit: usize,
+    intro: &dyn Fn(&str) -> Option<String>,
+) -> Result<String, String> {
+    let release = releases
+        .iter()
+        .find(|r| matches!(&r.kind, Kind::Tag(tag) if tag.strip_prefix('v') == Some(version)))
+        .ok_or_else(|| {
+            format!("no tag v{version} in the history: fetch the tags, and check the version")
+        })?;
+    let mut text = String::new();
+    if let Some(intro) = introduction(intro, release.name()) {
+        let _ = write!(text, "{}\n\n", whole_addresses(&intro));
+    }
+    text.push_str(&install_block(
+        archives,
+        &release.slug().unwrap_or_default(),
+    ));
+    if is_first(releases, release) {
+        let n = release.tickets.len();
+        let _ = writeln!(
+            text,
+            "This first release holds {n} ticket{}, all the work since the start. They are \
+             listed in `CHANGELOG.md`, attached to this release, and in the \
+             [changelog]({SITE}changelog/).",
+            plural(n)
+        );
+    } else {
+        text.push_str(&notes(release, Format::KeepAChangelog, 3));
+    }
+    if text.len() <= limit {
+        return Ok(text);
+    }
+    let room = limit.saturating_sub(CUT.len());
+    let mut cut = String::new();
+    for line in text.split_inclusive('\n') {
+        if cut.len() + line.len() > room {
+            break;
+        }
+        cut.push_str(line);
+    }
+    cut.push_str(CUT);
+    Ok(cut)
+}
+
 /// A TOML basic string.
 fn toml_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
@@ -803,9 +1105,12 @@ fn strip_front_matter(text: &str) -> &str {
 }
 
 /// The pages `--site` writes, as `(path under the content folder, text)`:
-/// `changelog.md`, and a post for each tag (or, before any tag, each month).
+/// `changelog.md`, the posts' `_index.md`, a post for each tag, and a post for
+/// each month of `months`, those before the first tag (`releases` are the months before any tag). The
+/// first tag's post has a count of its tickets for its section (ADR-0262).
 fn site_pages(
     releases: &[Release],
+    months: &[Release],
     intro: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<(String, String)> {
     let mut pages = Vec::new();
@@ -815,31 +1120,39 @@ fn site_pages(
         markdown(releases, false)
     );
     pages.push(("changelog.md".to_string(), page));
-    for release in releases {
+    pages.push((format!("{POSTS_DIR}/_index.md"), POSTS_INDEX.to_string()));
+    for release in releases.iter().chain(months) {
         let (Some(slug), Some(date)) = (release.slug(), &release.date) else {
             continue;
+        };
+        let first = is_first(releases, release);
+        let n = release.tickets.len();
+        let description = if first {
+            format!("{n} ticket{} done.", plural(n))
+        } else {
+            release.description()
         };
         let mut text = format!(
             "+++\ntitle = {}\ndate = {date}\ndescription = {}\n\n[taxonomies]\ntags = [\"release\"]\n+++\n\n",
             toml_string(&release.title()),
-            toml_string(&release.description()),
+            toml_string(&description),
         );
         if let Kind::Tag(tag) = &release.kind
-            && let Some(intro) = intro(tag)
+            && let Some(intro) = introduction(intro, tag)
         {
-            let _ = write!(
-                text,
-                "{}
-
-",
-                strip_front_matter(&intro).trim_end()
-            );
+            let _ = write!(text, "{intro}\n\n");
         }
-        text.push_str(&notes(release, Format::Markdown, 2));
-        text.push_str(
-            "The whole history is in the [changelog](@/changelog.md).
-",
-        );
+        if first {
+            let _ = writeln!(
+                text,
+                "This first release holds {n} ticket{}, all the work since the start, each \
+                 listed in the [changelog](@/changelog.md).",
+                plural(n)
+            );
+        } else {
+            text.push_str(&notes(release, Format::Markdown, 2));
+            text.push_str("The whole history is in the [changelog](@/changelog.md).\n");
+        }
         pages.push((format!("{POSTS_DIR}/{slug}.md"), text));
     }
     pages
@@ -867,18 +1180,22 @@ pub(crate) fn system_git(root: &Path) -> impl Fn(&[&str]) -> Result<String, Stri
 }
 
 /// The files the PR adds to `tickets/done/` (a ticket moved there is one),
-/// read against `base`, else where `HEAD` left `origin/main`, else `main`.
-/// With none of them (a shallow clone), no ticket is new.
+/// read against `base`, else where the working tree left `origin/main`,
+/// else `main`, past a pending merge (ticket 3940). With none of them (a
+/// shallow clone), no ticket is new. A `MERGE_HEAD` that can't be read is
+/// an error, not a clone with no base.
 fn added_tickets(
+    root: &Path,
     base: Option<&str>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<Vec<String>, String> {
     let base = match base {
         Some(base) => base.to_string(),
-        None => match git(&["merge-base", "HEAD", "origin/main"])
-            .or_else(|_| git(&["merge-base", "HEAD", "main"]))
+        None if let Some(e) = crate::pr_base::unreadable_merge_head(root, git) => return Err(e),
+        None => match crate::pr_base::pr_base_via(root, "origin/main", git)
+            .or_else(|_| crate::pr_base::pr_base_via(root, "main", git))
         {
-            Ok(base) => base.trim().to_string(),
+            Ok(base) => base,
             Err(_) => return Ok(Vec::new()),
         },
     };
@@ -899,7 +1216,7 @@ fn added_tickets(
 }
 
 /// `[workspace.package] version` of the root `Cargo.toml`'s text.
-fn workspace_version(manifest: &str) -> Result<String, String> {
+pub(crate) fn workspace_version(manifest: &str) -> Result<String, String> {
     let table: toml::Table = toml::from_str(manifest).map_err(|e| format!("Cargo.toml: {e}"))?;
     table
         .get("workspace")
@@ -932,6 +1249,35 @@ fn since_errors(tickets: &[(String, String)], added: &[String], version: &str) -
     errors
 }
 
+/// An error for each done ticket whose part of the changelog names a game
+/// that isn't out yet (ticket 4725). The ticket's other text isn't read.
+fn named_tickets(releases: &[Release]) -> Vec<String> {
+    releases
+        .iter()
+        .flat_map(|release| &release.tickets)
+        .filter(|entry| {
+            let lines = [&entry.security, &entry.breaking, &entry.behaviour];
+            let blocks = entry
+                .migrations
+                .iter()
+                .flat_map(|m| [&m.what, &m.old, &m.new, &m.before, &m.after]);
+            [&entry.title, &entry.file]
+                .into_iter()
+                .chain(lines.into_iter().flatten())
+                .chain(blocks)
+                .any(|text| unnamed::names(text))
+        })
+        .map(|entry| {
+            format!(
+                "tickets/done/{}: its title, its name, a `Security:`, `Breaking:` or `Behaviour:` \
+                 line or a migration block {}: say \"the game\"",
+                unnamed::scrub(entry.file.clone()),
+                unnamed::WHY
+            )
+        })
+        .collect()
+}
+
 /// What the command writes: Markdown for stdout, or the site's pages.
 pub enum Output {
     Stdout(String),
@@ -950,7 +1296,11 @@ pub fn run(
         .map_err(|e| vec![format!("tickets/done: {e}")])?;
     let log = git(LOG_ARGS).map_err(|e| vec![e])?;
     let releases = build(&tickets, &log)?;
-    let added = added_tickets(options.base.as_deref(), git).map_err(|e| vec![e])?;
+    let named = named_tickets(&releases);
+    if !named.is_empty() {
+        return Err(named);
+    }
+    let added = added_tickets(root, options.base.as_deref(), git).map_err(|e| vec![e])?;
     if tickets.iter().any(|(file, _)| added.contains(file)) {
         let manifest = fs::read_to_string(root.join("Cargo.toml"))
             .map_err(|e| vec![format!("Cargo.toml: {e}")])?;
@@ -960,12 +1310,26 @@ pub fn run(
             return Err(errors);
         }
     }
+    let intro = |tag: &str| fs::read_to_string(root.join(INTRO_DIR).join(format!("{tag}.md"))).ok();
     Ok(match (&options.site, options.format) {
-        (Some(_), _) => Output::Pages(site_pages(&releases, &|tag| {
-            fs::read_to_string(root.join(INTRO_DIR).join(format!("{tag}.md"))).ok()
-        })),
+        (Some(_), _) => {
+            let months = months_before_first_tag(&releases, &tickets, &log)?;
+            Output::Pages(site_pages(&releases, &months, &intro))
+        }
         (None, Format::Markdown) => Output::Stdout(markdown(&releases, true)),
-        (None, Format::KeepAChangelog) => Output::Stdout(keep_a_changelog(&releases)),
+        (None, Format::KeepAChangelog) => Output::Stdout(match &options.release {
+            Some(version) => {
+                let archives = options.archives.as_deref().unwrap_or(version);
+                let text = release_text(&releases, version, archives, RELEASE_TEXT, &intro)
+                    .map_err(|e| vec![e])?;
+                if let Some(warning) = intro_warning(&format!("v{version}"), &intro) {
+                    // Stdout is the text: GitHub reads a warning from stderr too.
+                    eprintln!("{warning}");
+                }
+                text
+            }
+            None => keep_a_changelog(&releases),
+        }),
     })
 }
 
@@ -1029,7 +1393,9 @@ mod tests {
                 "Rebind keys at run time",
                 "bug",
                 "2026-11-20",
-                "- Behaviour: shuyi-input: a key held at rebinding no longer fires.",
+                "- Behaviour: shuyi-input: a key held at rebinding no longer fires.\n\
+                 - Security: shuyi-assets: a pack index no longer reads past its end \
+                 (GHSA-aaaa-bbbb-cccc)",
             ),
             ticket(
                 "2101",
@@ -1166,6 +1532,28 @@ mod tests {
     }
 
     #[test]
+    fn security_lines_come_first_in_their_own_section() {
+        let releases = built();
+        let entry = releases[1].tickets.iter().find(|t| t.id == "2402").unwrap();
+        let line = "shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc)";
+        assert_eq!(entry.security, [line]);
+        assert_eq!(entry.behaviour.len(), 1);
+        let text = notes(&releases[1], Format::Markdown, 3);
+        assert!(text.starts_with("### Security\n\n- shuyi-assets: a pack index"));
+        assert!(text.find("### Security") < text.find("### Breaking changes"));
+        assert!(releases[1].description().contains("1 security fix"));
+        // A release with no `Security:` line has no such section.
+        for release in [&releases[0], &releases[2]] {
+            assert!(!notes(release, Format::Markdown, 3).contains("Security"));
+            assert!(!notes(release, Format::KeepAChangelog, 3).contains("Security"));
+            assert!(!release.description().contains("security"));
+        }
+        let kac = notes(&releases[1], Format::KeepAChangelog, 3);
+        assert!(kac.starts_with("### Security\n\n- shuyi-assets: a pack index"));
+        assert!(kac.find("### Security") < kac.find("**Breaking:**"));
+    }
+
+    #[test]
     fn before_any_tag_the_entries_group_by_month() {
         let (tickets, _) = fake();
         let log =
@@ -1271,6 +1659,168 @@ mod tests {
         let based = Options::parse(&args(&["--base", "HEAD^1"])).unwrap();
         assert_eq!(based.base.as_deref(), Some("HEAD^1"));
         assert!(Options::parse(&args(&["--base"])).is_none());
+        let one = Options::parse(&args(&[
+            "--format",
+            "keep-a-changelog",
+            "--release",
+            "0.2.0",
+        ]))
+        .unwrap();
+        assert_eq!(one.release.as_deref(), Some("0.2.0"));
+        assert!(Options::parse(&args(&["--release", "0.2.0"])).is_none());
+        let rehearsed = Options::parse(&args(&[
+            "--format",
+            "keep-a-changelog",
+            "--release",
+            "0.2.0",
+            "--archives",
+            "0.2.0-pre.abcd1234",
+        ]))
+        .unwrap();
+        assert_eq!(rehearsed.archives.as_deref(), Some("0.2.0-pre.abcd1234"));
+        let alone = ["--format", "keep-a-changelog", "--archives", "0.2.0"];
+        assert!(Options::parse(&args(&alone)).is_none());
+    }
+
+    fn no_intro(_: &str) -> Option<String> {
+        None
+    }
+
+    /// An introduction for any tag.
+    fn intro(tag: &str) -> Option<String> {
+        (!tag.is_empty()).then(|| "+++\ndraft = true\n+++\n\nWhat the engine is.\n".to_string())
+    }
+
+    #[test]
+    fn a_releases_text_ends_with_its_section() {
+        let releases = built();
+        let whole = keep_a_changelog(&releases);
+        let text = release_text(&releases, "0.2.0", "0.2.0", RELEASE_TEXT, &no_intro).unwrap();
+        let section = whole.split("\n## [").find(|s| s.starts_with("0.2.0]"));
+        let section = section.unwrap().split_once('\n').unwrap().1;
+        assert!(text.trim().ends_with(section.trim()), "{text}");
+        assert!(!text.contains("## [0."), "{text}");
+        let missing =
+            release_text(&releases, "9.9.9", "9.9.9", RELEASE_TEXT, &no_intro).unwrap_err();
+        assert!(missing.contains("no tag v9.9.9"), "{missing}");
+        // `v` belongs to the tag, never to the version.
+        assert!(release_text(&releases, "v0.2.0", "v0.2.0", RELEASE_TEXT, &no_intro).is_err());
+    }
+
+    #[test]
+    fn the_first_releases_text_is_short_and_names_no_ticket() {
+        let releases = built();
+        let text = release_text(&releases, "0.1.0", "0.1.0", RELEASE_TEXT, &no_intro).unwrap();
+        assert!(text.len() < 5_000, "{}", text.len());
+        assert!(text.starts_with("### Install\n"), "{text}");
+        assert!(
+            text.contains("This first release holds 2 tickets"),
+            "{text}"
+        );
+        assert!(text.contains("](https://shuyi.dev/changelog/)"), "{text}");
+        for entry in releases.iter().flat_map(|r| &r.tickets) {
+            assert!(!text.contains(&escape_md(&entry.title)), "{}", entry.title);
+        }
+        let text = release_text(&releases, "0.1.0", "0.1.0", RELEASE_TEXT, &intro).unwrap();
+        assert!(
+            text.starts_with("What the engine is.\n\n### Install\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_later_releases_text_has_the_same_start_then_its_section() {
+        let releases = built();
+        let text = release_text(&releases, "0.2.0", "0.2.0", RELEASE_TEXT, &intro).unwrap();
+        assert!(
+            text.starts_with("What the engine is.\n\n### Install\n"),
+            "{text}"
+        );
+        for line in LINES {
+            assert!(text.contains(&format!("\n{line}\n```")), "{line}: {text}");
+        }
+        assert!(text.contains("`cargo install --locked shuyi-cli`"));
+        assert!(text.contains("`shuyi-0.2.0-x86_64-pc-windows-msvc.zip`"));
+        assert!(text.contains("<https://shuyi.dev/news/generated/release-v0-2-0/>"));
+        let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}: {text}"));
+        assert!(at("release-v0-2-0/>") < at("### Added"));
+        assert!(at("### Added") < at("### Changed"));
+        assert!(at("### Changed") < at("### Fixed"));
+    }
+
+    #[test]
+    fn a_releases_text_too_long_for_github_is_cut_after_a_line() {
+        let releases = built();
+        let long = |_: &str| Some("Words about the release.\n".repeat(20));
+        let whole = release_text(&releases, "0.2.0", "0.2.0", RELEASE_TEXT, &long).unwrap();
+        assert_eq!(
+            release_text(&releases, "0.2.0", "0.2.0", whole.len(), &long).unwrap(),
+            whole
+        );
+        let limit = whole.len() - 1;
+        let cut = release_text(&releases, "0.2.0", "0.2.0", limit, &long).unwrap();
+        assert!(cut.len() <= limit, "{} over {limit}", cut.len());
+        let kept = cut.strip_suffix(CUT).unwrap();
+        assert!(kept.ends_with('\n') && whole.starts_with(kept), "{kept}");
+        assert!(kept.contains("### Added"), "{kept}");
+    }
+
+    #[test]
+    fn a_rehearsals_text_names_the_files_it_uploads() {
+        let releases = built();
+        let archives = "0.2.0-pre.abcd1234";
+        let text = release_text(&releases, "0.2.0", archives, RELEASE_TEXT, &no_intro).unwrap();
+        for (_, end) in ARCHIVES {
+            assert!(
+                text.contains(&format!("`shuyi-{archives}-{end}`")),
+                "{text}"
+            );
+        }
+        assert!(!text.contains("`shuyi-0.2.0-x86_64"), "{text}");
+    }
+
+    #[test]
+    fn an_introductions_zola_links_are_whole_addresses_in_a_release() {
+        let linked = |_: &str| {
+            Some(
+                "[a](@/changelog.md) [b](@/learn/_index.md#start) \
+                 [c](@/news/2026-11-27-snake/index.md) [d](@/news/2026-11-28-up.md \"Up\") \
+                 [e](https://example.org/)"
+                    .to_string(),
+            )
+        };
+        let releases = built();
+        let text = release_text(&releases, "0.2.0", "0.2.0", RELEASE_TEXT, &linked).unwrap();
+        assert!(
+            text.starts_with(
+                "[a](https://shuyi.dev/changelog/) [b](https://shuyi.dev/learn/#start) \
+                 [c](https://shuyi.dev/news/snake/) [d](https://shuyi.dev/news/up/ \"Up\") \
+                 [e](https://example.org/)\n"
+            ),
+            "{text}"
+        );
+        // The site's post keeps them: Zola resolves them there.
+        let pages = site_pages(&releases, &[], &linked);
+        let post = pages.iter().find(|(path, _)| path.contains("release-"));
+        let post = &post.unwrap().1;
+        assert!(post.contains("](@/changelog.md)"), "{post}");
+    }
+
+    #[test]
+    fn an_introduction_with_crlf_endings_loses_its_front_matter() {
+        let crlf = |_: &str| Some("+++\r\ndraft = true\r\n+++\r\n\r\nWords.\r\n".to_string());
+        assert_eq!(introduction(&crlf, "v0.2.0").as_deref(), Some("Words."));
+    }
+
+    #[test]
+    fn a_tag_with_no_introduction_warns() {
+        let warning = intro_warning("v0.2.0", &no_intro).unwrap();
+        assert!(warning.starts_with("::warning::"), "{warning}");
+        assert!(warning.contains("intro/v0.2.0.md"), "{warning}");
+        // A file with its front matter alone is no introduction.
+        let empty = |_: &str| Some("+++\ndraft = true\n+++\n\n".to_string());
+        assert!(intro_warning("v0.2.0", &empty).is_some());
+        assert_eq!(intro_warning("v0.2.0", &intro), None);
     }
 
     /// A ticket with one `migration` block whose `since` is `since`.
@@ -1351,6 +1901,8 @@ mod tests {
             site: None,
             format: Format::Markdown,
             base: Some("HEAD^1".into()),
+            release: None,
+            archives: None,
         };
         let Err(errors) = run(&root, &options, &git) else {
             panic!("a since of 0.2.0 passed");
@@ -1365,8 +1917,35 @@ mod tests {
             site: None,
             format: Format::Markdown,
             base: None,
+            release: None,
+            archives: None,
         };
         assert!(run(&root, &unbased, &shallow).is_ok());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A pending merge whose `MERGE_HEAD` can't be read fails the run, not
+    /// taken for a clone with no base, where nothing is new (ticket 3940).
+    #[test]
+    fn added_tickets_fails_on_a_merge_head_it_cant_read() {
+        let root =
+            std::env::temp_dir().join(format!("xtask-changelog-merge-{}", std::process::id()));
+        // A directory where the file goes: it exists, and can't be read.
+        fs::create_dir_all(root.join("MERGE_HEAD")).unwrap();
+        let git = |args: &[&str]| match args[0] {
+            "rev-parse" => Ok("MERGE_HEAD\n".to_string()),
+            "merge-base" => Ok("abc\n".to_string()),
+            _ => Ok(String::new()),
+        };
+        let error = added_tickets(&root, None, &git).unwrap_err();
+        assert!(error.contains("can't be read"), "{error}");
+        // With no merge pending and no base, nothing is new.
+        fs::remove_dir_all(root.join("MERGE_HEAD")).unwrap();
+        let no_base = |args: &[&str]| match args[0] {
+            "rev-parse" => Ok("MERGE_HEAD\n".to_string()),
+            _ => Err("no merge base".to_string()),
+        };
+        assert_eq!(added_tickets(&root, None, &no_base), Ok(Vec::new()));
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -1392,9 +1971,35 @@ mod tests {
         );
     }
 
+    /// [`fake`] with one more month before its first tag.
+    fn fake_with_september() -> (Vec<(String, String)>, String) {
+        let (mut tickets, mut log) = fake();
+        tickets.push(ticket(
+            "2201",
+            "Load assets",
+            "feature",
+            "2026-09-15",
+            "Done.",
+        ));
+        log.push_str("2026-09-15\t\t[2201] Load assets (#20)\n");
+        (tickets, log)
+    }
+
+    /// The pages of a tagged history, its months' among them.
+    fn pages_of(
+        tickets: &[(String, String)],
+        log: &str,
+        intro: &dyn Fn(&str) -> Option<String>,
+    ) -> Vec<(String, String)> {
+        let releases = build(tickets, log).unwrap();
+        let months = months_before_first_tag(&releases, tickets, log).unwrap();
+        site_pages(&releases, &months, intro)
+    }
+
     #[test]
     fn the_site_snapshot() {
-        let pages = site_pages(&built(), &|tag| {
+        let (tickets, log) = fake_with_september();
+        let pages = pages_of(&tickets, &log, &|tag| {
             (tag == "v0.2.0")
                 .then(|| "+++\ndraft = true\n+++\n\nThe timers moved to steps.\n".to_string())
         });
@@ -1403,8 +2008,12 @@ mod tests {
             paths,
             [
                 "changelog.md",
+                "news/generated/_index.md",
                 "news/generated/release-v0-2-0.md",
-                "news/generated/release-v0-1-0.md"
+                "news/generated/release-v0-1-0.md",
+                "news/generated/changes-2026-11.md",
+                "news/generated/changes-2026-10.md",
+                "news/generated/changes-2026-09.md"
             ]
         );
         let mut all = String::new();
@@ -1412,6 +2021,53 @@ mod tests {
             let _ = write!(all, "=== {path} ===\n{text}\n");
         }
         snapshot("changelog-site.snap", &all);
+    }
+
+    #[test]
+    fn a_month_split_by_the_first_tag_keeps_its_post() {
+        let (tickets, log) = fake_with_september();
+        // The history as it was when the first tag's commit was its newest.
+        let tagged = log.find("2026-11-01\ttag:").unwrap();
+        let before = log[tagged..].replace("tag: v0.1.0, origin/v0.1.0", "");
+        // Then, the tickets done were those the first release holds.
+        let then: Vec<(String, String)> = tickets
+            .iter()
+            .filter(|(file, _)| {
+                ["2001-", "2801-", "2201-"]
+                    .iter()
+                    .any(|id| file.starts_with(id))
+            })
+            .cloned()
+            .collect();
+        let as_then = site_pages(&build(&then, &before).unwrap(), &[], &no_intro);
+        let now = pages_of(&tickets, &log, &no_intro);
+        for month in ["2026-11", "2026-10", "2026-09"] {
+            let path = format!("news/generated/changes-{month}.md");
+            let post = |pages: &[(String, String)]| {
+                pages
+                    .iter()
+                    .find(|(p, _)| *p == path)
+                    .map_or_else(|| panic!("no {path}"), |(_, text)| text.clone())
+            };
+            assert_eq!(post(&now), post(&as_then), "{month}");
+        }
+        // November's post stops at the tag: 2301 is the next release's.
+        let november = now.iter().find(|(p, _)| p.ends_with("changes-2026-11.md"));
+        let november = &november.unwrap().1;
+        assert!(november.contains("The workspace"), "{november}");
+        assert!(!november.contains("Draw the scene"), "{november}");
+    }
+
+    #[test]
+    fn a_later_commit_naming_a_ticket_leaves_its_month_post() {
+        let (tickets, log) = fake_with_september();
+        let log = format!("2026-12-06\t\t[2801] A fix of the website's words (#42)\n{log}");
+        let pages = pages_of(&tickets, &log, &no_intro);
+        let october = pages
+            .iter()
+            .find(|(p, _)| p.ends_with("changes-2026-10.md"));
+        let october = &october.unwrap().1;
+        assert!(october.contains("/pull/25"), "{october}");
     }
 
     #[test]
@@ -1426,6 +2082,8 @@ mod tests {
                 assert!(args.contains(&"--first-parent"));
                 Ok("2026-10-20\t\t[2801] The website (#25)\n".to_string())
             }
+            // No merge is pending: `MERGE_HEAD`'s path holds no file.
+            "rev-parse" => Ok("no-merge-head\n".to_string()),
             "merge-base" => Ok("abc\n".to_string()),
             _ => {
                 assert_eq!(
@@ -1445,6 +2103,8 @@ mod tests {
             site: None,
             format: Format::Markdown,
             base: None,
+            release: None,
+            archives: None,
         };
         let Ok(Output::Stdout(text)) = run(&root, &options, &git) else {
             panic!("no markdown");
@@ -1456,6 +2116,8 @@ mod tests {
             site: Some(root.join("content")),
             format: Format::Markdown,
             base: None,
+            release: None,
+            archives: None,
         };
         let Ok(Output::Pages(pages)) = run(&root, &site, &git) else {
             panic!("no pages");
@@ -1466,6 +2128,61 @@ mod tests {
             root.join("content/news/generated/changes-2026-10.md")
                 .is_file()
         );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_done_ticket_that_names_a_game_not_out_yet_is_refused_in_each_part() {
+        let game = ["Visions", "of", "Shuyi"].join(" ");
+        let errors = |title: &str, notes: &str| {
+            let tickets = [ticket("2801", title, "feature", "2026-10-20", notes)];
+            named_tickets(&build(&tickets, "").unwrap())
+        };
+        assert_eq!(errors("The website", BREAKING), Vec::<String>::new());
+        // The rest of a ticket isn't in the changelog.
+        assert_eq!(
+            errors("The website", &format!("Made for {game}.")),
+            Vec::<String>::new()
+        );
+        let in_block = BREAKING.replace("A timer takes", &format!("{game}'s timer takes"));
+        assert_ne!(in_block, BREAKING);
+        for (title, notes) in [
+            (format!("{game} waits"), "Done.".to_owned()),
+            ("A".to_owned(), format!("Breaking: shuyi-core: `f`: {game}")),
+            ("A".to_owned(), format!("Behaviour: shuyi-core: {game}")),
+            ("A".to_owned(), format!("Security: shuyi-core: {game}")),
+            ("A".to_owned(), in_block),
+        ] {
+            let found = errors(&title, &notes);
+            assert_eq!(found.len(), 1, "{title}: {notes}");
+            assert!(found[0].starts_with("tickets/done/2801-"), "{found:?}");
+            assert!(!unnamed::names(&found[0]), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn run_writes_a_releases_text_with_no_introduction_file() {
+        let root =
+            std::env::temp_dir().join(format!("xtask-changelog-text-{}", std::process::id()));
+        let done = root.join("tickets").join("done");
+        fs::create_dir_all(&done).unwrap();
+        let (file, content) = ticket("2801", "The website", "feature", "2026-10-20", "Done.");
+        fs::write(done.join(file), content).unwrap();
+        let git = |args: &[&str]| match args[0] {
+            "log" => Ok("2026-10-20\ttag: v0.1.0\t[2801] The website (#25)\n".to_string()),
+            _ => Err("no merge base".to_string()),
+        };
+        let options = Options {
+            site: None,
+            format: Format::KeepAChangelog,
+            base: None,
+            release: Some("0.1.0".into()),
+            archives: None,
+        };
+        let Ok(Output::Stdout(text)) = run(&root, &options, &git) else {
+            panic!("no text");
+        };
+        assert!(text.starts_with("### Install\n"), "{text}");
         fs::remove_dir_all(&root).unwrap();
     }
 

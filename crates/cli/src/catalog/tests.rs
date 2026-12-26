@@ -54,7 +54,8 @@ fn the_engines_concerns_read_and_name_modules_or_the_default() {
             "online",
             "world-drawing",
             "kind",
-            "scripting"
+            "scripting",
+            "state"
         ]
     );
     for concern in &catalog.concerns.concerns {
@@ -256,14 +257,14 @@ fn a_shuyi_crate_not_named_by_path_is_where_cargo_resolved_it() {
             ("game/src/lib.rs", ""),
         ],
     );
-    let found = resolved_shuyi(&dir.join("game")).unwrap_or_else(|e| panic!("{e}"));
+    let found = resolved_shuyi(&dir.join("game"), false).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(
         fs::canonicalize(found).unwrap(),
         fs::canonicalize(dir.join("engine/crates/shuyi")).unwrap()
     );
     // A folder cargo can't read, and a workspace with no `shuyi`.
     let empty = folder("unresolved");
-    let error = resolved_shuyi(&empty).unwrap_err();
+    let error = resolved_shuyi(&empty, false).unwrap_err();
     assert!(error.starts_with("cargo metadata failed: "), "{error}");
     write(
         &empty,
@@ -276,11 +277,113 @@ fn a_shuyi_crate_not_named_by_path_is_where_cargo_resolved_it() {
         ],
     );
     assert_eq!(
-        resolved_shuyi(&empty),
+        resolved_shuyi(&empty, false),
         Err("cargo metadata names no `shuyi` package for the game".to_owned())
     );
     fs::remove_dir_all(&dir).unwrap();
     fs::remove_dir_all(&empty).unwrap();
+}
+
+/// Another crate may bring another `shuyi`: the game's is the one its own
+/// entry resolved to, and two among a workspace's members are refused.
+#[test]
+fn the_games_shuyi_is_its_own_dependency_not_another_crates() {
+    let dir = folder("two-engines");
+    let package = |name: &str, version: &str, rest: &str| {
+        format!(
+            "[package]\nname = \"{name}\"\nversion = \"{version}\"\nedition = \"2024\"\n\n{rest}"
+        )
+    };
+    let on = |path: &str| format!("[dependencies]\nshuyi = {{ path = \"{path}\" }}\n");
+    let game = on("../mine/shuyi") + "other = { path = \"../other\" }\n\n[workspace]\n";
+    write(
+        &dir,
+        &[
+            ("game/Cargo.toml", &package("game", "0.1.0", &game)),
+            ("game/src/lib.rs", ""),
+            // Its version and its folder both sort first.
+            ("a/shuyi/Cargo.toml", &package("shuyi", "0.0.1", "")),
+            ("a/shuyi/src/lib.rs", ""),
+            ("mine/shuyi/Cargo.toml", &package("shuyi", "0.1.0", "")),
+            ("mine/shuyi/src/lib.rs", ""),
+            (
+                "other/Cargo.toml",
+                &package("other", "0.1.0", &on("../a/shuyi")),
+            ),
+            ("other/src/lib.rs", ""),
+        ],
+    );
+    for in_workspace in [false, true] {
+        let found = resolved_shuyi(&dir.join("game"), in_workspace).unwrap();
+        assert_eq!(
+            fs::canonicalize(found).unwrap(),
+            fs::canonicalize(dir.join("mine/shuyi")).unwrap()
+        );
+    }
+    // Outside the workspace's folder, as cargo makes a member of a path
+    // dependency inside it, and refuses two of one name.
+    write(
+        &dir,
+        &[
+            (
+                "both/Cargo.toml",
+                "[workspace]\nmembers = [\"one\", \"two\"]\nresolver = \"3\"\n",
+            ),
+            (
+                "both/one/Cargo.toml",
+                &package("one", "0.1.0", &on("../../mine/shuyi")),
+            ),
+            ("both/one/src/lib.rs", ""),
+            (
+                "both/two/Cargo.toml",
+                &package("two", "0.1.0", &on("../../a/shuyi")),
+            ),
+            ("both/two/src/lib.rs", ""),
+        ],
+    );
+    let error = resolved_shuyi(&dir.join("both"), true).unwrap_err();
+    assert!(error.contains("2 different `shuyi` packages"), "{error}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A `shuyi` crate alone in its folder is read from the copy its package
+/// holds; in a checkout that copy may be stale, and is never read.
+#[test]
+fn the_engine_of_a_game_on_a_package_is_the_copy_in_it() {
+    let dir = folder("packaged");
+    let front = |at: &str| {
+        [
+            (format!("{at}/Cargo.toml"), "[package]\nname = \"shuyi\"\n"),
+            (format!("{at}/.package/docs/modules.ron"), "(concerns: [])"),
+            (
+                format!("{at}/.package/crates/alpha/package.toml"),
+                "[package]\nname = \"shuyi-alpha\"\n\n[package.metadata.shuyi]\n\
+                 answers = []\nserves = []\n",
+            ),
+            (
+                format!("{at}/.package/skills/shuyi-alpha/SKILL.md"),
+                "---\nname: shuyi-alpha\n---\n",
+            ),
+        ]
+    };
+    for at in ["registry/shuyi-0.1.0", "engine/crates/shuyi"] {
+        for (path, text) in &front(at) {
+            write(&dir, &[(path.as_str(), *text)]);
+        }
+    }
+    let on = |at: &str| {
+        let game = format!("[dependencies]\nshuyi = {{ path = \"../{at}\" }}\n");
+        write(&dir, &[("game/Cargo.toml", game.as_str())]);
+        engine_root(&dir.join("game")).unwrap()
+    };
+    let packaged = on("registry/shuyi-0.1.0");
+    assert!(packaged.ends_with(PACKAGED), "{}", packaged.display());
+    let catalog = Catalog::read(&packaged).unwrap();
+    let alpha = catalog.module("alpha").unwrap();
+    let skill = skill_of(&alpha.dir, &alpha.name).unwrap();
+    assert!(skill.join("SKILL.md").is_file());
+    assert!(on("engine/crates/shuyi").ends_with("engine"));
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -393,7 +496,7 @@ fn a_game_installs_modules_when_its_code_names_enabled_modules() {
         &dir,
         &[(
             "crates/game/src/lib.rs",
-            "    .modules(shuyi::enabled_modules)\n",
+            "    .modules(|_| shuyi::enabled_modules())\n",
         )],
     );
     assert!(installs_modules(&dir));

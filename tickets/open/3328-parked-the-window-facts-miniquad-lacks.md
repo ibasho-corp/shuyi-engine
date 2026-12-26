@@ -3,7 +3,7 @@ id: "3328"
 title: "Parked: The window facts miniquad lacks, on the winit backend: the largest whole scale that fits the work area, a saved place on a connected monitor, a minimum size, maximized, a chosen monitor, exclusive fullscreen, cursor images, and leaving fullscreen on Linux"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3326"]
@@ -89,8 +89,11 @@ None.
   Wayland restores the last windowed size. Check on both.
 
 **Out (do not do):**
-- The macroquad backend: it keeps 3044's behaviour.
-- Several windows, and moving the window from the game.
+- The macroquad backend: it keeps 3044's behaviour, but for what 4616
+  adds on Windows: fullscreen on the window's own monitor, and a kept
+  place checked against the monitors that are there (4616 does it). Take
+  its `window/win32.rs` functions over.
+- Several windows, and moving the window from the game: 3355 (parked).
 
 **Estimated size:** about 1,300 lines (code 750, tests 400, docs 150).
 

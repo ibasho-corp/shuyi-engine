@@ -158,7 +158,7 @@ sounds wrong, cuts out, or starts late.
 - [x] With `in-house-sound`, the game's sounds and music play on Windows
       and in the browser: fades, loops, variants and volumes as before. Nick played
       both, and the gate's scenarios hold each of these on both.
-- [x] ~~Unplugging headphones on Windows keeps sound going on the speakers
+- [ ] ~~Unplugging headphones on Windows keeps sound going on the speakers
       within a second.~~ (not done: CI's `device-loss` cell holds it on a virtual
       endpoint, heard again 15 to 31 ms after it is back; real headphones are 3087's,
       as Nick had none at hand and asked for it apart)

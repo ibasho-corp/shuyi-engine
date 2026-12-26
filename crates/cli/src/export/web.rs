@@ -12,6 +12,7 @@ use super::{
 };
 use crate::game::GameTools;
 use crate::project::{Project, WasmOptRule, Web};
+use crate::wasm_opt::{self, Fault, RealWasmOpt, WasmOpt};
 use crate::web::{self as build, Options};
 
 /// The web exporter.
@@ -70,7 +71,9 @@ impl Exporter for WebExporter {
             .collect()
     }
 
-    /// Bakes the pack a packed build reads, and proves it equal to its
+    /// Tries `wasm-opt` first, when the export needs it, so that a missing or
+    /// broken one is known before the game is baked and compiled. Then bakes
+    /// the pack a packed build reads, and proves it equal to its
     /// sources ([`ExportCx::bake_pack`]).
     fn prepare(
         &self,
@@ -78,6 +81,7 @@ impl Exporter for WebExporter {
         project: &Project,
         game: Option<&dyn GameTools>,
     ) -> Result<(), ExportError> {
+        needs_wasm_opt(cx, &RealWasmOpt)?;
         cx.bake_pack(project, game)
     }
 
@@ -100,7 +104,7 @@ impl Exporter for WebExporter {
         build::run(rules, &cx.root, &Self::options(cx), &cx.game).map_err(|e| {
             if e.starts_with(paths::FOUND) {
                 ExportError::BuildPath(e)
-            } else if e.starts_with(build::NO_WASM_OPT) {
+            } else if e.starts_with(wasm_opt::NO_WASM_OPT) {
                 ExportError::MissingTool(e)
             } else {
                 ExportError::Build(e)
@@ -163,6 +167,23 @@ impl Exporter for WebExporter {
         cx.mark_pack(report, &mut shipped);
         shipped
     }
+}
+
+/// Tries `opt` ([`wasm_opt::try_out`]) for an export that needs it: a
+/// release one, unless `shuyi.ron` says `wasm_opt: optional`.
+pub(super) fn needs_wasm_opt(cx: &ExportCx, opt: &impl WasmOpt) -> Result<(), ExportError> {
+    if !cx.release || cx.wasm_opt != WasmOptRule::Required {
+        return Ok(());
+    }
+    wasm_opt::try_out(opt)
+        .map(drop)
+        .map_err(|fault| match fault {
+            Fault::Missing => ExportError::MissingTool(fault.refusal()),
+            Fault::Broken(_) => ExportError::MissingTool(format!(
+                "{} (tried on an empty module: the game wasn't built)",
+                fault.refusal()
+            )),
+        })
 }
 
 /// Copies the web build in `dist` into `<base>/` and zips it, with the pack

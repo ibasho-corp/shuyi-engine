@@ -1,11 +1,12 @@
 ---
 id: "1146"
-title: "Parked: Networking, step 7: a referee server for turn-based games — hidden seed and fog, per-player views, listen or dedicated"
+title: "Networking, step 7: a referee server for turn-based games — hidden seed and fog, per-player views, listen or dedicated"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["1145", "2616"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 1146 — Referee server: hidden information; listen or dedicated
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`). Unparked early only if the game's ticket 0053 picks an online mode. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): online play moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -32,9 +33,12 @@ this ticket had planned: 2616's `shuyi-server` is a headless library
 WebSocket, with optional TLS (rustls on ring), limits on connections,
 addresses and messages, `/healthz`, `/stats`, a cost guard and a
 graceful shutdown. A game owns its binary and calls
-`shuyi_server::run`. This ticket stays parked, and adds the referee as
+`shuyi_server::run`. This ticket adds the referee as
 a second room kind of that crate instead of creating a binary.
 Hosting is 2618's ADR's, and the book's hosting page is 2856's.
+
+Amended 2026-12-22 (audit): the server's list of accepted builds is this
+ticket's, moved from 2606.
 
 ## Nick input
 
@@ -64,6 +68,13 @@ None.
 - Docs: what a referee game adds to hosting, where the docs map
   (`docs/README.md`) puts hosting a server (2856's book page, from
   2618's deployment: systemd on a free host, no Docker image needed).
+- **Builds during a rollout** (moved from 2606 by the audit of
+  2026-12-22): a server is started with `Accepts`, the list of `Made` it
+  takes, and refuses any other build with `UpdateRequired { accepted }`,
+  from which the client computes the `Mismatch` with `Made::check`. One
+  `shuyi-server` process runs per build, and the hosting docs gain a
+  rollout runbook: run both builds, keep both on the list, drop the old
+  one when its rooms are empty.
 - **From 2907 (done):** `PlayerView` follows ADR-0084 §4. `type View`
   is a type of the game's own, `Serialize` (and `JsonSchema` in the
   tools), and what a player can't see is left out of it, never hidden
@@ -74,10 +85,6 @@ None.
 - real-time server authority: tick rooms are 2614–2616 (ADR-0155), and
   rollback and prediction stay 1147's;
 - our game's fog (0053 decides if there is any).
-
-**Either order with 2606:** if 2606 is done, `shuyi-server` takes its
-`Accepts` list at start, and its docs say one process runs per build
-during a rollout; if not, nothing to do (2606 adds it).
 
 ## Implementation steps
 
@@ -94,6 +101,8 @@ during a rollout; if not, nothing to do (2606 adds it).
 - [ ] Two clients play the toy game through `shuyi-server`'s referee room
       kind on `127.0.0.1:0`, and the server's limits and `/healthz` work
       as they do for tick rooms.
+- [ ] A client whose build is not on the list gets `UpdateRequired`; with
+      two builds on it, each is served.
 - [ ] All gates pass.
 
 ## Tests required

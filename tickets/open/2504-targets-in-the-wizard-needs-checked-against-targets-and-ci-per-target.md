@@ -1,9 +1,9 @@
 ---
 id: "2504"
-title: "Targets in the wizard: pick several export targets, check the picked modules' needs against them, and give the new game a CI job per target"
+title: "Targets in the wizard: pick several export targets, check the picked modules' needs against them, and have the new game build every target's package on main"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2502", "3001", "3004", "3424"]
@@ -31,7 +31,17 @@ targets they want to support".
 **From 3001 (done):** 2502 asks the targets question from the profiles
 in `targets/`, each answer with its status, and refuses a planned one.
 This ticket gives a planned profile its ticket, fills the manifest, and
-adds the checks, the per-target CI and the target parts.
+adds the checks, the packages' workflow and the target parts.
+
+ADR-0013 §5 doesn't say on which event the packages are built. The new
+game's `ci.yml` runs on every pull request, and `release.yml` calls it as
+its gates before its own export matrix. With the matrix in `ci.yml`, a
+`desktop,web` game's pull request would run six jobs (the gates, the
+plan, four exports) in place of one, and a tag would build each package
+twice. The gates already run `cargo shuyi check --target all`.
+
+Amended 2026-12-22 (audit): the packages are built on `main` in a
+workflow of their own, not on every pull request.
 
 **Either order with 3017** (parked): if 3017 is done, call its
 `capabilities_fit` as below. If not, skip that check, add a `limits`
@@ -80,31 +90,29 @@ and drop the entry.
   font cell, as the templates' `desktop` and `web` entries do (384 ×
   384, `integer`, 16). That frame is taller than the Playdate's 240 px,
   so `target-playdate` brings its own entry (below).
-- **The new game's CI** (`.github/workflows/ci.yml` in the base part)
-  gets a matrix over the picked targets (through 3050's `export.yml`
-  and plan), each running `shuyi check --target <id>`
-  and `shuyi export <id>` (3004). For `desktop`, the export entries are
-  3004's desktop exporters, each on the runner the engine's own CI
-  uses: `windows`, `linux` inside the Steam Linux Runtime ("sniper")
-  SDK container, and `macos` (the universal app) on `macos-latest`.
-  Copy the container line from the engine's `.github/workflows/ci.yml`
-  (its `export` job), so a game's Linux package has the engine's glibc
-  floor. **Either order with 3071:** if 3071 is done, the matrix also
-  has a `linux-arm64` entry on `ubuntu-24.04-arm`, in the container
-  3071's leg uses, as a commented line the developer turns on; if not,
-  nothing to do (3071 adds that line when it lands). A target whose
-  exporter needs a tool CI can't have (the Playdate SDK) runs the check
-  only, and the workflow says why in a comment.
-- **From 3050 (done)** (release a game from a tag): the new game's
-  per-target CI job calls the base's `.github/workflows/export.yml`
-  (inputs `target`, `host`, `container`; ADR-0114). The matrix comes
-  from `cargo shuyi export --plan --json`, as `release.yml`'s `plan` job
-  makes it (its `build` entries through `jq`), so the game's targets are
-  named once, in `shuyi.ron`. The Playdate's check-only comes from the
-  plan's `ci: check-only` with its `why`, and no matrix is written into
-  `ci.yml`. If the plan lists `linux-arm64`, a `jq` filter on it drops
-  that entry on pull requests, and a commented line keeps it for a
-  developer who turns it on. This ticket does it.
+- **The new game's packages:** a small workflow of its own in the base
+  part, `.github/workflows/packages.yml`. `ci.yml` gets no export job.
+  - It runs on a push to `main` that changes more than Markdown, with a
+    `concurrency` group that cancels an older run on the branch. A
+    commented `pull_request:` line lets a developer turn it on for pull
+    requests.
+  - Its matrix comes from `cargo shuyi export --plan --json`, as
+    `release.yml`'s `plan` job makes it (3050, done: the `build` entries
+    through `jq`), and each entry calls the base's `export.yml` (inputs
+    `target`, `host`, `container`; ADR-0114). So the game's targets are
+    named once, in `shuyi.ron`, and the plan gives each exporter's runner
+    and container.
+  - An entry the plan marks `check-only` (the Playdate, whose SDK CI
+    can't have) builds nothing: the gates' `check --target all` checks
+    it. A game with no package CI builds skips the exports and passes.
+  - It has no `workflow_dispatch`: `release.yml`'s is a dry run that
+    builds every package and releases nothing, on any branch. That is how
+    a developer finds a break that shows only on Windows or macOS before
+    the merge; the workflow's comment and an amendment to ADR-0013 §5 say
+    so.
+- **Either order with 3071:** if 3071 is done, the plan lists
+  `linux-arm64` and `packages.yml` builds it like the rest; if not,
+  nothing to do (the plan gains it when 3071 lands).
 - **Target parts** in the built-in template:
   - **From 3002 and 3038 (done):** the templates' tools offer their
     controls (`GameTools::controls`), and their keymaps have an empty
@@ -126,8 +134,10 @@ and drop the entry.
     `frame_one_bit` for `frame-png --target playdate`, as
     `examples/hello-grid/src/tools.rs` does (`BasicTools` could offer
     the map when the game's files hold one);
-  - `target-steam-deck`, when `steam-deck` is picked: if 3012 is done,
-    its export in the matrix; if not, 3012 adds it (its scope says so).
+  - `target-steam-deck`, when `steam-deck` is picked: its keymap table.
+    **Either order with 3012:** if 3012 is done, the plan lists its
+    exporter and `packages.yml` builds it with nothing added; if not,
+    nothing to do (the plan gains it when 3012 lands).
 - **The JSON** of `--questions` (3424) gives each module's `needs` and
   each target's capabilities, if 3017 is done, so an agent can explain a
   refusal before it happens. If not, 3017 adds them (its clause says
@@ -145,20 +155,23 @@ and drop the entry.
 1. Give a planned profile its tickets (`Status::Planned`).
 2. Add the check to the composer, before writing, or the `limits` entry
    if 3017 isn't done.
-3. Write the manifest entries and the CI matrix in the base part (the
-   calls to 3050's `export.yml`, from its plan).
+3. Write the manifest entries, and `packages.yml` in the base part (the
+   calls to 3050's `export.yml`, from its plan), with the ADR-0013
+   amendment.
 4. Write the Playdate part (its `shuyi.ron` entry, keymap table and
    pattern map, and tools that offer the map) and the Steam Deck part
-   (its keymap table, and its export if 3012 is done).
+   (its keymap table).
 
 ## Acceptance criteria
 
 - [ ] `shuyi new demo --no-input --targets desktop,web,playdate` makes a
-      game whose manifest lists three targets. Its CI checks each of
-      them and has an entry per exporter of each picked target: it
-      exports `windows`, `linux` (in the sniper container), `macos` and
-      `web` (from 3050's plan, where `desktop` gives the first
-      three). The Playdate entry is a check only.
+      game whose manifest lists three targets. Its gates check each of
+      them, and its `export --plan` has a `build` entry for `windows`,
+      `linux` (in the sniper container), `macos` and `web`, and a
+      check-only one for the Playdate.
+- [ ] `packages.yml` takes its matrix from that plan and runs on a push
+      to `main`; `ci.yml` has no export job, so a tag builds each package
+      once (a test over the new game's workflows' text).
 - [ ] If 3017 is done: a fixture module with `needs.three_d =
       "software"` picked with `--targets playdate,web` passes, and with
       a fixture profile of `three_d: none` fails before writing, with

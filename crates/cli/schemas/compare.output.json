@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "What an operation answers.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "The problem code of its error (`SH1002`), or of its failure when\nit ran and failed on the setup (`doctor`); `shuyi explain <code>`\nprints its page.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "description": "The contract's version ([`VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "error": {
+      "description": "Why it could not run, if it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "help": {
+      "description": "How to fix it, with the code.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "What it could not determine, in plain words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ok": {
+      "description": "Whether it passed: nothing found by a check, runs that agree, a\ngame made, a toolchain complete. False too when it could not run.",
+      "type": "boolean"
+    },
+    "op": {
+      "description": "The operation.",
+      "type": "string",
+      "const": "compare"
+    },
+    "result": {
+      "description": "What it found or made; absent when it could not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CompareOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "op",
+    "ok",
+    "limits"
+  ],
+  "$defs": {
+    "CompareOutput": {
+      "description": "What `compare` made.",
+      "type": "object",
+      "properties": {
+        "differing": {
+          "description": "How many of them differ.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "gif": {
+          "description": "The GIF: the run with `a` on the left, `b` on the right.",
+          "$ref": "#/$defs/Gif"
+        },
+        "numbers": {
+          "description": "The numbers of the scene's data at the end of each run, by path;\nempty with no scene.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NumberRow"
+          }
+        },
+        "same_pictures": {
+          "description": "Whether the two runs painted the same pictures on every frame.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "gif",
+        "same_pictures",
+        "numbers",
+        "differing"
+      ]
+    },
+    "Gif": {
+      "description": "A GIF written.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "description": "Its size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cut_at": {
+          "description": "The frame where the clip was cut at `max_frames`, if it was.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "digest": {
+          "description": "The SHA-256 of its bytes, in hex: the same replay gives the same.",
+          "type": "string"
+        },
+        "frames": {
+          "description": "The frames painted, as `run` counts them, in order.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "height": {
+          "description": "Its height in pixels.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "out": {
+          "description": "Its file, as given.",
+          "type": "string"
+        },
+        "stride": {
+          "description": "The frames between two pictures; each is shown that long.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "width": {
+          "description": "Its width in pixels.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "out",
+        "width",
+        "height",
+        "bytes",
+        "digest",
+        "frames",
+        "stride"
+      ]
+    },
+    "NumberRow": {
+      "description": "One number of the scene's data at the end of both runs.",
+      "type": "object",
+      "properties": {
+        "a": {
+          "description": "Its value at the end of the run with `a`, if that run has it.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "b": {
+          "description": "Its value at the end of the run with `b`, if that run has it.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "differs": {
+          "description": "Whether the two differ.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Where it is in the data: a JSON Pointer (`/hero/y`).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "differs"
+      ]
+    }
+  }
+}

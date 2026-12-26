@@ -1,19 +1,20 @@
 ---
 id: "2361"
-title: "Parked: World layers drawn between the last two steps, in the view only, so tick stages move smoothly on displays faster than 60 Hz"
+title: "World layers drawn between the last two steps, in the view only, so tick stages move smoothly on displays faster than 60 Hz"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["1119", "1120"]
+status: todo
+blocked_by: ["1120"]
 nick_input: none
 completed:
 ---
 
 # 2361 — World layers drawn between the last two steps
 
-> **Parked** (Nick, 2026-10-20: "unless these real-time work tickets overlap with visions of shuyi they should be parked until visions of shuyi is complete"): this is real-time work, so it waits until Visions of Shuyi launches, unless the game needs it first (its ticket 0060 says the army walks around freely, which unparks 1119 and 1120; a free-moving field then judders at the 144 and 165 caps that 2321 offers). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -39,8 +40,9 @@ What Shuyi has today:
   step it was into.
 - `crates/platform/src/app.rs`: `Clock` fills
   `Elapsed { now, dt, ticks }`, and `step` calls
-  `game.set_ticks(elapsed.ticks)` (`crates/ui/src/game.rs:241`). A
-  screen reads `FrameInput::ticks()` (`crates/ui/src/input/frame.rs:114`).
+  `game.set_ticks(elapsed.ticks)` (`crates/platform/src/app.rs:1821`;
+  defined at `crates/ui/src/game.rs:510`). A screen reads
+  `FrameInput::ticks()` (`crates/ui/src/input/frame.rs:250`).
   Nothing tells a screen how far into the next step a frame is.
 - ADR-0003 §2 ends: "Drawing reads the latest state; there is no
   interpolation". ADR-0015 §2 repeats it, and its Alternatives lean on
@@ -48,17 +50,18 @@ What Shuyi has today:
 - `Backdrop::scene_offset(scale)`
   (`crates/ui/src/frame/glyph_buffer/backdrop.rs`) already places a
   panned scene at a fraction of a scene pixel, rounded once to whole
-  window pixels. Every painter calls it: `crates/app/src/render.rs`,
-  `crates/cli/src/frame_png.rs` and `crates/ui/src/frame/onebit.rs`.
+  window pixels. Every painter calls it: `crates/app/src/render.rs`
+  and `crates/ui/src/frame/raster.rs`.
   This ticket does the same for world layers, in integers.
 - `frame-png`'s script (`Script` and `Step` in
-  `crates/cli/src/frame_png.rs`) reaches every game the same way: each
+  `crates/platform/src/script.rs`, re-exported by
+  `crates/cli/src/frame_png.rs:47`) reaches every game the same way: each
   game's `GameTools::frame` plays it with `Script::play`. The contract's
   `run` reads the same steps (`parse_args` in
   `crates/cli/src/contract/run.rs`).
 
-What is planned: 1119 (`TickSim`, `TickDriver`, `Fx`, `Arena`, and the
-module `shuyi_ui::tick`), 1120 (`WorldLayer`, `Camera`, sprite items in
+What is done: 2137 (`TickSim`, `TickDriver` and the module
+`shuyi_ui::tick`), 2139 (`Fx`) and 2170 (`Arena`). What is planned: 1120 (`WorldLayer`, `Camera`, sprite items in
 world pixels), 2321 (frame caps of 30, 60, 120, 144, 165, 240 and Off)
 and 2123 (game speed, which changes the units of `owed`). 1147's
 snapshot interpolation is a network technique, not this. Nothing plans
@@ -119,9 +122,16 @@ None. The sentence this supersedes is the agent's own technical choice
     `TickSim` can read it.
   - `TickClock::overstep(&self) -> Overstep`: `owed * 1000 / SECOND`. A
     frame that drops time (more than `MAX_STEPS` due) now also forgets
-    the part step (`owed = 0`), so the overstep is 0 after it. The doc
+    the part step (`owed = 0`), so the overstep is 0 after it (or 4317's
+    quarter, below). The doc
     comments of `advance` and the module say so; the existing tests in
     `tick.rs` still pass.
+  - **Where the clock starts. Either order with 4317:** if 4317 is done,
+    `TickClock` starts and starts again a quarter of a step in, not at 0:
+    a new clock's overstep is 250, a dropped frame and `reset` go back to
+    250, and the criterion's 10 ms gives 850; `owed` may also be up to
+    0.15 of a step below 0 or past a step, so `overstep` is clamped to 0
+    and 999; if not, 4317 changes those values and adds the clamp.
   - **Game speed. Either order with 2123:** 2123 scales the time
     `TickClock` owes by the speed, so once 2123 is done a step is
     `STEP` (`SECOND * 256`) units of `owed`. `overstep` divides `owed`
@@ -163,7 +173,7 @@ None. The sentence this supersedes is the agent's own technical choice
     floored to whole world pixels with `Fx::floor_px`, for pixel art that
     must stay on its grid).
   - Sprite items gain `key: Option<ItemKey>` (`ItemKey(u64)`, with
-    `From<Id<T>>` for 1119's arena ids, packing the index and the
+    `From<Id<T>>` for 2170's arena ids, packing the index and the
     generation) and `snap: bool` (it teleported this step: draw it where
     it is now). The camera gains `snap: bool` (a cut).
   - `blend(prev: &WorldLayer<P>, now: &WorldLayer<P>, at: Option<Overstep>)
@@ -224,13 +234,15 @@ None. The sentence this supersedes is the agent's own technical choice
   camera's lines show the blended positions as `Fx`, with their
   fractions.
 - **A script step that pins the overstep.** `Step::Overstep(u16)` in
-  `crates/cli/src/frame_png.rs` (serde name `overstep`):
+  `shuyi_platform::script::Step` (`crates/platform/src/script.rs`,
+  serde name `overstep`):
   - `Script::play` handles it by calling
     `h.between_steps(BetweenSteps::Pinned(..))` and then running one
     frame in which no time passes (`h.frame(&[], 0.0)`), so the
     picture shows it at once. Every later frame of the script keeps it.
   - `Step::check` refuses a value above 999, naming the range.
-  - `Script::parse_step` reads `--overstep N`. The flag lists in
+  - `frame_png::parse_step` (`crates/cli/src/frame_png.rs:268`) reads
+    `--overstep N`. The flag lists in
     `frame_png::parse_args` and in `contract::run::parse_args` gain
     `--overstep`, and `usage` lists it.
   - So every game's `GameTools::frame` and the contract's `run` get it
@@ -260,7 +272,7 @@ None. The sentence this supersedes is the agent's own technical choice
   layer with `Smoothing` on doesn't judder.
 - **No API break for the game.** `Platform` gains a method with a
   default body. `FrameInput`, `Game`, `HeadlessPlatform` and `Harness`
-  gain methods. `frame_png::Step` gains a variant; no game in
+  gain methods. `shuyi_platform::script::Step` gains a variant; no game in
   `templates/` or `examples/` matches on it, and the PR says so. 1120's
   types are parked work the game doesn't use. New public types follow
   2013's ADR (in the MVP).
@@ -293,10 +305,10 @@ None. The sentence this supersedes is the agent's own technical choice
 
 ## Implementation steps
 
-1. Read ADR-0003 §2 to §5, ADR-0015 §2, ADR-0024 §4, 1119's `Fx` and
+1. Read ADR-0003 §2 to §5, ADR-0015 §2, ADR-0024 §4, 2139's `Fx`, 2137's
    `shuyi_ui::tick`, 1120's `WorldLayer`, `Camera`, painters and
-   snapshot lines, `Backdrop::scene_offset`, and `Script` and `Step` in
-   `crates/cli/src/frame_png.rs`.
+   snapshot lines, `Backdrop::scene_offset`, `Script` and `Step` in
+   `crates/platform/src/script.rs`, and `frame_png::parse_step`.
 2. Write the ADR and the status lines of ADR-0003 and ADR-0015.
 3. `Overstep`, `TickClock::overstep` and the dropped-time rule, with
    unit tests in `tick.rs`. The 2123 part, if 2123 is done.
@@ -313,7 +325,9 @@ None. The sentence this supersedes is the agent's own technical choice
    moves 2 world pixels right each step of a `TickSim` driven by
    `TickDriver`; the camera follows it with no dead zone and no clamp,
    at zoom 1; the stage pushes its layers into `StepViews` after each
-   step. If 1120's scene doesn't step, give it a sim of that one sprite.
+   step. If 1120's scene doesn't step, use the toy tick stage
+   `shuyi_ui::toy::tick::DotStage` (a `Dot` moving in pixels,
+   `crates/core/src/toy.rs`).
 9. The either-order parts for 2362, 2360, 1121, 1133 and 2318, and
    the tests below.
 10. Run the gates.

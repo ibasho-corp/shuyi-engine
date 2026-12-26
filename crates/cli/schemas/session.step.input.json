@@ -4,8 +4,31 @@
   "description": "What `step` plays.",
   "type": "object",
   "properties": {
+    "answer": {
+      "description": "`new`: only what is new since the last answer (`StepOutput`); `all`\n(the default): everything since the start, as `run` answers.",
+      "$ref": "#/$defs/Answering",
+      "default": "all"
+    },
+    "expect": {
+      "description": "Play only if the session hasn't moved.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Expect"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "frames": {
       "description": "Frames to run after the script with no input.",
+      "type": "integer",
+      "format": "uint32",
+      "default": 0,
+      "minimum": 0
+    },
+    "max_frames": {
       "type": "integer",
       "format": "uint32",
       "default": 0,
@@ -17,10 +40,73 @@
       "default": {
         "steps": []
       }
+    },
+    "until": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Until"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "additionalProperties": false,
   "$defs": {
+    "Answering": {
+      "description": "Everything since the start, or only what is new.",
+      "oneOf": [
+        {
+          "description": "Everything since the start.",
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "description": "Only what is new since the last answer; no modules.",
+          "type": "string",
+          "const": "new"
+        }
+      ]
+    },
+    "Expect": {
+      "description": "Refused, nothing played, if the session moved since that answer.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "description": "The last answer's `frames`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "run": {
+          "description": "The last answer's `run`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "unframed": {
+          "description": "The last answer's `unframed`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
     "Script": {
       "description": "Steps played in order.",
       "type": "object",
@@ -42,7 +128,7 @@
       "description": "One step of a script, played in the order written.",
       "oneOf": [
         {
-          "description": "Each whitespace-separated key chord pressed in one frame and let go\nin the next, in turn (`\"Enter Up Shift+Space\"`).",
+          "description": "Key chords pressed in turn, a frame each (`\"Enter Up Shift+Space\"`).",
           "type": "object",
           "properties": {
             "keys": {
@@ -55,7 +141,7 @@
           ]
         },
         {
-          "description": "Each whitespace-separated controller button pressed in one frame\nand let go in the next, in turn (`\"South\"`; `\"East+DpadDown\"`:\nthose buttons together).",
+          "description": "Controller buttons pressed in turn, a frame each (`\"South\"`; `\"East+DpadDown\"`: together).",
           "type": "object",
           "properties": {
             "pad": {
@@ -95,7 +181,7 @@
           ]
         },
         {
-          "description": "The crank wound that many degrees in one frame (backwards is\nnegative), as a Playdate front end reports it.",
+          "description": "The crank wound that many degrees in one frame; backwards is negative.",
           "type": "object",
           "properties": {
             "crank": {
@@ -109,7 +195,7 @@
           ]
         },
         {
-          "description": "Debug tools and the debug view's channels of these comma-separated\nids turned on from here on (`\"grid,collision\"`; `\"all\"` turns on\nevery channel, offered or not), and the frame drawn again: no frame\npasses (ADR-0085). Played by the Harness only.",
+          "description": "Debug channels turned on from here on, comma-separated (`\"grid,collision\"`, `\"all\"`); no frame passes. Harness only.",
           "type": "object",
           "properties": {
             "debug": {
@@ -122,7 +208,7 @@
           ]
         },
         {
-          "description": "The file at this path, from the working folder (a game's project\nfolder, for the tool contract), dropped on the game's window in one\nframe: the game's system hook hears it by its name, never its path\n([`SystemEvent::FilesDropped`](crate::SystemEvent::FilesDropped)).\nPlayed by the Harness only, in a build with `std`.",
+          "description": "A file of the game's folder dropped on its window in one frame: the game hears its name. Harness only.",
           "type": "object",
           "properties": {
             "drop": {
@@ -134,6 +220,21 @@
             "drop"
           ]
         }
+      ]
+    },
+    "Until": {
+      "type": "object",
+      "properties": {
+        "equals": true,
+        "path": {
+          "description": "JSON Pointer into the scene's data.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "equals"
       ]
     }
   }

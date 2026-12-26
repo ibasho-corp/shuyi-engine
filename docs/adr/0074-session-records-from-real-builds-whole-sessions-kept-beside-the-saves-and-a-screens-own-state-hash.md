@@ -7,6 +7,8 @@
   sending a report)
 - **Extends:** ADR-0072 (session records), ADR-0036 (the short path), ADR-0022
   (the contract), ADR-0051 (stamps)
+- **Governs:** `crates/app/src/sessions/`, `crates/platform/src/session.rs`,
+  `crates/ui/src/screen.rs`, `crates/app/src/sessions.rs`
 
 ## Context
 

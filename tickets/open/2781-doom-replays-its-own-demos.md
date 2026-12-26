@@ -3,7 +3,7 @@ id: "2781"
 title: "DOOM replays its own demos: Freedoom's demo lumps played headless to their end, and a played session's TickRecord replayed equal"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2780"]
@@ -17,7 +17,7 @@ completed:
 
 Nick, 2026-11-03 ([`docs/decisions.md`](../../docs/decisions.md),
 *Bad Apple and DOOM*). 2780 runs DOOM's own code on the engine, in
-`github.com/Zafnok/shuyi-doom` (GPL). This ticket turns DOOM into a
+`github.com/ibasho-corp/shuyi-doom` (GPL). This ticket turns DOOM into a
 determinism test of the engine's path for real-time games, the claim
 ADR-0003 §2 makes: a tick game is its inputs per step, and replaying
 them gives the same game.
@@ -48,7 +48,7 @@ None.
 
 ## Scope
 
-**In** (in `Zafnok/shuyi-doom`, unless it says this repository):
+**In** (in `ibasho-corp/shuyi-doom`, unless it says this repository):
 - **A headless run**: the port on the engine's headless platform
   (`shuyi_platform::headless`), no window, no sound device, a WAD from
   a path. `cargo run -- --headless --iwad freedoom1.wad --playdemo
@@ -76,6 +76,9 @@ None.
   run.
 - **This repository**: the PR moves the ticket to `done/`; the ROADMAP's
   demos part says DOOM's demos replay through the engine.
+- **From 2847 (done):** GPL source is never pasted into, or opened in,
+  a session that edits this repository (ADR-0250 §5): the port is worked
+  in sessions of its own repository, and the PR here in another.
 
 **Out (do not do):**
 - Demos of DOOM's commercial WADs in CI: the repository has none. A

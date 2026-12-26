@@ -1,11 +1,12 @@
 ---
 id: "2749"
-title: "Parked: The party battle screen: enemy groups from the front, a party panel for one to eight, command menus per member, and a paced battle log"
+title: "The party battle screen: enemy groups from the front, a party panel for one to eight, command menus per member, and a paced battle log"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2748"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2749 — The party battle screen
 
-> **Parked** (Nick, 2026-10-22: "if we can have tickets to add support for this type of game too"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 
 ## Context
 
@@ -32,9 +33,9 @@ there is one menu a round; it must still look full and read well.
 It builds on 2748, the engine's menus (2307, 2308, 2309, all done), the
 text box and the hurry clock (2305, 2312, done) and 2311's meter.
 
-**Either order with 2340:** if 2340 is done, a hit shakes and flashes
-through it, within the player's settings. If not, 2340 wires this
-screen when it lands.
+A hit shakes and flashes through `Ctx::shake` and `Ctx::flash` (4153,
+done), within the player's settings, with a Harness test (idle motion
+on) that reads the snapshot's `shake` and `veil` lines.
 
 `shuyi-rpg` never depends on `shuyi-crawl` (ADR-0033 §1), so the
 labyrinth behind the enemies is drawn by the game: `Backdrop::Picture`
@@ -78,11 +79,21 @@ None.
 - **Snapshots**: `frame-png` at choosing, at targeting and mid-log, for
   a party of one and of six.
 
+- **Either order with 2797:** if 2797 is done, show its time to choose
+  (a bar for `choose_steps`) and mark the members still choosing in
+  `ChoosingMode::Together`, from its phase in `BattleState`; if not,
+  nothing to do here (2797 then adds them to this ticket's
+  `BattleScene`).
+
 **Out (do not do):**
 - what any command does (2748, 2750);
 - enemy animation beyond the cue (a game's skin may animate);
 - the hub (2752) and the chest screen (the game's own code: the crawler
   example's, 2754).
+
+**Estimated size:** about 1,100 lines (code 600, tests 350, docs 150).
+
+**Split:** past 1,000 lines, split off the paced battle log into a new ticket that 3605 then also waits for; until then the log shows each round's lines at once.
 
 ## Implementation steps
 

@@ -32,7 +32,7 @@ pub(crate) fn look(_: &Toy) -> Look<'_> {
 }
 
 /// A start of a game at `first`, with no first press to wait for.
-fn start_at(first: impl FnOnce() -> Box<dyn Screen<Toy>> + 'static) -> Start<Toy> {
+pub(crate) fn start_at(first: impl FnOnce() -> Box<dyn Screen<Toy>> + 'static) -> Start<Toy> {
     Start::new(Card::text("Toy"), look, move |setup| {
         Ok(Game::new(setup.ctx(toy::ctx()), first(), toy::hooks()))
     })
@@ -299,6 +299,38 @@ fn a_pointer_session_plays_back_the_same() {
     assert_eq!(answer.first_difference, None);
     assert_eq!(answer.frames, h.frame_count());
     assert_eq!(played.screen_log(), h.screen_log());
+}
+
+/// A right click points first only when the pointer is elsewhere, then
+/// sends the right button's key down and up; a click with a key held
+/// wraps the click in that key (ADR-0213).
+#[test]
+fn a_right_click_and_a_click_holding_a_key_record_their_events() {
+    let mut h = recording(lobby());
+    h.right_click(30, 40).right_click(30, 40);
+    h.click_holding(30, 56, "Shift");
+    let input: Vec<RawInputEvent> = record_of(&h)
+        .frames
+        .iter()
+        .flat_map(|f| f.input.clone())
+        .collect();
+    let right = Chord::plain(Key::MouseRight);
+    let shift = Chord::plain(Key::Shift);
+    assert_eq!(
+        input,
+        [
+            RawInputEvent::PointerMoved { x: 30, y: 40 },
+            RawInputEvent::Down(right),
+            RawInputEvent::Up(Key::MouseRight),
+            RawInputEvent::Down(right),
+            RawInputEvent::Up(Key::MouseRight),
+            RawInputEvent::Down(shift),
+            RawInputEvent::PointerMoved { x: 30, y: 56 },
+            RawInputEvent::PointerDown,
+            RawInputEvent::PointerUp,
+            RawInputEvent::Up(Key::Shift),
+        ]
+    );
 }
 
 /// A lost focus forgets the pointer's place, in the game and in the
@@ -640,14 +672,11 @@ fn a_screens_state_hash_goes_in_the_frames_through_the_game() {
 /// The toy at its [`Home`], its Debug action opening the debug menu.
 fn with_a_debug_menu() -> Start<Toy> {
     Start::new(Card::text("Toy"), look, |setup| {
-        let hooks = GameHooks {
-            debug: Some(ScreenHook {
-                name: DebugMenuScreen::<Toy>::NAME,
-                open: |ctx| Box::new(DebugMenuScreen::new(ctx, Vec::new())),
-            }),
-            debug_screens: &[DebugMenuScreen::<Toy>::NAME],
-            ..GameHooks::default()
-        };
+        let mut hooks = GameHooks::default();
+        hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Toy>::NAME, |ctx| {
+            Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+        }));
+        hooks.debug_screens = &[DebugMenuScreen::<Toy>::NAME];
         Ok(Game::new(
             setup.ctx(toy::ctx()),
             Box::new(Home::default()),

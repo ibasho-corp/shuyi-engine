@@ -14,6 +14,18 @@
 //! - rectangles and sprites in both layers; sprites in every [`Paint`], at
 //!   opacity 255 and 128, at brightness 255 and 102, mirrored, cut by
 //!   their `clip`, and one whose image is missing;
+//! - sprites tinted ([`Paint::Tinted`]), added to what is under them
+//!   ([`Blend::Add`]) and multiplied by it ([`Blend::Multiply`]), and
+//!   rectangles at half opacity, alone, added and multiplied (rows 12 and
+//!   13, from x 132); and two
+//!   masks: one made by overlapping sprites `Under`, with a sprite inside
+//!   it and one on its edge `Over`, and one made at opacity 0 (rows 12
+//!   and 13); the backdrop's scene has a mask of its own;
+//! - twenty sprites added in a scrambled order, each keyed by its foot
+//!   ([`Sprite::sorted_by_foot`]), so the lower on screen is
+//!   in front, some standing on a `base`, two in a higher band over
+//!   them all, and two drawn from a sprite atlas (painted pictures keyed
+//!   as sprites are);
 //! - painted pictures (ADR-0078) of every kind, RGBA (some pixels clear
 //!   or half clear), indexed and one-bit (with a mask and without), in
 //!   both layers, at brightness 102, cut by a `clip`, part of one, and one
@@ -23,11 +35,18 @@
 //! - two key caps: a box under each, the name's glyph moved
 //!   off the grid and bold, one drawn from the atlas's bold face
 //!   and one, which the face lacks, struck twice;
+//! - a text run (ADR-0178 §6) in the atlas's own font, placed in pixels
+//!   off the cell grid, with an outline and a shadow, and a glyph the
+//!   font lacks (its fallback);
 //! - a backdrop at zoom 2, its scene offset by half a scene pixel, with
 //!   a painted picture of its own;
 //! - the debug view's gizmos (ADR-0085) over everything: lines into all
 //!   eight octants, rectangles' outlines (one cut by a `clip`), crosses,
 //!   circles' outlines (one of radius 0) and labels in the cells.
+//!
+//! The half card ([`build_half`]) shows the whole card at
+//! [half size](BackdropScale::Half) in a window of another frame: every
+//! kind of thing above, drawn small.
 //!
 //! Its pictures are made in code: the [test card](super::test_card) and a
 //! small font atlas of boxes and bars, and a wide glyph, and the painted
@@ -39,25 +58,37 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::rc::Rc;
 
-use shuyi_assets::font::{CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, InkBox};
+use shuyi_assets::font::{CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, FontTable, InkBox};
 use shuyi_assets::image::{ImageId, ImageInfo, ImageTable};
 use shuyi_assets::lighting::Light;
 
 use super::{Image, Painter, test_card};
 use crate::frame::color::Rgb;
 use crate::frame::gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, Paint, Rect, Sprite};
+use crate::frame::glyph_buffer::{
+    BackdropScale, Blend, Cell, GlyphBuffer, Layer, MaskId, Masking, Overlay, Paint, Rect, SortKey,
+    Sprite,
+};
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
 use crate::frame::painted::{Painted, PaintedId, PaintedSprite};
+use crate::frame::text::{Shadow, TextStyle};
 use crate::text::StyledText;
 
-/// The card's size in cells (8 × 16 pixels each): 256 × 192 pixels.
+/// The card's size in cells (8 × 16 pixels each): 256 × 224 pixels.
 pub const COLUMNS: u16 = 32;
 /// See [`COLUMNS`].
-pub const ROWS: u16 = 12;
+pub const ROWS: u16 = 14;
 
 /// The test card's path in [`RenderCard::table`].
 pub const TEST_CARD_PATH: &str = "card/test_card.png";
+/// The font atlas's path in [`RenderCard::table`]: its picture is in
+/// [`RenderCard::images`] too, for the text run drawn in it.
+pub const FONT_ATLAS_PATH: &str = "card/font_atlas.png";
+/// The text run's font, the atlas as a text font
+/// ([`FontTable::insert_cells`]).
+pub const CELLS_FONT: &str = "card/cells";
+/// The text run's text: the atlas's glyphs, a space and one it lacks.
+pub const RUN_TEXT: &str = "#o -|Z";
 /// The path of the picture that is missing: in [`RenderCard::table`], not
 /// in [`RenderCard::images`].
 pub const MISSING_PATH: &str = "card/missing.png";
@@ -107,6 +138,7 @@ pub const PAINTED_MISSING: PaintedId = PaintedId::new("card/painted-missing");
 /// One fixed frame with every kind of thing a frame draws, and what
 /// paints it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct RenderCard {
     /// The frame.
     pub buffer: GlyphBuffer,
@@ -114,9 +146,10 @@ pub struct RenderCard {
     pub atlas: FontAtlasDef,
     /// The atlas's picture.
     pub atlas_image: Image,
-    /// The pictures' table: the test card and the missing picture.
+    /// The pictures' table: the test card, the font atlas and the
+    /// missing picture.
     pub table: ImageTable,
-    /// The pictures there are: the test card alone.
+    /// The pictures there are: the test card and the font atlas.
     pub images: BTreeMap<ImageId, Image>,
     /// The console's background.
     pub clear: Rgb,
@@ -145,10 +178,11 @@ pub fn build() -> RenderCard {
             MISSING_PATH,
             ImageInfo::new(test_card::SIZE, test_card::SIZE),
         ),
+        (FONT_ATLAS_PATH, ImageInfo::new(ATLAS_SIZE.0, ATLAS_SIZE.1)),
     ]));
     let ids = table.id(TEST_CARD_PATH).zip(table.id(MISSING_PATH));
-    let Some((card, missing)) = ids else {
-        unreachable!("the table names both pictures");
+    let Some(((card, missing), cells)) = ids.zip(table.id(FONT_ATLAS_PATH)) else {
+        unreachable!("the table names the three pictures");
     };
     let (atlas, atlas_image) = atlas();
     let card_image = Image {
@@ -157,13 +191,38 @@ pub fn build() -> RenderCard {
         rgba: test_card::pixels(),
     };
     RenderCard {
-        buffer: frame(card, missing),
+        buffer: frame(card, missing, cells),
+        images: BTreeMap::from([(card, card_image), (cells, atlas_image.clone())]),
         atlas,
         atlas_image,
-        images: BTreeMap::from([(card, card_image)]),
         table,
         clear: CLEAR,
     }
+}
+
+/// The window of the half card ([`build_half`]), in cells: half the
+/// card's size, so the whole card shows in it.
+pub const HALF_WINDOW: Rect = Rect::new(8, 3, 16, 7);
+
+/// The half card: a frame the card's size whose window
+/// ([`HALF_WINDOW`]) shows the whole card at [`BackdropScale::Half`]
+/// (the card without its own backdrop, which a scene's isn't drawn), with
+/// the same atlas and pictures. Outside the window, plain cells; in it, a
+/// see-through glyph over the scene.
+pub fn build_half() -> RenderCard {
+    let card = build();
+    let mut scene = card.buffer.clone();
+    scene.clear_backdrop();
+    let mut buffer = GlyphBuffer::new(
+        COLUMNS,
+        ROWS,
+        Cell::new(' ', FOREGROUNDS[0], BACKGROUNDS[0]),
+    )
+    .with_widths(CellWidths::of(&card.atlas));
+    buffer.fill_rect(HALF_WINDOW, Cell::see_through(' ', FOREGROUNDS[0]));
+    buffer.set(9, 4, Cell::see_through('#', FOREGROUNDS[1]));
+    buffer.set_backdrop_scaled(Rc::new(scene), HALF_WINDOW, (0.0, 0.0), BackdropScale::Half);
+    RenderCard { buffer, ..card }
 }
 
 /// A 72 × 16 atlas of nine 8 × 16 cells: the space, a box (`#`), a box's
@@ -176,6 +235,7 @@ pub fn build() -> RenderCard {
 /// twice, is a column wider.
 fn atlas() -> (FontAtlasDef, Image) {
     const CELL: (u32, u32) = (8, 16);
+    debug_assert_eq!(ATLAS_SIZE, (CELL.0 * 9, CELL.1));
     let order = [' ', '#', 'o', '-', '|', FALLBACK_GLYPH];
     let glyphs: BTreeMap<char, u32> = order.iter().copied().zip(0..).collect();
     let narrow = u32::try_from(order.len()).unwrap_or(0);
@@ -233,19 +293,28 @@ fn atlas() -> (FontAtlasDef, Image) {
     )
 }
 
+/// The atlas's picture's size: nine cells of 8 × 16 ([`atlas`]).
+const ATLAS_SIZE: (u32, u32) = (72, 16);
+
 /// The card's frame, its sprites showing `card`, but one showing
-/// `missing`.
-fn frame(card: ImageId, missing: ImageId) -> GlyphBuffer {
+/// `missing`, and its text run's the atlas's picture `font_page`.
+fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     let mut buf = GlyphBuffer::new(COLUMNS, ROWS, Cell::new(' ', FOREGROUNDS[0], CLEAR))
         .with_widths(CellWidths::of(&atlas().0));
     cells(&mut buf);
     caps(&mut buf);
     rects(&mut buf);
     sprites(&mut buf, card, missing);
+    sorted(&mut buf, card);
+    masks(&mut buf, card);
+    blends(&mut buf, card);
     painted(&mut buf);
     atlas_sprites(&mut buf);
+    text_run(&mut buf, font_page);
     backdrop(&mut buf, card);
     gizmos(&mut buf);
+    // `sorted` adds its sprites out of key order, as a frame may.
+    buf.seal();
     buf
 }
 
@@ -381,6 +450,181 @@ fn sprites(buf: &mut GlyphBuffer, card: ImageId, missing: ImageId) {
     cut.clip = Rect::new(121, 105, 25, 15);
     buf.add_sprite(cut);
 }
+
+/// Blends and masks, in rows 12 and 13 (y 192 to 224), the
+/// test card each time:
+///
+/// - x 4 and 26: added over a gold rectangle, once whole and once gold
+///   at opacity 128;
+/// - x 48 to 80: mask 0, two cards overlapping `Under`; a card stretched
+///   over them `Over` inside the mask, and white added on its edge, a
+///   console pixel wide;
+/// - x 96 to 128: mask 1, a card at opacity 0, then a magenta inside it
+///   and a cyan edge 2 console pixels wide.
+fn masks(buf: &mut GlyphBuffer, card: ImageId) {
+    let full = Rect::new(0, 0, 16, 16);
+    let gold = Rgb::new(250, 200, 60);
+    let at = |x: i32, y: i32, w: i32, h: i32| Rect::new(x, y, w, h);
+    let mask = |n: u8| MaskId::new(n).unwrap_or_else(|| unreachable!("{n} is under 4"));
+    buf.add_overlay(Overlay::new(
+        at(4, 196, 40, 20),
+        Rgb::new(120, 60, 30),
+        Layer::Under,
+    ));
+    let added = Sprite::new(card, full, at(6, 198, 16, 16), Layer::Over).blended(Blend::Add);
+    buf.add_sprite(added);
+    let mut faint = Sprite::new(card, full, at(26, 198, 16, 16), Layer::Over)
+        .painted(Paint::Solid(gold))
+        .blended(Blend::Add);
+    faint.opacity = 128;
+    buf.add_sprite(faint);
+    for rect in [at(48, 196, 16, 16), at(58, 204, 16, 16)] {
+        let marks = Sprite::new(card, full, rect, Layer::Under).masked(Masking::Marks(mask(0)));
+        buf.add_sprite(marks);
+    }
+    let inside =
+        Sprite::new(card, full, at(46, 194, 32, 30), Layer::Over).masked(Masking::Inside(mask(0)));
+    buf.add_sprite(inside);
+    let edge = Sprite::new(card, full, at(46, 194, 32, 30), Layer::Over)
+        .painted(Paint::Solid(Rgb::new(255, 255, 255)))
+        .blended(Blend::Add)
+        .masked(Masking::Edge(mask(0), 1));
+    buf.add_sprite(edge);
+    let mut unseen =
+        Sprite::new(card, full, at(98, 196, 24, 24), Layer::Over).masked(Masking::Marks(mask(1)));
+    unseen.opacity = 0;
+    buf.add_sprite(unseen);
+    let over = |paint, masking| {
+        Sprite::new(card, full, at(94, 194, 32, 30), Layer::Over)
+            .painted(paint)
+            .masked(masking)
+    };
+    buf.add_sprite(over(
+        Paint::Solid(Rgb::new(240, 90, 200)),
+        Masking::Inside(mask(1)),
+    ));
+    buf.add_sprite(over(
+        Paint::Solid(Rgb::new(90, 220, 240)),
+        Masking::Edge(mask(1), 2),
+    ));
+}
+
+/// Tints and blends, in rows 12 and 13 from x 132 (y 192 to 224), over
+/// a slate rectangle `Under`, the test card each time:
+///
+/// - x 134 and 152: tinted orange, and tinted sky blue at opacity 128 and
+///   brightness 102;
+/// - x 170 and 188: multiplied, and gold multiplied at opacity 128;
+/// - x 206: tinted violet and added;
+/// - x 226 to 252: white rectangles at opacity 128, laid over and added,
+///   and a gold one multiplied at opacity 128 over both.
+fn blends(buf: &mut GlyphBuffer, card: ImageId) {
+    let full = Rect::new(0, 0, 16, 16);
+    let at = |x: i32| Rect::new(x, 198, 16, 16);
+    let slate = Rgb::new(90, 120, 160);
+    buf.add_overlay(Overlay::new(
+        Rect::new(132, 194, 122, 28),
+        slate,
+        Layer::Under,
+    ));
+    let sprite = |x: i32, paint, blend| {
+        Sprite::new(card, full, at(x), Layer::Over)
+            .painted(paint)
+            .blended(blend)
+    };
+    buf.add_sprite(sprite(
+        134,
+        Paint::Tinted(Rgb::new(255, 160, 60)),
+        Blend::Alpha,
+    ));
+    let mut faint = sprite(152, Paint::Tinted(Rgb::new(60, 200, 255)), Blend::Alpha);
+    faint.opacity = 128;
+    faint.brightness = 102;
+    buf.add_sprite(faint);
+    buf.add_sprite(sprite(170, Paint::Image, Blend::Multiply));
+    let mut shadow = sprite(188, Paint::Solid(Rgb::new(250, 200, 60)), Blend::Multiply);
+    shadow.opacity = 128;
+    buf.add_sprite(shadow);
+    buf.add_sprite(sprite(
+        206,
+        Paint::Tinted(Rgb::new(120, 60, 200)),
+        Blend::Add,
+    ));
+    let white = Rgb::new(255, 255, 255);
+    let half = |x: i32, y: i32| Overlay::new(Rect::new(x, y, 26, 10), white, Layer::Over);
+    buf.add_overlay(half(226, 197).with_opacity(128));
+    buf.add_overlay(half(226, 209).with_opacity(128).blended(Blend::Add));
+    let gold = Overlay::new(
+        Rect::new(240, 196, 12, 24),
+        Rgb::new(250, 200, 60),
+        Layer::Over,
+    );
+    buf.add_overlay(gold.with_opacity(128).blended(Blend::Multiply));
+}
+
+/// The sorted sprites (ADR-0196): twenty, `Over`, from y 77 to 95
+/// between the gallery's rows, each a quarter of the test card twice its
+/// size, 7 pixels apart so each overlaps its neighbours, their tops from
+/// y 77 to 80. They are added in a scrambled order and keyed by their
+/// feet: of two that overlap, the lower on screen is drawn in front. Every
+/// third stands on a `base` 4 pixels above its bottom, so it is drawn as
+/// if that much higher; two (the sixth and the seventeenth) are in band 1,
+/// over all the rest. Every other one is `Solid`, so the order shows. Two
+/// (the fifth and the eighth, its quarter at (8, 8)) are drawn from a sprite atlas
+/// ([`SORTED_ATLAS_ID`], ADR-0157) holding the test card, keyed as the
+/// others: a painted picture sorts among sprites (ADR-0245).
+fn sorted(buf: &mut GlyphBuffer, card: ImageId) {
+    use crate::frame::atlas::{show, sprite as atlas_sprite};
+    use shuyi_assets::atlas::AtlasBuilder;
+    const COUNT: i32 = 20;
+    let mut builder = AtlasBuilder::new(SORTED_ATLAS_ID, 32).with_padding(1);
+    let card_pixels = Image {
+        width: test_card::SIZE,
+        height: test_card::SIZE,
+        rgba: test_card::pixels(),
+    };
+    let packed = builder.add("card/test", &card_pixels);
+    let atlas = match packed.and_then(|()| builder.build()) {
+        Ok(atlas) => atlas,
+        Err(e) => unreachable!("the test card packs: {e}"),
+    };
+    show(&atlas, buf.pictures_mut());
+    let paints = [
+        Paint::Solid(Rgb::new(240, 90, 200)),
+        Paint::Solid(Rgb::new(90, 220, 240)),
+        Paint::Solid(Rgb::new(250, 200, 60)),
+    ];
+    // 7 and 20 share no factor: each sprite once, scrambled.
+    for i in (0..COUNT).map(|n| n * 7 % COUNT) {
+        let quarter = Rect::new(i % 2 * 8, i / 2 % 2 * 8, 8, 8);
+        let dest = Rect::new(4 + i * 7, 77 + i * 5 % 4, 16, 16);
+        let mut sprite = Sprite::new(card, quarter, dest, Layer::Over);
+        let from_atlas = i == 4 || i == 7;
+        if i % 2 == 1 && !from_atlas {
+            sprite = sprite.painted(paints[nth(i / 2) % paints.len()]);
+        }
+        if i % 3 == 0 {
+            sprite.base = Some(Rect::new(dest.x, dest.y + 4, 16, 8));
+        }
+        if i == 5 || i == 16 {
+            sprite.sort = SortKey::band(1);
+        }
+        if from_atlas {
+            // The same quarter of the same picture, from the atlas's page.
+            let Some(mut painted) = atlas_sprite(&atlas, "card/test", dest, Layer::Over) else {
+                unreachable!("the atlas holds the test card");
+            };
+            painted.src = Rect::new(painted.src.x + quarter.x, painted.src.y + quarter.y, 8, 8);
+            buf.add_painted(painted.with_sort(sprite.sort).sorted_by_foot());
+            continue;
+        }
+        buf.add_sprite(sprite.sorted_by_foot());
+    }
+}
+
+/// The atlas two of the card's sorted sprites are drawn from
+/// (between the gallery's rows): its page is the picture `card/sorted#0`.
+pub const SORTED_ATLAS_ID: &str = "card/sorted";
 
 /// An 8 × 8 RGBA picture: red across, green down, a blue checker, the
 /// top-left pixels clear and the bottom row half clear.
@@ -536,6 +780,24 @@ fn atlas_sprites(buf: &mut GlyphBuffer) {
     }
 }
 
+/// The text run (ADR-0178 §6): [`RUN_TEXT`] in the atlas as a text font
+/// ([`FontTable::insert_cells`], its picture `cells`), from (66, 158)
+/// beside the atlas's sprites, off the cell grid, gold with a black
+/// outline and a red shadow 2 pixels right and 1 down. Its `Z`, which the
+/// atlas lacks, is the fallback glyph.
+fn text_run(buf: &mut GlyphBuffer, cells: ImageId) {
+    let mut fonts = FontTable::new();
+    let font = fonts.insert_cells(CELLS_FONT, &atlas().0, cells);
+    let mut style = TextStyle::new(font);
+    style.color = Some(FOREGROUNDS[1]);
+    style.outline = Some(FOREGROUNDS[4]);
+    style.shadow = Some(Shadow::new(BACKGROUNDS[1], 2, 1));
+    let Some(face) = fonts.get(font) else {
+        unreachable!("the table holds the font it gave");
+    };
+    buf.add_text(face, RUN_TEXT, (66, 158), &style);
+}
+
 /// The backdrop: a scene of 6 × 5 cells, zoom 2, behind cells 21 to 30
 /// of rows 2 to 10, its scene pixel (0.5, 0.5) at the window's top-left.
 /// The cells there are see-through, some with glyphs, but a few solid
@@ -566,6 +828,14 @@ fn backdrop(buf: &mut GlyphBuffer, card: ImageId) {
     ));
     let line = Overlay::new(Rect::new(3, 45, 30, 2), Rgb::new(230, 40, 40), Layer::Under);
     scene.add_overlay(line);
+    // A mask of the scene's own: the console's mask 0 isn't it.
+    let mask = MaskId::new(0).unwrap_or_else(|| unreachable!("0 is under 4"));
+    let marks = Sprite::new(card, full, Rect::new(2, 54, 12, 12), Layer::Under);
+    scene.add_sprite(marks.masked(Masking::Marks(mask)));
+    let edge = Sprite::new(card, full, Rect::new(0, 52, 16, 16), Layer::Over)
+        .painted(Paint::Solid(Rgb::new(250, 200, 60)))
+        .masked(Masking::Edge(mask, 1));
+    scene.add_sprite(edge);
     // Its own picture, which `set_backdrop` copies into the frame's table.
     scene
         .pictures_mut()

@@ -3,12 +3,24 @@
 //! and the view never name a color or a glyph; only the skin does. And a
 //! skin that paints a picture's pixels itself, a plasma moving with the
 //! steps. And the garden's own channel of the debug view: where each plot
-//! is, drawn over the running game.
+//! is, drawn over the running game. And a title drawn as a text run,
+//! off the cells, in a proportional font named by id. And a pond of
+//! overlapping tiles with a glint kept inside its water and light along
+//! its shore, by a mask. And one white seed picture drawn in each plot's
+//! colour, a spark added over it and a shadow multiplied under it.
 
+use shuyi::assets::font::FontTable;
+use shuyi::assets::image::{ImageId, Picture};
 use shuyi::core::prelude::{Ease, Family, TurnRules, Tween};
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
-use shuyi::ui::frame::{Layer, Painted, PaintedId, PaintedSprite};
+use shuyi::ui::frame::draw::PanelFrame;
+use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
+use shuyi::ui::frame::text::{Shadow, TextAlign, TextStyle};
+use shuyi::ui::frame::{
+    Blend, Layer, MaskId, Masking, Overlay, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
+    TextRunId,
+};
 
 use crate::Data;
 use crate::rules::Outcome;
@@ -84,9 +96,9 @@ pub fn paint_garden(view: &GardenView, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
         c(EngineColor::Focus),
         bg,
     );
-    print_centred(buf, 14, &view.seeds, c(EngineColor::Text), bg);
+    print_centered(buf, 14, &view.seeds, c(EngineColor::Text), bg);
     let last = i32::from(buf.height()) - 1;
-    print_centred(buf, last, &view.help, c(EngineColor::TextDim), bg);
+    print_centered(buf, last, &view.help, c(EngineColor::TextDim), bg);
 }
 // ANCHOR_END: skin
 
@@ -127,6 +139,128 @@ pub fn paint_plasma(step: u32, (x, y): (i32, i32), buf: &mut GlyphBuffer) {
     buf.add_painted(PaintedSprite::new(PLASMA, whole, place, Layer::Over));
 }
 // ANCHOR_END: plasma
+
+// ANCHOR: minimap
+/// The minimap's name among the frame's pictures.
+pub const MINIMAP: PaintedId = PaintedId::new("minimap");
+
+/// A skin that shows a minimap of the rooms the player has seen in
+/// `level`: a square of 4 × 4 pixels a room, eight rooms a row, shown
+/// twice its size with its top-left at `(x, y)`. `seen` holds each room
+/// once, in the order they were seen. The picture is tagged with what it
+/// was made from, so it's painted again only when a room is added or the
+/// level changes.
+pub fn paint_minimap(level: u8, seen: &[u8], (x, y): (i32, i32), buf: &mut GlyphBuffer) {
+    let made_from = [&[level], seen].concat();
+    buf.pictures_mut()
+        .tagged_or_insert_with(MINIMAP, &made_from, || {
+            let mut picture = Painted::rgba(32, 32);
+            let rows = picture.pixels_mut().as_chunks_mut::<4>().0.chunks_mut(32);
+            for (py, row) in (0u8..).zip(rows) {
+                for (px, pixel) in (0u8..).zip(row) {
+                    let room = py / 4 * 8 + px / 4;
+                    if seen.contains(&room) {
+                        *pixel = [255, 255, 255, 255];
+                    }
+                }
+            }
+            picture
+        });
+    let whole = Rect::new(0, 0, 32, 32);
+    let place = Rect::new(x, y, 64, 64);
+    buf.add_painted(PaintedSprite::new(MINIMAP, whole, place, Layer::Over));
+}
+// ANCHOR_END: minimap
+
+// ANCHOR: tiles
+/// The game's panel frame: `picture` cut 4 pixels in on each side, its
+/// edges repeated rather than stretched, drawn twice its size. Give it
+/// back for `"panel"` from `GameData::nine_slice`, and every engine box
+/// wears it.
+pub fn panel_frame(picture: Picture) -> PanelFrame {
+    let slice = NineSlice::new(picture, Borders::uniform(4))
+        .with_edges(EdgeFill::Tile)
+        .with_zoom(2);
+    PanelFrame::new(slice)
+}
+
+/// A backdrop of `tile` over the whole frame, scrolled `scroll` pixels to
+/// the left: only the tiles on the screen are drawn.
+pub fn paint_backdrop(tile: Picture, scroll: i32, buf: &mut GlyphBuffer) {
+    let origin = (-scroll, 0);
+    buf.tiled(tile, buf.pixel_bounds(), origin, 1, Layer::Under);
+}
+// ANCHOR_END: tiles
+
+// ANCHOR: mask
+/// A pond: `water` (16 × 16) on each of `tiles`, the tiles making mask 0;
+/// then `glint` stretched over `around`, drawn only on the water and added
+/// to it as light; then white light added on the water's shore, a pixel
+/// wide.
+pub fn paint_pond(
+    water: ImageId,
+    glint: ImageId,
+    tiles: &[Rect],
+    around: Rect,
+    buf: &mut GlyphBuffer,
+) {
+    let Some(pond) = MaskId::new(0) else { return };
+    let whole = Rect::new(0, 0, 16, 16);
+    for &tile in tiles {
+        let sprite = Sprite::new(water, whole, tile, Layer::Under);
+        buf.add_sprite(sprite.masked(Masking::Marks(pond)));
+    }
+    let light = Sprite::new(glint, whole, around, Layer::Under).blended(Blend::Add);
+    buf.add_sprite(light.masked(Masking::Inside(pond)));
+    let shore = light.painted(Paint::Solid(Rgb::new(255, 255, 255)));
+    buf.add_sprite(shore.masked(Masking::Edge(pond, 1)));
+}
+// ANCHOR_END: mask
+
+// ANCHOR: tint
+/// One white `seed` picture (16 × 16) at `at`, drawn in `color`: a soft
+/// shadow multiplied under it, the seed tinted, and `spark` added over it
+/// as light, brighter as `glow` (0 to 255) rises. A tint and a blend cost
+/// nothing to change every frame.
+pub fn paint_seed(
+    seed: ImageId,
+    spark: ImageId,
+    at: Rect,
+    color: Rgb,
+    glow: u8,
+    buf: &mut GlyphBuffer,
+) {
+    let whole = Rect::new(0, 0, 16, 16);
+    let under = Rect::new(at.x + 2, at.y + at.h - 3, at.w - 4, 3);
+    let shadow = Overlay::new(under, Rgb::new(40, 30, 60), Layer::Under);
+    buf.add_overlay(shadow.with_opacity(160).blended(Blend::Multiply));
+    let tinted = Sprite::new(seed, whole, at, Layer::Under).painted(Paint::Tinted(color));
+    buf.add_sprite(tinted);
+    let mut light = Sprite::new(spark, whole, at, Layer::Under).blended(Blend::Add);
+    light.opacity = glow;
+    buf.add_sprite(light);
+}
+// ANCHOR_END: tint
+
+// ANCHOR: text_run
+/// The title's font: its id in the game's font table.
+pub const TITLE_FONT: &str = "fonts/title";
+
+/// Draws `title` as a text run in the font [`TITLE_FONT`] of `fonts`
+/// (a screen hands in `ctx.game.fonts()`): gold, with a dark outline and
+/// a shadow a pixel right and down, centred in the frame's width, its top
+/// 8 pixels down. `None` if the table lacks the font, or nothing shows.
+pub fn paint_title(fonts: &FontTable, title: &str, buf: &mut GlyphBuffer) -> Option<TextRunId> {
+    let font = fonts.id(TITLE_FONT)?;
+    let mut style = TextStyle::new(font);
+    style.color = Some(Rgb::new(250, 200, 60));
+    style.outline = Some(Rgb::new(40, 20, 10));
+    style.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 1, 1));
+    style.align = TextAlign::Center;
+    style.max_width = u16::try_from(buf.pixel_bounds().w).ok();
+    buf.add_text(fonts.get(font)?, title, (0, 8), &style)
+}
+// ANCHOR_END: text_run
 
 // ANCHOR: gizmos
 /// The garden's channel of the debug view.
@@ -266,6 +400,119 @@ mod tests {
         assert_eq!((row[13], row[33]), ('·', '·'));
     }
 
+    // ANCHOR: test_text_run
+    #[test]
+    fn the_title_is_a_run_a_test_reads() {
+        use shuyi::assets::font::{Glyph, ProportionalFont};
+        use shuyi::assets::image::{ImageInfo, ImageRect, ImageTable};
+        // A font of one glyph, `o`: a 5 × 7 box on a 16 × 8 page, the pen
+        // moving 6 pixels, lines 8 apart.
+        let mut font = ProportionalFont::new(8);
+        font.pages = vec!["title_0.png".into()];
+        let o = ImageRect {
+            x: 0,
+            y: 0,
+            w: 5,
+            h: 7,
+        };
+        font.glyphs.insert('o', Glyph::new(0, o, 6));
+        let images = ImageTable::new([("fonts/title_0.png", ImageInfo::new(16, 8))].into());
+        let mut fonts = FontTable::new();
+        fonts.insert(TITLE_FONT, font, &images).unwrap();
+        let black = Rgb::new(0, 0, 0);
+        let mut buf = GlyphBuffer::new(10, 4, Cell::new(' ', black, black));
+        let run = paint_title(&fonts, "oo", &mut buf).unwrap();
+        // A test reads the run's record, not its pixels: what it says
+        // and what it covers. "oo" is 12 pixels, centred in 80 from x 34;
+        // the outline adds a pixel all round, the shadow one right and down.
+        let drawn = &buf.texts()[run.index()];
+        assert_eq!(drawn.text, "oo");
+        assert_eq!(drawn.rect, Rect::new(33, 7, 15, 11));
+        assert!(!drawn.cut);
+    }
+    // ANCHOR_END: test_text_run
+
+    #[test]
+    fn the_pond_marks_its_water_and_keeps_its_glint_and_shore_to_it() {
+        use shuyi::assets::image::{ImageInfo, ImageTable};
+        let size = ImageInfo::new(16, 16);
+        let table = ImageTable::new([("water.png", size), ("glint.png", size)].into());
+        let (water, glint) = (
+            table.id("water.png").unwrap(),
+            table.id("glint.png").unwrap(),
+        );
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(8, 2, black);
+        let tiles = [Rect::new(0, 0, 16, 16), Rect::new(16, 0, 16, 16)];
+        paint_pond(water, glint, &tiles, Rect::new(0, 0, 32, 16), &mut buf);
+        let sprites = buf.sprites();
+        let pond = MaskId::new(0).unwrap();
+        let ways: Vec<(Masking, Blend)> = sprites.iter().map(|s| (s.masking, s.blend)).collect();
+        assert_eq!(
+            ways,
+            [
+                (Masking::Marks(pond), Blend::Alpha),
+                (Masking::Marks(pond), Blend::Alpha),
+                (Masking::Inside(pond), Blend::Add),
+                (Masking::Edge(pond, 1), Blend::Add),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_seed_is_tinted_its_spark_added_and_its_shadow_multiplied() {
+        use shuyi::assets::image::{ImageInfo, ImageTable};
+        let size = ImageInfo::new(16, 16);
+        let table = ImageTable::new([("seed.png", size), ("spark.png", size)].into());
+        let (seed, spark) = (
+            table.id("seed.png").unwrap(),
+            table.id("spark.png").unwrap(),
+        );
+        let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0)));
+        let red = Rgb::new(220, 60, 40);
+        paint_seed(seed, spark, Rect::new(8, 8, 16, 16), red, 90, &mut buf);
+        let looks: Vec<(Paint, Blend, u8)> = buf
+            .sprites()
+            .iter()
+            .map(|s| (s.paint, s.blend, s.opacity))
+            .collect();
+        assert_eq!(
+            looks,
+            [
+                (Paint::Tinted(red), Blend::Alpha, 255),
+                (Paint::Image, Blend::Add, 90)
+            ]
+        );
+        let shadow = buf.overlays()[0];
+        assert_eq!((shadow.blend, shadow.opacity), (Blend::Multiply, 160));
+        // Along the seed's foot, 2 pixels in from each side, 3 tall.
+        assert_eq!(shadow.rect, Rect::new(10, 21, 12, 3));
+    }
+
+    #[test]
+    fn the_backdrop_scrolls_and_the_frame_is_twice_its_picture() {
+        use shuyi::assets::image::{ImageInfo, ImageRect, ImageTable};
+        let table = ImageTable::new([("brick.png", ImageInfo::new(16, 16))].into());
+        let rect = ImageRect {
+            x: 0,
+            y: 0,
+            w: 16,
+            h: 16,
+        };
+        let tile = Picture {
+            image: table.id("brick.png").unwrap(),
+            rect,
+        };
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(4, 1, black);
+        paint_backdrop(tile, 4, &mut buf);
+        // 32 by 16 pixels, scrolled 4: three tiles, the first and last cut.
+        let tiles = buf.sprites();
+        assert_eq!(tiles.len(), 3);
+        assert_eq!(tiles[0].dest, Rect::new(-4, 0, 16, 16));
+        assert_eq!(panel_frame(tile).slice.zoom, 2);
+    }
+
     // ANCHOR: test_plasma
     #[test]
     fn the_plasma_moves_with_the_steps() {
@@ -283,6 +530,40 @@ mod tests {
         assert_ne!(revision(1), first);
     }
     // ANCHOR_END: test_plasma
+
+    // ANCHOR: test_minimap
+    #[test]
+    fn the_minimap_is_painted_again_only_when_a_room_is_added() {
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 24, black);
+        let mut revision = |seen: &[u8]| {
+            buf.fill_rect(buf.bounds(), black);
+            paint_minimap(3, seen, (8, 8), &mut buf);
+            buf.pictures().get(MINIMAP).map(Painted::revision)
+        };
+        let first = revision(&[0, 1]);
+        // The same rooms: the picture is kept, and nothing is painted.
+        assert_eq!(revision(&[0, 1]), first);
+        // A room more: painted again.
+        assert_ne!(revision(&[0, 1, 9]), first);
+        let made_from = buf.pictures().get(MINIMAP).map(Painted::tag);
+        assert_eq!(made_from, Some(&[3, 0, 1, 9][..]));
+    }
+    // ANCHOR_END: test_minimap
+
+    #[test]
+    fn the_minimaps_pixels_are_its_rooms() {
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 24, black);
+        paint_minimap(3, &[9], (8, 8), &mut buf);
+        let picture = buf.pictures().get(MINIMAP).unwrap();
+        // Room 9 is the second of the second row: pixels 4 to 7 each way.
+        assert_eq!(picture.rgba_at(4, 4), [255; 4]);
+        assert_eq!(picture.rgba_at(7, 7), [255; 4]);
+        assert_eq!(picture.rgba_at(3, 4), [0; 4]);
+        assert_eq!(picture.rgba_at(8, 7), [0; 4]);
+        assert_eq!(buf.painted_sprites()[0].dest, Rect::new(8, 8, 64, 64));
+    }
 
     #[test]
     fn the_plasmas_pixels_are_its_waves() {

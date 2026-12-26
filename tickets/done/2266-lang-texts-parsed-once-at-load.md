@@ -180,7 +180,7 @@ and keep the stored parse, `form_in` and `Ctx` on it here.
 - [x] Building a `Lang` of only plain texts allocates no more than
       before this ticket (an allocation count with
       `shuyi-alloc-count`), so only messages cost a kept parse.
-- [x] ~~A select on `device` and a `{name}` filled with a text value
+- [ ] ~~A select on `device` and a `{name}` filled with a text value
       allocate nothing while the message is walked (the same counter).~~
       (not done: moved to 2268 with the borrowed walk, at the split)
 - [x] Two `Lang`s built from the same files are equal (`==`), and a

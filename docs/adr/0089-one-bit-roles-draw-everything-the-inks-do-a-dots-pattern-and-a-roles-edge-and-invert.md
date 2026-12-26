@@ -3,6 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-11-06
 - **Related tickets:** 2388 (this), 2389 (removing the inks)
+- **Amends:** ADR-0026 §1 (a `Dots` pattern), §2–§4 and §6 (a role's `edge`
+  and `invert`)
+- **Governs:** `crates/ui/src/frame/onebit.rs`,
+  `crates/ui/src/frame/onebit/roles.rs`, `crates/assets/src/onebit.rs`
 
 ## Context
 

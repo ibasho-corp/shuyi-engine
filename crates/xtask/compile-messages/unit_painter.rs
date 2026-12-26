@@ -1,6 +1,6 @@
 //~ `Letters` doesn't paint units `Piece`
 //~ write `impl UnitPainter<Piece> for Letters`, or use the engine's `NoUnits`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/
+//~ https://shuyi.dev/learn/book/frame-and-skins/
 //! A game's code with its painter, its `impl UnitPainter` missing (ticket 2510).
 
 use shuyi::core::Pos;

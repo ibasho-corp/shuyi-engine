@@ -1,11 +1,12 @@
 ---
 id: "3105"
-title: "Parked: 3D collision in Fx12: shapes, static meshes and heightfields, a grid broad phase, ray and shape casts, triggers, and a character mover"
+title: "3D collision in Fx12: shapes, static meshes and heightfields, a grid broad phase, ray and shape casts, triggers, and a character mover"
 type: feature
-milestone: "Parked: 3D"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: 3D"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["3101", "1122"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3105 — 3D collision and the character mover
 
-> **Parked** (Nick, 2026-10-17: "I want to expand on this and add true 3D support (all kinds, first person, third, top down with 3D models), and HD-2D"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after the 2D work already planned (`docs/decisions.md`, 2026-10-17). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -90,6 +91,13 @@ None.
 - **A text dump** of a `World3` and of a `MoveResult`, one line each.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3161 (rigid bodies over
+  rapier3d);
+- static collision from a glTF scene's named nodes (3115). **Either
+  order with 3115:** if 3115 is done, build static meshes from its
+  collision nodes; if not, nothing to do (3115 builds them through this
+  module).
 - rigid bodies and `rapier3d` (a module of its own when an example needs
   it, ADR-0009 §7);
 - rotated boxes and moving platforms;

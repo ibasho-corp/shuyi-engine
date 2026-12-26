@@ -9,10 +9,18 @@
 //! deletes the `incremental` folder of every cargo profile folder under one
 //! of [`Options::roots`]: cargo still finds the build Fresh, and only the
 //! first edit there is slower. With [`Options::merged`], it deletes the
-//! whole content of `target/` of a worktree whose branch is merged. With
+//! whole content of `target/` of a worktree whose branch is merged: it has
+//! commits of its own, and they are on [`Options::base`] or in a merged pull
+//! request (a branch made a moment ago, with none yet, never is). With
 //! [`Options::stale_hashes`], it also deletes the older hashes of a crate
-//! in those profile folders' `deps/` that no build read in days
-//! (ADR-0123).
+//! in those profile folders that no build read in days (ADR-0123): files
+//! of `deps/`, and units' folders `build/<package>/<hash>/`.
+//!
+//! A profile folder is read in either of cargo's layouts (the private
+//! module `worktrees::layout`): the build-dir layout cargo 1.100 builds in
+//! (`build/<package>/<hash>/fingerprint/` and `out/`), and the old one of
+//! an older cargo (`deps/`, `.fingerprint/`). Its last build is the newest
+//! fingerprint of either.
 //!
 //! Nothing outside `<worktree>/target/` is ever deleted, no link is
 //! followed, no folder holding `.git` is entered, and deletes are
@@ -26,6 +34,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
+use super::layout::{self, is_link, subdirs};
 use super::seed::LOCKS;
 
 /// How many days without a build make a worktree idle, by default.
@@ -68,16 +77,18 @@ pub struct Options {
     /// Say what would be deleted, with each `target/`'s size, and delete
     /// nothing.
     pub dry_run: bool,
-    /// Also delete all of `target/` of a worktree whose branch is merged
-    /// into [`Options::base`], or whose pull request is merged (`gh`).
+    /// Also delete all of `target/` of a worktree whose branch has commits
+    /// of its own merged into [`Options::base`], or whose pull request is
+    /// merged (`gh`). A branch with no commit of its own is never merged.
     pub merged: bool,
     /// The branch [`Options::merged`] compares with.
     pub base: String,
-    /// Also delete, in the `deps/` of the same profile folders, the older
-    /// hashes of a crate last accessed more than [`Options::idle_days`]
-    /// before the worktree's last build, keeping the newest-accessed one
-    /// of each crate and kind. Skipped, with a note, where
-    /// the system doesn't update last access.
+    /// Also delete, in the same profile folders, the older hashes of a
+    /// crate last accessed more than [`Options::idle_days`] before the
+    /// worktree's last build, keeping the newest-accessed one: of each
+    /// crate and kind in `deps/`, and of each package's units
+    /// (`build/<package>/<hash>/`) in the build-dir layout. Skipped, with a
+    /// note, where the system doesn't update last access.
     pub stale_hashes: bool,
 }
 
@@ -111,8 +122,9 @@ pub struct Report {
     pub freed: u64,
     /// The files that couldn't be deleted (in use), left where they are.
     pub skipped: u64,
-    /// How many of the files deleted (or that would be) were stale hashes
-    /// in `deps/` ([`Options::stale_hashes`]).
+    /// How many of the files deleted (or that would be) were stale hashes,
+    /// in `deps/` or in a stale unit's folder of `build/`
+    /// ([`Options::stale_hashes`]).
     pub stale: u64,
     /// Whether the run deleted nothing ([`Options::dry_run`]).
     pub dry_run: bool,
@@ -272,11 +284,13 @@ fn trim_one(
                 .unwrap_or(SystemTime::UNIX_EPOCH)
         });
         let before = freed;
-        delete_stale(&target, &profiles, cutoff, options, &mut freed);
-        if freed.stale > before.stale {
+        let place = delete_stale(&target, &profiles, cutoff, options, &mut freed);
+        if let Some(place) = place
+            && freed.stale > before.stale
+        {
             let _ = write!(
                 line,
-                ", {verb} {} stale hash file(s) in deps/ ({})",
+                ", {verb} {} stale hash file(s) in {place} ({})",
                 freed.stale - before.stale,
                 bytes(freed.bytes - before.bytes)
             );
@@ -403,43 +417,14 @@ fn parse_porcelain(text: &str) -> Vec<Worktree> {
     worktrees
 }
 
-/// Whether `meta` (read without following) is a symbolic link or, on
-/// Windows, any reparse point: a junction too.
-fn is_link(meta: &fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return true;
-        }
-    }
-    meta.file_type().is_symlink()
-}
-
-/// The folders under `dir` that are folders, not links.
-fn subdirs(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut dirs: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir() && !is_link(&meta))
-        })
-        .collect();
-    dirs.sort();
-    dirs
-}
-
-/// The cargo profile folders under `target` (those holding a
-/// `.fingerprint/`), at any depth to [`PROFILE_DEPTH`], never through a
-/// link.
+/// The cargo profile folders under `target`, of either layout (holding a
+/// `.fingerprint/`, or a `build/<package>/<hash>/fingerprint/`:
+/// [`layout::is_profile`]), at any depth to [`PROFILE_DEPTH`], never
+/// through a link.
 fn profile_dirs(target: &Path) -> Vec<PathBuf> {
     fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         for sub in subdirs(dir) {
-            if sub.join(".fingerprint").is_dir() {
+            if layout::is_profile(&sub) {
                 out.push(sub);
             } else if depth < PROFILE_DEPTH
                 && !sub
@@ -455,30 +440,15 @@ fn profile_dirs(target: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// When cargo last built a unit in any of `profiles`: the newest
-/// modification of a file directly in a `.fingerprint/<unit>/` folder,
-/// which cargo rewrites each time it builds the unit. `None` when there is
-/// none.
+/// When cargo last built a unit in any of `profiles`, in either layout: the
+/// newest modification of a file directly in a unit's fingerprint folder
+/// (`.fingerprint/<unit>/` or `build/<package>/<hash>/fingerprint/`), which
+/// cargo rewrites each time it builds the unit. `None` when there is none.
 fn last_build(profiles: &[PathBuf]) -> Option<SystemTime> {
-    let mut newest = None;
-    for profile in profiles {
-        for unit in subdirs(&profile.join(".fingerprint")) {
-            let Ok(entries) = fs::read_dir(&unit) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let Ok(meta) = fs::symlink_metadata(entry.path()) else {
-                    continue;
-                };
-                if meta.is_file()
-                    && let Ok(modified) = meta.modified()
-                {
-                    newest = newest.max(Some(modified));
-                }
-            }
-        }
-    }
-    newest
+    profiles
+        .iter()
+        .filter_map(|profile| layout::last_build(profile))
+        .max()
 }
 
 /// Whether cargo holds a lock in `target`: on one of [`LOCKS`] (the seed's) in
@@ -557,7 +527,7 @@ struct Freed {
     bytes: u64,
     /// The files and folders left: in use, or links.
     skipped: u64,
-    /// How many of the files deleted were stale hashes in `deps/`.
+    /// How many of the files deleted were stale hashes.
     stale: u64,
 }
 
@@ -592,30 +562,58 @@ fn delete_tree(dir: &Path, dry_run: bool, freed: &mut Freed) {
     }
 }
 
-/// Deletes the stale hashes of the `deps/` of each profile folder under
-/// [`Options::roots`] ([`stale::stale_files`]), best-effort as
-/// [`delete_tree`]. Dry, only counts.
+/// Deletes the stale hashes of each profile folder under
+/// [`Options::roots`], best-effort as [`delete_tree`]: in the old layout's
+/// `deps/` ([`stale::stale_files`]), and the stale units' folders of the
+/// build-dir layout's `build/` ([`stale::stale_units`]). Dry, only counts.
+/// Answers where it found some: `deps/`, `build/`, both, or `None`.
 fn delete_stale(
     target: &Path,
     profiles: &[PathBuf],
     cutoff: SystemTime,
     options: &Options,
     freed: &mut Freed,
-) {
-    let deps = profiles
+) -> Option<&'static str> {
+    let mut delete = |file: &stale::Stale| {
+        if options.dry_run || fs::remove_file(&file.path).is_ok() {
+            freed.bytes += file.len;
+            freed.stale += 1;
+        } else {
+            freed.skipped += 1;
+        }
+    };
+    let (mut in_deps, mut in_build) = (false, false);
+    let profiles = profiles
         .iter()
-        .filter(|profile| under_roots(target, profile, &options.roots))
-        .map(|profile| profile.join("deps"));
-    for deps in deps {
-        for file in stale::stale_files(&deps, cutoff) {
-            if options.dry_run || fs::remove_file(&file.path).is_ok() {
-                freed.bytes += file.len;
-                freed.stale += 1;
-            } else {
-                freed.skipped += 1;
+        .filter(|profile| under_roots(target, profile, &options.roots));
+    for profile in profiles {
+        for file in stale::stale_files(&profile.join("deps"), cutoff) {
+            in_deps = true;
+            delete(&file);
+        }
+        for unit in stale::stale_units(profile, cutoff) {
+            in_build = true;
+            unit.files.iter().for_each(&mut delete);
+            if !options.dry_run {
+                remove_empty(&unit.dir);
             }
         }
     }
+    match (in_deps, in_build) {
+        (true, true) => Some("deps/ and build/"),
+        (true, false) => Some("deps/"),
+        (false, true) => Some("build/"),
+        (false, false) => None,
+    }
+}
+
+/// Removes `dir` and the folders under it that are empty, links never
+/// followed: what holds a file left (in use) stays.
+fn remove_empty(dir: &Path) {
+    for sub in subdirs(dir) {
+        remove_empty(&sub);
+    }
+    let _ = fs::remove_dir(dir);
 }
 
 /// The length of the files under `dir`, links not followed.
@@ -625,23 +623,56 @@ fn tree_size(dir: &Path) -> u64 {
     freed.bytes
 }
 
-/// Whether `branch` is merged: an ancestor of `base`, or the head of a
-/// merged pull request (`gh pr list`). `base`'s own branch is never.
+/// Whether `branch` is merged: its own work landed. `base`'s own branch
+/// never is.
+///
+/// The branch's reflog says where it was made: its oldest entry, when that
+/// is its creation (`branch: Created from …`). A branch whose tip is still
+/// that commit has no commits of its own and is never merged, without
+/// asking `gh`: a worktree made a moment ago from `base` is an ancestor of
+/// `base`, but its work hasn't begun. A branch that moved on is merged when
+/// its tip is an ancestor of `base`, or the head of a merged pull request
+/// (`gh pr list`). When the reflog doesn't reach the creation (expired, or
+/// a clone's), an ancestor of `base` can't be told from a fresh branch, so
+/// only a merged pull request counts.
 fn merged(repo: &Path, branch: &str, base: &str, gh_missing: &mut bool) -> bool {
     if base.rsplit('/').next() == Some(branch) {
         return false;
     }
     let local = format!("refs/heads/{branch}");
-    let ancestor = Command::new("git")
+    match commits_of_its_own(repo, &local) {
+        Some(false) => false,
+        Some(true) => is_ancestor(repo, &local, base) || merged_pr(repo, branch, gh_missing),
+        None => merged_pr(repo, branch, gh_missing),
+    }
+}
+
+/// Whether the branch `local` (`refs/heads/…`) has moved on from the commit
+/// its reflog says it was created at; `None` when the reflog doesn't go
+/// back to its creation.
+fn commits_of_its_own(repo: &Path, local: &str) -> Option<bool> {
+    let tip = git(repo, &["rev-parse", "--verify", "--quiet", local]).ok()?;
+    let reflog = git(repo, &["reflog", "show", "--format=%H %gs", local]).ok()?;
+    let (created, subject) = reflog.lines().last()?.split_once(' ')?;
+    subject
+        .starts_with("branch: Created from")
+        .then(|| created != tip.trim())
+}
+
+/// Whether `commit` is an ancestor of `base` (or is it).
+fn is_ancestor(repo: &Path, commit: &str, base: &str) -> bool {
+    Command::new("git")
         .current_dir(repo)
-        .args(["merge-base", "--is-ancestor", &local, base])
+        .args(["merge-base", "--is-ancestor", commit, base])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .is_ok_and(|status| status.success());
-    if ancestor {
-        return true;
-    }
+        .is_ok_and(|status| status.success())
+}
+
+/// Whether `gh` lists a merged pull request with `branch` as its head; sets
+/// `gh_missing` when `gh` doesn't answer.
+fn merged_pr(repo: &Path, branch: &str, gh_missing: &mut bool) -> bool {
     let output = Command::new("gh")
         .current_dir(repo)
         .args(["pr", "list", "--state", "merged", "--head", branch])

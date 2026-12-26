@@ -13,6 +13,8 @@
 //! A file added or removed rebuilds it only when something watches the
 //! folder: a build script's `cargo::rerun-if-changed` (ADR-0138).
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 use std::path::{Path, PathBuf};
 
 use proc_macro::{Delimiter, TokenStream, TokenTree};

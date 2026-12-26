@@ -1,6 +1,6 @@
 ---
 name: shuyi-private-files
-description: Change a game's private files, the writing, art and sounds kept in a second, private repository beside its public one (`shuyi new --set private-files=yes`). The checkout in `private/` (`cargo shuyi private-assets`), a branch there made with `--no-track`, a pull request in the private repository, then the game's pull request moving the pin `private.rev` (`private-assets --pin`), two pull requests that both move it, what never goes in public, and setting the repositories up (`cargo shuyi repos`, only once the developer says yes). Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files that aren't on the private repository's main yet, or when `private.rev` conflicts. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
+description: Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files not on the private main yet, or when `private.rev` conflicts. Covers the private checkout, its pull request, then the game's moving the pin. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -164,8 +164,68 @@ its workflows' artifacts are anyone's. So:
   packages, which publish them inside the program anyway;
 - no job that checks them out caches `target/`: its `rust-cache` step
   keeps `cache-targets` false when the private files' action is there,
-  and any other cache waits on the same guard. A pull request's run may
+  or only restores (`save-if: false`) what a job without them saved, and
+  any other cache waits on the same guard. A pull request's run may
   restore its base branch's caches.
+
+`cargo shuyi check-leaks` checks the files and the workflows, and the
+game's CI runs it:
+
+```bash
+cargo shuyi check-leaks
+```
+
+- **Quotes.** It reads every line of the private scripts (`.dlg`: a
+  caption, a speech, a narration, a reply) and every row of the private
+  maps (`.map`) in the checkout, and fails on a tracked file holding 7
+  words in a row of a line (case, punctuation and line breaks aside, so a
+  line wrapped in a snapshot's text box is found), a whole short line of
+  4 words or more as written, or a map row of 12 characters with three
+  kinds of tile. A `{token}` splits a line into parts looked for apart.
+  `tickets/` isn't searched, but a `README.md` is wherever it is.
+- **Packs and tables.** It reads the string values of every
+  `lang/<tag>/*.ron` pack in the checkout's folders, and of the files
+  `leaks.text` (below) names, and searches for them as for a line: a
+  string's parts between `{placeholders}` by the same rules, named by the
+  file alone.
+- **Copies.** It fails a tracked file byte-equal to a file of the
+  checkout's folders (a bought picture, a table), naming both paths. Files
+  under 256 bytes are skipped; only exact bytes are compared.
+- **Workflows.** It fails a job of `.github/workflows/` that uses the
+  private files' action and caches `target/` (a `rust-cache` without
+  `cache-targets: false` or `save-if: false`, or another cache of a
+  `target` folder with `actions/cache` or `actions/cache/save`; a
+  restore saves nothing) or uploads an artifact (`upload-artifact`,
+  `upload-pages-artifact`) that `uploads` below doesn't allow. An
+  expression in `save-if` fails, since it may be true; the template's
+  guard `${{ hashFiles('.github/actions/private-files/action.yml') == ''
+  }}` counts as false, and a step whose `if:` holds it with `&&` (never
+  `||`) never runs. Each problem names the workflow, the job and the
+  step's number and name.
+
+It names places only (`README.md:3 quotes private/files/dialogue/gate.dlg:3`),
+never the text, because CI's logs are public. Fix a quote by reading the
+line from the private files, or by testing made-up ones; never copy it.
+`shuyi.ron`'s `private_assets.leaks` holds its rules, each with a default:
+`phrase` (7), `short` (4), `row` (12), `unsearched` (`["tickets/"]`),
+`action` (`./.github/actions/private-files`), `text` (none: globs, from
+the checkout's root, of a game's own tables, `.ron`, `.json` or `.csv`:
+`text: ["files/data/*.json"]`), and `uploads`, the
+artifacts a job with the private files may upload, a release's package,
+which publishes them inside the program anyway:
+
+```ron
+leaks: (
+    uploads: [
+        (workflow: "export.yml", job: "export", artifact: "package-${{ inputs.target }}"),
+    ],
+),
+```
+
+An `artifact` is the upload's `name:` or one of its `path:` lines, as the
+workflow writes it. Allow only a release's package, or a report that
+holds no build of them (a test's results, a benchmark's numbers): a
+public repository's artifacts are anyone's.
 
 A failing test's log may quote a line of a private file. That is the
 price of testing the real files: keep it to what the failure needs.
@@ -184,6 +244,9 @@ the developer's GitHub account: ask the developer before running it, and
 never run it on your own.** With their yes, show them `cargo shuyi repos
 --dry-run`'s plan first, then run it with their answers as flags.
 `--new-keys` replaces the key and its secret: only when they ask.
+A private repository the developer made by hand and left empty is kept: `repos`
+lists it as there and pushes the first commit (the README and the folders) to
+it. One that has commits is never written to.
 
 Who can read the private files: the game's own CI, and so **anyone with
 write access to the game's repository**, since a workflow they push runs

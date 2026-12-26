@@ -53,6 +53,7 @@ use crate::export::{
     self as exporters, ExportCx, ExportError, Exporter, InCi, RunCx, disclosure, live_link,
 };
 use crate::game::GameTools;
+use crate::progress;
 use crate::project::{Config, Project};
 
 /// The report's file, beside the package.
@@ -128,6 +129,7 @@ pub struct ExportInput {
 /// The runner a package builds on in CI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum Host {
     /// Linux on x86-64 (`ubuntu-latest`).
     Linux,
@@ -153,6 +155,7 @@ pub enum Ci {
 /// One exporter of the plan: what CI does with it, and where.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct PlannedExport {
     /// The exporter: `shuyi export <exporter>`.
     pub exporter: String,
@@ -192,6 +195,7 @@ impl PlannedExport {
 /// Each target of `shuyi.ron` no exporter builds is a limit of the answer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ExportPlan {
     /// The version the packages carry, as `export-report.json` writes it:
     /// `shuyi.ron`'s `app.version` when it sets one, else the package's.
@@ -208,6 +212,7 @@ pub struct ExportPlan {
 /// [`plan`] and [`detect`] each answer one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum ExportResult {
     /// What `export` made.
     Package(Box<ExportOutput>),
@@ -220,6 +225,7 @@ pub enum ExportResult {
 /// A recipient's copy of a closed build (`export --recipient`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct RecipientCopy {
     /// The recipient's id.
     pub recipient: String,
@@ -247,6 +253,7 @@ pub struct RecipientCopy {
 /// Which mark a code was read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum MarkKind {
     /// The program's field.
     Program,
@@ -259,6 +266,7 @@ pub enum MarkKind {
 /// One mark the detector read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct FoundMark {
     /// Which mark.
     pub mark: MarkKind,
@@ -274,6 +282,7 @@ pub struct FoundMark {
 /// A copy the ledger says was given.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Given {
     /// The recipient's id.
     pub recipient: String,
@@ -315,6 +324,7 @@ impl From<ledger::Entry> for Given {
 /// What `export --detect-recipient` found in a file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct RecipientFound {
     /// The file read, from the game's folder.
     pub file: String,
@@ -339,6 +349,7 @@ pub struct RecipientFound {
 /// How a package is signed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum Signing {
     /// Not signed.
     #[default]
@@ -362,6 +373,10 @@ pub struct FileSize {
 /// What `export` made: `export-report.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+// An answer `export` fills in, read by a game or an agent: it grows (2846
+// gives it the SBOM, 3071 what a package loads), so `#[non_exhaustive]`
+// (ADR-0039 kind 3).
+#[non_exhaustive]
 pub struct ExportOutput {
     /// The target.
     pub target: String,
@@ -422,6 +437,9 @@ pub fn export(
     }
     let exporter = exporters::find(&input.target);
     let profile = exporter.map_or(input.target.as_str(), |exporter| exporter.profile());
+    // The stages a task's status counts (`crate::progress`).
+    let stage = |at, words: &str| progress::stage(at, 3, &format!("export: {words}"));
+    stage(1, "checking the target");
     let checked = check::targets(
         &project.config,
         &project.root,
@@ -471,10 +489,12 @@ pub fn export(
         Ok(asked) => asked,
         Err(e) => return failed(&e),
     };
+    stage(2, "building and packaging");
     let mut report = match build(&cx, exporter, project, game) {
         Ok(report) => report,
         Err(e) => return failed(&e),
     };
+    stage(3, "checking what it discloses");
     let shipped = exporter.shipped(&cx, &report);
     if let Err((code, error)) = disclosure::gate(&cx, exporter, part, &shipped) {
         return Answer::failed(op, code, error);

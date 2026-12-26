@@ -8,7 +8,9 @@ mod added_sounds;
 mod bare;
 #[cfg(feature = "std")]
 mod basic_reload;
+mod clip_clock;
 mod player_files;
+mod pointer_timing;
 #[cfg(feature = "std")]
 mod reload;
 mod session;
@@ -75,6 +77,14 @@ fn a_game_frame_asks_for_the_games_scale() {
     // The toy's, not the engine's default (`Integer`).
     assert_eq!(h.scale(), Some(ScaleMode::Fit));
     assert_eq!(<() as GameSettings>::DEFAULT_SCALE, ScaleMode::Integer);
+    // The player's pick from the next frame, then the toy's again.
+    h.ctx_mut()
+        .preview_settings(|s| s.scale = Some(ScaleMode::Integer));
+    h.wait(FRAME_DT);
+    assert_eq!(h.scale(), Some(ScaleMode::Integer));
+    h.ctx_mut().preview_settings(|s| *s = s.restored());
+    h.wait(FRAME_DT);
+    assert_eq!(h.scale(), Some(ScaleMode::Fit));
 }
 
 #[test]
@@ -87,6 +97,51 @@ fn the_window_shortcut_asks_for_full_screen_from_the_next_frame() {
     assert!(h.ctx().settings().fullscreen);
     h.system(SystemEvent::ToggleFullscreen);
     assert!(!h.fullscreen());
+}
+
+/// The last frame's cursor shape: an arrow before the pointer comes, a
+/// hand over a row of the toy's lobby, and an arrow again once it leaves.
+#[test]
+fn the_harness_says_what_shape_the_last_frame_gave_the_cursor() {
+    use shuyi_ui::input::CursorShape;
+    let mut h = Harness::new(toy::lobby());
+    assert_eq!(h.cursor_shape(), CursorShape::Arrow);
+    let hits = h.game().buffer().hits();
+    let row = hits.iter().find(|hit| hit.item().is_some());
+    let (x, y) = row.map_or((-1, -1), |hit| (hit.rect.x, hit.rect.y));
+    h.point(x, y);
+    assert_eq!(h.cursor_shape(), CursorShape::Hand, "{}", h.snapshot());
+    h.leave_pointer();
+    assert_eq!(h.cursor_shape(), CursorShape::Arrow);
+}
+
+/// Ticket 2346: the last frame says whether a text box took typed text,
+/// and the typing box's skin puts the frame's text caret after the name.
+#[test]
+fn the_harness_says_when_a_text_box_takes_typed_text() {
+    use shuyi_ui::screens::profiles::ProfilesScreen;
+    let ctx = toy::ctx();
+    let screen = Box::new(ProfilesScreen::new(&ctx));
+    let mut h = Harness::new(shuyi_ui::Game::new(ctx, screen, toy::hooks()));
+    h.wait(FRAME_DT);
+    assert!(!h.typing(), "the list takes no typed text");
+    // Down to the row that adds a profile, and open its typing box.
+    h.act(Action::CursorDown).act(Action::Confirm);
+    h.wait(FRAME_DT);
+    assert!(h.typing(), "{}", h.snapshot());
+    h.type_text("Mei");
+    let (x, y) = h
+        .game()
+        .buffer()
+        .text_caret()
+        .unwrap_or_else(|| panic!("no caret"));
+    assert_eq!(
+        h.game().buffer().get(x, y).map(|cell| cell.glyph),
+        Some('_')
+    );
+    h.keys("Escape");
+    h.wait(FRAME_DT);
+    assert!(!h.typing());
 }
 
 #[test]

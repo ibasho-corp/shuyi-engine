@@ -32,6 +32,6 @@ image_alt = "What the picture shows"
 
 Write the post here, in Markdown. A blank line starts a new paragraph.
 
-A link: [the roadmap](https://github.com/Zafnok/shuyi-engine/blob/main/docs/ROADMAP.md).
+A link: [the roadmap](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/ROADMAP.md).
 A picture in the post's folder goes in the text as
 `![what it shows](its-name.png)`, without the backticks.

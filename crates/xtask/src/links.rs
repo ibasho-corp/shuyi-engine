@@ -2,7 +2,9 @@
 //! Markdown points at a file or folder that exists, and so does every
 //! path under `docs/` a Rust comment under `crates/` or `examples/` names in
 //! backticks. Links to the web are not fetched (no network); a link's
-//! `#anchor` is not checked.
+//! `#anchor` is not checked. The links of the ADR index's table are the
+//! bot's ([`adr_index::block_lines`]), and so are an ADR's changed-by
+//! block's ([`adrs::BEGIN`]).
 //!
 //! It also reads the rustdoc (`//!` and `///`) of every crate's source but
 //! `xtask`'s and the tests', for the words that name this repository's
@@ -13,6 +15,11 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use pulldown_cmark::{Event, Parser, Tag};
+
+use crate::adr_index;
+use crate::adrs;
+use crate::generated;
+use crate::ids::ADR_INDEX;
 
 /// Folders never searched for Markdown, by name.
 pub(crate) const SKIPPED_DIRS: &[&str] = &[".git", "target", "node_modules", "dist"];
@@ -39,7 +46,17 @@ pub fn run(repo_root: &Path) -> Vec<String> {
         let display = display_path(repo_root, &file);
         match fs::read_to_string(&file) {
             Ok(text) => {
+                let mut generated: Vec<_> = (display == ADR_INDEX)
+                    .then(|| adr_index::block_lines(&text))
+                    .flatten()
+                    .into_iter()
+                    .collect();
+                // An ADR's changed-by block is the bot's too (ticket 3516).
+                generated.extend(generated::block_lines(&text, adrs::BEGIN, adrs::END));
                 for (line, dest) in relative_links(&text) {
+                    if generated.iter().any(|lines| lines.contains(&line)) {
+                        continue;
+                    }
                     if !link_exists(repo_root, &file, &dest) {
                         errors.push(format!("{display}:{line}: broken link `{dest}`"));
                     }
@@ -98,7 +115,7 @@ fn process_errors(repo_root: &Path) -> Vec<String> {
 /// The words of a Rust text's doc lines (`//!` and `///`, not `//` or
 /// `////`) that name this repository's process, with their lines: `ticket
 /// NNNN` and `tickets NNNN` (four digits), `game ticket`, `game#`,
-/// `engine#`, `game ADR`, the word `Nick` and `AGENTS.md`. Each starts a
+/// `engine#`, `crew#`, `game ADR`, the word `Nick` and `AGENTS.md`. Each starts a
 /// word; a match inside an earlier one (the `ticket 0923` of `game ticket
 /// 0923`) isn't counted again.
 ///
@@ -145,7 +162,14 @@ pub(crate) fn process_words(text: &str) -> Vec<(usize, String)> {
 /// The words of [`process_words`] in one piece of doc text, with where
 /// each starts.
 fn process_matches(doc: &str) -> Vec<(usize, &str)> {
-    const PLAIN: &[&str] = &["game ticket", "game#", "engine#", "game ADR", "AGENTS.md"];
+    const PLAIN: &[&str] = &[
+        "game ticket",
+        "game#",
+        "engine#",
+        "crew#",
+        "game ADR",
+        "AGENTS.md",
+    ];
     let mut found_words = Vec::new();
     let mut at = 0;
     while at < doc.len() {
@@ -468,6 +492,30 @@ mod tests {
         assert_eq!(percent_decode("%zz"), "%zz");
     }
 
+    /// A PR that renames an ADR can't edit the table that still links the
+    /// old name; the text around the table is checked as before (ticket
+    /// 3592).
+    #[test]
+    fn run_leaves_the_adr_index_table_to_the_bot() {
+        let root = temp_repo("adr-index");
+        fs::write(
+            root.join(ADR_INDEX),
+            format!(
+                "# ADRs\n\n[gone](0002-gone.md)\n\n{}\n\n| ADR | Title |\n|---|---|\n\
+                 | [0001](0001-a%20b.md) | A |\n| [0002](0002-gone.md) | Gone |\n\n{}\n",
+                adr_index::START,
+                adr_index::END
+            ),
+        )
+        .unwrap();
+        let errors = run(&root);
+        assert_eq!(
+            errors,
+            vec!["docs/adr/README.md:3: broken link `0002-gone.md`".to_string()]
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn run_reports_broken_links_and_skips_worktrees_and_target() {
         let root = temp_repo("run");
@@ -544,7 +592,7 @@ mod tests {
     #[test]
     fn process_words_finds_each_word_in_doc_lines() {
         let text = "//! See ticket 2397 and tickets 1034 and 1035.\n\
-                    /// A game ticket 0923, game#12, engine#3, game ADR-0048.\n\
+                    /// A game ticket 0923, game#12, engine#3, crew#4, game ADR-0048.\n\
                     /// Nick chose it; Nick's too. Read AGENTS.md.\n";
         let words: Vec<(usize, String)> = process_words(text);
         assert_eq!(
@@ -555,6 +603,7 @@ mod tests {
                 (2, "game ticket".to_string()),
                 (2, "game#".to_string()),
                 (2, "engine#".to_string()),
+                (2, "crew#".to_string()),
                 (2, "game ADR".to_string()),
                 (3, "Nick".to_string()),
                 (3, "Nick".to_string()),

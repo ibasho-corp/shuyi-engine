@@ -14,7 +14,13 @@ do. The decisions behind it are
 | macroquad: Windows, Linux, macOS, the web, the Steam Deck; keys, pads, the mouse and touches | `shuyi-app` | here, `crates/app` |
 | headless: tests, tools, benchmarks | `shuyi_platform::headless` | here, `crates/platform` |
 | Playdate | `shuyi-playdate` | here, `crates/playdate` ([`targets/playdate.md`](targets/playdate.md)) |
+| a server: a game's rooms over WebSocket, with no window | `shuyi-server` | here, `crates/server` ([`README.md`](../crates/server/README.md)) |
 | a closed console | its own crate | **a private repository**, never here |
+
+The server is a backend of its own kind (ADR-0155 §5): it runs no `App`
+and implements no `Platform`. Its sockets and its clock drive
+`shuyi-net`'s director, a step at the game's rate, and the rules below
+about frames, input, storage and sound don't apply to it.
 
 ## The rules
 
@@ -26,7 +32,7 @@ do. The decisions behind it are
   hands it (`clock`, below).
 - **Only a backend touches a device** (`AGENTS.md` rule 5): windows,
   files, audio devices, controllers, the clock. `shuyi-platform` itself
-  touches none, and `cargo xtask check-layers` (CI's `layers` job) keeps
+  touches none, and `cargo xtask check-layers` (CI's `checks` job) keeps
   macroquad, gilrs and audio crates out of it.
 - **Nothing of a game in a backend** (`AGENTS.md` rule 4). What a game
   wants of its backend (a card, a voice folder) it says through `Start`
@@ -47,6 +53,17 @@ do. The decisions behind it are
   would hand a console the desktop's facts. `crates/platform/tests/it/bare.rs`
   implements only the eight and fails to compile if one without a
   default is added.
+- **Read against the system, not only the library** ([ADR-0202](adr/0202-a-backend-is-read-against-the-systems-documentation-of-what-its-library-calls.md)).
+  A backend built on a library (CPAL, wgpu, winit, gilrs) is read against
+  the system's own documentation of what the library calls there. Where the
+  library's documentation leaves a behavior open, the system's decides, and
+  a vendor's own test of it (Microsoft's: play on the speakers, plug
+  headphones in, unplug them) is a CI cell or a sign-off.
+  `tools/platform-facts.ron` holds each device crate's facts, its vendor's
+  pages and each fact's guard, read at the version locked; `cargo xtask
+  check-platform-facts` fails a crate that moved from it, a fact with no
+  page, and a guard that isn't there. The Windows sound output was built from CPAL's
+  documentation alone and went silent at a replug (3365).
 - **Licenses.** A public backend's dependencies follow ADR-0002 §8, like
   the rest of the engine.
 - **Small devices are `no_std`.** `shuyi-platform`, `shuyi-ui`,
@@ -170,7 +187,9 @@ presents the game
 ([ADR-0097](adr/0097-a-load-in-steps-a-slice-a-frame-from-the-platform-and-the-one-shot-load-kept-beside-it.md)).
 A step that waits for the platform (`Progress::Wait`, a file not arrived)
 ends its frame's steps whatever the slice, and the next frame calls it
-again; between those frames is where a backend hands the load what arrived
+again; between those frames is where a backend hands the load what arrived.
+`Arrivals` is that wait for files, a count for the card with it; a game on
+the short path (`BasicGame`) uses it for its whole pack
 ([ADR-0128](adr/0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md)
 §4).
 A failed load presents its errors until the player quits.
@@ -219,7 +238,17 @@ next. `frame.show` is one of:
   backdrop's scene: keep a texture per `PaintedId`, upload it again only
   when its `revision()` moved, drop it when a frame no longer draws it,
   and sample it at the nearest pixel (`Painted::rgba_into` gives any kind
-  as RGBA). A one-bit display draws with `look.one_bit` instead (a
+  as RGBA). A sprite's `paint` and `blend`, and a rectangle's `opacity`
+  and `blend`, are drawn as `shuyi_ui::frame::blend` says (ticket 2337):
+  `Paint::Tinted` multiplies each texel by its colour (draw it as the
+  colour a texture is multiplied by, never from a recoloured copy),
+  `Blend::Add` adds the colour and `Blend::Multiply` multiplies what is
+  under it, within a step a channel of the module's integer rules. A
+  sprite's `masking` (ticket 4127) is drawn as the raster draws it: a buffer's
+  four masks, each made by the sprites that mark it, hold what a later
+  sprite inside one or on its edge may draw, in the surface's own pixels
+  (`shuyi-app` keeps them in textures read by its materials, at
+  `gl_FragCoord`). A one-bit display draws with `look.one_bit` instead (a
   `OneBitLook`, ADR-0062): the pattern map, the font's one-bit rows and
   the pictures, which the game's load makes from its pack;
   `shuyi_ui::frame::onebit::render_changed` draws them. The picture to match, pixel for pixel at
@@ -232,13 +261,31 @@ switches when a game frame's changes, and a card's or the errors' frames
 leave the window as it is (they carry `Frame::new`'s windowed); a device
 that is always full screen ignores it. *The window and the cursor (desktop)*, below,
 says how a desktop window opens and leaves fullscreen.
-`frame.scale` is how the frame fills a window, the game's
-`GameSettings::DEFAULT_SCALE` (ADR-0140): a windowed backend places the
+`frame.scale` is how the frame fills a window (ADR-0140): the player's
+setting (`Settings::scale`, the options' Picture row), or the game's
+`GameData::default_scale` until they pick, which a card's frame has: a
+windowed backend places the
 frame, and a card's picture, with `shuyi_ui::frame::console::place`, draws
 a whole-scale placement straight in and a fraction at the placement's
 `draw_scale` into a texture stretched with linear filtering ("sharp
 bilinear"), and maps the pointer back with `Placement::frame_px`; a
-backend that shows its display 1:1 ignores it.
+backend that shows its display 1:1 ignores it. The texture is drawn into
+the window opaque, not blended: a half-transparent item drawn into it
+blended its colour there but left its alpha under 1, which a blended
+draw would show darker (ticket 3291; `shuyi-app`'s every render target
+goes through `render/target.rs`).
+`frame.typing` says whether a text box takes typed text on a game's
+frame (`Ctx::takes_text`, which the engine's name box calls): a backend
+with an input method (the IME a Japanese or Chinese player types with)
+turns it on only while it holds, and off otherwise, from its first frame,
+so the game's letter keys reach the game in play. While typing it places
+the IME's window just under the frame's text caret
+(`GlyphBuffer::text_caret`, a cell, set by the box's skin), placed as the
+frame is. `shuyi-app` does this on Windows (`miniquad::window::set_ime_enabled`
+and `set_ime_position`, from a pure function, `ime.rs`); on macOS, Linux
+and the web miniquad 0.4.11 does nothing with these calls (3329 does them
+on winit). The headless backend keeps it (`Presented::Game`'s `typing`),
+and `Harness::typing()` reads it.
 `frame.frame_cap` and `frame.frame_cap_serial` are the frame cap the
 backend paces the next frames to (*The frame cap*, above).
 `Show`, `Frame` and `DisplayInfo` are `#[non_exhaustive]`: match with a
@@ -256,7 +303,9 @@ Add the input since the last call, in the order it happened:
   key's `Down`;
 - controller buttons by position: read every pad's state, with the
   platform's own number for the pad (`PadId`, stable while it is plugged
-  in; 0 on a device with one pad), as a `PadState::new(buttons)` with
+  in; 0 on a device with one pad; a pad that comes back may have its old
+  number or a new one, and `shuyi-app`'s gilrs gives either, as
+  `tools/platform-facts.ron` says), as a `PadState::new(buttons)` with
   `with_left_stick` and `with_right_stick`, and give it to
   `shuyi_ui::input::Pads`, then `RawInputEvent::from_pads`. It holds the
   rules (sticks as directions, the Switch-style swap) and gives each
@@ -293,7 +342,7 @@ Add what the system said since the last call:
 | ----- | ---- | --------------- |
 | `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
 | `Resume` | the game runs again | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
-| `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; the game's hook hears both after `App`'s part |
+| `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; on `FocusLost` over the screen its `Start::pause_on_focus_lost` names, `App` opens the engine's pause menu over it (`shuyi_ui::screens::run::PauseMenu`); the game's hook hears both after `App`'s part |
 | `QuitRequested` | the player closes the game (a window's close button) | the game's hook saves, then `FrameOutcome::Quit` |
 | `LowBattery` | the battery is nearly empty | the game's hook may save |
 | `ToggleFullscreen` | the window's own fullscreen shortcut (F11, Alt+Enter) | the Fullscreen setting flips |
@@ -354,6 +403,16 @@ the `.tmp` onto `<key>.ron` and flushing the folder; a read of a damaged
 `.ron` falls back to the `.bak`. Its doc comment says what that promises
 on each OS.
 
+A backend that keeps its saves as files writes none of these rules
+itself: `shuyi_ui::storage::KeyFiles` holds them (the paths, the backup,
+the sweep of `.tmp` files, `list`), over the backend's `FileOps`, an
+adapter of a few file calls by name (read, a flushed write, rename,
+remove, the folder's names, make and sync the folder, a warning hook).
+`FileStorage` and the Playdate's `SdkStorage` are such adapters (ticket
+3259). Its `RenameFallback` says what a failed rename does:
+`RemoveThenRename` only for files that won't move a file onto another
+(the Playdate's SDK), never on a desktop, where it is `Never`.
+
 The key `window` beside the game's own keys is the backend's, not the
 game's: a desktop keeps the window's record there (*The window
 and the cursor (desktop)*, below), so a game must not use it for its own data.
@@ -363,8 +422,8 @@ and the cursor (desktop)*, below), so a game must not use it for its own data.
 The sound device:
 
 - `music_playing(now)`: the music cue sounding and the seconds since it
-  really started (once its file loaded), or `None`; of two tracks
-  sounding (a crossfade), the newest;
+  really started (once its file loaded, and once the output took it), or
+  `None`; of two tracks sounding (a crossfade), the newest;
 - `voice_playing(now)`: the file of the voice clip sounding, or asked for
   and still loading, or `None` once it has ended or was stopped,
   replaced, failed or given up on as late; a clip held by `suspend`
@@ -403,8 +462,12 @@ The sound device:
 can't mutes it (volume 0) and lets it run on silently. A held sound
 keeps the volume it is given and sounds at it when it is released, and
 `music_playing` says where the track really is: a paused track's clock
-holds, a muted one's runs. quad-snd can't pause, so `shuyi-app` mutes on it (its
-`in-house-sound` backend pauses), and the headless `Speaker` does as it does.
+holds, a muted one's runs. `shuyi-app` pauses, and the headless `Speaker` mutes.
+
+**Which sound `shuyi-app` plays through** (ADR-0066, ADR-0252): the engine's
+own mixer and output, `shuyi-sound` on `shuyi-sound-out`, in every build. The
+feature `in-house-sound` of `shuyi-app` and `shuyi` chose it while quad-snd was
+there too; it does nothing now, and its name stays (ADR-0252 §2).
 
 **Play what you are told.** Which file of a cue plays, at what volume, and
 which plays are dropped are the cue rules', which `App` applies before the
@@ -449,13 +512,25 @@ failed to load, which then plays nothing. A backend writes its
   backend's to make exact (a worker's decoder, a device's own loop range), never
   a seek at the moment it is heard. `music_playing` then says where in the track
   it is: past the region's end, back by its length each time round, so
-  `MusicClock` reads what is heard. quad-snd and the headless `Speaker` loop whole
-  tracks, and the new sound backend that replaces quad-snd (ADR-0066) plays regions;
+  `MusicClock` reads what is heard. The headless `Speaker` loops whole tracks, and
+  `shuyi-app` plays regions;
 - **provided, for sounds a game makes at run time** (`SoundRequest::Add`, ADR-0087):
   `add_sound`, which readies the samples as a sound, says the backend can't by
   default, and the cue then plays nothing, with a warning; `remove_sound` stops
   one and drops it by default, and a device that frees it says so there. Every
   backend of the engine's has both;
+- **provided, for an output that starts late** (ticket 3369): `reached(playing)`,
+  whether the output has taken a play yet. A device that wakes from a power save
+  calls back seconds after its stream opened (a Windows laptop's S/PDIF output, at
+  1.5 s), and plays what was asked meanwhile from its first frame then. While it
+  says `Some(false)`, the player holds the clocks it keeps from that play, a
+  track's seconds and the end of a voice clip or of a counted copy, at each frame,
+  and starts them at the frame that sees it taken, so `music_playing` never counts
+  a second nobody heard. It asks as it plays, so a clock read before the next frame
+  holds too. `None` by default: the
+  backend can't say, and each clock runs from the play, as on the
+  headless `Speaker`. `shuyi-app` says it from the mixer's queue
+  (`Remote::reached`);
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's
@@ -597,7 +672,8 @@ layer (`Layer::replace`). `App` asks once a frame the game runs, while debug
 tools are on or while `watches_files` (below) says so, so a build that ships asks only for a folder the game named. A backend with files to watch
 looks at them only every so often: `shuyi-app` compares the modification times
 and sizes of the folders `read_folder` read, once a second, with no clock read
-and no folder scanned when it has none. Keep what a frame shows of
+and no folder scanned when it has none; a file of a folder `read_folder_keeping`
+read whose path its filter refuses is never read or reported. Keep what a frame shows of
 `frame.reload_errors` too: a backend with a debug overlay draws them at the top
 of the frame until they clear; one without ignores them. A backend that made
 something from a file keeps it current itself: `shuyi-app` remakes the textures
@@ -661,12 +737,30 @@ whether a mouse button was pressed, the window's mode and its focus:
   nothing. Leaving fullscreen alone doesn't show the cursor.
 - It shows while the window lacks focus, so it is never hidden over
   another program.
+- It never hides on a screen played with the pointer, windowed or
+  fullscreen (ticket 2430): one whose last frame recorded at least one hit
+  area (`GlyphBuffer::hits`), a widget's whole box (`Hit::AREA`) included,
+  whatever its key bindings. `Pointed::of` reads it from the frame
+  presented, and a card's or the errors' frame has none. A screen with no
+  hit area hides the cursor as above.
 - The backend tells the system only when the answer changes. Reading the
   mouse for this is not input: nothing of it reaches the game.
 
-The web does the same, through the canvas's CSS `cursor`. A capture run
+The cursor's shape is the frame's (`Frame::cursor`, a `CursorShape`):
+`Game::cursor` chooses a hand where the pointer is over a hit area that
+can be clicked, an arrow elsewhere and over a widget's whole box, or the
+shape a screen asked for in that frame's update (`Ctx::set_cursor`, cleared
+before each update). `shuyi-app` sets it when it changes
+(`CursorLook`), as the nearest cursor miniquad 0.4.11 has, in one table
+(`cursor_icon`): `Hand` is its `Pointer`, `Text` its `Text`, `Busy` its
+`Wait`, and `Grab` its `Move`, as it has no grabbing hand. A backend with
+no cursor ignores the field, and the Harness reads it
+(`Harness::cursor_shape`).
+
+The web does the same, through the canvas's CSS `cursor` (`none` while
+hidden, else the shape's: `pointer`, `text`, `wait`, `move`). A capture run
 never reaches it. Both times are *tunable* (`CURSOR_IDLE`, `MODE_SETTLE`).
-A new desktop backend (the winit one, 3327) keeps the same rule.
+A new desktop backend (the winit one, 3327) keeps the same rules.
 
 ## Files handed in at run time (optional)
 
@@ -907,6 +1001,12 @@ log file has it too, and a panic the engine catches on purpose (a music file
 that won't decode) is logged though it makes no report. What a game's
 developer reads of it is [`crash-reports.md`](crash-reports.md).
 
+`shuyi-app` runs on the headless backend below when `SHUYI_START_CHECK` names
+a report: a shipped desktop game started with no window, for a release's
+check ([desktop.md](targets/desktop.md#a-start-without-a-window)). Its log
+goes to stderr with the default filter, and no file or crash report is
+written.
+
 ## The headless backend, as a reference
 
 `shuyi_platform::headless::HeadlessPlatform` is the smallest complete
@@ -936,6 +1036,10 @@ one side, the engine's types on the other.
 
 - [ ] A crate of its own, depending on `shuyi-platform` (and `shuyi-ui`,
       `shuyi-assets`), with the device's SDK behind it.
+- [ ] Each device crate it is built on in `tools/platform-facts.ron`: what
+      it calls on each system, read in the vendor's documentation, and a
+      guard for each behavior the backend relies on (a device that goes,
+      comes back or moves among them).
 - [ ] Each method above, and the loop calling `App::frame`.
 - [ ] `facts` from its target's profile: the profile's id, read with
       `PlatformFacts::from_profile`, never the desktop's default; and the

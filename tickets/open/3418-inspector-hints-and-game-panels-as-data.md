@@ -3,10 +3,10 @@ id: "3418"
 title: Games add inspector hints to their types and their own tool panels as data, through the contract
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3417"]
+blocked_by: ["3417", "3773"]
 nick_input: none
 completed:
 ---
@@ -52,7 +52,7 @@ editor finds it ready:
   attributes, and `check` checks them;
 - **panels** are a contract operation run in the game's tool program
   (as `bake` is, ADR-0101). It answers generic panel data (a table or a
-  property grid). A panel's edit is a `patch` (3417) on the file it
+  property grid). A panel's edit is a `patch` (3773) on the file it
   shows, so a panel never writes a file itself, and an agent can do whatever a
   panel does.
 
@@ -128,7 +128,7 @@ None.
       an optional `PanelAction`;
     - `PanelBody::Properties { value: serde_json::Value, schema:
       Schema }`: a property grid whose fields are read with `hints`;
-    - `PanelAction { label, patch }`, whose `patch` is 3417's patch.
+    - `PanelAction { label, patch }`, whose `patch` is 3773's patch.
 
     All are `#[non_exhaustive]` with constructors (ADR-0039), so a
     chart or a list can come later without a break.
@@ -144,7 +144,7 @@ None.
     (ADR-0150).
   - It is an MCP tool: its arms go in `mcp::host::one_off` and
     `mcp::description`.
-  - Applying a panel's action is 3417's patch operation, called with
+  - Applying a panel's action is 3773's patch operation, called with
     the action's `patch`. Nothing in `panels` writes a file.
 - **Hello, Grid as the worked example** (`examples/hello-grid/src/tools.rs`):
   - `Tuning`'s `trip_percent` gets `range(min = 0, max = 100)`, the
@@ -152,7 +152,7 @@ None.
   - a `tuning` panel: `Properties` of the default `Tuning`, read only;
   - a `palette` panel: a `Table` of `files/palette.ron`'s names and
     colours, each colour cell `color`, with a `PanelAction` whose patch
-    sets that colour (3417's patch, at the colour's pointer in
+    sets that colour (3773's patch, at the colour's pointer in
     `files/palette.ron`).
 - **Docs:** `docs/contract.md` gets a `panels` row and a *Hints* section
   with the table. The skill pack's `shuyi-stage-grid` skill, which
@@ -171,7 +171,7 @@ them with `hints::check`.
 - drawing hints or panels in a window: the editor (2507, parked) reads
   them;
 - the patch operation, its undo and its check against a file changed on
-  disk: 3417;
+  disk: 3773;
 - picking and dragging in the live view: 3416;
 - a panel that runs code in the editor's process, or loads a game's
   library: never (the editor stays a client of the contract);
@@ -188,7 +188,7 @@ ticket, and keep the hints, the `check` part and the ADR here.
 
 ## Implementation steps
 
-1. Read ADR-0084, ADR-0005, ADR-0028, ADR-0039 and ADR-0101. Read 3417's
+1. Read ADR-0084, ADR-0005, ADR-0028, ADR-0039 and ADR-0101. Read 3773's
    patch type, `contract/session.rs` (`Scene::shape`), `game.rs`
    (`GameTools`), `contract.rs` (`Op`, `pair`, `VERSION`),
    `contract/check.rs` and `contract/cli.rs` (`runs_the_game`).
@@ -217,7 +217,7 @@ ticket, and keep the hints, the `check` part and the ADR here.
 - [ ] `shuyi panels` in Hello, Grid lists `palette` and `tuning`.
       `shuyi panels palette --json` answers a table with one row per
       colour of `files/palette.ron`, each with an action.
-- [ ] Applying one row's action with 3417's patch operation changes
+- [ ] Applying one row's action with 3773's patch operation changes
       that colour in `files/palette.ron`, and `git diff` shows one
       line.
 - [ ] `shuyi panels nosuch` answers `SH0001` naming `palette` and
@@ -239,7 +239,7 @@ ticket, and keep the hints, the `check` part and the ADR here.
 - Property: for any `Panel` built from Hello, Grid's palette, its JSON
   answer read back gives the same panel.
 - Integration: `panels` driven through `contract::cli` and through MCP
-  on Hello, Grid; a panel action applied through 3417's patch
+  on Hello, Grid; a panel action applied through 3773's patch
   operation on a copy of the files.
 
 ## Completion notes

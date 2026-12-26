@@ -1,0 +1,10 @@
+// A rider crashes: a short burst of noise that falls and dies away.
+(
+    wave: Noise,
+    hz: 900,
+    to_hz: 150,
+    attack_ms: 2,
+    hold_ms: 60,
+    fade_ms: 260,
+    volume: 55,
+)

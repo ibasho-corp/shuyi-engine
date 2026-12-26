@@ -67,7 +67,7 @@ use crate::contract::codes::{self, Code};
 use crate::contract::export::{ExportOutput, REPORT};
 use crate::contract::session::{Session, measure_with_a_fake_clock, measured_start, process_heap};
 use crate::contract::target;
-use crate::frame_png::Script;
+use crate::frame_png::{self, Script};
 use crate::game::{GameArg, GameTools, check_start, code_of, is_unsupported};
 use crate::project::{FILE, Project};
 
@@ -244,6 +244,24 @@ pub(crate) fn usage(command: &str) -> String {
     )
 }
 
+/// `bench`'s options that take a value, which is never itself an option.
+const WITH_VALUE: [&str; 3] = ["--target", "--scenario", "--out"];
+
+/// Whether `args` ask for `bench`'s help: `--help` or `-h` in an option's
+/// place, not as the value of one (`--out --help` names a folder).
+pub(crate) fn asks_help(args: &[String]) -> bool {
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if matches!(arg.as_str(), "--help" | "-h") {
+            return true;
+        }
+        if WITH_VALUE.contains(&arg.as_str()) {
+            rest.next();
+        }
+    }
+    false
+}
+
 /// Parses `bench`'s arguments.
 pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut options = Options {
@@ -290,6 +308,10 @@ pub(crate) fn main(project: &Project, args: &[String]) -> u8 {
         eprint!("{}", codes::said("bench", code.0, &e, None));
         codes::exit_code(Some(code.0))
     };
+    if asks_help(args) {
+        println!("{}", usage(command));
+        return 0;
+    }
     let options = match parse_args(args) {
         Ok(options) => options,
         Err(e) => {
@@ -627,7 +649,7 @@ impl Built {
         let config = config.into_iter().flat_map(|c| ["--config".to_owned(), c]);
         args.splice(1..1, profile.into_iter().chain(config));
         eprintln!("bench: building the game's tool program (profile {PROFILE})");
-        let output = Command::new(crate::cargo())
+        let output = crate::cargo_command()
             .args(&args)
             .current_dir(&project.root)
             .stderr(std::process::Stdio::inherit())
@@ -1093,6 +1115,8 @@ pub(crate) fn play(
     let scenario = Scenario::read(file, &text).map_err(|e| (codes::FILE, e))?;
     check_start(game.frame_options(), &scenario.start)
         .map_err(|e| (codes::FILE, format!("{file}: start: {e}")))?;
+    let script = frame_png::check_at(&scenario.script, root)
+        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
     let mut limits = Vec::new();
     let start = || -> Result<Box<dyn Session>, String> {
         let Some(target) = target else {
@@ -1115,7 +1139,9 @@ pub(crate) fn play(
     // The start ends here: Callgrind dumps what it took apart from the
     // first frame's count.
     let _ = process_heap();
-    session.play(&scenario.script);
+    session
+        .play(&script)
+        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
     session.idle(scenario.frames);
     let read = session.perf(0, u32::try_from(PERF_FRAMES).unwrap_or(u32::MAX));
     if read.dropped > 0 {

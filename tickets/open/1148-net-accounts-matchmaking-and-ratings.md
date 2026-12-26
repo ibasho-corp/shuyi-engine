@@ -3,7 +3,7 @@ id: "1148"
 title: "Parked: Networking, step 9: accounts, a matchmaking queue, Glicko-2 ratings and verified results"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["1146", "3054"]
@@ -42,6 +42,16 @@ in `shuyi-net` seats a player in any room with a free seat, and 2616's
 queue is the other path: it picks who plays whom by rating, then hands
 the match to a room server, either 2615's `Director` in 2616's server
 (a real-time tick game) or 1146's referee (a turn game).
+
+**Accounts come from 2633 and 2634** (Nick's decision of 2026-11-28,
+`docs/decisions.md`): delve's sign-in through GitHub and Discord builds
+`shuyi_net::account` (`AccountId`, `Accounts`, sessions, bans, deleting)
+and the OAuth routes on `shuyi-server`. When this ticket is unparked, it
+builds its queue and ratings on those accounts instead of its own, and
+adds a provider (Steam, 1144 and 3037) to 2633's `Provider`.
+
+Amended 2026-12-22 (audit): keeping builds apart in the queue is this
+ticket's, moved from 2606.
 
 ## Nick input
 
@@ -84,10 +94,12 @@ our game without 0053.
     room with the matched peers' seats reserved. Reserving seats for
     named peers is new to the director: add it here, beside quick
     play's seating, which stays as 2615 built it.
-    **Either order with 2606:** if 2606 is done, the queue pools players
-    by their `Made`, takes its `Accepts` list, hands each match to the
-    referee process of its build, and its example declares accounts as
-    an `adults_only` purpose; if not, nothing to do (2606 adds it).
+    The queue pools players by their `Made`, takes 1146's `Accepts` list
+    and hands each match to the referee process of its build, so it never
+    pairs two builds.
+    **Either order with 2606:** if 2606 is done, this ticket's example
+    declares accounts as an `adults_only` purpose; if not, nothing to do
+    (2606 adds it).
   - **Ratings.** Glicko-2 via `skillratings` for one-against-one, and
     Weng-Lin for teams. Ratings update only from referee-recorded or
     re-simulated results.

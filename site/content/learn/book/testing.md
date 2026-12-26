@@ -78,6 +78,16 @@ in frames of 1/60 of a second. A test drives it and reads it:
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.
 
+## Counting memory
+
+A debug build counts its memory: some nanoseconds an allocation. To turn it off, and
+lose `perf`'s heap, in `.cargo/config.toml`:
+
+```toml
+[target.'cfg(all())']
+rustflags = ["--cfg", "shuyi_no_heap_count"]
+```
+
 ## A look
 
 Most tests shouldn't care how the game looks, so that a new color breaks nothing. A test of
@@ -155,7 +165,7 @@ want one? It can play your game a thousand times while you watch, finding the ru
 never ends, or telling you how often a player can win.
 {% end %}
 
-`shuyi_core::bots::play` lets bots play a game to its end, or to a turn limit:
+`shuyi_core::play` lets bots play a game to its end, or to a turn limit:
 
 {{ snippet(file="src/testing.rs", anchor="bot") }}
 
@@ -192,12 +202,21 @@ with `--json` for `replay`, and, when the game gives checks, whether each bot wi
 as the game wants. Twenty or a hundred tries are a sample, so each share comes with its 95%
 interval (`band 50–75% · 95% 40–58%` for 49 wins in 100): a bot is marked too hard or too easy
 only when the whole interval misses the band, and `~ maybe` when the share misses but the
-interval still reaches it. A `grid` game starts with one bot and no checks, a plain bot run.
+interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the tries
+(nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth reach the mark by
+turn 80"), which a game tuned by its pacing keeps in CI. A `grid` game starts with one bot and no
+checks, a plain bot run.
+
+A game that steps in time has no commands to pick, so its bots are **pilots**: each gives its
+seat's input every step. `RandomPilot` taps an action at random; `LookaheadPilot` tries each of
+a few moves on a copy of the game, a little way ahead, and plays the one your score likes
+best. Snake's `cargo shuyi playtest` has both play a minute 20 times, and its `playtest.ron`
+says the one that looks ahead eats more (`examples/snake/src/tools.rs`).
 
 ## Proving a level winnable
 
 A bot tells you how often a player wins. For a puzzle, you want more: that a level *can* be won
-at all. `shuyi_core::search::solve` tries every line of play, shortest first, until one reaches
+at all. `shuyi_core::solve` tries every line of play, shortest first, until one reaches
 an outcome you ask for:
 
 {{ snippet(file="src/testing.rs", anchor="solve") }}
@@ -209,10 +228,19 @@ an outcome you ask for:
   applied to the start, win, so it doubles as a replay.
 - `Solve::Exhausted`: every line was tried, and none wins. That proves the level can't be won,
   but only if `legal_commands` lists every command the game allows.
-- `Solve::LimitReached`: the search stopped at its limit first. It is never a pass. A state that
-  counts its turns, as the garden's does, is never the same as one of another turn, so a player
-  who can walk forever never runs out of new states, and a level with no win ends here, not in
-  `Exhausted`.
+- `Solve::LimitReached`: the search stopped at its limit first. It proves nothing either way. A
+  state that counts its turns, as the garden's does, is never the same as one of another turn,
+  so a player who can walk forever never runs out of new states, and a level with no win ends
+  here, not in `Exhausted`.
+
+`solve` compares whole states. A game with no luck whose state counts its turns says what to
+compare instead: it implements `SearchKey`, whose `search_key` gives everything its rules read
+and nothing they don't (not the turn), and calls `solve_keyed` with the same arguments. Each
+place is then searched once, and the line found is still a shortest one. Two states with equal
+keys must have the same legal commands, children and outcome, since the search keeps only the
+first: a turn limit `outcome` reads belongs in the key, and so does an RNG the rules draw from.
+The book's box pusher does this ([chapter 9](@/learn/book/box-pusher/09-test.md)). The garden
+draws luck every turn, so its key would differ at every step, and it is searched with `solve`.
 
 An `Err` is a bug in the game, not in the level: a command its own `legal_commands` listed that
 `apply` refused.
@@ -224,7 +252,47 @@ right for a puzzle and its seed, and it says nothing about other seeds.
 {{ snippet(file="src/testing.rs", anchor="test_solve") }}
 
 A game proves its levels in its tools' `check`, so `cargo shuyi check` fails on a level that
-can't be won: a `grid` game's tools do, with a `ContentError` on the stage's map.
+can't be won: a `grid` game's tools do, with a `ContentError` on the stage's map. A search that
+stops at its limit is a warning there instead (`ContentError::as_warning`): `check` lists it
+under `warnings` and still passes, since nothing in the files is shown wrong.
+
+## Proving a level has no dead end
+
+A level that can be won along one line can still trap a player beside it: a box pushed into a
+corner, a key spent on the wrong door. That is a **dead end**: a state the game hasn't ended,
+from which no line wins any more. A bot, a fuzzer or a playtester only finds one if it happens
+to play into it, and can never show there is none. `shuyi_core::check_no_dead_ends` can, by
+making every state the level can reach:
+
+{{ snippet(file="src/testing.rs", anchor="dead_ends") }}
+
+It takes what `solve` takes, and answers one of three:
+
+- `Liveness::Live`: every reachable state was made, and from each one the game hasn't ended,
+  the goal can still be reached.
+- `Liveness::DeadEnd { commands, dead, cut, .. }`: a proven dead end. `commands` is the
+  shortest line from the start into one, the same every run, so it replays straight into the
+  trap; `dead` counts the dead ends found. When `cut` is 0 no line into any dead end is
+  shorter. When a limit cut some states, a shorter line may lead to a state that reaches only
+  cut ones, which might still win: that state is never reported.
+- `Liveness::LimitReached`: no dead end proven, but a limit cut the search. Never a pass.
+
+A state with an outcome is an ending, never a dead end: the game told the player. So a goal
+of winning asks "can the level always still be won, unless the game has said it's lost?",
+and `|_| true` asks "can the game always still end?", a softlock check. The solver's rules
+hold: a game whose state counts its turns calls `check_no_dead_ends_keyed` with its
+`SearchKey`; every command is the searcher's, so with an opponent `Live` means some line of
+play still wins; luck is part of the state; and `Live` holds only among the commands
+`legal_commands` lists.
+
+A state is proven a dead end only once every state it can reach was made. The garden's
+player can always walk on, and its luck and turn change every step, so no state ever is:
+
+{{ snippet(file="src/testing.rs", anchor="test_dead_ends") }}
+
+A puzzle with no luck and a key, such as the book's box pusher, is the kind it proves: a
+box pushed against a wall it can't come back from answers `DeadEnd`, with the line that
+pushed it there.
 
 ## Records and replays
 
@@ -350,6 +418,67 @@ SHUYI_BLESS=1 cargo test golden
 this command finds it. Read what changed in the file before you commit it. If the game now reads
 its keys differently, blessing fails and says so, and you record the session again.
 
+## The game's scenarios
+
+A game keeps its **play guide** in `play.ron`, beside `shuyi.ron`: what the game is, what
+holds once it is won and once it is lost, and its **scenarios**. A scenario is a name, the
+game's start options, the steps a script plays, and what must hold after them, each read at a
+pointer into what `cargo shuyi run` answers:
+
+```ron
+(
+    about: "Eat food, grow, don't hit a wall or yourself.",
+    win: [],
+    lose: [Is("/scene/data/over", "true")],
+    scenarios: [
+        (name: "starts at three cells", steps: [act("Confirm")],
+         expect: [Is("/scene/data/length", "3"), Is("/top_screen", "stage")]),
+        (name: "a wall ends it", steps: [act("Confirm"), wait(5.0)],
+         expect: [Is("/scene/data/over", "true")]),
+    ],
+)
+```
+
+`Is` compares the value there, `Has` wants one, `Exists` wants the pointer to be there, and
+`Holds` finds an item in a list or a word on the `/frame`. `cargo shuyi verify` plays each
+scenario in a fresh game and judges it; it passes only when every one does, and a failure
+names the scenario, the expectation, the value it found and the frame. So "it works" is the
+engine's verdict, not your word. A game made with `shuyi new` has a `play.ron` from the
+start, and its CI runs `cargo shuyi verify` after the tests, so it judges every pull request:
+a blank game's one scenario opens the title, and a grid game's adds three of its stage (it
+starts, one step, and the goal reached by the solver's shortest winning line, which a test
+of the stage keeps in step with its map). Its `about` is a placeholder sentence: write your
+own. `cargo shuyi verify --guide` prints the guide, and an agent reads it first: the game's
+controls by screen come from its keymap file, never from `play.ron`, so they can't drift. Add
+a scenario for each thing the game must do.
+
+### When is it finished?
+
+`play.ron` also holds the game's **ship bar**, `ship:`: what a finished game has, so that you,
+or an agent working for hours alone, can check it rather than guess. `cargo shuyi verify
+--complete` plays the scenarios, then checks each part through the game's tools, never its
+code: the title opens; the menus lead into play by Confirm; play pauses; there are settings
+that rebind the keys; the HUD's values are in the scene; a scenario wins, one loses, and the
+game restarts after the end; the scene counts enough levels; `audio.ron` has music and
+sounds; there are credits; no `{{` or `TODO` is left in the text; and the web export builds.
+
+```ron
+ship: (
+    play: [act("Confirm")],              // from the title into play
+    hud: ["/scene/data/score"],          // what the HUD shows, in the scene
+    levels: (at: "/scene/data/levels", min: 3),
+),
+```
+
+`ship:` holds only the game's own facts; the rest have defaults, the engine's screens' names
+(`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of its
+own, a menu drawn over the map with the map still on top, says so in its scene and names that
+value as `pause_at: "/scene/data/paused"`. Each part missing comes with its problem code,
+`SH2201` to `SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's
+`play.ron` has the bar written out and commented, and fails it at first: no pause, no
+settings, no credits, no music, a placeholder `about`. It says nothing of how the game looks
+or whether it is fun.
+
 ## Golden values
 
 A record kept in the repository pins what the game does: its hash at every step, in a
@@ -374,7 +503,8 @@ shuyi attach` plays steps on it and takes a picture of the real window.
 
 `cargo test --workspace` runs every test, and the game's CI runs them on every pull request
 with the rest of its gates: formatting, clippy (Rust's checker of good style), `cargo shuyi
-check` (with `--target all`) and `cargo shuyi lint`. The game's `AGENTS.md` lists them.
+check` (with `--target all`) and `cargo shuyi lint`. The game's `AGENTS.md` lists the fast ones to run
+before a push, and the `shuyi-gates` skill all of them.
 
 ## When a test fails
 

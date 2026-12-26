@@ -98,9 +98,9 @@ fn each_codec_has_its_id_extensions_and_limit() {
     named(&JpegXl, "jpeg-xl", &["jxl"], MAX_PNG_BYTES);
     named(&JpegXlInfo, "jpeg-xl", &["jxl"], MAX_PNG_BYTES);
     named(&Flac, "flac", &["flac"], MAX_SOUND_BYTES);
-    named(&FlacTrack, "flac", &["flac"], MAX_SOUND_BYTES);
+    named(&FlacTrack::default(), "flac", &["flac"], MAX_SOUND_BYTES);
     named(&Mp3, "mp3", &["mp3"], MAX_SOUND_BYTES);
-    named(&Mp3Track, "mp3", &["mp3"], MAX_SOUND_BYTES);
+    named(&Mp3Track::default(), "mp3", &["mp3"], MAX_SOUND_BYTES);
 }
 
 #[test]
@@ -133,9 +133,9 @@ fn each_codec_knows_its_magic_bytes_and_no_other() {
             JpegXl.sniff(bytes),
             JpegXlInfo.sniff(bytes),
             Flac.sniff(bytes),
-            FlacTrack.sniff(bytes),
+            FlacTrack::default().sniff(bytes),
             Mp3.sniff(bytes),
-            Mp3Track.sniff(bytes),
+            Mp3Track::default().sniff(bytes),
         ]
     };
     for (i, bytes) in files.iter().enumerate() {
@@ -311,6 +311,32 @@ fn a_jpeg_xl_whose_sections_add_past_4_gib_is_refused_on_every_target() {
     assert_eq!(shown(read), refused);
 }
 
+/// `jxl-oxide` alone, with no walk of [`JpegXl`]'s first, on
+/// [`jpeg_xl_past_4_gib`]: `try_init`, where the frame's table of
+/// contents is read and where [`JpegXlInfo`] reads a size, must return an
+/// error, neither panic nor initialize nor ask for more bytes, so the
+/// format still refuses the file there, alike on every target, with the
+/// walk gone. With `jxl-frame` 0.13.3 it fails on both: natively
+/// `try_init` accepts the file (a 64-bit `usize` holds the sum, and only
+/// rendering finds the sections missing), and on wasm32 it traps,
+/// overflowing in `Toc::parse`. When a release of `jxl-frame` passes it
+/// natively and on wasm32, the walk goes (the `dependency-upkeep` skill,
+/// the `jxl` group).
+#[test]
+#[ignore = "fails until jxl-frame refuses a frame whose sections end past 4 GiB as it reads the table of contents (ticket 2285): wasm32 traps, a 64-bit target accepts it; run it natively and on wasm32 with --ignored after jxl-frame moves"]
+fn jxl_oxide_alone_refuses_sections_past_4_gib() {
+    let bytes = jpeg_xl_past_4_gib();
+    let init = std::panic::catch_unwind(|| {
+        let mut image = jxl_oxide::JxlImage::builder().build_uninit();
+        image.feed_bytes(&bytes).map_err(|e| e.to_string())?;
+        image.try_init().map(|_| ()).map_err(|e| e.to_string())
+    });
+    assert!(
+        matches!(init, Ok(Err(_))),
+        "jxl-oxide alone must refuse the file in try_init with an error: {init:?}"
+    );
+}
+
 #[test]
 fn flac_reads_a_sounds_header_and_a_tracks_length() {
     let sound = Sound::stereo(44_100).with_length_ms(Some(50));
@@ -321,7 +347,7 @@ fn flac_reads_a_sounds_header_and_a_tracks_length() {
         sample_rate: 44_100,
         length_ms: 50,
     };
-    assert_eq!(alone(&FlacTrack, "a.flac", FLAC), Ok(track));
+    assert_eq!(alone(&FlacTrack::default(), "a.flac", FLAC), Ok(track));
     // STREAMINFO's body starts at byte 8: its sample rate is the 20 bits
     // from byte 18, then three of channels, five of bits a sample, and 36
     // of the sample count.
@@ -330,7 +356,10 @@ fn flac_reads_a_sounds_header_and_a_tracks_length() {
     fast[18..21].copy_from_slice(&rate.to_be_bytes()[1..]);
     let refused = ["a.flac: 48000 Hz; must be 44100 Hz"];
     assert_eq!(shown(alone(&Flac, "a.flac", &fast)), refused);
-    assert_eq!(shown(alone(&FlacTrack, "a.flac", &fast)), refused);
+    assert_eq!(
+        shown(alone(&FlacTrack::default(), "a.flac", &fast)),
+        refused
+    );
     // A count of 0 is unknown: a sound still, but no track.
     let mut unknown = FLAC.to_vec();
     unknown[21] &= 0xf0;
@@ -338,7 +367,7 @@ fn flac_reads_a_sounds_header_and_a_tracks_length() {
     assert_eq!(alone(&Flac, "a.flac", &unknown), Ok(Sound::stereo(44_100)));
     assert_eq!(crate::audio::sound_length_ms("a.flac", &unknown), None);
     assert_eq!(
-        shown(alone(&FlacTrack, "a.flac", &unknown)),
+        shown(alone(&FlacTrack::default(), "a.flac", &unknown)),
         ["a.flac: its length can't be read (its STREAMINFO has no sample count)"]
     );
 }
@@ -354,7 +383,7 @@ fn mp3_reads_a_sounds_header_and_a_tracks_length_without_the_encoders_padding() 
         sample_rate: 44_100,
         length_ms: 50,
     };
-    assert_eq!(alone(&Mp3Track, "a.mp3", MP3), Ok(track));
+    assert_eq!(alone(&Mp3Track::default(), "a.mp3", MP3), Ok(track));
     // Without the tag, every frame is walked: three of 1,152 samples.
     let untagged = MusicTrack {
         length_ms: 78,
@@ -362,9 +391,12 @@ fn mp3_reads_a_sounds_header_and_a_tracks_length_without_the_encoders_padding() 
     };
     let sound = Sound::mono(44_100).with_length_ms(Some(78));
     assert_eq!(alone(&Mp3, "a.mp3", MP3_UNTAGGED), Ok(sound));
-    assert_eq!(alone(&Mp3Track, "a.mp3", MP3_UNTAGGED), Ok(untagged));
     assert_eq!(
-        shown(alone(&Mp3Track, "a.mp3", b"\xff\xfb")),
+        alone(&Mp3Track::default(), "a.mp3", MP3_UNTAGGED),
+        Ok(untagged)
+    );
+    assert_eq!(
+        shown(alone(&Mp3Track::default(), "a.mp3", b"\xff\xfb")),
         ["a.mp3: not an MP3 file"]
     );
 }

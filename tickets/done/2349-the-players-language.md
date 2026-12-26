@@ -1,6 +1,6 @@
 ---
 id: "2349"
-title: "The player's language: a setting per profile, an options row of the languages by their own names, the system's languages at first start, and a language's own copies of files"
+title: "The player's language: a setting per profile, an options row of the languages by their own names, and the system's languages at first start"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -361,12 +361,12 @@ follows this one. It builds game#0825 on `Settings::language` (an
       offers it only with debug tools (unit tests).
 - [x] The toy's options screen with the language row is a committed
       snapshot, reviewed with `frame-png`.
-- [x] ~~`localized_path` finds `lang/pt/files/x.png` for `pt-BR`, prefers
+- [ ] ~~`localized_path` finds `lang/pt/files/x.png` for `pt-BR`, prefers
       `lang/pt-BR/files/x.png` when that exists, and gives `x.png`
       otherwise. With `lang/pt/` left out of the bundle, it gives
       `x.png`. A copy read back from a pack equals the loose one (unit
       tests).~~ (not done: split to 2278 by the *Size* clause)
-- [x] ~~A pack with `files/` passes both readers (unit tests).~~ (not
+- [ ] ~~A pack with `files/` passes both readers (unit tests).~~ (not
       done: split to 2278 by the *Size* clause)
 - [x] The functions `languages.js` provides equal the app's imports,
       its version equals the app's, and `index.html` loads it between

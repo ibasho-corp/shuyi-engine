@@ -281,6 +281,26 @@ fn the_front_doors_own_features_need_no_row() {
     assert_eq!(checked("front-door", &files), [] as [String; 0]);
 }
 
+/// The default engine's kits are features of the front door with no crate
+/// and no row (ADR-0173); a fifth feature beside them still needs its row.
+#[test]
+fn the_default_engines_kits_need_no_row_and_a_fifth_feature_still_fails() {
+    let mut files = clean();
+    let kits = "[features]\ngrid = []\ndialogue = []\ncinematic = []\nbots = []\n";
+    let shuyi = files["crates/shuyi/Cargo.toml"].replace("[features]\n", kits);
+    files.insert("crates/shuyi/Cargo.toml".into(), shuyi.clone());
+    assert_eq!(checked("kits", &files), [] as [String; 0]);
+    let ghost = shuyi.replace("bots = []\n", "bots = []\nghost = []\n");
+    files.insert("crates/shuyi/Cargo.toml".into(), ghost);
+    assert_eq!(
+        checked("kits-ghost", &files),
+        [
+            "the shuyi crate's feature `ghost` names no row of docs/modules.md: a feature turns \
+             on a module (`ghost` is shuyi-ghost), and every module has a row"
+        ]
+    );
+}
+
 #[test]
 fn missing_files_are_errors() {
     let mut files = clean();

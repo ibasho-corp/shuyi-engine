@@ -4,8 +4,8 @@
 
 use shuyi::core::prelude::{Pos, StateHash, TickSim};
 use shuyi::prelude::grid::MapUnit;
-use shuyi::prelude::{EngineColor, UiAction};
-use snake::screens::{Over, Part, Pause, Piece, Stage};
+use shuyi::prelude::{EngineColor, PauseMenu, RunChoice, RunOver, UiAction};
+use snake::screens::{Part, Piece, Stage};
 
 use crate::{at_title, playthrough, stage};
 
@@ -41,12 +41,15 @@ fn the_pause_menus_focus_is_a_bar_that_up_and_down_move() {
     assert_eq!(on_bar(&h, "Resume"), Some(true));
     assert_eq!(on_bar(&h, "Back to the title"), Some(false));
     h.act(UiAction::Down);
-    assert_eq!(h.screen::<Pause>().map(|p| p.focus), Some(1));
+    let focused = |h: &shuyi::prelude::test::Harness<snake::Data>| {
+        h.screen::<PauseMenu>().map(PauseMenu::focused)
+    };
+    assert_eq!(focused(&h), Some(RunChoice::Title));
     assert_eq!(on_bar(&h, "Resume"), Some(false));
     assert_eq!(on_bar(&h, "Back to the title"), Some(true));
     // Down again goes back round to the first.
     h.act(UiAction::Down);
-    assert_eq!(h.screen::<Pause>().map(|p| p.focus), Some(0));
+    assert_eq!(focused(&h), Some(RunChoice::Resume));
 }
 
 #[test]
@@ -85,7 +88,7 @@ fn every_screen_is_listed_and_declares_its_actions() {
             ("title", Some(vec![Confirm, Cancel])),
             ("stage", Some(vec![Up, Down, Left, Right, Cancel])),
             ("pause", Some(vec![Up, Down, Confirm, Cancel])),
-            ("over", Some(vec![Confirm, Cancel])),
+            ("over", Some(vec![Up, Down, Confirm, Cancel])),
         ]
     );
 }
@@ -97,9 +100,11 @@ fn a_frames_hash_is_the_runs_and_the_end_screen_holds_its_score() {
     assert_eq!(h.game().state_hash(), Some(StateHash(run.snake.hash())));
     assert_ne!(h.game().state_hash(), Some(StateHash::default()));
     let over = h
-        .screen::<Over>()
+        .screen::<RunOver>()
         .unwrap_or_else(|| panic!("no end screen"));
-    assert_eq!((over.score, over.length), (1, 4));
+    let lines: Vec<String> = over.lines().iter().map(|l| h.ctx().label(l)).collect();
+    assert_eq!(lines, ["Score 1 · length 4"]);
+    assert_eq!(h.ctx().label(over.title()), "Game over");
 }
 
 #[test]

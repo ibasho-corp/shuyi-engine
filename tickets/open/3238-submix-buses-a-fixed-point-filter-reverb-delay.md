@@ -3,7 +3,7 @@ id: "3238"
 title: The mixer has submix buses with a fixed-point filter, then reverb and delay
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -18,8 +18,7 @@ completed:
 The engine's own mixer (`shuyi-sound`, ticket 3030,
 [ADR-0073](../../docs/adr/0073-the-mixers-seams-commands-as-words-in-a-safe-ring-streams-through-a-workers-ring-and-a-bank-of-sounds.md))
 adds every voice straight into one `i32` block and clamps it to `i16`
-(`crates/sound/src/mix.rs`, `Mixer::render` at line 585, `clamp` at
-line 616). There is no bus and no place to put an effect. Sound groups
+(`crates/sound/src/mix.rs`, `Mixer::render` and `clamp`). There is no bus and no place to put an effect. Sound groups
 ([ADR-0091](../../docs/adr/0091-sound-groups-the-players-volumes-as-a-tree-of-groups-on-a-loudness-curve-worked-out-before-any-backend.md),
 2342) and ducking
 ([ADR-0099](../../docs/adr/0099-ducking-rules-in-the-audio-manifest-a-voice-the-device-reports-and-a-straight-line-in-whole-milliseconds-in-shuyi-ui.md),
@@ -43,15 +42,26 @@ platformer adds an echo in a cave level. Godot (bus effects), GameMaker
 (bus effects), LÖVE (`setFilter`, `setEffect`) and Unity (`AudioMixer`)
 all have this.
 
-Why now: the in-house mixer is about to become the default (3084), and
-the first release (2005) makes its public items something a game builds
-on; Nick ruled out breaking runs after the MVP (2026-11-14, in 3084's
-scope). The audit said a bus graph added later would break the API. That
-is mostly not so: `Params` and `Config` are `#[non_exhaustive]` with
-constructors (ADR-0039), `AudioFrame` is `#[non_exhaustive]` and built
-with `AudioFrame::new`, and a new `Backend` method can have a default
-body. So the seam can be additive. The ADR this ticket writes checks
-that, item by item, before any code.
+**From 3079 (done):** the in-house mixer is the engine's one sound on the
+desktop and the web
+([ADR-0252](../../docs/adr/0252-quad-snd-is-removed.md)), so effects sound
+in every such build. The Playdate plays through its own device
+(`crates/playdate/src/audio.rs`), which has no buses of ours.
+
+Nick ruled out breaking runs after the MVP (2026-11-14, in 3084's scope).
+The seam can be additive: `Params` and `Config` are `#[non_exhaustive]`
+with constructors (ADR-0039), `AudioFrame` is `#[non_exhaustive]` and
+built with `AudioFrame::new`, and a new `Backend` method can have a
+default body. The ADR this ticket writes checks that, item by item,
+before any code.
+
+Two later tickets need more of an effect than on and off: a zone sets its
+bus's effects by how far in the listener is, and a mix snapshot blends
+effect values. So the call this ticket ships takes a level.
+
+Amended 2026-12-22 (audit): a screen sets an effect's level, not only on
+and off; the removed sound backend is gone from the text; and the split
+names the tickets that need the part split off.
 
 ## Nick input
 
@@ -73,8 +83,13 @@ None.
     still takes no lock and allocates nothing;
   - an effect is set and faded through the command ring, so a change
     never clicks;
-  - quad-snd and every other backend without buses play the dry mix,
-    and say so (a backend's own doc and `docs/platform-backends.md`);
+  - two effects for one slot of a group's bus (two filters, or a hall's
+    and a cave's reverb). The default to settle: the manifest may name
+    both, and the slot holds one at a time. A slot takes new settings only
+    while its wet level is 0, so raising the second fades the first to dry
+    first;
+  - a backend without buses (the Playdate's own audio) plays the dry mix,
+    and says so (its own doc and `docs/platform-backends.md`);
   - which new public items are additive, and that none breaks.
 - **Buses in `shuyi-sound`.** `Config::with_buses(count)`,
   `Params::with_bus(bus)`, a bus's parent, and `render` adding each bus
@@ -94,9 +109,11 @@ None.
   whether it starts on. It is checked like `ducks` (an unknown group, a
   cutoff past half the output rate, a Q of 0). A manifest without the
   list sounds as before.
-- **Turning an effect on from a screen.** `Ctx::set_effect(id, on)` in
-  `shuyi-ui`, faded in a straight line in whole milliseconds as ducking
-  is (ADR-0099). `AudioFrame` gets a `Copy` view of each effect's level
+- **An effect's level from a screen.** `Ctx::set_effect_level(id, level,
+  over_ms)` in `shuyi-ui`: the wet level in 1/4096, 0 dry and 4,096 full,
+  reached in a straight line in whole milliseconds as ducking is
+  (ADR-0099). `Ctx::set_effect(id, on)` is its two ends, over the
+  manifest's fade. `AudioFrame` gets a `Copy` view of each effect's level
   (`AudioFrame::with_effects`), and the shared player (ADR-0063) hands
   changes to a new `Backend` method whose default does nothing.
 - **The in-house backend** (`crates/app/src/audio/in_house.rs`) makes
@@ -117,30 +134,30 @@ None.
   copied from its code, and the ADR says so.
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 4146 (reverb zones),
+  4147 (sidechain compression, mix snapshots);
 - The master limiter and the count of clipped frames: 3239's.
 - A compressor, a sidechain, sends between buses, snapshots, chorus,
   EQ with more bands, and a game's own effect code: each a ticket when
   a game asks.
 - Positional sound, occlusion and reverb zones (2363 and 2911 are
   parked, and leave reverb zones out themselves).
-- Effects on quad-snd, macroquad's audio, the web's older path or the
-  Playdate's own audio: they play the dry mix.
+- Effects on the Playdate's own audio: it plays the dry mix.
 - Saving an effect's state in the settings: it is the game's state, not
   the player's.
 - An option row for effects.
 
 **Estimated size:** about 2,600 lines (code 1,300, tests 950, docs 350).
 
-**Split:** past 1,000 lines, split off steps 8–10 (the delay, the reverb
-and their goldens) into a new ticket, After MVP, blocked by this one.
-
-**Either order with 3084:** if 3084 is done, the in-house backend is the
-default and effects sound in a default build: say so in the ADR and in
-`docs/platform-backends.md`, and note that a build on quad-snd
-(`default-features = false`) plays the dry mix; if not, effects sound
-only with `shuyi-app`'s `in-house-sound` feature, and nothing in 3084
-changes (its matrix compares the dry mix, which this ticket keeps
-sample-for-sample).
+**Split:** this is 2 PRs, decided now. This one is the ADR, the buses, the
+filter, the manifest's effects and the level call (steps 1–7 and 11).
+Before any code, file steps 8–10 (the delay, the reverb, their golden
+rows, criteria and docs) as a new ticket, After MVP, blocked by this one.
+In the same PR, add it to the `blocked_by` of 4146 (reverb zones) and 2933
+(whose research on convolution reverb starts from what shipped), which are
+blocked by this ticket and need that part; 4145 and 4147 need only this one. Take
+the moved part out of this ticket's title, heading, scope and criteria.
 
 **Either order with 3239:** if 3239 is done, the master bus's chain
 ends at its limiter: the buses add into master, then the limiter runs,
@@ -175,8 +192,8 @@ sum this ticket leaves in `render`).
    entry type, and its checks, each with a problem code. Update
    `docs/formats.md`'s audio manifest part.
 6. **Screens and the frame.** In `shuyi-ui`: effect levels faded like
-   `DuckState` (`crates/ui/src/audio/duck.rs`), `Ctx::set_effect`, and
-   the levels in `FrameOutput`. In `shuyi-platform`: `AudioFrame`'s
+   `DuckState` (`crates/ui/src/audio/duck.rs`), `Ctx::set_effect_level`
+   and `set_effect`, and the levels in `FrameOutput`. In `shuyi-platform`: `AudioFrame`'s
    effects view and `with_effects`, the player handing a change to a new
    `Backend` method with a default body, and the headless `Speaker`
    recording levels.
@@ -225,7 +242,13 @@ sum this ticket leaves in `render`).
 - [ ] A screen that calls `Ctx::set_effect("muffle", true)` leaves the
       headless `Speaker` holding the effect's level rising to full over
       its fade.
-- [ ] The quad-snd backend builds and plays unchanged; its doc says
+- [ ] A level of 2,048 gives half of each side: each sample is the mean of
+      the dry and the full-wet sample, within one step.
+- [ ] With two filters on one group, raising the second takes the first to
+      0 before the slot's settings change, and it doesn't click: on a sine,
+      the largest step between neighbouring samples stays within 1 % of
+      full scale of the largest with either filter alone.
+- [ ] The Playdate's backend builds and plays unchanged; its doc says
       effects are not played there.
 - [ ] Delay: an impulse comes back after the set delay, to the frame,
       lowered by the feedback each time round.
@@ -248,8 +271,8 @@ sum this ticket leaves in `render`).
   (no output past full scale grows from a bounded input over 10 seconds
   of noise); any bus tree adds into master exactly once.
 - Snapshot / integration: golden rows in `mix_golden.rs`; the manifest's
-  checks with problem codes; a `shuyi-ui` test of `Ctx::set_effect`
-  through the headless `Speaker`; `mix_alloc.rs` with every slot on;
+  checks with problem codes; a `shuyi-ui` test of `Ctx::set_effect_level`
+  and `set_effect` through the headless `Speaker`; `mix_alloc.rs` with every slot on;
   the sound parity speed cell (`crates/xtask/src/sound_parity/mixer.rs`)
   records a block's render time with reverb on beside one without.
 

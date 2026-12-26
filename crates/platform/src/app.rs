@@ -58,6 +58,7 @@ use shuyi_core::made::Made;
 use shuyi_core::{StateHash, state_hash};
 use shuyi_ui::audio::{AudioRequest, Gains, MusicCommand};
 use shuyi_ui::frame::Rgb;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::onebit::luminance;
 use shuyi_ui::frame_cap::Pacing;
 use shuyi_ui::input::frame_seconds;
@@ -66,6 +67,7 @@ use shuyi_ui::perf::{
     FrameRecord, HeapSnapshot, MemoryScopes, PERF_FRAMES, PerfClock, PerfRing, TagClass,
 };
 use shuyi_ui::player_files::FileRequest;
+use shuyi_ui::screens::run::PauseMenu;
 use shuyi_ui::settings::{Background, BackgroundAudio, GameSettings};
 use shuyi_ui::storage::Storage;
 use shuyi_ui::system_keyboard::TextAnswer;
@@ -312,7 +314,8 @@ pub type LookOf<G> = fn(&G) -> Look<'_>;
 /// [`LowBattery`](SystemEvent::LowBattery) it is where the game saves what
 /// it hasn't; on [`FocusLost`](SystemEvent::FocusLost), whose held input
 /// `App` has let go of and whose [`GameSettings::BACKGROUND`] it applies,
-/// it may do more (open a pause menu).
+/// it may do more (open a pause menu: the engine's opens before the hook
+/// runs over a screen the start names, [`Start::pause_on_focus_lost`]).
 pub type SystemHook<G> = fn(&mut Game<G>, SystemEvent);
 
 /// The game's own state hash, for the frame's hash ([`Start::state_hash`]).
@@ -345,6 +348,12 @@ pub struct Start<G: GameData> {
     /// What the game does without focus, in place of its settings'
     /// [`GameSettings::BACKGROUND`], if it says.
     pub background: Option<Background>,
+    /// How the card fills the window, in place of the settings'
+    /// [`GameSettings::DEFAULT_SCALE`], if the game says.
+    pub scale: Option<ScaleMode>,
+    /// The screen over which a lost focus opens the engine's pause menu,
+    /// if the game names one ([`Start::pause_on_focus_lost`]).
+    pub pause_over: Option<&'static str>,
 }
 
 impl<G: GameData> Start<G> {
@@ -387,6 +396,8 @@ impl<G: GameData> Start<G> {
             state_hash: None,
             crash_record: None,
             background: None,
+            scale: None,
+            pause_over: None,
         }
     }
 
@@ -400,10 +411,33 @@ impl<G: GameData> Start<G> {
         self
     }
 
+    /// The same start with its card filling the window by `mode`, in place
+    /// of the settings' [`GameSettings::DEFAULT_SCALE`]: for a game whose
+    /// data answers [`GameData::default_scale`] with another. The game's
+    /// own frames ask its data.
+    #[must_use]
+    pub fn scale(mut self, mode: ScaleMode) -> Self {
+        self.scale = Some(mode);
+        self
+    }
+
     /// The same start with the game's hook for the system's events.
     #[must_use]
     pub fn on_system(mut self, hook: SystemHook<G>) -> Self {
         self.on_system = Some(hook);
+        self
+    }
+
+    /// The same start where the window losing focus
+    /// ([`SystemEvent::FocusLost`]) while the screen named `screen` is on
+    /// top (a game's stage) opens the engine's pause menu over it
+    /// ([`PauseMenu`]), before the game's hook hears the event. Over any
+    /// other screen, the pause menu itself included, nothing opens.
+    ///
+    /// [`PauseMenu`]: shuyi_ui::screens::run::PauseMenu
+    #[must_use]
+    pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
+        self.pause_over = Some(screen);
         self
     }
 
@@ -723,12 +757,19 @@ pub struct App<G: GameData> {
     phase: Phase<G>,
     look: Option<LookOf<G>>,
     on_system: Option<SystemHook<G>>,
+    /// The screen over which a lost focus opens the pause menu
+    /// ([`Start::pause_on_focus_lost`]).
+    pause_over: Option<&'static str>,
     clock: Clock,
     suspended: bool,
     focused: bool,
     /// What the game does without focus: its settings'
     /// [`GameSettings::BACKGROUND`], or its start's [`Start::background`].
     background: Background,
+    /// How the loading card fills the window: the settings'
+    /// [`GameSettings::DEFAULT_SCALE`], or its start's [`Start::scale`]
+    /// (the player's settings aren't read yet).
+    card_scale: ScaleMode,
     quit: bool,
     lists: Lists<G::Voice>,
     /// The cue rules (ADR-0139): each sound's file and volume, and the
@@ -788,6 +829,8 @@ impl<G: GameData> App<G> {
             state_hash,
             crash_record,
             background,
+            scale,
+            pause_over,
         } = start;
         let mut app = Self::in_phase(
             Phase::Loading {
@@ -801,8 +844,12 @@ impl<G: GameData> App<G> {
         app.made = made;
         app.game_hash = state_hash;
         app.crash_record = crash_record;
+        app.pause_over = pause_over;
         if let Some(policy) = background {
             app.background = policy;
+        }
+        if let Some(mode) = scale {
+            app.card_scale = mode;
         }
         app
     }
@@ -827,10 +874,12 @@ impl<G: GameData> App<G> {
             phase,
             look,
             on_system,
+            pause_over: None,
             clock: Clock::default(),
             suspended: false,
             focused: true,
             background: <G::Settings as GameSettings>::BACKGROUND,
+            card_scale: <G::Settings as GameSettings>::DEFAULT_SCALE,
             quit: false,
             lists: Lists {
                 input: Vec::new(),
@@ -878,6 +927,13 @@ impl<G: GameData> App<G> {
         self.on_system = Some(hook);
     }
 
+    /// Opens the engine's pause menu over the screen named `screen` when
+    /// the window loses focus with it on top
+    /// ([`Start::pause_on_focus_lost`]).
+    pub fn set_pause_on_focus_lost(&mut self, screen: &'static str) {
+        self.pause_over = Some(screen);
+    }
+
     /// Runs one frame at `now` on the backend's clock: the system's events,
     /// then the input, the game's update and its fixed steps, the audio,
     /// and the frame to present. The time since the last frame is what the
@@ -912,7 +968,7 @@ impl<G: GameData> App<G> {
         match &self.phase {
             Phase::Loading {
                 card, shown: true, ..
-            } => platform.present(&card_frame::<G>(card, self.load_ran.progress)),
+            } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
             Phase::Running(game) => present_tagged(platform, game, self.look),
             Phase::Failed(errors) => platform.present(&Frame::new(Show::Errors(errors))),
@@ -1209,8 +1265,14 @@ impl<G: GameData> App<G> {
                 self.focused = false;
                 // A window without focus hears no release: let go now, so
                 // nothing held repeats while the player is elsewhere.
+                let over = self.pause_over;
                 if let Some(game) = self.game_mut() {
                     game.forget_held_input();
+                    // Never over the pause menu itself, if a game names it.
+                    let top = game.top_screen();
+                    if over.is_some() && top == over && top != Some(PauseMenu::NAME) {
+                        game.push(Box::new(PauseMenu::new()));
+                    }
                 }
             }
             SystemEvent::FocusGained => {
@@ -1262,7 +1324,7 @@ impl<G: GameData> App<G> {
                     loading = load.take();
                 } else {
                     *shown = true;
-                    platform.present(&card_frame::<G>(card, self.load_ran.progress));
+                    platform.present(&card_frame(card, self.load_ran.progress, self.card_scale));
                     drain(platform, &mut self.lists.input);
                 }
             }
@@ -1375,7 +1437,7 @@ impl<G: GameData> App<G> {
             Ran::More(step) => {
                 if let Phase::Loading { card, load, .. } = &mut self.phase {
                     *load = Some(Pending::Next(step));
-                    platform.present(&card_frame::<G>(card, self.load_ran.progress));
+                    platform.present(&card_frame(card, self.load_ran.progress, self.card_scale));
                     self.load_ran.left = true;
                 }
             }
@@ -1664,12 +1726,11 @@ impl<G: GameData> App<G> {
     }
 }
 
-/// The frame of the loading `card`, with the load's last `count`.
-/// The loading card's frame, at the game's scale (`G`'s
-/// [`GameSettings::DEFAULT_SCALE`]: the player's settings aren't read yet).
-fn card_frame<G: GameData>(card: &Card, count: Option<(u32, u32)>) -> Frame<'_> {
+/// The frame of the loading `card`, with the load's last `count`, filling
+/// the window by `scale`.
+fn card_frame(card: &Card, count: Option<(u32, u32)>, scale: ScaleMode) -> Frame<'_> {
     let mut frame = Frame::new(Show::Card(card)).with_loading(count);
-    frame.scale = <G::Settings as GameSettings>::DEFAULT_SCALE;
+    frame.scale = scale;
     frame
 }
 
@@ -1681,12 +1742,17 @@ fn drain(platform: &mut impl Platform, input: &mut Vec<RawInputEvent>) {
 }
 
 /// Has `game` print wide what the font atlas of its `look` has wide
-/// ([`Game::set_widths`]), which draws it again if that changed: once it
-/// has loaded, and after its files change, as the atlas may have.
+/// ([`Game::set_widths`]), which draws it again if that changed, and
+/// lets its text boxes take only the characters the atlas draws
+/// ([`Ctx::font_chars`](shuyi_ui::Ctx::font_chars)): once it has loaded,
+/// and after its files change, as the atlas may have.
 fn use_look_widths<G: GameData>(game: &mut Game<G>, look: Option<LookOf<G>>) {
     if let Some(look) = look {
-        let widths = CellWidths::of(look(&game.ctx().game).font);
+        let font = look(&game.ctx().game).font;
+        let widths = CellWidths::of(font);
+        let drawn = font.drawn().collect();
         game.set_widths(widths);
+        game.set_font_chars(Some(drawn));
     }
 }
 
@@ -1813,8 +1879,8 @@ fn step<G: GameData>(
     }
 }
 
-/// Presents `game`'s last frame, on its background, in the window mode
-/// and at the frame cap its settings ask for.
+/// Presents `game`'s last frame, on its background, in the window mode,
+/// at the frame cap and the scale its settings ask for.
 fn present_game<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
@@ -1831,7 +1897,9 @@ fn present_game<G: GameData>(
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
     frame.reload_errors = ctx.reload_errors();
-    frame.scale = <G::Settings as GameSettings>::DEFAULT_SCALE;
+    frame.scale = ctx.scale_mode();
+    frame.typing = ctx.is_taking_text();
+    frame.cursor = game.cursor();
     platform.present(&frame);
 }
 

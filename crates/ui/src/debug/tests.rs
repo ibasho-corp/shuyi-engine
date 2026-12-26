@@ -17,6 +17,23 @@ fn frame(actions: &[Action]) -> FrameInput {
     FrameInput::new(actions.to_vec(), 0.0, vec![])
 }
 
+/// The text of each key span of `text` (the arrows' span too), in order.
+pub(super) fn keys(text: &StyledText) -> Vec<String> {
+    let key = |s: &&crate::text::TextSpan| s.role.is_some();
+    text.spans()
+        .iter()
+        .filter(key)
+        .map(|s| s.text.clone())
+        .collect()
+}
+
+/// `F2 debug`, `F2` in a key span, as [`hint`] gives it on the toy game.
+fn f2_debug() -> StyledText {
+    let mut hint = StyledText::new();
+    hint.push_key("F2").push_plain(" debug");
+    hint
+}
+
 fn row(buf: &GlyphBuffer, y: i32) -> String {
     (0..i32::from(buf.width()))
         .map(|x| buf.get(x, y).map_or(' ', |c| c.glyph))
@@ -26,7 +43,12 @@ fn row(buf: &GlyphBuffer, y: i32) -> String {
 #[test]
 fn the_hint_names_the_key_only_with_debug_tools() {
     let mut c = ctx();
-    assert_eq!(hint(&c).as_deref(), Some("F2 debug"));
+    let shown = hint(&c).expect("debug tools are on");
+    assert_eq!(shown.plain(), "F2 debug");
+    assert_eq!(keys(&shown), ["F2"]);
+    // The Debug key is keyboard-only: a key span with a controller in use.
+    c.device = crate::input::state::Device::Pad(crate::input::pad::PadKind::Xbox);
+    assert_eq!(hint(&c), Some(f2_debug()));
     c.debug_tools = false;
     assert_eq!(hint(&c), None);
 }
@@ -51,7 +73,7 @@ fn the_hint_is_right_aligned_and_skipped_over_text() {
     let empty_row = || GlyphBuffer::new(20, 1, Cell::new(' ', black, black));
     let mut buf = empty_row();
     buf.print(0, 0, "0123456789", black, black);
-    glyph::paint_hint(&c.palette, "F2 debug", &mut buf, 0);
+    glyph::paint_hint(&c.palette, &f2_debug(), &mut buf, 0);
     assert_eq!(row(&buf, 0), "0123456789 F2 debug ");
     assert_eq!(
         buf.get(11, 0).unwrap().fg,
@@ -61,14 +83,34 @@ fn the_hint_is_right_aligned_and_skipped_over_text() {
     for end in ["01234567890", "0123456789 F2 debu"] {
         let mut buf = empty_row();
         buf.print(0, 0, end, black, black);
-        glyph::paint_hint(&c.palette, "F2 debug", &mut buf, 0);
+        glyph::paint_hint(&c.palette, &f2_debug(), &mut buf, 0);
         assert_eq!(row(&buf, 0).trim_end(), end);
     }
     // Text after the hint's cells (the right margin) doesn't matter.
     let mut buf = empty_row();
     buf.print(19, 0, "x", black, black);
-    glyph::paint_hint(&c.palette, "F2 debug", &mut buf, 0);
+    glyph::paint_hint(&c.palette, &f2_debug(), &mut buf, 0);
     assert_eq!(row(&buf, 0), "           F2 debugx");
+}
+
+/// Where the buffer draws key caps, the hint's key is one:
+/// its box in the key's cells, the hint still right-aligned one cell in.
+#[test]
+fn the_hint_s_key_is_a_cap_where_the_buffer_draws_caps() {
+    use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
+    let c = ctx();
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(20, 1, Cell::new(' ', black, black));
+    let fill = Some(c.palette.engine(EngineColor::Accent));
+    let caps = KeyCaps::with_colors(KeyCapStyle::new(), (fill, fill), buf.widths(), buf.spec());
+    buf.set_key_caps(Some(caps));
+    glyph::paint_hint(&c.palette, &f2_debug(), &mut buf, 0);
+    assert_eq!(row(&buf, 0), "          F2  debug ");
+    let cell_w = i32::from(buf.spec().cell_w);
+    let boxes = buf.overlays();
+    assert!(!boxes.is_empty(), "no cap");
+    let key = 10 * cell_w..13 * cell_w;
+    assert!(boxes.iter().all(|o| key.contains(&o.rect.x)), "{boxes:?}");
 }
 
 /// Two tools: one that opens the gallery, one that counts its runs and
@@ -202,7 +244,8 @@ fn the_view_is_the_title_the_tools_and_the_help() {
         view.menu.focused().map(|i| c.label(&i.label)).as_deref(),
         Some("Count: 0")
     );
-    assert_eq!(view.help, "arrows move · f choose · d back");
+    assert_eq!(view.help.plain(), "arrows move · f choose · d back");
+    assert_eq!(keys(&view.help), ["arrows", "f", "d"]);
     // Drawing is the skin painting the view: the title, the menu centred
     // under it, the help at the bottom.
     let black = c.palette.engine(EngineColor::Background);
@@ -215,7 +258,7 @@ fn the_view_is_the_title_the_tools_and_the_help() {
         "{}",
         row(&drawn, 12)
     );
-    assert_eq!(row(&drawn, 19).trim(), view.help);
+    assert_eq!(row(&drawn, 19).trim(), view.help.plain());
     let got = row(&drawn, 0);
     assert!(got.trim().is_empty(), "{got:?}");
 }
@@ -232,12 +275,14 @@ fn the_debug_view_with_no_channel_offered_says_so_and_closes_on_cancel() {
     );
     let view = s.view(&c);
     assert_eq!(view.title, "Debug view");
-    assert_eq!(view.status, "Game running · F3 pause");
+    assert_eq!(view.status.plain(), "Game running · F3 pause");
+    assert_eq!(keys(&view.status), ["F3"]);
     assert_eq!(
         view.empty.as_deref(),
         Some("No screen offers a channel yet")
     );
-    assert_eq!(view.help, "arrows move · f change · d back");
+    assert_eq!(view.help.plain(), "arrows move · f change · d back");
+    assert_eq!(keys(&view.help), ["arrows", "f", "d"]);
     let black = c.palette.engine(EngineColor::Background);
     let spec = crate::frame::console::ConsoleSpec::text(40, 20);
     let mut drawn = GlyphBuffer::with_spec(spec, Cell::new('x', black, black));
@@ -327,10 +372,14 @@ fn the_debug_view_moves_slow_motion_through_its_speeds_and_says_the_game_is_paus
         Some("  1/4x")
     );
     c.debug_view.set_paused(true);
-    assert_eq!(s.view(&c).status, "Game paused · F4 step · F3 run");
+    assert_eq!(s.view(&c).status.plain(), "Game paused · F4 step · F3 run");
+    assert_eq!(keys(&s.view(&c).status), ["F4", "F3"]);
     c.debug_view.step();
     assert!(c.debug_view.take_step());
-    assert_eq!(s.view(&c).status, "Game paused, step 1 · F4 step · F3 run");
+    assert_eq!(
+        s.view(&c).status.plain(),
+        "Game paused, step 1 · F4 step · F3 run"
+    );
 }
 
 /// A sample panel: a row of `#`s from `top`.
@@ -457,4 +506,22 @@ fn the_debug_screens_declare_their_actions() {
     let spec = crate::frame::console::ConsoleSpec::text(100, 32);
     let sampler = GlyphSamplerScreen::new(&c, spec, &['a'], panels);
     assert_eq!(Screen::<Toy>::actions(&sampler), Some(vec![Cancel]));
+}
+
+#[test]
+fn every_debug_screen_is_found_by_its_type() {
+    // A game's test, or an outside module's, reads a debug screen through
+    // `Harness::screen` (ticket 3518): each answers `as_any` as itself.
+    fn found<T: Screen<Toy> + 'static>(screen: &T) -> bool {
+        screen
+            .as_any()
+            .and_then(<dyn core::any::Any>::downcast_ref::<T>)
+            .is_some()
+    }
+    let c = ctx();
+    let runs = Rc::new(Shared::new(0));
+    assert!(found(&menu(&c, &runs)));
+    assert!(found(&DebugViewScreen::new(&c)));
+    let spec = crate::frame::console::ConsoleSpec::text(100, 32);
+    assert!(found(&GlyphSamplerScreen::new(&c, spec, &['a'], panels)));
 }

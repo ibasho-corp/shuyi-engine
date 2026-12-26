@@ -11,7 +11,6 @@
 //! with `include_str!`.
 
 use shuyi_cli::prelude::{GameTools, Record};
-use snake::tools::Tools;
 
 /// The checked-in record.
 const RECORD: &str = "tests/records/seed-1.ron";
@@ -23,7 +22,7 @@ fn the_records_steps_give_their_golden_hashes() {
         file: RECORD.to_owned(),
         text: include_str!("records/seed-1.ron").to_owned(),
     };
-    let run = Tools::new(snake::game())
+    let run = snake::tools::tools()
         .replay(&record)
         .unwrap_or_else(|e| panic!("{e}"));
     for step in &run.steps {

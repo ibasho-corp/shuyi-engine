@@ -10,6 +10,7 @@
 //! --- overlays ---
 //! over  18,46 11x2  hp_mid
 //! over  sprite 8,8 80x80  images/test_card.png 0,0 16x16
+//! over  text 8,96 30x8  fonts/ui "Score 100"
 //! ```
 //!
 //! Each distinct (fg, bg) pair gets a key in first-seen order (row-major):
@@ -30,10 +31,16 @@
 //! image's path in the asset bundle, and the part of the image shown
 //! (`src`). After that come, only when they aren't the default, ` flip`,
 //! ` opacity=N` (below 255), ` bright=N` (below 255: darkened),
-//! ` solid=colour`, ` dimmed` or
-//! ` shade=grey:red,green,blue` (how its pixels are coloured; a
-//! shade is a light's numbers in thousandths) and
-//! ` clip=x,y wxh` (not all of `dest` is drawn). A painted picture
+//! ` solid=colour`, ` dimmed`,
+//! ` shade=grey:red,green,blue` or ` tint=colour` (how its pixels are
+//! coloured; a shade is a light's numbers in thousandths), ` blend=add`
+//! or ` blend=multiply` (not laid over what is under it), ` marks=N`, ` inside=N` or ` edge=N/W` (which
+//! mask it makes, or is drawn inside or on the edge of, `W` console pixels
+//! wide), ` clip=x,y wxh` (not all of `dest` is drawn), a half-step nine-slice's
+//! ` band=…` and ` sort=z,y,order` (its [`SortKey`], not the default).
+//! A rectangle's line is followed, only when they aren't the default, by
+//! ` opacity=N` (below 255), ` blend=add` or ` blend=multiply`, and
+//! ` sort=z,y,order`. A painted picture
 //! (ADR-0078) is `layer  painted x,y wxh  id WxH kind rN hash`: where it is
 //! drawn (`dest`), the picture's id, its size, `rgba`, `indexed` or
 //! `one-bit`, its revision and the FNV hash of its pixels, palette and mask
@@ -41,6 +48,23 @@
 //! `id missing` when the frame's table lacks it. After that come
 //! ` src=x,y wxh` (not the whole picture), ` bright=N` and ` clip=x,y wxh`,
 //! only when they aren't the default.
+//!
+//! A text run ([`GlyphBuffer::add_text`], ADR-0178) prints one line, where
+//! its first sprite still shown is, and its sprites print nothing on their
+//! own:
+//!
+//! ```text
+//! over  text 11,3 48x11  fonts/ui "Score 100" solid=highlight outline=#000000 shadow=#000000:1,1 align=center
+//! ```
+//!
+//! After the layer come `text`, the run's [`rect`](crate::frame::TextRun::rect),
+//! its font's id and its text, quoted as Rust's `{:?}` prints a `str`.
+//! Then, each only when it is set: ` solid=colour` (every glyph in one
+//! colour), ` outline=colour`, ` shadow=colour:dx,dy`, ` align=center` or
+//! ` align=right`, ` width=N` (its `max_width`), ` lines=N` (its
+//! `max_lines`), ` bright=N` (its first sprite's brightness, below 255:
+//! [`GlyphBuffer::fade`]), and last ` cut` (some of it isn't shown,
+//! [`TextRun::cut`](crate::frame::TextRun::cut)).
 //!
 //! A gizmo of the debug view (ADR-0085) is `over  gizmo channel role` and
 //! its shape: `rect x,y wxh`, `line x,y x,y` (from, to), `cross x,y n`
@@ -64,12 +88,28 @@
 //! 2,0  +3,+1 bold
 //! ```
 //!
+//! A frame with a [`Veil`](crate::frame::Veil) has a line
+//! `--- veil: colour alpha ---` (the colour as the legend prints it), and
+//! one showing a screen transition look a line
+//! `--- transition: fade 375/1000 ---` (the look's name and how far it is,
+//! [`TransitionNote`](crate::frame::TransitionNote)), and one moved by a
+//! shake a line `--- shake: dx,dy ---` (whole console pixels,
+//! [`GlyphBuffer::set_shake`]), in that order, after the glyph styles and
+//! before the backdrop, each only when present:
+//!
+//! ```text
+//! --- veil: black 128 ---
+//! --- transition: fade 375/1000 ---
+//! --- shake: 2,-1 ---
+//! ```
+//!
 //! A see-through cell gets a key of its own, whose legend line
 //! says `bg:see-through`: in the colour rows a hole can't be taken for a
 //! blank cell. When the buffer has a backdrop, a line
 //! `--- backdrop: clip x,y wxh  origin x,y  zoom N ---` follows (the window
 //! in console cells, the scene pixel at its top-left to a tenth of a pixel,
-//! the zoom) and then the scene's own snapshot, in this same format.
+//! the zoom, or `half` for a [`BackdropScale::Half`] backdrop) and then
+//! the scene's own snapshot, in this same format.
 
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
@@ -78,8 +118,12 @@ use core::fmt::Write as _;
 use crate::frame::color::{Palette, Rgb};
 use crate::frame::gizmo::{GizmoItem, GizmoShape};
 use crate::frame::glyph_buffer::Cell;
-use crate::frame::glyph_buffer::{Backdrop, GlyphBuffer, Item, Paint, PxRect, Sprite};
+use crate::frame::glyph_buffer::{
+    Backdrop, BackdropScale, Blend, GlyphBuffer, Item, Masking, Overlay, Paint, PxRect, SortKey,
+    Sprite, TextRun,
+};
 use crate::frame::painted::{PaintedSprite, PaintedTable};
+use crate::frame::text::TextAlign;
 
 /// What a see-through cell's background is called in the legend.
 const SEE_THROUGH: &str = "see-through";
@@ -144,11 +188,27 @@ impl GlyphBuffer {
         if !self.items().is_empty() {
             out.push_str("--- overlays ---\n");
         }
+        // The runs whose line is written: at their first sprite.
+        let mut runs_written = vec![false; self.texts().len()];
         for item in self.items() {
             let layer = item.layer().name();
             match item {
+                Item::Sprite(Sprite {
+                    text: Some(id),
+                    brightness,
+                    ..
+                }) => {
+                    let run = self.texts().get(id.index());
+                    let first = runs_written
+                        .get_mut(id.index())
+                        .map(|written| core::mem::replace(written, true));
+                    if let (Some(run), Some(false)) = (run, first) {
+                        let line = run_line(run, *brightness, &name);
+                        let _ = writeln!(out, "{layer:<5} {line}");
+                    }
+                }
                 Item::Rect(o) => {
-                    let _ = writeln!(out, "{layer:<5} {}  {}", px(o.rect), name(o.color));
+                    let _ = writeln!(out, "{layer:<5} {}", rect_line(o, &name));
                 }
                 Item::Sprite(s) => {
                     let _ = writeln!(out, "{layer:<5} {}", sprite_line(s, &name));
@@ -172,6 +232,7 @@ impl GlyphBuffer {
             let bold = if style.bold { " bold" } else { "" };
             let _ = writeln!(out, "{x},{y}  {:+},{:+}{bold}", style.dx, style.dy);
         }
+        self.whole_frame_lines(&mut out, &name);
         if let Some(backdrop) = self.backdrop() {
             let _ = writeln!(out, "--- backdrop: {} ---", backdrop_line(backdrop));
             out.push_str(&backdrop.scene().snapshot_with(palette, pictures));
@@ -180,15 +241,36 @@ impl GlyphBuffer {
     }
 }
 
-/// A backdrop's header: its window, origin and zoom.
+impl GlyphBuffer {
+    /// The veil's line, the transition note's and the shake's, each if
+    /// present.
+    fn whole_frame_lines(&self, out: &mut String, name: &dyn Fn(Rgb) -> String) {
+        if let Some(veil) = self.veil() {
+            let _ = writeln!(out, "--- veil: {} {} ---", name(veil.color), veil.alpha);
+        }
+        if let Some(note) = self.transition_note() {
+            let (look, permille) = (note.look, note.permille);
+            let _ = writeln!(out, "--- transition: {look} {permille}/1000 ---");
+        }
+        let (dx, dy) = self.shake();
+        if (dx, dy) != (0, 0) {
+            let _ = writeln!(out, "--- shake: {dx},{dy} ---");
+        }
+    }
+}
+
+/// A backdrop's header: its window, origin and zoom (`half` at half size).
 fn backdrop_line(backdrop: &Backdrop) -> String {
     let (x, y) = backdrop.origin_px();
+    let zoom = match backdrop.scale() {
+        BackdropScale::Half => "half".to_string(),
+        _ => backdrop.zoom().to_string(),
+    };
     format!(
-        "clip {}  origin {},{}  zoom {}",
+        "clip {}  origin {},{}  zoom {zoom}",
         px(backdrop.clip()),
         tenths(x),
         tenths(y),
-        backdrop.zoom()
     )
 }
 
@@ -223,6 +305,20 @@ pub(crate) fn gizmo_line(g: &GizmoItem) -> String {
 }
 
 /// A sprite's snapshot line, after the layer; `name` names a colour.
+/// A rectangle's line, after its layer: where, its colour, then its
+/// opacity, blend and sort key where they aren't the default.
+fn rect_line(o: &Overlay, name: &dyn Fn(Rgb) -> String) -> String {
+    let mut line = format!("{}  {}", px(o.rect), name(o.color));
+    if o.opacity != u8::MAX {
+        let _ = write!(line, " opacity={}", o.opacity);
+    }
+    if o.blend != Blend::Alpha {
+        let _ = write!(line, " blend={}", o.blend.name());
+    }
+    line.push_str(&sort_part(o.sort));
+    line
+}
+
 fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
     let mut line = format!("sprite {}  {} {}", px(s.dest), s.image.path(), px(s.src));
     if s.flip_x {
@@ -244,11 +340,89 @@ fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
             let [r, g, b] = light.tint;
             let _ = write!(line, " shade={}:{r},{g},{b}", light.grey);
         }
+        Paint::Tinted(tint) => {
+            let _ = write!(line, " tint={}", name(tint));
+        }
+    }
+    if s.blend != Blend::Alpha {
+        let _ = write!(line, " blend={}", s.blend.name());
+    }
+    match s.masking {
+        Masking::Free => {}
+        Masking::Marks(mask) => {
+            let _ = write!(line, " marks={}", mask.index());
+        }
+        Masking::Inside(mask) => {
+            let _ = write!(line, " inside={}", mask.index());
+        }
+        Masking::Edge(mask, width) => {
+            let _ = write!(line, " edge={}/{width}", mask.index());
+        }
     }
     if s.clip != s.dest {
         let _ = write!(line, " clip={}", px(s.clip));
     }
+    // A half-step nine-slice's part: which, of the slice at `frame`.
+    if let Some(band) = s.band {
+        let (column, row) = band.part;
+        let _ = write!(line, " band={column},{row}+half of {}", px(band.frame));
+    }
+    line.push_str(&sort_part(s.sort));
     line
+}
+
+/// A text run's snapshot line, after the layer; `name` names a colour.
+fn run_line(run: &TextRun, brightness: u8, name: &dyn Fn(Rgb) -> String) -> String {
+    let style = &run.style;
+    let mut line = format!(
+        "text {}  {} {:?}",
+        px(run.rect),
+        style.font.as_str(),
+        run.text.as_str()
+    );
+    if let Some(color) = style.color {
+        let _ = write!(line, " solid={}", name(color));
+    }
+    if let Some(color) = style.outline {
+        let _ = write!(line, " outline={}", name(color));
+    }
+    if let Some(shadow) = style.shadow {
+        let _ = write!(
+            line,
+            " shadow={}:{},{}",
+            name(shadow.color),
+            shadow.dx,
+            shadow.dy
+        );
+    }
+    match style.align {
+        TextAlign::Center => line.push_str(" align=center"),
+        TextAlign::Right => line.push_str(" align=right"),
+        _ => {}
+    }
+    if let Some(width) = style.max_width {
+        let _ = write!(line, " width={width}");
+    }
+    if let Some(lines) = style.max_lines {
+        let _ = write!(line, " lines={lines}");
+    }
+    if brightness != u8::MAX {
+        let _ = write!(line, " bright={brightness}");
+    }
+    if run.cut {
+        line.push_str(" cut");
+    }
+    line
+}
+
+/// ` sort=z,y,order` for a key not the default, else nothing: a frame whose
+/// items keep the default key reads as it did before keys.
+fn sort_part(sort: SortKey) -> String {
+    if sort.is_default() {
+        String::new()
+    } else {
+        format!(" sort={},{},{}", sort.z, sort.y, sort.order)
+    }
 }
 
 /// A painted picture's snapshot line, after the layer, its picture from
@@ -281,6 +455,7 @@ fn painted_line(p: &PaintedSprite, pictures: &PaintedTable) -> String {
     if p.clip != p.dest {
         let _ = write!(line, " clip={}", px(p.clip));
     }
+    line.push_str(&sort_part(p.sort));
     line
 }
 
@@ -483,6 +658,33 @@ mod tests {
     }
 
     #[test]
+    fn a_veil_and_a_transition_note_are_a_line_each_before_the_backdrop() {
+        use crate::frame::{TransitionNote, Veil};
+        let p = engine_palette();
+        let text = p.get(EngineColor::Text);
+        let panel = p.get(EngineColor::Panel);
+        let mut b = GlyphBuffer::new(2, 1, Cell::new(' ', text, panel));
+        let plain = b.to_snapshot(&p);
+        b.set_veil(Some(Veil::new(panel, 128)));
+        assert_eq!(
+            b.to_snapshot(&p),
+            format!("{plain}--- veil: panel 128 ---\n")
+        );
+        b.set_veil(Some(Veil::new(Rgb::new(1, 2, 3), 0)));
+        b.set_transition_note(Some(TransitionNote::new("fade", 375)));
+        b.set_shake(2, -1);
+        let scene = alloc::rc::Rc::new(GlyphBuffer::new(1, 1, Cell::new('s', text, panel)));
+        b.set_backdrop(scene, Rect::new(0, 0, 1, 1), (0.0, 0.0), 1);
+        let snapshot = b.to_snapshot(&p);
+        let lines = "--- veil: #010203 0 ---\n--- transition: fade 375/1000 ---\n\
+                     --- shake: 2,-1 ---\n--- backdrop:";
+        assert!(
+            snapshot.starts_with(&format!("{plain}{lines}")),
+            "{snapshot}"
+        );
+    }
+
+    #[test]
     fn a_backdrop_is_a_header_line_and_the_scenes_own_snapshot() {
         use alloc::rc::Rc;
         let p = engine_palette();
@@ -508,6 +710,11 @@ mod tests {
         );
         assert!(snapshot.ends_with("--- overlays ---\nover  0,0 3x2  text\n"));
         assert!(!plain.contains("backdrop"));
+        // At half size the line says so where it says the zoom.
+        let half = crate::frame::BackdropScale::Half;
+        b.set_backdrop_scaled(scene, Rect::new(1, 0, 5, 2), (2.0, 0.0), half);
+        let snapshot = b.to_snapshot(&p);
+        assert!(snapshot.contains("--- backdrop: clip 1,0 2x2  origin 2.0,0.0  zoom half ---\n"));
     }
 
     #[test]

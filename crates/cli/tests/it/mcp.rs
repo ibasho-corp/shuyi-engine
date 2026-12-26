@@ -15,6 +15,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
 use shuyi_cli::codec::decode_png;
+use shuyi_cli::contract::diff::{PatchOp, apply};
 use shuyi_cli::toy::link::{LinkHost, TOKEN};
 use shuyi_ui::perf::PerfLine;
 
@@ -34,8 +35,16 @@ struct Client {
 impl Client {
     /// `shuyi mcp` started in `dir`.
     fn start(dir: &Path) -> Self {
+        Self::start_with(dir, &[])
+    }
+
+    /// `shuyi mcp` with `args` started in `dir`, with no groups of tools
+    /// from the environment.
+    fn start_with(dir: &Path, args: &[&str]) -> Self {
         let mut server = Command::new(env!("CARGO_BIN_EXE_shuyi"))
             .arg("mcp")
+            .args(args)
+            .env_remove("SHUYI_MCP_TOOLS")
             .current_dir(dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -128,6 +137,7 @@ fn an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it() {
     assert_eq!(init["result"]["serverInfo"]["name"], "shuyi");
     client.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
     let tools = client.request("tools/list", &json!({}));
+    let step_schema = listed_output_schema(&tools, "step");
     let names: Vec<&str> = tools["result"]["tools"]
         .as_array()
         .unwrap()
@@ -179,6 +189,7 @@ fn an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it() {
         "{result}"
     );
     assert!(result["log"].is_array());
+    is_described_by(&stepped["structuredContent"], &step_schema);
 
     read_the_scene(&mut client);
 
@@ -225,6 +236,8 @@ fn an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it() {
     let after = client.call("scene", &json!({}));
     assert_eq!(after["structuredContent"]["code"], "SH0002");
 
+    answer_only_whats_new(&mut client);
+    step_until_a_scene_value(&mut client);
     attach_to_a_running_build(&mut client);
 
     client.stdin = None;
@@ -289,6 +302,182 @@ fn start_from_the_golden_session(client: &mut Client) {
     assert_eq!(scene(client), first);
     let ended = client.call("stop", &json!({}));
     assert_eq!(ended["isError"], false, "{ended}");
+}
+
+/// A step of your piece one tile `dir` on Hello, Grid's stage (pick it
+/// up, steer, send it, and frames for the walk and the foe's move), with
+/// `answer: "new"`: its answer's result.
+fn moved(client: &mut Client, dir: &str) -> Value {
+    let script = json!({ "steps": [{ "act": "Confirm" }, { "act": dir }, { "act": "Confirm" }] });
+    let stepped = client.call(
+        "step",
+        &json!({ "script": script, "frames": 40, "answer": "new" }),
+    );
+    assert_eq!(stepped["isError"], false, "{stepped}");
+    stepped["structuredContent"]["result"].clone()
+}
+
+/// Hello, Grid's stage, stepped with `answer: "new"`: each answer only
+/// what is new, the scene whole first, then patched when it changed and
+/// marked when it didn't; then a reset, and a step that expects the run before it,
+/// refused.
+fn answer_only_whats_new(client: &mut Client) {
+    let start = json!([{ "flag": "--stage" }, { "flag": "--seed", "value": "0" }]);
+    let started = client.call(
+        "start",
+        &json!({ "project": "examples/hello-grid", "start": start }),
+    );
+    assert_eq!(started["isError"], false, "{started}");
+    let run = started["structuredContent"]["result"]["run"].clone();
+    assert!(run.as_u64() > Some(0), "{started}");
+    let first = moved(client, "Right");
+    assert_eq!(
+        first["scene"]["data"]["hero"],
+        json!({ "x": 2, "y": 8 }),
+        "{first}"
+    );
+    assert!(first["events"].as_array().is_some_and(|e| !e.is_empty()));
+    let second = moved(client, "Up");
+    // Only the second move's events: none the first answered.
+    let count = |answer: &Value| answer["events"].as_array().map_or(0, Vec::len);
+    assert!(count(&second) > 0, "{second}");
+    let all = client.call("events", &json!({}));
+    let all = &all["structuredContent"]["result"];
+    assert_eq!(count(all), count(&first) + count(&second), "{all}");
+    assert_eq!(second["modules"], json!([]), "{second}");
+    assert_eq!(second["since"], first["frames"], "{second}");
+    // The same stage's scene: left out, its data's changes as a patch.
+    assert_eq!(second.get("scene"), None, "{second}");
+    let patch = second["scene_patch"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        patch.contains(&json!({ "op": "replace", "path": "/hero/y", "value": 7 })),
+        "{second}"
+    );
+    let mut data = first["scene"]["data"].clone();
+    patch_scene(&mut data, &second);
+    assert_eq!(data["hero"], json!({ "x": 2, "y": 7 }), "{second}");
+    // A step of no frames: nothing changed.
+    let still = client.call("step", &json!({ "answer": "new" }));
+    let result = &still["structuredContent"]["result"];
+    assert_eq!(
+        (&result["scene_unchanged"], &result["frame_unchanged"]),
+        (&json!(true), &json!(true)),
+        "{still}"
+    );
+    follow_the_scene_by_its_patches(client, data);
+    let scene = client.call("scene", &json!({}));
+    // A plan read before a reset plays nothing: its run is stale, though
+    // the frame it expects is the reset's own.
+    assert!(scene["structuredContent"]["result"]["frames"].as_u64() > Some(0));
+    let reset = client.call("reset", &json!({}));
+    let frames = reset["structuredContent"]["result"]["frames"].clone();
+    assert_eq!(frames, 0, "{reset}");
+    let stale = client.call(
+        "step",
+        &json!({ "frames": 5, "expect": { "run": run, "frame": frames } }),
+    );
+    assert_eq!(stale["structuredContent"]["code"], "SH0009", "{stale}");
+    let after = client.call("scene", &json!({}));
+    assert_eq!(after["structuredContent"]["result"]["frames"], 0, "{after}");
+    client.call("stop", &json!({}));
+}
+
+/// Hello, Grid's stage, stepped `until` a value of its scene: a move
+/// right that stops on the frame the hero's `x` is 2, the same frame
+/// again after a reset; one that never matches, stopped at `max_frames`;
+/// and a path that names nothing, its problem code.
+fn step_until_a_scene_value(client: &mut Client) {
+    let start = json!([{ "flag": "--stage" }, { "flag": "--seed", "value": "0" }]);
+    let started = client.call(
+        "start",
+        &json!({ "project": "examples/hello-grid", "start": start }),
+    );
+    assert_eq!(started["isError"], false, "{started}");
+    let script =
+        json!({ "steps": [{ "act": "Confirm" }, { "act": "Right" }, { "act": "Confirm" }] });
+    let until = json!({ "script": script, "until": { "path": "/hero/x", "equals": 2 },
+                        "max_frames": 120 });
+    let walk = |client: &mut Client| {
+        let stepped = client.call("step", &until);
+        assert_eq!(stepped["isError"], false, "{stepped}");
+        stepped["structuredContent"]["result"].clone()
+    };
+    let first = walk(client);
+    let met = &first["until"];
+    assert_eq!(met["met"], true, "{first}");
+    assert_eq!(met["frame"], first["frames"], "it stops at the match");
+    assert_eq!(first["scene"]["data"]["hero"]["x"], 2, "{first}");
+    let reset = client.call("reset", &json!({}));
+    assert_eq!(reset["isError"], false, "{reset}");
+    assert_eq!(
+        walk(client)["until"],
+        first["until"],
+        "the same script, the same answer"
+    );
+
+    let never = client.call(
+        "step",
+        &json!({ "until": { "path": "/hero/x", "equals": 99 }, "max_frames": 10 }),
+    );
+    let result = &never["structuredContent"]["result"];
+    let frame = first["frames"].as_u64().unwrap_or_default() + 10;
+    assert_eq!(
+        result["until"],
+        json!({ "met": false, "frame": frame }),
+        "{never}"
+    );
+
+    let unknown = client.call(
+        "step",
+        &json!({ "until": { "path": "/hero/z", "equals": 1 }, "max_frames": 3 }),
+    );
+    assert_eq!(unknown["isError"], true, "{unknown}");
+    let answer = &unknown["structuredContent"];
+    assert_eq!(answer["code"], "SH0005", "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("/hero/z")),
+        "{answer}"
+    );
+    client.call("stop", &json!({}));
+}
+
+/// `data`, the scene's data an answer before held, moved on by `answer`'s
+/// scene: its patch applied, or its whole scene's data.
+fn patch_scene(data: &mut Value, answer: &Value) {
+    if let Some(scene) = answer.get("scene") {
+        *data = scene.get("data").cloned().unwrap_or(Value::Null);
+    } else if let Some(patch) = answer.get("scene_patch") {
+        let patch: Vec<PatchOp> =
+            serde_json::from_value(patch.clone()).unwrap_or_else(|e| panic!("{e}: {answer}"));
+        apply(data, &patch).unwrap_or_else(|e| panic!("{e}: {answer}"));
+    }
+}
+
+/// Twenty seeded moves on Hello, Grid's stage with `answer: "new"`, from
+/// the scene's `data` the last answer left: each answer's patch, applied
+/// in order, gives the data `scene` answers whole.
+fn follow_the_scene_by_its_patches(client: &mut Client, mut data: Value) {
+    let mut changed = 0;
+    for dir in ["Up", "Left", "Down", "Right", "Left"]
+        .iter()
+        .cycle()
+        .take(20)
+    {
+        let answer = moved(client, dir);
+        let patch = answer["scene_patch"].as_array();
+        assert!(patch.is_some(), "the stage's scene, whole: {answer}");
+        changed += usize::from(patch.is_some_and(|p| !p.is_empty()));
+        patch_scene(&mut data, &answer);
+    }
+    assert!(changed > 1, "{changed} of the moves changed the data");
+    let all = client.call("scene", &json!({ "answer": "all" }));
+    assert_eq!(all["isError"], false, "{all}");
+    assert_eq!(all["structuredContent"]["result"]["scene"]["data"], data);
 }
 
 /// The records' frames in `perf`'s answer.
@@ -358,13 +547,21 @@ fn read_perf_as_a_stream(client: &mut Client) {
     let limits = reset["structuredContent"]["limits"].to_string();
     assert!(limits.contains("read from 0"), "{limits}");
 
-    // `run --perf --perf-out`: a summary, and a line per kept frame.
-    let dir = crate::scratch("mcp-perf");
-    let file = dir.join("perf.jsonl");
+    // `run --perf --perf-out`: a summary, and a line per kept frame,
+    // written from the project's folder (an absolute path is refused).
+    let outside = crate::scratch("mcp-perf").join("perf.jsonl");
+    let refused = client.call(
+        "run",
+        &json!({ "project": "examples/hello-grid",
+                "perf_out": outside.display().to_string() }),
+    );
+    assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
+    assert!(!outside.exists());
+    let relative = format!("target/mcp-perf-{}/perf.jsonl", std::process::id());
+    let file = root().join("examples/hello-grid").join(&relative);
     let ran = client.call(
         "run",
-        &json!({ "project": "examples/hello-grid", "frames": 120,
-                "perf_out": file.display().to_string() }),
+        &json!({ "project": "examples/hello-grid", "frames": 120, "perf_out": relative }),
     );
     assert_eq!(ran["isError"], false, "{ran}");
     let answer = &ran["structuredContent"];
@@ -403,7 +600,10 @@ fn read_perf_as_a_stream(client: &mut Client) {
     });
     assert!(loaded, "{tags:?}");
     assert_eq!(summary["heap_growth"]["to"], 120, "{summary}");
-    let _ = std::fs::remove_dir_all(&dir);
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let _ = std::fs::remove_dir_all(outside.parent().unwrap_or(&outside));
     take_heap_snapshots_and_a_diff(client);
 }
 
@@ -519,7 +719,7 @@ fn this_repository_mcp_json_is_what_install_writes_for_claude_code() {
     let claude = &shuyi_cli::mcp::install::AGENTS[0];
     assert_eq!(claude.name, "Claude Code");
     assert!(
-        text == claude.file_text(None, ENGINE_COMMAND).unwrap(),
+        text == claude.file_text(None, ENGINE_COMMAND, None).unwrap(),
         ".mcp.json is not what `cargo shuyi mcp install --dry-run --command \"{ENGINE_COMMAND}\"` \
          prints for Claude Code: write that"
     );
@@ -536,3 +736,259 @@ fn this_repository_mcp_json_is_what_install_writes_for_claude_code() {
 
 /// How this repository runs `shuyi`, which has none installed.
 const ENGINE_COMMAND: &str = "cargo run -q --bin shuyi --";
+
+/// The output schema of the tool `name` in the `tools/list` response
+/// `listed`.
+fn listed_output_schema(listed: &Value, name: &str) -> Value {
+    listed["result"]["tools"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no tools in {listed}"))
+        .iter()
+        .find(|t| t["name"] == name)
+        .unwrap_or_else(|| panic!("{name} isn't listed"))["outputSchema"]
+        .clone()
+}
+
+/// Checks that `answer` is what the listed (compacted) output `schema`
+/// describes, as a client validating `structuredContent` does.
+fn is_described_by(answer: &Value, schema: &Value) {
+    let mut wrong = Vec::new();
+    conforms(answer, schema, schema, "", &mut wrong);
+    assert!(wrong.is_empty(), "{wrong:?}");
+    // The check sees a field the schema doesn't have.
+    let mut extra = answer.clone();
+    extra["bogus"] = json!(1);
+    conforms(&extra, schema, schema, "", &mut wrong);
+    assert_eq!(wrong, ["/bogus: not in the schema"]);
+}
+
+/// Whether `value` is what `schema` describes, its `$ref`s read in
+/// `root`, each mismatch pushed to `wrong` with its path: the parts of
+/// JSON Schema the listed output schemas keep (`$ref`, `anyOf`, `oneOf`,
+/// `const`, `enum`, `type`, `properties`, `required`,
+/// `additionalProperties: false`, `items`).
+fn conforms(value: &Value, schema: &Value, root: &Value, at: &str, wrong: &mut Vec<String>) {
+    if let Some(Value::String(reference)) = schema.get("$ref") {
+        let name = reference.trim_start_matches("#/$defs/");
+        assert!(
+            root["$defs"][name].is_object(),
+            "{at}: {reference} names nothing"
+        );
+        return conforms(value, &root["$defs"][name], root, at, wrong);
+    }
+    for key in ["anyOf", "oneOf"] {
+        if let Some(Value::Array(options)) = schema.get(key) {
+            let fitting = options
+                .iter()
+                .filter(|option| {
+                    let mut found = Vec::new();
+                    conforms(value, option, root, at, &mut found);
+                    found.is_empty()
+                })
+                .count();
+            if fitting == 0 || (key == "oneOf" && fitting > 1) {
+                wrong.push(format!("{at}: {value} fits {fitting} of its {key}"));
+            }
+        }
+    }
+    if schema.get("const").is_some_and(|c| c != value) {
+        wrong.push(format!("{at}: {value} is not {}", schema["const"]));
+    }
+    if let Some(Value::Array(choices)) = schema.get("enum")
+        && !choices.contains(value)
+    {
+        wrong.push(format!("{at}: {value} is none of {choices:?}"));
+    }
+    let types: Vec<&str> = match schema.get("type") {
+        Some(Value::String(one)) => vec![one.as_str()],
+        Some(Value::Array(some)) => some.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    };
+    let kind = match value {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(n) if n.is_u64() || n.is_i64() => "integer",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    };
+    let fits = types.contains(&kind) || (kind == "integer" && types.contains(&"number"));
+    if !types.is_empty() && !fits {
+        wrong.push(format!("{at}: a {kind}, not {types:?}"));
+    }
+    if let Value::Object(fields) = value {
+        let properties = schema.get("properties");
+        for (name, field) in fields {
+            match properties.and_then(|p| p.get(name)) {
+                Some(property) => conforms(field, property, root, &format!("{at}/{name}"), wrong),
+                None if schema.get("additionalProperties") == Some(&Value::Bool(false)) => {
+                    wrong.push(format!("{at}/{name}: not in the schema"));
+                }
+                None => {}
+            }
+        }
+        for name in schema["required"].as_array().into_iter().flatten() {
+            if !fields.contains_key(name.as_str().unwrap_or_default()) {
+                wrong.push(format!("{at}: no {name}"));
+            }
+        }
+    }
+    if let (Value::Array(items), Some(item)) = (value, schema.get("items")) {
+        for (n, element) in items.iter().enumerate() {
+            conforms(element, item, root, &format!("{at}/{n}"), wrong);
+        }
+    }
+}
+
+#[test]
+fn a_server_cut_to_groups_lists_only_theirs_and_refuses_the_others_naming_the_group() {
+    let mut client = Client::start_with(&root(), &["--tools", "play,look"]);
+    client.request(
+        "initialize",
+        &json!({ "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": { "name": "the test", "version": "1" } }),
+    );
+    client.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    let tools = client.request("tools/list", &json!({}));
+    let listed = tools["result"]["tools"].as_array().unwrap();
+    let mut names: Vec<&str> = listed.iter().filter_map(|t| t["name"].as_str()).collect();
+    names.sort_unstable();
+    let mut expected = vec![
+        "attach",
+        "start",
+        "step",
+        "scene",
+        "frame_png",
+        "events",
+        "perf",
+        "reset",
+        "stop",
+        "check",
+        "lint",
+        "modules",
+        "explain",
+        "docs",
+        "changes",
+    ];
+    expected.sort_unstable();
+    assert_eq!(names, expected);
+    for tool in listed {
+        let hints = &tool["annotations"];
+        assert!(hints["title"].is_string(), "{tool}");
+        for hint in [
+            "readOnlyHint",
+            "destructiveHint",
+            "idempotentHint",
+            "openWorldHint",
+        ] {
+            assert!(hints[hint].is_boolean(), "{}: {hint}", tool["name"]);
+        }
+    }
+    let export = client.request(
+        "tools/call",
+        &json!({ "name": "export", "arguments": { "plan": true } }),
+    );
+    assert_eq!(export["error"]["code"], -32_602, "{export}");
+    let message = export["error"]["message"].as_str().unwrap();
+    assert!(message.contains("`ship`"), "{message}");
+    let explained = client.call("explain", &json!({ "code": "SH0001" }));
+    assert_eq!(explained["isError"], false, "{explained}");
+    client.stdin = None;
+    let status = client.server.wait().unwrap();
+    assert!(status.success(), "{status}");
+}
+
+/// The names in `dir`, sorted.
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|entry| {
+            let entry = entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            entry.file_name().to_string_lossy().into_owned()
+        })
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+#[test]
+fn an_output_path_leaving_the_folder_is_refused_and_nothing_written() {
+    // The server runs in `game`; `watched` holds it, and `x` beside it.
+    let watched = crate::scratch("mcp-outputs");
+    let game = watched.join("game");
+    std::fs::create_dir_all(watched.join("x")).unwrap();
+    std::fs::write(watched.join("x/kept.ogg"), "kept").unwrap();
+    std::fs::create_dir_all(&game).unwrap();
+    let mut client = Client::start(&game);
+    client.request(
+        "initialize",
+        &json!({ "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": { "name": "the test", "version": "1" } }),
+    );
+    client.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    let tools = client.request("tools/list", &json!({}));
+    for name in ["clip", "compare", "bake", "sfx", "attach"] {
+        let tool = tools["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap();
+        assert_eq!(tool["annotations"]["destructiveHint"], true, "{name}");
+    }
+    let calls = [
+        ("clip", "out", json!({ "out": "../x.gif" })),
+        ("clip", "out", json!({ "out": "/tmp/x.gif" })),
+        ("clip", "out", json!({ "out": "C:/x.gif" })),
+        ("clip", "out", json!({ "out": "\\\\host\\x.gif" })),
+        (
+            "compare",
+            "clip.out",
+            json!({ "file": "a.ron", "field": "a", "a": "1", "b": "2",
+                                        "clip": { "out": "../x.gif" } }),
+        ),
+        ("bake", "out", json!({ "out": "../x.pack" })),
+        ("bake", "sheet", json!({ "sheet": "../x.txt" })),
+        ("bake", "audio", json!({ "audio": "../x" })),
+        (
+            "sfx",
+            "out",
+            json!({ "source": "coin", "out": "../x.sfx.ron" }),
+        ),
+        ("sfx", "wav", json!({ "source": "coin", "wav": "../x.wav" })),
+        ("attach", "screenshot", json!({ "screenshot": "../x.png" })),
+        (
+            "attach",
+            "perf_follow",
+            json!({ "perf_follow": "../x.jsonl" }),
+        ),
+        ("export", "out", json!({ "out": "../x" })),
+        ("playtest", "history", json!({ "history": "../x" })),
+        ("run", "perf_out", json!({ "perf_out": "../x.jsonl" })),
+        ("blender", "out", json!({ "script": "a.py", "out": "../x" })),
+        ("patch", "file", json!({ "file": "../x.ron" })),
+    ];
+    for (name, field, arguments) in calls {
+        let result = client.call(name, &arguments);
+        assert_eq!(result["isError"], true, "{name}: {result}");
+        let answer = &result["structuredContent"];
+        assert_eq!(answer["code"], "SH0001", "{name}: {answer}");
+        let error = answer["error"].as_str().unwrap();
+        assert!(error.starts_with(&format!("{field}: `")), "{name}: {error}");
+        assert_eq!(names_in(&watched), ["game", "x"], "{name}");
+        assert_eq!(names_in(&watched.join("x")), ["kept.ogg"], "{name}");
+        assert_eq!(names_in(&game), Vec::<String>::new(), "{name}");
+    }
+    // A path inside, with `/` or `\\`, is written inside.
+    for out in ["sounds/a.sfx.ron", "sounds\\b.sfx.ron"] {
+        let result = client.call("sfx", &json!({ "source": "coin", "out": out }));
+        assert_eq!(result["isError"], false, "{out}: {result}");
+        assert!(game.join(out).is_file(), "{out}");
+    }
+    assert_eq!(names_in(&watched), ["game", "x"]);
+    client.stdin = None;
+    let status = client.server.wait().unwrap();
+    assert!(status.success(), "{status}");
+    let _ = std::fs::remove_dir_all(&watched);
+}

@@ -42,6 +42,7 @@ use crate::prelude::*;
 
 mod formats;
 mod forms;
+mod grid;
 mod lines;
 mod matching;
 mod messages;
@@ -63,20 +64,17 @@ use crate::format::AssetKind;
 use crate::import_settings::is_settings_file;
 use crate::message::plural::Category;
 use crate::names::Names;
-use crate::ron::{parse_ron, parse_ron_implicit_some};
+use crate::ron::{TextPlace, parse_ron, parse_ron_repeats_implicit_some};
 use places::UiValue;
 
 pub use formats::LangPackRon;
+pub use grid::{GridPage, MAX_PAGES, MAX_ROW_CELLS, MAX_ROW_CHARS, MAX_ROWS};
 pub use lines::{LineEntry, LineText, Orphan};
 pub use matching::best_match;
 pub use places::{Overflow, Place, Places};
 pub use source::{LineKind, SourceLine, SourceText, names_key};
 pub use tag::{LangCode, TagError};
 pub use texts::{TextAt, TextPart};
-
-/// English's tag, the source language when a game declares none.
-#[deprecated(note = "a game's source language is `Lang::source_lang()`")]
-pub const ENGLISH: &str = tag::DEFAULT_SOURCE;
 
 /// File name of a language's screen text.
 const UI_FILE: &str = "ui.ron";
@@ -202,6 +200,11 @@ pub struct LangInfo {
     /// set, as Chinese writes it; narrow (`false`) by default.
     #[serde(default)]
     pub wide_punctuation: bool,
+    /// The pages of the letter grid a name is spelled on in this language
+    /// (a device with no keyboard), in order: `[Latin, Accented]` for
+    /// French. Empty, by default, for the engine's one `Latin` page.
+    #[serde(default)]
+    pub name_grid: Vec<GridPage>,
 }
 
 impl LangInfo {
@@ -214,6 +217,7 @@ impl LangInfo {
             made_by,
             wide_font: None,
             wide_punctuation: false,
+            name_grid: Vec::new(),
         }
     }
 
@@ -229,6 +233,7 @@ impl LangInfo {
 /// One piece of a pack's text.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Entry {
     /// Which text this is.
     pub key: String,
@@ -386,12 +391,6 @@ impl Lang {
             .or_else(|| self.source.data.get(key))
             .or_else(line)
             .map(String::as_str)
-    }
-
-    /// Today's source text for `key`: [`source_text`](Self::source_text).
-    #[deprecated(note = "renamed `source_text`: the source language needn't be English")]
-    pub fn english(&self, key: &str) -> Option<&str> {
-        self.source_text(key)
     }
 
     /// The pack for `code`; `None` for the source or an unknown tag.
@@ -555,8 +554,9 @@ pub fn english_and_places_from_source(
     file: &str,
     source: &str,
 ) -> Result<(BTreeMap<String, String>, Places), Vec<ContentError>> {
-    let Pairs(pairs) =
-        parse_ron_implicit_some::<Pairs<UiValue>>(file, source).map_err(|e| vec![e])?;
+    // `repeats`: where each key written again is, which `Pairs` doesn't say.
+    let (Pairs(pairs), mut repeats) =
+        parse_ron_repeats_implicit_some::<Pairs<UiValue>>(file, source).map_err(|e| vec![e])?;
     let mut errors = Vec::new();
     let mut english = BTreeMap::new();
     let mut places = BTreeMap::new();
@@ -566,7 +566,14 @@ pub fn english_and_places_from_source(
             errors.push(at("a key must be lowercase letters, digits, `_` and `.`"));
         }
         if english.contains_key(&key) {
-            errors.push(at("the key is used twice").with_code(codes::DUPLICATE));
+            let mut twice = at("the key is used twice").with_code(codes::DUPLICATE);
+            let quoted = format!("\"{key}\"");
+            // Not there when the two are spelled apart (`"a"`, `r"a"`).
+            if let Some(i) = repeats.iter().position(|r| r.key() == quoted) {
+                let place = TextPlace::of(source, repeats.remove(i).second());
+                twice = twice.at(place.line, Some(place.column));
+            }
+            errors.push(twice);
         }
         if place.max_cells == Some(0) {
             errors.push(at("max_cells must be at least 1"));
@@ -678,6 +685,7 @@ pub type Source<'a> = (&'a str, &'a str);
 
 /// The files of one pack.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct PackSources<'a> {
     /// Its `lang.ron`.
     pub info: Source<'a>,
@@ -687,6 +695,34 @@ pub struct PackSources<'a> {
     pub data: Option<Source<'a>>,
     /// Its `dialogue/*.ron` files.
     pub dialogue: Vec<Source<'a>>,
+}
+
+impl<'a> PackSources<'a> {
+    /// A pack of the files `info` (its `lang.ron`) and `ui` (its
+    /// `ui.ron`), each a path and its text, with no `data.ron` and no
+    /// dialogue.
+    #[must_use]
+    pub const fn new(info: Source<'a>, ui: Source<'a>) -> Self {
+        Self {
+            info,
+            ui,
+            data: None,
+            dialogue: Vec::new(),
+        }
+    }
+
+    /// These files and `data`, its `data.ron`.
+    #[must_use]
+    pub const fn with_data(mut self, data: Source<'a>) -> Self {
+        self.data = Some(data);
+        self
+    }
+
+    /// These files and `dialogue`, its `dialogue/*.ron` files.
+    #[must_use]
+    pub fn with_dialogue(self, dialogue: Vec<Source<'a>>) -> Self {
+        Self { dialogue, ..self }
+    }
 }
 
 /// Parses the entries of the pack file `file` (`source`) and checks each
@@ -800,6 +836,11 @@ fn pack_from_files_in(
     let widths = info
         .as_ref()
         .map_or_else(|| rules.widths.clone(), |i| i.widths(rules.widths));
+    if let Some(info) = &info {
+        for problem in grid::problems(&info.name_grid, &widths) {
+            errors.push(ContentError::new(info_file, problem));
+        }
+    }
     let rules = &PackRules {
         widths: &widths,
         ..*rules
@@ -840,11 +881,21 @@ fn pack_from_files_in(
 
 /// One file of the languages' directory.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct LangFile<'a> {
     /// Its path under the languages' directory (`en/ui.ron`).
     pub path: &'a str,
     /// Its text; `None` if it isn't UTF-8.
     pub source: Option<&'a str>,
+}
+
+impl<'a> LangFile<'a> {
+    /// The file at `path` under the languages' directory, its text
+    /// `source` (`None` if it isn't UTF-8).
+    #[must_use]
+    pub const fn new(path: &'a str, source: Option<&'a str>) -> Self {
+        Self { path, source }
+    }
 }
 
 /// Whether `name` (a path inside a pack's directory) is one of a pack's
@@ -1122,22 +1173,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(deprecated)]
-    fn english_is_the_default_sources_tag() {
-        assert_eq!(ENGLISH, LangCode::default().as_str());
-        assert_eq!(ENGLISH, SourceLang::default().code.as_str());
-    }
-
-    #[test]
-    #[expect(deprecated)]
-    fn english_of_a_key_is_its_source_text() {
-        let lang = lang();
-        for key in ["a.one", "a.nope"] {
-            assert_eq!(lang.english(key), lang.source_text(key), "{key}");
-        }
-    }
-
-    #[test]
     fn english_loads_as_a_map() {
         let english = english();
         assert_eq!(english.len(), 3);
@@ -1156,7 +1191,7 @@ mod tests {
                 format!("en/ui.ron: \"A.b\": {must}"),
                 format!("en/ui.ron: \"\": {must}"),
                 format!("en/ui.ron: \"a b\": {must}"),
-                "en/ui.ron: \"ok_1.x\": the key is used twice".to_owned(),
+                "en/ui.ron:1:53: \"ok_1.x\": the key is used twice".to_owned(),
             ]
         );
         let codes: Vec<_> = english_from_source("en/ui.ron", source)
@@ -1597,6 +1632,7 @@ mod tests {
             made_by: MadeBy::Machine,
             wide_font: None,
             wide_punctuation: false,
+            name_grid: Vec::new(),
         };
         assert_eq!(LangInfo::new("Test", MadeBy::Machine), info);
         let line = SourceLine {

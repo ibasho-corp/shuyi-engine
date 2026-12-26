@@ -228,7 +228,8 @@ fn a_linux_tar_gz_is_read_like_a_zip() {
     let report = inspected(&cx, Some(&with_canary()), &shipped);
     assert_eq!(
         kinds(&report),
-        [(FindingKind::Canary, "hello-grid", None)],
+        // The program, beside its launcher (ADR-0193).
+        [(FindingKind::Canary, "hello-grid.bin", None)],
         "the folder and the archive agree"
     );
     assert!(report.files.iter().any(|f| f.kind == FileKind::Archive));

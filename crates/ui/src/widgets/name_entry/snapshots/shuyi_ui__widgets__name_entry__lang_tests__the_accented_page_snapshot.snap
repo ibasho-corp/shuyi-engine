@@ -1,0 +1,55 @@
+---
+source: crates/ui/src/widgets/name_entry/lang_tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+                                              
+ ╔═ Name ═══════════════════════════════════╗ 
+ ║                                          ║ 
+ ║                   Zo_                    ║ 
+ ║                                          ║ 
+ ║  À  Á  Â  Ã  Ä  Å  Æ  Ç  È  É  Ê  Ë  Ì   ║ 
+ ║                                          ║ 
+ ║  Í  Î  Ï  Ð  Ñ  Ò  Ó  Ô  Õ  Ö  Ø  Ù  Ú   ║ 
+ ║                                          ║ 
+ ║                Û  Ü  Ý  Þ                ║ 
+ ║                                          ║ 
+ ║  ß  à  á  â  ã  ä  å  æ  ç  è  é  ê  ë   ║ 
+ ║                                          ║ 
+ ║  ì  í  î  ï  ð  ñ  ò  ó  ô  õ  ö  ø  ù   ║ 
+ ║                                          ║ 
+ ║             ú  û  ü  ý  þ  ÿ             ║ 
+ ║                                          ║ 
+ ║       0  1  2  3  4  5  6  7  8  9       ║ 
+ ║                                          ║ 
+ ║     -  '  Blank  Delete  Page  Done      ║ 
+ ╚══════════════════════════════════════════╝ 
+                                              
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddddddddba
+abdddddddddddddddddddddddddeeeeeedddddddddddba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:border bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
+e = fg:panel bg:focus

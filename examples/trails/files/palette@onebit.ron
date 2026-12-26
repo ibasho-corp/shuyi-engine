@@ -1,0 +1,58 @@
+// Trails' look on a black and white screen (ADR-0008 §4): each role of
+// `palette.ron` drawn in 8 × 8 patterns, `fg` for what is drawn in its
+// colour (a glyph, a cell's picture), `bg` for a cell's background in it
+// (`fg` again if not said). The floor is black, the walls a grey, the
+// player's rider and trail solid white, and each bot's in a pattern of its
+// own; a head is told from its trail by its cut corners.
+(
+    roles: {
+        // The engine's: text white on black, never dithered.
+        "text": (fg: White, bg: Black),
+        "text_dim": (fg: White, bg: Black),
+        "panel": (fg: Black),
+        "border": (fg: White),
+        "highlight": (fg: White, bg: Black),
+        "warning": (fg: White, bg: Black),
+        "focus": (fg: White),
+        "background": (fg: Black),
+        "accent": (fg: White, bg: Black),
+        "bright": (fg: White, bg: Black),
+        // A key's name in a hint: black, edged in white, on the line's
+        // black.
+        "key": (fg: Black, bg: White, edge: true),
+
+        // The arena's.
+        "floor": (fg: Black),
+        "wall": (fg: Dither50),
+
+        // The player's solid, each bot's a pattern.
+        "seat0": (fg: White),
+        "trail0": (fg: White),
+        "seat1": (fg: Dither75),
+        "trail1": (fg: Dither75),
+        "seat2": (fg: DiagonalUp),
+        "trail2": (fg: DiagonalUp),
+        "seat3": (fg: DiagonalDown),
+        "trail3": (fg: DiagonalDown),
+        "seat4": (fg: HLines),
+        "trail4": (fg: HLines),
+        "seat5": (fg: VLines),
+        "trail5": (fg: VLines),
+        "seat6": (fg: Checker2),
+        "trail6": (fg: Checker2),
+        "seat7": (fg: Dither25),
+        "trail7": (fg: Dither25),
+    },
+
+    // What the colours tell apart, which one bit must too: the riders from
+    // each other, the floor and the walls; their trails the same; and a key
+    // from the words round it.
+    distinct: [
+        ["floor", "wall", "seat0", "seat1", "seat2", "seat3", "seat4", "seat5", "seat6", "seat7"],
+        ["floor", "wall", "trail0", "trail1", "trail2", "trail3", "trail4", "trail5", "trail6", "trail7"],
+        ["text", "key"],
+    ],
+
+    // The roles text is drawn in.
+    text: ["text", "text_dim", "warning", "accent", "bright", "key"],
+)

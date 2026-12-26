@@ -101,6 +101,12 @@
           "type": "number",
           "format": "double"
         },
+        "seconds_per_try": {
+          "description": "The time a try took, on average over every try the search played,\neach timed as it ran, in seconds to the microsecond: it changes with\nthe machine, as `seconds` does.",
+          "type": "number",
+          "format": "double",
+          "default": 0.0
+        },
         "settings": {
           "description": "The search's numbers, the defaults filled in.",
           "$ref": "#/$defs/BalanceSettings"
@@ -354,6 +360,46 @@
           "required": [
             "Gap"
           ]
+        },
+        {
+          "description": "The `q`-th percentile of `measure` over `entrant`'s tries that have\nit (nearest rank, [`quantile`]) is within `band`, in the measure's\nown units, not percents. No try having the measure fails it. A miss\nblocks the run, as a rate under its floor does: the pacing a\ndesigner pinned has moved.",
+          "type": "object",
+          "properties": {
+            "Quantile": {
+              "type": "object",
+              "properties": {
+                "band": {
+                  "description": "The values wanted, both ends inclusive.",
+                  "$ref": "#/$defs/Band"
+                },
+                "entrant": {
+                  "description": "The entrant checked.",
+                  "type": "string"
+                },
+                "measure": {
+                  "description": "The measure.",
+                  "type": "string"
+                },
+                "q": {
+                  "description": "The percentile, 1 to 99 (a number outside is taken as the\nnearer end).",
+                  "type": "integer",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "entrant",
+                "measure",
+                "q",
+                "band"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "Quantile"
+          ]
         }
       ]
     },
@@ -564,6 +610,43 @@
           "required": [
             "Gap"
           ]
+        },
+        {
+          "description": "A [`Check::Quantile`]'s numbers.",
+          "type": "object",
+          "properties": {
+            "Quantile": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "description": "The tries that have the measure.",
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                "value": {
+                  "description": "The entrant's value at the percentile, if a try has the\nmeasure.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "verdict": {
+                  "description": "How the value compares with the band.",
+                  "$ref": "#/$defs/QuantileVerdict"
+                }
+              },
+              "required": [
+                "count",
+                "verdict"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "Quantile"
+          ]
         }
       ]
     },
@@ -626,7 +709,7 @@
       "type": "object",
       "properties": {
         "blocked": {
-          "description": "Whether a rate fell under its floor.",
+          "description": "Whether a rate fell under its floor, or a quantile fell out of its\nband.",
           "type": "boolean"
         },
         "checks": {
@@ -649,6 +732,31 @@
         "entrants",
         "checks",
         "blocked"
+      ]
+    },
+    "QuantileVerdict": {
+      "description": "How a [`Check::Quantile`]'s value compares with its band.",
+      "oneOf": [
+        {
+          "description": "In the band (✓).",
+          "type": "string",
+          "const": "Within"
+        },
+        {
+          "description": "Under it (✗).",
+          "type": "string",
+          "const": "Below"
+        },
+        {
+          "description": "Over it (✗).",
+          "type": "string",
+          "const": "Above"
+        },
+        {
+          "description": "No try has the measure (✗).",
+          "type": "string",
+          "const": "Missing"
+        }
       ]
     },
     "RateVerdict": {

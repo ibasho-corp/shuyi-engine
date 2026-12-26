@@ -198,10 +198,10 @@ lands first.
       passes on the repository.
 - [x] A path in backticks outside a comment (a string literal) is not
       read, and a glob is skipped (unit tests).
-- [x] ~~`cargo xtask check-links` reports `game ticket` in a `///` line
+- [ ] ~~`cargo xtask check-links` reports `game ticket` in a `///` line
       of a crate's source, with its file and line, and passes on the
       repository.~~ (not done: split to 3538 at the **Split:** line)
-- [x] ~~The same words in a `//` comment, in a `tests.rs` file or under
+- [ ] ~~The same words in a `//` comment, in a `tests.rs` file or under
       `crates/xtask/` are not reported (unit test).~~ (not done: split
       to 3538)
 - [x] All gates in the `run-gates` skill pass.

@@ -84,9 +84,9 @@ const SEVEN: [Act; 7] = [
 
 fn profile(id: &str) -> TargetProfile {
     let source = match id {
-        "playdate" => include_str!("../../../../../targets/playdate.ron"),
-        "steam-deck" => include_str!("../../../../../targets/steam-deck.ron"),
-        "desktop" => include_str!("../../../../../targets/desktop.ron"),
+        "playdate" => include_str!("../../../../assets/targets/playdate.ron"),
+        "steam-deck" => include_str!("../../../../assets/targets/steam-deck.ron"),
+        "desktop" => include_str!("../../../../assets/targets/desktop.ron"),
         _ => unreachable!("{id}"),
     };
     TargetProfile::from_source(id, id, source).unwrap()
@@ -354,6 +354,59 @@ fn a_game_is_checked_on_the_table_named_after_the_target() {
     assert_eq!(controls.fit(&profile("steam-deck")), deck);
 }
 
+/// ADR-0246: a game that takes no controller plays with its keys alone.
+/// Its tables of buttons aren't checked, a target with a keyboard passes,
+/// and one without is refused, whatever table the keymap has for it.
+#[test]
+fn a_game_that_takes_no_controller_fits_only_a_target_with_a_keyboard() {
+    // A table that doesn't fit the Playdate: Info is required and unbound.
+    let table = keymap(&[("playdate", layout(&playdate("CrankForward")))]);
+    let taking = GameControls::new(table.clone())
+        .with(ScreenActions::undeclared("title"))
+        .with(battle(&SEVEN));
+    assert!(taking.takes_controller());
+    let keys_only = taking.clone().with_controller(false);
+    assert!(!keys_only.takes_controller());
+    // A keyboard reaches everything, with or without a controller.
+    let desktop = profile("desktop");
+    assert_eq!(rules(&keys_only.fit(&desktop)), [FitRule::Undeclared]);
+    assert_eq!(rules(&taking.fit(&desktop)), [FitRule::Undeclared]);
+    // No keyboard: refused, and the table's own problems aren't listed.
+    for target in ["playdate", "steam-deck"] {
+        let problems = keys_only.fit(&profile(target));
+        assert_eq!(
+            rules(&problems),
+            [FitRule::Undeclared, FitRule::NoKeyboard],
+            "{target}"
+        );
+        let refused = &problems[1];
+        assert!(refused.is_error());
+        assert_eq!(refused.screen, None);
+        assert!(refused.actions.is_empty() && refused.inputs.is_empty());
+        assert_eq!(
+            refused.message,
+            format!(
+                "the game takes no controller, and {target} has no keyboard: nothing there plays it"
+            )
+        );
+    }
+    // The same game taking one is checked on its table, as before.
+    assert_eq!(
+        rules(&taking.fit(&profile("playdate"))),
+        [FitRule::Undeclared, FitRule::Unreachable]
+    );
+    assert_eq!(
+        rules(&taking.fit(&profile("steam-deck"))),
+        [FitRule::Undeclared, FitRule::NoLayout]
+    );
+    // Saying it takes one again puts the check back.
+    let again = keys_only.with_controller(true);
+    assert_eq!(
+        rules(&again.fit(&profile("steam-deck"))),
+        [FitRule::Undeclared, FitRule::NoLayout]
+    );
+}
+
 #[test]
 fn a_screens_actions_are_what_it_declares() {
     let declared = battle(&[Act::Info, Act::Log, Act::Up, Act::Up]);
@@ -460,4 +513,108 @@ proptest! {
         prop_assert_eq!(!problems.is_empty(), broken, "{:?}", problems);
         prop_assert!(problems.iter().all(|p| matches!(p.rule, FitRule::Unreachable | FitRule::Shared)));
     }
+}
+
+/// Controls that list no keys: [`Controls::listed`]'s default.
+struct Silent;
+
+impl Controls for Silent {
+    fn fit(&self, _: &TargetProfile) -> Vec<FitProblem> {
+        Vec::new()
+    }
+}
+
+#[test]
+fn the_controls_list_each_screens_actions_with_the_keymaps_keys_and_buttons() {
+    use crate::input::sample::{self, Action};
+    let keymap = sample::load_keymap().unwrap_or_else(|e| panic!("{e:?}"));
+    let game = GameControls::new(keymap)
+        .with(ScreenActions::declared(
+            "menu",
+            vec![Action::Cancel, Action::Confirm],
+        ))
+        .with(ScreenActions::undeclared("map"));
+    let listed = game.listed();
+    assert_eq!(listed.len(), 2);
+    // Declared actions in the set's order; the first layout's keys, then
+    // the fixed one (Esc cancels everywhere), then the pad's buttons.
+    assert_eq!(listed[0].screen, "menu");
+    let names: Vec<_> = listed[0].actions.iter().map(|a| a.action).collect();
+    assert_eq!(names, ["Confirm", "Cancel"]);
+    let cancel = &listed[0].actions[1];
+    assert_eq!(cancel.keys, ["d", "Escape"]);
+    assert_eq!(cancel.buttons, ["East"]);
+    // A screen that declares nothing lists every action.
+    assert_eq!(listed[1].actions.len(), Action::ALL.len());
+    // Through the trait, as the tools ask; a `Controls` that doesn't list
+    // its keys lists nothing.
+    let controls: &dyn Controls = &game;
+    assert_eq!(controls.listed(), listed);
+    assert_eq!(Silent.listed(), []);
+}
+
+/// A set whose fixed key, `F3`, stops: a layout may still bind `F3` to `Go`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Fix {
+    Go,
+    Stop,
+}
+
+/// `Fix`'s one fixed key: `F3` stops.
+const FIX_KEYS: [(Chord, Fix); 1] = [(Chord::plain(shuyi_assets::keymap::Key::F3), Fix::Stop)];
+
+impl ActionSet for Fix {
+    type Group = ();
+    const ALL: &[Self] = &[Self::Go, Self::Stop];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Go => "Go",
+            Self::Stop => "Stop",
+        }
+    }
+
+    fn is_repeatable(self) -> bool {
+        false
+    }
+
+    fn is_required(self) -> bool {
+        true
+    }
+
+    fn is_rebindable(self) -> bool {
+        true
+    }
+
+    fn group(self) {}
+
+    fn ui(self) -> Option<UiAction> {
+        None
+    }
+
+    fn fixed_keys() -> &'static [(Chord, Self)] {
+        &FIX_KEYS
+    }
+}
+
+#[test]
+fn a_key_a_fixed_key_of_another_action_takes_isnt_listed() {
+    use shuyi_assets::keymap::Layout;
+    let chord = |name: &str| Chord::parse(name).unwrap();
+    let main = Layout::named("Main");
+    let mut keymap = KeymapDef::<Fix>::default();
+    keymap.layout_names.push((main, "layout.main".to_owned()));
+    keymap.layouts.insert(
+        main,
+        [
+            (Fix::Go, vec![chord("F3"), chord("g")]),
+            (Fix::Stop, vec![chord("s")]),
+        ]
+        .into(),
+    );
+    let listed = GameControls::new(keymap)
+        .with(ScreenActions::undeclared("field"))
+        .listed();
+    let keys: Vec<_> = listed[0].actions.iter().map(|a| a.keys.clone()).collect();
+    assert_eq!(keys, [vec!["g"], vec!["s", "F3"]]);
 }

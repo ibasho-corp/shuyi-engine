@@ -84,6 +84,7 @@ pub struct Index {
 /// A chunk found: its place in [`Index::chunks`] and its score in
 /// thousandths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Found {
     /// Its place in the index's chunks.
     pub chunk: usize,

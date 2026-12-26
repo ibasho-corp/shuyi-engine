@@ -1,0 +1,38 @@
+// The keymap of a game played with a mouse and keys alone (ADR-0246): no
+// action has a button, and Undo, which its action set marks `optional`,
+// has no key either.
+(
+    layouts: [
+        (
+            id: "Arrows",
+            name: "layout.arrows",
+            keys: {
+                "Up": ["Up", "w"],
+                "Down": ["Down", "s"],
+                "Left": ["Left", "a"],
+                "Right": ["Right", "d"],
+                "Confirm": ["Enter", "Space", "z"],
+                "Cancel": ["Backspace", "x"],
+                "Undo": [],
+            },
+        ),
+    ],
+    layout_picker: {
+        "Up": ["Up"],
+        "Down": ["Down"],
+        "Confirm": ["Enter"],
+    },
+    // Every action is listed, with no button.
+    pad: {
+        "Up": [],
+        "Down": [],
+        "Left": [],
+        "Right": [],
+        "Confirm": [],
+        "Cancel": [],
+        "Undo": [],
+    },
+    targets: {},
+    repeat: (delay_ms: 300, interval_ms: 70),
+    stick: (press_percent: 50, release_percent: 35),
+)

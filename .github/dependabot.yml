@@ -18,11 +18,12 @@ updates:
       rust-toolchain:
         group-by: dependency-name
 
-  # The workspace (`crates/*`, `examples/*`). The template's manifests hold
-  # `{{...}}` placeholders; `cargo xtask check-pins` keeps their
+  # The workspace (`crates/*`, `examples/*`), and the fuzz crate, outside it
+  # with a `Cargo.lock` of its own (ticket 2020). The template's manifests
+  # hold `{{...}}` placeholders; `cargo xtask check-pins` keeps their
   # requirements equal to the root's.
   - package-ecosystem: cargo
-    directory: "/"
+    directories: ["/", "/fuzz"]
     schedule:
       interval: weekly
     cooldown:
@@ -49,6 +50,13 @@ updates:
         update-types:
           - minor
           - patch
+    # Shuyi Crew is pinned to one release (`tools/crew/Cargo.toml`, a
+    # workspace no entry here lists) and moves only by a `Crew pin:` PR with
+    # its section in docs/crew-pins.md, which crew-watch.yml asks for
+    # (tickets 3775 and 4259, ADR-0232, ADR-0255).
+    ignore:
+      - dependency-name: "shuyi-crew"
+      - dependency-name: "shuyi-crew-plan"
 
   # The web build's checker (ticket 2019): Playwright for Python and what
   # it pulls in, pinned with their hashes in tools/web-check/requirements.txt,
@@ -61,6 +69,21 @@ updates:
       default-days: 7
     groups:
       web-check:
+        patterns:
+          - "*"
+
+  # The real MCP client that checks `shuyi mcp` (ticket 3462): the MCP
+  # Python SDK and what it pulls in, pinned with their hashes in
+  # tools/mcp-check/requirements.txt, which pip-compile makes from
+  # requirements.in. CI only, never shipped.
+  - package-ecosystem: pip
+    directory: "/tools/mcp-check"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      mcp-check:
         patterns:
           - "*"
 

@@ -3,7 +3,7 @@ id: "2235"
 title: "Nine-slice frames in a data file: a NineSliceDefs kind and its RON format, resolved against the image table, baked in the pack and read by BasicData"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2338"]
@@ -17,7 +17,7 @@ completed:
 
 2338 draws a picture in nine slices and frames the engine's panels
 with it. Its `shuyi_assets::nine_slice` module holds the plain types
-(`NineSlice`, `EdgeFill`, `CentreFill`), and `GameData::nine_slice`
+(`NineSlice`, `EdgeFill`, `CenterFill`), and `GameData::nine_slice`
 gives the frame for a name (`"panel"`, `"focus"`, or a game's own).
 Until this ticket a game builds those `NineSlice`s in code: it looks
 its picture up in the `ImageTable` and writes the borders as numbers
@@ -46,16 +46,30 @@ loading*).
 
 **From 3249 (done):** the plain types are in `shuyi_assets::nine_slice`
 already, with the borders in a `Borders` value (`NineSlice { picture,
-borders, edges, centre, zoom }`), and a panel's frame is a `PanelFrame`
+borders, edges, center, zoom }`), and a panel's frame is a `PanelFrame`
 (a `NineSlice` and an `outset`). A `NineSliceDef` reads into those: give
 it an optional `outset` too, so a frame with wide corners keeps off a
 panel's text from its file.
+
+**From 2338 (done):** `GameData::nine_slice(name)` gives an
+`Option<PanelFrame>`, not a `NineSlice`, so a frame's outset comes with
+it; the engine asks for `"panel"` (`frame::draw::PANEL_FRAME`) and
+`"focus"` (`FOCUS_FRAME`), and the default `GameData::panel_look`
+(`ctx::named_look`) puts them on every engine box. `BasicData` keeps the
+resolved frames as `PanelFrame`s (`PanelFrame::new(slice)
+.with_outset(def.outset)`), so its `nine_slice` answers with no work of
+its own beyond the lookup. ADR-0231 records it.
+
+Amended 2026-12-22 (audit): a name listed twice is refused by the RON
+reader itself (3857, done).
 
 ## Nick input
 
 None.
 
 ## Scope
+
+**US spelling:** 3442 (done, #687, ADR-0170) renamed the nine-slice's names: write `CenterFill`, `center`, `with_center` and `color`, never the UK names, which 3556 removed before 0.1. `cargo xtask api-text --check` fails a new UK name.
 
 **In:**
 - **The kind**, in `shuyi_assets::nine_slice`
@@ -64,18 +78,18 @@ None.
   - `NineSliceDefs { frames: BTreeMap<String, NineSliceDef> }`, an
     `AssetKind` whose `NAME` is `"nine-slice frames"`;
   - `NineSliceDef { image: String, rect: Option<ImageRect>, left: u32,
-    top: u32, right: u32, bottom: u32, edges: EdgeFill, centre:
-    CentreFill, zoom: u8 }`: the image's full bundle path (as
+    top: u32, right: u32, bottom: u32, edges: EdgeFill, center:
+    CenterFill, zoom: u8 }`: the image's full bundle path (as
     `ImageTable::id` takes it, extension and all), the part of it the
     frame uses (the whole image when `None`), the borders in image
-    pixels, how the edges and the centre fill, and how many console
-    pixels one image pixel is. `rect`, `edges` (`Stretch`), `centre`
+    pixels, how the edges and the center fill, and how many console
+    pixels one image pixel is. `rect`, `edges` (`Stretch`), `center`
     (`Stretch`) and `zoom` (1) may be left out of the file
     (`#[serde(default)]`). An unknown field is an error
-    (`#[serde(deny_unknown_fields)]`), so `center` for `centre` is
+    (`#[serde(deny_unknown_fields)]`), so `centre` for `center` is
     caught;
   - both derive `Debug, Clone, PartialEq, Eq, Serialize, Deserialize`,
-    so the kind is `Bakeable`. `EdgeFill` and `CentreFill` gain
+    so the kind is `Bakeable`. `EdgeFill` and `CenterFill` gain
     `Serialize` and `Deserialize`, and so does `ImageRect` if it
     doesn't have them yet. Each of these only adds.
 - **Its format, `NineSliceRon`** (id `nine-slices`, extension `ron`,
@@ -107,8 +121,10 @@ None.
   - borders past a given `rect`: `left + right > w` or `top + bottom >
     h`, added without overflow. Borders that meet (`left + right ==
     w`) are allowed: 2338 then draws no edge or centre there;
-  - an empty name, and a name listed twice (RON's map keeps only the
-    last one, so the source is searched as `names::from_source` does).
+  - an empty name.
+- **A name listed twice** needs no scan: `parse_ron` and
+  `parse_ron_implicit_some` refuse a key written twice in any RON map, at
+  its second place (3857, done).
 - **`NineSliceDefs::resolve(&self, file: &str, images: &ImageTable) ->
   Result<BTreeMap<String, NineSlice>, Vec<ContentError>>`**: each
   entry's `NineSlice`, built with 2338's constructor, its `Picture`
@@ -130,7 +146,7 @@ None.
 - **The short path:** `BasicData` (`crates/ui/src/basic.rs`) reads
   `frames.ron` (a new constant, `FRAMES_RON`) when the bundle has it
   (`Bundle::has`), resolves it against its `images`, and keeps the
-  `NineSlice`s in a private field. Its `GameData::nine_slice` answers
+  frames, as `PanelFrame`s with their outsets, in a private field. Its `GameData::nine_slice` answers
   from them. With no file it answers `None`, as before. A broken file,
   or one naming a missing image, fails `BasicData::load` with every
   problem, so `shuyi check` on a game with `BasicTools` shows them.
@@ -148,6 +164,9 @@ None.
   that `BasicData` reads `frames.ron`.
 - **No ADR:** the kind, its format and its check follow ADR-0007 and
   ADR-0019 as they stand.
+- **Either order with 4162:** if 4162 is done, `BasicData` reads a font
+  table and palettes from the game's files: read `frames.ron` beside them,
+  in the same place. If not, nothing to do (4162 adds them there).
 - **Either order with 2516:** if 2516 is done, `image` is a
   `Ref<ImageInfo>` (the `image` kind), written as the same string, so
   `shuyi check` gives a missing image its file and line. `resolve`
@@ -166,13 +185,8 @@ None.
   reading, has a property test, and gives errors with the file and the
   JSON path. If not, nothing to do (1123 reads them into this kind,
   its clause says so).
-- **Either order with 2330:** if 2330 is done and its `.ui.ron` nodes
-  have no `frame` field (2330 landed before 2338), add it as 2330's
-  Scope says: an optional `frame: "name"` on `Menu`, `TitledBox`,
-  `Question` and `TextBox`, a `GameData::nine_slice` name drawn in
-  place of the frame `Ctx::panel_frame` gives, with a look test. If
-  2330 has the field, or isn't done, nothing to do (2330 adds it, since
-  2338 is done).
+- **2330's `frame` field:** 2330 adds it (2338 is done), so nothing
+  to do here.
 
 **Out (do not do):**
 - a picture inside engine panels, and borders scaled by anything but a

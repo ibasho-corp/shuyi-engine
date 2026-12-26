@@ -3,5 +3,8 @@
 //! left as it was (ADR-0007). One test program; each file is a module.
 
 mod constructors;
+mod fuzz;
+mod growing_types;
 mod hot;
+mod tables;
 mod txtimg;

@@ -1,19 +1,20 @@
 ---
 id: "2385"
-title: "Parked: Split-screen layouts: two side by side or stacked, the three- and four-player shapes, views on whole cells, dividers, and the player's pick"
+title: "Split-screen layouts: two side by side or stacked, the three- and four-player shapes, views on whole cells, dividers, and the player's pick"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["1120", "2314", "2351"]
+status: todo
+blocked_by: ["1120", "2351"]
 nick_input: none
 completed:
 ---
 
 # 2385 — Split-screen layouts for two, three and four players
 
-> **Parked** (Nick, 2026-10-24: "These will be parked since they're not needed for Visions of Shuyi"): local split screen waits until Nick unparks it. Visions of Shuyi is turn-based and plays hotseat on one shared view, so nothing here is for the game. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): split screen moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -53,6 +54,9 @@ Kinds of game that use it: couch racing, top-down arena and co-op
 shooters, a two-player platformer, a versus puzzle game showing two
 boards (cells only, through the grid kit), and a strategy game with two
 local players each scrolling their own map.
+
+Amended 2026-12-22 (audit): the layout rows are written by hand on
+`RowValue::choice`, so 2314 no longer blocks this.
 
 ## Nick input
 
@@ -132,7 +136,10 @@ None. Unparking is Nick's call, as for every parked ticket.
     an older save without it reads as no pick);
   - `Ctx::split_layout(n) -> SplitLayout`: the player's pick when the
     game allows it, else the game's default;
-  - option rows (2314) for the three counts, `split_layout_row(n)`,
+  - option rows for the three counts, `split_layout_row::<N>()`,
+    written by hand on `RowValue::choice` (the layouts a game allows are
+    known only at run time, so 2314's `ChoiceSetting` doesn't fit, and
+    `N` is a const generic because its functions capture nothing),
     listing only the layouts that fit n and the game allows, so a game
     puts "Two players: side by side / stacked" in its options screen
     with one line. A count with one allowed layout gives no row;
@@ -168,7 +175,7 @@ None. Unparking is Nick's call, as for every parked ticket.
 ## Implementation steps
 
 1. Read 1120's frame types as they landed (`PxRect`, `WorldLayer`,
-   `split_viewports`), 2013's ADR, 2314's option rows and 2351's
+   `split_viewports`), 2013's ADR, `RowValue::choice` and 2351's
    built-in English.
 2. Write `split.rs`: the enum, `fits`, `for_players`, `default_for`,
    `SplitSpec`, `split` and `split_cells`. Make `split_viewports` call

@@ -1,17 +1,17 @@
 ---
 id: "3234"
-title: Toggle, slider, choice, scroll panel, tab bar, tooltip and image node are standalone widgets a screen or a .ui.ron places
+title: Toggle, slider, choice, scroll panel, tab bar, tooltip and image are standalone widgets a screen places
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3230", "2330"]
+blocked_by: ["3230"]
 nick_input: none
 completed:
 ---
 
-# 3234 — Toggle, slider, choice, scroll panel, tab bar, tooltip and image node are standalone widgets
+# 3234 — Toggle, slider, choice, scroll panel, tab bar, tooltip and image are standalone widgets
 
 ## Context
 
@@ -53,8 +53,12 @@ card game's tooltip on a card's keyword.
 
 This ticket builds them on the widget contract of 3230, so layout
 (2329), focus (2355), hits (2405), the look and the accessibility
-description (2322, parked) see each one. It adds each one as a
-`.ui.ron` node (2330).
+description (2322, parked) see each one. A screen places them from Rust.
+2330's `.ui.ron` gets a node for each, whichever ticket lands second.
+
+Amended 2026-12-22 (audit): the look file (3235) and the `.ui.ron`
+bindings, a ticket 3235 files, are now two things, and 4154's knob page
+uses this `Slider`.
 
 ## Nick input
 
@@ -97,15 +101,18 @@ None.
     tab chooses it (a `Hit` per tab).
   - `Tooltip`: a text key on any widget. It shows beside the widget
     while the widget has the focus or the pointer is over it, after a
-    delay counted in frames (no clock). It stays on the screen: it goes
-    to the other side when it would leave it. The same rule works with
-    a pad and with a mouse.
+    delay counted in frames (no clock). It stays on the screen, by
+    4133's placement beside a hit (done, `widgets/popup.rs`), not a second
+    one. The same rule works with a pad and with a mouse.
   - `Image`: a picture from the game, named by text in the file. It is
     resolved through a new `GameData::ui_image(&self, name: &str) ->
     Option<UiImage>` (an `ImageId` and its source rectangle), with a
     default of `None`. An unknown name is an error from `shuyi check`.
     It measures as its picture's size and is drawn as an `Item::Sprite`.
-- **`.ui.ron` nodes** in 2330's format: `Toggle`, `Choice`, `Slider`,
+- **Either order with 2330:** if 2330 is done, add the nodes below and
+  `DocScreen::set_value` here. If not, 2330 adds them, and the criteria
+  that name a `.ui.ron` move to it.
+- **`.ui.ron` nodes** (with 2330 done) in 2330's format: `Toggle`, `Choice`, `Slider`,
   `ScrollPanel(child)`, `TabBar(tabs: [(label, page)])`, `Image(name)`,
   and an optional `tip: "text.key"` on any widget node. A value comes
   from the game's code through `DocScreen` by the node's `id` (a
@@ -123,24 +130,41 @@ None.
   and build the scroll panel's bar drag (if it draws a bar) on
   `PointerInput::drag`; if not, nothing to do (3233 puts the drag on the
   `Slider`, and on the scroll panel's bar if it draws one).
-- **Either order with 3235:** if 3235 is done, the toggle, slider and
-  choice nodes take a `value` binding from `UiValues` (`Flag` for a
-  toggle, `Number` for a slider and a choice, declared in the doc's
-  `binds`), and the image node takes `shown`; if not, nothing to do
-  (3235 binds them). Either way `DocScreen::set_value` stays.
+- **Either order with 4135:** if 4135 is done, `ScrollPanel` gains
+  `with_bar()`, which draws 4135's `ScrollBar` in its right column
+  beside the child; if not, nothing to do (4135 adds `with_bar()` when it
+  lands).
+- **Either order with 4134:** if 4134 is done, the options screen's
+  volume row opens its box, holding the volume with its pointer hits,
+  from the `Slider`'s click as 4134 does from `OptionsScreen::point`;
+  if not, nothing to do (4134 builds that on the `Slider` when it
+  lands).
+- **Either order with 3235:** if 3235 is done, each new widget's painter
+  takes its look from the look file through its `WidgetLook`, with a
+  snapshot under a test look; if not, nothing to do (3235 covers them in
+  the look file). Binding the toggle, slider and choice nodes to a
+  game's values is the ticket 3235 files. Either way
+  `DocScreen::set_value` stays.
+- **Either order with 4154:** if 4154 is done, the rows of its knob page
+  become this ticket's `Slider`; if not, nothing to do (4154 uses the
+  `Slider` when it lands).
 - **Either order with 2371:** if 2371 is done, each new widget's painter
   takes a `WidgetLook` and has a one-bit snapshot; if not, 2371 gives
   them their one-bit look with the other widgets.
-- **Either order with 2409:** if 2409 is done, its pointer handling of
-  the options rows moves into `Toggle`, `Choice` and `Slider`, with its
-  tests unchanged; if not, 2409 puts the pointer on these widgets
-  instead of on the rows.
+- **From 2409 (done):** the options screen's pointer handling of its
+  rows (`OptionsScreen::point`: a row clicked does what Confirm does,
+  its `◄` and `►` what Left and Right do, hits `grid_item(i, 0..=2)`)
+  moves into `Toggle`, `Choice` and `Slider`, with its tests
+  (`screens/options/pointer_tests.rs`, `tests/it/pointer_screens.rs`)
+  unchanged.
+
+- **Either order with 4132:** if 4132 is done, its `GlyphBuffer::blit_window` is there, written to this ticket's name and signature: use it; if not, write it here, and 4132 uses this one when it lands.
 
 **Out (do not do):**
 - The widget contract itself: 3230.
 - Dragging and drop targets: 3233 (see the clause above).
 - Bindings to game data, visibility rules and repeated rows in a
-  `.ui.ron`, and the theme file: 3235.
+  `.ui.ron`: the ticket 3235 files; the look file: 3235.
 - Text fields and the shared editing core: 3232.
 - The options screen's typed number box (`NumberBox`): it stays as it
   is.
@@ -151,8 +175,7 @@ None.
   unparked.
 - A drop-down list that opens over the screen: a `Choice` steps in place.
   Write a ticket when a game asks.
-- A scroll bar that the pointer drags, before 3233 is done: 3233 (the
-  clause above).
+- A scroll bar to click and drag: 4135 (the clause above).
 
 **Estimated size:** about 2,200 lines (code 1,100, tests 800, docs 300).
 
@@ -164,7 +187,7 @@ slider and the image node here.
 ## Implementation steps
 
 1. Read 3230's contract as it landed, 2329's `layout` module, 2330's
-   `UiDoc` and `DocScreen`, and `widgets/menu.rs` with its `view.rs`
+   `UiDoc` and `DocScreen` if it is done, and `widgets/menu.rs` with its `view.rs`
    and `glyph.rs`, which are the pattern for a widget.
 2. Write `widgets/toggle.rs`, `widgets/choice.rs` and
    `widgets/slider.rs`. Each has its state, a view, a glyph painter and
@@ -183,9 +206,9 @@ slider and the image node here.
 6. Add `UiAction::PrevPage` and `UiAction::NextPage` (the
    `input-actions` skill; outside `ALL`), then write
    `widgets/tab_bar.rs`.
-7. Write `widgets/tooltip.rs`: the delay in frames, the placement and the
-   flip at the screen's edge, and the `tip` field on any node.
-8. Add the `.ui.ron` nodes to 2330's format, `DocScreen::set_value`, and
+7. Write `widgets/tooltip.rs`: the delay in frames, and 4133's placement
+   and flip at the screen's edge.
+8. With 2330 done, add the `.ui.ron` nodes to its format, `DocScreen::set_value`, and
    the `(id, value)` in its `ScreenResult`. Add one example screen in
    `examples/` that uses every new widget from a `.ui.ron`.
 9. Re-export the widgets from `widgets.rs`, and update the docs that
@@ -218,10 +241,10 @@ slider and the image node here.
 - [ ] A `Tooltip` shows after its delay in frames, and not before. One on
       a widget at the screen's right edge is drawn to its left, fully on
       the screen.
-- [ ] An `Image` node with a name `GameData::ui_image` doesn't know fails
-      `shuyi check`, naming the file and the node path.
-- [ ] The example's `.ui.ron` builds a screen with every new widget, and
-      `shuyi check` passes on it.
+- [ ] An example screen shows every new widget, built in Rust.
+- [ ] With 2330 done: an `Image` node with a name `GameData::ui_image`
+      doesn't know fails `shuyi check`, naming the file and the node path,
+      and the example's screen is built from a `.ui.ron` that passes it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

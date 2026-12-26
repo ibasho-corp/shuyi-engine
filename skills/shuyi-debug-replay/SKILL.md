@@ -1,6 +1,6 @@
 ---
 name: shuyi-debug-replay
-description: Reproduce a bug of a game on Shuyi Engine from a record of its rules (its seed and commands), find where two runs part by the state's hash, and keep the record as a test. Use when a play went wrong and its record (from the bots, a test or a player) can show it, when two runs of one record disagree, or when a game's replays stop matching. Not for the checks before a commit (shuyi-gates), for writing tests from scratch (shuyi-test), or for changing the rules themselves (shuyi-stage-grid).
+description: Use when a play went wrong and its record (from the bots, a test or a player) can show it, when two runs of one record disagree, or when a game's replays stop matching. Covers replaying a record, finding where two runs part by the state's hash, keeping it as a test. Not for pre-commit checks (shuyi-gates) or new tests (shuyi-test).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -88,7 +88,7 @@ hashes differ, and that step's command is where to look.
 
 - **A record is the game's.** Its tools read it in `GameTools::replay`
   and hand the rules' first state and the commands to
-  `shuyi_cli::contract::replay::turns`, which re-runs them over any
+  `shuyi_cli::prelude::turns`, which re-runs them over any
   `TurnRules` state and hashes each step. A refused command changes
   nothing and says why; the answer's `limits` count the refusals ("the
   record doesn't play as it was made").
@@ -173,8 +173,12 @@ clock, the store.
    from that alone.
 3. In a session of tools, MCP's `start` takes `session`: `step`, `scene` and
    `frame_png` go on from the frame it stopped on, and `reset` plays it again.
+   Step on with `answer: "new"` (only what changed since the last answer:
+   the new events and log lines, the scene only when it changed) and `expect`
+   (the last answer's `run`, `frames` and `unframed`), so a step planned
+   before a `reset`, or a `debug` step, plays nothing (`SH0009`).
 4. Fix the bug, then keep the file as a golden session, a test that plays it
-   (`shuyi::platform::harness::assert_session`) in a test with `golden` in its name.
+   (`shuyi::prelude::test::assert_session`) in a test with `golden` in its name.
    `SHUYI_BLESS=1 cargo test golden` writes it again when a change is meant.
 
 The game's tools need `session_from` (`SH3001` without it). A game on the short

@@ -1,11 +1,12 @@
 ---
 id: "2713"
-title: "Parked: RTS vision: fog of war per team, and TeamView, what each side knows"
+title: "RTS vision: fog of war per team, and TeamView, what each side knows"
 type: feature
 milestone: "Engine: real-time strategy"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2708"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2713 — RTS vision: fog of war per team, and TeamView
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -32,6 +33,9 @@ It builds on 2707's units and kinds (`sight`) and 2708's grid.
 `SightCheck` trait for the team's `VisionGrid`, and the target pick
 asks the grid instead of the sight radius. If not, 2712 uses the grid
 when it lands. The name `Visibility` stays this ticket's per-cell enum.
+
+Amended 2026-12-22 (audit): a unit whose stamp wouldn't change writes no
+cell.
 
 ## Nick input
 
@@ -52,10 +56,12 @@ None.
   cells), the offsets inside the circle (`dx² + dy² ≤ r²`), computed
   once, in a fixed order.
 - **Stamping in buckets** (`RtsSettings::vision_buckets`, default 4):
-  - each unit remembers where it last stamped (a column: the cell and
-    the stencil);
-  - in its bucket, it takes its old stamp off (counts down) and puts a
-    new one on at its position (counts up, sets `explored`);
+  - each unit remembers where it last stamped (a column: the team, the
+    cell and the stencil);
+  - in its bucket, a unit whose team, vision cell and stencil equal its
+    last stamp does nothing. Any other takes its old stamp off (counts
+    down) and puts a new one on at its position (counts up, sets
+    `explored`). So buildings and idle armies cost no cell writes;
   - a removed unit takes its stamp off when it is removed;
   - counts make the result independent of the order units stamp in.
 - **Whole-map vision:** `RtsSettings::sees_all: Vec<TeamId>`, empty by
@@ -112,6 +118,8 @@ None.
       by brute force (property test).
 - [ ] With the units standing still, bucket counts of 1 and 8 give the
       same grid after 8 steps (property test).
+- [ ] With every unit standing still, no cell is written after each has
+      stamped once (a counter in the test).
 - [ ] An explored cell stays explored (property test).
 - [ ] `TeamView` never returns an enemy unit in a cell that isn't
       visible (property test), and returns every own unit.
@@ -124,7 +132,8 @@ None.
 
 ## Tests required
 
-- Unit: stencils for radii 0 to 8; stamping on and off; removal.
+- Unit: stencils for radii 0 to 8; stamping on and off; a stamp that
+  doesn't change; removal.
 - Property: brute-force visibility; bucket independence; explored;
   `TeamView` hiding.
 - Integration: the boundary test; replay.

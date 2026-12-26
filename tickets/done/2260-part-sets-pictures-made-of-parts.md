@@ -1,6 +1,6 @@
 ---
 id: "2260"
-title: "Part sets, opt-in: pictures made of grey-keyed parts (faces, figures), a look rolled from a seed with kinds that override only what they need, and a skin that composites and colours it"
+title: "Part sets, opt-in: pictures made of grey-keyed parts (faces, figures), and a look rolled from a seed with kinds that override only what they need"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -281,7 +281,7 @@ tests and the raster snapshot) into a new ticket.
 - [x] Wearing `helm_iron` puts it in `"helmet"` and empties `"hair"`,
   `"back_hair"` and `"ears"`; wearing an unknown part, or two parts of
   one slot, is an error.
-- [x] ~~`paint`, on an 8 × 8 fixture: a key-grey pixel is the rolled
+- [ ] ~~`paint`, on an 8 × 8 fixture: a key-grey pixel is the rolled
   colour; a red pixel stays red; a pixel with alpha 100 leaves what is
   below it; the later slot's pixel is over the earlier's; `out`'s
   revision moved by one; a wrong size or kind of `out` is an error.~~
@@ -295,7 +295,7 @@ tests and the raster snapshot) into a new ticket.
   the fixture set), which the `determinism` job runs on wasm32.
 - [x] The format and the roll build and work without the painting half
   (and so without `shuyi-ui`).
-- [x] ~~A raster-painter snapshot (`frame-png`'s painter) of three rolled
+- [ ] ~~A raster-painter snapshot (`frame-png`'s painter) of three rolled
   faces of the fixture set side by side: a look test, so it reads
   pixels.~~ (not done: split off to 2284, at the ticket's `Split:`
   line)

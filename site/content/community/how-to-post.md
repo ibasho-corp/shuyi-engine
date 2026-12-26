@@ -5,7 +5,7 @@ description = "Writing a post for News: in the browser, or by asking the agent."
 
 A post on [News](@/news/_index.md) is one Markdown file in the
 repository's
-[`site/content/news/`](https://github.com/Zafnok/shuyi-engine/tree/main/site/content/news)
+[`site/content/news/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/site/content/news)
 folder. It goes live when its pull request is merged into `main`, a few
 minutes later. There are two ways to write one.
 
@@ -14,11 +14,11 @@ minutes later. There are two ways to write one.
 No tools to install: GitHub's web editor is enough.
 
 1. Open
-   [`site/content/news/_template.md`](https://github.com/Zafnok/shuyi-engine/blob/main/site/content/news/_template.md)
+   [`site/content/news/_template.md`](https://github.com/ibasho-corp/shuyi-engine/blob/main/site/content/news/_template.md)
    and copy all of its text (the "Copy raw file" button, top right of the
    file).
 2. Open the
-   [`site/content/news/`](https://github.com/Zafnok/shuyi-engine/tree/main/site/content/news)
+   [`site/content/news/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/site/content/news)
    folder and choose **Add file**, then **Create new file**.
 3. Name the file with the date and a short name, such as
    `2026-12-01-snake-runs-in-real-time.md`, and paste the template.
@@ -50,4 +50,4 @@ for changes, and merge it when you are happy with it.
 
 `draft = true` keeps a post off the live site, even once it is merged.
 To see drafts on your own machine, run `zola serve --drafts` in `site/`
-([the site's README](https://github.com/Zafnok/shuyi-engine/blob/main/site/README.md)).
+([the site's README](https://github.com/ibasho-corp/shuyi-engine/blob/main/site/README.md)).

@@ -12,21 +12,46 @@ on:
 permissions:
   contents: read
 
+# Every run is a group of its own, and nothing here cancels one. A push to
+# `main` never cancels or replaces the run of the push before it: each
+# commit on `main` gets a verdict (ticket 3905), which the release check
+# needs and which names the merge that turned `main` red. A pull request's
+# `changes` cancels its older runs it supersedes, and leaves the one it
+# reuses (ticket 3991, ADR-0226). `cargo xtask check-workflows` and
+# `cargo xtask ci-jobs --check` keep it so, here and in the workflows this
+# one calls.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
 jobs:
+  # `actions: read` lists the pull request's earlier runs, and `write`
+  # cancels those this one supersedes, in a job of its own with no checkout
+  # (changes.yml's `supersede`).
   changes:
     name: changes
+    permissions:
+      contents: read
+      actions: write
     uses: ./.github/workflows/changes.yml
 
-  fmt:
-    name: fmt
+  # The short checks that build nothing, in one job (ticket 3593,
+  # ADR-0188): each alone ran under a minute, most of it the runner's
+  # setup, and held a runner of its own at CI's busiest moment. Each step
+  # after the first runs when an earlier one failed, so one failure still
+  # reports the rest. A new check of this kind is a step here, not a job
+  # (`tools/ci-jobs.ron`).
+  lint:
+    name: lint
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -34,8 +59,54 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
-      - run: cargo fmt --all --check
+      - run: bash scripts/install-rust.sh
+      - name: Format
+        run: cargo fmt --all --check
+      # Dependencies no crate uses.
+      - run: bash scripts/install-tool.sh cargo-machete@0.10.1
+        if: ${{ !cancelled() }}
+      - name: Unused dependencies
+        if: ${{ !cancelled() }}
+        run: cargo machete
+      # The workflows audited (ticket 2011, ADR-0037 §4): `.` collects every
+      # `.github/workflows` folder below it, the templates' included. Findings
+      # fail the step and show in its log; a finding wrong for this repository
+      # goes in .github/zizmor.yml with why.
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        if: ${{ !cancelled() }}
+        with:
+          inputs: .
+          min-severity: medium
+          advanced-security: false
+      # cargo-deny, and what its checks read, fetched with retries; the
+      # checks then run offline (ticket 4232).
+      - uses: ./.github/actions/cargo-deny
+        if: ${{ !cancelled() }}
+        with:
+          manifests: |
+            Cargo.toml
+            site/tutorial/*/Cargo.toml
+      - name: Licenses, advisories, bans and sources (deny.toml)
+        if: ${{ !cancelled() }}
+        run: cargo deny --offline --all-features check
+      # The tutorial steps' locks hold their own versions, which the
+      # workspace's `cargo deny` never sees (ticket 3921). Each step is
+      # checked against the root's deny.toml; one failing fails the step,
+      # after every step has run.
+      - name: Tutorial steps' advisories
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          for step in site/tutorial/*/; do
+            [ -f "$step/Cargo.toml" ] || continue
+            echo "::group::$step"
+            if ! cargo deny --offline --all-features --manifest-path "$step/Cargo.toml" --config deny.toml check advisories; then
+              echo "::error::${step}Cargo.lock holds a crate under an advisory"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
 
   # Pedantic: the workspace's lints (Cargo.toml) turn it on.
   clippy:
@@ -47,54 +118,266 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       # The capture mode and Hello, Grid's are behind features (ADR-0052).
       - run: cargo clippy --workspace --all-targets --features shuyi-app/capture,hello-grid/capture --locked -- -D warnings
 
+  # The published minimum Rust (ADR-0238): the workspace (its examples and
+  # the book's snippets too, so on any code change) checked on the
+  # root Cargo.toml's `rust-version`, read here at run time so there is no
+  # second copy of the number. `xtask` stays out: the repository's own tool
+  # builds only on the pin.
+  # The host build only; the other targets build on the pin in their jobs.
+  msrv:
+    name: msrv
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read and install the minimum Rust
+        id: msrv
+        run: |
+          # Read as TOML, the key cargo and check-toolchain read.
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb")).get("workspace", {}).get("package", {}).get("rust-version", ""))')
+          if [ -z "$version" ]; then
+            echo "::error file=Cargo.toml::no rust-version in [workspace.package]"
+            exit 1
+          fi
+          bash scripts/install-rust.sh toolchain install "$version" --profile minimal
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: msrv-${{ steps.msrv.outputs.version }}
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      # The clippy job's features, so the capture code builds too.
+      - name: Check on the minimum Rust
+        env:
+          MSRV: ${{ steps.msrv.outputs.version }}
+        run: cargo "+$MSRV" check --workspace --exclude xtask --locked --features shuyi-app/capture,hello-grid/capture
+
+  # Windows runs its tests in two legs (ticket 3990): its runner's four
+  # cores held the test phase to the tests' total over them, about 4 of
+  # its 9 to 12 minutes. nextest's `--partition hash:M/N` splits the tests
+  # by their names; each leg builds every test binary, under the same
+  # cache key, and runs its part.
+  #
+  # macOS runners are few, and their queue was the tail of the slowest pull
+  # requests' runs (ticket 4202): a pull request starts at most one
+  # (`tools/ci-jobs.ron`'s `macos_per_pr`, which `cargo xtask
+  # check-workflows` holds over this file and the workflows it calls). So
+  # the macOS leg runs on every push, and on a pull request only when
+  # `changes` says it touches what builds or behaves differently on macOS
+  # (`macos`) and the sound gates, whose `sound-parity-macos` is then the
+  # pull request's macOS job, don't run. A macOS-only break a pull request
+  # skips is caught by `main`'s run, which nothing cancels (ticket 3905).
+  # No leg runs xtask's tests: they check the repository's docs and
+  # tickets, so they run in `xtask-tests` on every push, never reused
+  # (ticket 4236). The matrix is two whole lists, one picked, as GitHub
+  # applies `include` after `exclude` (ticket 3928).
   test:
-    name: test
+    name: test (${{ matrix.partition == '1/1' && matrix.os || format('{0}, {1}', matrix.os, matrix.partition) }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        include: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.macos == 'true' && needs.changes.outputs.sound != 'true')
+          && '[{"os":"windows-latest","partition":"1/2"},{"os":"windows-latest","partition":"2/2"},{"os":"ubuntu-latest","partition":"1/1"},{"os":"macos-latest","partition":"1/1"}]'
+          || '[{"os":"windows-latest","partition":"1/2"},{"os":"windows-latest","partition":"2/2"},{"os":"ubuntu-latest","partition":"1/1"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         if: matrix.os == 'ubuntu-latest'
         run: bash scripts/setup-linux.sh
-      - run: cargo test --workspace --locked --no-fail-fast
+      # The tests run on nextest, every test in its own process across the
+      # cores, and the doctests on cargo, which nextest doesn't run
+      # (ADR-0206, ticket 3925). The doctests run after a failing test, as
+      # `cargo test --no-fail-fast` ran them, and either fails the leg; not
+      # when the tests never ran (a setup step failed), where they would
+      # only fail again for the same reason, and only in a system's first
+      # leg. The `ci` profile (.config/nextest.toml) retries nothing, so a
+      # flake still reaches the ledger.
+      - run: bash scripts/install-tool.sh cargo-nextest@0.9.152
+      - name: The tests
+        id: tests
+        # The workspace's test build exists here: the check that its games
+        # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
+        env:
+          SHUYI_WORKSPACE_TESTS: "1"
+        run: cargo nextest run --workspace --exclude xtask --locked --no-fail-fast --profile ci --partition hash:${{ matrix.partition }}
+      - name: The doctests
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
+        run: cargo test --workspace --exclude xtask --locked --doc --no-fail-fast
+      # A debug build's heap counter, against the system's allocator in the
+      # same run (ADR-0263): threads that allocate at once must not wait for
+      # each other. After the tests, so nothing else runs beside it. Not on
+      # macOS, where the benchmark can't read the process's CPU time.
+      - name: The heap counter's cost is in its budget
+        if: ${{ matrix.os != 'macos-latest' && !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
+        run: cargo bench -p shuyi-alloc-count --bench threads --locked -- --check
       # The engine's own code keeps the input and text rules (ticket 2006,
       # the root `shuyi.ron`): `check-keys` and `check-text` in one answer.
       - name: The engine names no key and writes no screen text as a literal
         if: matrix.os == 'ubuntu-latest'
         run: cargo run -q -p shuyi-cli --locked -- lint
 
-  docs:
-    name: docs
+  # The short checks that build the workspace, in one job (ticket 3593,
+  # ADR-0188): the docs, the docs as docs.rs builds them, the compiler's
+  # messages and the layers. Alone, each spent a third of its run on the
+  # same setup. Each step after the first runs when an earlier one failed,
+  # so one failure still reports the rest. A new check of this kind is a
+  # step here, not a job (`tools/ci-jobs.ron`).
+  checks:
+    name: checks
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    env:
-      RUSTDOCFLAGS: -D warnings
+    # `layers`' 20 minutes, with the time of the steps it gained.
+    timeout-minutes: 45
     steps:
+      # HEAD^1 for a new game's reading budget: the base a pull request
+      # merges into, and a push's parent.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+          fetch-depth: 2
+      - run: bash scripts/install-rust.sh
+      # `NIGHTLY` in crates/xtask/src/api.rs, the api job's: docs-rs's.
+      - run: bash scripts/install-rust.sh toolchain install nightly-2026-08-16 --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      # `shuyi-app`'s dependencies need them to be documented, and the
+      # macroquad backend's build scripts need them (libudev for its
+      # gamepads) for the compiler's messages, as clippy's do.
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - run: cargo doc --workspace --no-deps --locked
+      - name: The docs build without a warning
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --locked
+      # Each entry point of tools/doc-entry-points.ron has an example in its
+      # doc comment (ticket 2842).
+      - name: Each entry point has an example
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-doc-examples
+      # Each engine crate documented as docs.rs will (ticket 2872): in a copy
+      # of the workspace without the root's patch, each crate the root of its
+      # own build, offline, on the api job's nightly, with its manifest's
+      # `[package.metadata.docs.rs]` features and `--cfg docsrs`, warnings
+      # denied; and `Harness`'s page carries the `harness` feature's label.
+      - name: The docs as docs.rs builds them
+        if: ${{ !cancelled() }}
+        run: cargo xtask docs-rs
+      # What the compiler tells a game that misses an impl of an engine trait
+      # (ticket 2510): each fixture of crates/xtask/compile-messages/ is
+      # checked in a package of its own, and its `//~` texts must be in its
+      # errors.
+      - name: The compiler's messages
+        if: ${{ !cancelled() }}
+        run: cargo xtask compile-messages
+      # The crates' layers as tools/layers.ron writes them (ticket 2015,
+      # ADR-0032): which engine crate depends on which, the outside crates of
+      # the pure ones, no device crate below any crate but the backend's, and
+      # the float ban in the simulations.
+      - name: The layers
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-layers
+      # The template's, the examples', the snippets' and the skills' imports
+      # through the preludes (ticket 3438, ADR-0161).
+      - name: The imports through the preludes
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-imports
+      # A crate's copy of the workspace's lints equals it, apart from the
+      # entries the check allows (ticket 3261).
+      - name: Each crate's copy of the lints
+        if: ${{ !cancelled() }}
+        run: cargo xtask lint-copy
+      # Moved from `tickets`, whose xtask is the light build (ticket 3963):
+      # these need the engine's crates, and read only code paths. A command
+      # that reads docs, tickets or the site's prose can't run here: a
+      # docs-only push reuses this job's result (ticket 4239,
+      # `check-workflows`' rule 5).
+      # The lines a game's author owns (ticket 2512): the table in the run's
+      # summary, and a failure when a new `blank` game's code is over
+      # tools/line-budget.ron's cap, or 10 or more under it.
+      - name: Count the templates' lines
+        if: ${{ !cancelled() }}
+        run: cargo xtask template-lines --check --summary "$GITHUB_STEP_SUMMARY"
+      # The book's project's steps 02 to 10 are what 01-new and their patches
+      # make, and each step's lock is its group's (ticket 2858, ADR-0168).
+      - name: Check the tutorial's steps against their source
+        if: ${{ !cancelled() }}
+        run: cargo xtask tutorial-steps --check
+      # A new game's rows of the agents' reading budget (ticket 3513): its
+      # files are made by `shuyi new`'s plan, from templates/ and skills/.
+      # `--game` alone: the capped files are docs, which `tickets` checks
+      # (ticket 4239).
+      - name: Check a new game's reading budget
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-context --game
+      # No two packages build a binary or an example of one name: on
+      # Windows their links collide (ticket 2056).
+      - name: No two targets of one name
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-targets
+      # The publish list, the exact pins and every name held on crates.io
+      # (ticket 3510, ADR-0152).
+      - name: The publish list
+        if: ${{ !cancelled() }}
+        run: |
+          cargo xtask check-publish
+          cargo xtask check-publish --index
+      # The engine crates packaged together, each resolved against the
+      # others' packages: a dependency with no version, or on a member
+      # that isn't published, fails here, and so does one that needs a
+      # patch of the root's to resolve (ADR-0252). Each is compiled from
+      # its package alone, in a folder outside this checkout, so a file read
+      # from outside a crate fails here too (ADR-0258). --allow-dirty:
+      # cargo calls the copies package-files makes dirty, as git ignores
+      # them; the first line holds the rest of the checkout to clean.
+      - name: Package the engine crates together
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --exit-code HEAD
+          cargo xtask package-files
+          mapfile -t crates < <(cargo xtask check-publish --order)
+          cargo package --locked --allow-dirty \
+            --target-dir "$RUNNER_TEMP/packages" \
+            "${crates[@]/#/--package=}"
+      # The `shuyi` compiled from its package, away from any checkout.
+      - name: The packaged shuyi works
+        if: ${{ !cancelled() }}
+        run: bash scripts/check-packaged-shuyi.sh "$RUNNER_TEMP/packages"
+      # `new`, `modules` and `add` on a game whose engine comes from a
+      # registry (ADR-0261): a folder of these packages and every outside
+      # crate, fetched here, as the test reaches no network. The variable
+      # makes what is missing a failure.
+      - name: A game on a registry's engine
+        if: ${{ !cancelled() }}
+        env:
+          SHUYI_REGISTRY_TESTS: ${{ runner.temp }}/packages/package
+        run: |
+          cargo fetch --locked
+          cargo test -p shuyi-cli --locked --test it -- --nocapture registry::
 
   # The examples built for the web, as Pages publishes them (pages.yml);
   # natively, `test` builds and plays them.
@@ -107,8 +390,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # `check --target` checks the controls in the game's tool program,
       # which builds natively.
       - name: Set up Linux
@@ -125,10 +410,20 @@ jobs:
             (cd "$dir" && cargo shuyi check --target all)
             echo "::endgroup::"
           done
+      # Every example's play guide (ticket 3475): the scenarios of its
+      # play.ron, each played in a fresh game and judged by the engine.
+      - name: Each example's scenarios pass
+        run: |
+          for play in examples/*/play.ron; do
+            dir="$(dirname "$play")"
+            echo "::group::$dir"
+            (cd "$dir" && cargo shuyi verify)
+            echo "::endgroup::"
+          done
       # The code compiled for the web alone: the capture mode's and the
-      # render card's (ticket 2019).
+      # render card's (ticket 2019), and the live link's page (2522).
       - name: Clippy on the web's code
-        run: cargo clippy --target wasm32-unknown-unknown -p shuyi-app --features capture --lib --examples --locked -- -D warnings
+        run: cargo clippy --target wasm32-unknown-unknown -p shuyi-app --features capture,link --lib --examples --locked -- -D warnings
       # The script runtime (ticket 2101) builds for the web; its example's
       # web build (2102) is what shows the loader runs it.
       - name: The script runtime for the web
@@ -167,11 +462,18 @@ jobs:
   # the same public package for both, each copy's three marks naming its
   # recipient, none in the public package). `windows`, `linux` and `web` on every PR, `macos` on pushes to
   # main. Each leg runs export.yml, the byte-equal copy of the file a
-  # game's release runs (ticket 3050), so every PR runs it; the matrix is
+  # game's release runs (ticket 3050), so every PR runs it; the legs are
   # what `export --plan` says of each exporter (`host`, `container`). The
-  # Linux package builds in Valve's Steam Linux Runtime 3.0 ("sniper") SDK,
-  # Debian 11's glibc 2.31 the floor: `shuyi_cli::export::SNIPER`, which a
-  # test keeps equal to the image here.
+  # web and Linux exporters run in jobs of their own, `export-web` and
+  # `export-linux` (ticket 3926): `bench` reads their packages, and a
+  # job's `needs` on a matrix waits for every leg, Windows' and macOS's
+  # too. The Linux package builds in Valve's Steam Linux Runtime 3.0
+  # ("sniper") SDK, Debian 11's glibc 2.31 the floor:
+  # `shuyi_cli::export::SNIPER`, which a test keeps equal to the image here.
+  # The matrix has no `include`: each leg's host is its target, and GitHub
+  # applies `include` after `exclude`, so an entry for `macos` would add
+  # the leg back on every PR (ticket 3928; `cargo xtask check-pins`
+  # refuses such an entry).
   export:
     name: export (${{ matrix.target }})
     needs: changes
@@ -179,23 +481,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [windows, linux, web, macos]
+        target: [windows, macos]
         exclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON('[{"target":"macos"}]') }}
-        include:
-          - target: windows
-            host: windows
-          - target: linux
-            host: linux
-            container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
-          - target: web
-            host: linux
-          - target: macos
-            host: macos
     uses: ./.github/workflows/export.yml
     with:
       target: ${{ matrix.target }}
-      host: ${{ matrix.host }}
-      container: ${{ matrix.container || '' }}
+      host: ${{ matrix.target }}
+      container: ''
+      dir: examples/hello-grid
+      check: tools/export-check/ci.sh
+
+  export-web:
+    name: export-web
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/export.yml
+    with:
+      target: web
+      host: linux
+      container: ''
+      dir: examples/hello-grid
+      check: tools/export-check/ci.sh
+
+  export-linux:
+    name: export-linux
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/export.yml
+    with:
+      target: linux
+      host: linux
+      container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
       dir: examples/hello-grid
       check: tools/export-check/ci.sh
 
@@ -220,14 +536,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Install Xvfb and Mesa's software GL
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri mesa-utils
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends xvfb libgl1-mesa-dri mesa-utils
       - name: The renderer and Mesa's version
         run: xvfb-run -a -s "-screen 0 1280x1024x24" glxinfo -B
       - name: The capture mode's tests
@@ -268,9 +586,7 @@ jobs:
             echo "::error::hello-grid exited $code after a panic on purpose, not 101"
             exit 1
           fi
-          # The runner has no sound card, so quad-snd's own threads panic
-          # too ("Can't open PCM device") and write reports of their own:
-          # exactly one report is the panic on purpose.
+          # Exactly one report is the panic on purpose.
           mapfile -t reports < <(grep -l 'message: "a panic on purpose (SHUYI_PANIC_AT_FRAME)"' "$data"/shuyi-hello-grid/crash-*.ron)
           if [ "${#reports[@]}" != 1 ]; then
             echo "::error::not one report of the panic on purpose under $data: ${reports[*]}"
@@ -283,7 +599,7 @@ jobs:
           grep -q 'top_screen: Some("title"),' "${reports[0]}"
           grep -q 'record: None,' "${reports[0]}"
           grep -q 'fatal: true,' "${reports[0]}"
-          # quad-snd's threads' reports are kept, and none is fatal (3095).
+          # A report of another thread's panic is kept, and none is fatal (3095).
           survived=$(grep -L 'message: "a panic on purpose (SHUYI_PANIC_AT_FRAME)"' "$data"/shuyi-hello-grid/crash-*.ron || true)
           for report in $survived; do
             if grep -q 'fatal: true,' "$report"; then
@@ -325,8 +641,11 @@ jobs:
   # opens on 127.0.0.1 (tools/web-check/check.py, with Playwright for
   # Python), WebGL drawn by SwiftShader (no GPU runner). A console error, a
   # page error, a failed request or a canvas of one colour fails it. First
-  # the checker's own fixtures, which must fail; then every example
-  # pages.yml publishes, booted; then a copy of Hello, Grid's page without
+  # the checker's own fixtures, which must fail; then the shell's JS tests
+  # (3598), whose coverage, with the examples' boots', goes to the
+  # `coverage` job's SonarCloud scan; then every example
+  # pages.yml publishes, booted (the tutorial's steps boot in
+  # `web-tutorial`, ticket 3502); then a copy of Hello, Grid's page without
   # `var register_plugin;` (game ticket 0225), which must fail; then
   # Hello, Grid's page in another site's frame, which must take the keys
   # with no click, and a copy that doesn't, which must fail (3505); then
@@ -342,18 +661,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Install the checker and Chromium
         run: |
           python3 -m venv "$RUNNER_TEMP/web-check"
-          "$RUNNER_TEMP/web-check/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
-          "$RUNNER_TEMP/web-check/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/web-check/bin/pip" install --retries 12 --require-hashes -r tools/web-check/requirements.txt
+          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
       - name: The checker's fixtures fail
         run: |
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py fixtures --out target/web-check/fixtures
+      # Ticket 3598: the shell's plugins tested in the page, their lines
+      # measured by V8, as lcov for SonarCloud.
+      - name: The shell's JS tests
+        run: |
+          "$RUNNER_TEMP/web-check/bin/python" -m unittest discover -s tools/web-check -p "test_*.py"
+          rm -f target/web-check/js-coverage.lcov
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py js-tests crates/cli/web \
+            --coverage target/web-check/js-coverage.lcov --out target/web-check/js-tests
       # As pages.yml builds them: every example whose shuyi.ron has a
       # `web` section.
       - name: Every example's web build boots
@@ -367,22 +696,7 @@ jobs:
             mkdir -p "target/web/$name"
             cp -r "$dir/dist/web/." "target/web/$name/"
             "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "target/web/$name" \
-              --out "target/web-check/boot-$name"
-          done
-      # As pages.yml builds them: every step of the book's project (ticket
-      # 2803), its code in site/tutorial/, from its copy with its exercises'
-      # checks compiled in (ticket 2828, ADR-0117).
-      - name: Copy the tutorial's steps with their exercises' checks
-        run: cargo xtask exercises --copy
-      - name: Every tutorial step's web build boots
-        env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/target/tutorial
-        run: |
-          for dir in target/exercises/*/; do
-            name="$(basename "$dir")"
-            (cd "$dir" && cargo update -p shuyi -p shuyi-cli -p shuyi-app && cargo shuyi web --release)
-            "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "$dir/dist/web" \
-              --out "target/web-check/boot-tutorial-$name"
+              --out "target/web-check/boot-$name" --coverage target/web-check/js-coverage.lcov
           done
       - name: A page without `var register_plugin;` fails
         run: |
@@ -420,13 +734,13 @@ jobs:
       # web export needs wasm-opt (ticket 3099).
       - name: Hello, Grid's packed web export boots
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends binaryen
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends binaryen
           (cd examples/hello-grid && cargo shuyi export web --release --out dist/export/web-packed)
           page=$(ls -d examples/hello-grid/dist/export/web-packed/hello-grid-*-web)
           test -f "$page/hello-grid.pack"
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "$page" \
-            --out target/web-check/boot-hello-grid-packed
+            --out target/web-check/boot-hello-grid-packed --coverage target/web-check/js-coverage.lcov
           if grep -qF 'bake it again' target/web-check/boot-hello-grid-packed/console.txt; then
             cat target/web-check/boot-hello-grid-packed/console.txt
             echo "::error::the packed page didn't read its pack"
@@ -439,8 +753,8 @@ jobs:
           cp capture/frames.ron dist/web/capture.ron
           "$RUNNER_TEMP/web-check/bin/python" ../../tools/web-check/check.py capture dist/web \
             --out ../../target/web-check/capture-hello-grid
-      # The card's window is its 256 × 192 pixels times 3
-      # (crates/app/examples/render_card.rs).
+      # The card's window is its 256 × 224 pixels times 3.5, so it fits at
+      # 3.5 too (crates/app/examples/render_card.rs).
       - name: The render card in the browser
         run: |
           cargo build -p shuyi-app --example render_card --features capture \
@@ -450,7 +764,7 @@ jobs:
           mkdir -p "$page"
           cp target/wasm32-unknown-unknown/release/examples/render_card.wasm crates/cli/web/*.js "$page/"
           sed -e 's/%TITLE%/Render card/' -e 's/%WASM%/render_card.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
-          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 768x576 \
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 896x784 \
             --out target/web-check/capture-render-card
       - name: The consoles in the summary
         if: always()
@@ -470,6 +784,155 @@ jobs:
           name: web-render
           path: target/web-check/
           if-no-files-found: ignore
+      # For the `coverage` job's scan (3598).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: js-coverage
+          path: target/web-check/js-coverage.lcov
+          if-no-files-found: ignore
+
+  # The tutorial's web builds (ticket 3502, ADR-0053 §5): as pages.yml
+  # builds them, every step of the book's project (2803), from its copy
+  # with its exercises' checks compiled in (2828, ADR-0117), built with
+  # `--release` and booted by check.py as `web-render` boots the examples.
+  # In `web-render` these ten builds took 12 of its 22 minutes, and
+  # `coverage` waited for them.
+  # A release web build remaps the workspace's root to the package's name
+  # (crates/cli/src/export/paths.rs), and the flags are part of every
+  # unit's hash: built in ten folders, the steps built every dependency
+  # ten times. A leg builds each of its steps in one folder, so they build
+  # once. A leg takes every other step, so a new step joins one with no
+  # list to keep; each step's boot runs after another's failed, and the
+  # leg fails if any did.
+  web-tutorial:
+    name: web-tutorial (${{ matrix.leg }}/2)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Install the checker and Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/web-check"
+          "$RUNNER_TEMP/web-check/bin/pip" install --retries 12 --require-hashes -r tools/web-check/requirements.txt
+          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
+      - name: Copy the tutorial's steps with their exercises' checks
+        run: cargo xtask exercises --copy
+      # The one folder is three folders down, as a step is, so its path
+      # dependencies on the engine resolve. Every step is the package
+      # `box-pusher` at that one path, so cargo could take one step's build
+      # for another's when their files carry the same times (2822, 2836):
+      # each step is a fresh copy, every file newer than the last build,
+      # and the last step's build of the package is cleaned before it.
+      - name: Every tutorial step's web build boots
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/tutorial
+          LEG: ${{ matrix.leg }}
+        run: |
+          folder=target/web-tutorial/box-pusher
+          mapfile -t dirs < <(ls -d target/exercises/*/ | sort | sed -n "${LEG}~2p")
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo "::error::no tutorial step in target/exercises/ for leg $LEG"
+            exit 1
+          fi
+          failed=()
+          for dir in "${dirs[@]}"; do
+            name="$(basename "$dir")"
+            echo "::group::$name"
+            start=$SECONDS
+            page="target/web/tutorial-$name"
+            rm -rf "$folder" "$page"
+            mkdir -p "$(dirname "$folder")" target/web
+            # `&&`, not `set -e`: errexit is off in an `if`'s condition,
+            # subshells included, so only a chain fails on each command.
+            if cp -r "$dir" "$folder" &&
+              (
+                cd "$folder" &&
+                  cargo clean -p box-pusher --release --target wasm32-unknown-unknown &&
+                  cargo update -p shuyi -p shuyi-cli -p shuyi-app &&
+                  cargo shuyi web --release
+              ) &&
+              mv "$folder/dist/web" "$page" &&
+              "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "$page" \
+                --out "target/web-check/boot-tutorial-$name"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::tutorial step $name's web build didn't build or boot"
+              failed+=("$name")
+            fi
+            echo "$name: $((SECONDS - start)) seconds"
+          done
+          if [ "${#failed[@]}" -ne 0 ]; then
+            echo "::error::failed steps: ${failed[*]}"
+            exit 1
+          fi
+      - name: The consoles in the summary
+        if: always()
+        run: |
+          for file in target/web-check/*/console.txt; do
+            [ -f "$file" ] || continue
+            {
+              echo "### ${file#target/web-check/}"
+              echo '```text'
+              cat "$file"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: web-tutorial-${{ matrix.leg }}
+          path: target/web-check/
+          if-no-files-found: ignore
+
+  # A real MCP client checks `shuyi mcp` (ticket 3462): the official Python
+  # SDK's (tools/mcp-check/check.py, pinned by hash), over stdio, in Hello,
+  # Grid. On 2025-11-25 it lists the tools and calls start, step, scene and
+  # stop; on 2026-07-28 it answers the server's roots/list, runs start as a
+  # task polled with tasks/get to `completed`, then calls step and stop.
+  # Every other test of the server is a client we wrote.
+  mcp-client:
+    name: mcp-client
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    # The build and a cold `start` (check.py waits on a task 45 minutes at
+    # most): a server that hangs fails here, not at the runner's 6 hours.
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Install the client
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mcp-check"
+          "$RUNNER_TEMP/mcp-check/bin/pip" install --retries 12 --require-hashes -r tools/mcp-check/requirements.txt
+      - name: Build shuyi
+        run: cargo build -p shuyi-cli --bin shuyi
+      - name: Check the server with the client
+        run: |
+          "$RUNNER_TEMP/mcp-check/bin/python" tools/mcp-check/check.py \
+            --shuyi target/debug/shuyi --project examples/hello-grid
 
   # Each step of the tutorial, a whole game project and no member of the
   # workspace (ticket 2803): it builds against the engine's code at this
@@ -479,46 +942,70 @@ jobs:
   # gained a dependency, or moved a version) fails here instead of being
   # rewritten, and the last step fails on anything else the job changed.
   # A dependency change in the engine refreshes the ten locks (`run-gates`).
+  # Steps 02 to 10 are made from 01-new and a patch each (ticket 2858,
+  # ADR-0168): the `tickets` job, which builds xtask already, checks they
+  # are, so this job builds the folders as checked in.
+  # The steps run a few to a leg (ticket 3593, ADR-0188), in
+  # the root's target folder. Each step is a workspace of its own whose
+  # engine crates are path dependencies, so a leg builds the engine once
+  # for its steps, where a leg of one step built it ten times over. A leg
+  # is a line of the matrix, so the count is one edit; each step's checks
+  # run even after another step's failed, and the leg fails if any did.
   tutorial:
-    name: tutorial (${{ matrix.step }})
+    name: tutorial (${{ matrix.leg }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        step:
-          - 01-new
-          - 02-board
-          - 03-walk
-          - 04-push
-          - 05-undo
-          - 06-levels
-          - 07-save
-          - 08-polish
-          - 09-test
-          - 10-ship
+        include:
+          - leg: 1/2
+            steps: 01-new 02-board 03-walk 04-push 05-undo
+          - leg: 2/2
+            steps: 06-levels 07-save 08-polish 09-test 10-ship
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: site/tutorial/${{ matrix.step }}
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          key: tutorial-${{ strategy.job-index }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - name: Format
-        working-directory: site/tutorial/${{ matrix.step }}
-        run: cargo fmt --all --check
-      - name: Lint
-        working-directory: site/tutorial/${{ matrix.step }}
-        run: cargo clippy --workspace --all-targets --features box-pusher/tools --locked -- -D warnings
-      - name: Test
-        working-directory: site/tutorial/${{ matrix.step }}
-        run: cargo test --workspace --locked
-      - name: The step's files are as checked in
-        run: git diff --exit-code -- site/tutorial/${{ matrix.step }}
+      - name: Each step's fmt, Clippy, tests and files
+        shell: bash
+        env:
+          STEPS: ${{ matrix.steps }}
+        run: |
+          failed=()
+          for step in $STEPS; do
+            echo "::group::$step"
+            # `&&`, not `set -e`: errexit is off in an `if`'s condition,
+            # subshells included, so only a chain fails on each command.
+            if (
+              cd "site/tutorial/$step" &&
+                cargo fmt --all --check &&
+                cargo clippy --workspace --all-targets --features box-pusher/tools --locked -- -D warnings &&
+                cargo test --workspace --locked &&
+                cd "$GITHUB_WORKSPACE" &&
+                git diff --exit-code -- "site/tutorial/$step"
+            ); then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::tutorial step $step failed"
+              failed+=("$step")
+            fi
+          done
+          if [ "${#failed[@]}" -ne 0 ]; then
+            echo "::error::failed steps: ${failed[*]}"
+            exit 1
+          fi
 
   # The tutorial's pictures (ticket 2818): each edit a page tells the reader
   # to make still applies, builds and draws what its checked-in picture shows.
@@ -531,8 +1018,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: cargo xtask tutorial-tries --check
@@ -550,72 +1039,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: cargo xtask exercises
 
-  # The first gate on leaving quad-snd (ticket 2573, ADR-0066): what the
-  # backend really emits, recorded from a PulseAudio null sink natively and
-  # from Chromium on the real loader, held to expected signals, to itself and
-  # to its speed. tools/sound-parity/README.md says what each cell means. No
-  # replacement work starts without it passing, and no cell may be skipped:
-  # missing, stale or silent evidence fails.
-  # sound-parity.yml holds its two jobs: the Linux and web recordings with the
-  # judge of every cell, and the Windows recordings (ticket 3031) before it.
-  # calibrate.yml runs the same jobs N times (ticket 2064).
+  # What the sound backend really emits (ticket 2573, ADR-0066), recorded from
+  # a PulseAudio null sink natively and from Chromium on the real loader, held
+  # to expected signals, to itself and to its speed.
+  # tools/sound-parity/README.md says what each cell means. No cell may be
+  # skipped: missing, stale or silent evidence fails.
+  # sound-parity.yml holds its jobs: the Linux, web, Windows (ticket 3031) and
+  # macOS (ticket 3360) recordings, side by side, then the judge of every cell
+  # (ticket 4261). calibrate.yml runs the same jobs N times (ticket 2064).
+  # The `ports` jobs (the Linux build's floor and macOS's builds) run on
+  # pushes only: a pull request starts one macOS runner at most (ticket 4202).
   sound-parity:
     name: sound-parity
     needs: changes
     if: needs.changes.outputs.sound == 'true'
-    # `actions: read` finds `sound-parity-windows`' id for a failed Windows cell.
+    # `actions: read` finds the id of the job that recorded a failed cell.
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/sound-parity.yml
-
-  # Nick can scrap the sound replacement in one session at any stage until
-  # quad-snd is removed (ADR-0068): this really does it, and builds what is
-  # left, so the way back can't rot while nobody is looking. Every push runs
-  # it, as a mention of the chain in any file can break it.
-  sound-give-up:
-    name: sound-give-up
-    needs: changes
-    if: needs.changes.outputs.sound == 'true' || github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup show
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - name: Give up, in this checkout
-        run: cargo xtask sound-parity give-up --apply
-      - name: What is left builds, for the desktop and the web
-        run: |
-          cargo check --workspace --all-targets
-          cargo check -p shuyi-app --target wasm32-unknown-unknown
-      - name: What is left passes its checks
-        run: |
-          cargo test -p shuyi-app -p xtask
-          cargo xtask check-layers
-          cargo xtask check-docs
-          cargo xtask check-links
-          pwsh -File scripts/sync-agent-skills.ps1 -Check
-      # Bar the lines `give_up::KEPT` names: `shuyi-app` keeps its feature, doing
-      # nothing, so a game that turned it on still builds, and the API check
-      # holds its name (ADR-0068 §8, ticket 2091).
-      - name: Nothing of it is left outside the record
-        run: |
-          if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
-            -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
-            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/xtask/src/api.rs:        features: Features::Only(&["link", "capture", "in-house-sound", "system-languages"]),'               -e 'crates/xtask/src/api/tests.rs:        &["link", "capture", "in-house-sound", "system-languages"],'; then
-            echo "::error::Giving up left these behind"
-            exit 1
-          fi
+    with:
+      ports: ${{ github.event_name != 'pull_request' }}
 
   # `shuyi new` (tickets 1129 and 2501): a game made with each short name
   # of the engine's template (templates/shuyi-default), on this checkout of
@@ -645,9 +1097,13 @@ jobs:
           - template: grid
             private: --set private-files=yes --private-url https://github.com/o/demo-assets.git --no-examples
             answers: --no-input --perspective top-down-grid --online none --world-drawing flat --kind tactics --scripting none --targets desktop,web,playdate,steam-deck --id org.example.demo
+            # play.ron's scenarios (ticket 3774): the base's title, and the
+            # grid stage's three.
+            scenarios: 4
           - template: blank
             private: ""
             answers: ""
+            scenarios: 1
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     defaults:
@@ -657,6 +1113,7 @@ jobs:
       TEMPLATE: ${{ matrix.template }}
       PRIVATE: ${{ matrix.private }}
       ANSWERS: ${{ matrix.answers }}
+      SCENARIOS: ${{ matrix.scenarios }}
     steps:
       # The image has no git: checkout downloads the commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -667,12 +1124,13 @@ jobs:
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: template-${{ matrix.template }}
       - name: The engine's doctor passes
         run: cargo run -q -p shuyi-cli --locked -- doctor
       # `shuyi lint finds what breaks the game's code` and the release's plan
       # read JSON with jq; actionlint finds a project by its `.git`.
-      - run: apt-get install -y --no-install-recommends jq git
+      - run: apt-get -o Acquire::Retries=20 install -y --no-install-recommends jq git
       - name: Make a game with shuyi new
         run: |
           # shellcheck disable=SC2086 # $PRIVATE and $ANSWERS are words, or none
@@ -688,12 +1146,175 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
+          # Ticket 3774: every scenario of its play.ron passes, as many as
+          # its parts wrote.
+          cargo shuyi verify
+          cargo shuyi verify --json > verify.json
+          jq -e --argjson n "$SCENARIOS" '.ok and (.result.scenarios | length) == $n and all(.result.scenarios[]; .passed)' verify.json
+          rm verify.json
           cargo shuyi check
           cargo shuyi check --target all
           cargo shuyi check-keys
           cargo shuyi check-skills .claude/skills
           cargo shuyi lint
           cargo shuyi doctor
+      # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
+      # `start` build them, compile no unit its `cargo test --workspace`
+      # didn't build (crates/xtask/src/tools_reuse.rs).
+      - name: Its tools reuse its test build
+        run: cargo xtask tools-reuse "$RUNNER_TEMP/demo"
+      # Ticket 3456 (ADR-0171): `changes` runs in the game over a fixture
+      # feed. The game pins the engine by path, so `--from` names the
+      # fixture's newest commit: nothing is new, and it passes; without
+      # `--from` it fails, naming it.
+      - name: changes over a fixture feed
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          feed="$GITHUB_WORKSPACE/crates/cli/src/contract/changes/fixture.json"
+          newest=$(jq -r '.entries[0].to' "$feed")
+          cargo shuyi changes --feed "$feed" --from "$newest"
+          if cargo shuyi changes --feed "$feed" > path.txt 2>&1; then
+            echo "::error::changes passed on a game pinned by path with no --from"
+            exit 1
+          fi
+          grep -qF -- '--from' path.txt
+          # Ticket 3722: the game keeps an engine-changes issue each week.
+          test -f .github/workflows/engine-changes.yml
+      # Ticket 3722: the game's engine-changes step, run as its workflow
+      # has it over a stand-in `cargo` whose JSON answer says something is
+      # new. A text report (exit 1, on stdout) becomes the issue's body; a
+      # text run that fails (exit 1 too, `SH3004` on stderr) fails the step,
+      # so the step that writes the issue never runs and it stays as it was.
+      # Ticket 3796: a JSON answer `SH3022` (the pin is past the feed's end)
+      # exits 0 with `past_feed=true` and no body, and the steps after it
+      # close the issue and fail the run; `SH3023` (GitHub couldn't place
+      # the pin) fails the step like any error.
+      # yq (MIT) reads the step out; the image has none, so its release is
+      # pinned by the binary's SHA-256, which the release's checksums list.
+      - name: engine-changes publishes a report and stops on an error
+        env:
+          YQ_VERSION: 4.54.3
+          YQ_SHA256: 129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973
+        run: |
+          guard="$RUNNER_TEMP/engine-changes"
+          mkdir -p "$guard/bin" "$guard/tools"
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$guard/tools/yq" "https://github.com/mikefarah/yq/releases/download/v$YQ_VERSION/yq_linux_amd64"
+          echo "$YQ_SHA256  $guard/tools/yq" | sha256sum -c -
+          chmod +x "$guard/tools/yq"
+          cd "$RUNNER_TEMP/demo"
+          "$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "What changed since the pin") | .run' \
+            .github/workflows/engine-changes.yml > "$guard/step.sh"
+          grep -qF 'cargo shuyi changes' "$guard/step.sh"
+          cat > "$guard/bin/cargo" <<'EOF'
+          #!/bin/bash
+          case " $* " in
+            *" --json "*)
+              case "$TEXT" in
+                past) echo '{"ok":false,"error":"the Cargo.lock pins 670e4f93ee87, 51 commits past the change feed","code":"SH3022"}' ;;
+                unplaced) echo '{"ok":false,"error":"the Cargo.lock pins 670e4f93ee87, in no entry of the change feed","code":"SH3023"}' ;;
+                *) echo '{"ok":false,"error":null}' ;;
+              esac
+              exit 1 ;;
+          esac
+          if [ "$TEXT" = report ]; then
+            echo "the engine: a1a1a1a1a1a1 to d1d1d1d1d1d1, 1 entry"
+          else
+            echo "changes: error[SH3004]: feed.json: not a change feed" >&2
+          fi
+          exit 1
+          EOF
+          chmod +x "$guard/bin/cargo"
+          feed="file://$GITHUB_WORKSPACE/crates/cli/src/contract/changes/fixture.json"
+          for text in report error past unplaced; do
+            mkdir -p "$guard/$text"
+            status=0
+            TEXT=$text PATH="$guard/bin:$PATH" RUNNER_TEMP="$guard/$text" \
+              GITHUB_OUTPUT="$guard/$text/output" FEED_URL="$feed" \
+              bash -e "$guard/step.sh" > "$guard/$text/log" 2>&1 || status=$?
+            cat "$guard/$text/log"
+            echo "$status" > "$guard/$text/status"
+          done
+          grep -qx 0 "$guard/report/status"
+          grep -qx 'current=false' "$guard/report/output"
+          grep -qF 'the engine: a1a1a1a1a1a1 to d1d1d1d1d1d1' "$guard/report/body.md"
+          if grep -qx 0 "$guard/error/status" || [ -e "$guard/error/body.md" ] \
+            || ! grep -qF "didn't answer" "$guard/error/log"; then
+            echo "::error::a failed text run still made the issue's body"
+            exit 1
+          fi
+          grep -qx 0 "$guard/past/status"
+          grep -qx 'past_feed=true' "$guard/past/output"
+          grep -qF '51 commits past the change feed' "$guard/past/past.txt"
+          if [ -e "$guard/past/body.md" ]; then
+            echo "::error::an SH3022 answer made an issue's body"
+            exit 1
+          fi
+          if grep -qx 0 "$guard/unplaced/status" || [ -e "$guard/unplaced/body.md" ] \
+            || grep -q past_feed "$guard/unplaced/output" 2>/dev/null; then
+            echo "::error::an SH3023 answer didn't fail the step, or made a body"
+            exit 1
+          fi
+          # The steps after it: the keep step closes the issue when the pin
+          # is past the feed, and a last step fails the run then; the
+          # changes step asks GitHub with the game's token.
+          workflow=.github/workflows/engine-changes.yml
+          keep=$("$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "Keep the engine-changes issue")' "$workflow")
+          # (No dollar-brace pair here: Actions would read it as its own.)
+          grep -qF 'PAST_FEED:' <<< "$keep"
+          grep -qF 'steps.changes.outputs.past_feed }}' <<< "$keep"
+          grep -qF 'if [ "$PAST_FEED" = true ]; then' <<< "$keep"
+          grep -qF 'gh issue close "$issue" --comment' <<< "$keep"
+          # Ticket 3799: the keep step writes the issue (edit, create,
+          # close) only on the default branch, on every path. It runs over
+          # a stand-in gh that logs its calls: on the default branch each
+          # path makes its write, and on another branch none, and prints
+          # its answer.
+          "$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "Keep the engine-changes issue") | .run' \
+            "$workflow" > "$guard/keep.sh"
+          cat > "$guard/bin/gh" <<'EOF'
+          #!/bin/bash
+          echo "$*" >> "$GH_LOG"
+          if [ "$1 $2" = "issue list" ] && [ -n "$OPEN_ISSUE" ]; then
+            echo "$OPEN_ISSUE"
+          fi
+          exit 0
+          EOF
+          chmod +x "$guard/bin/gh"
+          # A path: its name, CURRENT, PAST_FEED, the open issue, and the
+          # write it makes on the default branch.
+          for path in "current true false 7 issue close 7" "past false true 7 issue close 7" \
+            "edit false false 7 issue edit 7" "create false false - issue create"; do
+            read -r name current past open write <<< "$path"
+            [ "$open" = - ] && open=
+            for ref in main other; do
+              dir="$guard/keep-$name-$ref"
+              mkdir -p "$dir"
+              echo "the Cargo.lock pins 670e4f93ee87, 51 commits past the change feed" > "$dir/past.txt"
+              echo "the engine: a1a1a1a1a1a1 to d1d1d1d1d1d1, 1 entry" > "$dir/body.md"
+              : > "$dir/gh.log"
+              PATH="$guard/bin:$PATH" RUNNER_TEMP="$dir" GH_LOG="$dir/gh.log" OPEN_ISSUE="$open" \
+                CURRENT="$current" PAST_FEED="$past" REF="refs/heads/$ref" DEFAULT_REF=refs/heads/main \
+                bash -e "$guard/keep.sh" > "$dir/log" 2>&1
+              echo "== $name on $ref"; cat "$dir/log" "$dir/gh.log"
+            done
+            if ! grep -q "^$write" "$guard/keep-$name-main/gh.log"; then
+              echo "::error::on the default branch, the $name path didn't $write"
+              exit 1
+            fi
+            if grep -qE '^(issue (edit|create|close)|label create)' "$guard/keep-$name-other/gh.log"; then
+              echo "::error::on another branch, the $name path wrote the engine-changes issue"
+              exit 1
+            fi
+            grep -qF 'left as it was' "$guard/keep-$name-other/log"
+          done
+          grep -qF 'the engine pin is current' "$guard/keep-current-other/log"
+          grep -qF '51 commits past the change feed' "$guard/keep-past-other/log"
+          grep -qF 'the engine: a1a1a1a1a1a1' "$guard/keep-edit-other/log"
+          last=$("$guard/tools/yq" '.jobs.changes.steps[-1]' "$workflow")
+          grep -qF "if: steps.changes.outputs.past_feed == 'true'" <<< "$last"
+          grep -qF 'exit 1' <<< "$last"
+          "$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "What changed since the pin") | .env.GITHUB_TOKEN' "$workflow" \
+            | grep -qxE '.{3} github\.token \}\}'
       # Ticket 3050: the game's workflows (ci.yml, export.yml, release.yml)
       # pass actionlint (MIT; its release, pinned by the tarball's SHA-256,
       # which the release's checksums file lists), and its release plan
@@ -706,7 +1327,7 @@ jobs:
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
           tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$tarball" "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$tarball"
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/$tarball" "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$tarball"
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/actionlint"
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/actionlint" actionlint
@@ -873,11 +1494,65 @@ jobs:
             exit 1
           fi
 
+  # Several perspectives in one game (ticket 2503, ADR-0013 §4): the
+  # engine template's game for every pair of its ready perspectives, each a
+  # flow between two stages with a move each way, builds and passes its
+  # gates and its generated tests/moves.rs, which crosses every move. While
+  # the template has fewer than two ready perspectives, the fixture
+  # template's games stand in (crates/cli/tests/fixtures/templates/
+  # perspectives: `a,b`, `a,b,c` and `c,a`, with a declared move and doors).
+  # shuyi-cli's `perspectives` test makes them in target/tmp/perspectives/.
+  # It runs on every PR, whatever it changes, but one that reuses an earlier
+  # run's code jobs (ticket 3991).
+  perspectives:
+    name: perspectives
+    needs: changes
+    if: needs.changes.outputs.reuse == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Make the games
+        run: cargo test -p shuyi-cli --locked --test it perspectives::the_games_ci_builds_are_written_for_it
+      # The games build in this repository's target folder, which
+      # rust-cache keeps, so the engine compiles once for them all.
+      - name: Each game passes its gates and crosses every move
+        # `shell: bash` runs it with pipefail, so a failing test fails
+        # through `tee`.
+        shell: bash
+        run: |
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          games="$GITHUB_WORKSPACE/target/tmp/perspectives"
+          for game in "$games"/*/; do
+            echo "::group::$(basename "$game")"
+            cd "$game"
+            cargo generate-lockfile
+            cargo fmt --all --check
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+            cargo test --workspace --locked 2>&1 | tee test.txt
+            # Its generated test ran, and crossed every move.
+            grep -q 'every_move_is_crossed_in_order_and_back_to_the_first_stage ... ok' test.txt
+            cargo shuyi check
+            cargo shuyi check-keys
+            cargo shuyi lint
+            echo "::endgroup::"
+          done
+
   # Hello, Grid's bots through the reusable playtest workflow (ticket 2021):
   # the test of playtest.yml itself. It plays when the bots, the tools or
-  # the example change; its report is in the job's summary.
+  # the example change, and not on a run that reuses an earlier run's code
+  # jobs (ticket 3991); its report is in the job's summary.
   playtest:
     name: playtest
+    needs: changes
+    if: needs.changes.outputs.reuse == ''
     uses: ./.github/workflows/playtest.yml
     with:
       working-directory: examples/hello-grid
@@ -909,11 +1584,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       # `shuyi-ship`'s example builds its game for the web.
-      - run: rustup target add wasm32-unknown-unknown
+      - run: bash scripts/install-rust.sh target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: skills-${{ strategy.job-index }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
@@ -922,64 +1598,64 @@ jobs:
 
   # The agent eval's references (tickets 2524 and 3421, evals/README.md):
   # every task with a reference graded on fresh games, so a change that
-  # breaks one shows, and box-pushing's and tic-tac-toe's plain templates
-  # graded to show their checks can fail (`Check` passes, every `Scene`
-  # fails; ticket 3422). It runs in the image the `export` job's `linux`
-  # leg builds in (`shuyi_cli::export::SNIPER`), so the `Export("linux")`
-  # checks build, with that image's glibc floor. git and jq are installed
-  # before the checkout: with git there, it clones (the line count diffs
-  # with git, and the grader reads the commit with `git rev-parse`). In a
-  # container job the `github.workspace` context is the host's path, so
-  # the steps use `$GITHUB_WORKSPACE`.
+  # breaks one shows, and each one's plain template graded on `Check` and
+  # its `Scene` checks alone, to show its checks can fail (`Check` passes,
+  # every `Scene` fails; tickets 3422 and 3924, `--with-template`). The
+  # tasks are dealt round-robin by id over three legs (`--shard`, ticket
+  # 3924), so a new task joins one with no list to keep; `fail-fast` is
+  # off, so a failing leg leaves the others to grade and report. It runs
+  # in the image the `export-linux` job builds in
+  # (`shuyi_cli::export::SNIPER`), so the `Export("linux")` checks build,
+  # with that image's glibc floor. git and jq are installed before the
+  # second checkout: with git there, it clones (the line count diffs with git,
+  # and the grader reads the commit with `git rev-parse`). In a container
+  # job the `github.workspace` context is the host's path, so the steps
+  # use `$GITHUB_WORKSPACE`.
   eval:
-    name: eval
+    name: eval (${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
     defaults:
       run:
         shell: bash
     steps:
-      - name: Install git and jq
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git jq ca-certificates
+      # The image's apt (2.2) retries without waiting, so git and jq are
+      # installed under scripts/retry.sh (ticket 4235), from a first
+      # checkout that downloads the commit without git; the second
+      # checkout then replaces it with a clone.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install git and jq
+        run: |
+          # An update that fails for some source only warns; the install says what is missing.
+          bash scripts/retry.sh sh -c 'apt-get -o Acquire::Retries=20 update; DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=20 install -y --no-install-recommends git jq ca-certificates'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The container's user doesn't own the checkout, so git refuses it
+      # ("dubious ownership") and eval-grade, which reads the engine's
+      # commit with `git rev-parse HEAD`, refuses to grade (3951).
+      - name: Mark the checkout safe for git
+        run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: eval
-      - name: Grade every reference
-        run: cargo xtask eval-reference --all --out eval-results
-      - name: Box-pushing's plain template fails its scenes
-        run: |
-          set +e
-          cargo xtask eval-reference box-pushing --template-only --out eval-template
-          code=$?
-          set -e
-          if [ "$code" != 1 ]; then
-            echo "::error::The plain template's grade exited $code, not 1 (a check failed)"
-            exit 1
-          fi
-          jq -e '[.checks[] | select(.check == "Check") | .passed] == [true]' eval-template/box-pushing.json
-          jq -e '[.checks[] | select(.check | startswith("Scene")) | .passed] | length > 0 and all(. == false)' eval-template/box-pushing.json
-      - name: Tic-tac-toe's plain template fails its scenes
-        run: |
-          set +e
-          cargo xtask eval-reference tic-tac-toe --template-only --out eval-template
-          code=$?
-          set -e
-          if [ "$code" != 1 ]; then
-            echo "::error::The plain template's grade exited $code, not 1 (a check failed)"
-            exit 1
-          fi
-          jq -e '[.checks[] | select(.check == "Check") | .passed] == [true]' eval-template/tic-tac-toe.json
-          jq -e '[.checks[] | select(.check | startswith("Scene")) | .passed] | length > 0 and all(. == false)' eval-template/tic-tac-toe.json
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          # The legs build different games.
+          key: eval-${{ matrix.shard }}
+      - name: Grade this leg's references and their plain templates
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: cargo xtask eval-reference --all --shard "$SHARD/3" --with-template --out eval-results
       - name: The results in the summary
         if: always()
         run: |
@@ -994,7 +1670,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: eval-results
+          name: eval-results-${{ matrix.shard }}
           path: |
             eval-results/
             eval-template/
@@ -1014,26 +1690,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/compile-times.yml
 
-  # What the compiler tells a game that misses an impl of an engine trait
-  # (ticket 2510): each fixture of crates/xtask/compile-messages/ is checked
-  # in a package of its own, and its `//~` texts must be in its errors.
-  compile-messages:
-    name: compile-messages
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup show
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # The macroquad backend's build scripts need the system libraries
-      # (libudev for its gamepads), as clippy's do.
-      - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: cargo xtask compile-messages
-
   # The crates a Playdate game builds without `std` (ADR-0008 §5, ticket
   # 3005): built for a target that has no `std` at all, their tests run
   # without `std` on the host, and no `std::` path outside
@@ -1047,17 +1703,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
-      - run: rustup target add thumbv7em-none-eabihf
+      - run: bash scripts/install-rust.sh
+      - run: bash scripts/install-rust.sh target add thumbv7em-none-eabihf
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count --no-default-features --target thumbv7em-none-eabihf --locked
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen -p shuyi-ecs --no-default-features --target thumbv7em-none-eabihf --locked
+      # The default engine's kits, each `no_std` too (ADR-0173): the build
+      # above has none of them.
+      - run: cargo build -p shuyi-core --no-default-features --features bots --target thumbv7em-none-eabihf --locked
+      - run: cargo build -p shuyi-ui --no-default-features --features grid,dialogue,cinematic --target thumbv7em-none-eabihf --locked
       - run: cargo build -p shuyi-assets --no-default-features --target thumbv7em-none-eabihf --locked
       # The sound effects' renderer, the corner sheets' generator and the
       # part sets' roll, in integers without `std` (tickets 2225, 2259 and
-      # 2260).
+      # 2260); the part sets' painting too, beside the raster (ticket 2284).
       - run: cargo build -p shuyi-assets --no-default-features --features sfx,corners,parts --target thumbv7em-none-eabihf --locked
-      - run: cargo build -p shuyi-ui --no-default-features --features raster --target thumbv7em-none-eabihf --locked
-      - run: cargo build -p shuyi-platform --no-default-features --features capture --target thumbv7em-none-eabihf --locked
+      # A game's own tables in JSON, without `std` (ticket 2230); CSV
+      # needs `std`.
+      - run: cargo build -p shuyi-assets --no-default-features --features json --target thumbv7em-none-eabihf --locked
+      - run: cargo build -p shuyi-ui --no-default-features --features raster,parts --target thumbv7em-none-eabihf --locked
+      - run: cargo build -p shuyi-platform --no-default-features --features capture,grid,dialogue,bots --target thumbv7em-none-eabihf --locked
       # The Playdate backend as the device links it, and a game on it. The SDK
       # itself stays out of CI: its license gives no leave to fetch it on a
       # runner, so `shuyi export playdate` runs on a developer's machine.
@@ -1073,7 +1738,7 @@ jobs:
       - name: The tests without std
         env:
           CARGO_BUILD_WARNINGS: deny
-        run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound --no-default-features --locked --no-fail-fast
+        run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast
 
   # The same state on every platform (ADR-0002 §2, ticket 2116). x64 and
   # ARM64 are the `test` job's legs (`macos-latest` is Apple silicon); this
@@ -1098,24 +1763,97 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
-      - run: rustup target add wasm32-wasip1
+      - run: bash scripts/install-rust.sh
+      - run: bash scripts/install-rust.sh target add wasm32-wasip1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # The run-gates skill names this version for a local run.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
-          tool: wasmtime@49.0.3
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      # The run-gates skill names this version for a local run.
+      - run: bash scripts/install-tool.sh wasmtime@49.0.3
       - name: The engine's crates' tests on wasm32
-        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -- --nocapture
+        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -p shuyi-alloc-count -- --nocapture
       - name: Hello, Grid's golden table on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p hello-grid --no-default-features --test golden -- --nocapture
       - name: Snake's golden table on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p snake --no-default-features --test golden -- --nocapture
+      - name: Trails' golden tables on wasm32
+        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p trails --no-default-features --test golden --test room -- --nocapture
+      # Outside the workspace (its own lock); 2705's last commit removes
+      # this step with the crate. It builds shuyi-core and shuyi-assets by
+      # path, so it runs without `--locked`: a PR that changes their
+      # dependencies doesn't fail here, and the lock keeps the candidates'
+      # versions.
+      - name: The ECS research harness on wasm32 (ticket 2904; 2705 deletes it)
+        run: cargo test --target wasm32-wasip1 --no-fail-fast --manifest-path research/ecs/Cargo.toml --features hecs,bevy,own -- --nocapture
+
+  # The trails server's Linux binaries (ticket 2789): `trails-server`, the
+  # example's rooms over WebSocket, built in release for the free host's two
+  # kinds of machine (2618: an Arm A1, else an x86_64 E2.1.Micro), each on a
+  # runner of its own architecture. Stripped, its size in the step summary,
+  # smoke-run (`--version`, then `/healthz` on the dev default), and
+  # uploaded as `trails-server-x86_64` and `trails-server-aarch64`, which
+  # the host's setup fetches by artifact id. It never deploys: no key to
+  # the host is a secret here (2618). A tag `trails-server-v*` attaches the
+  # same builds to a release (`trails-server-release.yml`).
+  trails-server:
+    name: trails-server (${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.trails_server == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, target: x86_64-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { arch: aarch64, target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          key: trails-server-${{ matrix.target }}
+      - name: Build trails-server
+        run: cargo build --release --locked -p trails --no-default-features --features server --bin trails-server --target "$TARGET"
+      - name: Strip it, and say its size
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "target/$TARGET/release/trails-server" "dist/trails-server"
+          strip dist/trails-server
+          file dist/trails-server
+          bytes=$(stat -c %s dist/trails-server)
+          echo "trails-server ($ARCH, $TARGET), stripped: $bytes bytes ($((bytes / 1024)) KiB)" >> "$GITHUB_STEP_SUMMARY"
+      - name: It runs
+        run: |
+          set -euo pipefail
+          dist/trails-server --version
+          dist/trails-server &
+          server=$!
+          for _ in $(seq 50); do
+            if curl -fsS http://127.0.0.1:7777/healthz; then break; fi
+            sleep 0.2
+          done
+          echo
+          curl -fsS http://127.0.0.1:7777/stats
+          echo
+          kill -TERM "$server"
+          wait "$server"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trails-server-${{ matrix.arch }}
+          path: dist/trails-server
+          if-no-files-found: error
 
   # The performance budgets (ticket 3008, ADR-0008 §6, ADR-0081): `shuyi
   # bench` plays Hello, Grid's scenarios under Valgrind's Callgrind and
   # gates each frame's instructions, the heap's peak and the web package
-  # (the `export` job's) against every target it ships on. Wall time is
+  # (the `export-web` job's) against every target it ships on. Wall time is
   # never a gate. It runs twice, and every frame's count must be the same
   # both times. The table goes in the job's summary. Then the toy's
   # fixtures: a frame that burns instructions fails on the Playdate naming
@@ -1123,10 +1861,12 @@ jobs:
   # desktop; and the long runs' (`bench --long`, ticket 3509): flat passes
   # twice, a leak fails naming its tag, loops never stopped fail naming
   # the counts, and a process id in the state fails `--twice` at the first
-  # sample. Hello, Grid's long run is weekly (long-run.yml).
+  # sample. Hello, Grid's long run is weekly (long-run.yml). Then the Linux
+  # package's launcher (tools/export-check/launcher.sh), on the
+  # `export-linux` job's package.
   bench:
     name: bench
-    needs: [changes, export]
+    needs: [changes, export-web, export-linux]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1137,13 +1877,14 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Install Valgrind
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends valgrind
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends valgrind
           valgrind --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: bench
-      - name: The web package the export job made
+      - name: The web package the export-web job made
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-web
@@ -1199,6 +1940,23 @@ jobs:
           expect 1 "hums: the sounds alive grew from " --scenario hums --out dist/bench/hums
           expect 1 "pid: the second run differs from the first at frame 100" --twice --scenario pid --out dist/bench/pid-twice
           expect 0 "" --scenario pid --out dist/bench/pid
+      # The Linux package's launcher (ticket 3361, ADR-0193), hosted here as
+      # this job needs `export-linux` on an Ubuntu runner (ADR-0188): in Debian's
+      # slim image without ALSA's library it names it and exits 127, in a
+      # dialog too; on the runner, with it, the packed release runs through
+      # it and reads its pack and music folder beside its program.
+      - name: The Linux package the export-linux job made
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-linux
+          path: ${{ runner.temp }}/package-linux
+      - name: Its launcher, with and without ALSA's library
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends xvfb libgl1-mesa-dri libasound2t64 strace
+          bash tools/export-check/launcher.sh "$RUNNER_TEMP/package-linux"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -1206,48 +1964,6 @@ jobs:
           path: |
             examples/hello-grid/dist/bench/run-*/bench-report.*
           retention-days: 7
-
-  # The crates' layers as tools/layers.ron writes them (ticket 2015,
-  # ADR-0032): which engine crate depends on which, the outside crates of
-  # the pure ones, no device crate below any crate but the backend's, and
-  # the float ban in the simulations. It replaces the `platform-deps` job.
-  layers:
-    name: layers
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup show
-      - run: cargo xtask check-layers
-      # The template's, the examples', the snippets' and the skills' imports
-      # through the preludes (ticket 3438, ADR-0161).
-      - run: cargo xtask check-imports
-      # No two packages build a binary or an example of one name: on
-      # Windows their links collide (ticket 2056).
-      - run: cargo xtask check-targets
-      # The publish list, the exact pins and every name held on crates.io
-      # (ticket 3510, ADR-0152).
-      - run: cargo xtask check-publish
-      - run: cargo xtask check-publish --index
-      # The engine crates packaged together, each resolved against the
-      # others' packages: a dependency with no version, or on a member
-      # that isn't published, fails here. Cargo reads the others' packages
-      # only for crates it may publish, so the workspace's `publish` is
-      # turned on in this checkout alone (hence --allow-dirty). No lockfile:
-      # a package's resolve doesn't carry the root's [patch] of alsa-sys,
-      # so shuyi-app's two `links = "alsa"` can't resolve there (ADR-0152,
-      # 2005 settles it). --no-verify: the packages build only once 2005
-      # moves templates/, targets/ and skills/ into them.
-      - name: Package the engine crates together
-        run: |
-          sed -i 's/^publish = false$/publish = true/' Cargo.toml
-          mapfile -t crates < <(cargo xtask check-publish --order)
-          cargo package --no-verify --locked --allow-dirty --exclude-lockfile \
-            "${crates[@]/#/--package=}"
 
   # The modules (ticket 2003, ADR-0009 §2 and §6): each against the
   # catalog (docs/modules.md, docs/modules.ron), then the `shuyi` crate
@@ -1263,11 +1979,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: cargo xtask check-modules
+      # The default engine without its kits, and `shuyi-ui` with each kit
+      # off in turn (ADR-0173); the workflow's `-D warnings` denies an
+      # import left unused.
+      - name: The default crates without their kits
+        run: |
+          cargo check -p shuyi-ui --no-default-features --features std --locked
+          cargo check -p shuyi-ui --no-default-features --features std,dialogue,cinematic --locked
+          cargo check -p shuyi-ui --no-default-features --features std,grid,cinematic --locked
+          cargo check -p shuyi-ui --no-default-features --features std,grid,dialogue --locked
+          cargo check -p shuyi-core --no-default-features --features std --locked
+          cargo check -p shuyi-platform --no-default-features --features std --locked
+          cargo check -p shuyi --no-default-features --features std --locked
+          cargo check -p shuyi --no-default-features --features std,app --locked
       - name: The default engine, each module alone, and every module together
         run: |
           cargo build -p shuyi --locked
@@ -1279,6 +2010,28 @@ jobs:
             echo "::endgroup::"
           done
           cargo test -p shuyi --all-features --locked
+      # A module and a game written as an outside author writes them, in a
+      # workspace of their own that names the engine by its git URL
+      # (ticket 3518, tools/outside-module/README.md): built, tested,
+      # formatted and linted against this checkout, with the versions the
+      # root's Cargo.lock holds. `cargo fmt --all` and the workspace's
+      # clippy don't reach it. No manifest or code there names a path into
+      # the checkout: the `--config` patches do.
+      - name: The outside module
+        run: |
+          if grep -rn --include='*.toml' --include='*.rs' 'crates/' tools/outside-module; then
+            echo "::error::tools/outside-module names a path into crates/; name the engine by its git URL"
+            exit 1
+          fi
+          cp Cargo.lock tools/outside-module/Cargo.lock
+          u='patch."https://github.com/ibasho-corp/shuyi-engine"'
+          args=(--manifest-path tools/outside-module/Cargo.toml --target-dir target
+            --config "$u.shuyi.path=\"crates/shuyi\""
+            --config "$u.shuyi-cli.path=\"crates/cli\""
+            --config "$u.shuyi-platform.path=\"crates/platform\"")
+          cargo fmt --manifest-path tools/outside-module/Cargo.toml --all --check
+          cargo clippy "${args[@]}" --all-targets -- -D warnings
+          cargo test "${args[@]}"
 
   # The public API of the engine's crates (ticket 2010, ADR-0038): what
   # merging adds to each crate's listing (cargo-public-api) and its breaks
@@ -1299,18 +2052,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       # The nightly, and the tools' versions below, are the consts in
       # crates/xtask/src/api.rs; they move with rust-toolchain.toml.
-      - run: rustup toolchain install nightly-2026-08-16 --profile minimal
+      - run: bash scripts/install-rust.sh toolchain install nightly-2026-08-16 --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # `shuyi-app`'s dependencies need them to be documented.
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-semver-checks@0.51.0
-      # install-action doesn't carry cargo-public-api.
+      - run: bash scripts/install-tool.sh cargo-semver-checks@0.51.0
+      # cargo-public-api is built by cargo, which retries under CARGO_NET_RETRY.
       - run: cargo install --locked cargo-public-api@0.52.0
       # The PR's ticket is read from its title first (ticket 2051), as the
       # title is now: a re-run after a retitle reads the new one.
@@ -1325,6 +2078,7 @@ jobs:
           RUSTFLAGS: ""
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask api --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title" --summary "$GITHUB_STEP_SUMMARY" --verdict "$RUNNER_TEMP/api-verdict"
       # Appendix A's table and the doc aliases held to the crates' rustdoc
       # (ticket 3413), on the nightly this job has.
@@ -1378,59 +2132,18 @@ jobs:
           done < <(gh api "repos/$GH_REPO/issues/$PR/labels" --paginate --jq '.[].name | select(startswith("api: ") | not)')
           gh api -X PUT "repos/$GH_REPO/issues/$PR/labels" "${labels[@]}" -f "labels[]=api: $VERDICT" --jq '[.[].name] | join(", ")'
 
-  # Licenses, advisories, bans and sources (deny.toml).
-  deny:
-    name: deny
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2.1.3
-
-  # The workflows audited (ticket 2011, ADR-0037 §4): `.` collects every
-  # `.github/workflows` folder below it, the templates' included. Findings
-  # fail the job and show in its log; a finding wrong for this repository
-  # goes in .github/zizmor.yml with why.
-  zizmor:
-    name: zizmor
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
-        with:
-          inputs: .
-          min-severity: medium
-          advanced-security: false
-
-  # Dependencies no crate uses.
-  machete:
-    name: machete
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-machete
-      - run: cargo machete
-
-  # Coverage without the platform backend, a Clippy report, and the
-  # SonarCloud scan (ticket 2007, ADR-0017; copied from the game's job).
-  # The scan is skipped where the secret is absent, as on a fork's PR.
+  # Coverage without the platform backend and xtask (whose tests run in
+  # `xtask-tests`, ticket 4236), a Clippy report, and the SonarCloud scan
+  # (ticket 2007, ADR-0017; copied from the game's job).
+  # The scan is skipped where the secret is absent, as on a fork's PR. It
+  # reads the web shell's JS coverage from `web-render` (3598) and xtask's
+  # from `xtask-tests`' Linux leg (4240), so it waits for those jobs, and
+  # still runs when one failed: the scan then counts the JS, or xtask, as
+  # that job measured it, or not at all.
   coverage:
     name: coverage
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, web-render, xtask-tests]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -1439,29 +2152,106 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: rustup show
-      - run: rustup component add llvm-tools-preview
+      - run: bash scripts/install-rust.sh
+      - run: bash scripts/install-rust.sh component add llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: cargo-llvm-cov
+      - run: bash scripts/install-tool.sh cargo-llvm-cov@0.9.3
       - name: Generate coverage report
-        run: cargo llvm-cov --workspace --exclude shuyi-app --locked --lcov --output-path lcov.info
+        run: cargo llvm-cov --workspace --exclude shuyi-app --exclude xtask --locked --lcov --output-path lcov.info
       - name: Generate Clippy report for SonarCloud
         run: cargo clippy --workspace --all-targets --locked --message-format=json > clippy.json
         continue-on-error: true
+      - name: The web shell's JS coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: js-coverage
+          path: target/web-check/
+      - name: xtask's coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: xtask-coverage
+          path: .
       - name: SonarCloud scan
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # xtask's tests (ticket 4236, ADR-0243). xtask is the repository's own
+  # tools, and its tests check the repository as it is: the ticket lint,
+  # the links, the book, the docs map and the decisions read every ticket
+  # and page. So they run on every push, as `tickets` and `site` do, and are
+  # never reused from an earlier run (`reuse`'s JOBS leaves this job out):
+  # a docs push that breaks one fails here, and one that fixes one passes.
+  # Windows runs them too on a push with code, on a reuse (its result can't
+  # be taken from the reused run) and off pull requests; a docs-only pull
+  # request runs Linux alone. The Linux leg runs them under `cargo llvm-cov`
+  # and uploads the report for `coverage`'s SonarCloud scan (ticket 4240),
+  # which leaves xtask out of its own run.
+  xtask-tests:
+    name: xtask-tests (${{ matrix.os }})
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' || needs.changes.outputs.reuse != '')
+          && '["ubuntu-latest","windows-latest"]'
+          || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      # HEAD^1 for the sound budget's raises: the base a pull request merges
+      # into, and a push's parent.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: bash scripts/setup-linux.sh
+      - run: bash scripts/install-tool.sh cargo-nextest@0.9.152
+      - name: The tests
+        if: matrix.os != 'ubuntu-latest'
+        run: cargo nextest run -p xtask --locked --no-fail-fast --profile ci
+      - name: Coverage's tools
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          bash scripts/install-rust.sh component add llvm-tools-preview
+          bash scripts/install-tool.sh cargo-llvm-cov@0.9.3
+      - name: The tests, measured
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo llvm-cov nextest -p xtask --locked --no-fail-fast --profile ci --lcov --output-path xtask.lcov
+      # For the `coverage` job's scan (4240).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.os == 'ubuntu-latest'
+        with:
+          name: xtask-coverage
+          path: xtask.lcov
+          if-no-files-found: ignore
+      # A limit of the sound gates' budget loosens only with a higher
+      # `version` and a `raises` entry naming two sightings and a ticket
+      # (ticket 3364). Here, not in `checks`: the ticket is looked for in
+      # tickets/, which a docs-only push changes (ticket 4239). It needs the
+      # engine's build, which `tickets`' light xtask has none of.
+      - name: Check the sound budget's raises
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        run: cargo xtask sound-parity budget --base HEAD^1
 
   # The ticket lint, the Markdown links, the pins (`check-pins`), the
   # pinned Rust (`check-toolchain`), the book's dev container
   # (`check-devcontainers`), the docs map (`check-docs`), the paths' length
-  # (`check-paths`) and typos.
+  # (`check-paths`), the install lines (`check-install`), the README
+  # (`check-readme`) and typos.
   # Cheap, and tickets and
   # docs are what they check, so this always runs: never gated on
   # `needs.changes` (game ADR-0014), like the game's `tickets` job.
@@ -1473,6 +2263,9 @@ jobs:
       EVENT_NAME: ${{ github.event_name }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       PR_TITLE: ${{ github.event.pull_request.title }}
+      # The PR's head repository: a new number's ref must name it and the
+      # branch, as two forks' PRs can share a branch's name (ticket 3564).
+      PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       # For `gh api` on the game's tickets (`game#NNNN` ids), and the PR's
       # title as it is now. Without access to the game repository the lint
       # warns and skips those ids.
@@ -1484,27 +2277,48 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
+      # pr-body.yml's job builds the same xtask, from this cache. Every
+      # xtask step here is the light build (`cargo xtask-process`, ticket
+      # 3963, ADR-0236), which builds none of the engine's crates: a light
+      # command that starts to need one fails to build here. The commands
+      # that need the engine run in `checks`.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: tickets
+          # The light xtask's own folder (`cargo xtask-process`).
+          workspaces: ". -> target/process"
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Check shared agent skill loaders
         shell: pwsh
         run: ./scripts/sync-agent-skills.ps1 -Check
       # The PR's ticket is read from its title first (ticket 2051), as the
-      # title is now: pr-title.yml re-runs this job after a retitle.
+      # title is now: pr-title.yml re-runs this job after a retitle. Each
+      # read is recorded (`--notice`), so it can tell a job read an old one
+      # (ticket 3927). Each
+      # ticket or ADR whose number HEAD^1 lacks needs its reservation's ref
+      # on origin (ticket 3564): read anonymously, the repository is public.
       - name: Run ticket lint
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             title=$(bash scripts/pr-title.sh)
-            cargo xtask ticket-lint --pr-branch "$HEAD_REF" --pr-title "$title" --base HEAD^1
+            bash scripts/pr-title.sh --notice "$title"
+            cargo xtask-process ticket-lint --pr-branch "$HEAD_REF" --pr-head-repo "$PR_HEAD_REPO" --pr-title "$title" --base HEAD^1
           else
-            cargo xtask ticket-lint
+            cargo xtask-process ticket-lint
           fi
       # A merge of main into the branch brings no change of its own (ticket
       # 2065): HEAD is GitHub's merge of the PR, so the branch's commits are
       # HEAD^1..HEAD^2.
       - name: Check the branch's merge commits
         if: env.EVENT_NAME == 'pull_request'
-        run: cargo xtask check-merges --base HEAD^1 --head HEAD^2
+        run: cargo xtask-process check-merges --base HEAD^1 --head HEAD^2
+      # License text in a line the PR adds, outside a notice file (ticket
+      # 2847, ADR-0250): code copied under another license, or a notice in
+      # the wrong place. HEAD^1 is the base tip, so the lines are the PR's.
+      - name: Check the PR adds no license text to code
+        if: github.event_name == 'pull_request'
+        run: cargo xtask-process check-license-text --base HEAD^1
       # The PR's counted lines (ticket 2053): past 1,000 a warning, past
       # 1,500 a failure unless its done ticket's notes have a `Size:` line.
       # HEAD^1 is the base tip, so the diff is the PR's own.
@@ -1512,7 +2326,25 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           title=$(bash scripts/pr-title.sh)
-          cargo xtask pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+          bash scripts/pr-title.sh --notice "$title"
+          cargo xtask-process pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+      # The PR's body, its squash message (ticket 3948): its contract version,
+      # its own ADRs and tickets, its gates block and its break claims
+      # against the diff, and no bare `@word`. Read as it is now, so a re-run
+      # after an edit reads the new one; pr-body.yml checks each edit. When
+      # GitHub can't be asked, the event's body is checked, and a warning says
+      # so. Dependabot's text isn't ours: its PRs are skipped by their author.
+      - name: Check the PR's body
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          body="$RUNNER_TEMP/pr-body.md"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$body"; then
+            echo "::warning title=pr-body::GitHub couldn't be asked for the body: this checks the body the run started with, which an edit since may have changed"
+            printf '%s' "$PR_BODY" > "$body"
+          fi
+          cargo xtask-process pr-body "$body" --base HEAD^1
       # The docs map's rows as rules (ticket 3534, ADR-0149): a change to a
       # schema, the template, a format or a problem code changes its homes
       # (the skill pack, the book, …), or its done ticket's notes say why
@@ -1521,39 +2353,103 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           title=$(bash scripts/pr-title.sh)
-          cargo xtask docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+          bash scripts/pr-title.sh --notice "$title"
+          cargo xtask-process docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+      # The ticket commands' answers keep to their schemas (ticket 3770): a
+      # break raises the command's version in a new file, and the PR's done
+      # ticket's notes say it on a `Ticket commands:` line. On a push, the
+      # files against the types alone.
+      - name: Check the ticket commands' schemas
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            title=$(bash scripts/pr-title.sh)
+            bash scripts/pr-title.sh --notice "$title"
+            cargo xtask-process ticket-commands --check --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+          else
+            cargo xtask-process ticket-commands --check --base HEAD
+          fi
+      # The Shuyi Crew pin's ledger (tickets 3772 and 3775): its last section
+      # moves the pin to the release tools/crew/Cargo.toml requires and the
+      # lock beside it holds, and each Shuyi Crew PR a move passed has a decision.
+      - name: Check the Shuyi Crew pin's ledger
+        run: cargo xtask-process crew-pin --check
+      # The charter every context pack carries stays short (ticket 4046):
+      # over 10,240 bytes, or a topic of tools/charter.ron with no comment
+      # saying why, fails.
+      - name: Check the charter's size
+        run: cargo xtask-process charter --check
       - name: Check Markdown links
-        run: cargo xtask check-links
-      # The lines a game's author owns (ticket 2512): the table in the run's
-      # summary, and a failure when a new `blank` game's code is over
-      # tools/line-budget.ron's cap, or 10 or more under it.
-      - name: Count the templates' lines
-        run: cargo xtask template-lines --check --summary "$GITHUB_STEP_SUMMARY"
+        run: cargo xtask-process check-links
+      # Nothing the engine ships names or needs its siblings (tickets 3756
+      # and 3771, ADR-0214): no shipped crate, template or pack skill step.
+      # The engine's own hooks, workflows and gates may run Shuyi Crew, and
+      # this step doesn't read them.
+      - name: Check nothing the engine ships needs the siblings
+        run: cargo xtask-process check-siblings
+      # The engine's Windows GNU builds link with lld (ticket 3980): the
+      # configuration's flags, and each job that builds for the target.
+      - name: Check the Windows GNU builds link with lld
+        run: cargo xtask-process check-lld
       # A `migration` block that doesn't parse fails here, not when the
       # site is built (ticket 2804), and so does one the PR moves to done/
       # whose `since` is not the workspace version (ticket 2058).
       - name: Check the changelog can be written
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            cargo xtask changelog --base HEAD^1 > /dev/null
+            cargo xtask-process changelog --base HEAD^1 > /dev/null
           else
-            cargo xtask changelog > /dev/null
+            cargo xtask-process changelog > /dev/null
           fi
       - name: Check the actions' pins and the templates' requirements
-        run: cargo xtask check-pins
+        run: cargo xtask-process check-pins
+      # Every cache is saved from the default branch only (ticket 3923).
+      - name: Check the workflows' caches
+        run: cargo xtask-process check-workflows
       - name: Check the pinned Rust
-        run: cargo xtask check-toolchain
+        run: cargo xtask-process check-toolchain
+      # Each job of this workflow has a row of tools/ci-jobs.ron, and a job
+      # under 90 seconds is a step of `lint` or `checks` or says why it
+      # stands alone (ticket 3593, ADR-0188).
+      - name: Check the CI jobs' ledger
+        run: cargo xtask-process ci-jobs --check
       - name: Check the book's dev container against the steps and the root's
-        run: cargo xtask check-devcontainers
+        run: cargo xtask-process check-devcontainers
+      # On a PR, also that the ADR index's table is the base's: the
+      # adr-index bot writes it on main (ticket 3565, ADR-0182).
       - name: Check the docs map
-        run: cargo xtask check-docs
+        run: cargo xtask-process check-docs
+      # What an agent reads whole before code, against its byte budget, and
+      # the run-gates skill's table of gates (ticket 3513, ADR-0220). A new
+      # game's rows need the engine: `checks` counts them.
+      - name: Check the agents' reading budget
+        run: cargo xtask-process check-context
+      # What the device crates call on each system (ticket 3365, ADR-0202):
+      # its sign-offs and what waits name tickets, so it runs here, apart
+      # from the layers, which `checks` holds (ticket 4239).
+      - name: Check the platform facts
+        run: cargo xtask-process check-platform-facts
+      # The games that report their CI at a pin (ticket 4241): the list
+      # `game-green` reads, tools/games.ron.
+      - name: Check the games list
+        run: cargo xtask-process check-games
+      # The guides against the modules' concerns (ticket 2004): they link
+      # docs and name tickets, so here, apart from the modules (ticket 4239).
+      - name: Check the guides
+        run: cargo xtask-process check-guides
       # A game's Windows checkout of this repository by Cargo adds about 80
       # characters to every path, and libgit2 stops at 260 (ticket 2071).
       - name: Check no tracked path is too long
-        run: cargo xtask check-paths
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
-        with:
-          tool: typos
+        run: cargo xtask-process check-paths
+      # The install lines (ticket 3562): the same on every page that gives
+      # them, and binaries.yml's triggers and permissions.
+      - name: Check the install lines
+        run: cargo xtask-process check-install
+      # The README as a front door (ticket 2843): its Rust is the book's
+      # tested code, its links, and its block for a coding agent is the
+      # last paragraph of llms.txt's header.
+      - name: Check the README
+        run: cargo xtask-process check-readme
+      - run: bash scripts/install-tool.sh typos@1.53.0
       - name: Check spelling
         run: typos
 
@@ -1562,7 +2458,9 @@ jobs:
   # give outputs that never name each other's, and no page loads anything
   # from another host. Then the docs for agents over a build (ticket 2808):
   # no shortcode left unexpanded, every llms.txt link resolving but the API
-  # docs' (pages.yml builds those), and llms-full.txt under its budget.
+  # docs' (pages.yml builds those), each API link naming a crate of
+  # site/data/api.toml, every published engine crate with its row there
+  # (ticket 3955), and llms-full.txt under its budget.
   # The feature cards' statuses come from their tickets (ticket 2815), the
   # playground's files from Hello, Grid's (ticket 2814), the Examples
   # cards' previews from each example's preview.png (ticket 2811), and the
@@ -1575,8 +2473,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+          # The PR's base, HEAD^1 of GitHub's merge: `check-book` fails a
+          # cap of tools/book-budget.ron raised above the base's with no
+          # comment saying why (ticket 2890).
+          fetch-depth: 2
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - uses: ./.github/actions/setup-zola
       - name: Write the problem codes' pages
         run: bash site/errors.sh
@@ -1612,7 +2516,7 @@ jobs:
         run: bash site/check-build.sh
       - name: Check the docs for agents
         env:
-          BASE_URL: https://zafnok.github.io/shuyi-engine/
+          BASE_URL: https://shuyi.dev/
         run: |
           out="$RUNNER_TEMP/site"
           (cd site && zola build --base-url "$BASE_URL" --output-dir "$out" --force)
@@ -1624,6 +2528,159 @@ jobs:
       # `ron` and `dlg` block of the build above. Node is on the runner.
       - name: Check the editors' colors
         run: node site/tests/ron-paint.mjs "$RUNNER_TEMP/site"
+      # The site's search (ticket 2893): static/search.js over the build
+      # above's index lists the quick start, a problem code's page and the
+      # input how-to page for the words a reader would type.
+      - name: Check the site's search
+        run: node site/tests/search.mjs "$RUNNER_TEMP/site"
+      # The posts `cargo xtask changelog` writes are on News and in its feed,
+      # as pages.yml checks of the site it publishes (ticket 2005). Last: it
+      # writes them into site/content, which the steps above build without.
+      - name: Check News lists the generated posts
+        env:
+          BASE_URL: https://shuyi.dev/
+        run: |
+          cargo xtask changelog --site site/content
+          out="$RUNNER_TEMP/site-posts"
+          (cd site && zola build --base-url "$BASE_URL" --output-dir "$out" --force)
+          bash site/check-build.sh posts "$out" "$BASE_URL"
+
+  # Fuzz, Mutants and CodeQL on a pull request (and CodeQL on a push), with
+  # this run's classifier (ticket 3593, ADR-0188): each ran a `changes` job
+  # of its own before. Their schedules run from their own files. They keep
+  # their own result jobs (`fuzz`'s legs, `mutants (diff)`,
+  # `codeql-result`), outside `ci-result`, as when they were workflows of
+  # their own.
+  fuzz:
+    name: fuzz
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/fuzz.yml
+    with:
+      assets: ${{ needs.changes.outputs.assets }}
+
+  mutants:
+    name: mutants
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/mutants.yml
+    with:
+      code: ${{ needs.changes.outputs.code }}
+
+  codeql:
+    name: codeql
+    needs: changes
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml
+    with:
+      code: ${{ needs.changes.outputs.code }}
+
+  # Shuyi Crew at the engine's pin (tickets 3772 and 3775, ADR-0214,
+  # ADR-0232): developing the engine requires it, so the pinned program runs
+  # on the engine's profile (shuyi-crew.ron) on every PR and on main. It
+  # reads the ready tickets, the first ones' footprints and their conflicts,
+  # and plans a wave, as Shuyi Crew's own engine-profile job does. Red here
+  # is the engine's to fix, by moving the pin or the profile
+  # (docs/crew-pins.md). `cargo xtask crew` builds the release
+  # tools/crew/Cargo.toml pins from the lock beside it. This is the one job
+  # that downloads Shuyi Crew from crates.io, and only when `main` holds no
+  # cache of it: nothing else resolves that workspace (ADR-0255).
+  crew:
+    name: crew
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # `tickets ready` reads the game's and Shuyi Crew's tickets with `gh`.
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The whole history: footprints read the last commits of origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash scripts/install-rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            tools/crew
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      # The pin's own lock, which `lint`'s cargo-deny never sees. Here, not
+      # there: this job's cache holds the crates it reads.
+      - uses: ./.github/actions/cargo-deny
+        with:
+          manifests: tools/crew/Cargo.toml
+      - name: The pin's licenses, advisories, bans and sources (deny.toml)
+        run: cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check
+      - name: Build the pinned Shuyi Crew
+        run: |
+          crew=$(cargo xtask crew)
+          echo "CREW=$crew" >> "$GITHUB_ENV"
+          "$crew" --version
+      # Every subcommand reads shuyi-crew.ron first, and fails a bad one.
+      # No ready ticket (the profile's `items_none`) is a day like any other.
+      - name: Items, then footprint and conflicts on the first ready ones
+        run: |
+          set -o pipefail
+          "$CREW" items | tee "$RUNNER_TEMP/items.txt"
+          mapfile -t ids < <(awk '{ print $1 }' "$RUNNER_TEMP/items.txt" | head -n 3)
+          # Fewer than two ready: open tickets fill in, so footprint and
+          # conflicts (which needs two) are read either way.
+          if [ "${#ids[@]}" -lt 2 ]; then
+            mapfile -t ids < <( { printf '%s\n' "${ids[@]}"; ls tickets/open | grep -E '^[0-9]{4}-' | cut -c1-4; } | grep . | awk '!seen[$0]++' | head -n 3)
+            echo "::notice::fewer than two tickets are ready: footprint and conflicts run on ${ids[*]}"
+          fi
+          for id in "${ids[@]}"; do
+            echo "::group::footprint $id"
+            "$CREW" footprint "$id"
+            echo "::endgroup::"
+          done
+          echo "::group::conflicts ${ids[*]}"
+          "$CREW" conflicts "${ids[@]}"
+          echo "::endgroup::"
+      # `plan` reads every ready ticket's footprint and their conflicts as
+      # Shuyi Crew's v1 contract: a change to the engine's JSON it can't
+      # read fails here. One footprint a ticket makes it the job's long step.
+      - name: Plan what can run now
+        run: '"$CREW" plan --agents 4'
+
+  # The code jobs' results from the earlier run this one reuses (ticket 3991,
+  # ADR-0226): a pull request's push that changes only docs since that run
+  # skips every code job, and this waits for that run to finish, then fails
+  # on any job of JOBS that failed there, was cancelled or timed out. JOBS
+  # is every job `ci-result` needs that skips on a reuse; `tickets`, `site`,
+  # `crew`, `xtask-tests`, `api` and `api-label` read docs (`api` the
+  # ticket's `Breaking:` lines, ADR-0243 the others) and run again (`cargo xtask check-workflows` holds the list to
+  # the jobs' `if:`). It holds one runner while that run goes,
+  # in place of the dozens the run's jobs would take again.
+  reuse:
+    name: reuse
+    needs: changes
+    if: needs.changes.outputs.reuse != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-reuse.sh
+          sparse-checkout-cone-mode: false
+      - name: Wait for the reused run and take its code jobs' results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REUSE: ${{ needs.changes.outputs.reuse }}
+          JOBS: >-
+            lint clippy msrv test checks wasm export export-web export-linux render
+            web-render web-tutorial sound-parity templates perspectives
+            tutorial tutorial-tries exercises playtest mcp-client skills eval compile-times
+            no-std determinism trails-server bench modules coverage
+        run: bash scripts/ci-reuse.sh wait
 
   # Single required check for this workflow. Matrix jobs skipped by `if:`
   # report one check with an unexpanded name, never the per-leg names, so
@@ -1631,7 +2688,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, fmt, clippy, test, docs, wasm, export, render, web-render, sound-parity, sound-give-up, templates, tutorial, tutorial-tries, exercises, playtest, skills, eval, compile-times, compile-messages, no-std, determinism, bench, layers, modules, api, api-label, deny, zizmor, machete, coverage, tickets, site]
+    needs: [changes, lint, clippy, msrv, test, xtask-tests, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:
@@ -1646,8 +2703,10 @@ jobs:
         with:
           persist-credentials: false
       - if: github.run_attempt != '1'
-        run: rustup show
+        run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
         if: github.run_attempt != '1'
       - name: What the attempt before failed on
         if: github.run_attempt != '1'
@@ -1668,3 +2727,53 @@ jobs:
             echo "::error::A required job failed or was cancelled."
             exit 1
           fi
+
+  # The green status back (tickets 3772 and 3775): once CI passed on main,
+  # the commit of the Shuyi Crew release the engine pins (its tag
+  # `v<version>`, the version tools/crew/Cargo.lock holds) gets the commit status
+  # `shuyi-engine`, linking this run, so Shuyi Crew's repository shows
+  # which of its releases the engine was green on. A record, not a gate: Shuyi Crew
+  # releases without waiting for the engine to pin each release (crew#0006).
+  # The token is CREW_STATUS_TOKEN, fine-grained with only Commit statuses:
+  # write on ibasho-corp/shuyi-crew, a secret of the `crew-status`
+  # environment, which only main may deploy to. Without it, a notice.
+  # `always()` because ci-result runs past jobs skipped by design: an `if:`
+  # without a status function gets `success()`, false once any job before
+  # it was skipped, and the job would be skipped silently (ticket 3953;
+  # `cargo xtask check-workflows` fails that).
+  crew-status:
+    name: crew-status
+    needs: ci-result
+    if: >-
+      always() && needs.ci-result.result == 'success'
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: crew-status
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/crew/Cargo.lock
+          sparse-checkout-cone-mode: false
+      - name: Set the shuyi-engine status on the pinned Shuyi Crew release
+        env:
+          GH_TOKEN: ${{ secrets.CREW_STATUS_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          # Cargo writes the lock: each `[[package]]` has its `name`, then
+          # its `version`.
+          version=$(awk '/^\[\[package\]\]/ { named = 0 }
+            /^name = "shuyi-crew"$/ { named = 1 }
+            named && /^version = / { gsub(/"/, "", $3); print $3; exit }' tools/crew/Cargo.lock)
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No CREW_STATUS_TOKEN in the crew-status environment: Shuyi Crew $version gets no shuyi-engine status."
+            exit 0
+          fi
+          pin=$(gh api "repos/ibasho-corp/shuyi-crew/commits/v$version" --jq .sha)
+          gh api --method POST "repos/ibasho-corp/shuyi-crew/statuses/$pin" \
+            -f state=success -f context=shuyi-engine -f target_url="$RUN_URL" \
+            -f description="Shuyi Engine's CI passed on main at ${SHA:0:8}, pinning this release" > /dev/null
+          echo "Shuyi Crew $version ($pin): shuyi-engine success ($RUN_URL)"

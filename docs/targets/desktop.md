@@ -2,7 +2,7 @@
 
 What `shuyi export windows`, `linux` and `macos` make, what each runs
 on, and how to make the Linux one by hand. All three run the `desktop`
-target profile ([`targets/desktop.ron`](../../targets/desktop.ron)):
+target profile ([`targets/desktop.ron`](../../crates/assets/targets/desktop.ron)):
 there is no profile per system or per processor, and `export` runs
 `check --target desktop` before it builds any of them. The operation
 itself is in [`contract.md`](../contract.md) (`export`).
@@ -12,9 +12,9 @@ tools are that system's. On another one, `export` says where it builds.
 
 | Target | Package | Built with | Runs on |
 | ------ | ------- | ---------- | ------- |
-| `windows` | `<game>-<version>-windows.zip`: the `.exe` (its icon and version inside), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `x86_64-pc-windows-gnu`, linked by MSYS2's mingw-w64 GCC | 64-bit Windows 10 and 11 (Rust's support for this target); Windows on Arm runs it through Windows 11's Prism emulation, untested |
-| `linux` | `<game>-<version>-linux.tar.gz`: the program, `NOTICES.txt` and, with an `app` part, `share/` (its desktop entry and icons) | `x86_64-unknown-linux-gnu`, in the Steam Linux Runtime 3.0 ("sniper") SDK | 64-bit x86 Linux with glibc 2.31 or newer (Debian 11, Ubuntu 20.04, SteamOS 3 and later), with ALSA, libudev, X11 and OpenGL |
-| `macos` | `<game>-<version>-macos/`: the `.app` (named after the game), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `aarch64-apple-darwin` and `x86_64-apple-darwin`, joined by `lipo` into one program | Apple silicon and Intel Macs |
+| `windows` | `<game>-<version>-windows.zip`: the `.exe` (its icon and version inside), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `x86_64-pc-windows-gnu`, linked by MSYS2's mingw-w64 GCC, with LLVM's lld when the game's `.cargo/config.toml` selects it (a new game's does) | 64-bit Windows 10 and 11 (Rust's support for this target); Windows on Arm runs it through Windows 11's Prism emulation, untested |
+| `linux` | `<game>-<version>-linux.tar.gz`: `<bin>`, the launcher players start, the program `<bin>.bin` beside it, `NOTICES.txt` and, with an `app` part, `share/` (its desktop entry and icons) | `x86_64-unknown-linux-gnu`, in the Steam Linux Runtime 3.0 ("sniper") SDK | 64-bit x86 Linux with glibc 2.31 or newer (Debian 11, Ubuntu 20.04, SteamOS 3 and later), with ALSA, libudev, X11 and OpenGL |
+| `macos` | `<game>-<version>-macos/`: the `.app` (named after the game), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `aarch64-apple-darwin` alone, with `MACOSX_DEPLOYMENT_TARGET` 14.2 | Macs with Apple silicon (the M1 and later) on macOS 14.2 and later; no Intel Macs ([decision of 2026-11-29](../decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs)) |
 
 ## What each package holds
 
@@ -43,7 +43,9 @@ tools are that system's. On another one, `export` says where it builds.
 - **On macOS**, the `.app` has an `Info.plist` and an ad-hoc signature,
   made inside out: the program, then the bundle. Apple silicon runs only
   signed code, and a bundle signed as a whole is offered Open Anyway
-  instead of being called damaged.
+  instead of being called damaged. Its `LSMinimumSystemVersion` is 14.2,
+  the floor, which every M1 runs, so an older Mac says the app needs a newer macOS rather than failing
+  to start it.
 
 ## Who the game is
 
@@ -83,6 +85,53 @@ A project without an `app` part exports as before, and the report warns
   `share/` into `~/.local/share`, and either put the program on their
   `PATH` or set the entry's `Exec` to its full path.
 
+## What a Linux package needs to start
+
+The program names `libasound.so.2` (ALSA) in its `DT_NEEDED`, beside
+glibc's own libraries and `libgcc_s.so.1` (CI's `sound-parity` job checks
+ALSA's; 3071 audits the whole list), so the system's loader refuses to
+start it where one is missing, before any of the game's code runs. Every
+desktop Linux and SteamOS has them, and Steam's runtime carries them; a
+bare container or server may lack ALSA's. The
+sound's output links ALSA, and doesn't load it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md)).
+It stays so: a Linux game doesn't start silent without ALSA's library
+([decision of 2026-12-03](../decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing)).
+So the package says it first ([ADR-0193](../adr/0193-a-linux-package-starts-through-a-launcher.md)).
+Its `<bin>` is a launcher, a POSIX `sh` script the export writes, and the
+program is `<bin>.bin` beside it, in the same folder, so the pack, the
+music and voice folders and the files shipped beside it are found as
+before. The desktop entry's `Exec`, Steam's launch option and `./<bin>`
+start the launcher. It asks the loader the program names, in its trace
+mode (`LD_TRACE_LOADED_OBJECTS=1`, as `ldd` does), which runs nothing of
+the game, which libraries it can't find:
+
+- none: it starts the program in its place, with the player's arguments;
+  the exit code, signals and output are the program's;
+- one or more: it doesn't start it, and says, on standard error and, with
+  a desktop, in a dialog (`zenity`, else `kdialog`, else `xmessage`),
+  the game's name, each missing library and the package that brings it.
+  It exits 127, as the loader does. For ALSA's:
+
+  ```text
+  Hello, Grid can't start: this system lacks a library it needs. Install it with the system's package manager, then start the game again.
+
+  libasound.so.2, in the package:
+    Debian 13, Ubuntu 24.04 and later: libasound2t64
+    Debian 12, Ubuntu 23.10 and earlier: libasound2
+    Fedora: alsa-lib
+    Arch: alsa-lib
+  ```
+
+  `libudev.so.1` names `libudev1` and `systemd-libs`; another library is
+  named alone. A system without glibc's loader is told that instead.
+
+The libraries come from the program each time, so one added to its
+`DT_NEEDED` later is named without a change to the launcher. The words
+are the engine's: a game doesn't change them. To run a Linux game in a
+container, install the library as above. CI runs the package's launcher
+in Debian's slim image, which lacks ALSA's library, and on a runner with
+it (`tools/export-check/launcher.sh`).
+
 CI exports a fixture game, Lune Café (`tools/export-check/lune-cafe`,
 with an icon and a name outside ASCII), on each desktop leg and reads its
 identity back (`tools/export-check/identity.sh`).
@@ -102,7 +151,11 @@ identity back (`tools/export-check/identity.sh`).
   unpacks to; one found refuses the package (`SH3009`). The renaming goes
   through `CARGO_ENCODED_RUSTFLAGS`, after the flags already in it or in
   `RUSTFLAGS`, so a game's `rustflags` in `.cargo/config.toml` don't
-  reach these builds.
+  reach these builds, but for its choice of linker: a Windows build whose
+  configuration selects lld (`-C link-arg=-fuse-ld=lld`, as a new game's
+  does) keeps those flags, before the renaming, unless `RUSTFLAGS` already
+  chooses a linker. `shuyi doctor` checks that MSYS2's `ld.lld.exe` is
+  installed when the configuration names it.
 - **No symbol table.** The shipped program names none of its functions.
   On Windows and Linux the program is built with its symbols and line
   tables and kept whole as `<game>-<version>-<target>.debug` beside the
@@ -151,6 +204,56 @@ message go. A build without debug tools writes warnings and errors alone.
 What a line holds, which lines pass and the caps are in
 [platform-backends.md](../platform-backends.md#logs).
 
+## A start without a window
+
+`cargo shuyi try-package <archive or folder>` starts a package on its own
+system as players get it, with no window and no sound
+([ADR-0259](../adr/0259-a-start-without-a-window.md)). It runs what a player
+starts for a minute at most, prints the report and exits as the program did.
+`--frames <n>`, `--script <file.ron>` and `--saves <folder>` go through.
+
+It works through variables that every desktop build reads, a shipped one
+too, so a release job without the tools can set them itself:
+
+| Variable | What it says |
+| --- | --- |
+| `SHUYI_START_CHECK` | the report's file; without it the game opens its window as always |
+| `SHUYI_START_CHECK_FRAMES` | the frames to play after the load: 60 unless said, 3,600 at most |
+| `SHUYI_START_CHECK_SCRIPT` | a file of the player's input, played from the first of them: `(steps: [act("Confirm"), wait(0.5), keys("Enter"), pad("South")])`, and no other kind of step |
+| `SHUYI_START_CHECK_SAVES` | a folder of saves the game reads: copied into memory first, never written |
+
+The game loads from its real files, the pack beside the program included,
+and plays with its storage in memory. The player's own folder is not looked
+for, and what was played is thrown away. The log goes to standard error, and
+the report is a few lines:
+
+```text
+shuyi start check 1
+result: failed
+why: 1 file(s) of the pack refused
+game: Hello, Grid
+version: 0.1.0
+target: desktop (windows x86_64)
+pack: hello-grid.pack, stamp hello-grid 0.1.0
+frames: 60 of 60
+screen: title
+warnings: 1
+errors: 0
+log: frame 2 WARN assets: …
+not checked: the window, the graphics, the sound device and the controllers
+```
+
+| Exit code | When |
+| --- | --- |
+| 0 | the game loaded and played its frames, and logged no error |
+| 1 | it didn't load, a file of its pack was refused, it logged an error, or it quit before its last frame |
+| 2 | the run couldn't be made: too many frames, a script or a folder that doesn't read |
+| 101 | it panicked; the report has the message |
+
+A file of the pack that the game reads in none of those frames is not checked. A panic before `run_app` leaves an empty report or none. A game's own work
+outside the engine, such as a server its code dials, isn't held back. CI tries Hello, Grid's
+package on each desktop system (`tools/export-check/ci.sh`).
+
 ## A game's features and the files beside its program
 
 `shuyi.ron`'s `export` part names what a build turns on and what its package
@@ -185,10 +288,10 @@ export: (
   too, and nothing else of the part ([playdate.md](playdate.md)). An id with
   no exporter is refused.
 - **`wasm_opt`**, `required` until said, is for the web: a release web export
-  fails when Binaryen's `wasm-opt` didn't run (`SH1003` with how to install
-  it when it isn't there), and after it runs, when the binary still holds a
-  `name` or `producers` section. `wasm_opt: optional` makes a missing one a
-  warning, and the binary ships as the build left it (built stripped).
+  fails when Binaryen's `wasm-opt` didn't run (`SH1003`, before the game is
+  compiled, when it isn't there or doesn't work), and after it runs, when the
+  binary still holds a `name` or `producers` section. `wasm_opt: optional`
+  makes a missing or broken one a warning, and the binary ships as the build left it (built stripped).
 - **`beside`** copies each file or folder under its own name, or `name`. A
   path that isn't there refuses the export, naming it, unless it is
   `optional`; a name the package already holds is refused too.
@@ -228,7 +331,7 @@ cargo shuyi export linux --release
 A game made with `shuyi new` has `scripts/setup-linux.sh`, which
 installs Rust and the libraries; the package lands in
 `dist/export/linux/` on the host. The engine's CI pins the same image
-by its digest (`.github/workflows/ci.yml`, the `export` job).
+by its digest (`.github/workflows/ci.yml`, the `export-linux` job).
 
 ## Budgets
 

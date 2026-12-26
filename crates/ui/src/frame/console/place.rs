@@ -11,6 +11,7 @@ use alloc::string::{String, ToString};
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ScaleMode {
     /// By the largest whole number that fits: pixels stay square and
     /// sharp, and the rest of the window is letterbox.
@@ -26,6 +27,15 @@ pub enum ScaleMode {
 impl ScaleMode {
     /// Every mode, the default first.
     pub const ALL: [Self; 2] = [Self::Integer, Self::Fit];
+
+    /// The key of the name an options screen shows
+    /// ([`Ctx::text`](crate::Ctx::text)).
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Integer => "options.value.sharp",
+            Self::Fit => "options.value.fill",
+        }
+    }
 }
 
 /// A scale as a fraction: `num / den`.

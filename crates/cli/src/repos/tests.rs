@@ -137,10 +137,12 @@ fn everything() -> State {
                 title: "moon-garden builds (read-only)".to_owned(),
             }],
             ruleset: true,
+            seeded: true,
         }),
         pin: Pin::Committed,
         checkout: true,
         hooks: Hooks::Absent,
+        lock: true,
     }
 }
 
@@ -338,6 +340,9 @@ fn a_game_with_hooks_plans_setting_them_after_git_unless_they_are_set() {
     // A hooks path of the developer's own is left alone.
     state.hooks = Hooks::Elsewhere(".githooks".to_owned());
     assert_eq!(ids(&state)[..2], [("git", false), ("hooks", false)]);
+    // So are hooks of the developer's in git's own folder (ticket 3975).
+    state.hooks = Hooks::Own(vec!["pre-commit".to_owned()]);
+    assert_eq!(ids(&state)[..2], [("git", false), ("hooks", false)]);
 }
 
 // The inputs.
@@ -353,14 +358,14 @@ fn the_name_comes_from_the_apps_name() {
         ("you", "moon-garden")
     );
     if let Some(app) = &mut project.config.app {
-        app.name = "Visions of Shuyi".to_owned();
+        app.name = "Harbor of Lanterns".to_owned();
     }
     assert_eq!(
         name(&project, &Args::default()).unwrap().path(),
-        "you/visions-of-shuyi"
+        "you/harbor-of-lanterns"
     );
-    let asked = parsed(&["--owner", "studio", "--name", "vos"]);
-    assert_eq!(name(&project, &asked).unwrap().path(), "studio/vos");
+    let asked = parsed(&["--owner", "studio", "--name", "hol"]);
+    assert_eq!(name(&project, &asked).unwrap().path(), "studio/hol");
     // `origin` wins, and must be on GitHub.
     let origin = Some("git@github.com:else/where.git");
     assert_eq!(
@@ -536,6 +541,7 @@ fn a_full_run_makes_everything_in_order_then_a_second_makes_nothing() {
         changes,
         [
             "git init --quiet -b main",
+            "cargo generate-lockfile",
             "git add --all",
             "git commit --quiet -m First commit",
             "gh repo create you/moon-garden --public --source . --remote origin",
@@ -741,7 +747,7 @@ fn a_dry_run_only_reads_and_prints_the_plan() {
         serde_json::json!({
             "step": "git",
             "status": "planned",
-            "about": "the game's folder as a git repository, with a first commit"
+            "about": "the game's folder as a git repository, with a first commit and its Cargo.lock"
         })
     );
 }
@@ -752,6 +758,7 @@ fn a_dry_run_only_reads_and_prints_the_plan() {
 fn a_failure_at_any_step_stops_and_a_second_run_finishes() {
     for fail in [
         "git init",
+        "cargo generate-lockfile",
         "git commit --quiet -m First",
         "gh repo create you/moon-garden ",
         "gh repo create you/moon-garden-assets",
@@ -970,9 +977,10 @@ fn a_new_game_gets_its_hooks_set_and_committed_executable() {
         ]
     );
     assert_eq!(
-        fake.changes()[..5],
+        fake.changes()[..6],
         [
             "git init --quiet -b main",
+            "cargo generate-lockfile",
             "git add --all",
             "git update-index --chmod=+x -- scripts/git-hooks/post-checkout",
             "git commit --quiet -m First commit",
@@ -1027,6 +1035,24 @@ fn a_rerun_sets_hooks_a_checkout_lacks_and_leaves_its_own_path() {
     );
     assert_eq!(fake.changes(), Vec::<String>::new());
     assert_eq!(fake.hooks_path.as_deref(), Some(".githooks"));
+    // Unset, with a hook of the developer's in git's own folder: left too
+    // (ticket 3975), while a sample there is no one's.
+    fake.hooks_path = None;
+    let own = scratch.root().join(".git").join("hooks");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("pre-commit.sample"), "#!/bin/sh\n").unwrap();
+    fs::write(own.join("pre-commit"), "#!/bin/sh\n").unwrap();
+    fake.calls.clear();
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    assert_eq!(report.steps[1].status, Status::There);
+    assert_eq!(
+        report.steps[1].about,
+        "git's hooks: core.hooksPath is unset and git's hooks folder has the developer's \
+         (pre-commit), left as it is"
+    );
+    assert_eq!(fake.changes(), Vec::<String>::new());
+    assert_eq!(fake.hooks_path, None);
 }
 
 #[test]
@@ -1066,6 +1092,125 @@ fn an_existing_origin_is_left_as_it_is() {
     assert!(moon.actions.contains_key(SECRET) && moon.dependabot.is_empty());
     // The keys are named from the repository's name.
     assert_eq!(fake.repos[PRIVATE].keys[0].1, "moon builds (read-only)");
+}
+
+#[test]
+fn a_private_repository_that_is_there_and_empty_has_its_first_commit_made() {
+    let mut state = everything();
+    state.private_repo = Some(PrivateRepo {
+        seeded: false,
+        ..state.private_repo.clone().unwrap()
+    });
+    let steps = plan(&inputs(true), &state);
+    let ids: Vec<(&str, bool)> = steps.iter().map(|s| (s.thing.id(), s.make)).collect();
+    assert_eq!(
+        &ids[2..4],
+        [
+            ("private-repository", false),
+            ("private-first-commit", true)
+        ]
+    );
+    assert_eq!(made(&inputs(true), &state), ["private-first-commit"]);
+}
+
+#[test]
+fn repos_seeds_an_empty_private_repository_and_pins_its_commit() {
+    let scratch = Scratch::new("empty-private");
+    let project = scratch.project(true);
+    let mut fake = scratch.fake();
+    // Made by hand, `gh repo create <owner>/<name> --private`: no commit.
+    let empty = fake.repo(PRIVATE);
+    empty.admin = true;
+    empty.private = true;
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    let status = |id: &str| {
+        statuses(&report)
+            .into_iter()
+            .find(|(i, _)| *i == id)
+            .unwrap()
+            .1
+    };
+    assert_eq!(status("private-repository"), Status::There);
+    assert_eq!(status("private-first-commit"), Status::Made);
+    let private = &fake.repos[PRIVATE];
+    assert_eq!(private.branches, ["main"]);
+    // The same files as a repository `repos` makes itself.
+    assert!(private.files.contains_key("README.md"));
+    assert!(private.files.contains_key(".gitattributes"));
+    let main = private.main.clone().unwrap();
+    assert_eq!(
+        fs::read_to_string(scratch.root().join("private.rev")).unwrap(),
+        format!("{main}\n")
+    );
+    assert!(
+        !fake
+            .changes()
+            .iter()
+            .any(|l| l.contains("repo create you/moon-garden-assets")),
+        "{:?}",
+        fake.changes()
+    );
+    assert!(scratch.temp_is_empty());
+    // A second run finds everything there.
+    let again = repos(&project, &Args::default(), &mut fake);
+    assert!(again.ok && statuses(&again).iter().all(|(_, s)| *s == Status::There));
+}
+
+/// Every step's kind: a new kind can't pass unlisted.
+const ALL_THINGS: [Thing; 11] = [
+    Thing::Git,
+    Thing::Hooks,
+    Thing::GameRepo,
+    Thing::PrivateRepo,
+    Thing::PrivateCommit,
+    Thing::Pin,
+    Thing::Checkout,
+    Thing::Key,
+    Thing::Ruleset,
+    Thing::PinCommit,
+    Thing::Push,
+];
+
+/// Whether a step of this kind makes a first commit, so that what it finds
+/// must tell a repository that is there from one that has its commit:
+/// observed by its branch, never by its existence alone. A new kind answers
+/// here, and the guard test follows it.
+fn makes_first_commit(thing: Thing) -> bool {
+    match thing {
+        Thing::Git | Thing::PrivateRepo | Thing::PrivateCommit => true,
+        Thing::Hooks
+        | Thing::GameRepo
+        | Thing::Pin
+        | Thing::Checkout
+        | Thing::Key
+        | Thing::Ruleset
+        | Thing::PinCommit
+        | Thing::Push => false,
+    }
+}
+
+#[test]
+fn a_repository_that_makes_a_first_commit_is_observed_by_its_commit_not_its_existence() {
+    // `ALL` lists every kind of step: a new kind can't pass unlisted.
+    let ids: std::collections::BTreeSet<&str> = ALL_THINGS.iter().map(|t| t.id()).collect();
+    assert_eq!(ids.len(), ALL_THINGS.len());
+    for thing in ALL_THINGS.into_iter().filter(|t| makes_first_commit(*t)) {
+        // The repository is there, without its commit.
+        let mut state = everything();
+        match thing {
+            Thing::Git => state.git = Git::NoCommit,
+            Thing::PrivateRepo | Thing::PrivateCommit => {
+                state.private_repo.as_mut().unwrap().seeded = false;
+            }
+            other => panic!("{other:?} makes a first commit: say how its repository is empty"),
+        }
+        let steps = plan(&inputs(true), &state);
+        assert!(
+            steps.iter().any(|s| s.make && makes_first_commit(s.thing)),
+            "{thing:?}: a repository there with no commit plans no first commit"
+        );
+    }
 }
 
 #[test]
@@ -1118,6 +1263,62 @@ fn the_private_repository_first_commit_explains_and_keeps_its_folders() {
     // With no kind folder, files/ keeps itself.
     let bare = private_files("Moon", &slug(GAME), "shuyi", &[]);
     assert!(bare.iter().any(|(path, _)| path == "files/.gitkeep"));
+}
+
+#[test]
+fn the_first_commit_holds_the_lock_and_the_plan_says_which_it_makes() {
+    let scratch = Scratch::new("lock");
+    let project = scratch.project(false);
+    let mut fake = scratch.fake();
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    assert!(
+        report.steps[0].about.ends_with("and its Cargo.lock"),
+        "{}",
+        report.steps[0].about
+    );
+    assert!(
+        fake.committed.contains("Cargo.lock"),
+        "{:?}",
+        fake.committed
+    );
+
+    // A game built before has its lock: none is made.
+    let scratch = Scratch::new("lock-there");
+    fs::write(scratch.root().join("Cargo.lock"), "version = 4\n").unwrap();
+    let project = scratch.project(false);
+    let mut fake = scratch.fake();
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    assert!(
+        report.steps[0].about.ends_with("with a first commit"),
+        "{}",
+        report.steps[0].about
+    );
+    assert!(!fake.changes().iter().any(|l| l.starts_with("cargo ")));
+    assert!(
+        fake.committed.contains("Cargo.lock"),
+        "{:?}",
+        fake.committed
+    );
+}
+
+#[test]
+fn a_lock_cargo_cant_make_fails_the_step_and_nothing_is_pushed() {
+    let scratch = Scratch::new("lock-fails");
+    let project = scratch.project(false);
+    let mut fake = scratch.fake();
+    fake.fail = Some("cargo generate-lockfile".to_owned());
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(!report.ok, "{report:?}");
+    assert_eq!(statuses(&report)[0], ("git", Status::Failed));
+    let error = report.error.as_deref().unwrap();
+    assert!(error.contains("injected failure"), "{error}");
+    let changes = fake.changes();
+    assert_eq!(
+        changes,
+        ["git init --quiet -b main", "cargo generate-lockfile"]
+    );
 }
 
 #[test]

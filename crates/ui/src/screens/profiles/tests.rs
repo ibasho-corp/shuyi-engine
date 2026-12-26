@@ -258,6 +258,54 @@ fn on_the_keyboard_add_types_the_name_and_uses_the_new_profile() {
     assert_eq!(c.profiles().current(), id_of(&c, "Kai"));
 }
 
+/// Ticket 2346: the frame that opens the typing box already takes typed
+/// text, so the IME is on before the player types; the grid takes none.
+#[test]
+fn the_typing_box_takes_text_from_the_frame_that_opens_it_and_the_grid_none() {
+    let mut c = three();
+    let mut s = ProfilesScreen::new(&c);
+    press(&mut s, &mut c, &[CursorUp]);
+    assert!(!c.is_taking_text());
+    press(&mut s, &mut c, &[Confirm]);
+    assert_eq!(s.naming(), Some(NamePurpose::Add));
+    assert!(c.is_taking_text(), "the opening frame");
+    let mut c = three();
+    let mut s = ProfilesScreen::new(&c);
+    pad(&mut s, &mut c, &[CursorUp, Confirm]);
+    assert_eq!(s.naming(), Some(NamePurpose::Add));
+    assert!(!c.is_taking_text(), "the grid spells with the cursor");
+}
+
+/// Ticket 2346: every frame that ends with the typing box open takes typed
+/// text: a name refused, and Back from the question asked on leaving.
+#[test]
+fn the_typing_box_takes_text_after_a_refused_name_and_back_from_the_question() {
+    let mut c = three();
+    let mut s = ProfilesScreen::new(&c);
+    press(&mut s, &mut c, &[CursorUp, Confirm]);
+    c.clear_taking_text();
+    typing(&mut s, &mut c, "Mei", &[Key::Enter]);
+    assert_eq!(s.message(), Some(NAME_TAKEN_MESSAGE));
+    assert!(c.is_taking_text(), "refused: the box stays and takes text");
+    c.clear_taking_text();
+    typing(&mut s, &mut c, "", &[Key::Escape]);
+    assert!(s.view(&c).leaving.is_some());
+    assert!(!c.is_taking_text(), "the question takes none");
+    press(&mut s, &mut c, &[Cancel]);
+    assert!(s.view(&c).leaving.is_none());
+    assert!(c.is_taking_text(), "back in the box");
+    c.clear_taking_text();
+    assert_eq!(typing(&mut s, &mut c, "", &[Key::Enter]), "None");
+    assert_eq!(s.typed(), Some("Mei"), "still taken");
+    c.clear_taking_text();
+    for _ in 0..3 {
+        typing(&mut s, &mut c, "", &[Key::Backspace]);
+    }
+    c.clear_taking_text();
+    assert_eq!(typing(&mut s, &mut c, "Kai", &[Key::Enter]), "Pop");
+    assert!(!c.is_taking_text(), "added: the box is gone");
+}
+
 #[test]
 fn renaming_to_another_profiles_name_is_refused_and_the_box_stays() {
     let mut c = three();

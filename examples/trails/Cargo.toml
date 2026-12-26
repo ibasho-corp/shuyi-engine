@@ -1,0 +1,104 @@
+[package]
+name = "trails"
+description = "Shuyi Engine's trails: riders that leave a solid trail, one player against seven bots, in real time"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+# `cargo run -p trails` is the game in its window; the server is
+# `--bin trails-server`.
+default-run = "trails"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "trails"
+path = "src/main.rs"
+# The window's binary; the library and its tests build without it, for a
+# target with no window (CI's `determinism` job runs the golden test under
+# WASI).
+required-features = ["window"]
+
+[[bin]]
+# The game's server (2789): its rooms over WebSocket, headless. It links
+# the rules and `shuyi-server`, never the window, the audio or
+# `shuyi-app` (`tests/server_deps.rs` checks).
+name = "trails-server"
+path = "src/bin/trails-server.rs"
+required-features = ["server"]
+
+[[example]]
+# The game's tool program: `cargo shuyi <command>` runs it (`shuyi.ron`'s
+# `game`). Not `tools`: Hello, Grid's has that name in this workspace, and
+# two examples of one name build one file.
+name = "trails-tools"
+path = "examples/tools.rs"
+required-features = ["tools"]
+
+[features]
+default = ["window"]
+# `window`: the binary, which opens the game in macroquad's window.
+window = ["shuyi/app", "shuyi/system-languages"]
+# `tools`: the engine's tools for the game (`trails::tools`) and its
+# Harness, for its tool program and its tests; the scene's data describes
+# its shape for `scene --shape`.
+tools = ["dep:shuyi-cli", "shuyi/schema", "dep:schemars"]
+# `link`: the live link, so `cargo shuyi attach` reaches the game running
+# in its window: `SHUYI_LINK=0 cargo run -p trails --features link`, in a
+# debug build. Off by default.
+link = ["window", "shuyi-app/link"]
+# `room`: the room's rules (`trails::room`), pure: trails as a
+# `RoomGame` of `shuyi-net` (the front door's `net`). Off by default.
+room = ["shuyi/net"]
+# `server`: the server binary, `trails-server`, over `shuyi-server`. It
+# never turns on `window`: `cargo run -p trails --no-default-features
+# --features server --bin trails-server`. Off by default (rule 13): no
+# client build links a socket of it.
+server = ["room", "dep:shuyi-server"]
+
+[dependencies]
+# The engine, by its front door: the short path (`shuyi::prelude`), the
+# grid kit (`grid`, ADR-0173) for the map format, and the tick rules.
+shuyi = { path = "../../crates/shuyi", default-features = false, features = ["std", "grid"] }
+# The engine's tools, which turn on the Harness.
+shuyi-cli = { path = "../../crates/cli", optional = true }
+# The macroquad backend, already under `shuyi`, named for its `link`
+# feature.
+shuyi-app = { path = "../../crates/app", optional = true }
+# The engine's assets, for their `sfx` feature: the sounds in `files/sfx/`
+# are sound effects written as a few numbers, rendered as they load.
+shuyi-assets = { path = "../../crates/assets", features = ["sfx"] }
+serde.workspace = true
+ron = { workspace = true, features = ["std"] }
+# The shape of the scene's data, for the tools (`tools`).
+schemars = { workspace = true, optional = true }
+# The headless server backend, for the server binary (`server`).
+shuyi-server = { path = "../../crates/server", optional = true }
+
+[package.metadata.cargo-machete]
+# Named for their features (`link`, `sfx`), not their code.
+ignored = ["shuyi-app", "shuyi-assets"]
+
+[dev-dependencies]
+# The Harness and the tools for the tests in tests/, without the window:
+# the golden test builds for WASI (ticket 2116). The room's rules are pure,
+# so they build there too (`tests/room.rs`).
+trails = { path = ".", default-features = false, features = ["tools", "room"] }
+proptest.workspace = true
+insta.workspace = true
+# The golden table of `tests/golden.rs`.
+shuyi-assets = { path = "../../crates/assets", features = ["golden", "sfx"] }
+
+# The server's tests (`tests/server.rs`), off the web and WASI: a server
+# on 127.0.0.1 and a WebSocket client of the crates `shuyi-server` already
+# uses (tokio and tokio-tungstenite MIT, futures-util MIT OR Apache-2.0,
+# as 2616 checked them), so no crate enters the lock.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+trails = { path = ".", default-features = false, features = ["tools", "server"] }
+shuyi-server = { path = "../../crates/server" }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "macros"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }

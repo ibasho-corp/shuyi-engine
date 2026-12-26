@@ -3,7 +3,8 @@ id: "2247"
 title: "Loader errors in one call each: a bundle file's text or its not-found error, an error at an entry's id line, and a duplicate id with its code"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1223, content loaders on the engine's error
    helpers
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1223-content-loaders-on-the-engines-error-helpers.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1223-content-loaders-on-the-engines-error-helpers.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** a loader of a hand-written data file
    fetches it, reports a problem at the entry it is about, and refuses a
@@ -41,6 +42,28 @@ A request from the game.
    list, each reporting the duplicate at its line with `SH2009`, so
    `shuyi explain` and the tool contract see a coded problem.
 
+**`audio.rs`'s own line search names the wrong entry.** `Check::err`
+takes the first line of the whole file that holds `id: "<id>"`:
+
+- groups, sounds, music, pools and credits all have an `id`, and only
+  sounds, music and pools share one namespace. A sound `"rain"` on line 5
+  and a credit `"rain"` with a refused license on line 18 report the
+  credit's error at line 5;
+- a duplicate is reported at the first entry, never the second: the test
+  `duplicate_ids_are_refused` expects `a.ron:4` for one written on
+  line 9;
+- `id:"rain"`, with no space, gets no line at all.
+
+An agent that fixes what `file:line` names then edits the wrong entry.
+`credits.rs` searches the same way. `quest::parse` already does it right:
+it reads each entry's line from the text's tree
+(`shuyi_assets::ron_text`), by its list and its place in it. The helper
+here does the same.
+
+Amended 2026-12-22 (audit): `Entries` finds an entry by its list and
+place, not by the first matching text, so the lines of some errors in
+`audio.rs` and `credits.rs` move. The type `all_ok` returns follows 3876.
+
 ## Nick input
 
 None.
@@ -57,21 +80,48 @@ None.
   (`crates/assets/src/error.rs`): at `line_of(source, needle)` with no
   column when found, unchanged when not.
 - `error::Entries<'a>` (name to taste; `#[non_exhaustive]`, built by
-  `Entries::new(file, source, kind)`): `err(id, message)` is the error at
-  the line holding `id: "<id>"`; `duplicate(id)` is "duplicate {kind} id
-  \"{id}\"" there with `codes::DUPLICATE`; `insert_unique(map, key, id,
-  value) -> Option<ContentError>` inserts into a `BTreeMap` only when
-  `key` is absent and otherwise gives `duplicate(id)`.
-- `audio.rs`: `Check::err` on `Entries::err`, `new_cue` and `credit` on
-  `duplicate`; their messages and lines unchanged, now coded `SH2009`.
-- **Every `match line_of(` site** (the redundancy sweep of 2026-11-28): `ContentError::near` is
-  used at all seven, not only in `audio.rs`. They are in `bundle.rs`,
-  `credits.rs`, `dialogue.rs`, `font.rs` and `format.rs` (two). Also add
-  `fn all_ok<T>(value, errors) -> Result<T, Vec<ContentError>>` for the
-  about 12 sites that end in `if errors.is_empty() { Ok(value) } else
-  { Err(errors) }`, and one `#[cfg(test)]` `messages()` for the five
-  test helpers that only flatten errors. Keep the order in which errors
-  are pushed. Not 2233's `all_or_errors`, which maps per-file results.
+  `Entries::new(file, source, list, kind)`), for the entries of one list
+  of a RON file: `list` is the field that holds it (`credits`), or `""`
+  when the file is the list. An entry is named by its place in the list,
+  which the loader's loop knows:
+  - the lines come from `ron_text::parse`, as `quest::parse` takes them:
+    entry `at`'s `id` field, or the entry's own first line when it has
+    none. The tree is read only when the first error asks. A text or a
+    list that isn't there gives an error with no line;
+  - `err(at, message)` is the error at that line; `err_id(id, message)`
+    the one at the first entry with that id, for a problem found after
+    the walk (an unknown parent, a loop of parents) and for a caller that
+    kept only the id;
+  - `duplicate(at, id)` is "duplicate {kind} id \"{id}\"" at entry `at`,
+    the second one, with `codes::DUPLICATE`; `insert_unique(map, key,
+    (at, id), value) -> Option<ContentError>` inserts into a `BTreeMap`
+    only when `key` is absent and otherwise gives `duplicate`.
+- `audio.rs`: `groups`, `sound`, `music`, `pool` and `credit` each report
+  through the `Entries` of their own list, and `new_cue`, `groups` and
+  `credit` through `duplicate`, now coded `SH2009`. `credits.rs` reports
+  through one too, its messages ("the id is used twice") kept. No message
+  changes. A line changes where the first match was another entry's; a
+  `Behaviour:` line says so.
+- **The rest of the same shape in `shuyi-assets`** (the redundancy sweep
+  of 2026-11-28, and 3838, merged here; about 100 lines go). No message
+  and no line changes:
+  - `near` at the other 6 sites that end in `Some(l) => e.at(l, None)`:
+    one in `audio/groups.rs` (`duck_err`), one in `audio.rs` (`err_at`),
+    two in `names.rs` and two in `voice.rs`;
+  - `fn all_ok<T>(value, errors) -> Result<T, Vec<ContentError>>` for the
+    sites that end in `if errors.is_empty() { Ok(value) } else {
+    Err(errors) }`, and one `#[cfg(test)]` `messages()` for the test
+    helpers that only flatten errors. Keep the order in which errors are
+    pushed. Not 2233's `all_or_errors`, which maps per-file results.
+    **Either order with 3876:** if 3876 is done, `all_ok` returns
+    `Result<T, ContentErrors>`; if not, it returns
+    `Result<T, Vec<ContentError>>`, and 3876 changes it;
+  - one `pub(crate) fn line_u32` in `error.rs` for the four `to_u32`
+    copies (`csv.rs`, `import_settings.rs`, `json.rs`, `ron.rs`) and
+    `grid_map`'s two conversions of a line number;
+  - `palette::line_of_key` written over `line_of`;
+  - one `pub(crate) fn third_party_problems` for the credit rules that
+    `audio::credit_problems` and `credits::from_source` each check.
 - No API break (additions only). The game's PR that moves the pin
   follows this one (game#1223).
 
@@ -86,13 +136,19 @@ None.
 ## Implementation steps
 
 1. Read `error.rs`, `bundle.rs` (`file`, `display_path`, `NotText`),
-   `ron.rs` (`load_ron`) and `audio.rs` (`Check`).
+   `ron.rs` (`load_ron`), `audio.rs` and `audio/groups.rs` (`Check`),
+   `credits.rs`, and `quest.rs` (`parse`, `lines_of`).
 2. Add `Bundle::source` and move `load_ron` onto it.
-3. Add `ContentError::near` and `Entries`, with doc examples.
-4. Move `audio.rs`'s `Check` onto them; its tests'
-   messages (`duplicate_ids_are_refused`) stay as they are.
-5. Expected size: about 50 production lines added, about 15 removed from
-   `audio.rs` and `ron.rs`; about 60 lines of tests.
+3. Add `ContentError::near` and `Entries`, with doc examples. Share
+   `quest.rs`'s `line_at` if it fits.
+4. Move `audio.rs`'s `Check` and `credits.rs` onto them. In their tests
+   only the lines of duplicates change: in `duplicate_ids_are_refused`,
+   from the first entry's to the second's.
+5. The sweep.
+
+Expected size (estimated): about 90 production lines added, about 20
+removed from `audio.rs`, `credits.rs` and `ron.rs`, and about 100 more by
+the sweep; about 130 lines of tests.
 
 ## Acceptance criteria
 
@@ -103,16 +159,29 @@ None.
       alone when there is none.
 - [ ] `insert_unique` keeps the first value and gives one `SH2009` error
       at the second entry's `id:` line.
-- [ ] `audio.rs`'s duplicate cue and credit ids carry `SH2009`; its
-      existing tests pass with the same messages.
+- [ ] In the audio manifest, a sound and a credit of one id, and a group
+      and a sound of one id, each get their error on their own line,
+      whatever order the lists come in. So does an entry written
+      `id:"rain"`, and one whose id a comment above it holds.
+- [ ] `audio.rs`'s duplicate group, cue and credit ids carry `SH2009`, at
+      the second entry's line; the messages are the same.
+- [ ] **Guard:** a test in `error.rs` reads `crates/assets/src` and fails
+      on `Some(l) => e.at(l, None)` or a second `fn to_u32`.
+- [ ] Every existing loader message test passes unchanged, but for the
+      line of a duplicate id in `audio.rs`'s and `credits.rs`'s. The
+      completion notes have the `Behaviour:` line.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: `Bundle::source` (three cases), `near`, `Entries::err`,
-  `duplicate`, `insert_unique`; `audio.rs`'s existing tests, plus one
-  asserting the code.
+- Unit: `line_u32` at 0, 1 and past `u32::MAX`; `third_party_problems`
+  on a credit missing each field.
+- Unit: `Bundle::source` (three cases), `near`, `Entries::err`, `err_id`,
+  `duplicate` (two neighbours, and two entries on one line),
+  `insert_unique`, a list that isn't there, a file that is the list;
+  `audio.rs`'s existing tests, plus one asserting the code and the
+  shared-id cases above.
 
 ## Completion notes
 

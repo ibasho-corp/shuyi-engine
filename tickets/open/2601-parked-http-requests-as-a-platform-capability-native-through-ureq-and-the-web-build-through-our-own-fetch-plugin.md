@@ -3,7 +3,7 @@ id: "2601"
 title: "Parked: HTTP requests as a platform capability: an ADR, Platform::http, a request handshake through Ctx that never blocks a frame, and scripted replies, with the ureq and fetch backends as two follow-up tickets"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: []
@@ -29,9 +29,10 @@ Unreal 5.8 and Defold. Each of them lets a game call a web API:
 
 What Shuyi has today (checked 2026-10-20 and 2026-10-21):
 
-- **No HTTP anywhere.** `Cargo.lock` has no HTTP or TLS crate (no
-  `ureq`, `reqwest`, `hyper`, `rustls` or `ring`), and nothing in
-  `crates/` sends a request.
+- **No HTTP anywhere.** `Cargo.lock` has no HTTP client crate (no
+  `ureq`, `reqwest` or `hyper`; `rustls` and `ring` are there since
+  2617, for the WebSocket client), and nothing in `crates/` sends a
+  request.
 - **The `Platform` trait** (`crates/platform/src/platform.rs`) has
   `display`, `present`, `poll_input`, `system_events`, `storage`,
   `audio` and `text_input`. None reaches a network.
@@ -276,7 +277,7 @@ scope:
     backend with the feature on, and `None` without it or on wasm32.
 - **The gates see the feature:**
   - `deny.toml`'s `[graph]` gains `features = ["shuyi-app/http"]`, or
-    CI's `deny` job and the `run-gates` skill run `cargo deny` with that
+    CI's `lint` job (its cargo-deny step) and the `run-gates` skill run `cargo deny` with that
     feature: either way `cargo deny check` checks the TLS crates. Shown
     once in the PR, not committed: with ureq's default features on,
     `cargo deny check` fails on `webpki-roots`' license;
@@ -300,7 +301,7 @@ scope:
 - **What changes for the game:** nothing; the `http` feature is off.
 
 Its steps: read `Pending`, `backend.rs`, `deny.toml`, the `clippy`,
-`test` and `deny` jobs and `tools/layers.ron`; move `Pending`; write the
+`test` and `lint` jobs and `tools/layers.ron`; move `Pending`; write the
 gates first and show the failing `webpki-roots` case; write the backend
 and its tests; build it on the Windows GNU toolchain.
 
@@ -386,11 +387,10 @@ the same note and milestone, and `blocked_by` this ticket and follow-up
   is done, and each of 2522's `web_socket.rs` and 2519's
   `sessions/web.rs` that is done by then. Whichever of these tickets
   lands last makes that comment and `lib.rs`'s docs name them all.
-- **Either order with 2522:** if 2522 is done, `http.js` follows
-  `net.js`'s queue and its limit on queued bytes; if not, it follows
-  the queue and the limit that 2522's `net.js` bullet describes, and
-  nothing is asked of 2522. 2522 writes `net.js` (64 MiB of queued
-  messages at most); 1142 only adds binary messages to it.
+- **From 2522 (done):** `http.js` follows `crates/cli/web/net.js`'s
+  queue and its limit on queued bytes (`MAX_QUEUED`, 64 MiB a socket,
+  past which it closes the socket); 1142 added binary messages,
+  counted against the same cap, and the close's code and reason.
 - **From 3039 (done):** `http.js` joins `SHELL_NOTICES`
   (`crates/cli/src/web.rs`), the table of the web shell's files, as the
   engine's own, as `gamepad.js` is (its test fails until it does).

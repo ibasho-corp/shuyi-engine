@@ -269,7 +269,7 @@ After MVP, with their acceptance criteria, and the PR says so.
       `Load` and `Start { gain: 0.0 }`; once it sounds, half a second
       later the old track's gain is 0.5 and the new one's 0.5; at 1 s
       the old one gets `Stop` and the new one is at 1.0.
-- [x] ~~With a 0.3 s load delay on the Harness's `Speaker`
+- [ ] ~~With a 0.3 s load delay on the Harness's `Speaker`
       (`Harness::music_load_delay`), the old track keeps its gain until
       the new one sounds, and `Ctx::music_clock` names the old track
       until then and the new one after.~~ (not done: the PR passed the

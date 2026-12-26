@@ -2,6 +2,7 @@
 //! game's tools (the tool contract). Key names here are the Harness's
 //! test-script names, input to a test, not game code.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -9,11 +10,11 @@ use game::stages::top_down_grid::{
     AREA, GLYPHS, MAP, Piece, StageRecord, StageScreen, Tools, crash_record, prove_stage,
 };
 use rules::{Command, Feature, Outcome, Stage};
-use shuyi::core::prelude::{Dir, Limits, Pos, TerrainId, TurnRules};
+use shuyi::core::prelude::{Dir, Limits, Pos, Solve, TerrainId, TurnRules, solve};
 use shuyi::prelude::grid::{GRID, GridMap, GridSkin};
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::text::TextRole;
-use shuyi::prelude::{Cell, GlyphBuffer, Rgb, Screen};
+use shuyi::prelude::{Cell, GlyphBuffer, Layer, Rgb, Screen};
 use shuyi::ui::frame::GizmoShape;
 use shuyi::ui::frame::color::KEY;
 use shuyi_cli::prelude::{
@@ -88,6 +89,67 @@ fn a_stage_plays_to_its_end_and_confirm_starts_the_next() {
     assert!(h.quit_requested());
 }
 
+/// The centre pixel of `tile` on the stage `h` shows, in the glyph skin.
+fn tile_centre(h: &Harness<game::Data>, tile: Pos) -> (i32, i32) {
+    let scene = stage(h).scene(StageScreen::view_tiles());
+    let px = GridSkin::<Piece>::tile_px(&GLYPHS, &scene, AREA, tile);
+    let px = px.unwrap_or_else(|| panic!("{tile:?} isn't shown"));
+    (px.x + px.w / 2, px.y + px.h / 2)
+}
+
+/// Clicks the tile a step `dir` from your piece.
+fn click_step(h: &mut Harness<game::Data>, dir: Dir) {
+    let tile = stage(h).stage.hero().step(dir);
+    let (x, y) = tile_centre(h, tile);
+    h.click(x, y);
+}
+
+#[test]
+fn a_stage_played_by_clicks_gives_the_commands_and_the_state_of_keys() {
+    let (mut keys, mut clicks) = (on_stage(5), on_stage(5));
+    for _ in 0..500 {
+        let screen = stage(&keys);
+        if screen.stage.outcome().is_some() {
+            break;
+        }
+        let Command::Step(dir) = screen.stage.legal_commands()[0];
+        keys.keys(key(dir));
+        click_step(&mut clicks, dir);
+        assert_eq!(stage(&clicks).commands, stage(&keys).commands);
+    }
+    assert!(
+        stage(&keys).stage.outcome().is_some(),
+        "no end in 500 steps"
+    );
+    assert_eq!(stage(&clicks).stage, stage(&keys).stage);
+    // Once it is over, a click on the map starts the next stage.
+    let (x, y) = tile_centre(&clicks, stage(&clicks).stage.hero());
+    clicks.click(x, y);
+    assert_eq!(stage(&clicks).seed, 6);
+    let found = &stage(&clicks).commands;
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_click_off_the_tiles_beside_your_piece_and_hover_do_nothing() {
+    let mut h = on_stage(0);
+    let hero = stage(&h).stage.hero();
+    // Your own tile, and a tile two steps off.
+    for tile in [hero, Pos::new(hero.x + 2, hero.y)] {
+        let (x, y) = tile_centre(&h, tile);
+        h.click(x, y);
+    }
+    // A press on one tile and a release on the one beside your piece.
+    let (x, y) = tile_centre(&h, hero);
+    let (to_x, to_y) = tile_centre(&h, hero.step(Dir::Right));
+    h.point(x, y);
+    h.frame(&[shuyi::ui::RawInputEvent::PointerDown], 0.016);
+    h.point(to_x, to_y);
+    h.frame(&[shuyi::ui::RawInputEvent::PointerUp], 0.016);
+    assert!(stage(&h).commands.is_empty(), "{:?}", stage(&h).commands);
+    assert_eq!(stage(&h).stage.hero(), hero);
+}
+
 #[test]
 fn the_stages_help_line_paints_its_keys_in_the_palettes_key_colour() {
     let h = on_stage(0);
@@ -119,8 +181,9 @@ fn check_finds_no_error_in_the_files() {
     assert!(answer.ok, "{answer:?}");
 }
 
-/// The map of `rows` (`@` your piece, `&` the wanderer, `>` the goal).
-fn map_of(rows: &[&str]) -> GridMap<TerrainId, Feature> {
+/// The `.map` file of `rows` (`@` your piece, `&` the wanderer, `>` the
+/// goal).
+fn map_source(rows: &[&str]) -> String {
     let mut features = Vec::new();
     let mut tiles = String::new();
     for (y, row) in rows.iter().enumerate() {
@@ -140,7 +203,37 @@ fn map_of(rows: &[&str]) -> GridMap<TerrainId, Feature> {
     source.push_str(&features.join(", "));
     source.push_str(" })\n---\n");
     source.push_str(&tiles);
-    rules::parse_map("t.map", &source).unwrap_or_else(|e| panic!("{e}"))
+    source
+}
+
+/// The map of `rows`, as [`map_source`] writes it.
+fn map_of(rows: &[&str]) -> GridMap<TerrainId, Feature> {
+    rules::parse_map("t.map", &map_source(rows)).unwrap_or_else(|e| panic!("{e:?}"))
+}
+
+/// A goal walled off from your piece, which can still walk.
+const WALLED_OFF: [&str; 4] = ["########", "#@..#.>#", "#...#&.#", "########"];
+
+/// A stage that can be won, its goal 22 steps from your piece: too far
+/// for 200 states.
+const FAR: [&str; 10] = [
+    "##################",
+    "#@...............#",
+    "#..&.............#",
+    "#................#",
+    "#................#",
+    "#................#",
+    "#................#",
+    "#................#",
+    "#...............>#",
+    "##################",
+];
+
+/// The game's tools, the map of `rows` laid over its files.
+fn tools_with(rows: &[&str]) -> Tools {
+    let files = BTreeMap::from([(MAP.to_owned(), map_source(rows).into_bytes())]);
+    let over = Layer::owned("over".to_owned(), files).unwrap_or_else(|e| panic!("{e:?}"));
+    Tools::new(game::game().over(over))
 }
 
 #[test]
@@ -149,27 +242,82 @@ fn the_shipped_stage_is_proved_winnable() {
     assert_eq!(prove_stage(&map, Limits::default()), Ok(Vec::new()));
 }
 
+/// The shipped stage's shortest winning line on seed 0, the solver's, is
+/// the one `play.ron`'s scenario "the shortest line reaches the goal"
+/// plays (`cargo shuyi verify`), after the title's Confirm. A new map
+/// fails here, printing its line: write it there as `act` steps.
+#[test]
+fn play_ron_plays_the_shipped_stages_shortest_winning_line() {
+    let map = rules::parse_map(MAP, include_str!("../files/stage.map")).unwrap();
+    let stage = Stage::new(&map, 0).unwrap();
+    let won = |outcome: &Outcome| matches!(outcome, Outcome::Won { .. });
+    let Ok(Solve::Solved { commands, .. }) = solve(&stage, won, Limits::default()) else {
+        panic!("the shipped stage isn't solved on seed 0");
+    };
+    let steps: Vec<String> = commands
+        .iter()
+        .map(|&Command::Step(dir)| format!("act(\"{}\")", key(dir)))
+        .collect();
+    let line = steps.join(", ");
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let play = words(include_str!("../../../play.ron"));
+    assert!(
+        play.contains(&format!("act(\"Confirm\"), {line}, ],")),
+        "play.ron's winning scenario doesn't play the solver's line: {line}"
+    );
+}
+
 #[test]
 fn a_piece_walled_in_alone_can_never_win() {
     let map = map_of(&["#######", "#@#..>#", "###.&.#", "#######"]);
     let errors = prove_stage(&map, Limits::default()).unwrap();
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(errors[0].file, MAP);
+    assert!(!errors[0].warning, "a proof is an error");
     assert_eq!(
         errors[0].message,
         "the stage can't be won on seed 0: every line among 1 states was tried"
     );
+    // So `check` fails on it.
+    let rows = ["#######", "#@#..>#", "###.&.#", "#######"];
+    let answer = check(&tools_with(&rows), &CheckInput::default());
+    assert!(!answer.ok, "{answer:?}");
+    let out = answer.result.unwrap();
+    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
 }
 
 #[test]
-fn a_goal_walled_off_from_a_walking_piece_is_not_proved() {
-    let map = map_of(&["########", "#@..#.>#", "#...#&.#", "########"]);
-    let errors = prove_stage(&map, Limits::default().with_states(200)).unwrap();
-    assert_eq!(errors.len(), 1, "{errors:?}");
-    assert_eq!(errors[0].file, MAP);
+fn a_search_stopped_at_its_limit_is_a_warning() {
+    for rows in [&WALLED_OFF[..], &FAR[..]] {
+        let map = map_of(rows);
+        let errors = prove_stage(&map, Limits::default().with_states(200)).unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].file, MAP);
+        assert!(errors[0].warning, "{errors:?}");
+        assert_eq!(
+            errors[0].message,
+            "the stage isn't proved winnable on seed 0: the search stopped at 200 states"
+        );
+    }
+    // The far stage is won within the default limits.
     assert_eq!(
-        errors[0].message,
-        "the stage isn't proved winnable on seed 0: the search stopped at 200 states"
+        prove_stage(&map_of(&FAR), Limits::default()),
+        Ok(Vec::new())
+    );
+}
+
+#[test]
+fn check_passes_a_stage_its_search_cant_finish_with_a_warning() {
+    let answer = check(&tools_with(&WALLED_OFF), &CheckInput::default());
+    assert!(answer.ok, "{answer:?}");
+    let out = answer.result.unwrap();
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
+    assert_eq!(out.warnings[0].file, MAP);
+    assert_eq!(
+        out.warnings[0].message,
+        "the stage isn't proved winnable on seed 0: the search stopped at 100000 states"
     );
 }
 
@@ -239,7 +387,7 @@ fn the_bots_play_to_an_end_and_their_records_replay() {
     assert_eq!(run.made, parsed.made);
     assert_eq!(run.steps.len(), parsed.commands.len() + 1);
     // The record replays to the outcome the bots saw.
-    let map = game::game().data().unwrap().own.map;
+    let map = game::game().data().unwrap().own.top_down_grid.map;
     let mut stage = Stage::new(&map, parsed.seed).unwrap();
     for command in &parsed.commands {
         stage.apply(command).unwrap();

@@ -1,0 +1,62 @@
+[package]
+name = "shuyi-server"
+description = "Shuyi Engine's headless server backend: a director's rooms of a fixed-tick game over WebSocket on one port, with /healthz and /stats, limits on connections, addresses and messages, and a clean shutdown"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/shuyi-server"
+readme = "README.md"
+keywords = ["game", "server", "websocket", "multiplayer"]
+categories = ["game-engines", "network-programming"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = []
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[lints]
+workspace = true
+
+# A game's server binary depends on this crate from its own `server`
+# feature, off by default (rule 13, 2789): no client build reaches it.
+[dependencies]
+shuyi-core = { workspace = true }
+# The director, its rooms and their wire (2614, 2615): the rules' side,
+# pure; this crate is the I/O around them (ADR-0155 §5).
+shuyi-net = { workspace = true }
+# One thread: `current_thread`, with sockets, timers, the channels between
+# the connection tasks and the director's, and the stop signals (SIGTERM
+# and Ctrl-C; Ctrl-C needs `signal` on Windows too).
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync", "signal"] }
+# WebSocket frames over a stream whose request head this crate read
+# itself: the handshake's helpers only, no client, no TLS of its own.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# `StreamExt` and `SinkExt` over the WebSocket stream, as tokio-tungstenite
+# builds it.
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+# The request head, read by hand: one port serves `/play`, `/healthz` and
+# `/stats` (already under tungstenite's handshake).
+httparse = { version = "1", default-features = false, features = ["std"] }
+# The settings in RON, `/stats` in JSON.
+serde = { workspace = true, features = ["std"] }
+ron = { workspace = true, features = ["std"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+# The log lines go through the facade; `run` installs a small stdout
+# logger of its own when the game's binary set none.
+log = { version = "0.4", default-features = false, features = ["std"] }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# `room::testing::Dots`, the rooms' test game.
+shuyi-net = { path = "../net", features = ["testing"] }
+# The tests' clients, over real sockets on 127.0.0.1.
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }

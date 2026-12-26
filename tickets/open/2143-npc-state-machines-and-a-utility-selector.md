@@ -3,7 +3,8 @@ id: "2143"
 title: A game writes NPC and enemy behaviour as a deterministic state machine, and picks among choices with a utility selector over weights from a file
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -56,6 +57,13 @@ This works today in turn games and in tick games (`TickSim`,
 `docs/modules.ron` is ready). It needs none of the parked real-time
 chain (1119, 1120, 1122).
 
+Amended 2026-12-22 (audit): `Weights` moves out of the `bots` feature, so
+`utility` builds with it off.
+
+Two open tickets are about states too. 2167 adds `Phase<S>` with enter
+and exit hooks, for a game's phases. 2155 puts phases in the opt-in ECS,
+and an entity's own state there is this ticket's `Machine`.
+
 ## Nick input
 
 None.
@@ -103,8 +111,13 @@ None.
     `file:line:col` as every RON file does. No new asset kind: the
     table is generic over the game's types, like a personas file
     (2130), and `docs/formats.md`'s row "its own" already covers it.
+- `Weights` and `UnknownFeature` move to an ungated `shuyi_core::weigh`,
+  as `shuyi_core::bots` is behind the `bots` feature and `utility` is
+  not. `bots::weigh` re-exports both, so its paths stay, and the crate
+  root's two re-exports lose their gate. `Weighted` and `Persona` stay in
+  `bots`.
 - **`shuyi_core::utility`**, a new module:
-  - `Selector<const N: usize>`: a `Weights<N>` (from `bots::weigh`,
+  - `Selector<const N: usize>`: a `Weights<N>` (from `weigh`,
     reused, not copied) and `stay: i32`, a bonus the current choice
     gets so an NPC does not flip between two close choices every step.
     `Selector::new(weights, stay)` and
@@ -124,6 +137,15 @@ None.
   which of a few states an NPC wants, and `Machine::go` takes it there;
   the rules handle what must happen whatever the scores say (stunned
   on a hit, back to patrol after a time).
+- **Many things at once:** the pass over them stays the game's, walking
+  its things in id order (an `Arena`'s order) and matching each `Switch`.
+  The module's docs show it in a few lines.
+- **Which to use,** a small table in the module's docs: `Machine` for one
+  thing's state (a guard, a shopkeeper), `Phase` for a game's phases, the
+  screen stack for menus and pause.
+- **Either order with 2167:** if 2167 is done, the table links its
+  `Phase`, and its phase's docs link here; if not, the table says that
+  phases come with 2167, and 2167 adds the links.
 - **New public types follow ADR-0039:** `Machine`, `Transitions`,
   `Selector` and `SelectorFile` are `#[non_exhaustive]` with the
   constructors above. `Rule`, `In`, `When`, `Switch` and `Pick` are
@@ -152,7 +174,9 @@ None.
   response curves in `Fx`; it may use `Selector` when it is unparked.
 - Search bots for turn games (2113). They play a whole game; this
   ticket is for things inside one.
-- Story variables, event sequences and quests (2140, 2141), and stats
+- A game's phases with enter and exit hooks (2167), and states over an ECS
+  (2155).
+- Story variables, event sequences and quests (2140, 2141, 2178, 2177), and stats
   and effects (2142). A game can drive a machine from them; none of them
   is needed here.
 - Script-written rules (2146): a script may call these later, through
@@ -161,7 +185,7 @@ None.
   machines; a follow-up when a game asks.
 - Steering, paths and movement (2106, 2122, 1122). The machine says
   what an NPC wants; how it moves is the game's or those tickets'.
-- Any change to `bots::weigh`'s behaviour or its public items.
+- Any change to `bots::weigh`'s behaviour or its paths.
 
 **Estimated size:** about 1,100 lines (code 450, tests 450, docs 200).
 
@@ -183,8 +207,9 @@ and its tests) into a new ticket that names this one as done.
 4. Add `pub mod fsm;` to `crates/core/src/lib.rs` and a line for it in
    the crate's doc list. Its items stay in `fsm` (no root re-export,
    like `bots::playtest`).
-5. Write `crates/core/src/utility.rs`: `Selector`, `Pick` and
-   `SelectorFile`, over `bots::Weights`.
+5. Move `Weights` and `UnknownFeature` to `crates/core/src/weigh.rs`,
+   re-exported from `bots::weigh`. Write `crates/core/src/utility.rs`:
+   `Selector`, `Pick` and `SelectorFile`, over `weigh::Weights`.
 6. Add `pub mod utility;` and its doc line, with a doctest: a guard
    that picks between chase, flee and call for help from three counts.
 7. Write `crates/core/tests/fsm.rs`: the RON form read with `ron`
@@ -225,9 +250,13 @@ and its tests) into a new ticket that names this one as done.
 - [ ] `Selector::from_named` with a name the game didn't declare fails
       with `UnknownFeature`.
 - [ ] `fire` and `pick` allocate nothing: an integration test counts
-      the heap's calls with `shuyi-alloc-count` (a new dev-dependency of
+      the heap's calls with `shuyi-alloc-count` (a dev-dependency of
       `shuyi-core`), as `crates/assets/tests/walk_alloc.rs` does, one
       test to its file.
+- [ ] `cargo check -p shuyi-core --no-default-features --features std`
+      passes with `utility` in that build.
+- [ ] A pass over an arena of things, each with a `Machine`, meets their
+      switches in id order, and two runs give one list of hashes.
 - [ ] The golden table `fsm` passes natively and on wasm32 in CI's
       `determinism` job.
 - [ ] `cargo xtask check-layers` passes with no new outside crate for

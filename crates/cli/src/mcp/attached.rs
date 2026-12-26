@@ -7,17 +7,21 @@
 //!
 //! The link carries no scene, events or sounds: `scene` answers the
 //! frame's text in their place, and the answers say so in their limits.
+//! A call's `expect` is checked for its `run` only (the server does): the
+//! build runs on in its window, its frame moving between any two calls.
 //! `perf` reads the build's frames' records over the link and answers as
 //! a headless session's does, the heap snapshots it takes kept here.
 
 use serde_json::Value;
-use shuyi_platform::link::Phase;
+use shuyi_platform::link::{LogAnswer, Phase};
 use shuyi_ui::perf::HeapSnapshot;
 
 use super::host::{PerfTaken, failed, perf_answer, read, to_json};
+use super::news::{self, doorbell};
 use super::{
-    EventsOutput, FramePngInput, FramePngOutput, NoInput, PerfInput, PerfOutput, SceneInput,
-    StartLink, StartOutput, StepInput, StopOutput,
+    Answering, EventsInput, EventsOutput, FramePngInput, FramePngOutput, NoInput, PerfInput,
+    PerfOutput, SceneInput, SessionSceneOutput, StartLink, StartOutput, StepInput, StepOutput,
+    StopOutput,
 };
 use crate::contract::attach::{self, AttachInput, Connection, Failed, Seen};
 use crate::contract::codes;
@@ -42,6 +46,11 @@ pub struct Attached {
     ended: bool,
     /// The heap snapshots `perf` took of the build, by frame.
     snapshots: Vec<HeapSnapshot>,
+    /// The number of the build's next log line after the last answer that
+    /// carried the log: what is new to the next.
+    log_next: u64,
+    /// The build's frames at the last answer that carried the log.
+    log_at: u32,
 }
 
 impl Attached {
@@ -63,8 +72,12 @@ impl Attached {
             let status = attach::status(&mut link)?;
             Ok((link, game, status))
         });
-        let (link, game, status) = match attached {
+        let (mut link, game, status) = match attached {
             Ok(attached) => attached,
+            Err((code, error)) => return (None, failed(op, code, error)),
+        };
+        let (new_problems, problem) = match attach::log_since(&mut link, 0) {
+            Ok(log) => doorbell(&entries(log.lines)),
             Err((code, error)) => return (None, failed(op, code, error)),
         };
         let output = StartOutput {
@@ -76,18 +89,27 @@ impl Attached {
             top_screen: status.top_screen,
             screens: status.screens,
             session: None,
+            run: None,
+            unframed: None,
+            new_problems,
+            build_seconds: None,
+            cold_build: None,
+            server_seconds: None,
         };
-        let limits = vec![format!(
+        let mut limits = vec![format!(
             "attached to the build at {}: it runs in its window with its own options; {NO_SCENE}, \
              {NO_EVENTS}, reset is refused, and stop leaves it running",
             to.address
         )];
+        limits.extend(problem);
         let session = Self {
             link,
             address: asked.address,
             token: asked.token,
             ended: false,
             snapshots: Vec::new(),
+            log_next: 0,
+            log_at: status.frames,
         };
         (
             Some(session),
@@ -115,20 +137,29 @@ impl Attached {
                 let output = self.scene(&input)?;
                 Ok((output, None))
             }),
-            Op::Events => read(input).map_err(wrong).and_then(|NoInput {}| {
+            Op::Events => read(input).map_err(wrong).and_then(|input: EventsInput| {
+                let frames = attach::status(&mut self.link)?.frames;
+                let (new_problems, problem) = self.problems()?;
                 let output = EventsOutput {
-                    frames: attach::status(&mut self.link)?.frames,
+                    frames,
+                    run: None,
+                    unframed: None,
                     events: Vec::new(),
                     sounds: Vec::new(),
                     sounds_added: Vec::new(),
+                    since: (input.answer == Answering::New).then_some(frames),
+                    new_problems,
                 };
-                let limits = vec![NO_EVENTS.to_owned()];
+                let mut limits = vec![NO_EVENTS.to_owned()];
+                limits.extend(problem);
                 Ok((to_json(&Answer::new(op, true, output, limits)), None))
             }),
-            Op::Perf => read(input)
-                .map_err(wrong)
-                .and_then(|input| self.perf(&input))
-                .map(|answer| (to_json(&answer), None)),
+            Op::Perf => read(input).map_err(wrong).and_then(|input| {
+                let problems = self.problems()?;
+                let answer = self.perf(&input)?;
+                let answer = news::rung(answer, problems, |o, n| o.new_problems = n);
+                Ok((to_json(&answer), None))
+            }),
             Op::Reset => Err(wrong(
                 "the link never changes a running build: stop, then start with `project` to run \
                  the game headless"
@@ -155,6 +186,34 @@ impl Attached {
         }
     }
 
+    /// The doorbell over the link: the build's log's warnings and errors
+    /// since the last answer that carried the log.
+    fn problems(&mut self) -> Result<(u32, Option<String>), Failed> {
+        let log = attach::log_since(&mut self.link, self.log_next)?;
+        Ok(doorbell(&entries(log.lines)))
+    }
+
+    /// `log`, read over the link from the first line it keeps, put `into`
+    /// an answer as `answering` carries it (with `new`, its lines since
+    /// the last answer that carried the log), the cursor moved past it:
+    /// the frames at that last answer, and the doorbell.
+    fn take_log(
+        &mut self,
+        log: LogAnswer,
+        frames: u32,
+        answering: Answering,
+        into: &mut Vec<LogEntry>,
+    ) -> (u32, (u32, Option<String>)) {
+        let since = self.log_next;
+        let new = entries(log.lines.into_iter().filter(|l| l.seq >= since).collect());
+        let problems = doorbell(&new);
+        if answering == Answering::New {
+            *into = new;
+        }
+        self.log_next = log.next;
+        (std::mem::replace(&mut self.log_at, frames), problems)
+    }
+
     /// `attach`'s input for the build: `steps` and `frames` after.
     fn input(&self, steps: Vec<Step>, frames: u32) -> AttachInput {
         let mut input = AttachInput::default();
@@ -165,8 +224,15 @@ impl Attached {
         input
     }
 
-    /// `step`: `input` played over the link, answered as `run` answers.
+    /// `step`: `input` played over the link, answered as `run` answers;
+    /// with `answer: "new"`, only the log's new lines.
     fn step(&mut self, input: &StepInput) -> Result<(Value, Option<String>), Failed> {
+        if input.until.is_some() || input.max_frames > 0 {
+            return Err(wrong(
+                "until: not over the live link, which carries no scene; step a headless session"
+                    .to_owned(),
+            ));
+        }
         let asked = self.input(input.script.steps.clone(), input.frames);
         asked.check().map_err(wrong)?;
         let seen = attach::played(&mut self.link, &asked)?;
@@ -189,11 +255,19 @@ impl Attached {
             sounds: Vec::new(),
             dropped: Vec::new(),
             sounds_added: Vec::new(),
-            log: log.lines.into_iter().map(log_entry).collect(),
+            log: entries(log.lines.clone()),
             modules: Vec::new(),
             perf: None,
             session: None,
         };
+        let mut output = StepOutput::from(output);
+        let (since, (new_problems, problem)) =
+            self.take_log(log, output.frames, input.answer, &mut output.log);
+        output.new_problems = new_problems;
+        if input.answer == Answering::New {
+            output.since = Some(since);
+        }
+        limits.extend(problem);
         Ok((to_json(&Answer::new(Op::Step, true, output, limits)), None))
     }
 
@@ -213,13 +287,21 @@ impl Attached {
             frames: status.frames,
             top_screen: status.top_screen,
             scene,
-            log: log.lines.into_iter().map(log_entry).collect(),
+            log: entries(log.lines.clone()),
             session: None,
             value: None,
             shape: None,
         };
         let ok = output.scene.is_some();
         run::ask_scene(&mut output, &mut limits, input.ask())?;
+        let mut output = SessionSceneOutput::from(output);
+        let (since, (new_problems, problem)) =
+            self.take_log(log, output.frames, input.answer, &mut output.log);
+        output.new_problems = new_problems;
+        if input.answer == Answering::New {
+            output.since = Some(since);
+        }
+        limits.extend(problem);
         Ok(to_json(&Answer::new(Op::Scene, ok, output, limits)))
     }
 
@@ -261,19 +343,24 @@ impl Attached {
                 "every, count and columns: one picture at a time over the link".to_owned(),
             ));
         }
+        let (new_problems, problem) = self.problems()?;
         let status = attach::status(&mut self.link)?;
         let shot = attach::picture(&mut self.link)?;
         let output = FramePngOutput {
             frames: status.frames,
+            run: None,
+            unframed: None,
             top_screen: status.top_screen,
             width: shot.width,
             height: shot.height,
             cells: Vec::new(),
+            new_problems,
         };
         let limits = shot
             .limit
             .map(|limit| format!("the picture: {limit}"))
             .into_iter()
+            .chain(problem)
             .collect();
         let answer = to_json(&Answer::new(Op::FramePng, true, output, limits));
         Ok((answer, Some(shot.png)))
@@ -285,14 +372,17 @@ fn wrong(error: String) -> Failed {
     (codes::WRONG_ARGUMENTS, error)
 }
 
-/// A line of the build's log, as the session answers it.
-fn log_entry(line: shuyi_platform::link::LogEntry) -> LogEntry {
-    LogEntry {
-        frame: line.frame,
-        level: line.level,
-        category: line.category,
-        text: line.text,
-    }
+/// Lines of the build's log, as the session answers them.
+fn entries(lines: Vec<shuyi_platform::link::LogEntry>) -> Vec<LogEntry> {
+    lines
+        .into_iter()
+        .map(|line| LogEntry {
+            frame: line.frame,
+            level: line.level,
+            category: line.category,
+            text: line.text,
+        })
+        .collect()
 }
 
 #[cfg(test)]

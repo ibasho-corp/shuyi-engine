@@ -13,7 +13,7 @@ use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::Cell;
 use crate::frame_cap::FrameCap;
 use crate::settings::{SETTINGS_KEY, Settings};
-use crate::storage::{Storage, StorageError};
+use crate::storage::{FaultyStorage, Storage};
 use crate::toy::{self, Action, LEFT_HANDED, Prefs, Theme, Toy, ToyCtx, ctx};
 use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use shuyi_assets::lang::LangCode;
@@ -23,7 +23,7 @@ type OptionsScreen = super::OptionsScreen<Toy>;
 type FrameInput = crate::screen::FrameInput<Action>;
 
 /// The rows' keys, top to bottom (without the toy's level).
-const ROWS: [&str; 12] = [
+const ROWS: [&str; 15] = [
     "options.row.text_speed",
     "toy.speed",
     "options.row.fullscreen",
@@ -31,6 +31,9 @@ const ROWS: [&str; 12] = [
     "options.row.theme",
     "options.row.music_volume",
     "options.row.sound_volume",
+    "options.row.motion",
+    "options.row.shake_strength",
+    "options.row.flashing",
     "options.row.layout",
     "options.row.key_bindings",
     "options.row.language",
@@ -358,6 +361,9 @@ fn rows_show_their_values() {
             "Day*",
             "<97/100>",
             "<97/100>",
+            "Full*",
+            "<100/100>",
+            "On*",
             "Right-handed",
             "",
             "English*",
@@ -386,6 +392,9 @@ fn rows_show_their_values() {
             "Night*",
             "<0/100>",
             "<100/100>",
+            "Full*",
+            "<100/100>",
+            "On*",
             "Left-handed",
             "",
             "English*",
@@ -405,7 +414,7 @@ fn rows_show_their_values() {
     assert_eq!(OptionsScreen::value(&c, &empty), ValueView::None);
     // Before a layout is chosen, the layout row shows nothing.
     let c = toy::first_launch();
-    assert_eq!(shown(&c)[7], "");
+    assert_eq!(shown(&c)[10], "");
 }
 
 /// The language row offers the languages by their own names, the debug
@@ -568,6 +577,7 @@ fn the_view_says_what_the_screen_shows() {
             text: "Restore every option to its default?".to_owned(),
             answers: Vec::new(),
             keys: Some(keys),
+            widget: crate::frame::hit::WidgetKey::default(),
         })
     );
     press(&mut s, &mut c, &[Action::Confirm]);
@@ -756,28 +766,50 @@ fn the_frame_rate_row_steps_through_the_games_caps() {
     assert_eq!(c.frame_cap_serial(), serial + 1);
 }
 
-/// A storage that reads nothing and can't be written.
-#[derive(Debug)]
-struct ReadOnly;
+/// The Picture row steps between the two scales: the toy's own is no pick,
+/// the other is saved, and Restore defaults goes back to the toy's.
+#[test]
+fn the_picture_row_steps_between_sharp_pixels_and_the_filled_screen() {
+    use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight};
+    let mut c = ctx();
+    let mut s = OptionsScreen::new(|_| vec![OptionRow::scale(), OptionRow::restore_defaults()]);
+    let shown = |s: &OptionsScreen, c: &Ctx| focused_value(s, c).text().map(str::to_owned);
+    assert_eq!(
+        s.view(&c).focused().map(|r| r.label.as_str()),
+        Some("Picture")
+    );
+    assert_eq!(shown(&s, &c).as_deref(), Some("Fill the screen"));
+    assert_eq!((c.settings().scale, c.scale_mode()), (None, ScaleMode::Fit));
+    press(&mut s, &mut c, &[CursorLeft]);
+    assert_eq!(c.settings().scale, Some(ScaleMode::Integer));
+    assert_eq!(c.scale_mode(), ScaleMode::Integer);
+    assert_eq!(shown(&s, &c).as_deref(), Some("Sharp pixels"));
+    // Back to the toy's own: nothing is changed, so leaving asks nothing.
+    press(&mut s, &mut c, &[CursorRight]);
+    assert_eq!((c.settings().scale, s.changed(&c)), (None, false));
+    // Kept, it is saved.
+    press(&mut s, &mut c, &[CursorLeft]);
+    press(&mut s, &mut c, &[Cancel]);
+    press(&mut s, &mut c, &[CursorLeft, CursorLeft]);
+    assert_eq!(press(&mut s, &mut c, &[Confirm]), "Pop");
+    assert_eq!(saved(&c).scale, Some(ScaleMode::Integer));
+    press(&mut s, &mut c, &[CursorDown]);
+    press(&mut s, &mut c, &[Confirm]);
+    press(&mut s, &mut c, &[Confirm]);
+    assert_eq!(c.scale_mode(), ScaleMode::Fit);
+}
 
-impl Storage for ReadOnly {
-    fn read(&self, _: &str) -> Result<Option<String>, StorageError> {
-        Ok(None)
-    }
-    fn write(&mut self, _: &str, _: &str) -> Result<(), StorageError> {
-        Err(StorageError::Backend("full".into()))
-    }
-    fn delete(&mut self, _: &str) -> Result<(), StorageError> {
-        Err(StorageError::Backend("full".into()))
-    }
-    fn list(&self) -> Result<Vec<String>, StorageError> {
-        Ok(Vec::new())
-    }
+/// A storage that reads nothing and can't be written.
+fn read_only() -> FaultyStorage {
+    FaultyStorage::new()
+        .failing_writes()
+        .failing_deletes()
+        .with_error("full")
 }
 
 #[test]
 fn a_failed_save_keeps_the_change_says_so_and_stays() {
-    let mut c = ctx().with_storage(Box::new(ReadOnly));
+    let mut c = ctx().with_storage(Box::new(read_only()));
     // A change isn't saved yet, so it says nothing.
     let mut s = screen();
     press(&mut s, &mut c, &[Action::CursorRight]);
@@ -1209,4 +1241,53 @@ fn each_volume_row_moves_its_own_group() {
         }
         press(&mut s, &mut c, &[CursorDown]);
     }
+}
+
+/// A question a game builds, through its constructor.
+#[test]
+fn a_question_is_its_key_and_what_a_yes_does() {
+    fn done(_: &mut ToyCtx) -> &'static str {
+        "options.done"
+    }
+    let question = Question::<Toy>::new("options.ask", done);
+    let mut c = ctx();
+    assert_eq!(question.key, "options.ask");
+    assert_eq!((question.yes)(&mut c), "options.done");
+}
+
+#[test]
+fn the_motion_shake_and_flashing_rows_step_and_toggle() {
+    use crate::settings::Motion;
+    let mut c = ctx();
+    let read = |c: &Ctx| {
+        let s = c.settings();
+        (s.motion, s.shake_strength, s.flashing)
+    };
+    assert_eq!(read(&c), (Motion::Full, 100, true));
+    let mut s = screen().focused_on("options.row.motion");
+    press(&mut s, &mut c, &[Action::CursorRight]);
+    assert_eq!(read(&c).0, Motion::Reduced);
+    press(&mut s, &mut c, &[Action::CursorRight]);
+    assert_eq!(read(&c).0, Motion::Reduced, "it stops at the end");
+    press(&mut s, &mut c, &[Action::Confirm]);
+    assert_eq!(read(&c).0, Motion::Full, "Confirm goes round");
+    let mut s = s.focused_on("options.row.shake_strength");
+    press(&mut s, &mut c, &[Action::CursorLeft, Action::CursorLeft]);
+    assert_eq!(read(&c).1, 100 - 2 * VOLUME_STEP);
+    let mut s = s.focused_on("options.row.flashing");
+    press(&mut s, &mut c, &[Action::CursorLeft]);
+    assert!(!read(&c).2);
+    press(&mut s, &mut c, &[Action::Confirm]);
+    assert!(read(&c).2);
+    // Their names, as the screen shows them.
+    let shown = |c: &Ctx, key| {
+        let row = s.rows(c).into_iter().find(|r| r.key == key);
+        row.map(|row| OptionsScreen::value(c, &row))
+    };
+    let text = |text: &str| ValueView::Text {
+        text: text.into(),
+        adjustable: true,
+    };
+    assert_eq!(shown(&c, "options.row.motion"), Some(text("Full")));
+    assert_eq!(shown(&c, "options.row.flashing"), Some(text("On")));
 }

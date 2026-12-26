@@ -184,6 +184,22 @@
       "description": "What `start` and `reset` started.",
       "type": "object",
       "properties": {
+        "build_seconds": {
+          "description": "How long `start`'s build of the game's tool program took, in whole\nseconds rounded up; left out when nothing was built (a `reset`, a\nbuild attached over the link, a game in the server's own process).\nWall time, beside the game's result and never in it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "cold_build": {
+          "description": "Whether that build was cold: it compiled crates that aren't the\ngame's own, as the first build in a fresh worktree does (minutes),\nnot only what changed since (seconds).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "frames": {
           "description": "The frames run (none yet).",
           "type": "integer",
@@ -193,6 +209,13 @@
         "game": {
           "description": "The running build's game, its window's title, when attached over\nthe link; empty when started headless.",
           "type": "string"
+        },
+        "new_problems": {
+          "description": "The warnings and errors in the log since the last answer that\ncarried it: the limits name the first.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
         },
         "options": {
           "description": "The start options the game offers.",
@@ -205,12 +228,30 @@
           "description": "The game's folder; empty when attached over the link.",
           "type": "string"
         },
+        "run": {
+          "description": "The session's run: it rises by one at each `start` and `reset`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "screens": {
           "description": "The open screens, bottom first.",
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "server_seconds": {
+          "description": "When another workspace's own server answered this `start` and the\ncall waited for that server to start: how long it took, from its\nlaunch to its first answer, its own build included, in whole\nseconds rounded up. `build_seconds` doesn't count it. A server\nalready built starts in a second or two; minutes mean its build\nran, cold, as in a fresh worktree. Left out otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "session": {
           "description": "How far the session record played, if it started from one.",
@@ -233,6 +274,15 @@
         "top_screen": {
           "description": "The top screen's name.",
           "type": "string"
+        },
+        "unframed": {
+          "description": "The session's changes that no frame counts since its run started:\nit rises by one at each `step` that played a `debug` step or\nstopped part way. `expect` it with `run` and `frames`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         }
       },
       "additionalProperties": false,

@@ -11,7 +11,7 @@ pick up whole.
 Copied from the game repository, which keeps its own copy (ticket 2007).
 [ADR-0017](../../docs/adr/0017-sonar-backlog-becomes-batched-github-issues.md)
 adopts the game's design, and
-[game ADR-0071](https://github.com/Zafnok/visions-of-shuyi/blob/main/docs/adr/0071-sonar-backlog-becomes-batched-github-issues.md)
+[game ADR-0071](https://github.com/ibasho-corp/visions-of-shuyi/blob/main/docs/adr/0071-sonar-backlog-becomes-batched-github-issues.md)
 holds it with the alternatives it rejected. The skills that use it:
 `sonar-triage` (refresh the queue) and `sonar-fix` (fix one issue).
 
@@ -37,6 +37,8 @@ uses the latter.
 | `-RuleBatchMinFiles` | 3 | A rule found in at least this many files becomes one rule-wide batch. |
 | `-FileBatchMin` | 2 | A file left with fewer findings than this rolls into its area's long-tail batch. |
 | `-MaxFindingsPerIssue` | 25 | No issue lists more findings than this; a bigger batch splits into a parent and sub-issues (below). |
+| `-MaxBodyLength` | 60000 | No issue body is longer than this, in UTF-8 bytes (GitHub refuses one past 65,536 characters); a longer table is cut (below). 4096 to 65536; lower it only to try a cut. |
+| `-BodyDirectory` | none | Also writes each issue's body to a file in this folder, to read what a dry run would write. |
 | `-PolicyPath` | `policy.jsonc` beside the script | For trying a policy change without editing the real file. |
 | `-ProjectKey`, `-Organization`, `-HostUrl`, `-Label` | this repo's values | |
 
@@ -60,6 +62,15 @@ unless `dry_run` is unticked.
    order, and a single file over the cap is cut by line, so fixing one part
    leaves the others alone. A part's marker key is
    `<parent key>@<first path>[#<chunk>]`.
+5. A rule whose `policy.jsonc` entry says **`"split": false`** (with a
+   `reason`) keeps its rule-wide batch whole, past the cap: for a fix of
+   one token or one line per finding, parts only make more PRs (ticket
+   3554). Such a rule is a rule-wide batch in however few files. A
+   `split` that isn't `true` or `false`, or `false` without a `reason`,
+   is an error. An entry with `split` and no `verdict` decides no
+   verdict: the other entries for the rule still apply, in any order.
+   When a rule is kept whole, its open parts close with a comment that
+   they were regrouped into the rule's issue, not fixed.
 
 Each issue body opens with `<!-- sonar-triage:v1 key=... -->`. That marker is
 the only state the script keeps: it re-reads open `sonar` issues, matches
@@ -69,6 +80,29 @@ labels added by hand stay, and a title edited by hand is put back. A settled
 
 A `@word` in a Sonar message is put in backticks, so an issue never mentions a
 GitHub user (`AGENTS.md` rule 11).
+
+## Long batches and failed syncs
+
+A batch kept whole can list more findings than GitHub takes in one issue
+body (ticket 3586). Past `-MaxBodyLength`, the findings' table lists as many
+rows as fit, then says how many it left out, links a SonarCloud list that
+holds them, and names each one left out by file and line, one short line
+each: a part cut by line shares its file and rules with its siblings, so no
+link alone tells its findings from theirs. If even those lines don't fit,
+the body names the first and last left out and how many lie between. The
+link is the rule's list for a rule batch, a list filtered by `files=` and
+`rules=` for a file or long-tail batch, and the hotspot list filtered by
+file for security hotspots (their `securityhotspot:<category>` keys are this
+script's labels, not SonarCloud rules). Each is checked against SonarCloud's
+API before it is used; one that doesn't list every finding gives way to the
+project's whole list, with a warning. A parent's table of parts is cut the
+same way, with a count of the parts left out: GitHub lists every part above
+the body as a sub-issue. A dry run prints each cut body's size and what it
+left out.
+
+A create, edit, link or close that GitHub refuses is reported, with its
+batch key and the error, and the run goes on with the rest. The run then
+exits 1, so the weekly workflow shows the failure.
 
 ## Saying a finding is wrong
 

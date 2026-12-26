@@ -1,8 +1,8 @@
 //! `modules`: the catalog by concern (ADR-0009 §6), as the engine the
 //! game builds with has it, and which modules the game has on.
 //!
-//! It reads the engine checkout the game's `shuyi` dependency names
-//! ([`catalog::engine_root`]): its concerns (`docs/modules.ron`), every
+//! It reads the engine the game's `shuyi` dependency names, a checkout or
+//! the copy in its package ([`catalog::engine_root`]): its concerns (`docs/modules.ron`), every
 //! answer with who gives it and its status, and the module crates it
 //! builds, each with its metadata. A module is on when the game's
 //! `Cargo.toml` turns on its feature of the `shuyi` crate.
@@ -21,13 +21,16 @@ use crate::project::Project;
 /// What `modules` lists: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ModulesInput {}
 
 /// The catalog, and the game's modules.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ModulesOutput {
-    /// The engine checkout read, `/`-separated.
+    /// The folder read, `/`-separated: the engine's checkout, or the copy
+    /// of the catalog in its `shuyi` package.
     pub engine: String,
     /// The concerns, each with its answers, who gives each and its
     /// status.

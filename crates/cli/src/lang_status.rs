@@ -58,6 +58,7 @@ impl Part {
 
 /// What to narrow the report to.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Options {
     /// Only this part (`--only ui|data|dialogue`).
     pub only: Option<Part>,
@@ -400,15 +401,7 @@ mod tests {
     const RULES: PackRules<'static> = PackRules::new(
         no_problem,
         &NoTokens,
-        DialogueLimits {
-            box_width: 40,
-            box_lines: 3,
-            max_text: 200,
-            max_option: 30,
-            min_options: 2,
-            max_options: 4,
-            max_reaction_texts: 3,
-        },
+        DialogueLimits::new(40, 3).with_max_text(200),
         &shuyi_assets::font::CellWidths::NARROW,
     );
 
@@ -481,10 +474,7 @@ mod tests {
             ("xx/lang.ron", r#"(name: "Xx", made_by: Machine)"#),
             ("xx/ui.ron", ui),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let lang = from_files(&files, None, str::to_owned, &RULES).unwrap();
         let wide = CellWidths::wide("にばん".chars());
         let said = super::report(&lang, &ONE_TEXT, &wide, "xx", &Options::default()).unwrap();
@@ -531,10 +521,7 @@ mod tests {
             ("fr/lang.ron", info),
             ("fr/ui.ron", &fr),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let lang = from_files(&files, None, str::to_owned, &RULES).unwrap();
         assert_eq!(
             report(&lang, "ru", &Options::default()).unwrap(),
@@ -641,10 +628,7 @@ mod tests {
                 ("xx/ui.ron", "[]"),
                 ("xx/dialogue/t.ron", pack.as_str()),
             ]
-            .map(|(path, source)| LangFile {
-                path,
-                source: Some(source),
-            });
+            .map(|(path, source)| LangFile::new(path, Some(source)));
             from_files(&files, Some(data), str::to_owned, &RULES).unwrap()
         };
         assert_eq!(
@@ -726,10 +710,7 @@ mod tests {
             ),
             ("xx/dialogue/ch01.ron", dialogue.as_str()),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         from_files(&files, Some(data), str::to_owned, &RULES).unwrap()
     }
 
@@ -809,10 +790,7 @@ mod tests {
             ("test/ui.ron", "[]"),
             ("test/dialogue/t.ron", entry.as_str()),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let lang = from_files(&files, Some(after.clone()), str::to_owned, &rules).unwrap();
         let said = super::report(
             &lang,

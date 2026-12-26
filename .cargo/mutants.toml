@@ -15,17 +15,26 @@
 # is tested on a fake of them. An example's `src/playdate.rs` hands it to that
 # backend, as `src/main.rs` hands it to the shell.
 #
-# `shuyi-sound-out`'s `windows.rs` and `web.rs` are built only for those targets and
-# need a device; what is tested of them is `convert_impl.rs`, the null output, and CI's
-# sound parity gates.
+# `shuyi-sound-out`'s `system.rs` (Windows, Linux and macOS) and `web.rs` need a
+# device; what is tested of them is `system/rules.rs`, `convert_impl.rs`, the null
+# output, and CI's sound parity gates (ticket 3032).
 #
-# `shuyi-sound`'s `wav.rs` and `vorbis.rs` are built only with its features, which a
-# run with each package's default ones doesn't turn on: the workflow leaves them out
-# of that run with `-e` and tests them in a run of their own with the features on
-# (ticket 2043).
+# `shuyi-sound`'s `wav.rs`, `vorbis.rs`, `flac.rs` and `mp3.rs` are built only with
+# its features, which a run with each package's default ones doesn't turn on: the
+# workflow leaves them out of that run with `-e` and tests them in a run of their own
+# with the features on (tickets 2043 and 2275).
+#
+# `shuyi-alloc-count`'s `lanes/one.rs` and `thread/bare.rs` are built only for
+# a target with one thread or without `std`, and `thread/windows.rs` only for
+# Windows: mutants run on Linux. The crate's tests run the first on wasm32
+# (CI's `determinism` job) and the last on Windows (`test`); `bare.rs` is one
+# static handed on, built by `no-std`.
 exclude_globs = [
+    "crates/alloc-count/src/counter/lanes/one.rs",
+    "crates/alloc-count/src/counter/thread/bare.rs",
+    "crates/alloc-count/src/counter/thread/windows.rs",
     "crates/app/**",
-    "crates/sound-out/src/windows.rs",
+    "crates/sound-out/src/system.rs",
     "crates/sound-out/src/web.rs",
     "crates/playdate/src/device/**",
     "examples/*/src/main.rs",
@@ -39,6 +48,21 @@ exclude_globs = [
 timeout_multiplier = 3.0
 # Mutants no test can catch, each for the reason beside it:
 exclude_re = [
+    # `shuyi-alloc-count`'s tables of counts give their memory back to
+    # `System` when a counter is dropped, which nothing counts: without it
+    # they only leak, and no test sees that.
+    '<impl Drop for Tables>::drop',
+    # `shuyi_procgen::noise::lattice` joins `x`'s bits above `y`'s, which
+    # never overlap, so `|` and `^` give the same index.
+    'replace \| with \^ in lattice',
+    # `shuyi_core::TileSet`'s set operations go a word at a time when
+    # `same_size`, and a member at a time otherwise, with the same answer:
+    # `false` only makes them slower (ticket 2197). `true` is caught.
+    'replace TileSet::same_size -> bool with false',
+    # `shuyi-server`'s `director_seed` reads the clock for the director's
+    # seed: any number is a valid seed, and no test can tell which it drew.
+    'replace director_seed -> u64',
+    ' in director_seed$',
     # `shuyi_embed::Table::write` reads Cargo's `CARGO_MANIFEST_DIR` and
     # `OUT_DIR` and prints to Cargo, which only a build script has: what it
     # does is `write_and_report`, tested, and `crates/embed/fixture`'s build
@@ -62,18 +86,23 @@ exclude_re = [
     # The default `Source::arrived` is `true` (a source with every byte at
     # once): its only viable mutant of that kind is itself.
     "replace Source::arrived -> bool with true",
+    # The default `reached` is `None` (a backend that can't say): its `None` mutant is
+    # itself, and its `Some(true)` one a test catches.
+    'replace Backend::reached -> Option<bool> with None',
     # The default `frame` does nothing: its only viable mutant is itself.
     'replace Backend::frame with \(\)',
     # The default `hold_output` does nothing: its only viable mutant is itself.
     'replace Backend::hold_output with \(\)',
-    # Off Windows `preferred_rate` is `None`, which is its only viable mutant there.
-    "replace Output::preferred_rate -> Option<u32> with None",
-    # Off Windows `Output::stats` is `(0, 0)`, its only viable mutant there.
-    'replace Output::stats -> \(u32, u32\) with \(0, 0\)',
-    # Off Windows `dry_callbacks` is 0 and `raised_priority` false, their only
-    # viable mutants there.
-    "replace Output::dry_callbacks -> u32 with 0",
-    "replace Output::raised_priority -> bool with false",
+    # What only a system's stream answers: the device's rate, and what the stream has
+    # been through, for a probe to read (ticket 3032). The tests run where no stream
+    # opens, as on CI's runners, so the null output's answers are all they see; the
+    # sound parity gates read these from real streams.
+    # So is a device given up (`take_problem`, ticket 3350): the null output's `None`
+    # is all a test sees, and the `pulse-latency` cell reads it from a real stream.
+    "replace Output::(preferred_rate|stats|dry_callbacks|callback_pace|least_margin|margin_trail|raised_priority|calls|glitches|ahead|device|rebuilt_because|take_problem) ->",
+    # Off Windows nothing raises the audio thread: `is_raised` is `false`, its only
+    # viable mutant of that kind.
+    "sound-out/src/system/rules.rs.*replace Raised::is_raised -> bool with false",
     # Off Windows `raise_worker` is false, its only viable mutant there.
     "replace raise_worker -> bool with false",
     # The default `Source::stalled` does nothing: its only viable mutant is itself.
@@ -102,6 +131,8 @@ exclude_re = [
     'replace PreviewGame::switches -> Vec<String> with vec!\[\]',
     # So is the default `Screen::debug_readout` (ADR-0153).
     'replace Screen::debug_readout -> Vec<String> with vec!\[\]',
+    # So is the default `Controls::listed` (controls that list no keys).
+    'replace Controls::listed -> Vec<ScreenKeys> with vec!\[\]',
     # The default `Session::log` is `Vec::new()`: its only viable mutant,
     # `vec![]`, is the same function.
     "replace Session::log -> Vec<LogEntry>",
@@ -117,11 +148,22 @@ exclude_re = [
     "<impl DialogueHooks for Named>::direct",
     # `web`'s real `wasm-opt` is an optional tool no test machine is sure
     # to have; the logic around it runs on a fake.
-    "<impl WasmOpt for RealWasmOpt>::optimize",
+    "<impl WasmOpt for RealWasmOpt>",
+    "wasm_opt.rs:.*replace (on_path|folders) ",
+    "<impl Probe for (ThisMachine|Here)>::wasm_opt",
     # The ticket lint's call to `gh api` needs `gh` signed in to the private
     # game repository, which no test machine is sure to have; what it does
     # with `gh`'s answer is `gh_listing`, tested on its own.
     "list_on_github",
+    # So does `shuyi-guard`'s `gh pr list` (ticket 3741): what it does with
+    # the answer is `cached` and `remembered`, tested on their own.
+    "replace ask_gh -> ",
+    "guard/src/lib.rs.* in ask_gh$",
+    # Off Windows `cfg!(windows)` is false: `shuyi-guard`'s `native` keeps
+    # Git Bash's `/c/…` as it is there, its only viable mutant of that kind.
+    # The `true` mutant is caught (`a_drive_is_a_drive_on_windows`), and
+    # Windows' test run holds the drive's side (ticket 3741).
+    'guard/src/rules\.rs.*replace match guard cfg!\(windows\) with false in native',
     # Hello, Grid has no voices: `OnlyClip` has one value, which is its
     # default, and no split variants, so `voice_variant`'s and `split`'s
     # only mutants are the same functions.
@@ -170,6 +212,11 @@ exclude_re = [
     # `move_aside`, tested on its own; the call is tested on Windows
     # (`a_running_server_moves_its_program_aside_…` in `tests/it/binary.rs`).
     "replace this_program with \\(\\)",
+    # `pretty_config` is `ron`'s default with `\n` line ends, and
+    # `to_string_pretty`, which every writer goes through, ends lines with
+    # `\n` whatever its config says: its `Default::default()` mutant writes
+    # the same text (ticket 3575).
+    'replace pretty_config -> ::ron::ser::PrettyConfig with Default::default\(\)',
     # The default `theme_def` is `None` (one palette): its `None` mutant is
     # the same function. Its other mutant is caught.
     'replace GameData::theme_def -> .* with None',
@@ -218,16 +265,21 @@ exclude_re = [
     # The book's action set has no fixed keys (`&[]`): the mutant that
     # returns an empty leaked `Vec` is the same function.
     '<impl ActionSet for GardenAction>::fixed_keys -> .* with Vec::leak\(Vec::new\(\)\)',
-    # The deprecated `LangCode::english` is `en`, which is also
-    # `LangCode::default()`: its `Default::default()` mutant is the same
-    # function.
-    'replace LangCode::english -> Self with Default::default\(\)',
     # The default `Entrant::record` keeps no record, `None`: its `None`
     # mutant is the same function.
     'replace Entrant::record -> Option<String> with None',
+    # The same of a tick game's `TickEntrant::record`.
+    'replace TickEntrant::record -> Option<TickRecord> with None',
     # The default `Screen::debug_draw` hands in nothing: its only mutant,
     # `()`, is the same function.
     'screen\.rs:\d+:\d+: replace Screen::debug_draw with \(\)',
+    # `Game::keeps_stack_frame` only spares a copy of the screens' drawing
+    # where none is needed (idle motion off, when no look plays): keeping
+    # one more often shows the same frames, so its `true` mutant and its
+    # `&&` made `||` are the same game. Those that keep it less often the
+    # tests of `game/transition_tests.rs` catch.
+    'replace Game<G>::keeps_stack_frame -> bool with true',
+    'replace && with \|\| in Game<G>::keeps_stack_frame',
     # A line one pixel wide picks its major axis by `dx >= dy`. At `dx ==
     # dy` (a diagonal, or one pixel) both axes take the same steps and give
     # one pixel a row, so `>` draws the same runs in the same order.
@@ -236,4 +288,10 @@ exclude_re = [
     # that decodes nothing never ends, so it costs a shard its whole timeout and
     # fails it as one, though every test that reads a file would hang on it.
     'VorbisSource<\w+>::next_packet -> Result<\(\), Error> with Ok\(\(\)\)',
+    # So does a FLAC source's: the mutant that decodes no block never ends a read.
+    'FlacSource<\w+>::next_block -> Result<\(\), Error> with Ok\(\(\)\)',
+    # Ticket 2203's MP3 files are mono (`lame -m m`), and no encoder here makes a
+    # stereo one: dividing or multiplying by one channel gives the same frames.
+    'mp3\.rs:\d+:\d+: replace / with \* in Mp3Source<\w+>::fill',
+    'mp3\.rs:\d+:\d+: replace \* with / in <impl Source for Mp3Source<\w+>>::read',
 ]

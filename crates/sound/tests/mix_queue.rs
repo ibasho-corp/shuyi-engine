@@ -14,8 +14,7 @@ use shuyi_sound::{Channels, Limits, Pcm, PcmFormat, SharedSource, Source};
 const COUNT: i32 = 200_000;
 
 fn format(channels: Channels) -> PcmFormat {
-    PcmFormat::new(48_000, u32::from(channels.count()), &Limits::default())
-        .unwrap_or_else(|e| panic!("{e}"))
+    PcmFormat::new(48_000, channels, &Limits::default()).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]

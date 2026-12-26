@@ -19,7 +19,7 @@ image_alt = "The Snake example: a run starts, and the snake turns down toward th
 This post is an example, and never goes live. It shows every field of
 `site/content/news/_template.md`: a title, a date, a one-line
 description, the `devlog` tag, an author, and a cover picture from the
-post's folder, here the [Snake example](https://github.com/Zafnok/shuyi-engine/tree/main/examples/snake)'s
+post's folder, here the [Snake example](https://github.com/ibasho-corp/shuyi-engine/tree/main/examples/snake)'s
 preview.
 
 A post is plain Markdown: paragraphs, **bold**, lists, and links.

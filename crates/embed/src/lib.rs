@@ -35,6 +35,8 @@
 //!
 //! Written from Cargo's build-script documentation (ADR-0021 §2).
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 use std::fmt::{self, Write as _};
 use std::fs;
 use std::io;

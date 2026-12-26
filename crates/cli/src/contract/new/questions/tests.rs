@@ -322,7 +322,7 @@ fn the_github_questions_are_listed_after_the_wizards_with_the_agents_field() {
 
 /// The flags that answer the wizard's questions but the name's (which
 /// [`Scratch::run`] gives) and the examples'.
-const WIZARD: [&str; 12] = [
+const WIZARD: [&str; 16] = [
     "--id",
     "com.example.moon-garden",
     // The id: the same as none, but given, so not asked.
@@ -332,8 +332,12 @@ const WIZARD: [&str; 12] = [
     "top-down-grid",
     "--online",
     "none",
+    "--kind",
+    "tactics",
     "--scripting",
     "none",
+    "--state",
+    "plain",
     "--targets",
     "desktop,web",
 ];
@@ -406,7 +410,7 @@ fn github_changes(fake: &Fake) -> Vec<String> {
 fn every_default_taken_makes_the_game_and_both_repositories() {
     let scratch = Scratch::new("defaults");
     let mut fake = scratch.fake();
-    let (made, shown) = scratch.run(&[], Some(Scripted::enters(13)), &mut fake);
+    let (made, shown) = scratch.run(&[], Some(Scripted::enters(14)), &mut fake);
     assert!(made.answer.ok, "{:?}", made.answer);
     let report = made.repos.as_ref().unwrap();
     assert!(report.ok, "{report:?}");
@@ -420,6 +424,7 @@ fn every_default_taken_makes_the_game_and_both_repositories() {
         "Which folder are the game's saves kept in",
         "Which perspectives?",
         "How do players play online?",
+        "What kind of game is it?",
         "How are the rules written?",
         "Include the engine skills' worked examples",
         "Which targets does it ship on?",

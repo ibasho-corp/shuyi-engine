@@ -68,7 +68,7 @@ None.
       still fails the `no-std` gate (tried and reverted, in the notes).
 - [x] After `cargo build --workspace`, `cargo xtask --help` compiles
       no third-party crate (notes).
-- [x] ~~After `cargo build --workspace`, the new no-std test step
+- [ ] ~~After `cargo build --workspace`, the new no-std test step
       compiles no third-party crate~~ (not done: 13 third-party units
       remain, the crates' no-`std` feature set the test exists to try;
       down from 54, notes).

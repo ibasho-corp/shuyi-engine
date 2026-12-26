@@ -279,17 +279,12 @@ impl Module<Toy> for Bodies {
 
 #[test]
 fn a_modules_debug_entry_shows_last_on_the_debug_menu() {
-    let hooks = GameHooks {
-        debug: Some(ScreenHook {
-            name: DebugMenuScreen::<Toy>::NAME,
-            open: |ctx| {
-                let gallery = DebugEntry::new("Gallery", |_| Transition::Push(Box::new(Gallery)));
-                Box::new(DebugMenuScreen::new(ctx, vec![gallery]))
-            },
-        }),
-        debug_screens: &[DebugMenuScreen::<Toy>::NAME],
-        ..GameHooks::default()
-    };
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Toy>::NAME, |ctx| {
+        let gallery = DebugEntry::new("Gallery", |_| Transition::Push(Box::new(Gallery)));
+        Box::new(DebugMenuScreen::new(ctx, vec![gallery]))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<Toy>::NAME];
     let game = Game::new(toy::ctx(), Box::new(Ordered), hooks);
     let mut h = Harness::new(game.with_module(Bodies).unwrap());
     h.keys("F2");

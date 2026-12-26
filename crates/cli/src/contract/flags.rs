@@ -4,7 +4,8 @@
 //! an op's usage names is a field of its input (its name with `-` read as
 //! `_`, or as [`RENAMED`] says), or it is the CLI's alone, listed in
 //! [`CLI_ONLY`] with why. The test in this module checks that for every op
-//! in [`Op::ALL`]; `docs/contract.md` points here.
+//! in [`Op::ALL`]; `docs/contract.md` points here. Another names each
+//! flag in its op's section of `docs/contract.md` (`## Each operation`).
 //!
 //! An op's flags are the ones its usage text names ([`usage`]): the parsers
 //! are loops of match arms beside flags that come from the game (its start
@@ -13,13 +14,23 @@
 //! each flag it names, to check that the parser takes it.
 
 use super::{
-    Op, add, attach, autobalance, bake, check, crash, docs, doctor, explain, export, import, lint,
-    modules, new, playtest, replay, run, sfx,
+    Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
+    explain, export, import, lint, modules, new, patch, playtest, replay, run, sfx, verify, voice,
 };
 
 /// Every op's flag that is the CLI's alone: the op (`None` for every op),
 /// the flag, and why it is not a field of the input.
 pub(crate) const CLI_ONLY: &[(Option<Op>, &str, &str)] = &[
+    (
+        Some(Op::Voice),
+        "--yes",
+        "`voice setup`'s, a person's yes to a download: MCP never installs",
+    ),
+    (
+        Some(Op::Voice),
+        "--cuda",
+        "`voice setup`'s, which MCP never runs",
+    ),
     (
         None,
         "--json",
@@ -39,6 +50,12 @@ pub(crate) const CLI_ONLY: &[(Option<Op>, &str, &str)] = &[
         Some(Op::New),
         "--no-github",
         "a terminal's repository step, which MCP refuses",
+    ),
+    (
+        Some(Op::Attach),
+        "--serve",
+        "the web page's bridge, which runs until it is stopped and answers \
+         no operation (ADR-0190): MCP attaches through one with `link`",
     ),
     (
         Some(Op::New),
@@ -92,9 +109,12 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
     (Op::New, "--world-drawing", "set"),
     (Op::New, "--kind", "set"),
     (Op::New, "--scripting", "set"),
+    (Op::New, "--state", "set"),
     (Op::New, "--targets", "set"),
     (Op::New, "--examples", "set"),
     (Op::New, "--no-examples", "set"),
+    (Op::New, "--engine-main", "engine"),
+    (Op::New, "--engine-release", "engine"),
     (Op::New, "--engine-rev", "engine"),
     (Op::New, "--engine-path", "engine"),
     // A script's steps.
@@ -110,6 +130,24 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
     (Op::Scene, "--wait", "script"),
     (Op::Scene, "--drop", "script"),
     (Op::Scene, "--any-stamp", "session"),
+    // A clip's steps, and `compare`'s clip.
+    (Op::Clip, "--keys", "script"),
+    (Op::Clip, "--pad", "script"),
+    (Op::Clip, "--act", "script"),
+    (Op::Clip, "--wait", "script"),
+    (Op::Clip, "--drop", "script"),
+    (Op::Compare, "--keys", "clip"),
+    (Op::Compare, "--pad", "clip"),
+    (Op::Compare, "--act", "clip"),
+    (Op::Compare, "--wait", "clip"),
+    (Op::Compare, "--drop", "clip"),
+    (Op::Compare, "--frames", "clip"),
+    (Op::Compare, "--from", "clip"),
+    (Op::Compare, "--to", "clip"),
+    (Op::Compare, "--stride", "clip"),
+    (Op::Compare, "--scale", "clip"),
+    (Op::Compare, "--max-frames", "clip"),
+    (Op::Compare, "--max-bytes", "clip"),
     (Op::Playtest, "--entrant", "entrants"),
     (Op::Autobalance, "--entrant", "entrants"),
     (Op::Attach, "--for", "follow_for"),
@@ -120,10 +158,16 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
     (Op::Attach, "--wait", "steps"),
     (Op::Attach, "--crank", "steps"),
     (Op::Docs, "--kind", "kinds"),
+    (Op::Verify, "--scenario", "scenarios"),
 ];
 
 /// A flag the CLI reads before the op's parser, which never sees it.
-pub(crate) const BEFORE_THE_PARSER: &[(Op, &str)] = &[(Op::Run, "--watch")];
+pub(crate) const BEFORE_THE_PARSER: &[(Op, &str)] = &[
+    (Op::Run, "--watch"),
+    (Op::Attach, "--serve"),
+    (Op::Voice, "--yes"),
+    (Op::Voice, "--cuda"),
+];
 
 /// The field of `op`'s input that `flag` sets: [`RENAMED`]'s, or the flag's
 /// name with `-` read as `_` (`--any-stamp`, `any_stamp`).
@@ -156,16 +200,22 @@ pub(crate) fn usage(op: Op) -> String {
         Op::Add => add::usage(command),
         Op::Run | Op::Scene => run::usage(command, op, &[]),
         Op::Replay => replay::usage(command),
+        Op::Clip | Op::Compare => clip::usage(command, op, &[]),
         Op::Crash => crash::usage(command),
+        Op::Verify => verify::usage(command),
         Op::Playtest => playtest::usage(command, &[]),
         Op::Autobalance => autobalance::usage(command, &[]),
         Op::Import => import::usage(command),
+        Op::Patch => patch::usage(command),
         Op::Bake => bake::usage(command),
         Op::Export => export::usage(command),
         Op::Doctor => doctor::usage(command),
+        Op::Blender => blender::usage(command),
         Op::Sfx => sfx::usage(command),
+        Op::Voice => voice::usage(command),
         Op::Explain => explain::usage(command),
         Op::Docs => docs::usage(command),
+        Op::Changes => changes::usage(command),
         Op::Attach => attach::usage(command),
         Op::Start | Op::Step | Op::FramePng | Op::Events | Op::Perf | Op::Reset | Op::Stop => {
             String::new()

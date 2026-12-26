@@ -133,7 +133,10 @@ pub fn shot_options(project: &Project, name: &str, game: &[GameOption]) -> Resul
 /// size, or the first pixel that differs (its x and y). Each of the file's
 /// ends with the command that remakes it.
 pub fn check_shot(project: &Project, game: &dyn GameTools, name: &str) -> Result<(), String> {
-    let options = shot_options(project, name, game.frame_options())?;
+    let mut options = shot_options(project, name, game.frame_options())?;
+    // Its files to drop are the project's, wherever the tools run.
+    options.script = super::check_at(&options.script, &project.root)
+        .map_err(|e| format!("{PART}, `{name}`: {e}"))?;
     let target = match options.target.as_deref() {
         None => None,
         Some(id) => Some(

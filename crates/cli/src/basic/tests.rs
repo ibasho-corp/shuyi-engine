@@ -6,28 +6,12 @@ use shuyi_assets::keymap::UiAction;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::{Ctx, FrameInput, Screen, Transition};
 
+use shuyi_core::tick::{TickRecord, TickSim};
+
 use super::*;
 use crate::frame_png::Step;
 
-const EN: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/en.ron");
-const KEYMAP: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
-const PALETTE: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/palette.ron");
-const ATLAS_RON: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
-const ATLAS_PNG: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
-
-/// The blank template's files.
-static GOOD: &[(&str, &[u8])] = &[
-    ("en.ron", EN),
-    ("font/atlas.png", ATLAS_PNG),
-    ("font/atlas.ron", ATLAS_RON),
-    ("keymap.ron", KEYMAP),
-    ("palette.ron", PALETTE),
-];
+include!("../../../ui/src/basic/template_files.rs");
 
 /// Its files with a palette that isn't RON.
 static BROKEN: &[(&str, &[u8])] = &[
@@ -36,6 +20,18 @@ static BROKEN: &[(&str, &[u8])] = &[
     ("font/atlas.ron", ATLAS_RON),
     ("keymap.ron", KEYMAP),
     ("palette.ron", b"{ nope"),
+];
+
+/// Its files with a colour written twice in the palette.
+static REPEATED: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    ("keymap.ron", KEYMAP),
+    (
+        "palette.ron",
+        b"{\n    \"black\": \"#000000\",\n    \"wall\": \"#111111\",\n    \"wall\": \"#222222\",\n}\n",
+    ),
 ];
 
 /// Its files with an action misspelled in the text.
@@ -128,6 +124,24 @@ fn the_text_and_check_come_from_the_files() {
 }
 
 #[test]
+fn check_fails_on_a_colour_written_twice() {
+    use crate::contract::check::{CheckInput, check};
+    let answer = check(&tools(REPEATED), &CheckInput::default());
+    assert!(!answer.ok);
+    let errors = &answer.result.unwrap().errors;
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    let error = &errors[0];
+    assert_eq!(
+        (error.file.as_str(), error.line, error.code.as_deref()),
+        ("files/palette.ron", Some(4), Some("SH2009"))
+    );
+    assert_eq!(
+        error.message,
+        "the key \"wall\" is written twice, here and on line 3: keep one"
+    );
+}
+
+#[test]
 fn check_fails_on_an_action_misspelled_in_the_text() {
     use crate::contract::check::{CheckInput, check};
     let answer = check(&tools(MISSPELLED), &CheckInput::default());
@@ -153,7 +167,9 @@ fn a_session_plays_the_game_and_paints_it() {
     assert_eq!(session.screens(), ["hello"]);
     assert!(session.picture(Some(1)).is_ok());
     assert!(session.scene().is_err());
-    session.play(&Script::new(vec![Step::Keys("Backspace".to_owned())]));
+    session
+        .play(&Script::new(vec![Step::Keys("Backspace".to_owned())]))
+        .unwrap();
     assert_eq!(session.quit_frame(), Some(1));
 }
 
@@ -218,6 +234,37 @@ fn the_controls_are_the_keymap_and_the_first_screen() {
         "{problems:?}"
     );
     assert!(tools(BROKEN).controls().is_some_and(|c| c.is_err()));
+}
+
+/// ADR-0246: the tools tell the check what the game says of controllers.
+/// A game that takes none passes a target with a keyboard and is refused
+/// one without, though its keymap has buttons.
+#[test]
+fn the_controls_say_whether_the_game_takes_a_controller() {
+    use shuyi_ui::input::fit::FitRule;
+    let profiles = crate::contract::target::engine_profiles().unwrap_or_else(|e| panic!("{e:?}"));
+    let files = Layer::table("files", GOOD);
+    let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+    let game = BasicGame::<UiAction>::new(app, files, |_| Box::new(Hello));
+    let fit = |game: BasicGame<UiAction>, target: &str| -> Vec<FitRule> {
+        BasicTools::new(game)
+            .controls()
+            .unwrap_or_else(|| panic!("no controls"))
+            .unwrap_or_else(|e| panic!("{e}"))
+            .fit(&profiles[target].profile)
+            .iter()
+            .map(|p| p.rule)
+            .collect()
+    };
+    assert_eq!(fit(game.no_controller(), "desktop"), []);
+    assert_eq!(fit(game.no_controller(), "web"), []);
+    assert_eq!(fit(game.no_controller(), "playdate"), [FitRule::NoKeyboard]);
+    assert_eq!(
+        fit(game.no_controller(), "steam-deck"),
+        [FitRule::NoKeyboard]
+    );
+    // The same game taking one: the Deck needs a table of buttons.
+    assert_eq!(fit(game, "steam-deck"), [FitRule::NoLayout]);
 }
 
 #[test]
@@ -294,4 +341,298 @@ fn its_bake_is_stamped_with_the_game_and_proven_equal_to_its_files() {
         Ok(Vec::new()),
         "the pack reads as its files"
     );
+}
+
+/// A stage's own part of the game: the seed of its luck.
+#[derive(Debug)]
+struct Luck {
+    seed: u64,
+}
+
+type Staged = BasicData<UiAction, Luck>;
+
+/// What the counting stage says happened.
+#[derive(Debug)]
+enum Said {
+    Counted(u64),
+}
+
+/// A title that opens the stage on Confirm.
+struct Title;
+
+impl Screen<Staged> for Title {
+    fn name(&self) -> &'static str {
+        "title"
+    }
+
+    fn update(
+        &mut self,
+        ctx: &mut Ctx<Staged>,
+        input: &FrameInput<UiAction>,
+    ) -> Transition<Staged> {
+        if input.actions.contains(&UiAction::Confirm) {
+            Transition::Push(Box::new(Count {
+                total: ctx.game.own.seed,
+                said: Vec::new(),
+            }))
+        } else {
+            Transition::None
+        }
+    }
+
+    fn draw(&self, _: &Ctx<Staged>, _: &mut GlyphBuffer) {}
+}
+
+/// A stage that counts its frames up from the game's seed, saying each.
+struct Count {
+    total: u64,
+    said: Vec<Said>,
+}
+
+impl Screen<Staged> for Count {
+    fn name(&self) -> &'static str {
+        "count"
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn update(&mut self, _: &mut Ctx<Staged>, _: &FrameInput<UiAction>) -> Transition<Staged> {
+        self.total += 1;
+        self.said.push(Said::Counted(self.total));
+        Transition::None
+    }
+
+    fn draw(&self, _: &Ctx<Staged>, _: &mut GlyphBuffer) {}
+}
+
+/// The stage's scene's data.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct Shown {
+    total: u64,
+}
+
+/// The counting stage's rules as a tick game: a step adds one.
+struct Sum(u64);
+
+impl TickSim for Sum {
+    type Event = Said;
+
+    fn step(&mut self, _: &shuyi_core::tick::TickInput) -> Vec<Said> {
+        self.0 += 1;
+        vec![Said::Counted(self.0)]
+    }
+
+    fn hash(&self) -> u64 {
+        self.0
+    }
+}
+
+/// The game with the stage: `files`, its part's seed 1.
+fn staged(files: &'static [(&'static str, &'static [u8])]) -> BasicGame<UiAction, Luck> {
+    let files = Layer::table("files", files);
+    let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+    BasicGame::with_own(app, files, |_| Ok(Luck { seed: 1 }), |_| Box::new(Title))
+}
+
+/// Its tools with the scene, the events, the seed and the replay.
+fn stage_tools() -> BasicTools<UiAction, Luck> {
+    BasicTools::new(staged(GOOD))
+        .with_scene("count", |count: &Count| {
+            (format!("at {}", count.total), Shown { total: count.total })
+        })
+        .with_events(|count: &Count| count.said.as_slice())
+        .with_seed(|luck, seed| luck.seed = seed)
+        .with_replay(
+            |luck, seed| Ok(Sum(luck.seed + seed)),
+            |sum| (sum.0 >= 8).then_some(Said::Counted(sum.0)),
+        )
+}
+
+/// The option `flag` with `value`.
+fn arg(flag: &str, value: Option<&str>) -> GameArg {
+    GameArg {
+        flag: flag.to_owned(),
+        value: value.map(str::to_owned),
+    }
+}
+
+/// `Enter`, which Confirms and opens the stage.
+fn enter() -> Script {
+    Script::new(vec![Step::Keys("Enter".to_owned())])
+}
+
+#[test]
+fn the_scene_is_the_stages_text_and_data_and_none_before_it_opens() {
+    use crate::contract::run::{RunInput, keys, scene};
+    let input = RunInput {
+        script: keys("Enter"),
+        frames: 2,
+        ..RunInput::default()
+    };
+    let answer = scene(&stage_tools(), &input);
+    assert!(answer.ok, "{answer:?}");
+    let shown = answer.result.and_then(|out| out.scene).unwrap();
+    assert_eq!(
+        (shown.screen.as_str(), shown.kind.as_str()),
+        ("count", "count")
+    );
+    assert!(shown.text.starts_with("at "), "{}", shown.text);
+    assert_eq!(shown.data["total"].as_u64().map(|t| t > 1), Some(true));
+    assert!(shown.shape.is_some(), "its data's shape");
+    // At the title, no run is open.
+    let session = stage_tools().session(&[]).unwrap();
+    let error = session.scene().unwrap_err();
+    assert_eq!(error, "no run is open (the top screen is `title`)");
+    // Without the builder's scene, the tools give none.
+    let session = BasicTools::new(staged(GOOD)).session(&[]).unwrap();
+    let error = session.scene().unwrap_err();
+    assert!(
+        error.starts_with("the game's tools give no scene"),
+        "{error}"
+    );
+    let h = BasicTools::new(staged(GOOD)).harness().unwrap();
+    assert_eq!(BasicTools::new(staged(GOOD)).scene_of(&h), Err(error));
+}
+
+#[test]
+fn the_events_are_the_stages_in_order_each_as_its_debug_text() {
+    let tools = stage_tools();
+    let mut h = tools.harness().unwrap();
+    assert_eq!(tools.events_of(&h), [""; 0], "none at the title");
+    h.act(UiAction::Confirm);
+    h.wait(0.05);
+    let said = tools.events_of(&h);
+    assert!(said.len() >= 2, "{said:?}");
+    assert_eq!(said[..2], ["Counted(2)", "Counted(3)"]);
+    let count = h.screen::<Count>().unwrap();
+    assert!(matches!(count.said[0], Said::Counted(2)));
+    // A session says them too.
+    let mut session = tools.session(&[]).unwrap();
+    session.play(&enter()).unwrap();
+    session.idle(1);
+    let events: Vec<String> = session.events().iter().map(|e| format!("{e:?}")).collect();
+    assert!(
+        events.iter().any(|e| e.contains("Counted(2)")),
+        "{events:?}"
+    );
+    // In their own words when the game gives them.
+    let worded = BasicTools::new(staged(GOOD))
+        .with_events_in_words(|count: &Count| vec![format!("{} counted", count.total)]);
+    let mut h = worded.harness().unwrap();
+    h.act(UiAction::Confirm);
+    h.wait(0.05);
+    assert!(worded.events_of(&h)[0].ends_with(" counted"));
+    assert_eq!(BasicTools::new(staged(GOOD)).events_of(&h), [""; 0]);
+}
+
+#[test]
+fn the_seed_is_an_option_that_sets_the_games_part() {
+    let tools = stage_tools();
+    let flags: Vec<&str> = tools.frame_options().iter().map(|o| o.flag).collect();
+    assert_eq!(flags, ["--seed"]);
+    let h = tools.harness_seeded(40).unwrap();
+    assert_eq!(h.ctx().game.own.seed, 40);
+    let mut session = tools.session(&[arg("--seed", Some("9"))]).unwrap();
+    session.play(&enter()).unwrap();
+    // The stage counts up from the seed, a frame at a time.
+    let total = session.scene().unwrap().data["total"].as_u64();
+    assert!(
+        total.is_some_and(|total| (9..20).contains(&total)),
+        "{total:?}"
+    );
+    let shot = tools.frame(&[arg("--seed", Some("2"))], &enter(), None);
+    assert_eq!(shot.map(|shot| shot.shows), Ok("count".to_owned()));
+    assert_eq!(
+        tools
+            .frame(&[arg("--seed", Some("two"))], &Script::default(), None)
+            .err(),
+        Some("--seed two: not a number".to_owned())
+    );
+    assert_eq!(
+        tools.session(&[arg("--stage", None)]).err(),
+        Some("unknown option --stage".to_owned())
+    );
+    // Without it, the tools take no option and no seed.
+    let plain = BasicTools::new(staged(GOOD));
+    assert_eq!(plain.frame_options(), []);
+    assert_eq!(
+        plain
+            .frame(&[arg("--seed", Some("2"))], &Script::default(), None)
+            .err(),
+        Some("unknown option --seed".to_owned())
+    );
+    assert!(plain.harness_seeded(2).is_err());
+    assert_eq!(plain.harness().unwrap().ctx().game.own.seed, 1);
+}
+
+#[test]
+fn a_tick_record_replays_from_the_games_part_and_its_seed() {
+    use crate::contract::replay::Record;
+    let tools = stage_tools();
+    let made = tools.made().unwrap();
+    let mut record = TickRecord::new(made.clone(), 5);
+    for _ in 0..3 {
+        record.push(shuyi_core::tick::TickInput::default());
+    }
+    let record = Record {
+        file: "run.ron".to_owned(),
+        text: ron::to_string(&record).unwrap(),
+    };
+    let run = tools.replay(&record).unwrap_or_else(|e| panic!("{e}"));
+    // The first state is the part's seed 1 and the record's 5.
+    assert_eq!(run.steps.len(), 4);
+    assert_eq!(run.steps[1].events, ["Counted(7)"]);
+    assert_eq!(run.outcome.as_deref(), Some("Counted(9)"));
+    assert_eq!(run.made, Some(made));
+    let broken = Record {
+        file: "run.ron".to_owned(),
+        text: "(nope".to_owned(),
+    };
+    let error = tools.replay(&broken).unwrap_err();
+    assert!(error.starts_with("run.ron: "), "{error}");
+    // Without it, replay is unsupported, as for any game's tools.
+    let error = BasicTools::new(staged(GOOD)).replay(&record).unwrap_err();
+    assert!(crate::game::is_unsupported(&error), "{error}");
+}
+
+/// The blank template's files with two one-bit looks beside its palette.
+static ONE_BIT: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    ("keymap.ron", KEYMAP),
+    (
+        "look/mono.ron",
+        b"(roles: { \"text\": (fg: Black, bg: White) })",
+    ),
+    ("palette.ron", PALETTE),
+    (
+        "palette@onebit.ron",
+        b"(roles: { \"text\": (fg: White, bg: Black) })",
+    ),
+];
+
+#[test]
+fn the_one_bit_look_is_the_palette_and_its_pattern_map_on_every_target() {
+    let tools = BasicTools::new(staged(ONE_BIT)).with_one_bit();
+    for target in ["playdate", "another"] {
+        let skin = tools.one_bit(target).unwrap();
+        let skin = skin.unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(skin.palette_file, "files/palette.ron");
+        assert_eq!(skin.map_file, "files/palette@onebit.ron");
+    }
+    let named = BasicTools::new(staged(ONE_BIT)).with_one_bit_from("look/mono.ron");
+    let skin = named.one_bit("playdate").unwrap().unwrap();
+    assert_eq!(skin.map_file, "files/look/mono.ron");
+    // A map that isn't there fails the check; none asked for isn't offered.
+    let missing = BasicTools::new(staged(GOOD)).with_one_bit();
+    assert!(
+        missing
+            .one_bit("playdate")
+            .is_some_and(|skin| skin.is_err())
+    );
+    let none = BasicTools::new(staged(ONE_BIT));
+    assert!(none.one_bit("playdate").is_none());
 }

@@ -1,6 +1,6 @@
 ---
 id: "2348"
-title: "Messages that choose their words: plural, ordinal and select in a subset of ICU MessageFormat, and typed label arguments"
+title: "Messages that choose their words: plural, ordinal and select in a subset of ICU MessageFormat"
 type: feature
 milestone: MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -413,28 +413,28 @@ MVP, blocked by 2348), and say so in the completion notes.
       fixture).
 - [x] `=0` wins over a category; `#` writes the number; `'{'` and `''`
       come out as `{` and `'`; "l'épée" needs no quoting.
-- [x] ~~With the player's language `ru` and a `ru` pack that lacks a key,
+- [ ] ~~With the player's language `ru` and a `ru` pack that lacks a key,
       `Ctx::text_with` on that key's English
       `{n, plural, one {# key} other {# keys}}` gives "21 keys" for 21. (`Lang::text_in`'s half is here: it gives the
       English and `en`, `chain_tests.rs`).~~ (not done: moved to 3218)
-- [x] ~~`{device, select, playdate {A} other {B}}` shows A when the
+- [ ] ~~`{device, select, playdate {A} other {B}}` shows A when the
       `Ctx::device` field is `Device::Pad(PadKind::Playdate)` and B with
       the keyboard, through both `Ctx::text_with` and `Ctx::fill_text`
       (tests in `crates/ui/src/ctx/tests.rs`).~~ (not done: moved to 3218)
-- [x] ~~Each of these is a load error naming the file and the key: an
+- [ ] ~~Each of these is a load error naming the file and the key: an
       English text that doesn't parse; a pack select that drops a
       branch value of its source; a select on `device` with an unknown
       value; a plural category the pack's language lacks.~~ (not done: moved to 2261)
-- [x] ~~`lang-status` lists a `ru` pack plural that lacks `few` under
+- [ ] ~~`lang-status` lists a `ru` pack plural that lacks `few` under
       missing forms, and the pack still loads (a fixture pack). The
       existing tests in `lang_status.rs` pass unchanged.~~ (not done: moved to 2261)
-- [x] ~~A tip whose text is a select of two short wordings passes the box
+- [ ] ~~A tip whose text is a select of two short wordings passes the box
       check, and one whose longer form is too wide fails, naming the
       tip.~~ (not done: moved to 2261)
-- [x] ~~`fill` gives today's output for text that isn't a valid message:
+- [ ] ~~`fill` gives today's output for text that isn't a valid message:
       the existing tests in `text.rs` pass with only the new `lang`
       argument added.~~ (not done: moved to 3218)
-- [x] ~~Every text of the toy's and hello-grid's English parses (the new
+- [ ] ~~Every text of the toy's and hello-grid's English parses (the new
       tests).~~ (not done: moved to 3218)
 - [x] The profiles screen still says "There can be at most 8
       profiles." (`crates/ui/src/screens/profiles/tests.rs`, line 232),

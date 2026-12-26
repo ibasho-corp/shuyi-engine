@@ -21,6 +21,7 @@ use crate::prelude::*;
 
 /// What a text box asks the system keyboard for.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextAsk {
     /// What the text is for, shown with the keyboard ("Name"), already in
     /// the player's language.
@@ -29,6 +30,18 @@ pub struct TextAsk {
     pub text: String,
     /// The most characters the box takes.
     pub max_chars: u16,
+}
+
+impl TextAsk {
+    /// Asks for up to `max_chars` characters for `prompt`, from no text:
+    /// assign [`text`](Self::text) to start from some.
+    pub fn new(prompt: impl Into<String>, max_chars: u16) -> Self {
+        Self {
+            prompt: prompt.into(),
+            text: String::new(),
+            max_chars,
+        }
+    }
 }
 
 /// What the player did with the system keyboard.
@@ -115,11 +128,18 @@ mod tests {
     use super::*;
 
     fn name(text: &str) -> TextAsk {
-        TextAsk {
-            prompt: "Name".into(),
-            text: text.into(),
-            max_chars: 12,
-        }
+        let mut ask = TextAsk::new("Name", 12);
+        ask.text = text.into();
+        ask
+    }
+
+    #[test]
+    fn an_ask_starts_from_no_text() {
+        let ask = TextAsk::new("Name", 12);
+        assert_eq!(
+            (ask.prompt.as_str(), ask.text.as_str(), ask.max_chars),
+            ("Name", "", 12)
+        );
     }
 
     #[test]

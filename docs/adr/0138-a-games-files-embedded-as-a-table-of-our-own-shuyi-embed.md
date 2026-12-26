@@ -5,6 +5,8 @@
 - **Related tickets:** 2215; 2087 (`files!` and `Embedded`), 3300 (the
   packed build), 2204 (the pack)
 - **Amends:** ADR-0119 §3 (what `files!` expands to)
+- **Governs:** `crates/embed/`, `crates/embed-macros/`,
+  `crates/assets/src/bundle.rs`
 
 ## Context
 

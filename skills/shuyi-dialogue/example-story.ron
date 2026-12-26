@@ -1,0 +1,64 @@
+// The story variables of shuyi-dialogue, a script of contract commands run
+// on a game made with `shuyi new <dir> --template blank`: a farming game's
+// shopkeeper who remembers the festival. `@var` declares a variable,
+// `@set` sets it in a reply's reaction, and `@if` tests it when the scene
+// reaches it; `check` names a variable never declared and a value of the
+// wrong type, each with its line.
+Example(
+    template: "blank",
+    steps: [
+        // The worked example's stage and screen, playing the shop's scene.
+        Write(to: "crates/game/files/talk.dlg", from: "example/shop.dlg"),
+        Write(to: "crates/game/src/stages.rs", from: "example/stages.rs"),
+        Write(to: "crates/game/src/stages/talk.rs", from: "example/talk.rs"),
+        // A test that loads an older save, and RON to read its text.
+        Write(to: "crates/game/tests/old_save.rs", from: "example/old_save.rs"),
+        Edit(
+            file: "Cargo.toml",
+            find: "\n\n[workspace.lints.rust]\n",
+            replace: "\n# The saves' text.\nron = \"0.12\"\n\n[workspace.lints.rust]\n",
+        ),
+        Edit(
+            file: "crates/game/Cargo.toml",
+            find: "[dev-dependencies]\n",
+            replace: "[dev-dependencies]\n# An older save's text, read in tests/old_save.rs.\nron.workspace = true\n",
+        ),
+        Edit(
+            file: "crates/game/files/en.ron",
+            find: "    \"title.help\": \"{Cancel} leave\",\n",
+            replace: "    \"title.help\": \"{Cancel} leave\",\n\n    // The talk: how to read on, and who speaks.\n    \"talk.next\": \"{Confirm} next\",\n    \"character.guide\": \"Guide\",\n",
+        ),
+        Shuyi(args: ["import", "crates/game/files/talk.dlg"], expect: [
+            Is("/result/read_as/0/kind", "dialogue"),
+        ]),
+        Shuyi(args: ["check"], expect: [Is("/result/errors", "[]")]),
+        // Asked about the festival, the reaction sets `$festival_done`, and
+        // the `@if` after the choice plays its first part.
+        Shuyi(args: ["run", "--script", "Enter Enter Enter Enter Enter Enter Enter", "--frames", "1"], expect: [
+            Holds("/result/frame", "Come back for the harvest."),
+        ]),
+        // Just looking: nothing sets it, and the `@else` part plays.
+        Shuyi(args: ["run", "--script", "Enter Enter Enter Down Enter Enter", "--frames", "1"], expect: [
+            Holds("/result/frame", "Mind the step."),
+        ]),
+        // A variable never declared: `check` names the line that reads it.
+        Edit(file: "crates/game/files/talk.dlg", find: "@if $festival_done and", replace: "@if $festival and"),
+        Shuyi(args: ["check"], ok: false, expect: [
+            Holds("/result/errors/0/message", "$festival is never declared"),
+            Is("/result/errors/0/line", "18"),
+        ]),
+        Edit(file: "crates/game/files/talk.dlg", find: "@if $festival and", replace: "@if $festival_done and"),
+        // A number set to a true-or-false: the line that sets it.
+        Edit(file: "crates/game/files/talk.dlg", find: "@set $festival_done = true", replace: "@set $festival_done = 1"),
+        Shuyi(args: ["check"], ok: false, expect: [
+            Holds("/result/errors/0/message", "$festival_done is a true-or-false"),
+            Is("/result/errors/0/line", "14"),
+        ]),
+        Edit(file: "crates/game/files/talk.dlg", find: "@set $festival_done = 1", replace: "@set $festival_done = true"),
+        Shuyi(args: ["check"], expect: [Is("/result/errors", "[]")]),
+        // An older save, loaded and reconciled with the declarations: a
+        // value of another type reset, a cut variable dropped, a new one
+        // added (`old_save_is_reconciled`).
+        Cargo(args: ["test", "--test", "old_save"]),
+    ],
+)

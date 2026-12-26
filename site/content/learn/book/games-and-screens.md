@@ -107,6 +107,40 @@ on the stack, and you see two of them:
 
 {{ shot(example="hello-grid", name="dialogue", alt="Hello, Grid's stage with a text box over its bottom: the box says it is a small grid, twelve tiles by ten, with walls and a goal in the top right, and names the key that goes on. The stage shows above it") }}
 
+### How the change looks
+
+A change of screen is a cut: the next frame shows the new screen. For a fade, ask for a
+look in the same `update` that answers with the `Transition`, as you ask for a sound:
+`ctx.transition_look(TransitionLook::fade(400, background))`, where `background` is a
+colour such as `ctx.palette.engine(EngineColor::Background)`.
+
+The stack changes at once, so the new screen runs from the next frame. What you see
+fades from the last frame into `background`, then out of it into the new screen, over
+400 milliseconds, and the presses made meanwhile are dropped. In a test nothing moves by
+time alone, so a look is a cut there and the test reads the new screen as before.
+`frame-png --keys … --wait 0.2` shows it half way, and its summary names it:
+`play, fade 542/1000`.
+
+Two more looks change the picture a cell at a time. `TransitionLook::wipe(300,
+Edge::Left)` brings the new screen in from the left edge, a column at a time (`Edge` is in the
+prelude, beside `TransitionLook`; `Top` and `Bottom` go a row at a time).
+`TransitionLook::dissolve(400)` shows the new screen's cells scattered across the frame,
+in the order the one-bit screen dithers in, until all of them show. Each cell brings the
+pictures drawn over it, cut at the cell's edge. Add `.through(color)` to either one to
+go through blank cells of that colour half way, as a fade goes through its colour. The
+new screen's backdrop shows the whole time, so when the backdrop changes too, use a fade.
+
+### Shaking and flashing the frame
+
+A hit can shake the whole frame, and a blast can flash it. A screen asks in `update`, as
+it asks for a sound: `ctx.shake(Shake::new(600))` moves the frame up to 4 pixels and
+settles within a second, and `ctx.flash(Flash::new(white, 150))` covers it in `white`,
+fading over 150 milliseconds. Both are in the prelude, and both are look only: a test
+drops them, and `frame-png` shows them. The player's settings rule them whatever a screen
+asks: the shake strength scales a shake, `Motion::Reduced` shakes nothing (and plays a
+wipe or a dissolve as a fade), flashing off makes a flash a quarter as strong, and no
+more than three flashes start in a second.
+
 ## Asking the screen below
 
 Often a screen wants to ask something and act on the answer: "Leave the garden?". You
@@ -206,6 +240,15 @@ the `LOOPSTART` and `LOOPLENGTH` tags many music tools write, and the cue wins w
 both say. `ctx.music_clock` follows it round. A backend that can only loop whole files
 plays the whole track, and the log says so once; the game needs nothing else for it.
 
+With the engine's own sound, `ctx.music_clock` counts from when the sound output takes the
+track, not from when it was asked for. A machine whose sound device has been quiet a while
+can take a second or more to wake, and plays the track from its start then: the clock waits
+with it, so a scene kept in time with the music stays in time, and so does
+`ctx.voice_playing()`. The game doesn't wait for the device meanwhile: its frames go on
+being drawn, a title screen's included, while the first sound loads. On a machine with no
+sound device the output still takes the track at once, unheard, the clock runs as if it
+were heard, and the log says once that the game runs silent.
+
 A game can also make a sound while it runs, from samples rather than a file: a synth, a
 mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,
 samples)` makes the samples a cue, and from then on it plays as a cue of the manifest
@@ -281,8 +324,8 @@ lends an empty list, for a line with only actions to fill in.
 
 ## Every screen, on a list
 
-`game()` names every screen the game can show (its `.screens(…)`, in
-[chapter 1](@/learn/book/quick-start.md#what-it-is-made-of)). `cargo shuyi check
+`game()` names every screen the game can show (its `.screens(…)`, as [A new
+game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo shuyi check
 --target` checks the controls of each screen on that list, so a new screen goes on it.
 
 ## The engine's own screens and widgets
@@ -290,6 +333,38 @@ lends an empty list, for a line with only actions to fill in.
 Before writing a screen, look for it in the engine. The options screen, key rebinding,
 the layout picker and player profiles are in `shuyi::ui::screens`, and a menu, a list's
 focus, a question box, name entry and word wrap are in `shuyi::ui::widgets`.
+
+So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
+prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
+`RunOver` says how the run ended, in a title and the lines you give it, and offers play
+again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
+`RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
+such as `Label::key("over.score").with_arg("score", 12)`.
+
+Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as it
+is uncovered, as [asking the screen below](#asking-the-screen-below) does:
+`result.and_then(ScreenResult::take::<RunChoice>)`. Their words are keys in your language
+file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
+`over.title` and `over.help`, each help line naming the player's keys as `{confirm}` and
+`{cancel}`. `examples/snake` uses both.
+
+A game with levels has a ready-made level select too, `LevelSelect` in
+`shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
+`LevelSelect::new(|ctx| ctx.game.own.levels.len(), |ctx, n| Box::new(Board::new(ctx, n)))`,
+and the options' rows if it should offer them, `.with_options(option_rows)`; with that
+after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
+([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
+
+It lists every level, those past the furthest reached dim and not yet open, and Options
+under them when you give the options' rows. Confirm opens a level, and Cancel goes back
+to the screen below. A level's screen pops with `LevelWon(n)` when it's won, and the
+select opens the next level, moves to it, and keeps it in the player's storage
+([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
+the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
+and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
+`{Cancel}`). A long list scrolls where the screen has few rows.
+
+A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
@@ -314,6 +389,23 @@ other part; the Lines tab jumps to any text box, or to the one a typed line numb
 in; a strip over the scene shows the file, the line and how the line is said; and the
 Problems tab lists what the format's checks and yours find, with the file and line,
 while the last good version keeps playing.
+
+A scene can remember, too. `@var $paid false` at the top of a `.dlg` file declares a
+**story variable** and its default, `@set $paid = true` sets it as the scene reaches that
+line, and `@if $paid` tests it there, so a reply's reaction can change what is said
+after the choice. Your game keeps the story in its own save as a `StoryState`, plays a
+scene over it with `DialoguePlayer::with_story`, and takes back what the scene set with
+`story_changes()`. After loading a save, `story.reconcile(&decls)` brings it in line
+with today's `@var` lines: a new variable at its default, a value whose type changed
+reset to its default, a variable no longer declared gone, and what changed returned for
+your log. In the preview, each true-or-false variable a scene's tests read has
+a switch, at its default first. The `shuyi-dialogue` skill has the whole format.
+
+The format's own checks are yours to add to. `parsed.walk(|at| …)` visits every step of
+a scene once, with its line, inside replies and `@if` blocks too, so a directive of your
+own can be checked at the line it is on. And if your font has only ASCII, say so in your
+limits, `.with_text_chars(TextChars::Ascii)`: a writer's curly quote is then an error at
+its column, with the straight one suggested.
 
 The engine has the program's screen, `DialoguePreview`. You hand it what only your game
 knows, with the trait `PreviewGame`: the rules your scenes are checked against, and the
@@ -381,16 +473,31 @@ A feature is an optional part of a crate.
 play, kind of game, scripted rules), each with its status, and `cargo shuyi add <module>` turns one on
 in the game's `Cargo.toml` and copies its skill into `.claude/skills/`.
 
-A game installs the modules it turned on once, with `.modules(shuyi::enabled_modules)`
-on its `BasicGame`, so turning one on needs no change to its code. A module joins the
-running game with hooks of its own, functions the engine calls at set moments, and
+A few parts of the default engine are for some kinds of game only, so each is a
+feature of `shuyi` too, but one that is *on* by default: the grid map (`grid`),
+dialogue and its preview (`dialogue`), cinematics (`cinematic`) and the bots that
+play and balance a turn game (`bots`). A game that keeps `shuyi`'s default features
+has them all, and needs to know nothing more. A game that doesn't use one, a puzzle
+game in real time with no map, say, turns the defaults off and names what it keeps:
+
+```toml
+shuyi = { version = "0.1", default-features = false, features = ["std", "app", "system-languages", "dialogue"] }
+```
+
+Its build then compiles none of the other kits, and their names stay out of its docs.
+
+A game installs the modules it turned on once, with `.modules(|_| shuyi::enabled_modules())`
+on its `BasicGame`, so turning one on needs no change to its code. Given the context, it can
+make one from `ctx.game.own`. A module joins the running game with hooks, functions the
+engine calls at set moments, and
 keeps its state on the context, where `ctx.module_state::<T>()` finds it.
 
 Some modules join nothing: they are libraries the game's rules call. `shuyi-script`
 (feature `script`) is one. It runs rules a game's modders write as text, in the
 language [Rhai](https://rhai.rs), on a view the rules hand it, and gives back plain
 values the rules turn into commands. A script can't change the game, read a clock or
-draw a random number, so a replay with scripted rules stays exact.
+draw a random number, so a replay with scripted rules stays exact. Every run ends: one that
+does too much stops with an error your rules handle.
 
 ## A test of it
 
@@ -512,6 +619,17 @@ as the player left it: its last size and whether it filled the screen, kept on t
 computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
 fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
 `shuyi_app` have the details.
+
+A game with a debug menu of its own sets its hook on the default hooks, field by field:
+
+{{ snippet(file="src/screens.rs", anchor="hooks") }}
+
+The engine's types that may gain a field or a variant later (hooks, configs, the views a
+skin paints, the choices of a setting) can't be built from outside the engine by naming
+every field, nor matched without a `_` arm. Each has a constructor for what it can't be
+without (`ScreenHook::new`, `MenuItemView::new`, `ThreatView::new`), and the rest is
+assigned, or set with a `with_` method in a `const` (`AudioConfig::DEFAULT.with_move_cue("tick")`).
+A new field or variant in a later engine is then never a change to your game.
 
 ## Check yourself
 

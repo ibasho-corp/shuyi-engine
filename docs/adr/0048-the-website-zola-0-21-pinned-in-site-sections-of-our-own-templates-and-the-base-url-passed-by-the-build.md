@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-10-26
 - **Related tickets:** 2801, 2802–2809, 2811
+- **Governs:** `site/`, `.github/workflows/pages.yml`,
+  `.github/actions/setup-zola/`
 
 ## Context
 
@@ -50,7 +52,8 @@ build tool's license too: that is why mdBook (MPL-2.0) was rejected.
    Pages site's `html_url` from the API, so a custom domain (2807)
    changes only what GitHub answers. Every link is made from the base
    URL (`get_url`, `@/` links, `page.permalink`); no file in `site/`
-   names `zafnok.github.io`. `site/check-build.sh` builds twice with two
+   names the site's host (`shuyi.dev` since 2807, or a Pages address).
+   `site/check-build.sh` builds twice with two
    base URLs and fails if either output names the other's, and fails if
    a page loads a script, a stylesheet, a font or an image from another
    host.

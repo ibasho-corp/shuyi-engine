@@ -273,7 +273,7 @@
           }
         },
         "engine": {
-          "description": "The engine checkout read, `/`-separated.",
+          "description": "The folder read, `/`-separated: the engine's checkout, or the copy\nof the catalog in its `shuyi` package.",
           "type": "string"
         },
         "modules": {
@@ -331,6 +331,11 @@
           "description": "Not started until the plan says.",
           "type": "string",
           "const": "parked"
+        },
+        {
+          "description": "Its crate begun and usable, its example not passing CI yet. Last,\nso the variants before it keep their discriminants.",
+          "type": "string",
+          "const": "building"
         }
       ]
     }

@@ -5,7 +5,7 @@
 use shuyi_ui::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use shuyi_ui::audio::{Gains, GroupGains, SoundGroups};
 use shuyi_ui::frame::glyph_buffer::Cell;
-use shuyi_ui::input::{Chord, Key};
+use shuyi_ui::input::{Chord, CursorShape, Key};
 
 use super::*;
 use crate::audio::CopyId;
@@ -308,12 +308,16 @@ fn the_platform_keeps_the_last_frame_it_was_shown() {
     };
     frame.fullscreen = true;
     frame.scale = ScaleMode::Fit;
+    frame.typing = true;
+    frame.cursor = CursorShape::Hand;
     p.present(&frame);
     let kept = Presented::Game {
         buffer: b,
         background: Rgb::new(1, 2, 3),
         fullscreen: true,
         scale: ScaleMode::Fit,
+        typing: true,
+        cursor: CursorShape::Hand,
     };
     assert_eq!(p.last_frame(), Some(&kept));
     p.present(&Frame::new(Show::Errors("no font")));
@@ -403,10 +407,10 @@ fn the_storage_is_handed_over_once_then_a_fresh_one() {
 
 #[test]
 fn the_scripted_keyboard_answers_each_opening_in_turn() {
-    let ask = |text: &str| TextAsk {
-        prompt: "Name".into(),
-        text: text.into(),
-        max_chars: 8,
+    let ask = |text: &str| {
+        let mut ask = TextAsk::new("Name", 8);
+        ask.text = text.into();
+        ask
     };
     let keyboard = ScriptedKeyboard::new([TextAnswer::Typed("Ada".into())]);
     let mut p = HeadlessPlatform::new().with_keyboard(keyboard);
@@ -586,6 +590,8 @@ fn the_game_constructor_builds_what_a_literal_built() {
         background: Rgb::new(1, 2, 3),
         fullscreen: true,
         scale: ScaleMode::Integer,
+        typing: false,
+        cursor: CursorShape::Arrow,
     };
     assert_eq!(Presented::game(glyphs, Rgb::new(1, 2, 3), true), literal);
 }

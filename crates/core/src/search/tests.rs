@@ -1,5 +1,6 @@
-//! Tests of the level solver on two small fixture games: a counter that
-//! `+2` and `×3` commands move toward a target, and a maze.
+//! Tests of the level solver on three small fixture games: a counter that
+//! `+2` and `×3` commands move toward a target, a maze, and a walker that
+//! counts its turns.
 
 use alloc::string::{String, ToString};
 use alloc::vec;
@@ -112,6 +113,15 @@ impl TurnRules for Counter {
     }
 }
 
+impl SearchKey for Counter {
+    /// All the rules read: not `poison`, which only `Serialize` reads.
+    type Key = (u32, u32, bool, Option<u32>);
+
+    fn search_key(&self) -> Self::Key {
+        (self.value, self.target, self.times_first, self.refuse_at)
+    }
+}
+
 /// The counter's goal: on the target.
 const HIT: fn(&End) -> bool = |end| *end == End::Hit;
 
@@ -162,8 +172,100 @@ impl TurnRules for Maze {
     }
 }
 
+impl SearchKey for Maze {
+    /// The whole maze: it has nothing the rules don't read.
+    type Key = Self;
+
+    fn search_key(&self) -> Self {
+        self.clone()
+    }
+}
+
 /// Any outcome.
 const ANY: fn(&()) -> bool = |()| true;
+
+/// A walker on an open map that counts its turns, as a game whose turn
+/// limit `play` reads does, and has no luck. A `None` command waits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct Walker {
+    width: i32,
+    height: i32,
+    at: Pos,
+    goal: Pos,
+    turn: u32,
+}
+
+impl Walker {
+    /// A walker at the top left of an open `width` × `height` map, toward
+    /// `goal`, on turn 0.
+    fn new(width: i32, height: i32, goal: Pos) -> Self {
+        Self {
+            width,
+            height,
+            at: Pos::new(0, 0),
+            goal,
+            turn: 0,
+        }
+    }
+
+    /// Whether `pos` is on the map.
+    fn on(&self, pos: Pos) -> bool {
+        (0..self.width).contains(&pos.x) && (0..self.height).contains(&pos.y)
+    }
+
+    /// How many cells the map has, all free.
+    fn cells(&self) -> u32 {
+        u32::try_from(self.width * self.height).unwrap()
+    }
+}
+
+impl TurnRules for Walker {
+    type Command = Option<Dir>;
+    type Event = Pos;
+    type Error = ();
+    type Outcome = ();
+
+    fn check(&self, step: &Option<Dir>) -> Result<(), ()> {
+        let to = step.map_or(self.at, |dir| self.at.step(dir));
+        if self.outcome().is_none() && self.on(to) {
+            Ok(())
+        } else {
+            Err(())
+        }
+    }
+
+    fn apply(&mut self, step: &Option<Dir>) -> Result<Vec<Pos>, ()> {
+        self.check(step)?;
+        if let Some(dir) = step {
+            self.at = self.at.step(*dir);
+        }
+        self.turn += 1;
+        Ok(vec![self.at])
+    }
+
+    /// The steps that stay on the map, then waiting.
+    fn legal_commands(&self) -> Vec<Option<Dir>> {
+        Dir::ALL
+            .into_iter()
+            .map(Some)
+            .chain([None])
+            .filter(|step| self.check(step).is_ok())
+            .collect()
+    }
+
+    fn outcome(&self) -> Option<()> {
+        (self.at == self.goal).then_some(())
+    }
+}
+
+impl SearchKey for Walker {
+    /// Everything but the turn, which nothing reads.
+    type Key = (i32, i32, Pos, Pos);
+
+    fn search_key(&self) -> Self::Key {
+        (self.width, self.height, self.at, self.goal)
+    }
+}
 
 /// A maze from rows: `#` a wall, `@` the start, `>` the goal.
 fn maze(rows: &[&str]) -> Maze {
@@ -185,32 +287,39 @@ fn maze(rows: &[&str]) -> Maze {
     Maze { walls, at, goal }
 }
 
-/// The answer of a solver of `start`, every state given one hash.
-fn one_hash<R, G>(start: &R, goal: G, limits: Limits) -> Answer<R::Command>
+/// The answer of `solver`, every state given one hash.
+fn one_hash<R, G>(mut solver: Solver<R, G>) -> Answer<R::Command>
 where
-    R: TurnRules + Clone + Eq + Serialize,
+    R: TurnRules + Clone,
     R::Command: Clone,
     G: Fn(&R::Outcome) -> bool,
 {
-    let mut solver = Solver::new(start.clone(), goal, limits);
-    solver.hash = |_| Ok(StateHash(0));
+    solver.store.hash = |_| Ok(StateHash(0));
     Ok(solver
         .step(u32::MAX)?
         .expect("a slice of u32::MAX units answers"))
 }
 
-/// `solve`'s answer, checked equal to one with every state given one hash.
+/// `solve`'s answer, checked equal to `solve_keyed`'s (a fixture with no
+/// turn in its state, whose key tells its states apart as `Eq` does), and
+/// to both with every state given one hash.
 fn both<R, G>(start: &R, goal: G, limits: Limits) -> Answer<R::Command>
 where
-    R: TurnRules + Clone + Eq + Serialize,
+    R: SearchKey + Clone + Eq + Serialize,
     R::Command: Clone + fmt::Debug + PartialEq,
     G: Fn(&R::Outcome) -> bool + Copy,
 {
     let answer = solve(start, goal, limits);
     assert_eq!(
-        one_hash(start, goal, limits),
+        one_hash(Solver::new(start.clone(), goal, limits)),
         answer,
         "one hash for every state"
+    );
+    assert_eq!(solve_keyed(start, goal, limits), answer, "keyed");
+    assert_eq!(
+        one_hash(Solver::keyed(start.clone(), goal, limits)),
+        answer,
+        "keyed, one hash for every key"
     );
     answer
 }
@@ -422,6 +531,99 @@ fn every_answer_counts_its_states() {
     assert_eq!(states, [1, 2, 3]);
 }
 
+#[test]
+fn a_turn_in_the_state_keeps_a_state_per_turn_and_a_key_finds_each_place_once() {
+    // An open 20 × 20 map, its goal 30 steps from the start (19 + 11).
+    let walker = Walker::new(20, 20, Pos::new(19, 11));
+    let Ok(Solve::Solved { commands, states }) = solve_keyed(&walker, ANY, Limits::DEFAULT) else {
+        panic!("not solved");
+    };
+    assert_eq!(commands.len(), 30);
+    assert!(states <= walker.cells(), "{states} states");
+    let mut end = walker.clone();
+    for step in &commands {
+        end.apply(step).unwrap();
+    }
+    assert_eq!(end.outcome(), Some(()));
+    // The whole state keeps a place per turn: well past the map's cells.
+    let limit = Limits::DEFAULT.with_states(10 * walker.cells());
+    assert!(matches!(
+        solve(&walker, ANY, limit),
+        Ok(Solve::LimitReached { .. })
+    ));
+    let Ok(Solve::Solved {
+        commands: whole,
+        states: whole_states,
+    }) = solve(&walker, ANY, Limits::DEFAULT)
+    else {
+        panic!("not solved");
+    };
+    assert_eq!(whole, commands, "the same shortest line");
+    assert!(
+        whole_states > 10 * states,
+        "{whole_states} against {states}"
+    );
+}
+
+#[test]
+fn a_goal_out_of_reach_never_ends_a_search_of_turns_and_a_key_exhausts_the_map() {
+    // The goal is off the map, and the walker can wait forever.
+    let walker = Walker::new(20, 20, Pos::new(25, 25));
+    assert_eq!(
+        solve(&walker, ANY, Limits::DEFAULT),
+        Ok(Solve::LimitReached { states: 100_000 })
+    );
+    assert_eq!(
+        solve_keyed(&walker, ANY, Limits::DEFAULT),
+        Ok(Solve::Exhausted {
+            states: walker.cells()
+        })
+    );
+}
+
+#[test]
+fn two_states_with_equal_keys_and_different_turns_are_kept_once() {
+    // A 1 × 1 map: the walker can only wait, and its child is its own key
+    // on turn 1.
+    let walker = Walker::new(1, 1, Pos::new(5, 5));
+    let mut child = walker.clone();
+    child.apply(&None).unwrap();
+    assert_ne!(child, walker);
+    assert_eq!(child.search_key(), walker.search_key());
+    let mut solver = Solver::keyed(walker.clone(), ANY, Limits::DEFAULT);
+    // A keyed solver hashes the key, so the two share a hash; a whole-state
+    // solver hashes the state, turn and all.
+    let key_hash = state_hash(&walker.search_key());
+    assert_eq!((solver.store.hash)(&walker), key_hash);
+    assert_eq!((solver.store.hash)(&child), key_hash);
+    let whole = Solver::new(walker.clone(), ANY, Limits::DEFAULT);
+    assert_eq!((whole.store.hash)(&child), state_hash(&child));
+    assert_ne!(state_hash(&child), key_hash);
+    assert_eq!(solver.step(1), Ok(Some(Solve::Exhausted { states: 1 })));
+    assert_eq!(solver.states(), 1);
+    assert_eq!(
+        solve(&walker, ANY, Limits::DEFAULT.with_states(5)),
+        Ok(Solve::LimitReached { states: 5 })
+    );
+}
+
+#[test]
+fn slicing_a_keyed_search_never_changes_its_answer() {
+    for goal in [Pos::new(9, 6), Pos::new(12, 12)] {
+        let walker = Walker::new(10, 10, goal);
+        let whole = solve_keyed(&walker, ANY, Limits::DEFAULT);
+        for units in [1, 7, u32::MAX] {
+            let mut solver = Solver::keyed(walker.clone(), ANY, Limits::DEFAULT);
+            let answer = loop {
+                if let Some(answer) = solver.step(units).transpose() {
+                    break answer;
+                }
+            };
+            assert_eq!(answer, whole, "{units} units a slice");
+        }
+    }
+}
+
 /// A random maze up to 4 × 3: its walls, start and goal.
 fn random_maze() -> impl Strategy<Value = Maze> {
     (2u16..=4, 2u16..=3)
@@ -467,9 +669,8 @@ fn brute_force(m: &Maze, depth: u32) -> bool {
         })
 }
 
-/// The answer of a solver of `m` stepped by `slices` in turn.
-fn sliced(m: &Maze, slices: &[u32]) -> Answer<Dir> {
-    let mut solver = Solver::new(m.clone(), ANY, Limits::DEFAULT);
+/// The answer of `solver` stepped by `slices` in turn.
+fn sliced(mut solver: Solver<Maze, fn(&()) -> bool>, slices: &[u32]) -> Answer<Dir> {
     // A maze up to 4 × 3 keeps at most 12 states, each slice expands one
     // or more: 100 slices are plenty, and a search that never answers
     // fails here instead of hanging.
@@ -516,8 +717,17 @@ proptest! {
         slices in proptest::collection::vec(1u32..4, 1..6),
     ) {
         let whole = solve(&m, ANY, Limits::DEFAULT);
-        prop_assert_eq!(sliced(&m, &[1]), whole.clone());
-        prop_assert_eq!(sliced(&m, &slices), whole.clone());
-        prop_assert_eq!(sliced(&m, &[u32::MAX]), whole);
+        for keyed in [false, true] {
+            let solver = || if keyed {
+                Solver::keyed(m.clone(), ANY, Limits::DEFAULT)
+            } else {
+                Solver::new(m.clone(), ANY, Limits::DEFAULT)
+            };
+            prop_assert_eq!(sliced(solver(), &[1]), whole.clone());
+            prop_assert_eq!(sliced(solver(), &slices), whole.clone());
+            prop_assert_eq!(sliced(solver(), &[u32::MAX]), whole.clone());
+        }
     }
 }
+
+mod dead_ends;

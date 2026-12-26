@@ -205,14 +205,16 @@ None.
       state fails at the first sample, naming its frame; without it,
       the pair passes.
 - [x] `stage-loop.long.ron` plays at least 200,000 frames of Hello,
-      Grid and passes, ~~and the job's summary shows its table~~ (not
-      done: the job runs only once `long-run.yml` is on main; the table
-      it posts was checked locally).
-- [x] ~~`long-run.yml` runs on `workflow_dispatch`, passes on main~~,
-      and zizmor finds nothing new in it (not done: a workflow is
-      dispatched only from main; see the completion notes).
+      Grid and passes.
+- [ ] ~~The job's summary shows its table.~~ (not done: the job runs only
+      once `long-run.yml` is on main; the table it posts was checked
+      locally)
+- [x] zizmor finds nothing new in `long-run.yml`.
+- [ ] ~~`long-run.yml` runs on `workflow_dispatch` and passes on main.~~
+      (not done: a workflow is dispatched only from main; see the
+      completion notes)
 - [x] A long scenario with an unknown field is refused naming the field.
-- [x] ~~The public API listing changes only by `Harness::keep_logs` (an
+- [ ] ~~The public API listing changes only by `Harness::keep_logs` (an
       addition)~~ (not done: `Session`, a public trait, gains three
       defaulted methods too; all additions, see Deviations).
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

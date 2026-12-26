@@ -3,7 +3,7 @@ id: "1132"
 title: "Parked: The engine's community files and contribution policy"
 type: infra
 milestone: "Parked: community"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: blocked
 blocked_by: ["game#1131"]
@@ -13,7 +13,7 @@ completed:
 
 # 1132 — Community files and contribution policy
 
-> **Parked** (Nick, 2026-11-01: "for 1132 I will probably make it post-MVP if I get any traction otherwise park as well"): the release no longer waits for it, and outside pull requests stay closed. It comes back if the engine gets traction and Nick says so. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-11-01: "for 1132 I will probably make it post-MVP if I get any traction otherwise park as well"): the release no longer waits for it, and outside pull requests stay closed. It comes back if the engine gets traction and Nick says so: 2859 asks him for the number, and 2860 measures it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 ## Context
 
@@ -23,7 +23,7 @@ until the first public release, then pull requests under a Developer
 Certificate of Origin. This ticket asks Nick, unless the game's 0059
 has settled it by then.
 
-The research (the game repository's [feasibility report](https://github.com/Zafnok/visions-of-shuyi/blob/main/docs/engine/feasibility.md)) found two things:
+The research (the game repository's [feasibility report](https://github.com/ibasho-corp/visions-of-shuyi/blob/main/docs/engine/feasibility.md)) found two things:
 
 - Engines that welcome AI-written code attract low-quality pull
   requests. Godot's foundation banned them from its own repository in
@@ -40,8 +40,8 @@ website a Community page, `site/content/community.md`, which links the
 repository, its issues and `CONTRIBUTING.md`; this ticket adds the rest
 there.
 
-2005 writes a short `SECURITY.md` and has Nick turn on private
-vulnerability reporting, the channel it names.
+**From 4248 (done):** a short `SECURITY.md` is at the root. It names
+private vulnerability reporting, which is on (checked 2026-12-22).
 
 ## Nick input
 
@@ -69,25 +69,20 @@ take it out of *Still open*.
   accepted, the DCO sign-off if chosen, and that the gates are the
   review. It covers how AI-assisted work is judged and that issues come
   first for large changes. It links the ADR on agent-written code and
-  provenance that 2847 writes (the GPL-in-a-session rule and the
-  license-text check); if 2847 is not done yet, it says only that
-  AI-assisted work is judged by the gates.
+  provenance (ADR-0250, written by 2847: the GPL-in-a-session rule and
+  the license-text check).
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and issue and PR
   templates.
-- **Either order with 2849:** if 2849 is done, `CODE_OF_CONDUCT.md`, the
-  issue forms, the PR template and `SECURITY.md` exist; check them
-  against Nick's contribution policy and change only what the policy
-  changes; if not, write them as this Scope says (2849 then adds only
-  what is missing).
-- **Either order with 3529:** if 3529 is done, the answer on who may
-  send code (DCO, CLA, the relicensing promise) is in
-  `docs/decisions.md`, and this ticket doesn't ask it again and only
-  turns it on; if not, ask it here as the Nick input says.
-- `SECURITY.md`, which 2005 writes (this ticket writes it if it lands
-  first), with:
-  - a *Supported versions* line: before the first release, `main` only;
-    after it, the latest 0.x release only, with no backports or LTS
-    (2005's version policy; Bevy too supports only its latest minor
+- **From 3529 (done):** the code of conduct, the issue forms and the PR
+  template stay here (`D-2026-12-19.7`). Who
+  may send code (a DCO, a CLA, a relicensing promise) was left to be
+  decided when outside pull requests are wanted (`D-2026-12-19.10`), so
+  this ticket asks it, as the Nick input says. Nick expects no outside
+  contributors.
+- `SECURITY.md`, which exists (4248, done): this ticket only adds what
+  is missing of:
+  - a *Supported versions* line: the latest 0.x release only, with no backports or LTS
+    (ADR-0254 §9; Bevy too supports only its latest minor
     version);
   - how to report: GitHub's private vulnerability reporting (the
     Security tab's "Report a vulnerability", which 2005's setup turns
@@ -95,11 +90,10 @@ take it out of *Still open*.
   - the response time: best effort with no number, unless Nick chose one
     in 2016 (`docs/decisions.md`);
   - a link to the threat model for untrusted files (`docs/formats.md`,
-    *Untrusted files*, from 2020). It says that, for a file the engine
-    reads, a panic, memory or time without bound, or two different
-    results from the same bytes is a security bug to report privately.
-    **Either order with 2020:** if 2020 isn't done, `SECURITY.md` leaves
-    this out, and 2020 adds the link when it lands.
+    *Untrusted files*, written by 3552, done). It says that, for a file
+    the engine reads, a panic, memory or time without bound, or two
+    different results from the same bytes is a security bug to report
+    privately.
 - **If 2016 is done:** `CONTRIBUTING.md` and `SECURITY.md` link
   `GOVERNANCE.md`, and
   `GOVERNANCE.md`'s line on security reports gets a link to
@@ -138,8 +132,7 @@ take it out of *Still open*.
 - [ ] `docs/decisions.md` has Nick's contribution policy, and *Still
       open* no longer lists it.
 - [ ] `SECURITY.md` has the supported versions, the private channel and
-      the response time, and the link to *Untrusted files* if
-      2020 is done.
+      the response time, and the link to *Untrusted files*.
 - [ ] The repository shows the community files in GitHub's community
       profile.
 - [ ] All gates pass.

@@ -157,7 +157,7 @@ None.
 - [x] A failing `start` (a game that doesn't build) is `completed` with
       the error result and the `SH` code `start` answers today.
 - [x] `tasks/get` of an unknown id is `-32602`.
-- [x] ~~Checked by hand in Claude Code (step 6).~~ (not done: a worktree session's server is the main checkout's, which forwards to the worktree's, so Claude Code sees tasks only with 3440; checked over stdio with the same messages, see the notes)
+- [ ] ~~Checked by hand in Claude Code (step 6).~~ (not done: a worktree session's server is the main checkout's, which forwards to the worktree's, so Claude Code sees tasks only with 3440; checked over stdio with the same messages, see the notes)
 - [x] All gates in the `run-gates` skill pass.
 
 ## Tests required

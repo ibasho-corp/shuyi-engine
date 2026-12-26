@@ -6,6 +6,10 @@
 //! without errors, the game's text is checked against its font atlas
 //! ([`GameTools::font_atlas`], `shuyi_assets::font::undrawn`): a character
 //! the atlas can't draw is an error. It passes when there are no errors.
+//! A problem the game's `check` marks as a warning
+//! ([`ContentError::as_warning`]) is listed apart, in `warnings`, and
+//! doesn't fail it: the atlas check still runs when the list holds
+//! warnings alone.
 //!
 //! `check --target <id>` checks instead that the game fits target `id`,
 //! or every target its `shuyi.ron` lists with `--target all`
@@ -23,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::font;
 use shuyi_assets::target::Color;
+use shuyi_ui::input::fit::{Controls, FitRule};
 
 use super::codes::Code;
 use super::target::{self, Level, TargetReport};
@@ -70,6 +75,11 @@ pub struct CheckOutput {
     /// Every error of the game's content, in the order the game's
     /// validators found them (none with a target).
     pub errors: Vec<Problem>,
+    /// Every warning of the game's content, in the order its `check`
+    /// found them: a problem it marked as one, which doesn't fail the
+    /// check (none with a target).
+    #[serde(default)]
+    pub warnings: Vec<Problem>,
     /// Each target checked, with its problems (none without a target).
     #[serde(default)]
     pub targets: Vec<TargetReport>,
@@ -89,15 +99,20 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
             ),
         };
     }
-    let found = game.check().and_then(|mut errors| {
+    let found = game.check().and_then(|found| {
+        let (warnings, mut errors): (Vec<_>, Vec<_>) =
+            found.into_iter().partition(|problem| problem.warning);
         let loaded = errors.is_empty();
+        if let Some(project) = &input.project {
+            errors.extend(super::verify::problems(&project.root));
+        }
         if input.baked {
             errors.extend(bake::check_baked(game)?);
         }
-        Ok((errors, loaded))
+        Ok((errors, warnings, loaded))
     });
     match found {
-        Ok((mut errors, loaded)) => {
+        Ok((mut errors, warnings, loaded)) => {
             let mut atlas_limit = None;
             if loaded {
                 match undrawn(game) {
@@ -118,6 +133,7 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
             limits.extend(atlas_limit.map(str::to_owned));
             let output = CheckOutput {
                 errors,
+                warnings: warnings.iter().map(Problem::from).collect(),
                 targets: Vec::new(),
             };
             Answer::new(Op::Check, output.errors.is_empty(), output, limits)
@@ -154,6 +170,38 @@ fn undrawn(game: &dyn GameTools) -> Result<Option<Vec<ContentError>>, (Code, Str
     Ok(Some(font::undrawn(&atlas, &lang.lang)))
 }
 
+/// The controls `game`'s tools give, for the check of each target's
+/// inputs; none, with a line in `limits`, when there are no tools or they
+/// offer none. Controls that don't load refuse the whole check, with
+/// their code and why.
+fn controls_of(
+    game: Option<&dyn GameTools>,
+    limits: &mut Vec<String>,
+) -> Result<Option<Box<dyn Controls>>, (Code, String)> {
+    match game.map(GameTools::controls) {
+        Some(Some(Ok(controls))) => Ok(Some(controls)),
+        Some(Some(Err(e))) => {
+            let error = format!("the game's controls don't load: {e}");
+            Err((code_of(&e), error))
+        }
+        Some(None) => {
+            limits.push(
+                "the controls aren't checked: the game's tools don't offer them \
+                 (GameTools::controls)"
+                    .to_owned(),
+            );
+            Ok(None)
+        }
+        None => {
+            limits.push(format!(
+                "the controls aren't checked: they need the game's tools, and {FILE} names no \
+                 game tool program (`game`)"
+            ));
+            Ok(None)
+        }
+    }
+}
+
 /// `check --target`: how the game of `config` (the project at `root`)
 /// fits the targets `input` asks for; its controls and a one-bit target's
 /// patterns too with its tools, `game`.
@@ -172,27 +220,12 @@ pub fn targets(
     };
     let mut reports = Vec::new();
     let mut limits = Vec::new();
-    let controls = match game.map(GameTools::controls) {
-        Some(Some(Ok(controls))) => Some(controls),
-        Some(Some(Err(e))) => {
-            let error = format!("the game's controls don't load: {e}");
-            return Answer::failed(Op::Check, code_of(&e), error);
-        }
-        Some(None) => {
-            limits.push(
-                "the controls aren't checked: the game's tools don't offer them \
-                 (GameTools::controls)"
-                    .to_owned(),
-            );
-            None
-        }
-        None => {
-            limits.push(format!(
-                "the controls aren't checked: they need the game's tools, and {FILE} names no \
-                 game tool program (`game`)"
-            ));
-            None
-        }
+    // Whether a target was refused for having no keyboard, in a game that
+    // takes no controller: the answer then carries that problem's code.
+    let mut no_keyboard = false;
+    let controls = match controls_of(game, &mut limits) {
+        Ok(controls) => controls,
+        Err((code, why)) => return Answer::failed(Op::Check, code, why),
     };
     let app = config
         .app
@@ -210,7 +243,9 @@ pub fn targets(
         }
         let mut problems = target::check_target(id, setting, &profile.profile);
         if let Some(controls) = &controls {
-            problems.extend(target::controls(id, controls.fit(&profile.profile)));
+            let found = controls.fit(&profile.profile);
+            no_keyboard |= found.iter().any(|p| p.rule == FitRule::NoKeyboard);
+            problems.extend(target::controls(id, found));
         }
         if profile.profile.display.color == Color::OneBit {
             match game.map(|game| game.one_bit(id)) {
@@ -252,9 +287,15 @@ pub fn targets(
     let ok = !reports.iter().any(TargetReport::failed);
     let output = CheckOutput {
         errors: Vec::new(),
+        warnings: Vec::new(),
         targets: reports,
     };
-    Answer::new(Op::Check, ok, output, limits)
+    let answer = Answer::new(Op::Check, ok, output, limits);
+    if no_keyboard {
+        answer.with_code(codes::NO_KEYBOARD)
+    } else {
+        answer
+    }
 }
 
 /// `check`'s arguments (`--json` taken out): none, `--baked`, or
@@ -315,18 +356,25 @@ fn targets_text(reports: &[TargetReport]) -> String {
     out
 }
 
-/// What `check` found, for people.
+/// What `check` found, for people: the verdict, read from the errors
+/// alone, each error, then each warning.
 pub fn text(output: &CheckOutput) -> String {
     if !output.targets.is_empty() {
         return targets_text(&output.targets);
     }
-    if output.errors.is_empty() {
-        return "check: OK\n".to_owned();
-    }
-    let mut out = format!("check: {} error(s)\n", output.errors.len());
+    let warnings = output.warnings.len();
+    let mut out = match (output.errors.len(), warnings) {
+        (0, 0) => "check: OK\n".to_owned(),
+        (0, _) => format!("check: OK, {warnings} warning(s)\n"),
+        (errors, 0) => format!("check: {errors} error(s)\n"),
+        (errors, _) => format!("check: {errors} error(s), {warnings} warning(s)\n"),
+    };
     for error in &output.errors {
         // Writing to a `String` can't fail.
         let _ = writeln!(out, "  {error}");
+    }
+    for warning in &output.warnings {
+        let _ = writeln!(out, "  warning: {warning}");
     }
     out.push_str(&codes::help_lines(&output.errors));
     out
@@ -386,6 +434,62 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_warning_passes_and_is_listed_apart_and_an_error_beside_it_fails() {
+        let warning = ContentError::new("files/stage.map", "not proved").as_warning();
+        let game = Fake {
+            check: Ok(vec![warning.clone()]),
+            lang: Ok(russian("Жa")),
+            font_atlas: Some(Ok(ascii_and(""))),
+            ..Fake::default()
+        };
+        // The atlas check still runs: the list holds a warning alone.
+        let answer = check(&game, &CheckInput::default());
+        assert!(!answer.ok, "the atlas lacks Ж");
+        let out = answer.result.as_ref().unwrap();
+        assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+        assert_eq!(out.errors[0].file, "ru/ui.ron");
+        assert_eq!(out.warnings.len(), 1);
+        let drawn = Fake {
+            font_atlas: Some(Ok(ascii_and("Ж"))),
+            ..game
+        };
+        let answer = check(&drawn, &CheckInput::default());
+        assert!(answer.ok, "{:?}", answer.result);
+        assert_eq!(answer.exit_code(), 0);
+        let out = answer.result.as_ref().unwrap();
+        assert_eq!(out.errors, Vec::<Problem>::new());
+        assert_eq!(out.warnings[0].file, "files/stage.map");
+        assert_eq!(out.warnings[0].message, "not proved");
+        assert!(answer.limits.is_empty(), "{:?}", answer.limits);
+        assert_eq!(
+            text(out),
+            "check: OK, 1 warning(s)\n  warning: files/stage.map: not proved\n"
+        );
+        // An error beside the warning fails, and both are listed.
+        let both = Fake {
+            check: Ok(vec![warning, ContentError::new("a.ron", "bad").at(2, None)]),
+            ..Fake::default()
+        };
+        let answer = check(&both, &CheckInput::default());
+        assert!(!answer.ok);
+        let out = answer.result.as_ref().unwrap();
+        assert_eq!(
+            text(out),
+            "check: 1 error(s), 1 warning(s)\n  a.ron:2: bad\n  warning: files/stage.map: not \
+             proved\n"
+        );
+    }
+
+    #[test]
+    fn checks_json_always_has_warnings_and_reads_an_answer_without_them() {
+        let answer = check(&Fake::default(), &CheckInput::default());
+        let json = serde_json::to_value(answer.result.as_ref().unwrap()).unwrap();
+        assert_eq!(json["warnings"], serde_json::json!([]));
+        let old: CheckOutput = serde_json::from_str(r#"{"errors": []}"#).unwrap();
+        assert_eq!(old.warnings, Vec::<Problem>::new());
+    }
+
     /// English's `menu.title`, and the pack `ru`, whose `menu.title` is
     /// written `title`.
     fn russian(title: &str) -> Lang {
@@ -403,22 +507,11 @@ mod tests {
             (info_path.as_str(), info),
             (ui_path.as_str(), ui.as_str()),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let rules = PackRules::new(
             |_, _| None,
             &shuyi_assets::dialogue::NoTokens,
-            shuyi_assets::dialogue::DialogueLimits {
-                box_width: 40,
-                box_lines: 3,
-                max_text: 200,
-                max_option: 30,
-                min_options: 2,
-                max_options: 4,
-                max_reaction_texts: 3,
-            },
+            shuyi_assets::dialogue::DialogueLimits::new(40, 3).with_max_text(200),
             &shuyi_assets::font::CellWidths::NARROW,
         );
         from_files(&files, None, str::to_owned, &rules).unwrap()
@@ -498,18 +591,13 @@ mod tests {
         let source =
             format!(r#"(tips: [(id: "a", trigger: "jumped", title: {title:?}, text: "x")])"#);
         let widths = CellWidths::of(atlas);
-        let rules = TipRules {
-            limits: TipLimits {
-                text_lines: 1,
-                line_chars: 10,
-                title_chars: 6,
-                how_lines: 0,
-            },
-            widths: &widths,
-            placeholder: &|_| true,
-            face_problem: &|_| None,
-            default_face: "calm",
-        };
+        let rules = TipRules::new(
+            TipLimits::new(10, 1).with_title_chars(6),
+            &widths,
+            &|_| true,
+            &|_| None,
+            "calm",
+        );
         from_source::<String>("tips.ron", &source, &rules)
             .err()
             .unwrap_or_default()
@@ -838,6 +926,79 @@ mod tests {
             answer.error.as_deref(),
             Some("the game's controls don't load: keymap.ron: bad")
         );
+    }
+
+    /// ADR-0246: a game that takes no controller is refused a target with
+    /// no keyboard, by a code of its own; a target with one passes.
+    #[test]
+    fn a_game_that_takes_no_controller_is_refused_a_target_with_no_keyboard() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {
+    "playdate": (frame: (400, 240), scale: integer, text_px: 16),
+    "desktop": (frame: (400, 240), scale: integer, text_px: 16),
+})"#,
+        )
+        .unwrap();
+        let root = Path::new(".");
+        let game = Fake {
+            controls: Some(Ok(())),
+            no_controller: true,
+            ..Fake::default()
+        };
+        let refused = targets(&config, root, &on("playdate"), Some(&game));
+        assert!(!refused.ok);
+        assert_eq!(refused.code.as_deref(), Some("SH3027"));
+        assert_eq!(refused.code.as_deref(), Some(codes::NO_KEYBOARD.0));
+        assert_eq!(
+            refused.help.as_deref(),
+            codes::help_of("SH3027"),
+            "the code's own help"
+        );
+        // The problem is in the target's report, about the target itself.
+        let out = refused.result.as_ref().unwrap();
+        let error = out.targets[0].problems.last().unwrap();
+        assert_eq!(
+            (error.level, error.check, error.setting.as_str()),
+            (Level::Error, TargetCheck::Controls, "targets.\"playdate\"")
+        );
+        assert!(
+            text(out).contains(
+                "  error: playdate: targets.\"playdate\": the game takes no controller, and \
+                 playdate has no keyboard: nothing there plays it"
+            ),
+            "{}",
+            text(out)
+        );
+        // For people: the report, then the code with its title and help.
+        let said = refused.to_text(text);
+        assert!(
+            said.contains(
+                "check: error[SH3027]: The game takes no controller, and the target has no \
+                 keyboard"
+            ),
+            "{said}"
+        );
+        // A target with a keyboard passes, with no code.
+        let desktop = targets(&config, root, &on("desktop"), Some(&game));
+        assert!(desktop.ok, "{:?}", desktop.result);
+        assert_eq!(desktop.code, None);
+        // Asked about both, the answer fails by the code, and each target
+        // has its own report.
+        let all = targets(&config, root, &on("all"), Some(&game));
+        assert!(!all.ok);
+        assert_eq!(all.code.as_deref(), Some("SH3027"));
+        let out = all.result.as_ref().unwrap();
+        assert!(!out.targets[0].failed(), "desktop");
+        assert!(out.targets[1].failed(), "playdate");
+        // The same game taking a controller fails as before, with no code:
+        // its keymap has no table for the Playdate.
+        let taking = Fake {
+            controls: Some(Ok(())),
+            ..Fake::default()
+        };
+        let answer = targets(&config, root, &on("playdate"), Some(&taking));
+        assert!(!answer.ok);
+        assert_eq!(answer.code, None);
     }
 
     /// A skin of three teams, two of them on one pattern, and text in a

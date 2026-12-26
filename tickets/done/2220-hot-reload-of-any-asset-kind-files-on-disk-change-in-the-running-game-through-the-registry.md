@@ -172,9 +172,9 @@ None.
 - [x] With the headless backend's script, a changed palette file is seen
       by the game on the next frame (a harness test).
 - [x] A changed image that a sprite sheet reads reloads the sheet.
-- [x] ~~If 1124 is done, a changed map and a changed TSX tileset it reads
+- [ ] ~~If 1124 is done, a changed map and a changed TSX tileset it reads
       reload through `Hot<TileMap>` (a harness test).~~ (not done: 1124 is parked, and its clause now adds the test)
-- [x] ~~If 2318 is done, a reloaded map shows its note in the `layout`
+- [ ] ~~If 2318 is done, a reloaded map shows its note in the `layout`
       channel (a test).~~ (not done: 2318 is parked, and its clause now adds the note)
 - [x] A broken file keeps the old value, and its error names the file
       and line (a test).

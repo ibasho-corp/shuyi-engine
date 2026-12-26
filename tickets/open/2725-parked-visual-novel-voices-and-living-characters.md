@@ -1,11 +1,12 @@
 ---
 id: "2725"
-title: "Parked: Visual novel voices and living characters: a voice per line id, mouths that move with it, and eyes that blink"
+title: "Visual novel voices and living characters: a voice per line id, mouths that move with it, and eyes that blink"
 type: feature
 milestone: "Engine: visual novels"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2722", "2723", "2231", "2342", "2226", "2344", "2210"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2725 — Voices, moving mouths and blinking eyes
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -171,6 +172,9 @@ None.
   builds it for this ticket to use).
 
 **Out (do not do):**
+- follow-ups written on 2026-12-20 for what the lines below leave out
+  (`docs/ROADMAP.md`, *A game-vocabulary list*): 3166 (phoneme lip sync,
+  for 3D faces);
 - lip sync from phonemes, and any analysis at run time;
 - recording or generating voices;
 - voices for the example's story (2726);

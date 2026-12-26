@@ -128,6 +128,7 @@ pub fn to_channel(v: f32) -> u8 {
 /// which of its palette's names each one is
 /// ([`engine_name`](ColorSet::engine_name)).
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
 pub enum EngineColor {
     /// Text.
     Text,
@@ -191,7 +192,7 @@ impl EngineColor {
     message = "`{Self}` is not a set of colors: it doesn't implement `ColorSet`",
     label = "write `impl ColorSet for {Self}`, or use the engine's `EngineColor`",
     note = "a color set lists its colors in `ALL`, each with its palette's `name` and its `index`; most games draw with the engine's `EngineColor`",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/frame-and-skins/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
 pub trait ColorSet: Copy + 'static {
     /// Every color of the set, each at its [`index`](Self::index).
@@ -410,9 +411,7 @@ pub(crate) mod tests {
 
     /// A palette file of `pairs`.
     pub(crate) fn def(pairs: &[(&str, [u8; 3])]) -> PaletteDef {
-        PaletteDef {
-            colors: pairs.iter().map(|&(n, c)| (n.to_owned(), c)).collect(),
-        }
+        PaletteDef::new(pairs.iter().map(|&(n, c)| (n.to_owned(), c)).collect())
     }
 
     /// A palette with the engine's names and a little more: what the

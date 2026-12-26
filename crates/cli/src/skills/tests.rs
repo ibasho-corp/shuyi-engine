@@ -8,7 +8,7 @@ fn skill_md(name: &str, description: &str, metadata: &str, body: &str) -> String
     )
 }
 
-const GOOD: &str = "Start a game. Use when making one. Not for an engine change.";
+const GOOD: &str = "Use when making one. Starts a game. Not for an engine change.";
 
 #[test]
 fn the_sentence_games_files_hold_when_examples_were_left_out_is_pinned() {
@@ -44,10 +44,24 @@ fn good(name: &str, body: &str) -> Skill {
 }
 
 fn pack(skills: Vec<Skill>) -> Pack {
-    Pack {
-        skills,
-        not_skills: Vec::new(),
-    }
+    Pack::new(skills)
+}
+
+#[test]
+fn a_pack_is_its_skills_as_given_and_no_other_folder() {
+    let skills = vec![skill("shuyi-test", &[]), skill("shuyi-gates", &[])];
+    let pack = Pack::new(skills.clone());
+    assert_eq!(pack.skills, skills);
+    assert_eq!(pack.not_skills, Vec::<String>::new());
+}
+
+/// What `check` finds in `pack` that fails, as lines: [`found`]'s but
+/// its warnings.
+fn failures(pack: &Pack) -> Vec<String> {
+    found(pack, None)
+        .into_iter()
+        .filter(|p| !p.contains(": warning: "))
+        .collect()
 }
 
 /// What `check` finds in `pack`, as lines, against this `shuyi`'s
@@ -126,6 +140,9 @@ fn the_frontmatter_needs_its_name_when_and_when_not_and_a_version() {
              `Not …`",
             "shuyi-new/SKILL.md:1: metadata.version: give the skill a version, a string of \
              numbers and dots (\"1.0\")",
+            "shuyi-new/SKILL.md:1: warning: description: open with `Use when …`, then one \
+             clause of what it covers, then `Not for …`: a harness that cuts a long \
+             description keeps its start",
         ]
     );
     let md = skill_md("Bad--Name", GOOD, "  version: \"v1\"\n", "");
@@ -164,9 +181,9 @@ fn a_command_that_shuyi_lacks_is_named_with_its_line() {
 fn a_link_must_name_a_file_of_the_pack_and_never_main() {
     let body = "[gone](references/gone.md), [out](../../docs/contract.md), \
                 [root](/AGENTS.md), [skill](../shuyi-gone/SKILL.md), [folder](references/), \
-                [main](https://github.com/Zafnok/shuyi-engine/blob/main/AGENTS.md) and \
-                <https://github.com/Zafnok/shuyi-engine/tree/main/docs>; the repository, \
-                https://github.com/Zafnok/shuyi-engine, is fine. `[code](nope.md)` too.\n";
+                [main](https://github.com/ibasho-corp/shuyi-engine/blob/main/AGENTS.md) and \
+                <https://github.com/ibasho-corp/shuyi-engine/tree/main/docs>; the repository, \
+                https://github.com/ibasho-corp/shuyi-engine, is fine. `[code](nope.md)` too.\n";
     let mut skill = good("shuyi-test", body);
     skill.files.insert(
         "references/a.md".to_owned(),
@@ -188,10 +205,10 @@ fn a_link_must_name_a_file_of_the_pack_and_never_main() {
             "shuyi-test/SKILL.md:9: ../shuyi-gone/SKILL.md: no such file in the skill pack"
                 .to_owned(),
             format!(
-                "shuyi-test/SKILL.md:9: https://github.com/Zafnok/shuyi-engine/blob/main/AGENTS.md: {main}"
+                "shuyi-test/SKILL.md:9: https://github.com/ibasho-corp/shuyi-engine/blob/main/AGENTS.md: {main}"
             ),
             format!(
-                "shuyi-test/SKILL.md:9: https://github.com/Zafnok/shuyi-engine/tree/main/docs: {main}"
+                "shuyi-test/SKILL.md:9: https://github.com/ibasho-corp/shuyi-engine/tree/main/docs: {main}"
             ),
         ]
     );
@@ -209,13 +226,17 @@ fn a_skill_too_long_says_so() {
     );
     let pack = pack(vec![skill("shuyi-long", &[(FILE, &md), (EXAMPLE, "")])]);
     let problems = found(&pack, None);
-    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert_eq!(problems.len(), 3, "{problems:?}");
     assert!(
-        problems[0].contains("description: 1085 characters, over 1024"),
+        problems[0].contains("description: 1086 characters, over 1024"),
         "{problems:?}"
     );
     assert!(
-        problems[1].starts_with("shuyi-long/SKILL.md: 508 lines, over 500: move the detail"),
+        problems[1].contains(": warning: description: 1086 characters, over 350"),
+        "{problems:?}"
+    );
+    assert!(
+        problems[2].starts_with("shuyi-long/SKILL.md: 508 lines, over 500: move the detail"),
         "{problems:?}"
     );
 }
@@ -265,7 +286,7 @@ fn only_a_skill_of_the_engines_pack_needs_a_worked_example() {
         found(&pack(vec![skill("level-design", &[(FILE, &own)])]), None),
         Vec::<String>::new()
     );
-    let own = md("level-design", "Lay out a level. Use when making one.");
+    let own = md("level-design", "Use when making a level. Lays one out.");
     assert_eq!(
         found(&pack(vec![skill("level-design", &[(FILE, &own)])]), None),
         [
@@ -392,6 +413,42 @@ fn a_retired_code_is_named_and_a_live_one_is_not() {
 }
 
 #[test]
+fn the_line_cap_holds_for_the_copy_a_game_made_without_examples_gets() {
+    // Eight lines of frontmatter and a blank one, then the body: the
+    // copy without the worked example is two lines longer (ticket 3995).
+    let at = |lines: usize| {
+        let md = skill_md(
+            "shuyi-capped",
+            GOOD,
+            "  version: \"1.0\"\n",
+            &"line\n".repeat(lines - 8),
+        );
+        assert_eq!(md.lines().count(), lines);
+        let with_example = skill("shuyi-capped", &[(FILE, &md), (EXAMPLE, "")]);
+        assert_eq!(
+            with_example
+                .without_examples()
+                .text()
+                .unwrap()
+                .lines()
+                .count(),
+            lines + 2
+        );
+        failures(&pack(vec![with_example]))
+    };
+    assert_eq!(at(MAX_LINES - 2), Vec::<String>::new());
+    let problems = at(MAX_LINES);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with(
+            "shuyi-capped/SKILL.md: 500 lines, and 502 in the copy a game made without the \
+             worked examples gets (`shuyi new --no-examples`), over 500: move the detail"
+        ),
+        "{problems:?}"
+    );
+}
+
+#[test]
 fn each_length_at_its_limit_passes_and_one_more_fails() {
     let name = format!("shuyi-{}", "a".repeat(MAX_NAME - 6));
     let description = format!("{GOOD} {}", "x".repeat(MAX_DESCRIPTION - GOOD.len() - 1));
@@ -399,8 +456,9 @@ fn each_length_at_its_limit_passes_and_one_more_fails() {
     let body = "line\n".repeat(MAX_LINES - 8);
     let md = skill_md(&name, &description, "  version: \"1.0\"\n", &body);
     assert_eq!(md.lines().count(), MAX_LINES);
-    let at_limit = skill(&name, &[(FILE, &md), (EXAMPLE, "")]);
-    assert_eq!(found(&pack(vec![at_limit]), None), Vec::<String>::new());
+    // No worked example: a game's copy is the pack's file as it is.
+    let at_limit = skill(&name, &[(FILE, &md)]);
+    assert_eq!(failures(&pack(vec![at_limit])), Vec::<String>::new());
     let longer = format!("{name}a");
     let md = skill_md(
         &longer,
@@ -408,10 +466,7 @@ fn each_length_at_its_limit_passes_and_one_more_fails() {
         "  version: \"1.0\"\n",
         &format!("{body}line\n"),
     );
-    let problems = found(
-        &pack(vec![skill(&longer, &[(FILE, &md), (EXAMPLE, "")])]),
-        None,
-    );
+    let problems = failures(&pack(vec![skill(&longer, &[(FILE, &md)])]));
     assert_eq!(problems.len(), 3, "{problems:?}");
     assert!(
         problems[0].ends_with("name: longer than 64 characters"),
@@ -441,6 +496,53 @@ fn each_length_at_its_limit_passes_and_one_more_fails() {
         compatibility(MAX_COMPATIBILITY + 1),
         ["shuyi-c/SKILL.md:1: compatibility: longer than 500 characters"]
     );
+}
+
+/// What `check` finds in a pack of one skill described by `description`,
+/// as the engine's own pack (`engine_pack`) or a game's.
+fn found_described(description: &str, engine_pack: bool) -> Vec<String> {
+    let md = skill_md("shuyi-d", description, "  version: \"1.0\"\n", "");
+    let pack = pack(vec![skill("shuyi-d", &[(FILE, &md), (EXAMPLE, "")])]);
+    let mut against = Against::this_shuyi(None).unwrap();
+    against.engine_pack = engine_pack;
+    check(&pack, &against)
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+#[test]
+fn a_description_opens_with_when_and_is_short_in_the_engines_pack_and_warns_in_a_games() {
+    let opens = "shuyi-d/SKILL.md:1: description: open with `Use when …`, then one clause of \
+                 what it covers, then `Not for …`: a harness that cuts a long description keeps \
+                 its start";
+    // An inventory first, then when: the harness's list cuts the when.
+    let inventory = "Starts a game, with its tools and gates. Use when making one. Not for an \
+                     engine change.";
+    assert_eq!(found_described(inventory, true), [opens]);
+    assert_eq!(
+        found_described(inventory, false),
+        [opens.replacen(": description", ": warning: description", 1)]
+    );
+    // At the limit, it passes; one more, it fails in the engine's pack and
+    // warns in a game's.
+    let at_limit = format!("{GOOD} {}", "x".repeat(SHORT_DESCRIPTION - GOOD.len() - 1));
+    assert_eq!(at_limit.chars().count(), SHORT_DESCRIPTION);
+    assert_eq!(found_described(&at_limit, true), Vec::<String>::new());
+    assert_eq!(found_described(&at_limit, false), Vec::<String>::new());
+    let long = format!("{at_limit}x");
+    let over = "shuyi-d/SKILL.md:1: description: 351 characters, over 350: move the inventory \
+                into the body";
+    assert_eq!(found_described(&long, true), [over]);
+    assert_eq!(
+        found_described(&long, false),
+        [over.replacen(": description", ": warning: description", 1)]
+    );
+    // A warning fails nothing: the problem says so.
+    let md = skill_md("shuyi-d", inventory, "  version: \"1.0\"\n", "");
+    let pack = pack(vec![skill("shuyi-d", &[(FILE, &md), (EXAMPLE, "")])]);
+    let against = Against::this_shuyi(None).unwrap();
+    assert!(check(&pack, &against).iter().all(|p| p.warning));
 }
 
 #[test]

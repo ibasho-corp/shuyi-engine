@@ -57,7 +57,11 @@ impl<B: AsRef<[u8]>> WavSource<B> {
         };
         let reader = WavReader::new(Cursor::new(bytes)).map_err(|e| malformed(&e))?;
         let spec = reader.spec();
-        let format = PcmFormat::new(spec.sample_rate, u32::from(spec.channels), limits)?;
+        let format = PcmFormat::new(
+            spec.sample_rate,
+            pcm::Channels::from_count(u32::from(spec.channels))?,
+            limits,
+        )?;
         let kind = match (spec.sample_format, spec.bits_per_sample) {
             (SampleFormat::Int, 8) => Kind::Int8,
             (SampleFormat::Int, 16) => Kind::Int16,

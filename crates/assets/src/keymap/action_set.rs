@@ -58,11 +58,67 @@ impl UiAction {
 /// The keymap file, the keymap, held keys and repeat, the player's saved
 /// bindings and help text are all built on it, never on one game's
 /// actions.
+///
+/// # Example
+///
+/// A game's actions: two moves that repeat while held, and a jump and a
+/// back that the engine's menus take for their confirm and cancel.
+///
+/// ```
+/// use shuyi_assets::keymap::{ActionSet, Chord, UiAction};
+///
+/// #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+/// enum Action {
+///     Up,
+///     Down,
+///     Jump,
+///     Back,
+/// }
+///
+/// impl ActionSet for Action {
+///     type Group = ();
+///     const ALL: &[Self] = &[Self::Up, Self::Down, Self::Jump, Self::Back];
+///
+///     fn name(self) -> &'static str {
+///         match self {
+///             Self::Up => "Up",
+///             Self::Down => "Down",
+///             Self::Jump => "Jump",
+///             Self::Back => "Back",
+///         }
+///     }
+///     fn is_repeatable(self) -> bool {
+///         matches!(self, Self::Up | Self::Down)
+///     }
+///     fn is_required(self) -> bool {
+///         true
+///     }
+///     fn is_rebindable(self) -> bool {
+///         true
+///     }
+///     fn group(self) {}
+///     fn ui(self) -> Option<UiAction> {
+///         Some(match self {
+///             Self::Up => UiAction::Up,
+///             Self::Down => UiAction::Down,
+///             Self::Jump => UiAction::Confirm,
+///             Self::Back => UiAction::Cancel,
+///         })
+///     }
+///     fn fixed_keys() -> &'static [(Chord, Self)] {
+///         &[]
+///     }
+/// }
+///
+/// // The keymap file names each action; a menu reads Back as its cancel.
+/// assert_eq!(Action::from_name("Jump"), Some(Action::Jump));
+/// assert_eq!(Action::for_ui(UiAction::Cancel), Some(Action::Back));
+/// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a set of actions: it doesn't implement `ActionSet`",
     label = "write `impl ActionSet for {Self}`, or use the engine's `UiAction`",
     note = "an action set is an enum of the game's actions, deriving `Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug`, which lists them in `ALL` and names each for the keymap file",
-    note = "the book's chapter: https://zafnok.github.io/shuyi-engine/learn/book/actions/"
+    note = "the book's chapter: https://shuyi.dev/learn/book/actions/"
 )]
 #[doc(alias = "InputMap")]
 #[doc(alias = "ButtonInput")]
@@ -111,6 +167,15 @@ pub trait ActionSet: Copy + Ord + Eq + Hash + Debug + 'static {
     /// The first action that [`ui`](Self::ui) maps to `ui`, if any.
     fn for_ui(ui: UiAction) -> Option<Self> {
         Self::ALL.iter().copied().find(|a| a.ui() == Some(ui))
+    }
+
+    /// The text key of its player-facing label (`key_bindings.action.undo`),
+    /// which the Key bindings screen's rows show
+    /// (`KeyBindingsScreen::all`), if it has one. `None` by default: a set
+    /// written by hand gives its screen its rows itself. `shuyi::action_set!`
+    /// writes `key_bindings.action.<its name in snake case>`.
+    fn label_key(self) -> Option<&'static str> {
+        None
     }
 }
 
@@ -255,6 +320,8 @@ mod tests {
             assert!(!action.is_repeatable());
         }
         assert!(!UiAction::ALL.iter().any(|a| a.is_debug()));
+        // `label_key`'s default: a set written by hand names no label.
+        assert!(UiAction::ALL.iter().all(|a| a.label_key().is_none()));
         assert_eq!(
             UiAction::fixed_keys(),
             [(Chord::plain(Key::Escape), UiAction::Cancel)]

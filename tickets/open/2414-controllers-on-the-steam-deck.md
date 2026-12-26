@@ -3,7 +3,7 @@ id: "2414"
 title: "Controllers on the Steam Deck: try gilrs and SDL3 on the Deck's controls and a pad, before SDL3 replaces gilrs"
 type: research
 milestone: "Engine: in-house platform"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2903"]
@@ -28,6 +28,9 @@ the Deck's controls reported as `PadKind::SteamDeck`.
 2903's probe is a scratch program: a macroquad window that asks for each
 button by position, the sticks, the triggers, both motors and an unplug,
 and logs what the library reported. The report says what it measured.
+
+Amended 2026-12-22 (audit): the Deck runs also record the signs 3012
+reads to choose its target.
 
 ## Nick input
 
@@ -54,6 +57,12 @@ About 2 minutes a run, six runs.
   tell `PadKind::SteamDeck` apart (3012).
 - Add a section to the 2903 report with the facts dated, and write what
   2402 and 3012 must change into their tickets.
+- The probe also prints what could tell a game it is on a Deck: the
+  environment variables `SteamDeck` and `XDG_CURRENT_DESKTOP`, and the
+  vendor and product names under `/sys/class/dmi/id`, in Game Mode and
+  in Desktop Mode. **Either order with 3012:** if 3012 is done, correct
+  its `is_deck` through a ticket if the signs differ; if not, write them
+  into 3012, which takes them.
 
 **Out (do not do):**
 - Changing the engine's code.

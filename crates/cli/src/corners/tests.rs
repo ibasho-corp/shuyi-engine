@@ -113,6 +113,67 @@ fn the_command_writes_a_rotated_sheet_that_check_then_passes() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// A Tiled recipe whose `.tsx` is in `tiles/kit/`, and its image beside it.
+const TILED: &str = r#"(
+    make: Tiled(tsx: "tiles/kit/farm.tsx", terrain: "soil"),
+    out: "tiles/soil-corners.png",
+)
+"#;
+
+/// A tileset of 16 tiles of 4 pixels, 4 across: tile `m`'s corners in
+/// soil are mix `m`'s, the others grass.
+fn farm_tsx() -> String {
+    let mut tiles = String::new();
+    for m in 0..16u8 {
+        let corner = |bit: u8| if m & bit == 0 { "0" } else { "1" };
+        let terrain = [8, 4, 2, 1].map(corner).join(",");
+        tiles.push_str(
+            &[
+                "  <tile id=\"",
+                &m.to_string(),
+                "\" terrain=\"",
+                &terrain,
+                "\"/>\n",
+            ]
+            .concat(),
+        );
+    }
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <tileset name=\"farm\" tilewidth=\"4\" tileheight=\"4\" columns=\"4\">\n\
+         \x20<image source=\"farm.png\" width=\"16\" height=\"16\"/>\n\
+         \x20<terraintypes><terrain name=\"grass\" tile=\"0\"/><terrain name=\"soil\" tile=\"15\"/></terraintypes>\n\
+         {tiles}</tileset>\n"
+    )
+}
+
+#[test]
+fn the_command_reads_a_tiled_recipes_tsx_and_its_image_beside_it() {
+    let (dir, file) = game("tiled", TILED);
+    fs::create_dir_all(dir.join("art/tiles/kit")).unwrap();
+    fs::write(dir.join("art/tiles/kit/farm.tsx"), farm_tsx()).unwrap();
+    let farm = pattern(16, 16);
+    let png = encode_png(farm.width, farm.height, &farm.rgba).unwrap();
+    fs::write(dir.join("art/tiles/kit/farm.png"), png).unwrap();
+    assert_eq!(main("shuyi", std::slice::from_ref(&file)), 0);
+    let out = dir.join("art/tiles/soil-corners.png");
+    let (w, h, rgba) = decode_png(&fs::read(&out).unwrap()).unwrap();
+    assert_eq!((w, h), (32, 8));
+    // Mix 9 is tile 9: column 1, row 2 of the tileset.
+    let at = |x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        rgba[i..i + 4].to_vec()
+    };
+    assert_eq!(at(4, 4), farm.pixel(4, 8).unwrap().to_vec());
+    assert_eq!(main("shuyi", &["--check".to_owned(), file.clone()]), 0);
+    // A terrain the `.tsx` doesn't have: the recipe's line, and the file.
+    fs::write(&file, TILED.replace("\"soil\"", "\"sand\"")).unwrap();
+    let e = run_check(&file).unwrap_err();
+    let missing = "tiles/kit/farm.tsx: no terrain \"sand\" (it has grass, soil)";
+    assert!(e.starts_with(&format!("{file}:2: {missing}")), "{e}");
+    fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn a_stale_or_missing_sheet_fails_the_check_and_says_how_to_remake_it() {
     let (dir, file) = game("stale", RECIPE);

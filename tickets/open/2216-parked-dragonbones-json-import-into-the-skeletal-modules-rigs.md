@@ -1,11 +1,12 @@
 ---
 id: "2216"
-title: "Parked: DragonBones JSON import into the skeletal module's rigs"
+title: "DragonBones JSON import into the skeletal module's rigs"
 type: feature
 milestone: "Engine: animation"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: blocked
+status: todo
 blocked_by: ["2105"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2216 — DragonBones JSON import
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): a follow-up of the parked skeletal module (2105), so it starts after 2105 is unparked and done. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -45,6 +46,9 @@ code copied from a runtime.
 Spine is not here: 2217 imports Spine's files. If Nick picks its path
 B (a reader of our own), either order with 2217: whichever lands first
 adds `shuyi_bones::import` and its feature, and the other reuses them.
+
+Amended 2026-12-22 (audit): IK constraints are read from the file if 4301
+is done, and are an error if not.
 
 ## Nick input
 
@@ -81,7 +85,12 @@ None.
     warning naming the JSON path.
   - Everything 2105 doesn't support is an error naming the JSON path:
     `scX` or `scY` other than 1, a skew (`skX ≠ skY`), mesh, armature
-    and bounding-box displays, IK, FFD and nested armatures.
+    and bounding-box displays, IK (unless 4301 is done), FFD and nested
+    armatures.
+- **Either order with 4301:** if 4301 is done, read the file's IK
+  constraints into its `IkConstraint`, with a hand-written fixture whose
+  posed foot reaches the target within one unit; if not, IK is an error
+  naming the JSON path, and 4301 reads it.
 - **`DragonBonesAtlas`**, a format of the `Atlas` kind (2222's, which 1123 imports into) for
   `*_tex.json` (`imagePath`, `SubTexture` with `name`, `x`, `y`,
   `width`, `height`, and `frameX`, `frameY`, `frameWidth`,
@@ -96,7 +105,7 @@ None.
 
 **Out (do not do):**
 - Spine (2217);
-- scale, skew, meshes, IK (2105 doesn't have them; a follow-up of 2105
+- scale, skew, meshes (2105 doesn't have them; a follow-up of 2105
   first);
 - keeping a Bézier `curve` as a curve: 2105's keys take an `Ease`, which
   has no curve through points. Keys that take the `Points` curve of

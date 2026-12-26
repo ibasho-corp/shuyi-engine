@@ -6,7 +6,7 @@ All notable changes to Shuyi Engine are in this file, written from `tickets/done
 
 ### Added
 
-- [Hot reload for baked assets](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2203-hot-reload-for-baked-assets.md) ([#41](https://github.com/Zafnok/shuyi-engine/pull/41))
+- [Hot reload for baked assets](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2203-hot-reload-for-baked-assets.md) ([#41](https://github.com/ibasho-corp/shuyi-engine/pull/41))
 
 ### Changed
 
@@ -15,28 +15,32 @@ All notable changes to Shuyi Engine are in this file, written from `tickets/done
 
 ## [0.2.0] - 2026-12-01
 
+### Security
+
+- shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc) ([Rebind keys at run time](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/ibasho-corp/shuyi-engine/pull/37)))
+
 ### Added
 
-- [Fixed-step timers](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md) ([#38](https://github.com/Zafnok/shuyi-engine/pull/38))
-- [Draw the scene](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2301-draw-the-scene.md) ([#34](https://github.com/Zafnok/shuyi-engine/pull/34))
-- [A \<tool> for \[agents\]](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2501-a--tool--for--agents-.md)
+- [Fixed-step timers](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md) ([#38](https://github.com/ibasho-corp/shuyi-engine/pull/38))
+- [Draw the scene](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2301-draw-the-scene.md) ([#34](https://github.com/ibasho-corp/shuyi-engine/pull/34))
+- [A \<tool> for \[agents\]](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2501-a--tool--for--agents-.md)
 
 ### Changed
 
-- **Breaking:** shuyi-core: `Timer::new`: pass the step as a `Step` ([Fixed-step timers](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md) ([#38](https://github.com/Zafnok/shuyi-engine/pull/38)))
-- **Behaviour:** shuyi-input: a key held at rebinding no longer fires. ([Rebind keys at run time](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/Zafnok/shuyi-engine/pull/37)))
+- **Breaking:** shuyi-core: `Timer::new`: pass the step as a `Step` ([Fixed-step timers](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md) ([#38](https://github.com/ibasho-corp/shuyi-engine/pull/38)))
+- **Behaviour:** shuyi-input: a key held at rebinding no longer fires. ([Rebind keys at run time](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/ibasho-corp/shuyi-engine/pull/37)))
 - 2 Sonar fixes
 - 1 other pull request
 
 ### Fixed
 
-- [Rebind keys at run time](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/Zafnok/shuyi-engine/pull/37))
+- [Rebind keys at run time](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2402-rebind-keys-at-run-time.md) ([#37](https://github.com/ibasho-corp/shuyi-engine/pull/37))
 
 ### Migration guide
 
 #### A timer takes its step as a Step, not a number.
 
-Since `0.2.0`: `Timer::new(u32)` → `Timer::new(Step)` ([Fixed-step timers](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md)).
+Since `0.2.0`: `Timer::new(u32)` → `Timer::new(Step)` ([Fixed-step timers](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2101-fixed-step-timers.md)).
 
 Before:
 
@@ -54,13 +58,13 @@ let t = Timer::new(Step::from_ticks(60));
 
 ### Added
 
-- [The website](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2801-the-website.md) ([#25](https://github.com/Zafnok/shuyi-engine/pull/25))
+- [The website](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2801-the-website.md) ([#25](https://github.com/ibasho-corp/shuyi-engine/pull/25))
 
 ### Changed
 
-- [The workspace](https://github.com/Zafnok/shuyi-engine/blob/main/tickets/done/2001-the-workspace.md) ([#30](https://github.com/Zafnok/shuyi-engine/pull/30))
+- [The workspace](https://github.com/ibasho-corp/shuyi-engine/blob/main/tickets/done/2001-the-workspace.md) ([#30](https://github.com/ibasho-corp/shuyi-engine/pull/30))
 - 1 Sonar fix
 
-[Unreleased]: https://github.com/Zafnok/shuyi-engine/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Zafnok/shuyi-engine/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Zafnok/shuyi-engine/releases/tag/v0.1.0
+[Unreleased]: https://github.com/ibasho-corp/shuyi-engine/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ibasho-corp/shuyi-engine/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/ibasho-corp/shuyi-engine/releases/tag/v0.1.0

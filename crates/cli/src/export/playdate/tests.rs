@@ -421,3 +421,26 @@ fn the_pack_and_audio_are_baked_from_the_editions_content_root_if_it_has_one() {
         "{refused:?}"
     );
 }
+
+#[test]
+fn the_audios_mark_stays_out_of_the_package() {
+    let dir = std::env::temp_dir().join(format!("shuyi-playdate-mark-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut cx = cx(true);
+    cx.out = dir.join("out");
+    let baked = cx.out.join(BAKED_AUDIO);
+    std::fs::create_dir_all(baked.join("audio")).unwrap();
+    std::fs::write(baked.join("audio/blip.wav"), b"w").unwrap();
+    std::fs::write(baked.join(AUDIO_MARKER), b"mark").unwrap();
+    let dirs = Dirs {
+        source: dir.join("source"),
+        obj: dir.join("obj"),
+        build: dir.join("build"),
+    };
+    std::fs::create_dir_all(&dirs.source).unwrap();
+    assert!(place_audio(&cx, &dirs).unwrap());
+    assert!(dirs.source.join("audio/blip.wav").is_file());
+    assert!(!dirs.source.join(AUDIO_MARKER).exists());
+    assert!(!baked.exists(), "the mark goes with the folder");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

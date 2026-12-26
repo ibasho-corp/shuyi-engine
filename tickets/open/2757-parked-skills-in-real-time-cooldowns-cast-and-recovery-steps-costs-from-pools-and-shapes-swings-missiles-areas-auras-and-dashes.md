@@ -1,11 +1,12 @@
 ---
 id: "2757"
-title: "Parked: Skills in real time: cooldowns, cast and recovery steps, costs from pools, and shapes (swings, missiles, areas, auras and dashes)"
+title: "Skills in real time: cooldowns, cast and recovery steps, costs from pools, and shapes (swings, missiles, areas, auras and dashes)"
 type: feature
 milestone: "Engine: action RPGs"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2756", "2750"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2757 — Skills in real time
 
-> **Parked** (Nick, 2026-10-22: "I also want support for roguelikes, and Diablo-likes"): like the other kinds of game, and the real-time work it builds on, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -29,6 +30,9 @@ MOBAs, twin-stick shooters, action roguelites, platformers' abilities
 
 It builds on 2756 (hitboxes, strikes, `ActionMath`) and 2750
 (`abilities.ron`, `Known`, costs from pools).
+
+Amended 2026-12-22 (audit): this ticket adds the dependency on `shuyi-rpg`,
+which 2756 left out.
 
 ## Nick input
 
@@ -59,6 +63,10 @@ None.
   (an event says why, for the HUD).
 - **Projectiles** as arena entities, stepped in the tick, in id order.
 - The golden fixture of the format gains rows with the new fields.
+- **The dependency on `shuyi-rpg`:** 2756 made `shuyi-action` without
+  it. This ticket adds `shuyi-rpg` (for 2750's `AbilityDefs`) to
+  `crates/action/Cargo.toml`, its edge in `tools/layers.ron`, and
+  `shuyi-rpg` to the `action-rpg` answer in `docs/modules.ron`.
 
 **Out (do not do):**
 - what skills do: the game's;

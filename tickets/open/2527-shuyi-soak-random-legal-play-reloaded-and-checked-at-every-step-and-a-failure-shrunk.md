@@ -3,7 +3,7 @@ id: "2527"
 title: "shuyi soak: a seeded bot plays random legal commands, the state is saved and reloaded at every step, the TurnRules contract and the game's invariants are checked, and a failure shrinks to a short record"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -79,6 +79,10 @@ It is cheap because it reuses `RandomBot`, `History`, `state_hash` and
 the `playtest` input. Nick placed this group after the MVP, not parked,
 on 2026-10-20 (`docs/decisions.md`, *a second comparison*).
 
+Amended 2026-12-22 (audit): the shrinker is one public
+`shuyi_core::shrink::ddmin` that later soaks share, and a shrunk list
+drops the commands that became illegal instead of being thrown away.
+
 ## Nick input
 
 None.
@@ -138,20 +142,43 @@ path, which `cargo xtask check-no-std` checks), beside `bots` and
   point, so the list doesn't play as made.
 - `shrink(start: &R, failure: Failure<R::Command>, checks, runs: u32) ->
   Shrunk<R::Command>`: the shortest list it finds that still fails the
-  same `Check`, by delta debugging over the commands (ddmin). It starts
-  from `failure.commands`, which already ends at the failing step, then
-  tries removing chunks, making the chunks smaller when none can go,
-  down to single commands. A candidate counts only if `commands` gives
-  `Failed` with the same `Check`; `Unplayable` and other checks are
-  dropped. At most `runs` candidates are run. `Shrunk { failure,
-  played: u32, complete: bool }`: the shrunk failure, the length it
-  started from, and whether it finished within `runs`.
+  same `Check`, by `shrink::ddmin` (below) over the commands. It starts
+  from `failure.commands`, which already ends at the failing step.
+  - **A command that became illegal is skipped, not fatal.** Taking a
+    chunk out of a turn game's play often makes a later command illegal
+    (a card never drawn), and dropping that whole candidate would waste
+    its run. So a candidate is played by a second, private mode of
+    `Run`: a command `check` refuses at its point is left out of the
+    list and the play goes on. Only `check` decides that, so a command
+    `check` accepts and `apply` refuses still fails `check-disagrees`.
+  - A candidate counts only if that play fails the same `Check`. What is
+    kept is the list really played, through the failing step, so every
+    list kept plays as made. `commands` stays strict (`Unplayable`).
+  - At most `runs` candidates are run. `Shrunk { failure, played: u32,
+    complete: bool }`: the shrunk failure, the length it started from,
+    and whether it finished within `runs`.
 - Bounds: `R: TurnRules + Clone + Serialize + DeserializeOwned`;
   `R::Command: Clone + PartialEq + Debug + Serialize + DeserializeOwned`;
   `R::Event: PartialEq + Debug`; `R::Error: Debug`. `History` already
   asks the serde bounds of a saved game.
 - No re-exports at the crate's root: `play` would clash with
   `bots::play`. A game writes `shuyi_core::soak::play`.
+
+**`shuyi_core::shrink`** (`crates/core/src/shrink.rs`, `no_std` with
+`alloc`, with its own unit tests), public because 3479 calls it from
+`shuyi-cli`:
+
+- `ddmin<T: Clone>(items: Vec<T>, runs: u32, fails: impl FnMut(&[T]) ->
+  Option<Vec<T>>) -> (Vec<T>, bool)`: delta debugging. It tries removing
+  chunks, and smaller ones when none can go, down to single items. It
+  gives the shortest list found and whether it finished within `runs`
+  calls of `fails`.
+- `fails` returns `None` when the list offered doesn't fail as wanted,
+  else the list that really failed: the one offered, or a subsequence of
+  it. `ddmin` goes on from that. A longer list is a caller's bug and
+  counts as `None`, so it always ends.
+- A caller that needs more than the list (the `Failure`) keeps its best
+  one in the closure.
 
 **One step, exactly.** The module docs say it in this order. Copies A
 and B start as clones of `start`.
@@ -235,9 +262,10 @@ command that a game keeps out of `legal_commands` (2356) is never sent.
   defaulting to `unsupported("soak", "soak")`. `Fake`
   (`contract/fake.rs`) gets a `soak` field.
 - `Op::Soak` (`soak`): in `Op::ALL` (`crates/cli/src/contract.rs`),
-  `Op::name`, `schemas()` (`soak.input.json`, `soak.output.json`),
-  `cli::runs_the_game` and `cli::with_game` (`contract/cli.rs`, and the
-  list of ops in its test of `runs_the_game`), the usage in
+  `Op::name`, `schemas()` (`soak.input.json`, `soak.output.json`) and
+  `Op::runs_the_game`; an arm in `contract::dispatch::dispatch` beside
+  `Op::Playtest`'s; `usage_of` and `answer` (`contract/cli.rs`, and the
+  list of ops in its test of `runs_the_game`); `flags.rs`; the usage in
   `crates/cli/src/lib.rs` (beside `playtest`), and
   `docs/contract.md`'s two tables. The schemas get their line in
   `crates/cli/schemas/versions.json`; a new operation keeps
@@ -303,11 +331,11 @@ every game, the blank one too, and the soak never goes in them:
   stage's `soak.yml` runs it in CI. The base's `AGENTS.md` gets only the
   word `soak` in its "need a stage and rules" line, above.
 - **Either order with 2033:** if 2033 is done, a test in
-  `crates/cli/src/template/tests.rs` compares each made game's
-  `AGENTS.md` gates with its own `ci.yml`, and the engine's copies (the
-  root `templates` job's "Run its gates", the `run-gates` skill,
-  `shuyi-gates` and its example) with the gates both the blank and the
-  grid games have: the soak is in none of those. It is in the grid
+  `crates/cli/src/template/tests.rs` compares the engine's copies (the
+  root `templates` job's "Run its gates", `gates.rs`, the `run-gates`
+  skill, `shuyi-gates` and its example, the eval's `GATES`) with the
+  `gates` job of the template's base `ci.yml`: the soak is in none of
+  those. It is in the grid
   stage's own files (`soak.yml` and `crates/rules/AGENTS.md`) and the
   root job's grid-only step, never in the base's `ci.yml` or `AGENTS.md`
   gates or in "Run its gates"; check 2033's test passes with it there.
@@ -320,6 +348,12 @@ least 1), and `HelloTools::soak` is wired the same way
 (`docs/contract.md` says its tools write every op). `tests/it/contract.rs`
 soaks 20 seeds through `soak::soak`, as its other tests call `playtest`
 and `replay`.
+
+- **Either order with 4078:** if 4078 is done, `play` also stops at its
+  limit of commands within one turn, and reports it as `playtest` does
+  (`play` stops only on the outcome or the turn, so a free command chosen
+  again and again never ends); if not, nothing to do (4078 moves the soak
+  onto its limit when it lands).
 
 **From 1134 (done):** `skills/shuyi-test/SKILL.md` gets a short section
 (soak in CI; a shrunk record turned into a regression test with
@@ -334,7 +368,10 @@ implement `soak` over `soak::play` with the explorer bot (random bots
 never map a floor), and CI soaks it for 1000 runs. If not, nothing to
 do: 2755 adds the example's soak when it lands.
 
-**MCP:** `shuyi mcp` (1133, done) makes its tools from `Op::ALL`; a new operation needs its arm in `mcp::host::one_off` and in `mcp::description`, which the compiler asks for, and is in `contract::cli::runs_the_game` if it runs the game (so it takes `project` and runs in the game's tool program). `soak` runs the game.
+**MCP:** `shuyi mcp` (1133, done) makes its tools from `Op::ALL` and
+answers them through `dispatch`. `soak` needs its arms in `description`
+and the access table (`crates/cli/src/mcp.rs`) and in `mcp/outputs.rs`,
+which the compiler asks for.
 
 **Problem codes (2509):** `soak`'s refused arguments take `SH0001`,
 the game's errors `SH3001` or `SH3002` through the same helpers as
@@ -350,7 +387,29 @@ game's tools. Follow ADR-0039 for every new public type: `SoakInput` as an
 input with a `Default`, `Check` and `Verdict` as enums that may grow,
 and `Checks`, `Failure` and `Shrunk`.
 
+**Either order with 2142:** if 2142 is done, the `shuyi-test` skill's
+soak section says a game holding `Stats` or a `Container` passes
+`Stats::invariants` and `Container::invariants` inside its invariants
+function. If not, nothing to do (2142 adds the test of both when it
+lands).
+
+- **From 1140 (done):** lockstep's toy game,
+  `shuyi_net::lockstep::testing::TicTacToe` (`shuyi-net`'s `testing`
+  feature), was to pass `soak::play` over 20 seeds before its lockstep
+  tests, and 1140 skipped it as this ticket wasn't done. Add that test
+  in `crates/net/tests/lockstep.rs`: the check on one machine that a game
+  rebuilt from its history, as a reconnecting peer's is, plays on as the
+  one never rebuilt does.
+
+- **Either order with 3479** (`shuyi monkey`, which shrinks a script's
+  steps): if 3479 is done, `crates/core/src/shrink.rs` is there with
+  `ddmin` as above: call it, and give it that signature if it has
+  another; if not, write it here (3479 calls it when it lands).
+
 **Out (do not do):**
+- the game's invariants on every state a search can reach, not only on
+  random play (3738 does it, as `soak --exhaustive`, over the same
+  invariants function);
 - tick sims: 2137 has an Out line for the same check over a
   `TickSim`, which 2549 (parked) does;
 - command sims (2706): the same check over a `CommandSim` is 2772's;
@@ -377,11 +436,14 @@ and `Checks`, `Failure` and `Shrunk`.
 1. Read `turn.rs`, `bots.rs`, `history.rs` and `hash.rs` in the core,
    and `replay.rs` and `playtest.rs` in `crates/cli/src/contract/`, for
    the house style, and `crates/core/src/search.rs` if it exists.
-2. Write `soak.rs`: `Codec`, `Checks`, `Check`, `Failure`, `Verdict`,
-   `Shrunk`, and one private `Run` holding A, B, the hashes so far and
-   the previous legal list, with `step(command)` and `finish()`. Then
-   `play`, `commands` and `shrink` over it. Add `pub mod soak;` and a
-   line on it in the crate docs (`crates/core/src/lib.rs`).
+2. Write `shrink.rs` with `ddmin` and its tests. Then `soak.rs`:
+   `Codec`, `Checks`, `Check`, `Failure`, `Verdict`, `Shrunk`, and one
+   private `Run` holding A, B, the hashes so far and the previous legal
+   list, with `step(command)` and `finish()`, and its two modes for a
+   refused command (end as `Unplayable`, or skip). Then `play`,
+   `commands` and `shrink` over it. Add `pub mod shrink;` and `pub mod
+   soak;`, with a line on each in the crate docs
+   (`crates/core/src/lib.rs`).
 3. Write the fixture games and the tests below. The tests' codec is RON
    (the core's dev-dependency).
 4. Write `contract/soak.rs`, the `GameTools` method, `Fake`'s field,
@@ -398,7 +460,7 @@ and `Checks`, `Failure` and `Shrunk`.
 6. Add the CI lines, do the either-order parts that apply, and run the
    gates.
 
-Size: about 350 lines in the core and 250 in the CLI, each with its
+Size: about 400 lines in the core and 250 in the CLI, each with its
 tests besides, and 80 across the template, Hello, Grid, the lists of
 ops and CI. The fixture games and the generated schemas don't count.
 That is near one PR's 600 lines, so measure after step 3: if the core
@@ -427,6 +489,9 @@ the op at the follow-up: the `shuyi soak` lines of 2735, 2736, 2737 and
       complete shrink is 1-minimal (no single command can go), and with
       `runs` 0 a failure of one command or more comes back whole with
       `complete: false`.
+- [ ] A fixture game whose moves depend on earlier ones, failing after a
+      play of 40 commands or more, shrinks to its known minimal list
+      within `SHRINK_RUNS`.
 - [ ] Hello, Grid's `tests/it/contract.rs` soaks 20 seeds and passes, and
       CI's `templates (grid)` job runs `cargo shuyi soak --tries 20
       --turns 100` in a game made from the grid template, green. The
@@ -445,6 +510,9 @@ the op at the follow-up: the `shuyi soak` lines of 2735, 2736, 2737 and
 
 ## Tests required
 
+- Unit, `ddmin` on plain lists: one item at fault, two far apart, none
+  removable, a callback that returns a shorter list than offered, and
+  `runs` 0 and 1.
 - Unit, on fixture games in `soak/tests.rs`: one per `Check`; a passing
   game; a game with two sides; `Verdict::Unplayable`; a codec that
   fails; step numbers at 0 and at `n`; the refusal probe's first four,

@@ -1,10 +1,16 @@
 #!/bin/sh
 # Runs the fast local gates before a push (ticket 2054): `cargo xtask gates
 # --fast` (fmt, typos, the ticket lint and, when Rust changed, the engine's
-# lint). Then `cargo xtask check-merges` over what each ref pushes (ticket
-# 3532): a merge that carries changes of its own is refused here, while
-# `cargo xtask mend-merges` can still split it without a force-push. Git
-# runs it, so it works whatever harness or terminal pushes.
+# lint). Then `cargo xtask-process check-merges`, the light xtask (ticket
+# 3963), over what each ref pushes (ticket 3532): a merge that carries changes of its own is refused here, while
+# `cargo xtask mend-merges` can still split it without a force-push. First
+# of all, `forced-updates` refuses a forced update of any branch, and the
+# deletion of main (ticket 3741). Git runs it, so it works whatever harness
+# or terminal pushes.
+#
+# A work-in-progress push of a `t<NNNN>-` branch whose ticket is still
+# open: `SHUYI_WIP_PUSH=1 git push`. Every gate still runs; the ticket lint
+# skips only its check that the ticket is in tickets/done/, which CI keeps.
 #
 # Set it up once per clone, from the repository's root:
 #
@@ -14,13 +20,22 @@
 # `cargo xtask gates`' (the run-gates skill).
 set -eu
 
+lines=$(cat)
+printf '%s\n' "$lines" | sh "$(dirname "$0")/forced-updates"
+
 # Git hands one line per ref: `<local ref> <local sha> <remote ref> <remote sha>`.
-# A push that only deletes refs sends no commit, so it needs no gate.
+# A push that only deletes refs sends no commit, so it needs no gate. Nor
+# does a ref under refs/shuyi/: `next-id` reserves a number with a commit of
+# the empty tree (ticket 3564).
 ranges=
-while read -r _local_ref local_sha _remote_ref remote_sha; do
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  [ -n "${remote_ref:-}" ] || continue
   case "$local_sha" in
     *[!0]*) ;;
     *) continue ;;
+  esac
+  case "$remote_ref" in
+    refs/shuyi/*) continue ;;
   esac
   # From the remote's commit when this clone has it; else from main.
   base=origin/main
@@ -28,17 +43,31 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
     *[!0]*) git cat-file -e "$remote_sha^{commit}" 2>/dev/null && base=$remote_sha ;;
   esac
   ranges="$ranges $base:$local_sha"
-done
+done <<EOF
+$lines
+EOF
 [ -n "$ranges" ] || exit 0
 
 cd "$(git rev-parse --show-toplevel)"
-if ! cargo xtask gates --fast; then
-  echo "pre-push: a fast gate failed, so the push is refused. Fix it and push again." >&2
+# A push renews this branch's claims on shared failures, and warns of one
+# another branch took over (`cargo xtask fix`, ticket 3755). Never a refusal.
+cargo xtask-process fix renew >&2 || true
+wip=
+if [ "${SHUYI_WIP_PUSH:-}" = 1 ]; then
+  wip=--wip
+  echo "pre-push: a work-in-progress push (SHUYI_WIP_PUSH=1): every gate runs; the ticket lint skips only its check that the ticket is done." >&2
+fi
+if ! cargo xtask gates --fast $wip; then
+  echo "pre-push: a fast gate failed, so the push is refused. Its \`gate …\` lines above name each failure's key and who fixes it: a failure this branch didn't cause is claimed (\`cargo xtask fix claim <key>\`) or waited on (\`cargo xtask fix wait <key>\`), never fixed twice. Fix it and push again." >&2
   exit 1
 fi
 for range in $ranges; do
-  if ! cargo xtask check-merges --base "${range%%:*}" --head "${range#*:}"; then
+  if ! cargo xtask-process check-merges --base "${range%%:*}" --head "${range#*:}"; then
     echo "pre-push: a merge in this push changes more than resolving its parents. Run \`cargo xtask mend-merges\` (same files, no force-push needed), then push again." >&2
     exit 1
   fi
 done
+
+# A note, never a refusal (ticket 3918): on a branch that names no ticket,
+# the titles its PR may take, since CI reads the ticket from the title.
+cargo xtask-process pr-title --note || true

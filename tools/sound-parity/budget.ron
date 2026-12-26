@@ -1,22 +1,274 @@
-// What the sound parity gates hold (ticket 2573, ADR-0067): every number here
-// comes from recordings of quad-snd on CI's pinned image, three independent runs
-// of the job (attempts 1 to 3 of CI run 41271510575, 2026-11-01), then held by the
-// fresh runs named in the ticket's notes. Four performance limits were set again
-// from 58 runs and one of `old_new` from 20 (ticket 2042, written at each), and
-// Windows' and the decoders' from 69 and 20 (ticket 2044), and four more natively and
-// in the browser from 59 (ticket 2046). Change one only with new runs that justify
-// it, written here, and raise `version`: never to pass.
+// What the sound gates hold (ticket 2573, ADR-0067): every number here comes from
+// recordings on CI's pinned images, over the runs named beside it. Until ticket 3079
+// quad-snd was recorded beside the in-house sound, with rows of its own here and
+// limits of new over old (`old_new`): git has them, and `raises` below names each that
+// went.
+// Change one only with new runs that justify it, written here, and raise `version`:
+// never to pass. `cargo xtask sound-parity budget --base <rev>` holds that on every
+// pull request (ticket 3364): a number the gate reads that loosens against the base's
+// (a ceiling up, a floor such as `min_slowdown` or `marker_correlation` down, or a
+// limit gone) fails unless `version` rose and `raises` has its entry, below.
 (
-    version: 8,
+    version: 18,
+    // Each limit that loosened: its path (`section.platform.metric.field`, as the
+    // check names it), its value before and after (`None` for a limit removed), at
+    // least two CI runs that saw it past the old value (`"<run id>"`, or
+    // `"<run id>/<job index>"` for jobs of one calibration run), and the ticket that
+    // raised it. A tightened limit, or a new platform's first ones, needs no entry.
+    // The check reads an entry only for a number its pull request loosens, so those
+    // written after the fact keep what was seen: 2068's raises (#765, before the
+    // check) are below, four of them on one sighting.
+    raises: [
+        (path: "old_new.windows-in-house.cpu_ms.max_ratio", from: 4.0, to: Some(5.32),
+            sightings: ["42507044770/13", "46569272573/13"], ticket: "2068"),
+        (path: "performance.windows-in-house.cpu_ms.max_ratio", from: 1.15, to: Some(1.40),
+            sightings: ["43143877256/10"], ticket: "2068"),
+        (path: "performance.windows-in-house.latency_ms.max_ratio", from: 1.25, to: Some(1.66),
+            sightings: ["45338103265/15"], ticket: "2068"),
+        (path: "performance.browser-chromium.cpu_ms.max_ratio", from: 1.05, to: Some(1.11),
+            sightings: ["42507044770/2"], ticket: "2068"),
+        (path: "performance.linux-native.peak_kib.max_ratio", from: 1.05, to: Some(1.12),
+            sightings: ["43131815627/3", "43131815627/14"], ticket: "2068"),
+        (path: "performance.windows-in-house.decode_ogg_ms.max_spread", from: 0.10, to: Some(0.21),
+            sightings: ["43143877256/10"], ticket: "2068"),
+        // The Windows stream's buffer of 32 ms (decision D-2026-12-16.7, ticket 3999),
+        // over the 97 Windows jobs of its calibrations (runs 49859477896, 49887536267,
+        // 49903014039 and 49910719419): most jobs' own latency over 27, and five
+        // against quad-snd's over 0.35.
+        (path: "own.windows-in-house.latency_ms.max", from: 27.0, to: Some(40.0),
+            sightings: ["49859477896/17", "49910719419/12"], ticket: "3999"),
+        (path: "old_new.windows-in-house.latency_ms.max_ratio", from: 0.35, to: Some(0.48),
+            sightings: ["49859477896/5", "49910719419/12"], ticket: "3999"),
+        // Linux's marker landing later in the output's period since 3370 (ticket 3385),
+        // over the 20 jobs of calibration run 50252358943: against quad-snd's over 0.64
+        // on main and in two jobs, and its own spread over 0.29 in a job whose runs fell
+        // on both sides of a callback, and on a pull request's.
+        (path: "old_new.linux-in-house.latency_ms.max_ratio", from: 0.64, to: Some(0.81),
+            sightings: ["50107236262", "50252358943/17"], ticket: "3385"),
+        (path: "own.linux-in-house.latency_ms.max_spread", from: 0.29, to: Some(1.02),
+            sightings: ["50252358943/1", "50228348931"], ticket: "3385"),
+        // quad-snd's half of the gate, gone with it (ticket 3079). Nothing here was seen
+        // past its limit: the sightings are the last comparison's runs, in which every
+        // one of these cells passed.
+        (path: "performance.linux-native.file_io_ms.max_ratio", from: 1.12, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.file_io_ms.max_spread", from: 0.17, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.file_io_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.decode_wav_ms.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.decode_wav_ms.max_spread", from: 0.12, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.decode_ogg_ms.max_ratio", from: 1.09, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.decode_ogg_ms.max_spread", from: 0.24, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.cpu_ms.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.cpu_ms.max_spread", from: 0.10, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.cpu_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.peak_kib.max_ratio", from: 1.12, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.peak_kib.max_spread", from: 0.22, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.latency_ms.max_ratio", from: 1.20, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.latency_ms.max_spread", from: 0.46, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.linux-native.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.file_io_ms.max_ratio", from: 1.25, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.file_io_ms.max_spread", from: 0.52, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.file_io_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.decode_wav_ms.max_ratio", from: 1.17, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.decode_wav_ms.max_spread", from: 0.22, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.decode_ogg_ms.max_ratio", from: 1.26, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.decode_ogg_ms.max_spread", from: 1.18, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.cpu_ms.max_ratio", from: 1.11, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.cpu_ms.max_spread", from: 0.23, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.cpu_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.peak_kib.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.peak_kib.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.latency_ms.max_ratio", from: 1.11, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.latency_ms.max_spread", from: 0.37, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.browser-chromium.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.file_io_ms.max_ratio", from: 1.25, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.file_io_ms.max_spread", from: 0.50, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.file_io_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.decode_wav_ms.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.decode_wav_ms.max_spread", from: 0.31, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.decode_ogg_ms.max_ratio", from: 1.11, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.decode_ogg_ms.max_spread", from: 0.39, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.cpu_ms.max_ratio", from: 1.30, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.cpu_ms.max_spread", from: 0.69, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.cpu_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.peak_kib.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.peak_kib.max_spread", from: 0.22, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.latency_ms.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.latency_ms.max_spread", from: 0.12, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.windows.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.decode_ogg_ms.max_ratio", from: 1.29, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.decode_ogg_ms.max_spread", from: 0.70, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.cpu_ms.max_ratio", from: 1.24, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.cpu_ms.max_spread", from: 0.94, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.cpu_ms.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.peak_kib.max_ratio", from: 1.33, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.peak_kib.max_spread", from: 0.89, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.latency_ms.max_ratio", from: 1.17, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.latency_ms.max_spread", from: 0.32, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "performance.macos.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.cpu_ms.max_ratio", from: 1.84, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.cpu_ms.max_spread", from: 0.42, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.cpu_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.peak_kib.max_ratio", from: 0.85, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.peak_kib.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.latency_ms.max_ratio", from: 0.44, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.latency_ms.max_spread", from: 0.08, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.windows-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.cpu_ms.max_ratio", from: 0.69, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.cpu_ms.max_spread", from: 0.10, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.cpu_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.peak_kib.max_ratio", from: 0.73, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.peak_kib.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.latency_ms.max_ratio", from: 0.59, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.latency_ms.max_spread", from: 0.29, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.linux-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.cpu_ms.max_ratio", from: 1.35, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.cpu_ms.max_spread", from: 0.10, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.cpu_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.peak_kib.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.peak_kib.max_spread", from: 0.02, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.latency_ms.max_ratio", from: 2.37, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.latency_ms.max_spread", from: 0.43, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.browser-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.cpu_ms.max_ratio", from: 1.99, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.cpu_ms.max_spread", from: 0.88, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.cpu_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.peak_kib.max_ratio", from: 0.65, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.peak_kib.max_spread", from: 0.32, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.latency_ms.max_ratio", from: 0.16, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.latency_ms.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "old_new.macos-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.wav.ratio.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.wav.ratio.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.wav.ratio.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.wav.max_share", from: 0.03, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.ogg.ratio.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.ogg.ratio.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.ogg.ratio.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.linux-native.ogg.max_share", from: 0.03, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.browser-chromium.wav.max_share", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.browser-chromium.ogg.max_share", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.wav.ratio.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.wav.ratio.max_spread", from: 0.06, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.wav.ratio.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.wav.max_share", from: 0.03, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.ogg.ratio.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.ogg.ratio.max_spread", from: 0.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.ogg.ratio.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.windows.ogg.max_share", from: 0.03, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.wav.ratio.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.wav.ratio.max_spread", from: 0.26, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.wav.ratio.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.wav.max_share", from: 0.03, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.ogg.ratio.max_ratio", from: 1.05, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.ogg.ratio.max_spread", from: 0.18, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.ogg.ratio.slows", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "decoders.macos.ogg.max_share", from: 0.03, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.linux-native.max_share", from: 0.13, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.linux-native.min_slowdown", from: 1.5, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.browser-chromium.max_share", from: 0.28, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.browser-chromium.min_slowdown", from: 1.5, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.windows.max_share", from: 0.15, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.windows.min_slowdown", from: 1.5, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.macos.max_share", from: 0.14, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "mixer.macos.min_slowdown", from: 1.5, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "platforms.linux-native.mandatory", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "platforms.browser-chromium.mandatory", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "platforms.windows.mandatory", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        (path: "platforms.macos.mandatory", from: 1.0, to: None, sightings: ["50965965504/1", "50965965504/2"], ticket: "3079"),
+        // A build against itself, `b` over `a` (ticket 4222, ADR-0260): one twice as slow
+        // is so on both sides, so no change could fail these. Nothing was seen past its
+        // limit: the sightings are the last runs that measured them, all passed.
+        (path: "performance.windows-in-house.file_io_ms.max_ratio", from: 1.25, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.file_io_ms.max_spread", from: 0.50, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.file_io_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.decode_wav_ms.max_ratio", from: 1.14, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.decode_wav_ms.max_spread", from: 0.30, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.decode_ogg_ms.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.decode_ogg_ms.max_spread", from: 0.21, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.cpu_ms.max_ratio", from: 1.40, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.cpu_ms.max_spread", from: 0.38, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.cpu_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.peak_kib.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.peak_kib.max_spread", from: 0.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.latency_ms.max_ratio", from: 1.15, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.latency_ms.max_spread", from: 0.53, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.windows-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.file_io_ms.max_ratio", from: 1.07, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.file_io_ms.max_spread", from: 0.32, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.file_io_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.decode_wav_ms.max_ratio", from: 1.07, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.decode_wav_ms.max_spread", from: 0.13, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.decode_ogg_ms.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.decode_ogg_ms.max_spread", from: 0.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.cpu_ms.max_ratio", from: 1.09, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.cpu_ms.max_spread", from: 0.20, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.cpu_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.peak_kib.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.peak_kib.max_spread", from: 0.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.latency_ms.max_ratio", from: 1.28, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.latency_ms.max_spread", from: 0.46, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.linux-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.file_io_ms.max_ratio", from: 1.25, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.file_io_ms.max_spread", from: 0.52, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.file_io_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.decode_wav_ms.max_ratio", from: 1.17, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.decode_wav_ms.max_spread", from: 0.22, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.decode_ogg_ms.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.decode_ogg_ms.max_spread", from: 0.19, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.cpu_ms.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.cpu_ms.max_spread", from: 0.09, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.cpu_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.peak_kib.max_ratio", from: 1.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.peak_kib.max_spread", from: 0.05, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.latency_ms.max_ratio", from: 1.08, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.latency_ms.max_spread", from: 0.18, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.browser-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.decode_wav_ms.max_ratio", from: 1.25, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.decode_wav_ms.max_spread", from: 1.30, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.decode_wav_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.decode_ogg_ms.max_ratio", from: 1.20, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.decode_ogg_ms.max_spread", from: 0.75, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.decode_ogg_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.cpu_ms.max_ratio", from: 1.33, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.cpu_ms.max_spread", from: 0.67, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.cpu_ms.slows", from: 1.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.peak_kib.max_ratio", from: 1.26, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.peak_kib.max_spread", from: 0.72, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.peak_kib.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.latency_ms.max_ratio", from: 1.46, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.latency_ms.max_spread", from: 0.82, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+        (path: "performance.macos-in-house.latency_ms.slows", from: 0.0, to: None, sightings: ["51459107968", "51496916662"], ticket: "4222"),
+    ],
     correctness: (
-        // quad-snd's native mix goes in blocks of 4,096 frames, 93 ms, so a command
-        // can land a block from where the marker's block puts it: the same copy
-        // started about 95 ms apart in two runs. The most measured against a
-        // schedule was 40 ms, which is what one run's phase gave, not the bound.
-        // This is the block and a little scheduling. A replacement with finer
-        // mixing can tighten it.
+        // Set for quad-snd's native mixing blocks of 4,096 frames, 93 ms, in which a
+        // command could land, and a little scheduling. The in-house mix is finer, so
+        // new runs could tighten it.
         timing_ms: 100,
-        // Worst measured 0.63 dB: quad-snd natively at a quarter volume.
+        // Worst measured 0.63 dB, on quad-snd at a quarter volume.
         level_db: 1.0,
         // Measured 0: a null sink gives true silence. 2 is a rounding step each way.
         silent_peak: 2,
@@ -28,221 +280,184 @@
         // file: measured 1 step on both platforms, one step of rounding.
         exact_peak: 2,
         decoded_peak: 2,
-        // Worst measured 0.29 dB, once commands' moments are left out. Ticket 2048:
-        // `windows repeat:loop` failed at 1.06 dB in CI run 42341397532 (attempt 1),
-        // on a recording with a 10 ms packet of zeros in it, not noise: quad-snd's gap
-        // at the loop's join, which 2049 leaves out as a `Boundary`. The 20 jobs of CI
-        // run 42389680314 read 0.000 there 17 times and 0.268 3 times (127 zeros at
-        // each join), and 0.268 was Windows' worst repeat: twice that is under 1.0.
+        // Worst measured 0.29 dB, once commands' moments are left out, on quad-snd,
+        // whose native loops had gaps at their joins (tickets 2048 and 2049).
         repeat_db: 1.0,
     ),
-    // An equal-work ratio's limits. `max_ratio` is 1 plus twice the worst distance
-    // from 1 of a median of old against old over the three runs, and at least 1.05;
-    // `max_spread` is twice the worst interquartile range, and at least 0.05. Each
-    // sits well under what the injected slowdown shows where it `slows`: at least
-    // 1.68 in the browser, 1.97 natively. Raw times moved by half between runs
-    // (native Ogg decode 168 to 255 ms) as machines differ: only ratios are held.
-    // A fresh run (CI run 41275055017) stayed inside every `max_ratio`. Its machine
-    // was noisy enough to pass three `max_spread`s, which is what they are for: CI
-    // measures that again rather than these being widened.
-    //
-    // Three runs didn't show how far latency and Ogg decode move (ticket 2042): one
-    // browser latency median of 1.146 failed a pull request that changed no sound.
-    // So these four limits are the same rule over every `sound-parity` artifact from
-    // 2573's merge to 2026-11-02: 58 CI runs (41280120626 to 41503572435, gathered
-    // by run 41588549868), 77 native attempts and 51 in the browser. Nothing leans:
-    // on each, the side measured second was slower about as often as faster (browser
-    // latency 220 pairs to 239), so neither is a bias in `capture.py`. More pairs wouldn't hold the old limits: an
-    // interquartile range doesn't narrow with them, and a median only with their
-    // square root, six times as many for browser latency. Latency doesn't `slows`;
-    // its limits still catch a replacement that adds a buffer of 10 ms. The other
-    // limits, never exceeded in those runs, stay.
-    //
-    // Ticket 2046 judged every `sound-parity` artifact from 2042's merge to
-    // 2026-11-04 the same way: 59 jobs in 10 CI runs (41689870848 to 41809586244; 20
-    // each in 41689870848 and 41785090975, 10 in 41796857018, gathered by run
-    // 41879925714), 62 native attempts and 61 in the browser. One median and three
-    // ranges went over a limit, and those four numbers are set again by the rule;
-    // the rest stay. Nothing leans that a limit feels: the side measured second
-    // against the first is within 0.002 of 1 on every metric but browser latency,
-    // where it is 0.978 (second faster, 299 pairs to 250), and the turns a, b, b, a
-    // put that in the range, never the median. The injected slowdown's least, with
-    // the ten runs of CI run 41881473138, was 1.84 natively and 1.53 in the browser,
-    // both on file reads.
-    performance: {
-        "linux-native": {
-            // Medians 0.959 to 1.057 (one failed at 1.05, job 13 of CI run
-            // 41785090975), ranges up to 0.134 under the 0.17 that stays.
-            "file_io_ms": (max_ratio: 1.12, max_spread: 0.17, slows: true),
-            // Medians 0.981 to 1.026, ranges up to 0.055: 1 of 62 over 0.05.
-            "decode_wav_ms": (max_ratio: 1.05, max_spread: 0.12, slows: true),
-            // Medians 0.956 to 1.031, interquartile ranges up to 0.116: 15 of the 77
-            // attempts were over 0.05. The injected slowdown's least was 1.95.
-            "decode_ogg_ms": (max_ratio: 1.09, max_spread: 0.24, slows: true),
-            "cpu_ms": (max_ratio: 1.05, max_spread: 0.10, slows: true),
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.22, slows: false),
-            // Samples sit near 26.5, 30.5 and 37.5 ms, a tick of the probe's loop and
-            // the mixer's period apart, so a run's ratios straddle them: ranges up to
-            // 0.227 (18 of 77 over 0.09), medians 0.925 to 1.099.
-            "latency_ms": (max_ratio: 1.20, max_spread: 0.46, slows: false),
-        },
-        "browser-chromium": {
-            // A fetch, and decodes only seen to end at a frame, are the noisiest.
-            "file_io_ms": (max_ratio: 1.25, max_spread: 0.52, slows: true),
-            "decode_wav_ms": (max_ratio: 1.17, max_spread: 0.22, slows: true),
-            // Medians 0.873 to 1.089 (one failed at 1.05), ranges up to 0.192. The
-            // injected slowdown's least was 1.60. Then (2046) medians 0.871 to 1.087,
-            // and one range of 0.587 (CI run 41796857018): a decode is seen to end at
-            // a frame, so its times fall on steps of 17 ms, 133 against 250 at worst.
-            "decode_ogg_ms": (max_ratio: 1.26, max_spread: 1.18, slows: true),
-            // Medians 0.953 to 1.035, ranges up to 0.112 (2046): 1 of 61 over 0.09.
-            "cpu_ms": (max_ratio: 1.05, max_spread: 0.23, slows: true),
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            // Medians 0.866 to 1.180 (two failed at 1.14), ranges up to 0.400 under
-            // the 0.53 that stays: around 29 ms, a few ms of jitter is a big ratio.
-            "latency_ms": (max_ratio: 1.36, max_spread: 0.53, slows: false),
-        },
-        // Windows' limits came from three runs (ticket 3031), and one job in ten failed
-        // on them with no sound change. These are the same rule over every
-        // `sound-parity-windows` artifact from 3031's merge to 2026-11-04 (ticket 2044):
-        // 69 jobs in 12 CI runs (41595169987 to 41785090975; 20 each in 41595469804,
-        // 41689870848 and 41785090975; the first 49 gathered by run 41783186508), 101
-        // attempts. Nothing leans: the median ratio of the side measured second to the
-        // first is within 0.005 of 1 on every metric. The injected slowdown's least was
-        // 1.77 (Ogg decode), 1.79 (file reads), 1.86 (WAV) and 57.7 (CPU). A limit no
-        // attempt exceeded stays.
-        "windows": {
-            "file_io_ms": (max_ratio: 1.25, max_spread: 0.50, slows: true),
-            // Medians 0.971 to 1.037, ranges up to 0.153: 27 of 101 over 0.05.
-            "decode_wav_ms": (max_ratio: 1.05, max_spread: 0.31, slows: true),
-            // Medians 0.965 to 1.053 (one failed at 1.05), ranges up to 0.194: 19 over
-            // 0.05.
-            "decode_ogg_ms": (max_ratio: 1.11, max_spread: 0.39, slows: true),
-            // Medians 0.850 to 1.094 (two failed at 1.05), ranges up to 0.341 (24 over
-            // 0.10): a process's cycles over three seconds of a 10 ms period.
-            "cpu_ms": (max_ratio: 1.30, max_spread: 0.69, slows: true),
-            // Medians 0.970 to 1.025, ranges up to 0.106: 6 over 0.05.
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.22, slows: false),
-            // Medians 0.917 to 1.062, ranges up to 0.177: 1 over 0.15.
-            "latency_ms": (max_ratio: 1.08, max_spread: 0.36, slows: false),
-        },
-        // A new backend against itself, as its platform's old one is: at first the same
-        // limits as that one's, which three runs held (ticket 3031), then the same rule
-        // over the same 69 jobs, 86 attempts (ticket 2044). Nothing leans, as above. The
-        // injected slowdown's least was 1.84 (file reads), 1.86 (WAV), 1.93 (Ogg) and
-        // 26.2 (CPU).
-        "windows-in-house": {
-            "file_io_ms": (max_ratio: 1.25, max_spread: 0.50, slows: true),
-            // Medians 0.950 to 1.069 (one failed at 1.05), ranges up to 0.150.
-            "decode_wav_ms": (max_ratio: 1.14, max_spread: 0.30, slows: true),
-            "decode_ogg_ms": (max_ratio: 1.05, max_spread: 0.10, slows: true),
-            // Medians 0.927 to 1.065, ranges up to 0.187 (10 over 0.10).
-            "cpu_ms": (max_ratio: 1.15, max_spread: 0.38, slows: true),
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            // Samples fall anywhere from 6 to 24 ms, a period of the endpoint's buffer,
-            // so a ratio of two is noise: medians 0.758 to 1.216, ranges up to 1.139 (5
-            // over 0.50). The median still holds: a buffer of 10 ms more is about 1.75.
-            "latency_ms": (max_ratio: 1.25, max_spread: 2.28, slows: false),
-        },
-        // Its own noise, over the 20 runs of CI run 41595469804, stays inside the
-        // limits `browser-chromium` had before ticket 2042 (latency medians 0.906 to
-        // 1.051, spread at most 0.150; Ogg decode 0.989 to 1.006, 0.052), so they stay.
-        "browser-in-house": {
-            "file_io_ms": (max_ratio: 1.25, max_spread: 0.52, slows: true),
-            "decode_wav_ms": (max_ratio: 1.17, max_spread: 0.22, slows: true),
-            "decode_ogg_ms": (max_ratio: 1.05, max_spread: 0.19, slows: true),
-            "cpu_ms": (max_ratio: 1.05, max_spread: 0.09, slows: true),
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 1.14, max_spread: 0.53, slows: false),
-        },
-    },
-    // The adapters against the old path (ticket 2210), from CI run 41366247884 and
-    // the runs named in the ticket's notes. Natively it is the same libraries on the
-    // same bytes, so new may not be slower: `max_ratio` is `performance`'s floor,
-    // though new measured 0.37 on WAV and 0.76 on Ogg, spread under 0.01, and the
-    // injected slowdown showed 1.81 and 2.03. A browser decodes with its own code on
-    // its own threads, seen to end at a frame, so there the ratio is only written
-    // down (0.53 on WAV, 1.26 on Ogg). `max_share` is about ten times the worst
-    // measured: 0.0026 natively and 0.0045 in the browser of a sound's length, as raw
-    // times move by half between machines. It leaves room for twenty streams at once.
-    //
-    // Over 49 Windows and 52 native jobs from 3031's merge (ticket 2044), the ratio
-    // leaned on which side went first. A process's first decode was slow (Windows
-    // WAV: new 4.8 % slower first, in 48 of 49 jobs, ranges up to 0.109), and natively
-    // new decoded Ogg 2.7 % slower just after old (49 of 52, ranges up to 0.059,
-    // inconclusive). So each side now decodes once untimed and they take turns old,
-    // new, new, old. Over the 20 jobs of CI run 41785090975 with that, neither leans
-    // (5 and 13 of 20). Native WAV leans a little (new 3 % slower first, 17 of 20),
-    // inside a range of 0.022. The worst ranges are 0.029 and 0.040 on Windows (WAV,
-    // Ogg) and 0.022 and 0.037 natively. Windows' WAV spread is twice its worst; the
-    // rest were never exceeded and stay. The injected slowdown's least was 1.93 and
-    // 1.95 on Windows, 1.96 and 1.99 natively.
+    // The adapters (ticket 2210): the most of the sound's own length that decoding it may
+    // take. About ten times the worst measured, 0.0026 natively, 0.0045 in the browser and
+    // 0.0029 on macOS (calibration run 47066589433), as raw times move by half between
+    // machines. It leaves room for twenty streams at once.
     decoders: {
-        "linux-native": {
-            "wav": (ratio: Some((max_ratio: 1.05, max_spread: 0.05, slows: true)), max_share: 0.03),
-            "ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.05, slows: true)), max_share: 0.03),
+        "linux-in-house": {
+            "wav": (max_share: 0.03),
+            "ogg": (max_share: 0.03),
         },
-        "browser-chromium": {
-            "wav": (ratio: None, max_share: 0.05),
-            "ogg": (ratio: None, max_share: 0.05),
+        "browser-in-house": {
+            "wav": (max_share: 0.05),
+            "ogg": (max_share: 0.05),
         },
-        "windows": {
-            "wav": (ratio: Some((max_ratio: 1.05, max_spread: 0.06, slows: true)), max_share: 0.03),
-            "ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.05, slows: true)), max_share: 0.03),
+        "windows-in-house": {
+            "wav": (max_share: 0.03),
+            "ogg": (max_share: 0.03),
+        },
+        "macos-in-house": {
+            "wav": (max_share: 0.03),
+            "ogg": (max_share: 0.03),
         },
     },
-    // The mixer (ticket 3030). quad-snd has no offline mix to compare with, so this
-    // is a share of the sound's own length: 32 voices, at other rates and looped,
-    // two of them streams, in release builds (`mixer` in the probe). `max_share` is
-    // about ten times the worst measured, as `decoders`' is, since raw times move
-    // between machines: natively 0.0131 (CI runs 41388831798, 41390002604 and
-    // 41391211198, medians 106 to 130 ms for 10 seconds of sound), in the browser
-    // 0.0282 (run 41391211198, one run so far). `min_slowdown` is what doubling a
-    // measure must show at the least: it measured 2.00 and 1.98.
+    // The mixer (ticket 3030): a share of the sound's own length, 32 voices, at other
+    // rates and looped, two of them streams, in release builds (`mixer` in the probe).
+    // `max_share` is about ten times the worst measured, as `decoders`' is, since raw
+    // times move between machines: natively 0.0131 (CI runs 41388831798, 41390002604
+    // and 41391211198, medians 106 to 130 ms for 10 seconds of sound), in the browser
+    // 0.0282 (run 41391211198), on macOS 0.0143 (calibration run 47066589433).
+    // `min_slowdown` is what doubling a measure must show at the least: it measured 2.00
+    // and 1.98, and on macOS at least 1.97.
     mixer: {
-        "linux-native": (max_share: 0.13, min_slowdown: 1.5),
-        "browser-chromium": (max_share: 0.28, min_slowdown: 1.5),
-        "windows": (max_share: 0.15, min_slowdown: 1.5),
+        "linux-in-house": (max_share: 0.13, min_slowdown: 1.5),
+        "browser-in-house": (max_share: 0.28, min_slowdown: 1.5),
+        "windows-in-house": (max_share: 0.15, min_slowdown: 1.5),
+        "macos-in-house": (max_share: 0.14, min_slowdown: 1.5),
     },
     // A stream holds a worker's ring of 4096 frames and a voice's 128, however long
     // it is: bounded by construction, measured the same over 1 and 10 seconds.
     mixer_memory: (max_held_frames: 4224),
-    // A new backend against the old one on its platform (ticket 3031): the same
-    // workload in turn, so a ratio is new over old. They are different work, so 1 is
-    // no target: each limit is a guard a quarter past the worst measured, and each
-    // spread twice the worst. On Windows, CI runs 41407007407, 41413879571 and
-    // 41419687839: CPU 2.52, 3.16 and 3.16 times quad-snd's cycles (spread at most
-    // 0.30), a little under 1 % of a core; latency 0.23, 0.22 and 0.23 of its own (19
-    // ms against 85; the limit holds it near the ticket's aim of 30); memory 0.71. In
-    // the browser, over the 20 runs of CI run 41595469804 (ticket 2042): latency 1.659
-    // to 1.965 of quad-snd's (about 54 ms against 30), spread at most 0.473; CPU 1.07
-    // to 1.11; memory 1.00. Its latency had been set from one run, 1.80.
-    old_new: {
+    // Each platform's limits of its own (ticket 3942), what holds its speed: the median of its nine timed runs, memory in
+    // KiB and latency in ms, and CPU as a ratio to the reference workload run in each
+    // pair of the same job (the probe's `reference`), as a runner's speed moves both;
+    // `max_spread` the interquartile range over the median. The rule: a quarter
+    // past the worst median, the spread twice the worst, each rounded up, over the 20
+    // runs of calibration run 49484649929 (commit 2c119742; Windows 7 and 8 and macOS 4
+    // and 11 lost their runners and were run again in its third attempt), worked out by
+    // `calibrate_own` in xtask's tests. Each CPU row says how far across the 20 jobs the
+    // absolute median and the ratio moved, worst to best over the median, which a limit
+    // set from the worst median rests on, and their interquartile range over the median.
+    // How often each fails a change that did nothing (ticket 4222, ADR-0260), over the
+    // stored jobs of each platform, 72 on Windows, 71 on Linux, 69 in the browser and 49
+    // settled ones on macOS: the chance that seven runs' median passes the limit, by a
+    // log-normal through the jobs' medians (no job's did). In brackets, how often the spread
+    // passes, and CI measures again. Each needs seven runs (`MIN_RUNS`). 0 is under 1e-9.
+    // windows: cpu_ms 3e-4 (0.9%), peak_kib 0 (0%), latency_ms 0 (3.9%), path_ms 0 (1.7%).
+    // linux: cpu_ms 1e-3 (4.3%), peak_kib 0 (0%), latency_ms 5e-9 (0%), path_ms 0 (0%).
+    // browser: cpu_ms 0 (1.5%), peak_kib 0 (0%), latency_ms 0 (2.2%).
+    // macos: cpu_ms 2e-3 (0.9%), peak_kib 0 (0.1%), latency_ms 5e-6 (0%), path_ms 1e-9 (0%).
+    own: {
+        // CPU 0.277 to 0.533 of the reference's (spread at most 0.155): across the jobs
+        // the ratio moved 0.758 and the absolute median 1.402 (51.7 to 194.0 million
+        // cycles), interquartile 0.139 and 0.289. Memory 18,140 to 18,564 KiB (0.015);
+        // latency 11.0 to 21.1 ms (0.756: samples anywhere in a period of the endpoint's
+        // buffer, as `performance` says). Its latency then by the same rule (ticket 3999)
+        // over the 97 Windows jobs of four calibrations of one commit (runs 49859477896,
+        // 49887536267, 49903014039 and 49910719419), once the stream kept a buffer of
+        // 32 ms rather than the system's least, about 22 (decision D-2026-12-16.7):
+        // medians 18.96 to 31.53 ms, spreads at most 0.446. As the mean of six markers
+        // over the period (ticket 4227), by the rule over calibration run 50490312851:
+        // medians 20.16 to 30.12 ms, spreads at most 0.145. The output's path, that less
+        // the markers' waits for their callbacks (`path_ms`, ADR-0240), by the rule over
+        // the same jobs: medians 15.52 to 24.76 ms, spreads at most 0.201, as two kinds
+        // of runner give it (15.4 to 16.5 ms in five jobs, 23.9 to 24.7 in the rest),
+        // which the play's moment never moves. Its CPU
+        // again by the rule (ticket 3377) once 3376 took the device watch's cycles away,
+        // over the 20 jobs of calibration run 49975671417: 0.250 to 0.399 of the
+        // reference's (spread at most 0.087); across the jobs the ratio moved 0.513 and the
+        // absolute median 0.746 (50.6 to 119.3 million cycles), interquartile 0.186 and
+        // 0.259.
         "windows-in-house": {
-            "cpu_ms": (max_ratio: 4.0, max_spread: 0.60, slows: false),
-            "peak_kib": (max_ratio: 0.85, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 0.35, max_spread: 0.10, slows: false),
+            "cpu_ms": (max_ratio: 0.50, max_spread: 0.18),
+            "peak_kib": (max: 23205, max_spread: 0.04),
+            "latency_ms": (max: 38, max_spread: 0.30),
+            "path_ms": (max: 31, max_spread: 0.41),
         },
+        // CPU 0.390 to 0.517 of the reference's (spread at most 0.080): across the jobs
+        // the ratio moved 0.256 and the absolute median 0.645 (34.9 to 67.2 ms, the
+        // reference 77 to 173 ms as the runner differed), interquartile 0.187 and 0.040
+        // (most jobs on one kind of runner). Memory 15,480 to 15,636 KiB (0.009). Latency,
+        // the mean of six markers over the period (ticket 4227): medians 14.93 to 16.75 ms
+        // over calibration run 50490312851, spreads at most 0.199, and the limits are the
+        // rule's. One play a run read 19.4 to 22.0 ms, spread up to 0.507 in a job whose
+        // marker fell on both sides of the output's callback (ticket 3385). The output's
+        // path, the latency less the
+        // marker's wait for its callback (`path_ms`, ADR-0240), which the play's moment
+        // moves by 1.8 ms at most, never a period: 9.4 ms, or 10.9 to 11.3 ms when the
+        // callback takes the play within 3 ms (all 91 such runs of 1,035, in this
+        // calibration, the scratch one 50244476122 and #1047's run 50282610879).
+        // Medians 9.41 to 9.57 ms over the calibration's jobs, 11.17 in #1047's run,
+        // whose marker the callback took at once in most runs; spread at most 0.182. A
+        // quarter past the worst run is the limit.
+        "linux-in-house": {
+            "cpu_ms": (max_ratio: 0.65, max_spread: 0.16),
+            "peak_kib": (max: 19545, max_spread: 0.02),
+            "latency_ms": (max: 21, max_spread: 0.40),
+            "path_ms": (max: 14, max_spread: 0.37),
+        },
+        // CPU 1.163 to 1.203 of the reference's (spread at most 0.040), the browser's
+        // own frames in both: across the jobs the ratio moved 0.034 and the absolute
+        // median 0.273 (1,370 to 1,760 ms), interquartile 0.013 and 0.175. Memory, now
+        // the largest of readings every 20 ms, 1,283,100 to 1,299,576 KiB (0.003).
+        // Latency, the mean of six markers (ticket 4227), 50.82 to 52.61 ms over
+        // calibration run 50490312851 (0.050); one play a run read 51.4 to 54.4 (0.109).
+        // Those were on an output stream Chromium kept from the page before, about 14 ms
+        // later than a new one, which each timing has since 3079 (`capture.py`'s
+        // `stream_gone`): medians 37.84 to 39.58 ms over the 16 captures of run
+        // 51036844701 on eight runners, spreads at most 0.075. `max` is the rule's over
+        // them; the rule's spread, 0.15, would loosen, so 0.10 stays.
         "browser-in-house": {
-            "cpu_ms": (max_ratio: 1.35, max_spread: 0.10, slows: false),
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
-            "latency_ms": (max_ratio: 2.46, max_spread: 0.95, slows: false),
+            "cpu_ms": (max_ratio: 1.51, max_spread: 0.09),
+            "peak_kib": (max: 1624470, max_spread: 0.01),
+            "latency_ms": (max: 50, max_spread: 0.10),
+        },
+        // CPU 0.339 to 0.452 of the reference's (spread at most 0.334, a virtual machine
+        // shared with others): across the jobs the ratio moved 0.282 and the absolute
+        // median 0.320 (67.9 to 94.4 ms), interquartile 0.142 and 0.244. Memory 7,761 to
+        // 8,065 KiB (0.140). Latency, the mean of six markers over the period (ticket
+        // 4227), 13.70 to 16.62 ms over calibration run 50490312851 (0.274), where one
+        // play a run read 10.7 to 20.8 (0.909, a cycle of 512 frames); the output's path
+        // (`path_ms`, ADR-0240) 9.76 to 11.18 ms (0.091), by the rule.
+        "macos-in-house": {
+            "cpu_ms": (max_ratio: 0.57, max_spread: 0.67),
+            "peak_kib": (max: 10082, max_spread: 0.28),
+            "latency_ms": (max: 21, max_spread: 0.55),
+            "path_ms": (max: 14, max_spread: 0.19),
         },
     },
-    // How long a new backend may take to be heard again, from when an endpoint is back
-    // after the one it played on went away: the second the ticket gives a player whose
-    // headphones came out, in milliseconds.
+    // How long the sound may take to be heard again after the device it played on
+    // went away, in milliseconds: the second the ticket gives a player whose headphones
+    // came out. On Windows from when its one endpoint is back, on the wall clock; on
+    // Linux from the server ending its stream, and on macOS from the default output
+    // moving to the loopback (ticket 3360), each on a recording of that device that ran
+    // before. A report on a clock that can't see the time, or whose backend didn't
+    // build its stream again where the recording's clock is, fails.
     device_loss_ms: {
         "windows-in-house": 1000,
+        "linux-in-house": 1000,
+        // Heard again 337 to 511 ms after the move over the 20 runs of calibration run
+        // 47066589433, the stream built again once each time (ticket 3360).
+        "macos-in-house": 1000,
+    },
+    // How long the sound may take to be heard on the endpoint the system's default
+    // moved to while streamed music plays, in milliseconds, on the wall clock from the
+    // default naming it (ticket 3365): `capture.py` moves it to a second virtual
+    // endpoint and back. The second a player has whose headphones went in or out: a
+    // requirement, as `device_loss_ms`' Windows one is, not a calibration. No run has
+    // measured the move yet; the first CI runs of this cell name their times here.
+    device_move_ms: {
+        "windows-in-house": 1000,
+    },
+    // The values of `PULSE_LATENCY_MSEC` under which a platform that plays through
+    // ALSA's PulseAudio plugin must be heard, or say why it isn't, never silent with
+    // nothing said (ticket 3350): the null sink's own 20, and the 30, 60 and 100 that
+    // advice against crackling under Wine and Proton gives. `capture.py` plays `onset`
+    // under each; heard is 800 ms of its sound.
+    pulse_latency_ms: {
+        "linux-in-house": [20, 30, 60, 100],
     },
     // Each platform's evidence. Only a `Captured` one can support a parity claim,
     // and every cell of it is mandatory. `Blocked` says who must establish it.
     platforms: {
-        "linux-native": Captured,
-        "browser-chromium": Captured,
-        "windows": Captured,
-        "windows-in-house": NewBackend,
-        "browser-in-house": NewBackend,
-        "macos": Blocked("3032 establishes capture first; hosted Mac capture is unproved"),
+        "windows-in-house": Captured,
+        "linux-in-house": Captured,
+        "browser-in-house": Captured,
+        "macos-in-house": Captured,
     },
 )

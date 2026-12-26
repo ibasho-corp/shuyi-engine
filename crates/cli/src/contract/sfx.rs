@@ -44,6 +44,7 @@ pub struct SfxInput {
 /// What `sfx` answers.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SfxOutput {
     /// Every preset's name.
     pub presets: Vec<String>,

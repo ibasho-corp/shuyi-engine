@@ -69,6 +69,7 @@ impl ProfileId {
 
 /// One profile in the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Profile {
     /// Its number, which names its keys.
     pub id: ProfileId,
@@ -78,6 +79,7 @@ pub struct Profile {
 
 /// Why a change to the list of profiles was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProfileError {
     /// The name is empty (or only spaces).
     NameEmpty,
@@ -233,9 +235,9 @@ impl Profiles {
             current: self.current,
             next_id: self.next_id,
         };
-        let config = ron::ser::PrettyConfig::new().struct_names(true);
+        let config = shuyi_assets::ron::pretty_config().struct_names(true);
         // Numbers and strings always serialise.
-        ron::ser::to_string_pretty(&file, config).unwrap_or_default()
+        shuyi_assets::ron::to_string_pretty(&file, config).unwrap_or_default()
     }
 
     /// Reads the saved form. Text that can't be read, of another version

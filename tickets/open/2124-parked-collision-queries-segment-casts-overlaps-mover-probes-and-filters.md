@@ -1,11 +1,12 @@
 ---
 id: "2124"
-title: "Parked: Collision queries in fixed point: segment casts against tiles and boxes, point and overlap queries, mover probes, and filters by layer"
+title: "Collision queries in fixed point: segment casts against tiles and boxes, point and overlap queries, mover probes, and filters by layer"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["1122"]
 nick_input: none
 completed:
@@ -13,7 +14,9 @@ completed:
 
 # 2124 — Collision queries: casts, overlaps, probes and filters
 
-> **Parked** (Nick, 2026-10-20: "unless these real-time work tickets overlap with visions of shuyi they should be parked until visions of shuyi is complete"): this is real-time work, so it waits until Visions of Shuyi launches, unless the game needs it first (its ticket 0060 says the army walks around freely, so 1119–1125 become game work, and a scene where it walks must ask what stands in front of a walker or under the pointer; the game asks through its `engine-change` skill). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
+
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -36,9 +39,10 @@ them can ask a 2D world a question without moving anything:
   normal. Defold: ray casts against its collision objects.
 
 What Shuyi has today (checked in `crates/core/src/`): no collision code
-at all. There is no `collide` module and no `Fx`. There is `grid.rs`
-with `Pos` and `Dir` (`Right`, `Down`, `Left`, `Up`; `y` grows down),
-which this ticket reuses.
+at all. There is no `collide` module. 2139 (done) brought `Fx` with
+`Fx::sqrt`, `FxVec2` and `FxRect` (`shuyi_core::fx`), and `grid.rs` has
+`Pos` and `Dir` (`Right`, `Down`, `Left`, `Up`; `y` grows down). This
+ticket reuses them.
 
 What is planned:
 
@@ -82,10 +86,13 @@ fixed-point ray cast, which works against the end goal (Nick,
   agree. "Is there ground below" is a `probe_y` of one pixel down.
 - A hit reports where it is along the segment as a fraction, plus the
   point and an axis normal, not a Euclidean distance. That needs no
-  square root (`Fx::sqrt` is 2701's or 2106's).
+  square root.
 
 It is about 600 changed lines without fixtures and snapshots: roughly
 350 in `query.rs` with its docs and the probes, and 250 of tests.
+
+Amended 2026-12-22 (audit): the fixed-point types are 2139's (done), and
+the rectangle and point queries take `FxRect`'s rules.
 
 ## Nick input
 
@@ -120,8 +127,10 @@ None.
       first solid the segment enters;
     - `cast_all(from, to, filter, out: &mut Vec<Hit>)`: every solid it
       enters, in order (a shot that goes through);
-    - `at_point(point: FxVec2, filter, out: &mut Vec<Target>)`;
-    - `overlap_rect(rect: Aabb, filter, out: &mut Vec<Target>)`;
+    - `at_point(point: FxVec2, filter, out: &mut Vec<Target>)`, by
+      `FxRect::contains`;
+    - `overlap_rect(rect: FxRect, filter, out: &mut Vec<Target>)`, by
+      `FxRect::overlaps`;
     - `overlap_circle(center: FxVec2, radius: Fx, filter, out: &mut
       Vec<Target>)`. A circle is a shape to ask with only, never a body.
 
@@ -161,7 +170,8 @@ None.
   - **Overlaps** need the interiors to overlap (`a.min < b.max &&
     b.min < a.max` on both axes). A circle overlaps a box when the
     squared distance from its centre to the box's closest point is less
-    than `radius²`, computed in `i128`.
+    than `radius²`, computed in `i128`. A box with a zero or negative
+    size is empty and overlaps nothing, as `FxRect` has it.
   - **Off the map.** Tiles off the map count as 1122's `TileCollision`
     counts them for movers. Boxes are found wherever 1122's broad phase
     keeps them, including any it keeps outside its cells.
@@ -232,7 +242,7 @@ None.
   (2114's pinned values in `rng.rs` work the same way).
 
 **Out (do not do):**
-- slopes, rotated boxes, polygons, and circles as bodies;
+- slopes and rotated boxes; polygons and circles as bodies are 2158 (parked);
 - swept shapes other than movers' probes;
 - rigid-body shapes and rapier's own queries (1128);
 - grid sight for turn games (2120), vision and fog for armies (2713),
@@ -249,11 +259,15 @@ None.
   finds its hits with `overlap_rect` if this ticket is done, and with
   1122's broad phase if not: nothing to do here either way.
 
+**Estimated size:** about 1,300 lines (code 550, tests 550, docs 200).
+
+**Split:** past 1,000 lines, split off the mover probes and the overlap queries into a new ticket; the casts stay.
+
 ## Implementation steps
 
 1. Read 1122's `shuyi_core::collide` (the names of the broad phase and
    the box id, its tile size, its rule for tiles off the map, and
-   `CollisionLayers`), 1119's `shuyi_core::fx`, `crates/core/src/grid.rs`
+   `CollisionLayers`), 2139's `shuyi_core::fx`, `crates/core/src/grid.rs`
    (`Pos`, `Dir`) and the module docs of `crates/core/src/path.rs`. If
    `CollisionLayers`, box ids or the per-cell listing are missing, stop
    as the Scope says.

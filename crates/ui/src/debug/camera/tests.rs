@@ -56,7 +56,7 @@ fn the_sizes_are_the_windows_and_the_pictures_pixels() {
         CAMERA,
         String::new(),
     );
-    assert!(near(shown.centre(), (12.0, 16.0)));
+    assert!(near(shown.center(), (12.0, 16.0)));
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn it_starts_at_one_x_over_the_middle_of_the_picture() {
     let picture = screen.picture().unwrap();
     assert_eq!((picture.width(), picture.height()), (20, 8));
     assert_eq!(picture.get(4, 3).map(|c| c.glyph), Some('y'));
-    assert!(near(screen.centre(), (80.0, 64.0)));
+    assert!(near(screen.center(), (80.0, 64.0)));
     assert_eq!(screen.zoom(), 1);
     // The toy's tiles are 24 px: 240 × 192, in whole cells.
     let screen = Field::pictures(&ctx).camera(&ctx);
@@ -76,7 +76,7 @@ fn it_starts_at_one_x_over_the_middle_of_the_picture() {
     assert_eq!((picture.width(), picture.height()), (30, 12));
     let found = picture.sprites();
     assert!(!found.is_empty(), "{found:?}");
-    assert!(near(screen.centre(), (120.0, 96.0)));
+    assert!(near(screen.center(), (120.0, 96.0)));
 }
 
 #[test]
@@ -146,7 +146,8 @@ fn the_view_says_what_the_camera_shows() {
     assert_eq!(&picture, screen.picture().unwrap());
     assert_eq!(frame.zoom, 1);
     assert!(near(frame.origin_px, (-16.0, -16.0)));
-    assert_eq!(view.help, "arrows pan (hold) · f zoom · d back");
+    assert_eq!(view.help.plain(), "arrows pan (hold) · f zoom · d back");
+    assert_eq!(crate::debug::tests::keys(&view.help), ["arrows", "f", "d"]);
 }
 
 #[test]
@@ -216,10 +217,10 @@ fn held_cursor_keys_pan_by_the_pixel_and_stop_at_the_edges() {
     // moves at once.
     let ahead = [CursorRight, CursorDown];
     assert!(near(hold(&mut screen, 60.0, &ahead), (112.0, 88.0)));
-    assert!(near(screen.centre(), (136.0, 108.0)));
+    assert!(near(screen.center(), (136.0, 108.0)));
     assert!(near(hold(&mut screen, 0.1, &back), (106.0, 82.0)));
     assert!(near(hold(&mut screen, 60.0, &back), (0.0, 0.0)));
-    assert!(near(screen.centre(), (24.0, 20.0)));
+    assert!(near(screen.center(), (24.0, 20.0)));
     // A bad frame time moves nothing.
     for dt in [f32::NAN, f32::INFINITY, -1.0] {
         assert!(near(hold(&mut screen, dt, &ahead), (0.0, 0.0)), "{dt}");
@@ -236,26 +237,26 @@ fn zooming_keeps_the_point_where_the_window_can_show_it() {
     let confirm = frame(&[Action::Confirm], 0.0, &[]);
     screen.zoom = 4;
     screen.pan(-20.0, 10.0);
-    assert!(near(screen.centre(), (60.0, 74.0)));
+    assert!(near(screen.center(), (60.0, 74.0)));
     // 4× → 1×: the whole picture fits, so the centre is its middle.
     update(&mut screen, &mut ctx, &confirm);
     assert!(near(screen.origin_px(), (-16.0, -16.0)));
-    assert!(near(screen.centre(), (80.0, 64.0)));
+    assert!(near(screen.center(), (80.0, 64.0)));
     // → 2× → 3×: 64 × 53.33 shown, still from the middle.
     update(&mut screen, &mut ctx, &confirm);
     update(&mut screen, &mut ctx, &confirm);
-    assert!(near(screen.centre(), (80.0, 64.0)));
+    assert!(near(screen.center(), (80.0, 64.0)));
     // 3× → 4× near the top-left corner: the point is kept.
     screen.pan(-30.0, -20.0);
-    assert!(near(screen.centre(), (50.0, 44.0)));
+    assert!(near(screen.center(), (50.0, 44.0)));
     update(&mut screen, &mut ctx, &confirm);
-    assert!(near(screen.centre(), (50.0, 44.0)));
+    assert!(near(screen.center(), (50.0, 44.0)));
     assert!(near(screen.origin_px(), (26.0, 24.0)));
     // At 3× the window's middle can't be nearer the edge than half of
     // what it shows: 32 and 26.67.
     screen.zoom = 3;
     screen.pan(-500.0, -500.0);
-    assert!(near(screen.centre(), (32.0, 80.0 / 3.0)));
+    assert!(near(screen.center(), (32.0, 80.0 / 3.0)));
     assert!(near(screen.origin_px(), (0.0, 0.0)));
 }
 
@@ -281,7 +282,7 @@ fn says_so_when_there_is_no_picture() {
     assert!(screen.picture().is_none());
     let input = frame(&[Action::Confirm], 0.5, &[Action::CursorRight]);
     update(&mut screen, &mut ctx, &input);
-    assert!(near(screen.centre(), (0.0, 0.0)));
+    assert!(near(screen.center(), (0.0, 0.0)));
     let buf = draw(&ctx, &screen);
     assert!(buf.backdrop().is_none());
     assert_eq!(row(&buf, 2).trim(), "No field");
@@ -313,4 +314,16 @@ fn the_camera_declares_its_actions() {
             Cancel
         ])
     );
+}
+
+/// A layout a game writes in a `const`, through its constructor.
+#[test]
+fn a_layout_is_its_window_and_its_text_box() {
+    const LAYOUT: CameraLayout =
+        CameraLayout::new(Rect::new(26, 4, 48, 14), Rect::new(62, 15, 24, 5));
+    let literal = CameraLayout {
+        window: Rect::new(26, 4, 48, 14),
+        text_box: Rect::new(62, 15, 24, 5),
+    };
+    assert_eq!(LAYOUT, literal);
 }

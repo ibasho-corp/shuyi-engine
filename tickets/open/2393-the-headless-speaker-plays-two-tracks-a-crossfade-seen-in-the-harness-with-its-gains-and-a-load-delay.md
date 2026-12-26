@@ -3,7 +3,7 @@ id: "2393"
 title: "The headless Speaker plays two tracks: a crossfade seen in the Harness with its gains and a load delay"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2341"]
@@ -42,6 +42,9 @@ What is there today:
 - `shuyi-app`'s `Audio::music_playing` (`crates/app/src/audio.rs`)
   reports the track with the latest `started_at`: the newest that
   sounds.
+
+Amended 2026-12-22 (audit): 4180 holds the `Speaker`'s clocks through a
+suspend, on every track this ticket keeps.
 
 ## Nick input
 
@@ -87,6 +90,11 @@ None.
   gains a case where the new track starts at 2,000 ms; if not, nothing
   to do (3239 adds `from_ms` to the `Speaker`'s one `started` track, and
   this ticket keeps it on each track).
+- **Either order with 4180:** if 4180 is done, the hold it added
+  (`held_at`, and the starts moved on at the first `play` after a
+  resume) covers every track the `Speaker` keeps, and the unit test
+  suspends during the overlap; if not, nothing to do (4180 holds
+  whatever tracks it finds).
 
 **Out (do not do):**
 - any change to `MusicState`, `MusicSwitch` or `shuyi-app`'s player

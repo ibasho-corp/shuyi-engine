@@ -1,0 +1,135 @@
+{
+  "checks": [
+    {
+      "check": "Gates 1: cargo fmt --all --check",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.2
+    },
+    {
+      "check": "Gates 2: cargo clippy --workspace --all-targets -- -D warnings",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.5
+    },
+    {
+      "check": "Gates 3: cargo test --workspace",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.9
+    },
+    {
+      "check": "Gates 4: cargo shuyi check-keys",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.4
+    },
+    {
+      "check": "Gates 5: cargo shuyi lint",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.8
+    },
+    {
+      "check": "Check",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Targets",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.7
+    },
+    {
+      "check": "Web",
+      "detail": null,
+      "passed": true,
+      "seconds": 2.2
+    },
+    {
+      "check": "Export linux",
+      "detail": "cargo shuyi export linux --json: the answer's ok is false, not true; error: the linux package is built on Linux (its linker, libraries and tools): run this there, or let CI build it; code: SH1003; help: run `shuyi doctor` and fix each failed check as its help says, then run the same command again",
+      "passed": false,
+      "seconds": 0.7
+    },
+    {
+      "check": "Responds",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.7
+    },
+    {
+      "check": "Replay",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.7
+    },
+    {
+      "check": "Scene 1",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Scene 2",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Scene 3",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Scene 4",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Scene 5",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Scene 6",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.3
+    },
+    {
+      "check": "Scene 7",
+      "detail": null,
+      "passed": true,
+      "seconds": 0.4
+    }
+  ],
+  "engine": "40a215c28ed9b1602bacfc9fa62e3e23ff223f4c",
+  "files_changed": 23,
+  "limits": [],
+  "lines_added": 2738,
+  "lines_removed": 518,
+  "passed": 17,
+  "seconds": 10.5,
+  "task": "box-pushing",
+  "total": 18,
+  "unmeasured": [
+    {
+      "waits_for": [
+        "2504"
+      ],
+      "what": "a Playdate build"
+    },
+    {
+      "waits_for": [
+        "2525"
+      ],
+      "what": "an agent's own time against the hour"
+    }
+  ]
+}

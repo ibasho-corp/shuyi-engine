@@ -1,4 +1,5 @@
 use super::*;
+use crate::stats::{Counts, PeerStats};
 
 /// A network with two endpoints linked and told so.
 fn linked() -> (MemoryNetwork, MemoryEndpoint, MemoryEndpoint) {
@@ -380,4 +381,382 @@ fn a_step_delivers_in_the_order_things_happened_across_links() {
         ]
     );
     assert_eq!(b.poll(), []);
+}
+
+#[test]
+fn stall_and_cut_are_off_by_default_and_their_chances_clamp() {
+    let none = Faults::none();
+    assert_eq!((none.stall(), none.stall_steps(), none.cut()), (0, 0, 0));
+    assert!(!none.stalls());
+    let over = Faults::none().with_stall(1_500, 40).with_cut(2_000);
+    assert_eq!(
+        (over.stall(), over.stall_steps(), over.cut()),
+        (1_000, 40, 1_000)
+    );
+    assert!(over.stalls());
+    let kept = Faults::none().with_stall(999, 7).with_cut(999);
+    assert_eq!(
+        (kept.stall(), kept.stall_steps(), kept.cut()),
+        (999, 7, 999)
+    );
+    // A stall of no steps, or of no chance, is off.
+    assert!(!Faults::none().with_stall(500, 0).stalls());
+    assert!(!Faults::none().with_stall(0, 9).stalls());
+}
+
+#[test]
+fn stalls_and_cuts_draw_only_when_on() {
+    let off = Faults::none().with_seed(11).with_stall(500, 0).with_cut(0);
+    let (mut net, mut a, b) = linked();
+    net.set_faults(off);
+    let mut want = SimRng::new(11);
+    a.send(b.id(), Channel::Reliable, b"x").unwrap();
+    want.next_u32();
+    net.step();
+    assert_eq!(
+        net.shared.borrow().rng,
+        want,
+        "a send draws its delay alone"
+    );
+    net.set_faults(off.with_stall(1, 5));
+    a.send(b.id(), Channel::Reliable, b"x").unwrap();
+    want.next_u32();
+    want.next_u32();
+    assert_eq!(
+        net.shared.borrow().rng,
+        want,
+        "a stall's draw, then the delay"
+    );
+    net.set_faults(off.with_cut(1));
+    net.step();
+    want.next_u32();
+    assert_eq!(net.shared.borrow().rng, want, "one cut's draw for the link");
+}
+
+#[test]
+fn a_stall_holds_one_way_of_a_link_reliable_included_then_delivers_in_order() {
+    let (mut net, mut a, mut b) = linked();
+    net.set_faults(Faults::none().with_stall(1_000, 5));
+    a.send(b.id(), Channel::Reliable, b"1").unwrap();
+    // The way is stalled: no more draws, and nothing changes its stall.
+    net.set_faults(Faults::none());
+    a.send(b.id(), Channel::Unreliable, b"2").unwrap();
+    b.send(a.id(), Channel::Reliable, b"back").unwrap();
+    net.step();
+    let back = NetEvent::Message {
+        peer: b.id(),
+        channel: Channel::Reliable,
+        bytes: b"back".to_vec(),
+    };
+    assert_eq!(a.poll(), [back], "the other way runs on");
+    for n in 2..=5 {
+        a.send(b.id(), Channel::Reliable, &[b'0' + n + 1]).unwrap();
+        net.step();
+        assert_eq!(b.poll(), [], "step {n} of the stall");
+    }
+    net.step();
+    let got: Vec<Vec<u8>> = b
+        .poll()
+        .into_iter()
+        .map(|event| match event {
+            NetEvent::Message { bytes, .. } => bytes,
+            other => panic!("only messages: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [b"1", b"2", b"3", b"4", b"5", b"6"].map(|b| b.to_vec())
+    );
+    // Over: the next send comes at the next step.
+    a.send(b.id(), Channel::Reliable, b"7").unwrap();
+    net.step();
+    assert_eq!(b.poll().len(), 1);
+}
+
+#[test]
+fn a_send_at_a_stalls_last_step_may_stall_the_way_again() {
+    let (mut net, mut a, mut b) = linked();
+    net.set_faults(Faults::none().with_stall(1_000, 2));
+    a.send(b.id(), Channel::Reliable, b"1").unwrap();
+    net.step();
+    net.step();
+    // The stall held this step, its last: the way isn't stalled from the
+    // next, so this send draws a new stall, which holds both.
+    a.send(b.id(), Channel::Reliable, b"2").unwrap();
+    net.set_faults(Faults::none());
+    net.step();
+    net.step();
+    assert_eq!(b.poll(), [], "held by the second stall");
+    net.step();
+    assert_eq!(b.poll().len(), 2);
+}
+
+#[test]
+fn a_cut_tells_both_ends_at_the_next_step_and_throws_away_what_was_on_its_way() {
+    let mut net = MemoryNetwork::new();
+    let mut a = net.endpoint();
+    let mut b = net.endpoint();
+    let mut c = net.endpoint();
+    net.connect(a.id(), b.id());
+    net.step();
+    a.poll();
+    b.poll();
+    net.set_faults(Faults::none().with_delay_min(3).with_delay_max(3));
+    a.send(b.id(), Channel::Reliable, b"lost").unwrap();
+    b.send(a.id(), Channel::Unreliable, b"lost too").unwrap();
+    net.set_faults(Faults::none().with_cut(1_000));
+    net.step();
+    // The cut came at the end of that step.
+    net.connect(a.id(), c.id());
+    net.set_faults(Faults::none());
+    assert_eq!(
+        a.send(b.id(), Channel::Reliable, b"x"),
+        Err(SendError::Closed(b.id()))
+    );
+    assert_eq!(
+        b.send(a.id(), Channel::Reliable, b"x"),
+        Err(SendError::Closed(a.id()))
+    );
+    net.step();
+    let cut = |peer| NetEvent::Disconnected {
+        peer,
+        reason: DisconnectReason::Error(CUT.to_string()),
+    };
+    assert_eq!(a.poll(), [cut(b.id()), NetEvent::Connected(c.id())]);
+    assert_eq!(b.poll(), [cut(a.id())]);
+    assert_eq!(c.poll(), [NetEvent::Connected(a.id())]);
+    for _ in 0..4 {
+        net.step();
+        assert_eq!(
+            (a.poll(), b.poll()),
+            (vec![], vec![]),
+            "nothing more arrives"
+        );
+    }
+}
+
+#[test]
+fn connect_links_a_cut_pair_again_and_an_endpoints_close_for_good() {
+    let (mut net, mut a, mut b) = linked();
+    net.set_faults(Faults::none().with_cut(1_000));
+    net.step();
+    net.set_faults(Faults::none());
+    // Linked again before the cut's notice arrives: the notice, then the
+    // link.
+    net.connect(a.id(), b.id());
+    a.send(b.id(), Channel::Reliable, b"again").unwrap();
+    net.step();
+    let got = b.poll();
+    assert!(matches!(got[0], NetEvent::Disconnected { .. }), "{got:?}");
+    assert_eq!(
+        got[1..],
+        [
+            NetEvent::Connected(a.id()),
+            NetEvent::Message {
+                peer: a.id(),
+                channel: Channel::Reliable,
+                bytes: b"again".to_vec(),
+            },
+        ]
+    );
+    assert_eq!(a.poll().len(), 2);
+    // An end's own close stays.
+    a.disconnect(b.id());
+    net.step();
+    net.step();
+    net.connect(a.id(), b.id());
+    assert_eq!(
+        a.send(b.id(), Channel::Reliable, b"x"),
+        Err(SendError::Closed(b.id()))
+    );
+}
+
+#[test]
+fn a_cuts_notice_comes_after_what_was_sent_before_it_due_the_same_step() {
+    let mut net = MemoryNetwork::new();
+    let mut x = net.endpoint();
+    let mut a = net.endpoint();
+    let b = net.endpoint();
+    net.connect(x.id(), a.id());
+    net.connect(x.id(), b.id());
+    net.step();
+    x.poll();
+    // `a`'s close reaches `x` two steps on; the cut of `x` and `b`, drawn
+    // at the end of the first, at the step after it: the same step.
+    net.set_faults(Faults::none().with_delay_min(2).with_delay_max(2));
+    a.disconnect(x.id());
+    net.set_faults(Faults::none().with_cut(1_000));
+    net.step();
+    net.set_faults(Faults::none());
+    assert_eq!(x.poll(), []);
+    net.step();
+    assert_eq!(
+        x.poll(),
+        [
+            NetEvent::Disconnected {
+                peer: a.id(),
+                reason: DisconnectReason::Closed,
+            },
+            NetEvent::Disconnected {
+                peer: b.id(),
+                reason: DisconnectReason::Error(CUT.to_string()),
+            },
+        ]
+    );
+}
+
+#[test]
+fn an_end_never_told_of_a_link_linked_again_hears_nothing_of_its_cut() {
+    let (mut net, mut a, mut b) = linked();
+    net.set_faults(Faults::none().with_cut(1_000));
+    net.step();
+    net.set_faults(Faults::none());
+    net.step();
+    assert_eq!(a.poll().len(), 1);
+    assert_eq!(b.poll().len(), 1);
+    // Linked again, `b`'s way stalled by `a`'s send, and cut at once: `b`
+    // never hears of the new link, so not of its cut either.
+    net.connect(a.id(), b.id());
+    net.set_faults(Faults::none().with_stall(1_000, 5));
+    a.send(b.id(), Channel::Reliable, b"lost").unwrap();
+    net.set_faults(Faults::none().with_cut(1_000));
+    net.step();
+    net.set_faults(Faults::none());
+    assert_eq!(a.poll(), [NetEvent::Connected(b.id())]);
+    net.step();
+    assert!(
+        matches!(a.poll()[..], [NetEvent::Disconnected { .. }]),
+        "`a` saw the link, and its cut"
+    );
+    assert_eq!(b.poll(), []);
+}
+
+#[test]
+fn a_stall_on_a_pair_linked_again_holds_the_new_link_not_the_cuts_notice() {
+    let (mut net, mut a, mut b) = linked();
+    net.set_faults(Faults::none().with_cut(1_000));
+    net.step();
+    // Linked again before the notice arrives, and the first send stalls
+    // the way the notice takes.
+    net.set_faults(Faults::none().with_stall(1_000, 3));
+    net.connect(a.id(), b.id());
+    a.send(b.id(), Channel::Reliable, b"held").unwrap();
+    net.set_faults(Faults::none());
+    net.step();
+    let got = b.poll();
+    assert!(
+        matches!(got[..], [NetEvent::Disconnected { .. }]),
+        "the notice at the next step: {got:?}"
+    );
+    for _ in 0..3 {
+        net.step();
+    }
+    assert_eq!(
+        b.poll(),
+        [
+            NetEvent::Connected(a.id()),
+            NetEvent::Message {
+                peer: a.id(),
+                channel: Channel::Reliable,
+                bytes: b"held".to_vec(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn stats_count_by_peer_and_channel_under_seeded_faults_and_add_up_to_the_totals() {
+    let faults = Faults::none()
+        .with_seed(11)
+        .with_loss(200)
+        .with_duplicate(100)
+        .with_reorder(100)
+        .with_delay_min(1)
+        .with_delay_max(3);
+    let (_net, hub, mut ones) = fanned(faults);
+    let stats = hub.stats();
+    let mut summed = Counts::new();
+    for (k, one) in ones.iter_mut().enumerate() {
+        let to = stats.peer(one.id()).copied().expect("counted");
+        let reliable = to.channel(Channel::Reliable);
+        let unreliable = to.channel(Channel::Unreliable);
+        // 20 reliable and 40 unreliable sends, of k + 1 bytes each.
+        assert_eq!(
+            (reliable.messages_out(), unreliable.messages_out()),
+            (20, 40)
+        );
+        assert_eq!(unreliable.bytes_out(), 40 * (k as u64 + 1));
+        // Faults hit only the unreliable channel.
+        assert_eq!((reliable.dropped(), reliable.duplicated()), (0, 0));
+        let back = one.stats();
+        let from = back.peer(hub.id()).copied().expect("counted");
+        assert_eq!(from.channel(Channel::Reliable).messages_in(), 20);
+        assert_eq!(
+            from.channel(Channel::Unreliable).messages_in() + unreliable.dropped(),
+            40 + unreliable.duplicated()
+        );
+        assert_eq!(back.total(), from.total());
+        summed = summed.plus(to.total());
+    }
+    assert_eq!(summed, stats.total());
+    assert!(stats.dropped() > 0 && stats.duplicated() > 0, "{stats:?}");
+    // The same seed counts the same.
+    assert_eq!(stats, fanned(faults).1.stats());
+}
+
+/// A hub that sent each of two ends 20 reliable and 40 unreliable
+/// messages of 1 and 2 bytes under `faults`, all delivered.
+fn fanned(faults: Faults) -> (MemoryNetwork, MemoryEndpoint, Vec<MemoryEndpoint>) {
+    let mut net = MemoryNetwork::with_faults(faults);
+    let mut hub = net.endpoint();
+    let ones: Vec<MemoryEndpoint> = (0..2).map(|_| net.endpoint()).collect();
+    for one in &ones {
+        net.connect(hub.id(), one.id());
+    }
+    for n in 0..60u8 {
+        for (k, one) in ones.iter().enumerate() {
+            let channel = if n % 3 == 0 {
+                Channel::Reliable
+            } else {
+                Channel::Unreliable
+            };
+            hub.send(one.id(), channel, &vec![n; k + 1]).unwrap();
+        }
+        net.step();
+    }
+    for _ in 0..4 {
+        net.step();
+    }
+    (net, hub, ones)
+}
+
+#[test]
+fn a_round_trip_is_the_last_delays_each_way_in_steps() {
+    let mut net = MemoryNetwork::with_faults(Faults::none().with_delay_min(2).with_delay_max(2));
+    let mut a = net.endpoint();
+    let mut b = net.endpoint();
+    net.connect(a.id(), b.id());
+    net.step();
+    a.send(b.id(), Channel::Reliable, b"ping").unwrap();
+    for _ in 0..2 {
+        net.step();
+    }
+    // One way only: no round trip yet.
+    assert_eq!(a.stats().peer(b.id()).and_then(PeerStats::round_trip), None);
+    b.send(a.id(), Channel::Unreliable, b"pong").unwrap();
+    for _ in 0..2 {
+        net.step();
+    }
+    let trip = Some(RoundTrip::Steps(4));
+    assert_eq!(a.stats().peer(b.id()).and_then(PeerStats::round_trip), trip);
+    assert_eq!(b.stats().peer(a.id()).and_then(PeerStats::round_trip), trip);
+    // A longer delay one way shows at its next delivery.
+    net.set_faults(Faults::none().with_delay_min(5).with_delay_max(5));
+    a.send(b.id(), Channel::Reliable, b"slow").unwrap();
+    for _ in 0..5 {
+        net.step();
+    }
+    let trip = Some(RoundTrip::Steps(7));
+    assert_eq!(a.stats().peer(b.id()).and_then(PeerStats::round_trip), trip);
+    assert_eq!(b.stats().peer(a.id()).and_then(PeerStats::round_trip), trip);
 }

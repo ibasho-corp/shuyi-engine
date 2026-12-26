@@ -3,7 +3,8 @@ id: "2233"
 title: "The bundle's folder loader file by file, as the registry's is, and one helper that turns a file-by-file map into the whole map or every error"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -19,7 +20,7 @@ A request from the game.
 
 1. **The game ticket:** game#1186, content folders with one rule for a
    broken file
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1186-content-folders-one-rule-for-a-broken-file.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1186-content-folders-one-rule-for-a-broken-file.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** load every file of a folder with a parse
    function and get each file's result, so a broken file doesn't hide
@@ -46,6 +47,8 @@ A request from the game.
    its crops folder, whose crops reference each other: it parses each
    file, then checks the references over every crop that parsed, and
    reports a broken file and a dangling reference in one run.
+
+The audit of 2026-12-22 proposes to close this ticket: 2247 edits the same file and adds a not-UTF-8 step and an all-or-nothing helper to the same crate, so this ticket's scope, criteria and tests, with its game request, would go there as one PR.
 
 ## Nick input
 

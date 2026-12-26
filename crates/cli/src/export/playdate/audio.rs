@@ -31,6 +31,7 @@ pub const BLOCK_SAMPLES: usize = (BLOCK_BYTES - 4) * 2 + 1;
 
 /// One file to bake.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Job {
     /// The file's name, for errors.
     pub name: String,

@@ -40,6 +40,14 @@ pub const MAX_LINES: usize = 500;
 pub const MAX_NAME: usize = 64;
 /// The longest a skill's description may be.
 pub const MAX_DESCRIPTION: usize = 1024;
+/// The longest a description of the engine's pack may be (3791): a
+/// harness cuts long descriptions in its list of skills, and an agent
+/// picks a skill from that list. The inventory goes in the body.
+pub const SHORT_DESCRIPTION: usize = 350;
+/// How a description of the engine's pack opens (3791): with when to use
+/// the skill, the part an agent picks it by, ahead of anything a harness
+/// may cut.
+pub const DESCRIPTION_OPENS: &str = "Use when";
 /// The longest a skill's `compatibility` may be.
 pub const MAX_COMPATIBILITY: usize = 500;
 
@@ -189,6 +197,7 @@ fn unlinked_examples(text: &str, path: &str) -> String {
 
 /// A skill pack: its skills, by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Pack {
     /// Its skills, in name order.
     pub skills: Vec<Skill>,
@@ -197,6 +206,16 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// A pack of `skills`, in the order given, with no folder that isn't
+    /// a skill.
+    #[must_use]
+    pub fn new(skills: Vec<Skill>) -> Self {
+        Self {
+            skills,
+            not_skills: Vec::new(),
+        }
+    }
+
     /// The pack in folder `dir`: each folder in it with its files (a file
     /// beside them, a README, is no skill). A missing folder is an empty
     /// pack.
@@ -292,6 +311,7 @@ fn shown(path: &Path) -> String {
 /// and no others.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Frontmatter {
     /// Its name: its folder's.
     pub name: String,
@@ -316,6 +336,16 @@ impl Frontmatter {
     /// The frontmatter of `SKILL.md`'s text, and the line its body starts
     /// on (from 1); or what is wrong with it.
     pub fn parse(text: &str) -> Result<(Self, usize), String> {
+        let yaml = Self::yaml(text)?;
+        let frontmatter: Self = serde_norway::from_str(yaml).map_err(|e| {
+            format!("the frontmatter doesn't read as the open format's keys, each metadata value a string: {e}")
+        })?;
+        Ok((frontmatter, yaml.lines().count() + 3))
+    }
+
+    /// The YAML of `SKILL.md`'s text between its `---` lines, as
+    /// [`Self::parse`] finds it; or what is wrong with it.
+    pub(crate) fn yaml(text: &str) -> Result<&str, &'static str> {
         let rest = text
             .strip_prefix("---\n")
             .ok_or("the file starts with no `---` line before its frontmatter")?;
@@ -323,11 +353,7 @@ impl Frontmatter {
             .find("\n---\n")
             .or_else(|| rest.strip_suffix("\n---").map(str::len))
             .ok_or("the frontmatter has no closing `---` line")?;
-        let yaml = &rest[..end];
-        let frontmatter: Self = serde_norway::from_str(yaml).map_err(|e| {
-            format!("the frontmatter doesn't read as the open format's keys, each metadata value a string: {e}")
-        })?;
-        Ok((frontmatter, yaml.lines().count() + 3))
+        Ok(&rest[..end])
     }
 
     /// The ticket ids it waits for: `metadata.waits_for`, split on spaces
@@ -343,8 +369,9 @@ impl Frontmatter {
 }
 
 /// A problem `check` found: the file (from the pack's folder), its line
-/// when it has one, and what is wrong.
+/// when it has one, what is wrong, and whether it is only a warning.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Problem {
     /// The file, from the pack's folder (`shuyi-gates/SKILL.md`).
     pub file: String,
@@ -352,19 +379,24 @@ pub struct Problem {
     pub line: Option<usize>,
     /// What is wrong.
     pub message: String,
+    /// Only a warning, which fails nothing: the form of a description in
+    /// a pack other than the engine's own ([`Against::engine_pack`]).
+    pub warning: bool,
 }
 
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let warning = if self.warning { "warning: " } else { "" };
         match self.line {
-            Some(line) => write!(f, "{}:{line}: {}", self.file, self.message),
-            None => write!(f, "{}: {}", self.file, self.message),
+            Some(line) => write!(f, "{}:{line}: {warning}{}", self.file, self.message),
+            None => write!(f, "{}: {warning}{}", self.file, self.message),
         }
     }
 }
 
 /// What `check` checks against, besides the pack.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Against {
     /// The `shuyi` commands a skill may name: the contract's operations,
     /// the MCP session's tools and the other commands.
@@ -372,6 +404,11 @@ pub struct Against {
     /// The ids of the tickets still to come, if known: each id in a
     /// `waits_for` must be one.
     pub open_tickets: Option<BTreeSet<String>>,
+    /// The pack is the engine's own (`skills/` of its repository, as its
+    /// gate checks it): a description's form ([`SHORT_DESCRIPTION`],
+    /// [`DESCRIPTION_OPENS`]) fails. In any other pack, a game's own, it
+    /// is a warning, so no game's gate breaks at an engine update.
+    pub engine_pack: bool,
 }
 
 impl Against {
@@ -407,6 +444,7 @@ impl Against {
         Ok(Self {
             commands,
             open_tickets,
+            engine_pack: false,
         })
     }
 }
@@ -425,7 +463,9 @@ impl Against {
 ///    the version the game builds with);
 /// 4. its name, description, compatibility and `SKILL.md` are within the
 ///    format's lengths ([`MAX_NAME`], [`MAX_DESCRIPTION`],
-///    [`MAX_COMPATIBILITY`], [`MAX_LINES`]);
+///    [`MAX_COMPATIBILITY`], [`MAX_LINES`]), its `SKILL.md` counted as the
+///    longer of its own and the copy a game made without the worked
+///    examples gets ([`Skill::without_examples`]);
 /// 5. every id in its `waits_for` is an open ticket (when they are
 ///    known), and a skill of the engine's pack ([`Pack::embedded`], by
 ///    name) that waits for nothing has a worked example, unless its
@@ -434,7 +474,10 @@ impl Against {
 ///    needs none: it teaches the project's own workflow, with nothing for a
 ///    new game to run;
 /// 6. every problem code (`SH2003`) in its files is a row of the table
-///    (`shuyi explain`) that isn't retired.
+///    (`shuyi explain`) that isn't retired;
+/// 7. its description opens with when to use it ([`DESCRIPTION_OPENS`])
+///    and is at most [`SHORT_DESCRIPTION`] characters: a problem in the
+///    engine's own pack ([`Against::engine_pack`]), a warning in any other.
 ///
 /// A folder of the pack with no `SKILL.md` is a problem too.
 pub fn check(pack: &Pack, against: &Against) -> Vec<Problem> {
@@ -445,6 +488,7 @@ pub fn check(pack: &Pack, against: &Against) -> Vec<Problem> {
             file: format!("{name}/"),
             line: None,
             message: format!("a folder of the pack with no {FILE}: every skill has one"),
+            warning: false,
         })
         .collect();
     let engines: BTreeSet<String> = Pack::embedded()
@@ -457,6 +501,30 @@ pub fn check(pack: &Pack, against: &Against) -> Vec<Problem> {
         check_skill(pack, skill, engines, against, &mut problems);
     }
     problems
+}
+
+/// Why `skill`'s `SKILL.md` (`text`) is over [`MAX_LINES`], if it is:
+/// counted as the longer of its own and the copy a game made without the
+/// worked examples gets, which [`Skill::without_examples`] makes longer.
+fn too_long(skill: &Skill, text: &str) -> Option<String> {
+    let lines = text.lines().count();
+    let copy = skill
+        .without_examples()
+        .text()
+        .map_or(0, |text| text.lines().count());
+    let over = if lines > MAX_LINES {
+        format!("{lines} lines, over {MAX_LINES}")
+    } else if copy > MAX_LINES {
+        format!(
+            "{lines} lines, and {copy} in the copy a game made without the worked examples gets \
+             (`shuyi new --no-examples`), over {MAX_LINES}"
+        )
+    } else {
+        return None;
+    };
+    Some(format!(
+        "{over}: move the detail into a file it links, which an agent reads when it needs it"
+    ))
 }
 
 /// The problems of one skill of `pack`, into `problems`; `engines` when
@@ -473,6 +541,7 @@ fn check_skill(
         file: file.to_owned(),
         line,
         message,
+        warning: false,
     };
     let text = skill.text().unwrap_or_default();
     match Frontmatter::parse(&text) {
@@ -480,6 +549,12 @@ fn check_skill(
         Ok((frontmatter, _)) => {
             for message in frontmatter_problems(&skill.name, &frontmatter) {
                 problems.push(problem(&main, Some(1), message));
+            }
+            for message in description_form(&frontmatter.description) {
+                problems.push(Problem {
+                    warning: !against.engine_pack,
+                    ..problem(&main, Some(1), message)
+                });
             }
             let waits = frontmatter.waits_for();
             if let Some(open) = &against.open_tickets {
@@ -506,16 +581,8 @@ fn check_skill(
             }
         }
     }
-    let lines = text.lines().count();
-    if lines > MAX_LINES {
-        problems.push(problem(
-            &main,
-            None,
-            format!(
-                "{lines} lines, over {MAX_LINES}: move the detail into a file it links, which \
-                 an agent reads when it needs it"
-            ),
-        ));
+    if let Some(message) = too_long(skill, &text) {
+        problems.push(problem(&main, None, message));
     }
     for (path, bytes) in &skill.files {
         let Ok(text) = std::str::from_utf8(bytes) else {
@@ -563,6 +630,27 @@ fn code_problem(code: &str, entry: Option<&codes::Entry>) -> Option<String> {
         }
         Some(_) => None,
     }
+}
+
+/// What is wrong with the form of `description` (3791): it opens with
+/// something other than when to use the skill ([`DESCRIPTION_OPENS`]), or
+/// runs past [`SHORT_DESCRIPTION`] characters, where a harness may cut it.
+fn description_form(description: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !description.starts_with(DESCRIPTION_OPENS) {
+        problems.push(format!(
+            "description: open with `{DESCRIPTION_OPENS} …`, then one clause of what it covers, \
+             then `Not for …`: a harness that cuts a long description keeps its start"
+        ));
+    }
+    let length = description.chars().count();
+    if length > SHORT_DESCRIPTION {
+        problems.push(format!(
+            "description: {length} characters, over {SHORT_DESCRIPTION}: move the inventory \
+             into the body"
+        ));
+    }
+    problems
 }
 
 /// What is wrong with the frontmatter of the skill in folder `folder`.

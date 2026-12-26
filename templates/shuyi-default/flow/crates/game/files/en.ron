@@ -1,0 +1,7 @@
+// The flow's English: `shuyi new` merges it into the base's, for a game
+// with more than one stage.
+{
+    // The title's play line, with the stages' ids in the order the flow
+    // moves through them.
+    "title.play.stages": "{Confirm} play: {stages}",
+}

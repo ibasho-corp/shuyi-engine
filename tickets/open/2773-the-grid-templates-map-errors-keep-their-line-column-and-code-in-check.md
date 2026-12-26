@@ -1,46 +1,54 @@
 ---
 id: "2773"
-title: "The grid template's map errors keep their line, column and code in check"
+title: "Every error of a stage's files names the file with its folder and its code in check: the grid template, Snake and Trails"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
-effort: medium
+model: sonnet-5.6 / gpt-6.1-terra
+effort: low
 status: todo
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 2773 — The grid template's map errors keep their line, column and code
+# 2773 — Every error of a stage's files names the file with its folder and its code
 
 ## Context
 
 Found by the skill pack's authors (1134), writing `shuyi-stage-grid`'s
-worked example. On a game made with `shuyi new --template grid`, a
-`.map` with a character its legend lacks gives two different answers:
+worked example: on a new grid game, `cargo shuyi check` lost the line,
+column, code and folder of a map's errors, where `import` kept them.
 
-- `cargo shuyi import crates/game/files/stage.map` answers each error on
-  its own, with its line, column and `SH2008` (`grid_map::parse`,
-  `crates/assets/src/grid_map.rs`, through the stage's map format);
-- `cargo shuyi check` answers one error on `stage.map`, with no line, no
-  column and no code, all the parser's messages joined into its text.
+**2792 (done) fixed the first half.** In the grid template,
+`rules::parse_map` returns `Vec<ContentError>`, the stage's `own` names
+the file with `bundle.display_path(MAP)`, and a missing map is
+`ContentError::not_found` (`SH2003`). `shuyi-stage-grid`'s skill and
+worked example expect `check`'s error on `files/stage.map` at its line.
 
-The template loses them in two places:
+**It fixed one instance of a class.** Read from the code on 2026-12-22,
+six errors still name a file by its bare constant, so `check` calls one
+file two names in one game, and the bare one isn't a path in the game's
+folder:
 
-- `rules::parse_map`
-  (`templates/shuyi-default/stages/top-down-grid/crates/rules/src/lib.rs`)
-  returns `Result<GridMap<TerrainId, Feature>, String>`: it joins
-  `grid_map::parse`'s `Vec<ContentError>` into one `String`;
-- the stage's `own`
-  (`templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid.rs`)
-  wraps that `String`, and `Stage::new`'s, in one
-  `ContentError::new(MAP, e)`. It names the file `stage.map`, where the
-  registry names the game's other files `files/…`
-  (`Bundle::display_path`).
+| Where | Names |
+| ----- | ----- |
+| `prove_stage`, the two problems (`templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs:112-122`) | `stage.map` |
+| Snake's `own` (`examples/snake/src/lib.rs:89`) | `board.map` |
+| Trails' `own`, three problems (`examples/trails/src/lib.rs:109-118`) | `arena.map`, `tuning.ron`, `tile.png` |
 
-So `skills/shuyi-stage-grid/SKILL.md` (*When it fails*) sends agents to
-`import` to find a map's errors, and its worked example expects
-`check`'s one error on `stage.map`.
+`Formats::load_all`, a few lines above in both examples, already names
+the same files `files/…`. The tests hold the bare names in place:
+`crates/game/tests/stage.rs:275`, `:296` and `:317` in the template, and
+`examples/trails/tests/it/tools.rs:111`. The tutorial's steps, the site's
+snippets and Hello, Grid's `loading.rs` already use `display_path`.
+
+These errors have no code either: `Stage::new`'s problems (goals, pieces,
+a piece off the floor) in the template's `own`, `Snake::new`'s,
+`Arena::new`'s, the tuning's, and Trails' missing tile.
+
+Amended 2026-12-22 (audit): the work 2792 already did is out, the fix covers
+the whole class (`prove_stage`, Snake and Trails among it), and what the
+tests expect follows the grid tickets that may land first.
 
 ## Nick input
 
@@ -49,88 +57,82 @@ None.
 ## Scope
 
 **In:**
-- **`rules::parse_map(file, source) -> Result<GridMap<TerrainId,
-  Feature>, Vec<ContentError>>`**: `grid_map::parse`'s errors as they
-  are, each with its line, column and code. The rules crate already
-  depends on `shuyi-assets`, which holds `ContentError`, so its fence
-  holds.
-- **The stage's `own`** names the file as the registry does
-  (`bundle.display_path(MAP)`). It returns `parse_map`'s errors as they
-  are, gives a missing file `codes::MISSING_FILE` (`SH2003`), and gives
-  `Stage::new`'s problems (goals, pieces, a piece off the floor)
+- **The template's `own`** gives `Stage::new`'s problems
   `codes::OUT_OF_RANGE` (`SH2010`).
-- **The template's tests:** the rules crate's `stage` helper and its
-  tests (`crates/rules/src/lib.rs`), and the game crate's
-  (`crates/game/tests/stage.rs`), take the new error type. A test reads
-  a broken map through `check` (the contract's `check` with the stage's
-  `Tools`) and finds the error's line, column and `SH2008`.
+- **`prove_stage`** takes the name to show (`file: &str`) and puts it on
+  both problems. The stage's `Own` keeps the map's shown name, read in
+  `own`, so the proof needs only the game's part, not the bundle.
+- **Snake's `own` and Trails' `own`** name each file with
+  `bundle.display_path(..)`. The rules' refusals get `SH2010`. Trails'
+  missing tile keeps its text and gets `codes::MISSING_FILE` (`SH2003`).
+- **The guard:** in each of the three games, a test that breaks every
+  file its `own` reads, one at a time (and the proof, in the template),
+  and asserts that each error's `file` starts with the layer's name and
+  has a code. The proof's own two problems have no code, since they are a
+  verdict on the stage, not on the file's text.
+- **The tests that hold the bare name** (the table's paragraph) expect the
+  shown one. The template's `tools_with` lays its map over the game's as
+  a layer named `over`, so there it is `over/stage.map`.
+- **A test of `check`** (the contract's, over the stage's `Tools`, as
+  `tests/stage.rs` calls it) on a map with an unknown character finds its
+  line, column and `SH2008`.
+- **The skill `shuyi-stage-grid`:** its worked example (`example.ron`)
+  expects `SH2008` and the column from `check` too, and `SH2010` for the
+  second goal. *When it fails* says `SH2010` where it says "an error and
+  no code", and keeps "no code" for a stage that can't be won.
 - **The plans' golden file** (`crates/cli/src/template/plans.golden`),
-  written again with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib
-  template`.
-- **The skill pack:**
-  - `skills/shuyi-stage-grid/SKILL.md`, *When it fails*: `check` names a
-    map's errors with their line, column and code, as `import` does.
-    Its worked example (`example.ron`) expects `check`'s error on
-    `files/stage.map` with `SH2008`, its line and its column, and
-    `SH2010` for the second goal;
-  - every worked example that calls `parse_map` and reads its error as
-    text: `skills/shuyi-test/example/rules.rs` (`panic!("{e}")` becomes
-    `{e:?}`, since `Vec<ContentError>` has no `Display`) and
-    `skills/shuyi-debug-replay/example/record.rs`;
-  - `cargo xtask skill-examples shuyi-stage-grid shuyi-test
-    shuyi-debug-replay` passes, and `check-skills` passes.
-- The grid template's `AGENTS.md` files need no change. Check that none
-  says `check` gives a map's errors without a line.
+  if the template's edit changes it: `SHUYI_BLESS=1 cargo test -p
+  shuyi-cli --lib template`.
+- **Either order with 4547:** if 4547 is done, a map's `SH2008` messages
+  list the names and the nearest one: expect those words; if not, expect
+  today's words, and 4547 changes them.
+- **Either order with 4557:** if 4557 is done, the stage's tests play a
+  map of their own and `tests/reload.rs` is part of `tests/stage.rs`:
+  write this ticket's test of a bad map there, on that map; if not, 4557
+  moves this ticket's test onto its map.
 
 **Out (do not do):**
-- Hello, Grid's own `parse_map` (`examples/hello-grid/src/rules.rs`): an
-  example of its own, with its own tests;
-- the hex grid template part (2771, parked), which copies the grid
-  part's `parse_map` and follows this ticket by its own clause;
+- Hello, Grid: its errors already name their files;
+- the hex grid template part (2771 follows this ticket by its own
+  clause);
 - new codes: `SH2003`, `SH2008` and `SH2010` exist;
 - lines for `Stage::new`'s problems: they are about the whole map (two
   goals), not one tile.
 
 ## Implementation steps
 
-1. Change `parse_map` and its tests in the template's rules crate.
-2. Change the stage's `own`, and the game crate's tests.
-3. Make a game with `cargo run -p shuyi-cli -- new <dir> --template grid
-   --engine-path .`, break its map, and look at `cargo shuyi check
-   --json`'s answer.
-4. Write the golden file again, update the skills and their worked
-   examples, and run them.
-5. Run the gates, the `templates` job's steps among them (the
-   `run-gates` skill, *A new game from each template*).
+1. Write the guard test in the template, Snake and Trails. See each fail.
+2. Change the template's `own`, `Own` and `prove_stage`, then its tests.
+3. Change Snake's and Trails' `own`, and Trails' test.
+4. Make a game with `cargo run -p shuyi-cli -- new <dir> --template grid
+   --engine-path .`, break its map three ways (a character, a second goal,
+   a walled-in piece), and look at `cargo shuyi check --json`'s answers.
+5. Update the skill and its worked example, and run it (`cargo xtask
+   skill-examples shuyi-stage-grid`). Write the golden file again.
+6. Run the gates and `cargo xtask template-lines --check`.
 
 ## Acceptance criteria
 
 - [ ] On a new `grid` game, `cargo shuyi check` answers a map's unknown
-      character on `files/stage.map` with its line, column and
-      `SH2008`, as `import` does.
-- [ ] A map with two goals fails `check` with `SH2010`.
-- [ ] From 2792 (the same bug, found again; it waits on this ticket):
-      a `files/stage.map` with no `---` line fails `cargo shuyi check`
-      with one error naming `files/stage.map` once. Under `cargo shuyi
-      run --watch` (or the Harness over a disk layer,
-      `BasicGame::over` and `Harness::change_file`), the broken map's
-      `Ctx::reload_errors` line reads `disk/stage.map:<line>: …`, the
-      file once.
-- [ ] This ticket's PR also moves 2792 to `tickets/done/`, with the
-      completion note "Done by 2773: the same fix".
+      character on `files/stage.map` with its line, column and `SH2008`,
+      two goals on `files/stage.map` with `SH2010`, and a walled-in piece
+      on `files/stage.map`.
+- [ ] A tuning Trails refuses, and a board Snake refuses, are answered on
+      `files/tuning.ron` and `files/board.map` with `SH2010`.
+- [ ] The guard test in each of the three games fails when a bare
+      constant is put back (tried once, said in the notes' `Guard:` line).
+- [ ] 2792's checks still hold (its tests in the template's
+      `top_down_grid.rs` and the reload test).
+- [ ] `shuyi-stage-grid`'s worked example passes, and so does
+      `check-skills`.
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] The template's tests and CI's `templates` job pass.
-- [ ] `shuyi-stage-grid`'s skill and worked example say so, and the three
-      worked examples pass.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit (the template's rules crate): `parse_map` of a bad map gives each
-  error with its line, column and code.
-- Integration (the template's game crate): `check` over the stage's
-  `Tools` on a bad map finds the line and `SH2008`.
+- Integration: the guard in the template's game crate, in Snake and in
+  Trails; `check` over the stage's `Tools` on a bad map.
 - Integration: CI's `templates` and `skills` jobs.
 
 ## Completion notes

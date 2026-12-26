@@ -41,6 +41,7 @@ pub struct ShotAt {
 
 /// Everything a shot is told about a moment of its cinematic.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Moment {
     /// Which shot, counted from 0.
     pub index: usize,
@@ -149,27 +150,9 @@ impl Timeline {
     }
 }
 
-/// `t` seconds in whole milliseconds. A time below 0, or one that isn't a
-/// number, counts as 0.
-pub fn millis(t: f32) -> u64 {
-    let ms = (f64::from(t) * 1000.0).round();
-    // The cast stops at 0 and at the biggest number by itself.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    if ms.is_finite() { ms as u64 } else { 0 }
-}
-
-/// `p` (0 to 1; clamped, not a number counts as 0) eased in and out: slow
-/// at both ends, fastest in the middle. It is smoothstep, the curve of
-/// [`Ease::Smooth`], in `f32`; through
-/// [`ease_f32`] a skin has every other curve too.
-pub fn ease_in_out(p: f32) -> f32 {
-    let p = if p.is_finite() {
-        p.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    p * p * (3.0 - 2.0 * p)
-}
+/// The time and the curve every shot moves by, kept at their first paths:
+/// they live in [`crate::ease`], which a build without cinematics has too.
+pub use crate::ease::{ease_in_out, millis};
 
 /// A pan over a picture shown as the frame's backdrop: the
 /// picture's pixel `from` in the middle of the screen when the shot
@@ -188,7 +171,7 @@ pub struct Pan {
 impl Pan {
     /// The picture's pixel in the middle of the screen `progress` (0 to 1)
     /// through the shot.
-    pub fn centre(&self, progress: f32) -> (f32, f32) {
+    pub fn center(&self, progress: f32) -> (f32, f32) {
         // Infinity counts as 0, as `ease_in_out` has it; `ease_f32` would
         // take positive infinity as 1.
         let progress = if progress.is_finite() { progress } else { 0.0 };
@@ -212,7 +195,7 @@ impl Pan {
     ) -> (f32, f32) {
         let px = |cells: i32, cell: u16| u32::try_from(cells).unwrap_or(0) * u32::from(cell);
         let clip = (px(screen.w, console.cell_w), px(screen.h, console.cell_h));
-        cinema::view(picture_px, clip, self.centre(progress), self.zoom)
+        cinema::view(picture_px, clip, self.center(progress), self.zoom)
     }
 
     /// What the pan shows `progress` through the shot on a screen of
@@ -243,7 +226,7 @@ pub struct PanFrame {
 }
 
 /// Paints `frame` over the whole of `buf`: `picture` (a whole map, say:
-/// [`MapPicture`](crate::grid::MapPicture)) as its backdrop, behind cells
+/// the grid kit's `grid::MapPicture`) as its backdrop, behind cells
 /// that are all holes, in `palette`'s text color.
 pub fn paint_pan(
     palette: &Palette,

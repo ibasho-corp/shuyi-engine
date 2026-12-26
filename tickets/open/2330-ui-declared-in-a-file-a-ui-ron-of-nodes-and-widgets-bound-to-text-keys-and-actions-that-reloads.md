@@ -3,7 +3,7 @@ id: "2330"
 title: "UI declared in a file: a .ui.ron of nodes and widgets bound to text keys and actions, built into a screen, and reloaded while the game runs"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2329", "2220", "2355", "3230"]
@@ -54,16 +54,18 @@ None.
     `frame: "name"`: a nine-slice that the game's `GameData::nine_slice`
     resolves (2338), drawn in place of the `"panel"` or `"focus"` frame
     (`Ctx::panel_frame`) the widget wears with no `frame`. It names a
-    picture, so it is not text and not a text key. **Either order with
-    2338:** if 2338 isn't done, leave the field out, and 2235
-    (nine-slices in a data file, after 2338) adds it;
-  - **Either order with 2334:** if 2334 is done, `Text` takes an
-    optional `font` (an id in `GameData::fonts`) and is drawn as 2334's
-    `TextLabel` in a layout in pixels; if not, 2334 adds the field;
-  - **From 2347 (done, ADR-0122):** a `Text` node paints its text with
-    `Ctx::label_styled` and `GlyphBuffer::print_styled` (colours from
-    `Palette::text_colors_on`), so a `{Confirm}` in it gets the key
-    role;
+    picture, so it is not text and not a text key. **From 2338
+    (done):** add the field here; 2235 leaves it to this ticket;
+  - **From 3296 (done):** `Text` takes an optional `font` (an id in
+    `GameData::fonts`, 2334). A `Text` that names one is drawn as
+    `widgets::TextLabel` in a layout in pixels, its text plain
+    (`Ctx::label`): a `{Confirm}` in it is the key's name in words, in
+    the run's one colour, with no key role. A `Text` with no `font` is
+    drawn in cells, as the next bullet says;
+  - **From 2347 (done, ADR-0122):** a `Text` node with no `font` paints
+    its text with `Ctx::label_styled` and `GlyphBuffer::print_styled`
+    (colours from `Palette::text_colors_on`), so a `{Confirm}` in it
+    gets the key role;
   - a widget node's `focus` field, mapped onto 2355's `FocusNode`:
     `keeps` (directions the widget never gives away) and a neighbour
     per direction by `id`, as in `focus: (right: "buy")`; a `Menu`
@@ -121,7 +123,18 @@ None.
 - One engine screen with a menu (2310's profiles screen, or another)
   moves to a `.ui.ron`, with its snapshot unchanged.
 
+- **Either order with 3234:** if 3234 is done, add its widgets as nodes here (`Toggle`, `Choice`, `Slider`, `ScrollPanel`, `TabBar`, `Image`, and the `tip` field), with `DocScreen::set_value`, as its *`.ui.ron` nodes* bullet says; if not, nothing to do (3234 adds them when it lands).
+- **Either order with 4130:** if 4130 is done, add `Button` and `Card` nodes to the `.ui.ron` widget list; if not, nothing to do (4130 adds them when it lands).
+
 **Out (do not do):**
+- the folding tree widget (3265). **Either order with 3265:** if 3265 is
+  done, add its `tree` node; if not, nothing to do (3265 adds it).
+- grid layout and anchors (3266). **Either order with 3266:** if 3266 is
+  done, add `grid`, `tracks`, `span` and `anchor` to the node format; if
+  not, nothing to do (3266 adds them).
+- the colour picker's nodes (3269). **Either order with 3269:** if 3269
+  is done, add its `swatches` and `colour` nodes; if not, nothing to do
+  (3269 adds them).
 - logic in the file (no conditions or scripts; scripts are 2101's);
 - an editor (2507).
 
@@ -132,8 +145,8 @@ None.
 3. Add reload, the reachability check in `shuyi check`, and a
    `check-keys` test over a `.ui.ron` in a game's asset folder.
 4. Move that screen over.
-5. Do the either-order parts whose tickets are done: 2334's `font`,
-   2338's `frame`, 2347's styled text, 3218's typed values for
+5. Add 3296's `font`, and do the either-order parts whose tickets are
+   done: 2338's `frame`, 2347's styled text, 3218's typed values for
    `set_arg`, 2351's test over the engine's `.ui.ron` keys, and the
    moved screen's folder in the root `shuyi.ron` (2006, done).
 6. Run the gates.

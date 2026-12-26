@@ -29,7 +29,7 @@ use super::{
 };
 use crate::app_info;
 use crate::codec;
-use crate::contract::bake::{BakeInput, bake};
+use crate::contract::bake::{AUDIO_MARKER, BakeInput, bake};
 use crate::contract::target::{Level, TargetCheck, TargetProblem, engine_profiles};
 use crate::game::GameTools;
 use crate::notices::{self, Build, Section, Text, Work};
@@ -89,7 +89,7 @@ const DEVICE_COMPILE_FLAGS: [&str; 13] = [
 
 /// The backend's C side, written beside the build's objects: it is compiled
 /// against the SDK's headers, which are never copied into the repository.
-const SHIM: &str = include_str!("../../../playdate/shim/shim.c");
+const SHIM: &str = include_str!(concat!(env!("OUT_DIR"), "/shim.c"));
 
 /// Where MSYS2 puts the device's compiler
 /// (`mingw-w64-ucrt-x86_64-arm-none-eabi-toolchain`).
@@ -186,6 +186,7 @@ fn find_tool(
 
 /// What the build needs from the machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Tools {
     /// The Playdate SDK.
     pub sdk: PathBuf,
@@ -240,7 +241,7 @@ fn tools_here(cx: &ExportCx) -> Result<Tools, ExportError> {
     } else {
         Vec::new()
     };
-    let flags = paths::remapped_flags_here(&remaps);
+    let flags = paths::remapped_flags_here(&[], &remaps);
     Ok(Tools {
         sdk,
         arm_gcc,
@@ -271,6 +272,7 @@ fn with_flags(encoded: &str, flags: &[&str]) -> String {
 
 /// One thing the export does.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Step {
     /// Runs `program` with `args` and `envs`.
     Run {
@@ -384,6 +386,7 @@ fn profile_env(release: bool, rustflags: &str) -> Vec<(String, String)> {
 
 /// The folders of a build.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Dirs {
     /// What `pdc` packs.
     pub source: PathBuf,
@@ -587,7 +590,7 @@ fn execute(cx: &ExportCx, steps: &[Step]) -> Result<(), ExportError> {
                 args,
                 envs,
             } => {
-                let status = Command::new(program)
+                let status = crate::clear_crate_env(&mut Command::new(program))
                     .args(args)
                     .envs(envs.iter().map(|(k, v)| (k, v)))
                     .current_dir(&cx.root)
@@ -738,7 +741,8 @@ fn place_audio(cx: &ExportCx, dirs: &Dirs) -> Result<bool, ExportError> {
     }
     let names = fs::read_dir(&baked)
         .map_err(|e| ExportError::Build(format!("read {}: {e}", baked.display())))?;
-    for entry in names.flatten() {
+    // The bake's mark stays behind: it is no sound of the game.
+    for entry in names.flatten().filter(|e| e.file_name() != AUDIO_MARKER) {
         let to = dirs.source.join(entry.file_name());
         fs::rename(entry.path(), &to)
             .map_err(|e| ExportError::Build(format!("move to {}: {e}", to.display())))?;
@@ -926,7 +930,7 @@ impl Exporter for PlaydateExporter {
         fs::rename(&baked, dirs.source.join(playdate_pack()))
             .map_err(|e| ExportError::Build(format!("move the pack {}: {e}", baked.display())))?;
         let has_audio = place_audio(cx, &dirs)?;
-        let encoded = super::live_link::encoded_flags(cx.release, rustflags(DEVICE));
+        let encoded = super::live_link::encoded_flags(cx.release, &[], rustflags(DEVICE));
         let mut works = notices::built_crates(
             &cx.root,
             &cx.package,

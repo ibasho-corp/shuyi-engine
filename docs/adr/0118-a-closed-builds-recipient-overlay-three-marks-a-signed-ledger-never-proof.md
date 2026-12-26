@@ -6,7 +6,12 @@
   the program); 2816 (the reveal kit); 3050 (a release's attestations); 3081
   and 3099 (the gates an export passes)
 - **Extends:** ADR-0023 §1 and §3 (a pack's files' bytes may be laid in any
-  order, with bytes between them: `pack::VERSION` 15)
+  order, with bytes between them: `pack::VERSION` 15; a file's bytes may lie
+  in any order, with bytes between them, so a closed build's pack carries
+  its recipient's code in its layout; `VERSION` 15)
+- **Governs:** `crates/cli/src/export/recipient.rs`,
+  `crates/assets/src/recipient.rs`, `crates/app/src/recipient.rs`,
+  `tools/export-check/recipient.sh`, `crates/cli/src/export/recipient/`
 
 ## Context
 

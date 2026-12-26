@@ -3,7 +3,7 @@ id: "2403"
 title: "Parked: Switch 2 pads over USB: our own start-up command in shuyi-pads, then the pad read through SDL3 or by the crate"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2402"]

@@ -1,50 +1,118 @@
 name: PR title
 
 # A PR's title names its ticket (ticket 2051, ADR-0092), and ci.yml's
-# `tickets` and `api` jobs read it as it is when they run. A retitle
-# starts no ci.yml run (an `edited` trigger there would re-run every job
-# on any edit of the body), so this re-runs them: the failed jobs of the
-# PR's latest CI run once it has finished, or its `tickets` job if none
-# failed. A re-run job re-runs `ci-result`, which needs it.
+# `tickets` and `api` jobs read it as it is when they run, recording what
+# they read as a `pr-title` annotation. A retitle starts no ci.yml run (an
+# `edited` trigger there would re-run every job on any edit of the body), so
+# scripts/pr-title-rerun.sh re-runs the jobs whose record is no longer the
+# title: the failed jobs if one of them failed, else the first by name, with
+# `ci-result`, which needs it (ticket 3927, ADR-0208).
 #
-# No checkout: the token that re-runs jobs never meets the PR's code. A
-# fork's PR gets a read-only token, so its CI is re-run by hand.
+# No job waits for CI. A retitle decides at once (`wait` while CI runs); CI's
+# completion decides then, through `completed` here or, when
+# flaky-rerun.yml acts on the run, through that workflow's last step: never
+# both, as GitHub refuses a second re-run of a running run. `completed` runs
+# from the default branch, so a branch tries that path by `workflow_dispatch`
+# (`dry_run` by default).
+#
+# Each job checks out the one script, with no credentials: `completed` from
+# the default branch, never the PR's code; `retitled` from the PR's merge ref,
+# whose workflow file this already is (a fork's PR gets a read-only token, so
+# its CI is re-run by hand); `dispatched` from the ref it is run on.
 
 on:
   pull_request:
     types: [edited]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The CI run to decide for
+        required: true
+        type: string
+      dry_run:
+        description: Decide and re-run nothing
+        type: boolean
+        default: true
 
 permissions: {}
 
+# By PR and head commit: a newer decision for one PR's head cancels an older
+# one, as each is made again from GitHub's state, but a completion for an
+# older head never cancels the decision for the head the PR has now, nor one
+# PR's decision another's at the same commit. An edit of the body alone, whose
+# jobs all skip, has a group of its own, so it cancels no decision.
 concurrency:
-  group: pr-title-${{ github.event.pull_request.number }}
+  group: ${{ github.event_name == 'pull_request' && github.event.changes.title == null && format('pr-title-body-{0}', github.run_id) || format('pr-title-{0}-{1}', github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.run_id, github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.run_id) }}
   cancel-in-progress: true
 
 jobs:
-  rerun:
-    name: rerun
-    if: github.event.changes.title != null
+  retitled:
+    name: retitled
+    if: github.event_name == 'pull_request' && github.event.changes.title != null
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 10
     permissions:
+      contents: read
       actions: write
     steps:
-      - name: Re-run CI's ticket checks
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/pr-title-rerun.sh
+          sparse-checkout-cone-mode: false
+      - name: Re-run CI's jobs that read the old title
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          run=$(gh run list --workflow ci.yml --event pull_request --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [ -z "$run" ]; then
-            echo "::notice::No CI run for $HEAD_SHA yet; it will read the new title."
-            exit 0
-          fi
-          gh run watch "$run" --interval 60 > /dev/null || true
-          conclusion=$(gh run view "$run" --json conclusion --jq .conclusion)
-          if [ "$conclusion" = "success" ]; then
-            job=$(gh run view "$run" --json jobs --jq '.jobs[] | select(.name == "tickets") | .databaseId')
-            gh run rerun --job "$job" || echo "::warning::Could not re-run CI's tickets job; re-run it by hand."
-          else
-            gh run rerun "$run" --failed || echo "::warning::Could not re-run CI's failed jobs; re-run them by hand."
-          fi
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash scripts/pr-title-rerun.sh
+
+  # The negation of flaky-rerun.yml's `rerun` job's `if:`, which runs the
+  # decision itself after its own re-run (a test holds the two together).
+  completed:
+    name: completed
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && !(github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/pr-title-rerun.sh
+          sparse-checkout-cone-mode: false
+      - name: Re-run CI's jobs that read an old title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: bash scripts/pr-title-rerun.sh
+
+  dispatched:
+    name: dispatched
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/pr-title-rerun.sh
+          sparse-checkout-cone-mode: false
+      - name: Decide for the given CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: bash scripts/pr-title-rerun.sh

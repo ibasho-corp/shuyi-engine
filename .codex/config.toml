@@ -14,3 +14,18 @@ args = [
     "--",
     "mcp",
 ]
+
+# The floor's command guard (ticket 3741): every shell command is read by
+# `shuyi-guard` first, which refuses a forced push, a bare pop of the
+# shared stash, a rename of an open PR's branch, `--no-verify`, a change to
+# core.hooksPath, and a hard reset or a forced clean outside a scratch
+# folder. `scripts/guard-hook.sh` refuses too when the guard can't run.
+# Codex runs a project's hooks once it is trusted (`/hooks`).
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'sh "$(git rev-parse --show-toplevel)/scripts/guard-hook.sh" cargo run -q --manifest-path "$(git rev-parse --show-toplevel)/Cargo.toml" -p shuyi-guard'
+timeout = 300
+statusMessage = "Checking the command against the floor's guards"

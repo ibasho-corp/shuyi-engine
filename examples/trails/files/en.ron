@@ -1,0 +1,35 @@
+// Trails' English: every screen's text by key. A `{name}` that is an
+// action's name shows the player's key for it ({Confirm}).
+{
+    // The keys and layouts the engine names.
+    "keys.not_mapped": "! not mapped",
+    "keys.arrows": "arrows",
+    "keys.chord_join": "+",
+    "layout.arrows": "Arrows",
+
+    // The title.
+    "title.name": "Trails",
+    "title.subtitle": "ride, leave a wall behind you, outlast the rest",
+    "title.play": "{Confirm} ride",
+    "title.steer": "{Cursor} turn · {Cancel} pause",
+    "title.goal": "the last rider riding wins the round",
+    "title.help": "{Cancel} leave",
+
+    // The line over the arena: the player's wins, each bot's, the round.
+    "arena.you": "you {wins}",
+    "arena.wins": "{wins}",
+    "arena.round": "Round {round}",
+
+    // The end of a round, over the arena until the next starts.
+    "over.you": "You win the round!",
+    "over.seat": "Seat {seat} wins the round",
+    "over.nobody": "Nobody wins the round",
+    "over.help": "next round soon · {Cancel} title",
+
+    // The engine's pause menu, its help naming the keys for Confirm and
+    // Cancel as {confirm} and {cancel}.
+    "pause.title": "Paused",
+    "pause.resume": "Resume",
+    "pause.quit": "Back to the title",
+    "pause.help": "{confirm} choose · {cancel} resume",
+}

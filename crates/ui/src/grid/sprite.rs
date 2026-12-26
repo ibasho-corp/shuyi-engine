@@ -7,6 +7,9 @@
 //!   the layers over them, in the look the map asks for and in its light
 //!   (see `ground`). The cursor is corner marks with a dark edge, inside
 //!   its tile.
+//!   With a [`TileMotion`] ([`SpriteSkin::with_motion`]) the pictures that
+//!   have a clip play it on the scene's clock
+//!   ([`MapScene::clock_ms`]).
 //! - **Without** them the ground, the ranges and the cursor are the glyph
 //!   skin's, on its tiles: for a game whose units are pictures on glyph
 //!   ground (its unit painter takes the terrain's glyphs off a unit's
@@ -22,16 +25,17 @@ mod ground;
 use crate::prelude::*;
 use alloc::rc::Rc;
 
-use shuyi_assets::image::{ImageRect, Picture};
+use shuyi_assets::image::Picture;
 use shuyi_assets::tileset::TerrainTiles;
 
 use super::glyph::{self, GlyphSkin};
 use super::layout::{Grid, px_rect};
+use super::motion::TileMotion;
 use super::path;
 use super::scene::{CursorStyle, MapScene};
 use super::skin::{GridSkin, Looks, UnitPainter, WalkSpeeds};
 use super::threat;
-use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect, Sprite};
+use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey, Sprite};
 
 /// A grid map's ground painted from terrain tiles.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +52,9 @@ pub struct SpriteSkin {
     glyph: GlyphSkin,
     /// How fast a walk is shown.
     walk: WalkSpeeds,
+    /// The ground's pictures that move: none unless given
+    /// ([`with_motion`](Self::with_motion)).
+    motion: TileMotion,
 }
 
 impl SpriteSkin {
@@ -60,7 +67,17 @@ impl SpriteSkin {
             zooms: Vec::new(),
             glyph,
             walk,
+            motion: TileMotion::new(),
         }
+    }
+
+    /// The same skin, its ground's pictures moving as `motion` says, on the
+    /// scene's clock ([`MapScene::clock_ms`]). Without terrain tiles (the
+    /// glyph skin's ground) nothing moves.
+    #[must_use]
+    pub fn with_motion(mut self, motion: TileMotion) -> Self {
+        self.motion = motion;
+        self
     }
 
     /// The same skin, offering `levels` as its
@@ -175,7 +192,7 @@ impl SpriteSkin {
             for (rects, color) in [(edges, edge), (arms, color)] {
                 for r in rects {
                     let r = grid.zoomed((tile.x, tile.y), r);
-                    buf.add_overlay(Overlay::new(r, color, Layer::Over));
+                    buf.add_overlay(Overlay::new(r, color, Layer::Over).with_sort(SortKey::UI));
                 }
             }
         }
@@ -269,7 +286,8 @@ impl<U> GridSkin<U> for SpriteSkin {
         let grid = SpriteSkin::grid(self, scene, area);
         let layout = glyph::Layout::new(scene, area);
         if let Some(terrain) = &self.terrain {
-            ground::paint(looks, terrain, scene, &grid, self.glyph.range_show, buf);
+            let show = self.glyph.range_show;
+            ground::paint(looks, terrain, &self.motion, scene, &grid, show, buf);
         } else {
             let (show, colors) = (self.glyph.range_show, &self.glyph.colors);
             let plain = glyph::GlyphStyle::PLAIN;
@@ -305,10 +323,7 @@ pub fn side(px: u32) -> i32 {
     i32::try_from(px).unwrap_or(i32::MAX)
 }
 
-/// `rect` of an image as a sprite's `src`.
-pub fn src_rect(rect: ImageRect) -> PxRect {
-    Rect::new(side(rect.x), side(rect.y), side(rect.w), side(rect.h))
-}
+pub use crate::frame::slice::src_rect;
 
 /// A solid sprite of the tile `picture` on the pixels `dest`.
 pub fn tile_sprite(picture: Picture, dest: PxRect) -> Sprite {

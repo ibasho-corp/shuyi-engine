@@ -8,14 +8,29 @@
 //! bars, the path line), [`Sprite`]s, pictures from image
 //! files, pictures a skin painted
 //! ([`PaintedSprite`], ADR-0078) and the debug
-//! view's [`GizmoItem`]s (ADR-0085), over everything. Within a layer, items are drawn in the order they were
-//! added. They belong to the cells they were drawn with: replacing cells
+//! view's [`GizmoItem`]s (ADR-0085), over everything. Within a layer,
+//! items are drawn by their [`SortKey`] (ADR-0196), and those with equal
+//! keys in the order they were added; the buffer keeps them in that order
+//! ([`GlyphBuffer::items`]). They belong to the cells they were drawn with: replacing cells
 //! ([`GlyphBuffer::fill_rect`], [`GlyphBuffer::blit`]) removes the parts of
-//! items over them.
+//! items over them, and copying cells from another buffer
+//! ([`GlyphBuffer::blit`], [`GlyphBuffer::copy_from`]) brings the parts of
+//! its items over those cells.
+//!
+//! Text placed in pixels, in a proportional font, is a *text run*
+//! ([`GlyphBuffer::add_text`], ADR-0178 §6): ordinary sprites, each tagged
+//! with its run ([`Sprite::text`]), and a [`TextRun`] record the snapshot
+//! prints as one line ([`GlyphBuffer::texts`]).
 //!
 //! A buffer may also hold one [`Backdrop`]: a second buffer, the
 //! *scene*, shown through a window of cells at a pixel offset and a whole
 //! zoom, behind the cells marked [`Cell::see_through`].
+//!
+//! Over everything, a buffer may hold one [`Veil`]: a colour over the
+//! whole frame, which no cell cuts and every painter draws last; and a
+//! [`TransitionNote`] saying which screen transition look it shows
+//! (ADR-0230); and the whole frame may be moved by a shake
+//! ([`GlyphBuffer::set_shake`]). All are look only.
 //!
 //! Text is drawn left to right, one character to a cell, but a wide one
 //! (a Japanese or Chinese character, as the buffer's [`CellWidths`] say)
@@ -26,16 +41,26 @@
 
 mod backdrop;
 mod caps;
+mod copy;
+#[cfg(test)]
+pub(crate) mod rebuilds;
+mod runs;
+mod sort;
+mod veil;
 
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
 use alloc::rc::Rc;
 use core::ops::Range;
 
-pub use backdrop::{Backdrop, MAX_ZOOM};
+pub use backdrop::{Backdrop, BackdropScale, MAX_ZOOM};
+use runs::Runs;
+pub use runs::{TextRun, TextRunId};
+pub use sort::SortKey;
+pub use veil::{TransitionNote, Veil};
 
 use shuyi_assets::font::CellWidths;
-use shuyi_assets::image::ImageId;
+use shuyi_assets::image::{ImageId, ImageRect};
 use shuyi_assets::lighting::Light;
 use shuyi_assets::text::NO_BREAK_SPACE;
 
@@ -45,6 +70,7 @@ use crate::frame::gizmo::{GizmoItem, GizmoShape};
 use crate::frame::hit::{self, Hit, WidgetKey};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::painted::{PaintedSprite, PaintedTable};
+use crate::frame::slice::SliceBand;
 use crate::text::{StyledText, TextRole};
 
 /// One console cell: a glyph with foreground and background colours.
@@ -104,6 +130,7 @@ const CONTINUATION: char = '\u{ffff}';
 /// ([`GlyphBuffer::glyph_style`]), and anything that replaces the cell
 /// makes it plain again.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
+#[non_exhaustive]
 pub struct GlyphStyle {
     /// Console pixels to the right (negative: to the left).
     pub dx: i8,
@@ -143,6 +170,27 @@ impl Rect {
         Self { x, y, w, h }
     }
 
+    /// A rectangle `w` wide and `h` tall in the middle of `outer`: the
+    /// cells left over split evenly, an odd one going right and below. One
+    /// larger than `outer` hangs out of it on each side in the same way (an
+    /// odd cell right and below), so a caller that wants it inside clamps
+    /// the size or the result.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::Rect;
+    /// let screen = Rect::new(0, 0, 40, 20);
+    /// assert_eq!(Rect::centered_in(screen, 10, 5), Rect::new(15, 7, 10, 5));
+    /// ```
+    #[must_use]
+    pub const fn centered_in(outer: Rect, w: i32, h: i32) -> Rect {
+        Rect::new(
+            outer.x.saturating_add(outer.w.saturating_sub(w) / 2),
+            outer.y.saturating_add(outer.h.saturating_sub(h) / 2),
+            w,
+            h,
+        )
+    }
+
     /// Whether the rectangle has no cells.
     pub const fn is_empty(&self) -> bool {
         self.w <= 0 || self.h <= 0
@@ -175,6 +223,35 @@ impl Rect {
 /// is its buffer's [`ConsoleSpec::cell_px`]). Same shape as a cell
 /// [`Rect`].
 pub type PxRect = Rect;
+
+/// A rectangle of a picture as a sprite's `src` ([`Sprite::new`]): the
+/// rectangle an [`AnimationClip`](shuyi_assets::anim::AnimationClip)'s
+/// frame, a tileset's tile or a nine-slice shows. A side past `i32`
+/// becomes `i32::MAX`, a rectangle that lies outside every picture.
+///
+/// ```
+/// use shuyi_assets::anim::{AnimationClip, ClipFrame, frame_at};
+/// use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable};
+/// use shuyi_ui::frame::{Layer, Rect, Sprite};
+///
+/// let table = ImageTable::new([("water.png", ImageInfo::new(32, 16))].into());
+/// let water = table.id("water.png").unwrap();
+/// let clip = AnimationClip::new(vec![
+///     ClipFrame { show: ImageRect { x: 0, y: 0, w: 16, h: 16 }, ms: 250 },
+///     ClipFrame { show: ImageRect { x: 16, y: 0, w: 16, h: 16 }, ms: 250 },
+/// ]);
+/// // 300 ms after the clip started, on the screen's clock (`ctx.clock_ms()`
+/// // then, less the clock when it started): the second frame.
+/// let shown = frame_at(&clip, 300).unwrap();
+/// let sprite = Sprite::new(water, Rect::from(*shown), Rect::new(64, 32, 16, 16), Layer::Under);
+/// assert_eq!(sprite.src, Rect::new(16, 0, 16, 16));
+/// ```
+impl From<ImageRect> for Rect {
+    fn from(rect: ImageRect) -> Self {
+        let side = |px: u32| i32::try_from(px).unwrap_or(i32::MAX);
+        Rect::new(side(rect.x), side(rect.y), side(rect.w), side(rect.h))
+    }
+}
 
 /// When an [`Item`] is drawn relative to the cells' glyphs.
 ///
@@ -210,12 +287,45 @@ pub struct Overlay {
     pub color: Rgb,
     /// Under or over the glyphs.
     pub layer: Layer,
+    /// Where it is drawn among the items of its layer.
+    pub sort: SortKey,
+    /// 255 = solid; lower lets what is under it show through.
+    pub opacity: u8,
+    /// How it meets what is under it.
+    pub blend: Blend,
 }
 
 impl Overlay {
-    /// Builds an overlay.
+    /// Builds a solid overlay, laid over what is under it, with the
+    /// [default](SortKey::DEFAULT) sort key.
     pub const fn new(rect: PxRect, color: Rgb, layer: Layer) -> Self {
-        Self { rect, color, layer }
+        Self {
+            rect,
+            color,
+            layer,
+            sort: SortKey::DEFAULT,
+            opacity: u8::MAX,
+            blend: Blend::Alpha,
+        }
+    }
+
+    /// This overlay drawn at `sort` among the items of its layer.
+    #[must_use]
+    pub const fn with_sort(self, sort: SortKey) -> Self {
+        Self { sort, ..self }
+    }
+
+    /// This overlay at `opacity` (255 = solid).
+    #[must_use]
+    pub const fn with_opacity(self, opacity: u8) -> Self {
+        Self { opacity, ..self }
+    }
+
+    /// This overlay meeting what is under it as `blend`: a glow added, a
+    /// shadow multiplied.
+    #[must_use]
+    pub const fn blended(self, blend: Blend) -> Self {
+        Self { blend, ..self }
     }
 }
 
@@ -236,8 +346,18 @@ pub enum Paint {
     /// acted).
     Dimmed,
     /// Each pixel as it is in this light: the ground of a map
-    /// at dusk.
+    /// at dusk. `shuyi-app` draws it from a copy of the image made for
+    /// each light, so a colour that changes every frame uses
+    /// [`Tinted`](Self::Tinted).
     Shaded(Light),
+    /// Each pixel multiplied by this colour, channel by channel
+    /// ([`blend::mul`](crate::frame::blend::mul)): white leaves the image
+    /// as it is, and one white or grey picture is drawn in any colour (a
+    /// bullet, a pickup, an icon by its state). Godot's `modulate`, Bevy's
+    /// `Sprite::color`. A backend draws it as the colour it multiplies a
+    /// texture by, so it costs nothing to change every frame (a colour
+    /// pulse).
+    Tinted(Rgb),
 }
 
 impl Paint {
@@ -249,8 +369,63 @@ impl Paint {
             Paint::Solid(color) => color,
             Paint::Dimmed => rgb.dimmed(),
             Paint::Shaded(light) => light.apply([rgb.r, rgb.g, rgb.b]).into(),
+            Paint::Tinted(tint) => crate::frame::blend::mul_rgb(rgb, tint),
         }
     }
+}
+
+/// How an item's pixels meet what is already drawn under them, by
+/// [`blend`](crate::frame::blend)'s rules.
+pub use crate::frame::blend::Blend;
+
+/// One of a buffer's masks ([`Masking`]): a number below
+/// [`COUNT`](Self::COUNT).
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+pub struct MaskId(u8);
+
+impl MaskId {
+    /// How many masks a buffer has.
+    pub const COUNT: u8 = 4;
+
+    /// Mask `n`, or `None` from [`COUNT`](Self::COUNT) up.
+    pub const fn new(n: u8) -> Option<Self> {
+        if n < Self::COUNT { Some(Self(n)) } else { None }
+    }
+
+    /// Its number, below [`COUNT`](Self::COUNT).
+    pub const fn index(self) -> u8 {
+        self.0
+    }
+}
+
+/// Where a [`Sprite`] is drawn, by a buffer's masks: a shimmer kept
+/// inside water made of many overlapping pictures, foam along its shore.
+///
+/// A buffer has [`MaskId::COUNT`] masks, empty when it starts drawing,
+/// shared by its two layers, and its own: a backdrop's scene has its own.
+/// They are set in the picture's own pixels, at the scale it is drawn, in
+/// the order items are drawn: a sprite reads a mask as the sprites before
+/// it left it.
+///
+/// Kind 6 of ADR-0039: more ways may come, so a `match` on it has a `_`
+/// arm.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
+#[non_exhaustive]
+pub enum Masking {
+    /// Drawn wherever it falls.
+    #[default]
+    Free,
+    /// Drawn as any sprite is, and every pixel it covers with a texel of
+    /// alpha above 0 is set in the mask, whatever its opacity (at opacity
+    /// 0 it makes a mask that isn't seen).
+    Marks(MaskId),
+    /// Drawn only on the pixels the mask has.
+    Inside(MaskId),
+    /// Drawn only on the mask's edge: the pixels it has with one this many
+    /// console pixels away, left, right, up or down, that it lacks. A
+    /// pixel past the picture's side counts as the nearest one on it, so
+    /// the side is never an edge; a width of 0 draws nothing.
+    Edge(MaskId, u8),
 }
 
 /// A picture on top of the cell grid: part of an image file,
@@ -285,16 +460,33 @@ pub struct Sprite {
     pub brightness: u8,
     /// How its pixels are coloured.
     pub paint: Paint,
+    /// How its pixels meet what is under them.
+    pub blend: Blend,
+    /// Where it is drawn, by the buffer's masks.
+    pub masking: Masking,
     /// The console pixels it stands on, for a picture that reaches above
     /// them (a unit's head over the tile above its own): where cells
     /// replace its base up to one of the base's edges, what it shows past
     /// that edge goes too, so a menu over a unit doesn't leave its head
     /// showing above the menu.
     pub base: Option<PxRect>,
+    /// The part of a nine-slice drawn half a step bigger than its zoom
+    /// this sprite is ([`NineSlice::half_step`](crate::frame::slice::NineSlice::half_step)),
+    /// which a backend lays out in screen pixels
+    /// ([`on_screen`](Self::on_screen)); `None` for every other sprite.
+    pub band: Option<SliceBand>,
+    /// Where it is drawn among the items of its layer: lower on screen in
+    /// front when its `y` is its [`foot`](Self::foot)
+    /// ([`sorted_by_foot`](Self::sorted_by_foot)).
+    pub sort: SortKey,
+    /// The text run it draws part of ([`GlyphBuffer::add_text`]), or
+    /// `None`. Clipping and cutting keep it.
+    pub text: Option<TextRunId>,
 }
 
 impl Sprite {
-    /// A solid, unflipped sprite showing all of `dest`.
+    /// A solid, unflipped sprite showing all of `dest`, with the
+    /// [default](SortKey::DEFAULT) sort key.
     pub const fn new(image: ImageId, src: PxRect, dest: PxRect, layer: Layer) -> Self {
         Self {
             image,
@@ -306,8 +498,51 @@ impl Sprite {
             opacity: u8::MAX,
             brightness: u8::MAX,
             paint: Paint::Image,
+            blend: Blend::Alpha,
+            masking: Masking::Free,
             base: None,
+            band: None,
+            sort: SortKey::DEFAULT,
+            text: None,
         }
+    }
+
+    /// The console pixel row it stands on: the bottom row of its
+    /// [`base`](Self::base) when it has one, else of its `dest`.
+    ///
+    /// ```
+    /// # use shuyi_assets::image::{ImageInfo, ImageTable};
+    /// use shuyi_ui::frame::{Layer, Rect, Sprite};
+    /// # let table = ImageTable::new([("unit.png", ImageInfo::new(16, 32))].into());
+    /// # let image = table.id("unit.png").unwrap();
+    /// // A unit 32 pixels tall whose head reaches the tile above its own.
+    /// let mut unit = Sprite::new(image, Rect::new(0, 0, 16, 32), Rect::new(48, 16, 16, 32), Layer::Under);
+    /// assert_eq!(unit.foot(), 47);
+    /// unit.base = Some(Rect::new(48, 32, 16, 12));
+    /// assert_eq!(unit.foot(), 43);
+    /// ```
+    #[must_use]
+    pub const fn foot(&self) -> i32 {
+        let stands_on = match self.base {
+            Some(base) => base,
+            None => self.dest,
+        };
+        stands_on.y.saturating_add(stands_on.h).saturating_sub(1)
+    }
+
+    /// This sprite with its sort key's `y` set to its [`foot`](Self::foot),
+    /// its `z` and `order` kept: of two in one band, the one lower on
+    /// screen is drawn in front.
+    #[must_use]
+    pub const fn sorted_by_foot(self) -> Self {
+        let sort = self.sort.with_y(self.foot());
+        Self { sort, ..self }
+    }
+
+    /// This sprite drawn at `sort` among the items of its layer.
+    #[must_use]
+    pub const fn with_sort(self, sort: SortKey) -> Self {
+        Self { sort, ..self }
     }
 
     /// What goes of this sprite, beyond `hole` itself, when the pixels
@@ -339,6 +574,18 @@ impl Sprite {
     #[must_use]
     pub const fn painted(self, paint: Paint) -> Self {
         Self { paint, ..self }
+    }
+
+    /// This sprite meeting what is under it as `blend`.
+    #[must_use]
+    pub const fn blended(self, blend: Blend) -> Self {
+        Self { blend, ..self }
+    }
+
+    /// This sprite drawn where `masking` says.
+    #[must_use]
+    pub const fn masked(self, masking: Masking) -> Self {
+        Self { masking, ..self }
     }
 
     /// The part of `src` that maps to `clip`, as `[x, y, w, h]` in image
@@ -396,6 +643,18 @@ impl Item {
             Item::Sprite(s) => s.layer,
             Item::Painted(p) => p.layer,
             Item::Gizmo(_) => Layer::Over,
+        }
+    }
+
+    /// Where it is drawn among the items of its layer: a rectangle's, a
+    /// sprite's or a painted picture's [`SortKey`], or `None` for a gizmo,
+    /// drawn over every item of its layer.
+    pub const fn sort(&self) -> Option<SortKey> {
+        match self {
+            Item::Rect(o) => Some(o.sort),
+            Item::Sprite(s) => Some(s.sort),
+            Item::Painted(p) => Some(p.sort),
+            Item::Gizmo(_) => None,
         }
     }
 
@@ -466,28 +725,56 @@ pub(crate) fn cells_to_px(spec: ConsoleSpec, x: i64, y: i64, w: i64, h: i64) -> 
     ))
 }
 
-/// The parts of `r` outside `hole` (up to four rectangles).
-pub(crate) fn subtract(r: Rect, hole: Rect) -> Vec<Rect> {
+/// The parts of `r` outside `hole`: up to four rectangles, the first `n`
+/// of the array, in a list of their own for none.
+pub(crate) fn subtract(r: Rect, hole: Rect) -> ([Rect; 4], u8) {
+    let mut parts = [r; 4];
     let Some(i) = r.intersect(&hole) else {
-        return vec![r];
+        parts[0] = r;
+        return (parts, 1);
     };
     // Every edge below lies within `r`, so none of this overflows.
     let (r_right, r_bottom) = (r.x + r.w, r.y + r.h);
     let (i_right, i_bottom) = (i.x + i.w, i.y + i.h);
-    [
+    let mut n = 0;
+    for part in [
         Rect::new(r.x, r.y, r.w, i.y - r.y),
         Rect::new(r.x, i_bottom, r.w, r_bottom - i_bottom),
         Rect::new(r.x, i.y, i.x - r.x, i.h),
         Rect::new(i_right, i.y, r_right - i_right, i.h),
-    ]
-    .into_iter()
-    .filter(|p| !p.is_empty())
-    .collect()
+    ] {
+        if !part.is_empty() {
+            parts[usize::from(n)] = part;
+            n += 1;
+        }
+    }
+    (parts, n)
+}
+
+/// What is left of `item` when the pixels `hole` are replaced: the
+/// `visible` of each piece, the first `n` of the array, in draw order.
+/// `hole` itself goes, and a sprite's [overhang](Item::overhang) too.
+fn cut_parts(item: &Item, hole: PxRect) -> ([PxRect; 16], u8) {
+    let overhang = item.overhang(hole);
+    let mut found = ([hole; 16], 0u8);
+    let (parts, n) = subtract(item.visible(), hole);
+    for &part in &parts[..usize::from(n)] {
+        let (pieces, m) = match overhang {
+            Some(overhang) => subtract(part, overhang),
+            None => ([part; 4], 1),
+        };
+        for &piece in &pieces[..usize::from(m)] {
+            found.0[usize::from(found.1)] = piece;
+            found.1 += 1;
+        }
+    }
+    found
 }
 
 /// Border style for [`GlyphBuffer::draw_box`]: single for panels,
 /// double for focus or a modal.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
 pub enum BoxStyle {
     /// `┌─┐│└┘`
     Single,
@@ -516,14 +803,24 @@ fn clip_span(start: i32, len: i32, limit: u16) -> core::ops::Range<i32> {
 }
 
 /// A grid of [`Cell`]s, row-major.
-#[derive(Clone, PartialEq, Debug)]
+///
+/// Its [`clone_from`](Clone::clone_from) keeps its memory:
+/// a frame copied into the same buffer each frame (a debug build's copy
+/// of the screens' drawing, the Playdate's shown frame) allocates nothing
+/// once the two have the same size and hold as much.
+#[derive(PartialEq, Debug)]
 pub struct GlyphBuffer {
     /// Its size in cells and the size of a cell.
     spec: ConsoleSpec,
-    cells: Vec<Cell>,
+    /// Never resized: a boxed slice, a pointer smaller than a `Vec`.
+    cells: Box<[Cell]>,
     /// In drawing order; each one's [`Item::visible`] lies inside
     /// [`pixel_bounds`](Self::pixel_bounds).
     items: Vec<Item>,
+    /// Whether `items` are in draw order, and what [`place`](Self::place)
+    /// needs to tell when an item added isn't:
+    /// [`Tails::of`](sort::Tails::of) them, always.
+    tails: sort::Tails,
     /// The scene behind the see-through cells, if any.
     /// Boxed: few frames have one, and every frame is moved about.
     backdrop: Option<Box<Backdrop>>,
@@ -533,21 +830,156 @@ pub struct GlyphBuffer {
     /// again, so the frame's owner keeps them between frames.
     pictures: PaintedTable,
     /// The glyphs not drawn plain, by cell index (few: a key cap's).
-    styles: BTreeMap<usize, GlyphStyle>,
+    styles: Styles,
     /// How a key's name in styled text is drawn: as a cap, or `None`.
     key_caps: Option<Rc<KeyCaps>>,
     /// Where the pointer can land, in the order painted.
     hits: Hits,
+    /// The cell where typed text goes, while a text box takes it
+    /// ([`set_text_caret`](Self::set_text_caret)).
+    text_caret: Option<(i32, i32)>,
+    /// The text runs, by [`TextRunId`]: each has a sprite among `items`.
+    /// Boxed, and `None` when there are none: most frames have none, and
+    /// every frame is moved about.
+    runs: Option<Box<Runs>>,
+    /// The veil and the transition note, if either is set. Boxed: few
+    /// frames have them, and every frame is moved about.
+    whole: Option<Box<veil::WholeFrame>>,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
 /// frames that look the same are equal whatever their hits.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 struct Hits(Vec<Hit>);
+
+impl Clone for Hits {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
+    }
+}
 
 impl PartialEq for Hits {
     fn eq(&self, _: &Self) -> bool {
         true
+    }
+}
+
+/// The glyphs not drawn plain, by cell index. Few frames have any (a key
+/// cap's), so the map is boxed from the first one on, which keeps a
+/// frame's buffer small (the box is a pointer where the map is three),
+/// and kept when emptied, so a frame drawn again sets them
+/// without allocating. Equal by what they hold.
+#[derive(Debug, Default)]
+struct Styles(Option<Box<StyleMap>>);
+
+impl Clone for Styles {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    /// Keeps the box, and the map when it already holds the same.
+    fn clone_from(&mut self, source: &Self) {
+        self.0.clone_from(&source.0);
+    }
+}
+
+/// The map [`Styles`] boxes: its own type, as the box is for the size of
+/// the buffer that holds it, not to put the map on the heap (which it
+/// is already).
+#[derive(Debug, Default)]
+struct StyleMap(BTreeMap<usize, GlyphStyle>);
+
+impl Clone for StyleMap {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+
+    /// A map's nodes can't be kept while it changes, so it is copied only
+    /// when it differs: a frame drawn again holds the same few styles.
+    fn clone_from(&mut self, source: &Self) {
+        if self.0 != source.0 {
+            self.0.clone_from(&source.0);
+        }
+    }
+}
+
+impl Styles {
+    fn get(&self, i: usize) -> Option<&GlyphStyle> {
+        self.0.as_deref()?.0.get(&i)
+    }
+
+    fn insert(&mut self, i: usize, style: GlyphStyle) {
+        self.0.get_or_insert_default().0.insert(i, style);
+    }
+
+    fn remove(&mut self, i: usize) {
+        if let Some(map) = self.0.as_deref_mut() {
+            map.0.remove(&i);
+        }
+    }
+
+    fn retain(&mut self, keep: impl FnMut(&usize, &mut GlyphStyle) -> bool) {
+        if let Some(map) = self.0.as_deref_mut() {
+            map.0.retain(keep);
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (&usize, &GlyphStyle)> {
+        self.0.as_deref().into_iter().flat_map(|map| &map.0)
+    }
+}
+
+impl Clone for GlyphBuffer {
+    fn clone(&self) -> Self {
+        Self {
+            spec: self.spec,
+            cells: self.cells.clone(),
+            items: self.items.clone(),
+            tails: self.tails,
+            backdrop: self.backdrop.clone(),
+            widths: self.widths.clone(),
+            pictures: self.pictures.clone(),
+            styles: self.styles.clone(),
+            key_caps: self.key_caps.clone(),
+            hits: self.hits.clone(),
+            text_caret: self.text_caret,
+            runs: self.runs.clone(),
+            whole: self.whole.clone(),
+        }
+    }
+
+    /// Becomes a copy of `source` in the memory it has: the cells copied
+    /// in place when the two have as many, every list refilled in its own
+    /// capacity, a painted picture's pixels copied into its own. Equal to
+    /// `*self = source.clone()`, without its allocations.
+    fn clone_from(&mut self, source: &Self) {
+        if self.cells.len() == source.cells.len() {
+            self.cells.copy_from_slice(&source.cells);
+        } else {
+            self.cells.clone_from(&source.cells);
+        }
+        self.spec = source.spec;
+        self.items.clone_from(&source.items);
+        self.tails = source.tails;
+        self.backdrop.clone_from(&source.backdrop);
+        self.widths.clone_from(&source.widths);
+        self.pictures.clone_from(&source.pictures);
+        self.styles.clone_from(&source.styles);
+        self.key_caps.clone_from(&source.key_caps);
+        self.hits.clone_from(&source.hits);
+        self.text_caret = source.text_caret;
+        self.runs.clone_from(&source.runs);
+        self.whole.clone_from(&source.whole);
+    }
+}
+
+impl PartialEq for Styles {
+    fn eq(&self, other: &Self) -> bool {
+        self.iter().eq(other.iter())
     }
 }
 
@@ -564,14 +996,18 @@ impl GlyphBuffer {
     pub fn with_spec(spec: ConsoleSpec, fill: Cell) -> Self {
         Self {
             spec,
-            cells: vec![fill; usize::from(spec.cols) * usize::from(spec.rows)],
+            cells: vec![fill; usize::from(spec.cols) * usize::from(spec.rows)].into_boxed_slice(),
             items: Vec::new(),
+            tails: sort::Tails::default(),
             backdrop: None,
             widths: CellWidths::NARROW,
             pictures: PaintedTable::default(),
-            styles: BTreeMap::new(),
+            styles: Styles::default(),
             key_caps: None,
             hits: Hits::default(),
+            text_caret: None,
+            runs: None,
+            whole: None,
         }
     }
 
@@ -627,7 +1063,7 @@ impl GlyphBuffer {
     /// buffer.
     pub fn glyph_style(&self, x: i32, y: i32) -> GlyphStyle {
         self.index(x, y)
-            .and_then(|i| self.styles.get(&i))
+            .and_then(|i| self.styles.get(i))
             .copied()
             .unwrap_or_default()
     }
@@ -637,7 +1073,7 @@ impl GlyphBuffer {
     pub fn set_glyph_style(&mut self, x: i32, y: i32, style: GlyphStyle) {
         if let Some(i) = self.index(x, y) {
             if style == GlyphStyle::PLAIN {
-                self.styles.remove(&i);
+                self.styles.remove(i);
             } else {
                 self.styles.insert(i, style);
             }
@@ -656,7 +1092,7 @@ impl GlyphBuffer {
 
     /// Makes the glyphs of `rect`'s cells plain: they were just replaced.
     fn clear_styles(&mut self, rect: Rect) {
-        if self.styles.is_empty() {
+        if self.styles.iter().next().is_none() {
             return;
         }
         let row = clip_span(rect.x, rect.w, self.spec.cols);
@@ -697,6 +1133,8 @@ impl GlyphBuffer {
     /// scene pixel is `zoom` console pixels big (1 to [`MAX_ZOOM`]; other
     /// values are clamped). A `clip` wholly outside the buffer (or empty)
     /// removes the backdrop. A backdrop `scene` has of its own is not drawn.
+    /// It is [`set_backdrop_scaled`](Self::set_backdrop_scaled) at
+    /// [`BackdropScale::Times`]`(zoom)`.
     pub fn set_backdrop(
         &mut self,
         scene: Rc<GlyphBuffer>,
@@ -704,10 +1142,25 @@ impl GlyphBuffer {
         origin_px: (f32, f32),
         zoom: u8,
     ) {
+        self.set_backdrop_scaled(scene, clip, origin_px, BackdropScale::Times(zoom));
+    }
+
+    /// [`set_backdrop`](Self::set_backdrop) at any [`BackdropScale`]: at
+    /// [`Half`](BackdropScale::Half), each scene pixel is half a console
+    /// pixel, so a whole frame of another game (or any buffer twice the
+    /// window's size) shows in the window, its cells, glyphs, rectangles
+    /// and sprites alike.
+    pub fn set_backdrop_scaled(
+        &mut self,
+        scene: Rc<GlyphBuffer>,
+        clip: Rect,
+        origin_px: (f32, f32),
+        scale: BackdropScale,
+    ) {
         self.absorb_pictures(&scene);
         self.backdrop = clip
             .intersect(&self.bounds())
-            .map(|clip| Box::new(Backdrop::new(scene, self.spec, clip, origin_px, zoom)));
+            .map(|clip| Box::new(Backdrop::new(scene, self.spec, clip, origin_px, scale)));
     }
 
     /// The pictures skins paint (ADR-0078), which its painted items show.
@@ -727,12 +1180,39 @@ impl GlyphBuffer {
         self.backdrop = None;
     }
 
+    /// Says that typed text goes at the cell `x`, `y` (column, row): the
+    /// caret of the text box the skin painted, where a platform places its
+    /// input method's window (just under it). Filling the whole buffer with
+    /// a solid cell (how a frame is cleared) clears it, as it clears the
+    /// backdrop. The text form of a frame doesn't show it.
+    pub fn set_text_caret(&mut self, x: i32, y: i32) {
+        self.text_caret = Some((x, y));
+    }
+
+    /// The cell where typed text goes ([`set_text_caret`](Self::set_text_caret)),
+    /// if a skin said one this frame.
+    pub fn text_caret(&self) -> Option<(i32, i32)> {
+        self.text_caret
+    }
+
     /// Records that `rect`, in console pixels, is `widget`'s `item` (or
     /// its whole box, [`Hit::AREA`]): where the pointer lands on it
     /// ([`crate::frame::hit`]). A painter records its areas as it paints
     /// them, over those recorded before.
     pub fn hit(&mut self, rect: PxRect, widget: WidgetKey, item: u32) {
-        self.hits.0.push(Hit::new(rect, widget, item));
+        self.add_hit(Hit::new(rect, widget, item));
+    }
+
+    /// Records `hit`, as [`hit`](Self::hit) does. One that belongs to a
+    /// sorted item ([`Hit::drawn_as`]) is placed as its item is drawn:
+    /// under the hits of items recorded since the last hit of no item and
+    /// drawn over it, so [`hit_at`](Self::hit_at) gives what is drawn on
+    /// top. Hits with equal keys keep the order recorded, as items with
+    /// equal keys keep the order added: record each item's hit in the
+    /// order its item is added.
+    pub fn add_hit(&mut self, hit: Hit) {
+        let at = sort::hit_position(&self.hits.0, &hit);
+        self.hits.0.insert(at, hit);
     }
 
     /// [`hit`](Self::hit) for `cells`, in this buffer's cell size
@@ -748,13 +1228,15 @@ impl GlyphBuffer {
         self.hit(px, widget, item);
     }
 
-    /// The hit areas, in the order recorded.
+    /// The hit areas, in the order painted: as recorded, but a sorted
+    /// item's where [`add_hit`](Self::add_hit) placed it.
     pub fn hits(&self) -> &[Hit] {
         &self.hits.0
     }
 
-    /// The hit area at the console pixel `(x, y)`: the last recorded that
-    /// holds it, since what was painted last is on top.
+    /// The hit area at the console pixel `(x, y)`: the last of
+    /// [`hits`](Self::hits) that holds it, since what was painted last is
+    /// on top.
     pub fn hit_at(&self, x: i32, y: i32) -> Option<Hit> {
         hit::hit_at(&self.hits.0, x, y)
     }
@@ -771,10 +1253,35 @@ impl GlyphBuffer {
         Rect::new(0, 0, w, h)
     }
 
-    /// The rectangles and sprites, in drawing order (within a layer, later
-    /// ones on top).
+    /// The items, in drawing order: within a layer, later ones on top
+    /// ([`SortKey`], ADR-0196): each layer's by key, those with equal
+    /// keys in the order added, and the gizmos over the rest of `Over`. A
+    /// painter draws them in this order and sorts nothing.
+    ///
+    /// Items added out of key order are put in order by
+    /// [`seal`](Self::seal), which [`Game::redraw`](crate::Game::redraw)
+    /// calls once the frame is drawn: a debug build panics when they are
+    /// read before.
     pub fn items(&self) -> &[Item] {
+        debug_assert!(
+            self.tails.sorted(),
+            "the items were read before the frame was sealed (GlyphBuffer::seal)"
+        );
         &self.items
+    }
+
+    /// Puts the items in drawing order ([`items`](Self::items)) when some
+    /// were added out of key order: one stable sort, where adding each
+    /// in its place would move the items after it. Nothing to do when
+    /// every item was added in order (every default key, keys added in
+    /// order). [`Game::redraw`](crate::Game::redraw) calls it after the
+    /// screens draw and once the frame is drawn; a buffer drawn outside a
+    /// game is sealed before it is read.
+    pub fn seal(&mut self) {
+        if !self.tails.sorted() {
+            sort::seal(&mut self.items);
+            self.tails = sort::Tails::of(&self.items);
+        }
     }
 
     /// Only the rectangles, in drawing order.
@@ -783,7 +1290,7 @@ impl GlyphBuffer {
             Item::Rect(o) => Some(*o),
             _ => None,
         };
-        self.items.iter().filter_map(rect).collect()
+        self.items().iter().filter_map(rect).collect()
     }
 
     /// Only the sprites, in drawing order.
@@ -792,7 +1299,7 @@ impl GlyphBuffer {
             Item::Sprite(s) => Some(*s),
             _ => None,
         };
-        self.items.iter().filter_map(sprite).collect()
+        self.items().iter().filter_map(sprite).collect()
     }
 
     /// Only the painted pictures' items, in drawing order.
@@ -801,36 +1308,47 @@ impl GlyphBuffer {
             Item::Painted(p) => Some(*p),
             _ => None,
         };
-        self.items.iter().filter_map(painted).collect()
+        self.items().iter().filter_map(painted).collect()
     }
 
     /// Adds `overlay`, clipped to the buffer; one wholly outside (or empty)
     /// is dropped.
     pub fn add_overlay(&mut self, overlay: Overlay) {
         if let Some(rect) = overlay.rect.intersect(&self.pixel_bounds()) {
-            self.items.push(Item::Rect(Overlay { rect, ..overlay }));
+            self.place(Item::Rect(Overlay { rect, ..overlay }));
         }
     }
 
     /// Draws a sprite, part of an image, at a pixel rectangle: adds `sprite`
     /// with its `clip` clipped to its `dest` and to the buffer; `src` and
     /// `dest` are kept as given. One with nothing to show (wholly outside,
-    /// or an empty `src`, `dest` or `clip`) is dropped.
+    /// or an empty `src`, `dest` or `clip`) is dropped. Its
+    /// [`text`](Sprite::text) is dropped too: a run's sprites belong to the
+    /// frame that drew the run ([`add_text`](Self::add_text)), so a sprite
+    /// copied from another frame is drawn as a sprite of its own.
     #[doc(alias = "draw_sprite")]
     #[doc(alias = "draw_texture")]
     #[doc(alias = "draw_image")]
     #[doc(alias = "spr")]
     pub fn add_sprite(&mut self, sprite: Sprite) {
+        self.add_sprite_clipped(Sprite {
+            text: None,
+            ..sprite
+        });
+    }
+
+    /// [`add_sprite`](Self::add_sprite), giving the `clip` it was added
+    /// with, or `None` if it was dropped.
+    fn add_sprite_clipped(&mut self, sprite: Sprite) -> Option<PxRect> {
         if sprite.src.is_empty() {
-            return;
+            return None;
         }
         let clip = sprite
             .clip
             .intersect(&sprite.dest)
-            .and_then(|clip| clip.intersect(&self.pixel_bounds()));
-        if let Some(clip) = clip {
-            self.items.push(Item::Sprite(Sprite { clip, ..sprite }));
-        }
+            .and_then(|clip| clip.intersect(&self.pixel_bounds()))?;
+        self.place(Item::Sprite(Sprite { clip, ..sprite }));
+        Some(clip)
     }
 
     /// Adds `painted` with its `clip` clipped to its `dest` and to the
@@ -847,9 +1365,26 @@ impl GlyphBuffer {
             .intersect(&painted.dest)
             .and_then(|clip| clip.intersect(&self.pixel_bounds()));
         if let Some(clip) = clip {
-            self.items
-                .push(Item::Painted(PaintedSprite { clip, ..painted }));
+            self.place(Item::Painted(PaintedSprite { clip, ..painted }));
         }
+    }
+
+    /// Adds `item` after the others. One added out of key order
+    /// ([`SortKey`], ADR-0196) leaves the items for [`seal`](Self::seal)
+    /// to put in order ([`Tails`](sort::Tails)).
+    fn place(&mut self, item: Item) {
+        #[cfg(test)]
+        assert_eq!(self.tails, sort::Tails::of(&self.items), "stale tails");
+        self.tails.add(&item);
+        self.items.push(item);
+    }
+
+    /// Replaces the items with `items` and their
+    /// [`Tails`](sort::Tails): the one way a list rebuilt (cut, or
+    /// merged with a copy's) is put back.
+    fn set_items(&mut self, items: Vec<Item>) {
+        self.tails = sort::Tails::of(&items);
+        self.items = items;
     }
 
     /// The debug view's gizmos, in drawing order.
@@ -858,7 +1393,7 @@ impl GlyphBuffer {
             Item::Gizmo(g) => Some(*g),
             _ => None,
         };
-        self.items.iter().filter_map(gizmo).collect()
+        self.items().iter().filter_map(gizmo).collect()
     }
 
     /// Adds `gizmo` over everything drawn so far, its `clip` clipped to its
@@ -871,7 +1406,7 @@ impl GlyphBuffer {
             shape => gizmo.clip.intersect(&shape.bounds()),
         };
         if let Some(clip) = reach.and_then(|clip| clip.intersect(&self.pixel_bounds())) {
-            self.items.push(Item::Gizmo(GizmoItem { clip, ..gizmo }));
+            self.place(Item::Gizmo(GizmoItem { clip, ..gizmo }));
         }
     }
 
@@ -891,7 +1426,9 @@ impl GlyphBuffer {
     /// were just replaced, and items belong to the cells they were drawn
     /// with. A sprite is split into up to four with smaller `clip`s; one
     /// with a `base` also loses what it shows past the base's edges
-    /// beside the cells replaced.
+    /// beside the cells replaced. A text run that loses part of a sprite
+    /// is [cut](TextRun::cut), and one left with none is dropped
+    /// ([`texts`](Self::texts)).
     fn cut_items(&mut self, rect: Rect) {
         let Some(hole) = rect
             .intersect(&self.bounds())
@@ -899,6 +1436,9 @@ impl GlyphBuffer {
         else {
             return;
         };
+        // An item cut keeps its place, which only items in draw order
+        // give it.
+        self.seal();
         // An item the hole and its overhang miss stays as it is: most
         // fills (a menu's rows over a map) meet few of the items drawn.
         let meets = |item: &Item| {
@@ -911,26 +1451,73 @@ impl GlyphBuffer {
         let Some(first) = self.items.iter().position(meets) else {
             return;
         };
-        let mut items = Vec::with_capacity(self.items.len() + 3);
-        items.extend_from_slice(&self.items[..first]);
-        for item in &self.items[first..] {
-            if !meets(item) {
-                items.push(*item);
-                continue;
+        // In place, in two passes. Forward from `first`: each item kept,
+        // or a cut one's only piece, moves down to `write`, and those cut
+        // into none are dropped. From the first item cut into more pieces
+        // (`split`) on, a cut item moves down whole, and its pieces past
+        // the first are counted.
+        let (mut write, mut extra, mut runs_cut) = (first, 0, false);
+        let mut split = None;
+        for read in first..self.items.len() {
+            let mut item = self.items[read];
+            if meets(&item) {
+                if let Item::Sprite(Sprite {
+                    text: Some(run),
+                    clip,
+                    ..
+                }) = item
+                    && clip.intersect(&hole).is_some()
+                    && let Some(run) = self
+                        .runs
+                        .as_deref_mut()
+                        .and_then(|runs| runs.0.get_mut(run.index()))
+                {
+                    run.cut = true;
+                    runs_cut = true;
+                }
+                let (parts, n) = cut_parts(&item, hole);
+                match (n, split) {
+                    (0, _) => continue,
+                    (1, None) => item = item.with_visible(parts[0]),
+                    _ => {
+                        split.get_or_insert(write);
+                        extra += usize::from(n) - 1;
+                    }
+                }
             }
-            let overhang = item.overhang(hole);
-            for part in subtract(item.visible(), hole) {
-                match overhang {
-                    Some(overhang) => items.extend(
-                        subtract(part, overhang)
-                            .into_iter()
-                            .map(|visible| item.with_visible(visible)),
-                    ),
-                    None => items.push(item.with_visible(part)),
+            self.items[write] = item;
+            write += 1;
+        }
+        self.items.truncate(write);
+        // Backward, from the end to `split`: the list grown by the pieces
+        // counted, each item cut there becomes its pieces. Each item is at
+        // least one piece, so none is written over before it is read.
+        if let Some(split) = split {
+            let mut end = write + extra;
+            self.items.resize(end, self.items[split]);
+            for read in (split..write).rev() {
+                #[cfg(all(test, feature = "std"))]
+                rebuilds::rewritten();
+                let item = self.items[read];
+                if !meets(&item) {
+                    end -= 1;
+                    self.items[end] = item;
+                    continue;
+                }
+                let (parts, n) = cut_parts(&item, hole);
+                let n = usize::from(n);
+                end -= n;
+                for (slot, &visible) in self.items[end..end + n].iter_mut().zip(&parts[..n]) {
+                    *slot = item.with_visible(visible);
                 }
             }
         }
-        self.items = items;
+        self.tails = sort::Tails::of(&self.items);
+        #[cfg(all(test, feature = "std"))]
+        rebuilds::count();
+        if runs_cut {
+            self.drop_bare_runs();
+        }
     }
 
     /// After `other` was copied into `target` from column `dest_x`: a wide
@@ -995,7 +1582,7 @@ impl GlyphBuffer {
     pub fn set(&mut self, x: i32, y: i32, cell: Cell) {
         if let Some(i) = self.index(x, y) {
             self.unpair(y, x..x + 1);
-            self.styles.remove(&i);
+            self.styles.remove(i);
         }
         if let Some(c) = self.get_mut(x, y) {
             *c = cell;
@@ -1191,16 +1778,28 @@ impl GlyphBuffer {
 
     /// Sets every cell of `rect` to `cell`, removing the parts of items
     /// (rectangles and sprites) over it. Filling the whole buffer with a
-    /// solid cell (how a frame is cleared) also removes the backdrop and
-    /// the hit areas ([`hits`](Self::hits)).
+    /// solid cell (how a frame is cleared) also removes the backdrop, the
+    /// [veil](Self::veil), the [transition note](Self::transition_note),
+    /// the text caret and the hit areas ([`hits`](Self::hits)).
     pub fn fill_rect(&mut self, rect: Rect, cell: Cell) {
         self.unpair_rect(rect);
         self.for_each_in(rect, |_, _, c| *c = cell);
         self.clear_styles(rect);
-        self.cut_items(rect);
-        if !cell.see_through && rect.intersect(&self.bounds()) == Some(self.bounds()) {
+        let whole = rect.intersect(&self.bounds()) == Some(self.bounds());
+        if whole {
+            // Every item is inside the buffer, so the cut would leave none,
+            // nor a run: the lists keep their room for the next frame.
+            self.items.clear();
+            self.tails = sort::Tails::default();
+            self.runs = None;
+        } else {
+            self.cut_items(rect);
+        }
+        if !cell.see_through && whole {
             self.backdrop = None;
+            self.whole = None;
             self.hits.0.clear();
+            self.text_caret = None;
         }
     }
 
@@ -1253,7 +1852,9 @@ impl GlyphBuffer {
     /// is, 0 = black; clamped, and not a number counts as 1): every cell's
     /// colours, every rectangle's colour, every sprite's `brightness`, and
     /// the backdrop's scene the same way. Unlike [`dim`](Self::dim) it
-    /// leaves nothing out.
+    /// leaves nothing out, but for a rectangle or a sprite of
+    /// [`Blend::Multiply`]: it only darkens what is under it, which is
+    /// darkened already, and darkening it too would darken twice.
     pub fn fade(&mut self, brightness: f32) {
         let brightness = if brightness.is_nan() {
             1.0
@@ -1266,6 +1867,15 @@ impl GlyphBuffer {
         self.dim(self.bounds(), brightness);
         for item in &mut self.items {
             match item {
+                // What is under a multiplied item is darkened already.
+                Item::Rect(Overlay {
+                    blend: Blend::Multiply,
+                    ..
+                })
+                | Item::Sprite(Sprite {
+                    blend: Blend::Multiply,
+                    ..
+                }) => {}
                 Item::Rect(Overlay { color, .. }) | Item::Gizmo(GizmoItem { color, .. }) => {
                     *color = color.scale(brightness);
                 }
@@ -1287,7 +1897,10 @@ impl GlyphBuffer {
     /// removed, and `other`'s items come along, offset and clipped (a
     /// sprite's `dest` moves with it, its `clip` is clipped). Both buffers
     /// have cells of the same size. A wide character comes whole or not
-    /// at all: one this buffer's edge cuts becomes a space.
+    /// at all: one this buffer's edge cuts becomes a space. `other`'s text
+    /// runs whose sprites come along come too, numbered after this
+    /// buffer's own, their `rect` moved, and [cut](TextRun::cut) if the
+    /// copy clipped any of their sprites.
     pub fn blit(&mut self, other: &GlyphBuffer, dest_x: i32, dest_y: i32) {
         let target = Rect::new(
             dest_x,
@@ -1317,30 +1930,47 @@ impl GlyphBuffer {
             i64::from(dest_x) * i64::from(self.spec.cell_w),
             i64::from(dest_y) * i64::from(self.spec.cell_h),
         );
-        for item in &other.items {
+        let runs = self.copy_runs(other, (dx, dy), |clip| {
+            offset_clipped(clip, dx, dy, bounds)
+                .map(|visible| visible.w != clip.w || visible.h != clip.h)
+        });
+        for item in other.items() {
             let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
                 continue;
             };
             match *item {
-                Item::Rect(_) => self.items.push(item.with_visible(visible)),
+                Item::Rect(_) => self.place(item.with_visible(visible)),
                 Item::Sprite(s) => {
                     // A `dest` whose visible part is on the buffer fits.
                     if let Some(dest) = offset(s.dest, dx, dy) {
                         let base = s.base.and_then(|base| offset(base, dx, dy));
-                        let moved = Sprite { dest, base, ..s };
-                        self.items.push(Item::Sprite(moved).with_visible(visible));
+                        let band = s.band.and_then(|band| {
+                            let frame = offset(band.frame, dx, dy)?;
+                            Some(SliceBand { frame, ..band })
+                        });
+                        let text = s
+                            .text
+                            .and_then(|run| runs.get(run.index()).copied().flatten());
+                        let moved = Sprite {
+                            dest,
+                            base,
+                            band,
+                            text,
+                            ..s
+                        };
+                        self.place(Item::Sprite(moved).with_visible(visible));
                     }
                 }
                 Item::Painted(p) => {
                     if let Some(dest) = offset(p.dest, dx, dy) {
                         let moved = PaintedSprite { dest, ..p };
-                        self.items.push(Item::Painted(moved).with_visible(visible));
+                        self.place(Item::Painted(moved).with_visible(visible));
                     }
                 }
                 Item::Gizmo(g) => {
                     if let Some(shape) = g.shape.moved(dx, dy) {
                         let moved = GizmoItem { shape, ..g };
-                        self.items.push(Item::Gizmo(moved).with_visible(visible));
+                        self.place(Item::Gizmo(moved).with_visible(visible));
                     }
                 }
             }
@@ -1349,14 +1979,34 @@ impl GlyphBuffer {
     }
 }
 
+/// `buf`'s size in its own pixels: the width and height of its
+/// [`pixel_bounds`](GlyphBuffer::pixel_bounds).
+pub fn pixel_size(buf: &GlyphBuffer) -> (u32, u32) {
+    let px = buf.pixel_bounds();
+    (
+        u32::try_from(px.w).unwrap_or(0),
+        u32::try_from(px.h).unwrap_or(0),
+    )
+}
+
 #[cfg(test)]
 mod backdrop_tests;
 #[cfg(test)]
 mod caps_tests;
 #[cfg(test)]
+mod clone_tests;
+#[cfg(test)]
+mod copy_tests;
+#[cfg(test)]
+mod cut_tests;
+#[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]
+mod sort_tests;
+#[cfg(test)]
 mod sprite_tests;
+#[cfg(test)]
+mod text_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1372,6 +2022,16 @@ mod tests {
 
     fn buf(w: u16, h: u16) -> GlyphBuffer {
         GlyphBuffer::new(w, h, BLANK)
+    }
+
+    #[test]
+    fn frames_are_equal_by_their_glyph_styles_however_kept() {
+        let (mut a, b) = (buf(4, 2), buf(4, 2));
+        a.set_glyph_style(1, 1, GlyphStyle::new(1, 0, true));
+        assert_ne!(a, b);
+        // Set then made plain: the same as never set.
+        a.set_glyph_style(1, 1, GlyphStyle::PLAIN);
+        assert_eq!(a, b);
     }
 
     /// The glyphs of row `y` as a string.
@@ -1438,6 +2098,20 @@ mod tests {
         assert!(found.is_empty(), "{found:?}");
         let found = Rect::new(0, 0, 1, 1);
         assert!(!found.is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn centered_in_splits_what_is_left_the_odd_cell_right_and_below() {
+        let outer = Rect::new(3, 2, 10, 8);
+        // Even room left: as much each side.
+        assert_eq!(Rect::centered_in(outer, 4, 2), Rect::new(6, 5, 4, 2));
+        // Odd room left: the odd cell to the right and below.
+        assert_eq!(Rect::centered_in(outer, 5, 3), Rect::new(5, 4, 5, 3));
+        // The whole of it.
+        assert_eq!(Rect::centered_in(outer, 10, 8), outer);
+        // Larger: it hangs out on each side.
+        assert_eq!(Rect::centered_in(outer, 14, 12), Rect::new(1, 0, 14, 12));
+        assert_eq!(Rect::centered_in(outer, 11, 9), Rect::new(3, 2, 11, 9));
     }
 
     #[test]
@@ -1836,6 +2510,12 @@ mod tests {
     }
 
     #[test]
+    fn a_buffers_pixel_size_is_its_pixel_bounds() {
+        assert_eq!(pixel_size(&buf(3, 2)), (24, 32));
+        assert_eq!(pixel_size(&buf(0, 0)), (0, 0));
+    }
+
+    #[test]
     fn overlays_are_added_and_clipped() {
         let mut b = buf(3, 2);
         assert_eq!(b.pixel_bounds(), Rect::new(0, 0, 24, 32));
@@ -1912,6 +2592,32 @@ mod tests {
     }
 
     #[test]
+    fn only_a_solid_fill_of_the_whole_frame_removes_the_veil_the_note_and_the_shake() {
+        let mut b = buf(4, 2);
+        let set = |b: &mut GlyphBuffer| {
+            b.set_veil(Some(Veil::new(FG, 9)));
+            b.set_transition_note(Some(TransitionNote::new("fade", 1)));
+            b.set_shake(-3, 2);
+        };
+        set(&mut b);
+        // A part of the frame, or a see-through fill, keeps them.
+        b.fill_rect(Rect::new(0, 0, 3, 2), Cell::new('x', FG, BG));
+        let mut hole = Cell::new(' ', FG, BG);
+        hole.see_through = true;
+        b.fill_rect(b.bounds(), hole);
+        assert_eq!(b.veil(), Some(Veil::new(FG, 9)));
+        assert_eq!(b.transition_note(), Some(TransitionNote::new("fade", 1)));
+        assert_eq!(b.shake(), (-3, 2));
+        b.fill_rect(b.bounds(), Cell::new(' ', FG, BG));
+        assert_eq!((b.veil(), b.transition_note()), (None, None));
+        assert_eq!(b.shake(), (0, 0));
+        // A frame shaken back to (0, 0) is a frame never shaken.
+        b.set_shake(1, 1);
+        b.set_shake(0, 0);
+        assert_eq!(b, buf(4, 2));
+    }
+
+    #[test]
     fn a_fill_keeps_the_items_it_misses_as_they_were() {
         let mut b = buf(4, 2);
         let far = Overlay::new(Rect::new(24, 16, 8, 16), BLUE, Layer::Under);
@@ -1933,12 +2639,25 @@ mod tests {
 
     #[test]
     fn subtract_cases() {
+        let parts = |r, hole| {
+            let (parts, n) = subtract(r, hole);
+            parts[..usize::from(n)].to_vec()
+        };
         let r = Rect::new(0, 0, 10, 10);
-        assert_eq!(subtract(r, Rect::new(20, 0, 5, 5)), [r]);
-        let found = subtract(r, Rect::new(-1, -1, 20, 20));
+        assert_eq!(parts(r, Rect::new(20, 0, 5, 5)), [r]);
+        let found = parts(r, Rect::new(-1, -1, 20, 20));
         assert!(found.is_empty(), "{found:?}");
+        // A hole on an edge: the two parts first.
         assert_eq!(
-            subtract(r, Rect::new(2, 3, 4, 5)),
+            parts(r, Rect::new(-2, 4, 5, 2)),
+            [
+                Rect::new(0, 0, 10, 4),
+                Rect::new(0, 6, 10, 4),
+                Rect::new(3, 4, 7, 2),
+            ]
+        );
+        assert_eq!(
+            parts(r, Rect::new(2, 3, 4, 5)),
             [
                 Rect::new(0, 0, 10, 3),
                 Rect::new(0, 8, 10, 2),

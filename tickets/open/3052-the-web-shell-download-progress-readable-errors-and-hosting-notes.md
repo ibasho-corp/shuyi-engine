@@ -3,15 +3,17 @@ id: "3052"
 title: "The web shell: a download progress bar, readable errors in place of a black page, and notes for hosting on Pages, itch.io and in a frame"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2005"]
 nick_input: none
 completed:
 ---
 
 # 3052 — The web shell: download progress, readable errors and hosting notes
+
+> **For 0.1.1** (Nick, 2026-12-24, `docs/decisions.md`, D-2026-12-24.7): work on it starts once 0.1.0 is out.
 
 ## Context
 
@@ -31,14 +33,16 @@ What Shuyi has today (checked 2026-10-20):
 
 - **The page.** `crates/cli/web/index.html` is a black full-window
   `<canvas id="glcanvas">`, the audio unlock, the plugins, and a last
-  line `load("%WASM%");`. It shows nothing else.
-
-  **From 3300 (done):** the last line is now
-  `shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });`
-  (`crates/cli/web/pack-file.js`): a release export's page fetches
-  `<package>.pack` first, then loads the game; with no pack named it loads
-  at once. A progress bar counts the pack's download too, and a failed
-  fetch is a readable error the game shows (`PackFileError`).
+  call, `shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });`.
+  It shows nothing else.
+- **The pack** (3300 and 3318, done; `crates/cli/web/pack-file.js`). A
+  release export names its pack, `<package>.pack`. `shuyi_fetch_pack`
+  fetches it and calls `load` once the pack's index has arrived, then
+  streams the rest into the game; with no pack named it calls `load` at
+  once. The `.wasm` is preloaded in the page's head, so its bytes come in
+  meanwhile, and `load`'s own `fetch` takes that download over. A pack
+  that fails is an error the game shows (`PackFileError`). A page that
+  never calls `shuyi_fetch_pack` leaves a packed build with no files.
 - **The loader.** The vendored `mq_js_bundle.js` (macroquad 0.4.16)
   defines `load(url)`: `fetch(url)`, then `WebAssembly.compileStreaming`,
   `WebAssembly.instantiate` and the game's `main()`. Every failure goes
@@ -68,9 +72,9 @@ What Shuyi has today (checked 2026-10-20):
   the game's first frame: only after the wasm has downloaded, compiled
   and started.
 - **`cargo shuyi web`** (`crates/cli/src/web.rs`) writes the files in
-  `SHELL` (line 25), with the game's title for `%TITLE%` and its binary
-  for `%WASM%`. `package` writes the shell before it runs `wasm-opt`
-  (line 198), so the page can't be given the final size today.
+  `SHELL`, with the game's title for `%TITLE%`, its binary for `%WASM%`
+  and its pack for `%PACK%`. `package` writes the shell before it runs
+  `wasm-opt`, so the page can't be given the final size today.
 - **The budget.** `targets/web.ron` sets `package_bytes` at 25 MB and
   `startup_ms` at 5 000 (at 25 Mbit/s), both provisional (3008).
 - **Fullscreen already reaches the browser.** The Fullscreen setting
@@ -99,7 +103,7 @@ What is planned:
 - 2019 (After MVP) opens the web build in headless Chromium and fails
   on console errors. Its either-order clause with this ticket reads the
   page's state. Its `render_card` page is a copy of `index.html` with
-  only `%TITLE%` and `%WASM%` written in by `sed`.
+  `%TITLE%`, `%WASM%` and `%PACK%` (none) written in by `sed`.
 - 2528 (After MVP) serves the web build with `shuyi web --serve` and
   sends the browser's log to the terminal through its `dev.js`. Its
   either-order clause with this ticket sends the page's state too.
@@ -107,9 +111,9 @@ What is planned:
   `rel="license"` link to it. 3049 (done) put the game's identity in the
   desktop packages only; 3354 (After MVP) puts its icons and title in
   the page.
-- 3043, 2522 and 2519 (After MVP) add `lifecycle.js`, `net.js` and
-  `download.js` (since 3309, done, `player-files.js`) to `SHELL`;
-  2349 (done) added `languages.js`.
+- 3043 and 2519 (After MVP) add `lifecycle.js` and `download.js`
+  (since 3309, done, `player-files.js`) to `SHELL`; 2349 (done) added
+  `languages.js`, and 2522 (done) `net.js`.
 - 3046 (After MVP) leaves "the web page showing an error over a stopped
   canvas" to this ticket.
 - 3330 (parked, from 3034's research) moves the web build to
@@ -135,6 +139,23 @@ Why it matters:
   "still loading" from "broken" without the browser's console. A state
   on the page that a script can read tells them.
 
+Amended 2026-12-22 (audit): the page's last call keeps the pack's fetch,
+the bar counts the `.wasm` alone, the touch line has an attribute of its
+own, so it never replaces the state, and the page names its build so a
+browser's cache can't mix two.
+
+Amended 2026-12-24, for 0.1.1: a game on the engine asked for the bar. It
+met the black page at `851831563`, with a packed release build whose
+program is 12.9 MB after `wasm-opt` and whose pack is 5.3 MB. In headless
+Chrome at 20 Mbit/s the page stayed black for more than 5 seconds, until
+the program had come and started. The engine's loading card (3316) counts
+the pack, but the pack is fetched beside the program and was there first,
+so the card's bar never showed. `index.html` and `pack-file.js` are the
+same on `main` at `b8ca28e8c` (read, not measured again). So the bar has to
+be the page's own and count the program, as the scope says, and it has to
+stand there from the first moment: the title and an empty bar are in the
+page's markup, drawn before any script or download is done.
+
 ## Nick input
 
 None.
@@ -149,8 +170,8 @@ None.
   in `index.html`). `shuyiShell.start(wasmUrl, wasmBytes)` runs the
   checks, starts the count and returns whether `load` may run.
   `wasmBytes` is a string: a whole number is the wasm's size; anything
-  else (a copy of `index.html` that filled in only `%TITLE%` and
-  `%WASM%`, as 2019's `render_card` page does) counts nothing, and the
+  else (a copy of `index.html` that left it unfilled, as 2019's
+  `render_card` page does) counts nothing, and the
   line says "Loading" with no number. Every error goes through one
   `fail(code, detail)`, with the code as a string literal in the call.
   - **The state, for scripts:** `<html data-shuyi="…">`, one of
@@ -168,8 +189,9 @@ None.
       If a later macroquad asks for WebGL 2, check that instead.
   - **The download, counted.** `start` wraps `window.fetch`. The
     bundle's own `fetch(url)` of the wasm URL (only that URL; every
-    other fetch passes through, and the bundle loads other files with
-    `XMLHttpRequest`) gets a new `Response` over a `ReadableStream`
+    other fetch passes through, the pack's too, and the bundle loads
+    other files with `XMLHttpRequest`) gets a new `Response` over a
+    `ReadableStream`
     that counts the bytes as `compileStreaming` reads them, so
     streaming compilation keeps working. The new response:
     - has `Content-Type: application/wasm`, so a host that sends
@@ -179,6 +201,10 @@ None.
       into the page, not against `Content-Length`: a host that
       compresses sends a smaller length while the stream gives the
       whole bytes. The bar stops at 100 % if more arrive;
+    - starts when `load` runs, which in a packed build is once the pack's
+      index has arrived. Before that the state is `loading` and the line
+      says "Loading" with no number; the bytes preloaded meanwhile then
+      count at once;
     - when the response isn't `ok` (a 404, say), the network fails, or
       a read fails part way, fails with `download`, naming the URL and
       the status;
@@ -239,17 +265,51 @@ None.
   | `crash` | a `WebAssembly.RuntimeError` | The game stopped because of an error. Reload the page to play again. |
 
 - **`index.html`** loads `shell.js` first, before `var
-  register_plugin;` and the bundle, and its last call is
-  `if (shuyiShell.start("%WASM%", "%WASM_BYTES%")) load("%WASM%");`.
-  The size is in quotes, so a copy that leaves the placeholder in is
-  still valid JavaScript. `mq_js_bundle.js` stays byte-for-byte
-  upstream's.
+  register_plugin;` and the bundle, and its last call, on one line, is
+  `if (shuyiShell.start("%WASM%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });`.
+  The build's query goes on the addresses (*The page names its build*).
+  It keeps today's call whole, so the tests that look for it
+  (`index_html_fetches_the_wasm_beside_the_pack_and_starts_the_game_once`
+  and the packed page's) change only by that query. The size is in quotes,
+  so a copy that leaves the placeholder in is still valid JavaScript.
+  `mq_js_bundle.js` stays byte-for-byte upstream's.
 - **`cargo shuyi web`** (`crates/cli/src/web.rs`):
   - `SHELL` gains `shell.js`;
   - `package` runs `wasm-opt` before it writes the shell, and writes
     the final wasm's size in bytes for `%WASM_BYTES%`;
   - the module's doc comment names `shell.js`, and `SHELL`'s names
     `%WASM_BYTES%`.
+- **The page names its build.** Every file of a web build has a fixed name
+  (`fill`, `crates/cli/src/web.rs:457-520`; `index.html:11`, `:78-104` and
+  `:158`), so a browser's cache can pair an old script or `.wasm` with a
+  new pack. A changed game version is already refused by the pack's stamp
+  (`AppInfo::pack_stamp` is the id and version). What is left is a build
+  published again under the same version, and an old script beside a new
+  `.wasm`.
+  - With `wasm-opt` run before the shell is written, hash the final
+    `.wasm`, the pack and the shell's files there, and write 12 hex digits
+    for a `%BUILD%` placeholder as a query: `storage.js?v=%BUILD%` and each
+    other script, the preload, `load("%WASM%?v=%BUILD%")` and the pack's
+    address. File names on disk stay.
+  - The preload's address equals `load`'s, or the `.wasm` is fetched twice.
+    `shuyiShell.start` gets that same address, as it counts only that URL.
+    An empty `%PACK%` stays empty, with no query.
+  - `tools/web-check/check.py`'s coverage already matches a script by its
+    URL's path, which holds no query (`shell_script`, read 2026-12-22);
+    check it still counts. The tests that look for a script tag or the
+    last call change with the page.
+  - When the page's pack is refused for its stamp
+    (`crates/assets/src/pack.rs:363-390`), the message on the web says to
+    reload the page. Today it says "bake it again with `shuyi bake`"; keep
+    those words as detail, since `ci.yml:717` looks for "bake it again".
+  - How long hosts cache these files was not measured.
+- **Either order with 3391** (after a panic on the web nothing calls into
+  the dead program): if 3391 is done, move its wrapper of
+  `WebAssembly.instantiate` and `instantiateStreaming` into `shell.js`,
+  keep its rule that every export returns 0 after the first exception, and
+  show the `crash` panel at that moment; if not, pass each call on
+  unchanged as written above, and 3391 puts its wrapped exports in
+  `shell.js`.
 - **`crates/cli/web/README.md`:**
   - *Files* lists `shell.js` and `%WASM_BYTES%`;
   - a section "Loading and errors": the states and `data-shuyi`, the
@@ -306,11 +366,8 @@ None.
       the setting does nothing and no error panel shows;
     - leaving fullscreen with the browser's own key while the setting
       is on: what the setting shows after.
-- **From 3318 (done):** the page starts the game once the `.wasm` and
-  the pack's index have arrived, and streams the rest into it: the bar
-  counts those two (the `.wasm` is preloaded in `index.html`'s head; the
-  pack's header and index are what `pack-file.js`'s `needs()` waits for),
-  and the rest of the pack shows on the game's card (3316).
+- **From 3318 (done):** the rest of the pack, streamed after the game
+  starts, shows on the game's card (3316), not on this bar.
 - **Either order with 3354:** both change `index.html`; whichever
   lands later keeps the other's parts.
 - **From 3066 (done):** `index.html`'s `<head>` has
@@ -323,11 +380,13 @@ None.
   `player-files.js`, loaded after `sapp_jsutils.js`.
 - **From 2349 (done):** `languages.js` is in `SHELL` and loads
   between the bundle and `load(...)`; keep it there.
-- **Either order with 3043, 2522 and 2377:** they add
-  `lifecycle.js`, `net.js` and
+- **From 2522 (done):** `net.js` is in `SHELL` and loads between the
+  bundle and `load(...)`; keep it there.
+- **Either order with 3043 and 2377:** they add `lifecycle.js` and
   `motion.js` to `SHELL` and load them between the bundle and
-  `load(...)`. `load("%WASM%")` stays in the page, so their tests hold
-  either way; whichever lands later sets `SHELL`'s length.
+  `load(...)`. The `load(...)` call stays in the page, so their tests hold
+  either way; whichever lands later sets `SHELL`'s length and gives the
+  new script the `?v=%BUILD%` query.
 - **Either order with 2528:** if it is done, its
   `crates/cli/web/dev.js` gains a `MutationObserver` on `<html>`'s
   `data-shuyi`. It sends each state through its queue as `{ source:
@@ -348,12 +407,26 @@ None.
   so).
 - **For the game:** its web build gets `shell.js` from `cargo shuyi
   web` at its next pin bump. No API changes.
-- **Either order with 3346:** if 3346 is done, a workaround moved from
+- **From 3346 (done):** a workaround moved from
   `index.html` into `shell.js` (the `register_plugin` global, the audio
   resume on each gesture, the frame's focus, the key backstop) moves its
   row in `crates/app/WORKAROUNDS.md` to the new file and marker (`cargo
-  xtask check-pins` fails otherwise); if not, nothing to do (3346 writes
-  the rows where the code is then).
+  xtask check-pins` fails otherwise).
+
+- **A device with touch and no keyboard or pad.** When the page loads on a
+  device whose `navigator.maxTouchPoints > 0` and `matchMedia("(pointer:
+  coarse)")` matches, and no gamepad has connected, the shell shows a line
+  above the canvas: "This game is played with a keyboard or a controller."
+  While it shows, `<html>` has `data-shuyi-controls="shown"`, an attribute
+  of its own: `data-shuyi` keeps its four states, which 2019's `boot` and
+  2528's log read. The game still starts (a tablet with a keyboard
+  plays). A connected pad or a key press hides the line. A game whose
+  `shuyi.ron` says its web build takes touch (2407, when unparked) never
+  shows it. **Either order with 2407:** if 2407 is done, its web-touch target
+  suppresses the line; if not, nothing to do (2407 suppresses it when it
+  lands).
+
+- **Either order with 3357** (A web build at a link; written 2026-11-28): 3357 builds beside this ticket and its scope says what it takes from here. If 3357 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3357 does its part when it lands).
 
 **Out (do not do):**
 - a fullscreen button on the page: the game's setting and shortcut
@@ -379,7 +452,13 @@ None.
 - the panel's words in other languages: the game's text isn't loaded
   yet;
 - phones' browsers (2407, parked);
-- any change to `mq_js_bundle.js`.
+- any change to `mq_js_bundle.js`, or to how `pack-file.js` fetches the
+  pack.
+
+**Estimated size:** about 1,000 lines (code 500, tests 290, docs 210).
+**Split:** past 900 lines, split off the touch line (*A device with touch
+and no keyboard or pad*) into a new ticket: it shares nothing with the
+loader. 2407's clause then names that ticket.
 
 ## Implementation steps
 
@@ -413,8 +492,15 @@ None.
       the game.
 - [ ] A normal start ends at `data-shuyi="running"`, and the console has
       no error it didn't have before.
+- [ ] A packed release, `shuyi export web --release` of Hello, Grid with
+      its `.pack` beside the page, ends at `running` and shows its title,
+      with no `PackFileError`.
 - [ ] A copy of `index.html` with `%WASM_BYTES%` left in still starts
       the game.
+- [ ] Two builds that differ by one byte of the pack have two `%BUILD%`
+      values, and equal inputs have one. Every script's `src`, the preload
+      and `load` carry it, and the pack's address does when there is a
+      pack (test).
 - [ ] If 2528 is done, `shuyi web --serve --json` prints a `state` event
       with `running` on a normal start.
 - [ ] `git diff` on `crates/cli/web/mq_js_bundle.js` is empty.
@@ -431,9 +517,8 @@ None.
 
 - Unit (`crates/cli/src/web.rs`):
   - `index.html` loads `shell.js` before `var register_plugin;` and
-    the bundle, and calls
-    `if (shuyiShell.start("%WASM%", "%WASM_BYTES%")) load("%WASM%");`
-    after the plugins;
+    the bundle, and makes its last call (*Scope*) after the plugins, with
+    `load(` in the page once;
   - `package` writes the wasm's size after `wasm-opt`: `"3"` with the
     fake that writes `opt`, `"10"` for the debug build's `wasm-bytes`;
     none of `%TITLE%`, `%WASM%` and `%WASM_BYTES%` is left (the CSS
@@ -446,6 +531,11 @@ None.
 - If 2528 is done, its server's tests: a posted `state` line prints as
   the `state` event with `--json` and as `page: …` without it.
 - Browser: the checks above, through 2019's `check.py` or by hand.
+
+- Headless Chromium with touch emulation (`hasTouch: true`, coarse
+  pointer) shows the touch line, with `data-shuyi-controls="shown"` and
+  `data-shuyi="running"` both set; a synthetic key press hides it and
+  leaves `running` (beside 2019's job).
 
 ## Completion notes
 

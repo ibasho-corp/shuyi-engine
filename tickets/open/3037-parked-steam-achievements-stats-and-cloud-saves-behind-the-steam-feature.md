@@ -3,7 +3,7 @@ id: "3037"
 title: "Parked: Steam achievements, stats and cloud saves behind the steam feature: Steamworks under the achievements service, and saves synced by Steam Cloud"
 type: feature
 milestone: "Engine: store services"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3036", "2349", "3527"]
@@ -13,7 +13,7 @@ completed:
 
 # 3037 — Steam achievements, stats and cloud saves
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; and 2026-10-20: "make sure steam achievements and cloud saves are covered by some ticket so it's not lost"): after the MVP in `docs/ROADMAP.md` and after 3036. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. Decision ticket 3527 asks Nick whether to unpark it (question 2). If he says yes, this ticket's Steam module also brings the Steam Deck's on-screen keyboard, which 3012 leaves to the game today.
+> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; and 2026-10-20: "make sure steam achievements and cloud saves are covered by some ticket so it's not lost"): after the MVP in `docs/ROADMAP.md` and after 3036. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. Decision ticket 3527 asks Nick whether to unpark it (question 2). A yes there includes the Steam Deck's on-screen keyboard (*Scope*).
 
 ## Context
 
@@ -64,6 +64,16 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
 - **The Cloud API** (`ISteamRemoteStorage`): the game reads and writes
   each file through Steam.
 
+Deck Verified asks for the on-screen keyboard where the player types
+(3012's *Context*). The engine has the hook for one:
+`shuyi_platform::text_input::TextInput` (`open`, `poll`). A game hands its
+own in `AppConfig::text_input`, and `Macroquad::text_input` returns it.
+Nothing in the engine fills it with Steam's.
+
+Amended 2026-12-22 (audit): the Steam Deck's keyboard is in the scope and
+the tests, and code is named by type and function instead of old line
+numbers.
+
 ## Nick input
 
 **Setup** (when unparked; the game's 0903 asks for the same account):
@@ -96,12 +106,12 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
   feature. It is the only code in the engine that starts Steam (3036's
   ADR):
   - the game gives its app id, for example in an optional field of
-    `AppConfig` (`crates/app/src/lib.rs:90`) that `AppConfig::new`
+    `AppConfig` (`crates/app/src/lib.rs`) that `AppConfig::new`
     (2013) leaves `None`, so only the game's Steam build sets it. The PR
     says so for the game's pin bump;
   - `SteamAPI_RestartAppIfNecessary` comes first, as early as the
-    backend can. When it says Steam must relaunch the game, `run`
-    (`crates/app/src/lib.rs:148`) returns before its loop;
+    backend can. When it says Steam must relaunch the game, `run_app`
+    (`crates/app/src/lib.rs`) returns before it opens the window;
   - then Steam starts. If Steam isn't running, the build starts anyway
     (the fallback below);
   - the callback pump runs once per frame in `run`'s loop, before
@@ -109,7 +119,7 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
   - Steam's `GameOverlayActivated_t` callback becomes
     `SystemEvent::FocusLost` when the overlay opens and `FocusGained`
     when it closes, sent from `Macroquad::system_events`
-    (`crates/app/src/backend.rs:272`). The game's hook hears it like any
+    (`crates/app/src/backend.rs`). The game's hook hears it like any
     focus change. **From 3042 (done):** the overlay's open and close
     feed its `Focus` tracker (`crates/app/src/focus.rs`, as a
     `Heard::Minimized` and a `Heard::Restored`), so held input is let
@@ -117,10 +127,24 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
     comes twice;
   - one handle for everything else: this ticket's backends, `shuyi-net`'s
     Steam transport and lobbies (1144), presence (3055), and the game's
-    own Steam code (its on-screen keyboard, and its Workshop in the
-    game's 1024). None of them starts Steam or pumps callbacks. If the
+    own Steam code (its Workshop in the game's 1024). None of them starts
+    Steam or pumps callbacks. If the
     game's 0903 already starts Steam in its own app crate, the PR says
     that the game's pin bump drops that start and takes this handle.
+- **The Steam Deck's on-screen keyboard** (rests on 3527's question 2: if
+  Nick unparks this ticket without it, drop this bullet and its box). The
+  `steam` module implements `TextInput` over Steam's text input: `open`
+  shows it for a `TextAsk`, `poll` gives `TextAnswer::Typed` once, and a
+  dismissal gives `TextAnswer::Cancelled`.
+  - `Macroquad::text_input` returns the keyboard the game handed in
+    `AppConfig::text_input`, if it did; otherwise Steam's, when Steam
+    started on a Deck; otherwise `None`, as today. So a game that brings
+    its own sees no change.
+  - Which Steam call draws over the game in the Deck's game mode is
+    checked in Steamworks' documentation on the day; the PR says which.
+  - The docs that call this keyboard the game's to bring change with it:
+    `crates/platform/src/text_input.rs`'s module doc,
+    `AppConfig::text_input`'s, and `docs/targets/steam-deck.md`.
 - **The fake of the Steam calls** is a small trait over the calls this
   ticket uses, in one module of `shuyi-app`, so later Steam services
   (3055's rich presence) add their calls to it.
@@ -213,8 +237,8 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
    (`crates/app/src/lib.rs`), `backend.rs` and 2349's `languages.rs`.
 2. Add or reuse the dependency and the `steam` module, and check the
    license and the GNU link. Write a fake of the Steam calls for tests.
-3. Write `SteamAchievements` over the fake, and put Steam's game
-   language first in the platform's languages.
+3. Write `SteamAchievements` and the keyboard over the fake, and put
+   Steam's game language first in the platform's languages.
 4. Write `SteamStorage`, with the same fake. If the PR would pass about
    600 changed lines (fixtures aside), move `SteamStorage` to a new
    parked ticket (`write-ticket` skill) blocked by this one. Auto-Cloud
@@ -241,6 +265,10 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
       runs once per frame.
 - [ ] If `SteamLeaderboards` is written here: with the fake, a score
       submitted before Steam found the board is uploaded once it does.
+- [ ] With the fake on a Deck: `open` then a submitted text gives that
+      text once through `poll`; a dismissal gives `Cancelled`; a keyboard
+      in `AppConfig::text_input` is returned in its place; off a Deck, or
+      without Steam, `Macroquad::text_input` is `None`.
 - [ ] With the fake, Steam's `schinese` comes first in the platform's
       languages as `zh-Hans`, before the system's.
 - [ ] Without Steam running, the toy game starts with local achievements
@@ -255,7 +283,8 @@ Steam Cloud works two ways (Steamworks documentation, *Steam Cloud*):
 
 - Unit: the queue before Steam answers; quota errors; the fallback;
   the start (relaunch, not running, running); the overlay as focus
-  events; one pump per frame; Steam's language names as tags; if
+  events; one pump per frame; the keyboard's answers, and which keyboard
+  is returned; Steam's language names as tags; if
   written here, a score queued until its board is found.
 - Integration: the toy game's achievements through the fake.
 - Manual: the overlay and a synced save, as above.

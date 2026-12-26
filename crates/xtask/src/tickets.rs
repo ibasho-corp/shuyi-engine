@@ -21,22 +21,62 @@
 //! done fails. And the ticket a PR moves to `done/` (ticket 2059) warns on a
 //! line of its completion notes that promises later work and names no ticket,
 //! and fails when its body names a `game#NNNN` and no `Game:` line says which
-//! game PR or ticket adopts it.
+//! game PR or ticket adopts it. It also fails when its completion notes
+//! have no `Follow-ups:` line naming the tickets it leaves, or saying
+//! `Follow-ups: none` (ticket 3549), and, for a `bug`, when no `Guard:`
+//! line names what fails if the problem comes back (ticket 3574, `guard`).
+//!
+//! A ticket or an ADR whose number the PR's base doesn't have needs a ref
+//! reserving it for the PR (ticket 3564, `reserved`): `main.rs` runs that
+//! guard beside these rules.
 //!
 //! An open `feature` or `infra` ticket of effort `high` or above has an
 //! estimate of its size, and past 1,000 lines a split point; the PR's done
 //! ticket's `Size:` line has a number and a reason (ticket 2053, `size`).
+//!
+//! While the first release (2005) is open, an open `MVP` ticket it doesn't
+//! wait for fails, and so does an open ticket it waits for, directly or
+//! through a blocker, whose milestone is neither `MVP` nor
+//! `"Engine: public"`. The list *Left before the release* in
+//! `docs/ROADMAP.md`, which `cargo xtask roadmap` writes, warns when it
+//! differs from `tickets/` (ticket 2099, `release`).
+//!
+//! A row of `docs/ROADMAP.md` whose first cell is a ticket id warns when
+//! its `(done)` mark isn't what `cargo xtask roadmap` writes, and fails when
+//! the id is in neither folder, release or not; and an optional `rank:` must
+//! be a positive integer (ticket 3514, `marks`; `cargo xtask tickets ready`,
+//! `ready`, reads both). The list and the marks only warn because the
+//! adr-index bot writes them on `main` after each merge, and a PR leaves
+//! them as its base has them (ticket 3906, `roadmap_guard`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 use serde_norway::Value;
 
+pub mod conflicts;
+mod criteria;
+pub mod docs;
+pub mod doubt;
+pub mod footprint;
+pub mod graph;
+mod guard;
+pub(crate) mod marks;
+mod moved;
+pub mod peers;
 mod pr;
+mod questions;
+pub mod ready;
+pub(crate) mod release;
+pub mod reserved;
+pub mod roadmap_guard;
+pub mod show;
 mod size;
-pub use pr::{Pr, PrKind};
+pub mod weights;
+use criteria::{check_done_boxes, check_done_progress};
+pub use pr::{Pr, PrKind, pr_kind, title_forms};
 pub(crate) use size::size_line;
 
 const REQUIRED_KEYS: &[&str] = &[
@@ -52,11 +92,20 @@ const REQUIRED_KEYS: &[&str] = &[
 ];
 
 const VALID_TYPES: &[&str] = &["feature", "infra", "decision", "bug", "research"];
-const VALID_MODELS: &[&str] = &[
+/// The model pairs an open ticket may name (`tickets/README.md`, *Model
+/// and effort guidance*; decision of 2026-12-21, ticket 4246).
+const VALID_MODELS: &[&str] = &["sonnet-5.6 / gpt-6.1-terra", "opus-5.6 / gpt-6.2-sol"];
+/// The pairs before tickets 3949 and 4246, which a done ticket keeps: its
+/// `model` line records what it was worked on, so it is never rewritten.
+const RETIRED_MODELS: &[&str] = &[
     "haiku-4.5 / gpt-6-luna",
     "sonnet-5 / gpt-6.1-terra",
     "opus-5.5 / gpt-6.1-sol",
     "fable-5.1 / gpt-6-astra",
+    "haiku-5.5 / gpt-6-luna",
+    "sonnet-5.5 / gpt-6.1-terra",
+    "opus-5.5 / gpt-6.2-sol",
+    "fable-5.2 / gpt-6.3-astra",
 ];
 const VALID_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
 const VALID_STATUSES: &[&str] = &["todo", "in-progress", "blocked", "done"];
@@ -69,7 +118,64 @@ const PARKED_TITLE: &str = "Parked:";
 /// The start of the note a parked ticket has right under its heading.
 const PARKED_NOTE: &str = "> **Parked**";
 /// The game repository, for `game#NNNN` ids.
-const GAME_REPO: &str = "Zafnok/visions-of-shuyi";
+const GAME_REPO: &str = "ibasho-corp/visions-of-shuyi";
+/// Shuyi Crew's repository, for `crew#NNNN` ids.
+const CREW_REPO: &str = "ibasho-corp/shuyi-crew";
+
+/// A sibling repository whose tickets an engine ticket's `blocked_by` may
+/// name: the game's (`game#NNNN`) and Shuyi Crew's (`crew#NNNN`, ADR-0214).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sibling {
+    Game,
+    Crew,
+}
+
+impl Sibling {
+    const ALL: [Self; 2] = [Self::Game, Self::Crew];
+
+    const fn prefix(self) -> &'static str {
+        match self {
+            Self::Game => GAME_PREFIX,
+            Self::Crew => moved::CREW_PREFIX,
+        }
+    }
+
+    const fn repo(self) -> &'static str {
+        match self {
+            Self::Game => GAME_REPO,
+            Self::Crew => CREW_REPO,
+        }
+    }
+
+    /// Its name in a message: `game ticket`, `Shuyi Crew ticket`.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Game => "game",
+            Self::Crew => "Shuyi Crew",
+        }
+    }
+
+    /// The option that reads it from a checkout instead of GitHub.
+    const fn flag(self) -> &'static str {
+        match self {
+            Self::Game => "--game-repo",
+            Self::Crew => "--crew-repo",
+        }
+    }
+
+    /// The sibling `dep` names and the id after its prefix, or `None` for
+    /// an id of this repository.
+    fn of(dep: &str) -> Option<(Self, &str)> {
+        Self::ALL
+            .into_iter()
+            .find_map(|s| dep.strip_prefix(s.prefix()).map(|id| (s, id)))
+    }
+}
+
+/// Whether `dep` names a sibling's ticket (`game#1300`, `crew#0002`).
+fn is_sibling_id(dep: &str) -> bool {
+    Sibling::of(dep).is_some()
+}
 
 /// Which of the two ticket folders a file lives in.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -88,18 +194,33 @@ impl Folder {
 }
 
 /// The fields pulled out of a ticket's frontmatter that later checks need.
-#[derive(Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 struct TicketFields {
     id: Option<String>,
+    /// The title: the PR's done ticket's is compared with the base's (3554),
+    /// and the release's list names each ticket by it (2099).
+    title: Option<String>,
+    /// The milestone: what the first release waits for (ticket 2099).
+    milestone: Option<String>,
     status: Option<String>,
     completed: Option<String>,
     /// `type` and `effort`: whether an open ticket needs an estimate
-    /// (ticket 2053).
+    /// (ticket 2053), and whether a done one needs a `Guard:` line (3574).
     kind: Option<String>,
     effort: Option<String>,
+    /// The `model` pair, as written: how Shuyi Crew's `step` starts the
+    /// ticket (`tickets graph`, ticket 4063).
+    model: Option<String>,
+    /// `nick_input`: an open product question needs `decision` (3735).
+    nick_input: Option<String>,
     blocked_by: Option<Vec<String>>,
+    /// The files and resources the author says it touches (ticket 3567).
+    touches: Vec<String>,
     /// Whether the title starts with `Parked:`.
     parked: bool,
+    /// The optional `rank:`, lower first: where `tickets ready` puts a
+    /// ticket whose place the roadmap doesn't give (ticket 3514).
+    rank: Option<u32>,
     /// The body after the frontmatter, CRLF read as LF, and the line it
     /// starts on in the file: the checks of the PR's own ticket read it.
     body: String,
@@ -132,22 +253,103 @@ struct Clause {
     ids: Vec<String>,
 }
 
-/// Where `game#NNNN` ids are checked.
-pub enum GameSource<'a> {
-    /// A local checkout of the game repository (`--game-repo <path>`).
+/// Where one sibling's ids are checked.
+pub enum RepoSource<'a> {
+    /// A local checkout of its repository (`--game-repo <path>`,
+    /// `--crew-repo <path>`).
     Checkout(&'a Path),
-    /// The game repository on GitHub, through `gh api`.
+    /// Its repository on GitHub, through `gh api`.
     GitHub,
 }
 
-/// The game's ticket ids, or why they couldn't be read.
-enum GameTickets {
-    /// Every id, and those in the game's `tickets/done/`.
+/// Where each sibling's ids are checked.
+pub struct Sources<'a> {
+    pub game: RepoSource<'a>,
+    pub crew: RepoSource<'a>,
+}
+
+impl<'a> Sources<'a> {
+    /// Each sibling from its checkout when one is given, else from GitHub.
+    pub fn new(game: Option<&'a Path>, crew: Option<&'a Path>) -> Self {
+        let source = |path: Option<&'a Path>| path.map_or(RepoSource::GitHub, RepoSource::Checkout);
+        Self {
+            game: source(game),
+            crew: source(crew),
+        }
+    }
+
+    /// Both siblings from one folder: a test's, which never reaches GitHub.
+    #[cfg(test)]
+    pub fn at(path: &'a Path) -> Self {
+        Self::new(Some(path), Some(path))
+    }
+
+    const fn of(&self, sibling: Sibling) -> &RepoSource<'a> {
+        match sibling {
+            Sibling::Game => &self.game,
+            Sibling::Crew => &self.crew,
+        }
+    }
+}
+
+/// One sibling's ticket ids, or why they couldn't be read.
+enum RepoTickets {
+    /// Every id, and those in its `tickets/done/`.
     Known {
         all: HashSet<String>,
         done: HashSet<String>,
     },
     Unavailable(String),
+}
+
+impl RepoTickets {
+    fn empty() -> Self {
+        Self::Known {
+            all: HashSet::new(),
+            done: HashSet::new(),
+        }
+    }
+}
+
+/// The siblings' ticket ids, each read only when some ticket names it, and
+/// otherwise empty.
+struct SiblingTickets {
+    game: RepoTickets,
+    crew: RepoTickets,
+}
+
+impl SiblingTickets {
+    #[cfg(test)]
+    fn none() -> Self {
+        Self {
+            game: RepoTickets::empty(),
+            crew: RepoTickets::empty(),
+        }
+    }
+
+    const fn of(&self, sibling: Sibling) -> &RepoTickets {
+        match sibling {
+            Sibling::Game => &self.game,
+            Sibling::Crew => &self.crew,
+        }
+    }
+
+    /// Whether `dep` is a sibling's ticket in that sibling's `tickets/done/`.
+    fn is_done(&self, dep: &str) -> bool {
+        Sibling::of(dep).is_some_and(|(sibling, id)| {
+            matches!(self.of(sibling), RepoTickets::Known { done, .. } if done.contains(id))
+        })
+    }
+
+    /// Why `dep`'s sibling couldn't be read, when `dep` is a sibling's id
+    /// and it couldn't.
+    fn unread(&self, dep: &str) -> Option<&str> {
+        let (sibling, _) = Sibling::of(dep)?;
+        match self.of(sibling) {
+            RepoTickets::Unavailable(why) => Some(why),
+            RepoTickets::Known { .. } => None,
+        }
+    }
 }
 
 /// What the lint found: errors fail it, warnings don't.
@@ -159,9 +361,9 @@ pub struct Report {
 
 /// Runs every ticket-lint rule against `repo_root`. `pr` is the
 /// `--pr-branch` and `--pr-title` values, if any, and `base` the revision a
-/// ticket-only PR's diff is read against (`--base`). The game's ticket ids
-/// are read from `game` only when some ticket names one.
-pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, game: &GameSource) -> Report {
+/// ticket-only PR's diff is read against (`--base`). A sibling's ticket ids
+/// are read from `sources` only when some `blocked_by` names one.
+pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sources) -> Report {
     let mut tickets = Vec::new();
     let mut report = Report::default();
 
@@ -187,54 +389,58 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, game: &GameSour
     }
 
     report.errors.extend(check_unique_ids(&tickets));
+    check_open_questions(&tickets, &mut report);
 
-    let names_a_game_ticket = tickets
-        .iter()
-        .filter_map(|t| t.fields.blocked_by.as_ref())
-        .flatten()
-        .any(|dep| dep.starts_with(GAME_PREFIX));
-    let game_tickets = if names_a_game_ticket {
-        game_ticket_ids(game)
-    } else {
-        GameTickets::Known {
-            all: HashSet::new(),
-            done: HashSet::new(),
-        }
-    };
-    let (errors, warnings) = check_blocked_by_exists(&tickets, &game_tickets);
-    report.errors.extend(errors);
-    report.warnings.extend(warnings);
-    report
-        .errors
-        .extend(check_blocked_with_done_blockers(&tickets, &game_tickets));
+    let siblings = sibling_ticket_ids(sources, &tickets);
+    check_blockers(repo_root, &tickets, &siblings, &mut report);
 
     if let Some(pr) = pr {
-        match pr.kind() {
+        match pr::lint_kind(pr, &tickets, || changed_files(repo_root, base)) {
             Ok(kind) => {
                 if let PrKind::Work(id) = &kind
                     && let Some(done) = tickets
                         .iter()
                         .find(|t| t.folder == Folder::Done && t.fields.id.as_deref() == Some(id))
                 {
-                    let known = tickets
-                        .iter()
-                        .filter_map(|t| t.fields.id.as_deref())
-                        .collect();
-                    report.warnings.extend(check_prose_follow_ups(done, &known));
-                    report.errors.extend(check_game_adopter(done));
-                    if let Err(e) = size_line(&done.fields.body) {
-                        report.errors.push(format!("{}: {e}", done.display_path));
-                    }
+                    check_prs_done_ticket(done, &tickets, &mut report);
+                    let base_title = base_title(repo_root, base, done);
+                    report.warnings.extend(criteria::check_title_after_split(
+                        done,
+                        base_title.as_deref(),
+                    ));
                 }
-                let changed = match &kind {
-                    PrKind::TicketsOnly(_) | PrKind::Post => changed_files(repo_root, base),
-                    _ => Ok(Vec::new()),
-                };
-                match changed {
-                    Ok(changed) => report
-                        .errors
-                        .extend(pr::check_pr(&tickets, &kind, &changed)),
-                    Err(e) => report.errors.push(e),
+                // The changed files: a ticket-only PR's, a post's and a Crew
+                // pin PR's are held to them, and any PR's to the Shuyi Crew
+                // pin's ledger. Only those kinds read them before the
+                // ledger's check (ticket 3772), so for the others git's
+                // failure (no repository) leaves them unread, as before.
+                let needs_files = matches!(
+                    kind,
+                    PrKind::TicketsOnly(_) | PrKind::Post | PrKind::CrewPin { .. }
+                );
+                match changed_files(repo_root, base) {
+                    Ok(changed) => {
+                        // Any PR that changes the Shuyi Crew pin's ledger
+                        // keeps its history; a Crew pin PR's title is its
+                        // last move, and each other file it changes is a
+                        // fix a row names (ticket 3772).
+                        let at_base = |path: &str| file_at_base(repo_root, base, path);
+                        report.errors.extend(crate::crew::check_ledger_kept(
+                            repo_root, &changed, &at_base,
+                        ));
+                        if let PrKind::CrewPin { from, to } = &kind {
+                            report.errors.extend(crate::crew::check_pin_pr(
+                                repo_root, from, to, &changed, &at_base,
+                            ));
+                        }
+                        report
+                            .errors
+                            .extend(pr::check_pr(&tickets, &kind, &changed));
+                    }
+                    Err(e) if needs_files => report.errors.push(e),
+                    // The checks that read no file still run: a work PR's
+                    // ticket must be in done/.
+                    Err(_) => report.errors.extend(pr::check_pr(&tickets, &kind, &[])),
                 }
             }
             Err(e) => report.errors.push(e),
@@ -242,11 +448,17 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, game: &GameSour
     }
 
     report.errors.extend(check_mirrors(&tickets));
+    match crate::decisions::known_ids(repo_root) {
+        Ok(known) => report.errors.extend(check_decision_ids(&tickets, &known)),
+        Err(e) => report.errors.push(e),
+    }
+    report.errors.extend(footprint::lint(repo_root, &tickets));
     let unestimated = fs::read_to_string(repo_root.join(size::UNESTIMATED))
         .map_or_default(|text| size::unestimated_ids(&text));
     let (errors, warnings) = size::check_estimates(&tickets, &unestimated);
     report.errors.extend(errors);
     report.warnings.extend(warnings);
+    release::lint(repo_root, &tickets, &mut report);
     // The flaky gates' ledger names open tickets only (ticket 2064).
     let ids_in = |folder: Folder| -> HashSet<&str> {
         tickets
@@ -268,6 +480,23 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, game: &GameSour
         }
     }
     report
+}
+
+/// Each ticket's `## Open questions` (tickets 3735 and 3947), its errors
+/// prefixed with its path.
+fn check_open_questions(tickets: &[Ticket], report: &mut Report) {
+    for ticket in tickets {
+        let errors = questions::check(
+            ticket.folder,
+            ticket.fields.nick_input.as_deref(),
+            &ticket.fields.body,
+            ticket.fields.body_line,
+        );
+        let path = &ticket.display_path;
+        report
+            .errors
+            .extend(errors.into_iter().map(|e| format!("{path}: {e}")));
+    }
 }
 
 pub(crate) fn read_ticket_files(dir: &Path) -> std::io::Result<Vec<(String, String)>> {
@@ -298,6 +527,22 @@ fn filename_errors(folder: Folder, filename: &str) -> Vec<String> {
     let repo_path = format!("tickets/{}/{filename}", folder.dirname());
     errors.extend(crate::paths::path_error(&repo_path));
     errors
+}
+
+/// The frontmatter's fields the later checks read; the body is set apart.
+fn read_fields(map: &serde_norway::Mapping) -> TicketFields {
+    TicketFields {
+        id: scalar_string(map, "id"),
+        title: scalar_string(map, "title"),
+        milestone: scalar_string(map, "milestone"),
+        status: scalar_string(map, "status"),
+        completed: scalar_string(map, "completed"),
+        kind: scalar_string(map, "type"),
+        effort: scalar_string(map, "effort"),
+        model: scalar_string(map, "model"),
+        nick_input: scalar_string(map, "nick_input"),
+        ..TicketFields::default()
+    }
 }
 
 fn parse_ticket(display_path: String, folder: Folder, filename: &str, content: &str) -> Ticket {
@@ -331,22 +576,10 @@ fn parse_ticket(display_path: String, folder: Folder, filename: &str, content: &
                     }
                 }
 
-                fields.id = scalar_string(map, "id");
-                fields.status = scalar_string(map, "status");
-                fields.completed = scalar_string(map, "completed");
-                fields.kind = scalar_string(map, "type");
-                fields.effort = scalar_string(map, "effort");
-                fields.blocked_by = string_list(map, "blocked_by");
-
-                if map.contains_key(Value::from("blocked_by"))
-                    && fields.blocked_by.is_none()
-                    && !matches!(
-                        map.get(Value::from("blocked_by")),
-                        Some(Value::Sequence(seq)) if seq.is_empty()
-                    )
-                {
-                    errors.push("`blocked_by` must be a list of ticket id strings".to_string());
-                }
+                fields = read_fields(map);
+                fields.blocked_by = read_blocked_by(map, &mut errors);
+                fields.touches = read_touches(map, &mut errors);
+                fields.rank = read_rank(map, &mut errors);
 
                 if let Some(id) = &fields.id {
                     if let Some(stem) = filename.strip_suffix(".md") {
@@ -362,7 +595,7 @@ fn parse_ticket(display_path: String, folder: Folder, filename: &str, content: &
                 }
 
                 check_enum(map, "type", VALID_TYPES, &mut errors);
-                check_enum(map, "model", VALID_MODELS, &mut errors);
+                check_model(map, folder, &mut errors);
                 check_enum(map, "effort", VALID_EFFORTS, &mut errors);
                 check_enum(map, "status", VALID_STATUSES, &mut errors);
                 check_enum(map, "nick_input", VALID_NICK_INPUTS, &mut errors);
@@ -378,6 +611,7 @@ fn parse_ticket(display_path: String, folder: Folder, filename: &str, content: &
                 match folder {
                     Folder::Done => {
                         errors.extend(check_done_boxes(body, first_line_of(&content, body)));
+                        errors.extend(check_done_progress(body, first_line_of(&content, body)));
                         if fields.status.as_deref() != Some("done") {
                             errors.push(
                                 "tickets in `tickets/done/` must have `status: done`".to_string(),
@@ -750,26 +984,6 @@ fn read_docs(repo_root: &Path) -> std::io::Result<Vec<Doc>> {
         .collect()
 }
 
-/// An error for each `- [ ]` line under `## Acceptance criteria` of a done
-/// ticket: tick it, or write `- [x] ~~…~~ (not done: why)`. `first_line` is
-/// the body's first line in the file.
-fn check_done_boxes(body: &str, first_line: usize) -> Vec<String> {
-    let mut in_criteria = false;
-    let mut errors = Vec::new();
-    for (n, line) in body.lines().enumerate() {
-        if let Some(heading) = line.strip_prefix("## ") {
-            in_criteria = heading.trim().eq_ignore_ascii_case("acceptance criteria");
-        } else if in_criteria && line.trim_start().starts_with("- [ ]") {
-            errors.push(format!(
-                "line {}: a done ticket has every acceptance box ticked; tick it, or write \
-                 `- [x] ~~…~~ (not done: why)`",
-                first_line + n
-            ));
-        }
-    }
-    errors
-}
-
 /// The ticket ids `body` names: each run of exactly four ASCII digits that
 /// isn't part of a longer word and doesn't follow `#` or `-` (`game#1131`,
 /// `ADR-0005`). "1134's" names 1134.
@@ -827,6 +1041,25 @@ fn check_mirrors(tickets: &[Ticket]) -> Vec<String> {
     errors
 }
 
+/// Each `D-YYYY-MM-DD.N` a ticket names that `docs/decisions.md` doesn't
+/// hold (ticket 3917): a decision is cited by an id it has.
+fn check_decision_ids(tickets: &[Ticket], known: &BTreeSet<String>) -> Vec<String> {
+    let mut errors = Vec::new();
+    for ticket in tickets {
+        for (line, id) in crate::decisions::id_refs(&ticket.fields.body) {
+            if !known.contains(&id) {
+                errors.push(format!(
+                    "{}:{}: names {id}, which {} doesn't hold; cite a rule by its id there",
+                    ticket.display_path,
+                    ticket.fields.body_line + line - 1,
+                    crate::decisions::DECISIONS
+                ));
+            }
+        }
+    }
+    errors
+}
+
 /// A `Parked:` ticket has `status: blocked` and a `> **Parked**` note as the
 /// first thing under its `# ` heading (`tickets/README.md`, *Parked tickets*).
 fn check_parked(status: Option<&str>, body: &str) -> Vec<String> {
@@ -857,6 +1090,58 @@ fn check_enum(map: &serde_norway::Mapping, key: &str, valid: &[&str], errors: &m
             "`{key}: {value}` is not one of {valid:?} (see tickets/README.md)"
         ));
     }
+}
+
+/// The `model:` line: one of the current pairs, or in `done/` a retired one.
+fn check_model(map: &serde_norway::Mapping, folder: Folder, errors: &mut Vec<String>) {
+    let retired = scalar_string(map, "model").is_some_and(|m| RETIRED_MODELS.contains(&m.as_str()));
+    if retired && matches!(folder, Folder::Done) {
+        return;
+    }
+    check_enum(map, "model", VALID_MODELS, errors);
+}
+
+/// The `blocked_by:` list; an error when it is not a list of strings.
+fn read_blocked_by(map: &serde_norway::Mapping, errors: &mut Vec<String>) -> Option<Vec<String>> {
+    let blocked_by = string_list(map, "blocked_by");
+    if map.contains_key(Value::from("blocked_by"))
+        && blocked_by.is_none()
+        && !matches!(
+            map.get(Value::from("blocked_by")),
+            Some(Value::Sequence(seq)) if seq.is_empty()
+        )
+    {
+        errors.push("`blocked_by` must be a list of ticket id strings".to_string());
+    }
+    blocked_by
+}
+
+/// The `touches:` list (ticket 3567), empty without one; an error when it
+/// is not a list of strings.
+fn read_touches(map: &serde_norway::Mapping, errors: &mut Vec<String>) -> Vec<String> {
+    let touches = string_list(map, "touches");
+    if touches.is_none() && map.contains_key(Value::from("touches")) {
+        errors.push("`touches` must be a list of globs and resource ids".to_string());
+    }
+    touches.unwrap_or_default()
+}
+
+/// The optional `rank:` (ticket 3514); an error when it is there and not a
+/// positive integer.
+fn read_rank(map: &serde_norway::Mapping, errors: &mut Vec<String>) -> Option<u32> {
+    let value = map.get(Value::from("rank"))?;
+    let rank = match value {
+        Value::Number(n) => n.as_u64().and_then(|n| u32::try_from(n).ok()),
+        _ => None,
+    }
+    .filter(|&n| n > 0);
+    if rank.is_none() {
+        let shown = scalar_string(map, "rank").unwrap_or_else(|| "…".to_owned());
+        errors.push(format!(
+            "`rank: {shown}` must be a positive integer, lower first (tickets/README.md)"
+        ));
+    }
+    rank
 }
 
 /// Reads `map[key]` as a plain scalar string, if present and scalar.
@@ -932,10 +1217,38 @@ fn check_unique_ids(tickets: &[Ticket]) -> Vec<String> {
     errors
 }
 
-/// Every `blocked_by` id is a ticket of this repository, or a `game#NNNN`
-/// that is a ticket of the game. Returns the errors and the warnings (a
-/// `game#` id that can't be checked).
-fn check_blocked_by_exists(tickets: &[Ticket], game: &GameTickets) -> (Vec<String>, Vec<String>) {
+/// The checks of what tickets name as blockers and of moved ids: each
+/// `blocked_by` id exists, no open ticket writes a moved id bare (ADR-0210),
+/// and no ticket is `blocked` on done blockers.
+fn check_blockers(
+    repo_root: &Path,
+    tickets: &[Ticket],
+    siblings: &SiblingTickets,
+    report: &mut Report,
+) {
+    let moved = moved::read(repo_root).unwrap_or_else(|e| {
+        report.errors.push(e);
+        moved::Moved::new()
+    });
+    report.errors.extend(moved::check_bare_ids(tickets, &moved));
+    let (errors, warnings) = check_blocked_by_exists(tickets, siblings, &moved);
+    report.errors.extend(errors);
+    report.warnings.extend(warnings);
+    report
+        .errors
+        .extend(check_blocked_with_done_blockers(tickets, siblings));
+}
+
+/// Every `blocked_by` id is a ticket of this repository, or a sibling's
+/// (`game#NNNN`, `crew#NNNN`: the engine's development may wait on Shuyi
+/// Crew, ADR-0214) that its repository has. An id in `moved` is reported by
+/// [`moved::check_bare_ids`] instead. Returns the errors and the warnings (a
+/// sibling's id that can't be checked).
+fn check_blocked_by_exists(
+    tickets: &[Ticket],
+    siblings: &SiblingTickets,
+    moved: &moved::Moved,
+) -> (Vec<String>, Vec<String>) {
     let known_ids: HashSet<&str> = tickets
         .iter()
         .filter_map(|t| t.fields.id.as_deref())
@@ -949,21 +1262,26 @@ fn check_blocked_by_exists(tickets: &[Ticket], game: &GameTickets) -> (Vec<Strin
         };
         for dep in blocked_by {
             let path = &ticket.display_path;
-            if let Some(game_id) = dep.strip_prefix(GAME_PREFIX) {
-                if !is_four_digits(game_id) {
+            if moved.contains_key(dep) {
+                // An open ticket: `moved::check_bare_ids` says which form to
+                // write. A done ticket: history, which may name it bare.
+            } else if let Some((sibling, id)) = Sibling::of(dep) {
+                if !is_four_digits(id) {
                     errors.push(format!(
-                        "{path}: `blocked_by` entry `{dep}` must be `game#NNNN`"
+                        "{path}: `blocked_by` entry `{dep}` must be `{}NNNN`",
+                        sibling.prefix()
                     ));
                     continue;
                 }
-                match game {
-                    GameTickets::Known { all, .. } if !all.contains(game_id) => {
+                match siblings.of(sibling) {
+                    RepoTickets::Known { all, .. } if !all.contains(id) => {
                         errors.push(format!(
-                            "{path}: `blocked_by` references unknown game ticket `{dep}`"
+                            "{path}: `blocked_by` references unknown {} ticket `{dep}`",
+                            sibling.name()
                         ));
                     }
-                    GameTickets::Known { .. } => {}
-                    GameTickets::Unavailable(why) => warnings.push(format!(
+                    RepoTickets::Known { .. } => {}
+                    RepoTickets::Unavailable(why) => warnings.push(format!(
                         "{path}: `blocked_by` entry `{dep}` not checked: {why}"
                     )),
                 }
@@ -977,15 +1295,38 @@ fn check_blocked_by_exists(tickets: &[Ticket], game: &GameTickets) -> (Vec<Strin
     (errors, warnings)
 }
 
-/// The game's ticket ids, from the file names in its `tickets/open` and
+/// The siblings' ticket ids, each read from `sources` only when a
+/// `blocked_by` of `tickets` names it.
+fn sibling_ticket_ids(sources: &Sources, tickets: &[Ticket]) -> SiblingTickets {
+    let named = |sibling: Sibling| {
+        tickets
+            .iter()
+            .filter_map(|t| t.fields.blocked_by.as_ref())
+            .flatten()
+            .any(|dep| dep.starts_with(sibling.prefix()))
+    };
+    let read = |sibling: Sibling| {
+        if named(sibling) {
+            repo_ticket_ids(sibling, sources.of(sibling))
+        } else {
+            RepoTickets::empty()
+        }
+    };
+    SiblingTickets {
+        game: read(Sibling::Game),
+        crew: read(Sibling::Crew),
+    }
+}
+
+/// One sibling's ticket ids, from the file names in its `tickets/open` and
 /// `tickets/done`.
-fn game_ticket_ids(source: &GameSource) -> GameTickets {
+fn repo_ticket_ids(sibling: Sibling, source: &RepoSource) -> RepoTickets {
     let mut all = HashSet::new();
     let mut done = HashSet::new();
     for folder in [Folder::Open, Folder::Done] {
         let listed = match source {
-            GameSource::Checkout(root) => list_dir(&root.join("tickets").join(folder.dirname())),
-            GameSource::GitHub => list_on_github(folder.dirname()),
+            RepoSource::Checkout(root) => list_dir(&root.join("tickets").join(folder.dirname())),
+            RepoSource::GitHub => list_on_github(sibling, folder.dirname()),
         };
         match listed {
             Ok(found) => {
@@ -995,28 +1336,30 @@ fn game_ticket_ids(source: &GameSource) -> GameTickets {
                 }
                 all.extend(ids);
             }
-            Err(why) => return GameTickets::Unavailable(why),
+            Err(why) => return RepoTickets::Unavailable(why),
         }
     }
-    GameTickets::Known { all, done }
+    RepoTickets::Known { all, done }
 }
 
 /// An error for each open ticket, not parked, that is `status: blocked`
 /// though every one of its `blocked_by` ids is done (ticket 2059): this
-/// repository's in `tickets/done/`, a `game#` id in the game's when the
-/// lint could read it. Nothing would ever pick such a ticket up. A ticket
-/// with no `blocked_by` is waiting on something no ticket names, and passes.
-fn check_blocked_with_done_blockers(tickets: &[Ticket], game: &GameTickets) -> Vec<String> {
+/// repository's in `tickets/done/`, a sibling's (`game#`, `crew#`) in its
+/// own when the lint could read it. Nothing would ever pick such a ticket
+/// up. A ticket with no `blocked_by` is waiting on something no ticket
+/// names, and passes.
+fn check_blocked_with_done_blockers(tickets: &[Ticket], siblings: &SiblingTickets) -> Vec<String> {
     let done_here: HashSet<&str> = tickets
         .iter()
         .filter(|t| t.folder == Folder::Done)
         .filter_map(|t| t.fields.id.as_deref())
         .collect();
-    let is_done = |dep: &String| match dep.strip_prefix(GAME_PREFIX) {
-        Some(game_id) => {
-            matches!(game, GameTickets::Known { done, .. } if done.contains(game_id))
+    let is_done = |dep: &String| {
+        if is_sibling_id(dep) {
+            siblings.is_done(dep)
+        } else {
+            done_here.contains(dep.as_str())
         }
-        None => done_here.contains(dep.as_str()),
     };
     tickets
         .iter()
@@ -1104,9 +1447,51 @@ fn notes_units(body: &str, first_line: usize) -> Vec<(usize, String)> {
 }
 
 /// `text` without its `` `…` `` spans: a phrase in code is quoted, not
-/// promised.
+/// promised. A span opens with a run of backticks and closes with the next
+/// run of the same length, as in `CommonMark`, so a double-backtick span
+/// may hold a single backtick; a run that nothing closes is a literal
+/// backtick and stays (ticket 3554).
 fn without_inline_code(text: &str) -> String {
-    text.split('`').step_by(2).collect::<Vec<_>>().join("")
+    let run_at = |at: usize| text[at..].bytes().take_while(|&b| b == b'`').count();
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(found) = text[at..].find('`') {
+        let open = at + found;
+        // An escaped backtick (`\``, after an odd run of backslashes) opens
+        // nothing: it is text, and the run's other backticks go on.
+        let slashes = text[at..open]
+            .bytes()
+            .rev()
+            .take_while(|&b| b == b'\\')
+            .count();
+        if slashes % 2 == 1 {
+            out.push_str(&text[at..=open]);
+            at = open + 1;
+            continue;
+        }
+        let len = run_at(open);
+        out.push_str(&text[at..open]);
+        let mut search = open + len;
+        let close = loop {
+            let Some(next) = text[search..].find('`') else {
+                break None;
+            };
+            let start = search + next;
+            let n = run_at(start);
+            if n == len {
+                break Some(start + n);
+            }
+            search = start + n;
+        };
+        if let Some(end) = close {
+            at = end;
+        } else {
+            out.push_str(&text[open..open + len]);
+            at = open + len;
+        }
+    }
+    out.push_str(&text[at..]);
+    out
 }
 
 /// Whether lower-cased `text` holds `phrase` as whole words.
@@ -1120,19 +1505,51 @@ fn has_phrase(text: &str, phrase: &str) -> bool {
 }
 
 /// Whether `text` names a ticket: one of `known` (this repository's ids),
-/// or a `game#NNNN`.
+/// a `game#NNNN`, or a `crew#NNNN` (Shuyi Crew's, ADR-0214).
 fn names_a_ticket(text: &str, known: &HashSet<&str>) -> bool {
     named_ids(text).iter().any(|id| known.contains(id.as_str()))
-        || text.match_indices(GAME_PREFIX).any(|(at, _)| {
-            text.get(at + GAME_PREFIX.len()..at + GAME_PREFIX.len() + 4)
-                .is_some_and(is_four_digits)
-        })
+        || names_prefixed(text, GAME_PREFIX)
+        || names_prefixed(text, moved::CREW_PREFIX)
+}
+
+/// Whether `text` holds `prefix` followed by exactly four digits, as a
+/// word of its own (`game#1131`, not `crew#37011`, `crew#3701draft` or
+/// `xcrew#3701`).
+fn names_prefixed(text: &str, prefix: &str) -> bool {
+    let joined = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(prefix).any(|(at, _)| {
+        let id = at + prefix.len();
+        !text[..at].ends_with(joined)
+            && text.get(id..id + 4).is_some_and(is_four_digits)
+            && !text[id + 4..].starts_with(joined)
+    })
+}
+
+/// The checks of the ticket a PR moves to `done/`: its follow-ups (2059,
+/// 3549), where its criteria not done went (3554), its game adopter (2059),
+/// a bug's guard (3574) and its size (2053).
+fn check_prs_done_ticket(done: &Ticket, tickets: &[Ticket], report: &mut Report) {
+    let known = tickets
+        .iter()
+        .filter_map(|t| t.fields.id.as_deref())
+        .collect();
+    report.warnings.extend(check_prose_follow_ups(done, &known));
+    report.errors.extend(check_follow_ups_line(done, &known));
+    report
+        .errors
+        .extend(criteria::check_not_done_targets(done, &known));
+    report.errors.extend(check_game_adopter(done));
+    report.errors.extend(guard::check_guard_line(done));
+    if let Err(e) = size_line(&done.fields.body) {
+        report.errors.push(format!("{}: {e}", done.display_path));
+    }
 }
 
 /// A warning for each line or bullet of a done ticket's completion notes
 /// that promises later work in one of [`FOLLOW_UP_PHRASES`] and names no
 /// ticket (ticket 2059). `known` is every ticket id of this repository. A
-/// line or bullet that starts `No ticket: <why>` passes.
+/// line or bullet that starts `No ticket: <why>` passes, and so does the
+/// `Follow-ups:` line, which [`check_follow_ups_line`] reads.
 fn check_prose_follow_ups(ticket: &Ticket, known: &HashSet<&str>) -> Vec<String> {
     let mut warnings = Vec::new();
     for (line, unit) in notes_units(&ticket.fields.body, ticket.fields.body_line) {
@@ -1142,6 +1559,7 @@ fn check_prose_follow_ups(ticket: &Ticket, known: &HashSet<&str>) -> Vec<String>
         if bare
             .strip_prefix(NO_TICKET)
             .is_some_and(|why| !why.trim().is_empty())
+            || bare.starts_with(FOLLOW_UPS)
             || names_a_ticket(&unit, known)
         {
             continue;
@@ -1159,6 +1577,35 @@ fn check_prose_follow_ups(ticket: &Ticket, known: &HashSet<&str>) -> Vec<String>
     warnings
 }
 
+/// The mark of the line that lists a done ticket's follow-ups (ticket 3549).
+const FOLLOW_UPS: &str = "Follow-ups:";
+
+/// What follows [`FOLLOW_UPS`] when a ticket leaves nothing to do.
+const NO_FOLLOW_UPS: &str = "none";
+
+/// An error when a done ticket's completion notes have no `Follow-ups:` line
+/// that names the tickets it leaves (ids of `known`, or `game#NNNN`) or says
+/// `Follow-ups: none` (ticket 3549, `work-ticket` §5.2). The line is there
+/// even when nothing follows, so its absence is never read as "none".
+fn check_follow_ups_line(ticket: &Ticket, known: &HashSet<&str>) -> Option<String> {
+    let lists = |line: &str| {
+        let rest = line[FOLLOW_UPS.len()..].trim();
+        let none = rest.get(..NO_FOLLOW_UPS.len()).is_some_and(|word| {
+            word.eq_ignore_ascii_case(NO_FOLLOW_UPS)
+                && !rest[NO_FOLLOW_UPS.len()..].starts_with(char::is_alphanumeric)
+        });
+        none || names_a_ticket(rest, known)
+    };
+    let body = &ticket.fields.body;
+    (!notes_lines(body, FOLLOW_UPS).into_iter().any(lists)).then(|| {
+        format!(
+            "{}: no `{FOLLOW_UPS}` line in its completion notes names the tickets it leaves; \
+             write `{FOLLOW_UPS} NNNN, MMMM` or `{FOLLOW_UPS} {NO_FOLLOW_UPS}` (work-ticket §5)",
+            ticket.display_path
+        )
+    })
+}
+
 /// What follows `Game:` when the game takes nothing from a ticket.
 const NOTHING_TO_ADOPT: &str = "nothing to adopt";
 
@@ -1169,7 +1616,7 @@ const NOTHING_TO_ADOPT: &str = "nothing to adopt";
 /// <why>` (ticket 2059, `work-ticket` §5.2).
 fn check_game_adopter(ticket: &Ticket) -> Option<String> {
     let body = &ticket.fields.body;
-    if !names_a_ticket(body, &HashSet::new()) {
+    if !names_prefixed(body, GAME_PREFIX) {
         return None;
     }
     let adopts = |line: &str| {
@@ -1179,7 +1626,7 @@ fn check_game_adopter(ticket: &Ticket) -> Option<String> {
                 .trim()
         });
         reason.is_some_and(|why| !why.is_empty())
-            || names_a_ticket(rest, &HashSet::new())
+            || names_prefixed(rest, GAME_PREFIX)
             || ["visions-of-shuyi#", "visions-of-shuyi/pull/"]
                 .iter()
                 .any(|pr| {
@@ -1191,7 +1638,7 @@ fn check_game_adopter(ticket: &Ticket) -> Option<String> {
     (!notes_lines(body, "Game:").into_iter().any(adopts)).then(|| {
         format!(
             "{}: names a game ticket, but no `Game:` line in its completion notes names \
-             the game PR (`Zafnok/visions-of-shuyi#N`) or game ticket (`game#NNNN`) that \
+             the game PR (`ibasho-corp/visions-of-shuyi#N`) or game ticket (`game#NNNN`) that \
              adopts it; or write `Game: {NOTHING_TO_ADOPT}, <why>` (work-ticket §5)",
             ticket.display_path
         )
@@ -1200,26 +1647,36 @@ fn check_game_adopter(ticket: &Ticket) -> Option<String> {
 
 fn list_dir(dir: &Path) -> Result<Vec<String>, String> {
     let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    Ok(entries
-        .filter_map(Result::ok)
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect())
+    // An entry that can't be read leaves the listing incomplete: the folder
+    // is unread, never read as lacking that ticket.
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("{}: {e}", dir.display()))?;
+        names.extend(entry.file_name().into_string().ok());
+    }
+    Ok(names)
 }
 
 /// One folder's file names through `gh api` (the contents API lists up to
 /// 1000 files in a folder). What it does with `gh`'s answer is
 /// `gh_listing`, tested without `gh`.
-fn list_on_github(folder: &str) -> Result<Vec<String>, String> {
+fn list_on_github(sibling: Sibling, folder: &str) -> Result<Vec<String>, String> {
     let output = Command::new("gh")
         .args([
             "api",
-            &format!("repos/{GAME_REPO}/contents/tickets/{folder}"),
+            &format!("repos/{}/contents/tickets/{folder}", sibling.repo()),
             "--jq",
             ".[].name",
         ])
         .output()
-        .map_err(|e| format!("`gh` is not available ({e}); pass --game-repo <path>"))?;
+        .map_err(|e| {
+            format!(
+                "`gh` is not available ({e}); pass {} <path>",
+                sibling.flag()
+            )
+        })?;
     gh_listing(
+        sibling,
         folder,
         output.status.success(),
         &output.stdout,
@@ -1230,6 +1687,7 @@ fn list_on_github(folder: &str) -> Result<Vec<String>, String> {
 /// The file names `gh api --jq '.[].name'` printed, one per line, or why it
 /// failed.
 fn gh_listing(
+    sibling: Sibling,
     folder: &str,
     success: bool,
     stdout: &[u8],
@@ -1237,8 +1695,10 @@ fn gh_listing(
 ) -> Result<Vec<String>, String> {
     if !success {
         return Err(format!(
-            "`gh api` could not list the game's tickets/{folder} ({}); pass --game-repo <path>",
-            String::from_utf8_lossy(stderr).trim()
+            "`gh api` could not list {}'s tickets/{folder} ({}); pass {} <path>",
+            sibling.repo(),
+            String::from_utf8_lossy(stderr).trim(),
+            sibling.flag()
         ));
     }
     Ok(String::from_utf8_lossy(stdout)
@@ -1256,37 +1716,101 @@ fn ticket_ids_from_names(names: &[String]) -> HashSet<String> {
         .collect()
 }
 
+/// The output of `git <args>` run in `repo_root`, or why it failed.
+fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(repo_root)
+        .output()
+        .map_err(|e| format!("git doesn't run: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "`git {}` failed: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// `base`, or where the working tree left `origin/main`, else `main`, a
+/// pending merge's included (ticket 3940).
+fn base_rev(repo_root: &Path, base: Option<&str>) -> Result<String, String> {
+    match base {
+        Some(base) => Ok(base.to_string()),
+        None => crate::pr_base::pr_base(repo_root, "origin/main")
+            .or_else(|_| crate::pr_base::pr_base(repo_root, "main")),
+    }
+}
+
+/// The text of `path` as `base` has it (the same base as
+/// [`changed_files`]): `Ok(None)` when it has no such file, `Err` when git
+/// couldn't say.
+fn file_at_base(
+    repo_root: &Path,
+    base: Option<&str>,
+    path: &str,
+) -> Result<Option<String>, String> {
+    let rev = base_rev(repo_root, base)?;
+    let listed = git(repo_root, &["ls-tree", "--name-only", &rev, "--", path])?;
+    if listed.trim().is_empty() {
+        return Ok(None);
+    }
+    git(repo_root, &["show", &format!("{rev}:{path}")]).map(Some)
+}
+
 /// The files the head changed from `base` (or from where it left
-/// `origin/main`, else `main`), the working tree's included.
+/// `origin/main`, else `main`), the working tree's included. A rename is
+/// both its paths (`--no-renames`), and a path is read as it is, unquoted
+/// and with its spaces (`-z`): a ticket-only PR's paths are checked against
+/// each (ticket 3753).
 fn changed_files(repo_root: &Path, base: Option<&str>) -> Result<Vec<String>, String> {
-    let git = |args: &[&str]| -> Result<String, String> {
-        let output = Command::new("git")
-            .args(args)
-            .current_dir(repo_root)
-            .output()
-            .map_err(|e| format!("git doesn't run: {e}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "`git {}` failed: {}",
-                args.join(" "),
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    let base = base_rev(repo_root, base)?;
+    Ok(git(
+        repo_root,
+        &["diff", "--name-only", "--no-renames", "-z", &base],
+    )?
+    .split('\0')
+    .filter(|path| !path.is_empty())
+    .map(str::to_string)
+    .collect())
+}
+
+/// The title the PR's done ticket had on the base, in `tickets/open/`, or
+/// `None` when the base has no such file or git can't say (ticket 3554).
+fn base_title(repo_root: &Path, base: Option<&str>, done: &Ticket) -> Option<String> {
+    let filename = done.display_path.rsplit('/').next()?;
+    let rev = base_rev(repo_root, base).ok()?;
+    let content = git(
+        repo_root,
+        &["show", &format!("{rev}:tickets/open/{filename}")],
+    )
+    .ok()?;
+    parse_ticket(String::new(), Folder::Open, filename, &content)
+        .fields
+        .title
+}
+
+/// A work-in-progress push's lint (`--wip`, the pre-push hook's
+/// `SHUYI_WIP_PUSH=1`, ticket 3741): on a `t<NNNN>-` `branch` whose ticket
+/// is still in `tickets/open/`, drops from `report` only the error that the
+/// ticket isn't done, and warns instead. Every other error stays; CI never
+/// passes `--wip`.
+pub fn work_in_progress(repo_root: &Path, branch: &str, report: &mut Report) {
+    let Some(id) = ticket_id_from_branch(branch) else {
+        return;
     };
-    let base = match base {
-        Some(base) => base.to_string(),
-        None => git(&["merge-base", "HEAD", "origin/main"])
-            .or_else(|_| git(&["merge-base", "HEAD", "main"]))?
-            .trim()
-            .to_string(),
-    };
-    Ok(git(&["diff", "--name-only", &base])?
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(str::to_string)
-        .collect())
+    let prefix = format!("{id}-");
+    let open = read_ticket_files(&repo_root.join("tickets/open"))
+        .is_ok_and(|files| files.iter().any(|(name, _)| name.starts_with(&prefix)));
+    let skipped = pr::not_done(id);
+    if open && report.errors.contains(&skipped) {
+        report.errors.retain(|e| *e != skipped);
+        report.warnings.push(format!(
+            "work in progress (--wip): ticket {id} is still open, which CI fails until the PR \
+             moves it to tickets/done/"
+        ));
+    }
 }
 
 /// The ticket a branch named `t<NNNN>-<slug>` is for, or `None` for any
@@ -1312,6 +1836,13 @@ pub(crate) fn breaking_lines(body: &str) -> Vec<&str> {
 /// public API (a validation, a default, an error's text, a label, an order).
 pub(crate) fn behaviour_lines(body: &str) -> Vec<&str> {
     notes_lines(body, "Behaviour:")
+}
+
+/// The `Security:` lines of a ticket (ticket 3512, ADR-0244 §6), read as
+/// [`breaking_lines`] reads the `Breaking:` lines: a hole the ticket fixed,
+/// with its crates and its advisory's id.
+pub(crate) fn security_lines(body: &str) -> Vec<&str> {
+    notes_lines(body, "Security:")
 }
 
 /// Each line under `## Completion notes` that starts with `mark`, after an
@@ -1359,10 +1890,27 @@ mod tests {
         }
     }
 
-    fn game(ids: &[&str]) -> GameTickets {
-        GameTickets::Known {
-            all: ids.iter().map(|s| (*s).to_string()).collect(),
-            done: HashSet::new(),
+    fn known(all: &[&str], done: &[&str]) -> RepoTickets {
+        let set = |ids: &[&str]| ids.iter().map(|s| (*s).to_string()).collect();
+        RepoTickets::Known {
+            all: set(all),
+            done: set(done),
+        }
+    }
+
+    /// The game's tickets `ids`, none done; Shuyi Crew's none.
+    fn game(ids: &[&str]) -> SiblingTickets {
+        SiblingTickets {
+            game: known(ids, &[]),
+            ..SiblingTickets::none()
+        }
+    }
+
+    /// Shuyi Crew's tickets `all`, of which `done` are done; the game's none.
+    fn crew(all: &[&str], done: &[&str]) -> SiblingTickets {
+        SiblingTickets {
+            crew: known(all, done),
+            ..SiblingTickets::none()
         }
     }
 
@@ -1430,7 +1978,7 @@ id: \"2106\"
 title: \"Test ticket\"
 type: infra
 milestone: MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: [\"2102\", \"game#1131\"]
@@ -1443,14 +1991,9 @@ completed:
 
     #[test]
     fn routes_by_exact_provider_pairs_and_rejects_ambiguous_or_mismatched_models() {
-        for model in [
-            "haiku-4.5 / gpt-6-luna",
-            "sonnet-5 / gpt-6.1-terra",
-            "opus-5.5 / gpt-6.1-sol",
-            "fable-5.1 / gpt-6-astra",
-        ] {
+        for model in VALID_MODELS {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5 / gpt-6.1-terra",
+                "model: sonnet-5.6 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let ticket = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
@@ -1461,16 +2004,16 @@ completed:
             "implementation",
             "reasoning",
             "creative",
-            "opus-5.5",
+            "opus-5.6",
             "gpt-6.1-sol",
-            "opus-5.5 / gpt-6-astra",
-            "sonnet-5 / gpt-6.1-sol",
-            "fable-5.1 / gpt-6.1-sol",
-            "haiku-4.5 / gpt-6.1-terra",
+            "opus-5.6 / gpt-6.3-astra",
+            "sonnet-5.6 / gpt-6.2-sol",
+            "fable-5.2 / gpt-6.2-sol",
+            "haiku-5.5 / gpt-6.1-terra",
             "unknown",
         ] {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5 / gpt-6.1-terra",
+                "model: sonnet-5.6 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let ticket = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
@@ -1480,6 +2023,40 @@ completed:
                 ticket.errors
             );
         }
+    }
+
+    #[test]
+    fn retired_pairs_pass_in_done_only() {
+        for model in RETIRED_MODELS {
+            let fm = VALID_FRONTMATTER.replace(
+                "model: sonnet-5.6 / gpt-6.1-terra",
+                &format!("model: {model}"),
+            );
+            let open = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
+            assert!(
+                open.errors.iter().any(|e| e.contains("`model:")),
+                "{model} in open/: {:?}",
+                open.errors
+            );
+            let done = parse_ticket("p".to_string(), Folder::Done, "2106-x.md", &fm);
+            assert!(
+                !done.errors.iter().any(|e| e.contains("`model:")),
+                "{model} in done/: {:?}",
+                done.errors
+            );
+        }
+        // A current pair passes in done/ too.
+        let done = parse_ticket(
+            "p".to_string(),
+            Folder::Done,
+            "2106-x.md",
+            VALID_FRONTMATTER,
+        );
+        assert!(
+            !done.errors.iter().any(|e| e.contains("`model:")),
+            "{:?}",
+            done.errors
+        );
     }
 
     #[test]
@@ -1707,10 +2284,116 @@ completed:
     #[test]
     fn detects_unknown_blocked_by() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["2099"])];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&[]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&[]), &moved::Moved::new());
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("unknown ticket id `2099`"));
         assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    /// The engine's development may wait on Shuyi Crew (ADR-0214): a
+    /// `crew#` blocker is checked against Shuyi Crew's tickets, as a `game#`
+    /// one is against the game's.
+    #[test]
+    fn a_crew_ticket_shuyi_crew_has_is_a_blocker() {
+        let tickets = vec![ticket("2100", Folder::Open, "todo", &["crew#0002"])];
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &crew(&["0002"], &[]), &moved::Moved::new());
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(warnings.is_empty(), "{warnings:?}");
+
+        let (errors, _) =
+            check_blocked_by_exists(&tickets, &crew(&["0001"], &[]), &moved::Moved::new());
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("unknown Shuyi Crew ticket `crew#0002`"),
+            "{errors:?}"
+        );
+
+        for dep in ["crew#02", "crew#00021", "crew#"] {
+            let tickets = vec![ticket("2100", Folder::Open, "todo", &[dep])];
+            let (errors, _) =
+                check_blocked_by_exists(&tickets, &crew(&["0002"], &[]), &moved::Moved::new());
+            assert!(
+                errors[0].contains("must be `crew#NNNN`"),
+                "{dep}: {errors:?}"
+            );
+        }
+    }
+
+    /// Offline, a `crew#` blocker warns and isn't checked, as a `game#` one.
+    #[test]
+    fn warns_and_skips_when_shuyi_crew_is_unavailable() {
+        let tickets = vec![ticket("2100", Folder::Open, "todo", &["crew#0002"])];
+        let siblings = SiblingTickets {
+            crew: RepoTickets::Unavailable("no gh".to_string()),
+            ..SiblingTickets::none()
+        };
+        let (errors, warnings) = check_blocked_by_exists(&tickets, &siblings, &moved::Moved::new());
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("`crew#0002` not checked: no gh"));
+    }
+
+    /// A `crew#` blocker is done only in Shuyi Crew's `tickets/done/`.
+    #[test]
+    fn a_crew_blocker_counts_as_done_only_in_shuyi_crews_done_folder() {
+        let tickets = vec![ticket("2102", Folder::Open, "blocked", &["crew#0002"])];
+        let errors = check_blocked_with_done_blockers(&tickets, &crew(&["0002"], &["0002"]));
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        for open_or_unknown in [
+            crew(&["0002"], &[]),
+            // A game ticket of the same number, done, is another ticket.
+            game_with_done(&["0002"]),
+        ] {
+            let errors = check_blocked_with_done_blockers(&tickets, &open_or_unknown);
+            assert!(errors.is_empty(), "{errors:?}");
+        }
+    }
+
+    /// Each sibling is read only when a `blocked_by` names it, from its own
+    /// source.
+    #[test]
+    fn each_sibling_is_read_only_when_named() {
+        let game_root = make_temp_tickets_dir("sibling-game");
+        fs::write(game_root.join("tickets/done/1131-a.md"), "").unwrap();
+        let crew_root = make_temp_tickets_dir("sibling-crew");
+        fs::write(crew_root.join("tickets/done/0002-b.md"), "").unwrap();
+        let sources = Sources::new(Some(&game_root), Some(&crew_root));
+
+        let both = [ticket(
+            "2100",
+            Folder::Open,
+            "todo",
+            &["game#1131", "crew#0002"],
+        )];
+        let read = sibling_ticket_ids(&sources, &both);
+        assert!(read.is_done("game#1131") && read.is_done("crew#0002"));
+        assert!(!read.is_done("crew#1131") && !read.is_done("1131"));
+
+        let nowhere = std::env::temp_dir().join("xtask-no-such-sibling-checkout");
+        let no_crew = Sources::new(Some(&game_root), Some(&nowhere));
+        let game_only = [ticket("2100", Folder::Open, "todo", &["game#1131"])];
+        let read = sibling_ticket_ids(&no_crew, &game_only);
+        assert!(read.is_done("game#1131"));
+        assert_eq!(read.unread("crew#0002"), None, "Shuyi Crew wasn't named");
+        let read = sibling_ticket_ids(&no_crew, &both);
+        assert!(read.unread("crew#0002").is_some());
+        let _ = fs::remove_dir_all(&game_root);
+        let _ = fs::remove_dir_all(&crew_root);
+    }
+
+    /// A moved id in `blocked_by` is left to `moved::check_bare_ids`, which
+    /// names the form to write, and a done ticket's is history.
+    #[test]
+    fn a_moved_blocker_is_not_an_unknown_id() {
+        let moved = moved::parse(r#"{ "3701": "crew" }"#).unwrap();
+        let tickets = vec![
+            ticket("2100", Folder::Open, "todo", &["3701"]),
+            ticket("2101", Folder::Done, "done", &["3701"]),
+        ];
+        let (errors, _) = check_blocked_by_exists(&tickets, &game(&[]), &moved);
+        assert!(errors.is_empty(), "{errors:?}");
     }
 
     #[test]
@@ -1719,7 +2402,8 @@ completed:
             ticket("2100", Folder::Done, "done", &[]),
             ticket("2101", Folder::Open, "todo", &["2100"]),
         ];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&[]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&[]), &moved::Moved::new());
         assert!(errors.is_empty(), "{errors:?}");
         assert!(warnings.is_empty(), "{warnings:?}");
     }
@@ -1727,7 +2411,7 @@ completed:
     #[test]
     fn a_plain_id_is_never_looked_up_in_the_game() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["1131"])];
-        let (errors, _) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+        let (errors, _) = check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("unknown ticket id `1131`"));
     }
@@ -1735,7 +2419,8 @@ completed:
     #[test]
     fn allows_a_game_ticket_the_game_has() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["game#1131"])];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
         assert!(errors.is_empty(), "{errors:?}");
         assert!(warnings.is_empty(), "{warnings:?}");
     }
@@ -1743,7 +2428,8 @@ completed:
     #[test]
     fn detects_a_game_ticket_the_game_lacks() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["game#9999"])];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("unknown game ticket `game#9999`"));
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -1753,7 +2439,8 @@ completed:
     fn detects_a_malformed_game_id() {
         for dep in ["game#131", "game#11311", "game#abcd", "game#"] {
             let tickets = vec![ticket("2100", Folder::Open, "todo", &[dep])];
-            let (errors, _) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+            let (errors, _) =
+                check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
             assert_eq!(errors.len(), 1, "{dep}");
             assert!(errors[0].contains("must be `game#NNNN`"), "{dep}");
         }
@@ -1762,8 +2449,12 @@ completed:
     #[test]
     fn warns_and_skips_when_the_game_is_unavailable() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["game#9999"])];
-        let unavailable = GameTickets::Unavailable("no gh".to_string());
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &unavailable);
+        let unavailable = SiblingTickets {
+            game: RepoTickets::Unavailable("no gh".to_string()),
+            ..SiblingTickets::none()
+        };
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &unavailable, &moved::Moved::new());
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("`game#9999` not checked: no gh"));
@@ -1789,7 +2480,9 @@ completed:
         let root = make_temp_tickets_dir("game-checkout");
         fs::write(root.join("tickets/open/1131-a.md"), "").unwrap();
         fs::write(root.join("tickets/done/0903-b.md"), "").unwrap();
-        let GameTickets::Known { all, done } = game_ticket_ids(&GameSource::Checkout(&root)) else {
+        let RepoTickets::Known { all, done } =
+            repo_ticket_ids(Sibling::Game, &RepoSource::Checkout(&root))
+        else {
             panic!("the checkout was not read");
         };
         let expected: HashSet<String> = ["1131", "0903"].map(str::to_string).into();
@@ -1803,6 +2496,7 @@ completed:
     fn gh_listing_reads_one_name_per_line() {
         assert_eq!(
             gh_listing(
+                Sibling::Game,
                 "open",
                 true,
                 b"1131-a.md
@@ -1817,34 +2511,40 @@ README.md
     #[test]
     fn gh_listing_says_why_gh_failed() {
         let why = gh_listing(
+            Sibling::Game,
             "done",
             false,
             b"1131-a.md
 ",
-            b" HTTP 404 
+            b" HTTP 404
 ",
         )
         .unwrap_err();
         assert!(why.contains("tickets/done (HTTP 404)"), "{why}");
         assert!(why.contains("--game-repo"), "{why}");
+        let why = gh_listing(Sibling::Crew, "done", false, b"", b"HTTP 404").unwrap_err();
+        assert!(
+            why.contains("ibasho-corp/shuyi-crew's tickets/done"),
+            "{why}"
+        );
+        assert!(why.contains("--crew-repo"), "{why}");
     }
 
     #[test]
     fn a_missing_game_checkout_is_unavailable() {
         let root = std::env::temp_dir().join("xtask-no-such-game-checkout");
         assert!(matches!(
-            game_ticket_ids(&GameSource::Checkout(&root)),
-            GameTickets::Unavailable(_)
+            repo_ticket_ids(Sibling::Game, &RepoSource::Checkout(&root)),
+            RepoTickets::Unavailable(_)
         ));
     }
 
     // -- blocked with every blocker done --
 
-    fn game_with_done(done: &[&str]) -> GameTickets {
-        let done: HashSet<String> = done.iter().map(|s| (*s).to_string()).collect();
-        GameTickets::Known {
-            all: done.clone(),
-            done,
+    fn game_with_done(done: &[&str]) -> SiblingTickets {
+        SiblingTickets {
+            game: known(done, done),
+            ..SiblingTickets::none()
         }
     }
 
@@ -1895,11 +2595,36 @@ README.md
         assert!(errors[0].contains("game#1245"), "{errors:?}");
         for open_or_unknown in [
             game(&["1245"]),
-            GameTickets::Unavailable("no gh".to_string()),
+            SiblingTickets {
+                game: RepoTickets::Unavailable("no gh".to_string()),
+                ..SiblingTickets::none()
+            },
         ] {
             let errors = check_blocked_with_done_blockers(&tickets, &open_or_unknown);
             assert!(errors.is_empty(), "{errors:?}");
         }
+    }
+
+    // -- decision ids (ticket 3917) --
+
+    #[test]
+    fn a_decision_id_the_decisions_hold_passes_and_an_unknown_one_fails() {
+        let mut t = ticket("2106", Folder::Open, "todo", &[]);
+        t.fields.body = "# 2106 — X\n\nPer `D-2026-10-14.2` and D-2026-10-14.9.\n\nNot an id: \
+                         CD-2026-10-14.2, D-2026-10-14, D-YYYY-MM-DD.N.\n"
+            .to_owned();
+        t.fields.body_line = 7;
+        let known: BTreeSet<String> = ["D-2026-10-14.2".to_owned()].into();
+        let errors = check_decision_ids(std::slice::from_ref(&t), &known);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with("tickets/open/2106-x.md:9: names D-2026-10-14.9"),
+            "{errors:?}"
+        );
+        let both: BTreeSet<String> = ["D-2026-10-14.2", "D-2026-10-14.9"]
+            .map(str::to_owned)
+            .into();
+        assert_eq!(check_decision_ids(&[t], &both), Vec::<String>::new());
     }
 
     // -- follow-ups promised in prose --
@@ -1953,6 +2678,7 @@ README.md
             "No ticket: the crash was the runner's, and it is gone.\n",
             "- No ticket: rare enough to leave for now.\n",
             "1. No ticket: never seen again, so not yet worth one.\n",
+            "Follow-ups: none.\n",
         ] {
             assert!(follow_ups(notes).is_empty(), "{notes}");
         }
@@ -2005,8 +2731,8 @@ README.md
         let error = adopter(body).expect("no Game: line");
         assert!(error.contains("`Game:` line"), "{error}");
         for game in [
-            "Game: Zafnok/visions-of-shuyi#88 moves the pin.",
-            "- Game: https://github.com/Zafnok/visions-of-shuyi/pull/88",
+            "Game: ibasho-corp/visions-of-shuyi#88 moves the pin.",
+            "- Game: https://github.com/ibasho-corp/visions-of-shuyi/pull/88",
             "Game: game#1252 moves the pin.",
             "Game: nothing to adopt, the game never calls it.",
             "Game: nothing to adopt — the lint is the engine's own.",
@@ -2016,7 +2742,8 @@ README.md
         for not_enough in [
             "Game: nothing to adopt",
             "Game: the game will pick it up.",
-            "Game: Zafnok/visions-of-shuyi#N",
+            "Game: ibasho-corp/visions-of-shuyi#N",
+            "Game: crew#3701 adopts it.",
         ] {
             assert!(adopter(&format!("{body}\n{not_enough}\n")).is_some());
         }
@@ -2030,6 +2757,70 @@ README.md
             adopter("# X\n\nThe game's 1245.\n\n## Completion notes\n"),
             None
         );
+        // A Shuyi Crew ticket is not the game's (ADR-0210).
+        assert_eq!(
+            adopter("# X\n\n## Completion notes\n\nFollow-ups: crew#3701\n"),
+            None
+        );
+    }
+
+    // -- the Follow-ups: line --
+
+    fn follow_ups_line(notes: &str) -> Option<String> {
+        let known: HashSet<&str> = ["2061", "2106"].into();
+        check_follow_ups_line(&done_with_notes(notes), &known)
+    }
+
+    #[test]
+    fn a_done_ticket_needs_a_follow_ups_line_even_when_none_follow() {
+        let error = follow_ups_line("Done.\n").expect("no Follow-ups: line");
+        assert!(error.contains("`Follow-ups:` line"), "{error}");
+        for notes in [
+            "Done.\n\nFollow-ups: none.\n",
+            "Follow-ups: None\n",
+            "- Follow-ups: none, the lint covers it all.\n",
+            "Follow-ups: 2061.\n",
+            "Follow-ups: game#1252 moves the pin.\n",
+        ] {
+            assert_eq!(follow_ups_line(notes), None, "{notes}");
+        }
+        for not_enough in [
+            "Follow-ups:\n",
+            "Follow-ups: nonetheless later.\n",
+            "Follow-ups: a ticket for the crash.\n",
+            "Follow-ups: 9999.\n",
+            "Follow-up: none.\n",
+            "No follow-ups.\n",
+        ] {
+            assert!(follow_ups_line(not_enough).is_some(), "{not_enough}");
+        }
+    }
+
+    #[test]
+    fn a_follow_ups_line_outside_the_notes_does_not_count() {
+        let mut t = ticket("2106", Folder::Done, "done", &[]);
+        t.fields.body = "# X\n\nFollow-ups: none.\n\n## Completion notes\n\nDone.\n".to_string();
+        assert!(check_follow_ups_line(&t, &HashSet::new()).is_some());
+    }
+
+    /// Where git can't read the diff (no repository here), the checks that
+    /// read no file still run (ticket 3772).
+    #[test]
+    fn a_work_prs_missing_ticket_fails_without_a_diff() {
+        let root = make_temp_tickets_dir("run-pr-no-diff");
+        let pr = Pr {
+            branch: "claude/x-1a2b",
+            title: Some("[9999] X"),
+        };
+        let report = run(&root, Some(pr), None, &Sources::at(&root));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.contains("no ticket with that id exists")),
+            "{:?}",
+            report.errors
+        );
     }
 
     #[test]
@@ -2039,7 +2830,7 @@ README.md
             .replace("blocked_by: [\"2102\", \"game#1131\"]", "blocked_by: []")
             .replace("status: todo", "status: done")
             .replace("completed:", "completed: 2026-11-11")
-            + "\nFor game#1245.\n\n## Completion notes\n\nThe rest later.\n";
+            + "\nFor game#1245.\n\n## Completion notes\n\nThe rest later.\n\nFollow-ups: none.\n";
         fs::write(root.join("tickets/done/2106-x.md"), &done).unwrap();
         fs::write(
             root.join("tickets/done/2107-y.md"),
@@ -2050,7 +2841,7 @@ README.md
             branch: "claude/x-1a2b",
             title: Some("[2106] X"),
         };
-        let report = run(&root, Some(pr), None, &GameSource::Checkout(&root));
+        let report = run(&root, Some(pr), None, &Sources::at(&root));
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
         assert!(
             report.errors[0].contains("2106-x.md"),
@@ -2063,6 +2854,30 @@ README.md
             "{:?}",
             report.warnings
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A work-in-progress push skips the not-done check of its open ticket,
+    /// and nothing else (ticket 3741).
+    #[test]
+    fn work_in_progress_skips_only_the_open_tickets_not_done_check() {
+        let root = make_temp_tickets_dir("wip");
+        fs::write(root.join("tickets/open/2106-x.md"), VALID_FRONTMATTER).unwrap();
+        let other = "tickets/open/2106-x.md: something else".to_owned();
+        let report = || Report {
+            errors: vec![pr::not_done("2106"), other.clone()],
+            warnings: Vec::new(),
+        };
+        let mut wip = report();
+        work_in_progress(&root, "t2106-x", &mut wip);
+        assert_eq!(wip.errors, std::slice::from_ref(&other));
+        assert!(wip.warnings[0].contains("--wip"), "{:?}", wip.warnings);
+        // Another ticket's branch, or a ticket not in open/, keeps the error.
+        for branch in ["t2107-y", "claude/x-1a2b"] {
+            let mut kept = report();
+            work_in_progress(&root, branch, &mut kept);
+            assert_eq!(kept.errors.len(), 2, "{branch}");
+        }
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -2108,6 +2923,31 @@ README.md
         assert_eq!(
             breaking_lines(body),
             vec!["Breaking: shuyi-core: `Grid::new`: pass the size."]
+        );
+    }
+
+    #[test]
+    fn security_lines_read_the_completion_notes_only() {
+        let body = "# 3600 — A\r\n\r\n## Scope\r\n\r\nSecurity: shuyi-ui: not here\r\n\r\n\
+                    ## Completion notes\r\n\r\n\
+                    Breaking: shuyi-core: `Grid::new`: pass the size.\r\n\
+                    Behaviour: shuyi-assets: a short pack is refused.\r\n\
+                    Security: shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc)\r\n\
+                    - Security: shuyi-script, shuyi: a script no longer opens a file (GHSA-dddd-eeee-ffff)\r\n\
+                    Not Security: this one.\r\n\r\n\
+                    ## Later\r\n\r\nSecurity: shuyi-net: nor here\r\n";
+        assert_eq!(
+            security_lines(body),
+            vec![
+                "Security: shuyi-assets: a pack index no longer reads past its end (GHSA-aaaa-bbbb-cccc)",
+                "Security: shuyi-script, shuyi: a script no longer opens a file (GHSA-dddd-eeee-ffff)",
+            ]
+        );
+        assert_eq!(behaviour_lines(body).len(), 1);
+        assert_eq!(breaking_lines(body).len(), 1);
+        assert_eq!(
+            security_lines("## Scope\n\nSecurity: shuyi-core: `f`.\n"),
+            Vec::<&str>::new()
         );
     }
 
@@ -2448,7 +3288,7 @@ README.md
             .replace("# body", "if 2106 is done");
         fs::write(root.join("tickets/done/2102-x.md"), done).unwrap();
 
-        let report = run(&root, None, None, &GameSource::Checkout(&root));
+        let report = run(&root, None, None, &Sources::at(&root));
         assert!(report.errors.is_empty(), "{:?}", report.errors);
         assert_eq!(
             report.warnings,
@@ -2501,7 +3341,7 @@ ticket 2001 adds y
         fs::write(root.join("docs/README.md"), clause).unwrap();
         fs::write(root.join("docs/adr/0001-x.md"), clause).unwrap();
         fs::write(root.join("docs/ROADMAP.md"), clause).unwrap();
-        let report = run(&root, None, None, &GameSource::Checkout(&root));
+        let report = run(&root, None, None, &Sources::at(&root));
         assert!(report.errors.is_empty(), "{:?}", report.errors);
         assert_eq!(
             report.warnings,
@@ -2513,31 +3353,6 @@ ticket 2001 adds y
     }
 
     // -- a done ticket's boxes --
-
-    #[test]
-    fn a_done_ticket_has_every_box_ticked() {
-        let body = "
-## Acceptance criteria
-
-- [x] a
-- [x] ~~b~~ (not done: why)
-                    - [ ] c
-
-## Tests required
-
-- [ ] not criteria
-";
-        let errors = check_done_boxes(body, 12);
-        assert_eq!(errors.len(), 1, "{errors:?}");
-        assert!(errors[0].starts_with("line 17: "), "{errors:?}");
-        let ticked = check_done_boxes(
-            "## Acceptance criteria
-- [x] a
-",
-            1,
-        );
-        assert!(ticked.is_empty(), "{ticked:?}");
-    }
 
     #[test]
     fn parse_fails_a_done_ticket_with_an_unticked_box_only() {
@@ -2681,7 +3496,7 @@ ticket 2001 adds y
         )
         .unwrap();
         fs::write(root.join("tickets/open/2107-x.md"), open("2107", "y")).unwrap();
-        let report = run(&root, None, None, &GameSource::Checkout(&root));
+        let report = run(&root, None, None, &Sources::at(&root));
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
         assert!(
             report.errors[0].starts_with("tickets/open/2106-x.md:14: \"either order with 2107\""),
@@ -2694,8 +3509,34 @@ ticket 2001 adds y
             open("2107", "Either order with 2106: if 2106 is done, add x."),
         )
         .unwrap();
-        let report = run(&root, None, None, &GameSource::Checkout(&root));
+        let report = run(&root, None, None, &Sources::at(&root));
         assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn run_reads_each_tickets_open_questions() {
+        let root = make_temp_tickets_dir("run-open-questions");
+        let open = |id: &str, body: &str| {
+            VALID_FRONTMATTER
+                .replace("2106", id)
+                .replace("\"2102\", \"game#1131\"", "")
+                .replace("# body", body)
+        };
+        let good = "## Open questions\n\n\
+                    - Q1 [fact] Which crate? | default: xtask | open\n\
+                    - Q2 [technical] (needs Q1) One module? | default: yes | open\n";
+        let bad = "## Open questions\n\n\
+                   - Q1 [product] Which name? | default: Shuyi | settled by agent: the Scope\n";
+        fs::write(root.join("tickets/open/2106-x.md"), open("2106", good)).unwrap();
+        fs::write(root.join("tickets/open/2107-x.md"), open("2107", bad)).unwrap();
+        let report = run(&root, None, None, &Sources::at(&root));
+        assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
+        assert!(
+            report.errors[0].starts_with("tickets/open/2107-x.md: line 16: Q1 is a product"),
+            "{:?}",
+            report.errors
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -2709,7 +3550,7 @@ ticket 2001 adds y
             .expect("xtask is at <repo>/crates/xtask");
         // Without the game: its ids are checked by `cargo xtask ticket-lint`.
         let no_game = repo_root.join("target/xtask-no-game");
-        let report = run(repo_root, None, None, &GameSource::Checkout(&no_game));
+        let report = run(repo_root, None, None, &Sources::at(&no_game));
         assert!(
             report.errors.is_empty(),
             "ticket-lint errors: {:#?}",
@@ -2728,6 +3569,109 @@ ticket 2001 adds y
         fs::create_dir_all(root.join("tickets/open")).unwrap();
         fs::create_dir_all(root.join("tickets/done")).unwrap();
         root
+    }
+
+    #[test]
+    fn run_warns_on_a_stale_release_list_until_roadmap_rewrites_it() {
+        let root = make_temp_tickets_dir("run-release-list");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        let roadmap = "# Roadmap\n\n## Phase 2: the MVP, parity with the game\n\nText.\n";
+        fs::write(root.join(release::ROADMAP), roadmap).unwrap();
+        let ticket = |id: &str, blocked_by: &str| {
+            VALID_FRONTMATTER
+                .replace("2106", id)
+                .replace("[\"2102\", \"game#1131\"]", blocked_by)
+        };
+        fs::write(
+            root.join("tickets/open/2005-x.md"),
+            ticket("2005", "[\"2100\"]"),
+        )
+        .unwrap();
+        fs::write(root.join("tickets/open/2100-x.md"), ticket("2100", "[]")).unwrap();
+
+        let stale = run(&root, None, None, &Sources::at(&root));
+        assert!(stale.errors.is_empty(), "{:?}", stale.errors);
+        let warned = roadmap_warnings(&stale);
+        assert_eq!(warned.len(), 1, "{warned:?}");
+        assert!(
+            warned[0].contains("the adr-index bot writes it"),
+            "{warned:?}"
+        );
+
+        release::run(&root).unwrap();
+        let written = fs::read_to_string(root.join(release::ROADMAP)).unwrap();
+        assert!(
+            written.contains("| 2100 | Test ticket | ready |"),
+            "{written}"
+        );
+        let fresh = run(&root, None, None, &Sources::at(&root));
+        assert!(fresh.errors.is_empty(), "{:?}", fresh.errors);
+        assert_eq!(roadmap_warnings(&fresh), Vec::<&str>::new());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn run_warns_on_an_unmarked_done_row_until_roadmap_marks_it() {
+        let root = make_temp_tickets_dir("run-roadmap-marks");
+        fs::create_dir_all(root.join("docs")).unwrap();
+        let roadmap =
+            "# Roadmap\n\n| Ticket | What |\n| --- | --- |\n| 2100 | Done |\n| 2101 | Open |\n";
+        fs::write(root.join(release::ROADMAP), roadmap).unwrap();
+        let ticket = |id: &str| {
+            VALID_FRONTMATTER
+                .replace("2106", id)
+                .replace("[\"2102\", \"game#1131\"]", "[]")
+        };
+        // The release is done: the marks are checked all the same.
+        let done = |id: &str| {
+            ticket(id)
+                .replace("status: todo", "status: done")
+                .replace("completed:", "completed: 2026-12-03")
+        };
+        fs::write(root.join("tickets/done/2005-x.md"), done("2005")).unwrap();
+        fs::write(root.join("tickets/done/2100-x.md"), done("2100")).unwrap();
+        fs::write(root.join("tickets/open/2101-x.md"), ticket("2101")).unwrap();
+
+        let stale = run(&root, None, None, &Sources::at(&root));
+        assert!(stale.errors.is_empty(), "{:?}", stale.errors);
+        let warned = roadmap_warnings(&stale);
+        assert_eq!(warned.len(), 1, "{warned:?}");
+        assert!(
+            warned[0].starts_with("docs/ROADMAP.md:5: 2100 is done"),
+            "{warned:?}"
+        );
+
+        release::run(&root).unwrap();
+        let written = fs::read_to_string(root.join(release::ROADMAP)).unwrap();
+        assert_eq!(written, roadmap.replace("| 2100 |", "| 2100 (done) |"));
+        let fresh = run(&root, None, None, &Sources::at(&root));
+        assert!(fresh.errors.is_empty(), "{:?}", fresh.errors);
+        assert_eq!(roadmap_warnings(&fresh), Vec::<&str>::new());
+
+        // A row naming no ticket comes from a PR's own diff: an error.
+        fs::write(
+            root.join(release::ROADMAP),
+            format!("{written}| 9999 | Gone |\n"),
+        )
+        .unwrap();
+        let unknown = run(&root, None, None, &Sources::at(&root));
+        assert_eq!(unknown.errors.len(), 1, "{:?}", unknown.errors);
+        assert!(
+            unknown.errors[0].contains("the row of 9999"),
+            "{:?}",
+            unknown.errors
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The lint's warnings about `docs/ROADMAP.md`.
+    fn roadmap_warnings(report: &Report) -> Vec<&str> {
+        report
+            .warnings
+            .iter()
+            .map(String::as_str)
+            .filter(|w| w.starts_with(release::ROADMAP))
+            .collect()
     }
 
     #[test]
@@ -2758,7 +3702,7 @@ ticket 2001 adds y
         )
         .unwrap();
 
-        let report = run(&root, None, None, &GameSource::Checkout(&root));
+        let report = run(&root, None, None, &Sources::at(&root));
         let errors = report.errors;
 
         assert!(!errors.is_empty(), "{errors:?}");
@@ -2782,7 +3726,7 @@ ticket 2001 adds y
         fs::write(game_root.join("tickets/done/1131-x.md"), "").unwrap();
         let ticket = VALID_FRONTMATTER.replace("\"2102\", ", "");
         fs::write(root.join("tickets/open/2106-x.md"), &ticket).unwrap();
-        let ok = run(&root, None, None, &GameSource::Checkout(&game_root));
+        let ok = run(&root, None, None, &Sources::at(&game_root));
         assert!(
             ok.errors.is_empty() && ok.warnings.is_empty(),
             "{:?}",
@@ -2794,16 +3738,11 @@ ticket 2001 adds y
             ticket.replace("game#1131", "game#1132"),
         )
         .unwrap();
-        let bad = run(&root, None, None, &GameSource::Checkout(&game_root));
+        let bad = run(&root, None, None, &Sources::at(&game_root));
         assert_eq!(bad.errors.len(), 1, "{:?}", bad.errors);
         assert!(bad.errors[0].contains("unknown game ticket `game#1132`"));
 
-        let missing = run(
-            &root,
-            None,
-            None,
-            &GameSource::Checkout(&root.join("nowhere")),
-        );
+        let missing = run(&root, None, None, &Sources::at(&root.join("nowhere")));
         assert!(missing.errors.is_empty(), "{:?}", missing.errors);
         assert_eq!(missing.warnings.len(), 1);
         let _ = fs::remove_dir_all(&root);
@@ -2839,5 +3778,43 @@ ticket 2001 adds y
         assert_eq!(string_list(&map, "mixed"), None);
         assert_eq!(string_list(&map, "not_a_list"), None);
         assert_eq!(string_list(&map, "missing"), None);
+    }
+
+    /// A rename is both its paths, so code moved into `tickets/` is not a
+    /// ticket-only change, and a name keeps its spaces and isn't quoted for a
+    /// letter outside ASCII (ticket 3753).
+    #[test]
+    fn changed_files_names_both_sides_of_a_rename() {
+        let root = std::env::temp_dir().join(format!("xtask-changed-files-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("crates")).unwrap();
+        let run = |args: &[&str]| {
+            let mut all = vec!["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            all.extend_from_slice(args);
+            git(&root, &all).unwrap()
+        };
+        run(&["init", "-q", "--initial-branch=main"]);
+        fs::write(root.join("crates/a.rs"), "fn main() {}\n".repeat(20)).unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "base"]);
+        let base = run(&["rev-parse", "HEAD"]).trim().to_string();
+        fs::create_dir_all(root.join("tickets")).unwrap();
+        run(&["mv", "crates/a.rs", "tickets/a.md"]);
+        fs::write(root.join(" spaced.md"), "x\n").unwrap();
+        fs::write(root.join("tickets/notes-\u{e9}.md"), "x\n").unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "move"]);
+        let mut changed = changed_files(&root, Some(&base)).unwrap();
+        changed.sort();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            changed,
+            [
+                " spaced.md",
+                "crates/a.rs",
+                "tickets/a.md",
+                "tickets/notes-\u{e9}.md"
+            ]
+        );
     }
 }

@@ -1,12 +1,12 @@
 ---
 id: "3013"
-title: "Steam Deck on the device: run the bench scenarios, log frame times and power draw with MangoHud, and calibrate the steam-deck budgets"
+title: "Steam Deck on the device: measure the bench scenarios' frame times and the idle power draw, and calibrate the steam-deck budgets"
 type: research
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3008", "3012"]
+blocked_by: ["3008", "3012", "3340"]
 nick_input: setup
 completed:
 ---
@@ -29,6 +29,17 @@ a busy loop. This ticket measures on a real Deck and records the numbers
 in `docs/targets/steam-deck.md`. It also gives the `steam-deck` exporter
 (3012) the run step 3004 defines, so a session puts a build on the Deck
 and starts it from the computer over SSH.
+
+The bench scenarios (3008) run on the headless backend. The mode that
+plays one in a window at a player's pace is 3340's `measure` feature, with
+its `wall-report`. It gives two times a frame needs apart: the interval
+between presents, and the busy time (`frame_us` minus `present_us`). Under
+the display's cap the interval reads one refresh however cheap the frame
+is, so it can't set `frame_instructions`; only the busy time can. If 3340
+splits, its desktop half is all this ticket needs.
+
+Amended 2026-12-22 (audit): frame times come from 3340's measured build
+and not from MangoHud, and the instruction budget from the busy time.
 
 ## Nick input
 
@@ -64,9 +75,15 @@ feels smooth.
   to a follow-up ticket (After MVP, `30xx`, written with the
   `write-ticket` skill), with its criterion below, and this ticket's
   measurements use the Devkit Client.
-- **Frame times.** Log them with MangoHud (MIT; built into SteamOS's
-  performance overlay), by launching with `MANGOHUD_CONFIG` set to log
-  frame times to a CSV. Run every bench scenario (3008) five times.
+- **Frame times.** `shuyi export steam-deck --bench` builds the package
+  with 3340's `measure` feature and `SHUYI_TARGET=steam-deck`, since the
+  run step starts it in the desktop session, where 3012 picks the
+  desktop's profile. With `--run --host` it plays every bench scenario
+  five times: it copies each scenario's measure plan, sets
+  `SHUYI_MEASURE` and `SHUYI_PERF`, and copies the trace back. `bench
+  --wall`'s summary then reads those traces: it needs a way to take
+  existing trace files, since it didn't run the program itself. Record the
+  refresh rate: an OLED Deck may not run at 60 Hz.
 - **Either order with 2718** (the RTS budgets): if 2718 is done, its
   four `rts-*` scenarios are among the bench scenarios run here, and
   the report gives `rts-battle-5k`'s p99 against its goal of 16.7 ms.
@@ -74,14 +91,19 @@ feels smooth.
 - **Power.** Read the battery draw from the performance overlay (level
   4) or MangoHud's battery field, on an idle battle map, for five
   minutes, with the screen at 50 % brightness and Wi-Fi on. Record the
-  mean.
-- **Start-up**, from launch to the title screen.
-- **The report** in `docs/targets/steam-deck.md`, per scenario:
-  - p50, p99 and the worst frame;
-  - the power draw;
-  - start-up;
-  - the model and the SteamOS version.
-- **Calibration.** Set the profile's budgets from the measurements.
+  mean. Use the plain package: the `measure` feature turns the debug tools
+  on, which cost power.
+- **Start-up**, from launch to the title screen, on the plain package too.
+- **The report** in `docs/targets/steam-deck.md`:
+  - per scenario, the interval's and the busy time's p50, p99 and worst
+    frame, and the dropped frames;
+  - the power draw and the start-up;
+  - the model, the refresh rate and the SteamOS version.
+- **Calibration.** Set the profile's budgets from the measurements. The
+  interval's p99 and the dropped frames are the check against 16.7 ms.
+  `frame_instructions` comes from the busy time over CI's instruction
+  count of the same scenario at the same commit, applied to 16.7 ms with
+  20 % headroom, taking the scenario with the worst ratio.
   **Either order with 3338:** if 3338 is done, `targets/steam-deck.ron`
   is `status: Preview`: set it to `Supported` in this PR, and write the
   run under `## On the device` in `docs/targets/steam-deck.md` (the
@@ -98,6 +120,12 @@ feels smooth.
   `budgets.think_units_per_frame` is set from it the way 3011 sets
   `playdate`'s, against 16.7 ms; if not, nothing to do (3009 sets it
   from this report).
+- **What 3012 could not see without a Deck**, checked in the same sitting:
+  in Game Mode the plain `linux` package starts with the Deck's profile
+  (full screen, the Deck's buttons in the help), and in Desktop Mode with
+  the desktop's. Then hold a direction, put the Deck to sleep for a
+  minute and wake it: the log has 3012's line, the music plays and
+  nothing is held. A failure gets a ticket.
 - **Either order with 3345:** if 3345 is done, measure the idle draw
   twice, with the game's rest on (`GameSettings::REST` at its default)
   and with `Rest::NEVER`, and record both in `docs/targets/steam-deck.md`;
@@ -111,17 +139,21 @@ feels smooth.
 
 ## Implementation steps
 
-1. Write the `steam-deck` run step, its tests and its docs, and start
-   the example on the Deck with it.
+1. Write the `steam-deck` run step and `--bench`, their tests and docs,
+   and start the example on the Deck with them.
 2. Write the measuring steps in the docs, so they can be repeated.
 3. Measure, report and calibrate.
 4. Write the follow-up tickets for any misses.
 
 ## Acceptance criteria
 
-- [ ] `docs/targets/steam-deck.md` has every scenario's numbers, the
-      power draw, and the model.
-- [ ] The budgets are set from the measurements, and the PR shows them.
+- [ ] `docs/targets/steam-deck.md` has every scenario's interval and busy
+      time, the power draw, the refresh rate and the model.
+- [ ] The budgets are set from the measurements, and the PR shows the
+      arithmetic: for `frame_instructions`, the busy time, the instruction
+      count and their ratio.
+- [ ] The completion notes say what the profile and sleep checks showed in
+      Game Mode and in Desktop Mode.
 - [ ] `shuyi export steam-deck --run --host` starts the example on the
       Deck, and its output reaches the terminal (Completion notes).
 - [ ] Nick's sign-off is recorded.
@@ -130,7 +162,8 @@ feels smooth.
 ## Tests required
 
 - Unit: the `scp` and `ssh` commands the run step builds from `--host`
-  and the game's name, and the message when `ssh` is missing.
+  and the game's name, with `--bench` and without, and the message when
+  `ssh` is missing; the summary of a checked-in trace file.
 - Manual: the run on the Deck, and the measurements.
 
 ## Completion notes

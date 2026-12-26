@@ -3,10 +3,10 @@ id: "3068"
 title: "A monotonic clock for the web build: the pacer reads performance.now() through a JS plugin of our own"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
-blocked_by: ["3067"]
+blocked_by: ["3067", "3086"]
 nick_input: none
 completed:
 ---
@@ -31,6 +31,16 @@ and animations skip ahead, the music's reported position leaps); a jump
 back is a frame of no time and a music position stuck at 0 until the
 clock catches up (3067's Context has the details).
 
+A jump back silences sounds as well (read, not run). `App` hands the raw
+time to the cue rules and the sound device (`crates/platform/src/app.rs`
+lines 1832-1869). Until the clock passes its old value, a play of a cue
+with `min_gap_ms` whose last play is later than the new time is dropped
+(`too_soon`, `crates/platform/src/audio/cues.rs` line 376), no counted copy
+ends (`Cues::apply` holds its clock at the highest time seen, line 234), so
+a cue at its `max_copies` stays full, and an ended voice clip still counts
+as sounding. A clock set back by a minute does so for a minute. The desktop
+reads an `Instant` and can't.
+
 3067 keeps the web on `Date.now()` and puts a monotonic web clock under
 **Out**: the browser's `performance.now()` needs a JS plugin of our own,
 since the web build uses macroquad's loader and no `wasm-bindgen` (game
@@ -44,6 +54,14 @@ smaller one the same way.
 
 `performance.now()` counts milliseconds from the page's time origin and
 never goes back. Every browser the web build runs in has it.
+
+**3086 comes first.** Today the web's launch seed is made from the frame's
+time, which is `Date.now()`. After this ticket that time starts near 0 on
+every page load, so launches would share a few seeds, as they do on
+desktop. 3086 takes the seed from the system's time instead, on both.
+
+Amended 2026-12-22 (audit): a jump back also silences sounds, and the web
+may have to measure its time slept (3386).
 
 ## Nick input
 
@@ -98,16 +116,37 @@ None.
   are the loader's). The game's web build gets `clock.js` from
   `shuyi web` at its next pin bump, with no code change. No `Breaking:`
   line (ADR-0038 §6).
-- **Either order with 3346:** if 3346 is done, `clock.js` gets a row in
+- **From 3576 (done):** the root `clippy.toml` refuses
+  `miniquad::date::now` and `macroquad::time::get_time`. Two frame
+  clocks still read the page's `Date.now()` under an
+  `#[allow(clippy::disallowed_methods)]` naming this ticket:
+  `pacing::seconds()`'s web branch, and `seconds()` in
+  `crates/app/examples/sound_probe.rs` (an example can't reach the
+  crate-private `pacing`). Both move to `performance.now()` and drop
+  their allow. The three wall-time stamps keep theirs: `now_ms` in
+  `crates/app/src/crash.rs`, `unix_ms` in
+  `crates/app/src/sessions/web.rs`, and the probe's `wall_seconds()`
+  (a step's `"wall"`, which `capture.py` sets against `time.time()`)
+  want the system's time.
+- **From 3346 (done):** `clock.js` gets a row in
   `crates/app/WORKAROUNDS.md`'s plugin table (`cargo xtask check-pins`
   fails without one), and it passes strings and bytes at a pointer and
-  a length, never as `sapp_jsutils` objects; if not, nothing to do
-  (3346 lists the plugins that exist then).
+  a length, never as `sapp_jsutils` objects.
+- **Either order with 3386:** if 3386 is done, the frame clock no longer
+  counts a sleep on the web, so the macroquad backend answers `Platform`'s
+  time slept there too: the change in `Date.now()` less the change in
+  `performance.now()` since the last frame, when it is over 2 s, with a
+  test on two fake clocks (its `Date.now()` read joins the wall-time stamps
+  that keep their allow); if not, nothing to do (3386 adds the web's time
+  slept when it lands).
 
 **Out (do not do):**
-- **The audio's random seed** (`miniquad::date::now().to_bits()`,
-  `crates/app/src/backend.rs`): it should differ each launch, which the
-  system's time does. It stays (3067 keeps it too).
+- A guard in `App` for a backend of a game's own whose clock goes back: no
+  such backend is known.
+- **The wall-time stamps** (Scope's *From 3576*): `crash.rs`'s
+  `now_ms`, `sessions/web.rs`'s `unix_ms` and the probe's
+  `wall_seconds()` keep the system's time. (The audio seed that read it
+  once is gone since 2345.)
 - macroquad's own `get_time()` and `miniquad::date::now()`: the engine
   stops reading them for frame time (3067), and the bundle stays as it
   is vendored.
@@ -141,8 +180,11 @@ them into a row.
 
 ## Acceptance criteria
 
-- [ ] `grep -rn "date::now" crates/app/src` finds only the audio seed
-      (`backend.rs`, `.to_bits()`).
+- [ ] `grep -rn "date::now" crates/app` finds only the three wall-time
+      stamps (`crash.rs`'s `now_ms`, `sessions/web.rs`'s `unix_ms`, the
+      probe's `wall_seconds()`, and with 3386 done its time-slept read), and
+      the wasm32 clippy gate passes with no other
+      `clippy::disallowed_methods` allow.
 - [ ] `clock.js` provides exactly the `shuyi_clock_*` functions
       `pacing/web.rs` declares, with the same version, and `index.html`
       loads it between `mq_js_bundle.js` and the game (tests in

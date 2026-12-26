@@ -77,8 +77,10 @@ capture = ["window", "shuyi-app/capture"]
 
 [dependencies]
 # The engine, by its front door: its crates as `shuyi::core`, `shuyi::ui`
-# and the rest, the macroquad backend among them, and no module.
-shuyi = { path = "../../crates/shuyi", default-features = false }
+# and the rest, the macroquad backend among them, and no module. Of the
+# default engine's kits (ADR-0173), the grid map, dialogue and the bots,
+# not the cinematics.
+shuyi = { path = "../../crates/shuyi", default-features = false, features = ["grid", "dialogue", "bots"] }
 # The Playdate backend (the `playdate` feature).
 shuyi-playdate = { path = "../../crates/playdate", optional = true }
 # The engine's tools, which turn on the Harness.
@@ -103,6 +105,9 @@ ignored = ["shuyi-app", "shuyi-assets"]
 # The Harness and the tools for the tests in tests/, without the window:
 # the golden test builds for WASI (ticket 2116).
 hello-grid = { path = ".", default-features = false, features = ["tools"] }
+# Lockstep over the in-memory network, for two copies of the stage played
+# against each other (`tests/it/lockstep.rs`, ticket 1140).
+shuyi = { path = "../../crates/shuyi", default-features = false, features = ["net"] }
 insta.workspace = true
 # The heap counter `examples/asset_memory.rs` reads, and the libraries it
 # reads a folder's sounds with: `lewton` decodes Ogg Vorbis (as the desktop

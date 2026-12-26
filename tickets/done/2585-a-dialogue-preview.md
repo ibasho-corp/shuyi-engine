@@ -1,6 +1,6 @@
 ---
 id: "2585"
-title: "A dialogue preview: scenes read from a folder, played in the game's own text box, with switches for who is there, a jump to any line, a reload on save and the problems in the window"
+title: "A dialogue preview's pieces: the characters a scene tests, a player started at any text box, and a folder polled in an opted-in build"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed: 2026-11-09
 ---
 
-# 2585 — A dialogue preview
+# 2585 — A dialogue preview's pieces
 
 ## Context
 
@@ -180,10 +180,10 @@ None.
 - [x] A player started at text box 3 shows the same view (portraits,
       caption, text) as one advanced twice from the start, and has the
       same pending music (property test over generated scenes).
-- [x] ~~On Hello, Grid's preview, with a character switched off, the
+- [ ] ~~On Hello, Grid's preview, with a character switched off, the
       scene plays its `@else` line (Harness test reading the view).~~
       (not done: moved to 2586 with the screen, the split of step 2)
-- [x] ~~A changed file, through the headless backend's script, is played
+- [ ] ~~A changed file, through the headless backend's script, is played
       on the next frame from the same text box; a broken one keeps the
       last good scene and lists its problem with file and line (Harness
       tests).~~ (not done: moved to 2586 with the screen; the headless

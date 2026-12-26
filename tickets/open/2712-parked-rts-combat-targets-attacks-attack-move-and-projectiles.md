@@ -1,11 +1,12 @@
 ---
 id: "2712"
-title: "Parked: RTS combat: targets in buckets, attacks, attack-move and projectiles"
+title: "RTS combat: targets in buckets, attacks, attack-move and projectiles"
 type: feature
 milestone: "Engine: real-time strategy"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2711"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2712 — RTS combat: targets, attacks, attack-move, projectiles
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -40,6 +41,9 @@ visibility grid. If 2713 is done, the target pick asks it. If not, a
 unit can see what is inside its own `sight` radius, behind a
 `SightCheck` trait, and 2713 swaps in the team's grid. The name
 isn't `Visibility`, which 2713 gives to its per-cell enum.
+
+Amended 2026-12-22 (audit): a holding unit is also fixed against pushes
+(2711), and the battle's cost per step is measured here.
 
 ## Nick input
 
@@ -81,7 +85,8 @@ None.
   - `AttackMove`: move to the point; in its bucket, if an enemy can be
     acquired, fight it; when that target dies or is lost, carry on to
     the point;
-  - `Hold`: fight what comes in range, never move;
+  - `Hold`: fight what comes in range, never move (2711 makes a unit with
+    `Hold` at its head fixed: no velocity, and no share of a push);
   - `Patrol`: an attack-move between its ends.
 - **Projectiles:** a `ProjectileTable` with the same column layout and
   serde, hash and dump: `pos`, `vel`, `target` (a unit or a point),
@@ -92,6 +97,10 @@ None.
 - **Events:** `Attacked`, `Died`, `ProjectileHit`.
 - **The README's combat section**: the settings, and what the bucket
   delay costs.
+- **The battle's cost:** instructions per step of 2 × 500 units under
+  `AttackMove`, with no computer players, counted as 2711 counts its
+  march and written in the completion notes. It gates nothing here (2718
+  does).
 
 **Out (do not do):**
 - the visibility grid and `TeamView` (2713);

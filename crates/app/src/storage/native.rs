@@ -4,14 +4,13 @@
 //! than with the `directories` crate: it pulls in `dirs-sys`, which
 //! unconditionally depends on `option-ext` (MPL-2.0), denied by ADR-0002 §8.
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::fs;
 use std::io::{self, Write as _};
 use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::path::{Path, PathBuf};
 
-use shuyi_ui::storage::{Storage, StorageError, is_valid_key};
+use shuyi_ui::storage::{FileOps, KeyFiles, RenameFallback, Storage, StorageError};
 
 #[cfg(test)]
 mod fake_disk;
@@ -49,14 +48,7 @@ mod fake_disk;
 /// A key written `""` or only `\0` characters keeps no backup, so it reads
 /// back as written and not as damage.
 #[derive(Debug)]
-pub struct FileStorage {
-    dir: PathBuf,
-    disk: Box<dyn Disk>,
-    /// Where a read that falls back to a backup says so.
-    warn: fn(&str),
-    /// Whether a write has removed the `.tmp` files a crash left.
-    swept: bool,
-}
+pub struct FileStorage(KeyFiles<Folder>);
 
 impl FileStorage {
     /// Locates (but does not create) the data directory of the game whose
@@ -74,48 +66,94 @@ impl FileStorage {
         Self::at(dir, Box::new(StdDisk), log_warning)
     }
 
-    /// A storage in `dir`, through `disk`, that warns with `warn`.
+    /// A storage in `dir`, through `disk`, that warns with `warn`. A
+    /// failed rename is never made a remove and a rename: a desktop's file
+    /// systems replace a file by a rename.
     fn at(dir: PathBuf, disk: Box<dyn Disk>, warn: fn(&str)) -> Self {
-        Self {
-            dir,
-            disk,
-            warn,
-            swept: false,
+        Self(KeyFiles::new(
+            Folder { dir, disk, warn },
+            RenameFallback::Never,
+        ))
+    }
+}
+
+/// [`FileStorage`]'s [`FileOps`]: its folder, through a [`Disk`].
+#[derive(Debug)]
+struct Folder {
+    dir: PathBuf,
+    disk: Box<dyn Disk>,
+    /// Where a read that falls back to a backup says so.
+    warn: fn(&str),
+}
+
+impl FileOps for Folder {
+    fn read(&self, name: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        let path = self.dir.join(name);
+        match self.disk.read(&path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(backend_error(&path, &e)),
         }
     }
 
-    fn path(&self, key: &str) -> PathBuf {
-        self.dir.join(format!("{key}.ron"))
+    fn write_synced(&mut self, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+        let path = self.dir.join(name);
+        self.disk
+            .write_synced(&path, bytes)
+            .map_err(|e| backend_error(&path, &e))
     }
 
-    fn tmp_path(&self, key: &str) -> PathBuf {
-        self.dir.join(format!("{key}.ron.tmp"))
+    fn rename(&mut self, from: &str, to: &str) -> Result<(), StorageError> {
+        let to = self.dir.join(to);
+        self.disk
+            .rename(&self.dir.join(from), &to)
+            .map_err(|e| backend_error(&to, &e))
     }
 
-    fn bak_path(&self, key: &str) -> PathBuf {
-        self.dir.join(format!("{key}.ron.bak"))
-    }
-
-    /// The backup's text, if it is a good copy.
-    fn good_backup(&self, key: &str) -> Option<String> {
-        let bytes = self.disk.read(&self.bak_path(key)).ok()?;
-        if is_good(&bytes) {
-            String::from_utf8(bytes).ok()
-        } else {
-            None
+    fn remove(&mut self, name: &str) -> Result<(), StorageError> {
+        let path = self.dir.join(name);
+        match self.disk.remove(&path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(backend_error(&path, &e)),
+            _ => Ok(()),
         }
     }
 
-    /// Removes the `.tmp` files a crash left in the folder.
-    fn sweep(&self) -> Result<(), StorageError> {
-        let names = self
-            .disk
+    fn names(&self) -> Result<Vec<String>, StorageError> {
+        self.disk
             .names(&self.dir)
-            .map_err(|e| backend_error(&self.dir, &e))?;
-        for name in names.iter().filter(|name| name.ends_with(".ron.tmp")) {
-            remove_if_there(&*self.disk, &self.dir.join(name))?;
+            .map_err(|e| backend_error(&self.dir, &e))
+    }
+
+    /// A folder not made yet holds no keys.
+    fn listed_names(&self) -> Result<Option<Vec<String>>, StorageError> {
+        match self.disk.names(&self.dir) {
+            Ok(names) => Ok(Some(names)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(backend_error(&self.dir, &e)),
         }
-        Ok(())
+    }
+
+    /// At every write: a folder removed meanwhile is made again.
+    fn make_folder(&mut self, _unswept: bool) -> Result<(), StorageError> {
+        self.disk
+            .create_dir_all(&self.dir)
+            .map_err(|e| backend_error(&self.dir, &e))
+    }
+
+    fn sync_folder(&mut self, missing_ok: bool) -> Result<(), StorageError> {
+        match self.disk.sync_dir(&self.dir) {
+            Err(e) if missing_ok && e.kind() == io::ErrorKind::NotFound => Ok(()),
+            synced => synced.map_err(|e| backend_error(&self.dir, &e)),
+        }
+    }
+
+    fn error(&self, name: &str, message: &str) -> StorageError {
+        StorageError::Backend(format!("{}: {message}", self.dir.join(name).display()))
+    }
+
+    fn warn(&self, key: &str, main: Option<&[u8]>) {
+        // check-text: not player text (a warning for the log)
+        (self.warn)(&format!("{key}: {}, read its backup instead", damage(main)));
     }
 }
 
@@ -155,104 +193,24 @@ pub fn data_dir(name: &str) -> Option<PathBuf> {
 
 impl Storage for FileStorage {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-        check_key(key)?;
-        let path = self.path(key);
-        let main = match self.disk.read(&path) {
-            Ok(bytes) => Some(bytes),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-            Err(e) => return Err(backend_error(&path, &e)),
-        };
-        if !main.as_deref().is_some_and(is_good)
-            && let Some(backup) = self.good_backup(key)
-        {
-            // check-text: not player text (a warning for the log)
-            (self.warn)(&format!(
-                "{key}: {}, read its backup instead",
-                damage(main.as_deref())
-            ));
-            return Ok(Some(backup));
-        }
-        main.map(String::from_utf8)
-            .transpose()
-            .map_err(|e| StorageError::Backend(format!("{}: {e}", path.display())))
+        self.0.read(key)
     }
 
     fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
-        check_key(key)?;
-        self.disk
-            .create_dir_all(&self.dir)
-            .map_err(|e| backend_error(&self.dir, &e))?;
-        if !self.swept {
-            self.sweep()?;
-            self.swept = true;
-        }
-        let tmp = self.tmp_path(key);
-        self.disk
-            .write_synced(&tmp, value.as_bytes())
-            .map_err(|e| backend_error(&tmp, &e))?;
-        let dest = self.path(key);
-        let bak = self.bak_path(key);
-        if is_good(value.as_bytes()) {
-            let old = match self.disk.read(&dest) {
-                Ok(bytes) => Some(bytes),
-                Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-                Err(e) => return Err(backend_error(&dest, &e)),
-            };
-            if let Some(old) = old.filter(|old| is_good(old)) {
-                self.disk
-                    .write_synced(&bak, &old)
-                    .map_err(|e| backend_error(&bak, &e))?;
-            }
-        } else {
-            remove_if_there(&*self.disk, &bak)?;
-        }
-        self.disk
-            .rename(&tmp, &dest)
-            .map_err(|e| backend_error(&dest, &e))?;
-        self.disk
-            .sync_dir(&self.dir)
-            .map_err(|e| backend_error(&self.dir, &e))
+        self.0.write(key, value)
     }
 
     fn delete(&mut self, key: &str) -> Result<(), StorageError> {
-        check_key(key)?;
-        remove_if_there(&*self.disk, &self.bak_path(key))?;
-        remove_if_there(&*self.disk, &self.path(key))?;
-        match self.disk.sync_dir(&self.dir) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(backend_error(&self.dir, &e)),
-            _ => Ok(()),
-        }
+        self.0.delete(key)
     }
 
     fn list(&self) -> Result<Vec<String>, StorageError> {
-        let names = match self.disk.names(&self.dir) {
-            Ok(names) => names,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(e) => return Err(backend_error(&self.dir, &e)),
-        };
-        let mut keys = BTreeSet::new();
-        for name in &names {
-            if let Some(key) = name.strip_suffix(".ron") {
-                keys.insert(key.to_owned());
-            } else if let Some(key) = name.strip_suffix(".ron.bak")
-                && !names.contains(&format!("{key}.ron"))
-                && self.good_backup(key).is_some()
-            {
-                keys.insert(key.to_owned());
-            }
-        }
-        Ok(keys.into_iter().collect())
+        self.0.list()
     }
 }
 
-/// Whether a file's bytes are a good copy of a value: not empty, not all
-/// zero bytes (what a power cut can leave), and UTF-8.
-fn is_good(bytes: &[u8]) -> bool {
-    !bytes.is_empty() && bytes.iter().any(|&b| b != 0) && std::str::from_utf8(bytes).is_ok()
-}
-
-/// Why a main file that is not a good copy ([`is_good`]) isn't, for the
-/// warning.
+/// Why a main file that is not a good copy (not empty, not all zero
+/// bytes, UTF-8) isn't, for the warning.
 // check-text: not player text (a warning for the log)
 fn damage(main: Option<&[u8]>) -> &'static str {
     match main {
@@ -260,22 +218,6 @@ fn damage(main: Option<&[u8]>) -> &'static str {
         Some([]) => "the file is empty",
         Some(bytes) if bytes.iter().all(|&b| b == 0) => "the file is all zero bytes",
         Some(_) => "the file is not UTF-8",
-    }
-}
-
-/// Removes `path`; not an error if it isn't there.
-fn remove_if_there(disk: &dyn Disk, path: &Path) -> Result<(), StorageError> {
-    match disk.remove(path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(backend_error(path, &e)),
-        _ => Ok(()),
-    }
-}
-
-fn check_key(key: &str) -> Result<(), StorageError> {
-    if is_valid_key(key) {
-        Ok(())
-    } else {
-        Err(StorageError::InvalidKey(key.to_owned()))
     }
 }
 
@@ -517,6 +459,49 @@ mod tests {
         assert_eq!(storage.list().unwrap(), Vec::<String>::new());
         storage.write("settings", "{}").unwrap();
         assert_eq!(files(tmp.path()), ["settings.ron"]);
+    }
+
+    /// A folder as the storage left it before its rules moved into
+    /// `KeyFiles`: one key with a backup, one whose main file a power
+    /// cut emptied, and a `.tmp` a crash left. It reads back the same.
+    #[test]
+    fn a_folder_written_before_key_files_reads_back_the_same() {
+        let (mut storage, tmp) = storage();
+        for (name, bytes) in [
+            ("save-slot-1.ron", &b"(gold: 2)"[..]),
+            ("save-slot-1.ron.bak", b"(gold: 1)"),
+            ("settings.ron", b"\0\0\0"),
+            ("settings.ron.bak", b"(volume: 80)"),
+            ("save-slot-2.ron.tmp", b"(gold: "),
+        ] {
+            fs::write(tmp.path().join(name), bytes).unwrap();
+        }
+        assert_eq!(storage.list().unwrap(), ["save-slot-1", "settings"]);
+        assert_eq!(
+            storage.read("save-slot-1").unwrap().as_deref(),
+            Some("(gold: 2)")
+        );
+        assert_eq!(
+            storage.read("settings").unwrap().as_deref(),
+            Some("(volume: 80)")
+        );
+        assert_eq!(storage.read("save-slot-2").unwrap(), None);
+        assert_eq!(
+            warnings(),
+            ["settings: the file is all zero bytes, read its backup instead"]
+        );
+        storage.write("save-slot-1", "(gold: 3)").unwrap();
+        assert_eq!(
+            files(tmp.path()),
+            [
+                "save-slot-1.ron",
+                "save-slot-1.ron.bak",
+                "settings.ron",
+                "settings.ron.bak"
+            ]
+        );
+        let bak = fs::read_to_string(tmp.path().join("save-slot-1.ron.bak")).unwrap();
+        assert_eq!(bak, "(gold: 2)");
     }
 
     #[test]

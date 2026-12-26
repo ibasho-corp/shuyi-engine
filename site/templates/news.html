@@ -22,5 +22,6 @@
   <p><a href="{{ get_url(path='changelog/') }}">The changelog</a>, every ticket done · <a href="{{ get_url(path='news/atom.xml', trailing_slash=false) }}">The feed (Atom)</a>
   {%- set tags = get_taxonomy(kind="tags", required=false) %}
   {%- if tags and tags.items %} · <a href="{{ tags.permalink | safe }}">Posts by tag</a>{% endif %}</p>
+  <p><a href="{{ get_url(path='changes/atom.xml', trailing_slash=false) }}">The change feed (Atom)</a>: every change a game sees, as it lands on <code>main</code>.</p>
 </article>
 {% endblock content %}

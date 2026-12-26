@@ -13,12 +13,17 @@
 //! and not inside those of a terrain its layer skips. It is drawn at its
 //! own size (times the zoom), placed by its point and its layer's offset,
 //! so it may cover more than the four tiles round its point.
+//!
+//! Every picture goes through the skin's [`TileMotion`] first, at its
+//! tile's place on the map and the scene's clock: a picture with a clip
+//! shows the clip's frame then, and the tint over a tile has the shape of
+//! the frame shown.
 
 use crate::prelude::*;
 use alloc::collections::BTreeSet;
 use shuyi_assets::image::{ImageId, ImageRect, Picture};
 use shuyi_assets::tileset::{CornerLayer, Layer, Look, TerrainTiles, TileLayer};
-use shuyi_core::TerrainId;
+use shuyi_core::{Pos, TerrainId};
 
 use super::{side, tile_sprite};
 use crate::frame::color::{EngineColor, Rgb, to_channel};
@@ -28,6 +33,7 @@ use crate::frame::glyph_buffer::{
 use crate::grid::corners::{Shown, mix_of};
 use crate::grid::glyph::OVERLAY_BLEND;
 use crate::grid::layout::Grid;
+use crate::grid::motion::TileMotion;
 use crate::grid::ranges::RangeShow;
 
 /// How far a range's outline and a raised tile's lit edges go from its
@@ -39,10 +45,12 @@ use crate::grid::skin::Looks;
 
 /// Paints `scene`'s ground in `grid` from `terrain`'s tiles, in the look
 /// the scene's map asks for (the tiles' own if they lack that one) and in
-/// its light (as the pictures are, if `looks` has no such light).
+/// its light (as the pictures are, if `looks` has no such light), its
+/// pictures moving as `motion` says.
 pub(super) fn paint<U>(
     looks: &Looks,
     terrain: &TerrainTiles,
+    motion: &TileMotion,
     scene: &MapScene<U>,
     grid: &Grid,
     show: RangeShow,
@@ -60,12 +68,14 @@ pub(super) fn paint<U>(
         look: terrain.look(&scene.look.tiles),
         shown: Shown::of(scene),
         tints: scene.tints(),
+        motion,
     };
     ground.paint_tiles(buf);
     for layer in &ground.look.layers {
         match layer {
             Layer::Corners(layer) => ground.paint_corners(layer, buf),
             Layer::Tiles(layer) => ground.paint_singles(layer, buf),
+            _ => {}
         }
     }
     ground.paint_props(buf);
@@ -85,6 +95,8 @@ struct Ground<'a, U> {
     paint: Paint,
     /// The ranges on each tile.
     tints: Tints,
+    /// The pictures that move, on the scene's clock.
+    motion: &'a TileMotion,
 }
 
 impl<U> Ground<'_, U> {
@@ -118,11 +130,25 @@ impl<U> Ground<'_, U> {
         }
     }
 
+    /// What `still` shows on the map tile `at`, at the scene's clock.
+    fn moving(&self, still: ImageRect, at: Pos) -> ImageRect {
+        self.motion.picture(still, at, self.scene.clock_ms)
+    }
+
+    /// What `still` shows on the tile `dx` right of and `dy` below the
+    /// view's first, at the scene's clock.
+    fn moving_at(&self, still: ImageRect, dx: i32, dy: i32) -> ImageRect {
+        let origin = self.scene.origin;
+        let at = Pos::new(origin.x.saturating_add(dx), origin.y.saturating_add(dy));
+        self.moving(still, at)
+    }
+
     /// The own picture of the terrain shown on the tile `dx` right of and
-    /// `dy` below the view's first, if the look has one.
+    /// `dy` below the view's first, if the look has one, as it shows now.
     fn own(&self, dx: i32, dy: i32) -> Option<Picture> {
         let id = self.shown.at(dx, dy)?;
-        self.look.tiles.get(&id).map(|&rect| self.picture(rect))
+        let &still = self.look.tiles.get(&id)?;
+        Some(self.picture(self.moving_at(still, dx, dy)))
     }
 
     /// Each tile's own picture.
@@ -149,9 +175,11 @@ impl<U> Ground<'_, U> {
         let image = layer.image.unwrap_or(self.image);
         for (i, j) in (0..=down).flat_map(|j| (0..=across).map(move |i| (i, j))) {
             let mix = mix_of(self.shown.corners(i, j), &layer.of);
-            let Some(rect) = layer.tiles.get(usize::from(mix)).copied().flatten() else {
+            let Some(still) = layer.tiles.get(usize::from(mix)).copied().flatten() else {
                 continue;
             };
+            // It moves as the tile right of and below its point.
+            let rect = self.moving_at(still, i, j);
             let dest = Rect::new(
                 (left + i * w - w / 2).saturating_add(ox.saturating_mul(zoom)),
                 (top + j * h - h / 2).saturating_add(oy.saturating_mul(zoom)),
@@ -211,7 +239,8 @@ impl<U> Ground<'_, U> {
                 .is_some_and(|id| layer.of.contains(&id))
             {
                 let sides = mix_of(self.shown.sides(dx, dy), &layer.beside);
-                let picture = self.picture(layer.picture(sides));
+                let still = layer.picture(sides);
+                let picture = self.picture(self.moving_at(still, dx, dy));
                 buf.add_sprite(self.sprite(picture, rect));
             }
         }
@@ -230,9 +259,10 @@ impl<U> Ground<'_, U> {
         let mut props: Vec<_> = self.scene.look.props.iter().collect();
         props.sort_by_key(|&(&(x, y), _)| (y, x));
         for (&(x, y), name) in props {
-            let Some(&rect) = self.look.props.get(name) else {
+            let Some(&still) = self.look.props.get(name) else {
                 continue;
             };
+            let rect = self.moving(still, Pos::new(x, y));
             let Some(dest) = self.prop_rect(x, y, rect) else {
                 continue;
             };
@@ -377,6 +407,7 @@ mod tests {
     use super::*;
     use crate::frame::glyph_buffer::Item;
     use crate::grid::layout::px_rect;
+    use crate::grid::motion::TilePhase;
     use crate::grid::skin::GridSkin;
     use crate::grid::sprite::SpriteSkin;
     use crate::grid::sprite::src_rect;
@@ -385,6 +416,7 @@ mod tests {
     use crate::toy::grid::{
         BRIDGE, Cards, GRASS, Kit, Piece, WATER, layered, mix_rect, sprite, tiles, with_indoor,
     };
+    use shuyi_assets::anim::{AnimationClip, ClipFrame};
     use shuyi_assets::tileset::MIXES;
 
     /// 9 × 5 cells: 72 × 80 px, so 3 × 3 tiles of 24 px with 4 px to
@@ -1102,6 +1134,170 @@ mod tests {
         let mut scene = view(["...", "...", "..."]);
         scene.tiles[4].becomes = Some(TerrainId(999));
         assert_eq!(painted(&kit, &s, &scene).sprites().len(), 8);
+    }
+
+    /// The second frame of `still`'s clip: a rectangle of its size no
+    /// picture of the toy's has.
+    const fn second(still: ImageRect) -> ImageRect {
+        ImageRect {
+            x: still.x + 1000,
+            ..still
+        }
+    }
+
+    /// Each of `stills` playing itself then [`second`], 200 ms each.
+    fn two_frames(stills: &[ImageRect], phase: TilePhase) -> TileMotion {
+        let mut motion = TileMotion::new();
+        for &still in stills {
+            let frames = [still, second(still)].map(|show| ClipFrame { show, ms: 200 });
+            motion.insert(still, AnimationClip::new(frames.to_vec()), phase);
+        }
+        motion
+    }
+
+    /// The sprites of `buf`, each of `stills` in their sources swapped for
+    /// its second frame.
+    fn swapped(buf: &GlyphBuffer, stills: &[ImageRect]) -> Vec<Sprite> {
+        let swaps: Vec<(PxRect, PxRect)> = stills
+            .iter()
+            .map(|&r| (src_rect(r), src_rect(second(r))))
+            .collect();
+        let swap = |src: PxRect| swaps.iter().find(|s| s.0 == src).map_or(src, |s| s.1);
+        let sprites = buf.sprites();
+        sprites
+            .iter()
+            .map(|&s| Sprite {
+                src: swap(s.src),
+                ..s
+            })
+            .collect()
+    }
+
+    #[test]
+    fn together_every_kind_of_picture_plays_its_clip_on_the_scenes_clock() {
+        let kit = Kit::new();
+        let water = tiles(kit.tiles_image()).look.tiles[&WATER];
+        // A terrain's own picture, a corner layer's, a tile layer's (the
+        // bridge between water) and a placed picture's.
+        let stills = [water, mix_rect(0b0001), mix_rect(0), LAMP];
+        let still = with_lamp(layered(kit.tiles_image()), LAMP);
+        let moving = still
+            .clone()
+            .with_motion(two_frames(&stills, TilePhase::Together));
+        let lake = placed(view(["...", ".~.", "..."]), "lamp", &[(2, 2)]);
+        for mut scene in [lake, view(["...", "~=~", "..."])] {
+            for clock in [0, 199, 200, 399, 400] {
+                scene.clock_ms = clock;
+                let (before, now) = (
+                    painted(&kit, &still, &scene),
+                    painted(&kit, &moving, &scene),
+                );
+                let first = (clock / 200) % 2 == 0;
+                if first {
+                    assert_eq!(now, before, "{clock}");
+                } else {
+                    assert_eq!(now.sprites(), swapped(&before, &stills), "{clock}");
+                    assert_ne!(now, before, "{clock}");
+                }
+            }
+        }
+        // Every kind was drawn: each still is in one of the scenes.
+        let lake = placed(view(["...", ".~.", "..."]), "lamp", &[(2, 2)]);
+        let both = [lake, view(["...", "~=~", "..."])].map(|mut scene| {
+            scene.clock_ms = 200;
+            painted(&kit, &moving, &scene)
+        });
+        for r in stills {
+            let shown = both
+                .iter()
+                .any(|buf| buf.sprites().iter().any(|s| s.src == src_rect(second(r))));
+            assert!(shown, "{r:?}");
+        }
+        // The glyph skin's ground has no pictures to move.
+        let glyphs = sprite(None).with_motion(two_frames(&stills, TilePhase::Together));
+        let mut scene = view(["...", ".~.", "..."]);
+        scene.clock_ms = 200;
+        assert_eq!(
+            painted(&kit, &glyphs, &scene),
+            painted(&kit, &sprite(None), &scene)
+        );
+    }
+
+    /// A 3 × 3 view of water from `origin`.
+    fn sea(origin: Pos, clock_ms: u64) -> MapScene<Piece> {
+        let mut scene = MapScene::new(origin, (3, 3));
+        scene.set_terrain(|_| Some(WATER));
+        scene.clock_ms = clock_ms;
+        scene
+    }
+
+    #[test]
+    fn by_tile_each_map_tile_keeps_its_own_frame_as_the_view_pans() {
+        let kit = Kit::new();
+        let water = tiles(kit.tiles_image()).look.tiles[&WATER];
+        let skin = sprite(Some(tiles(kit.tiles_image())))
+            .with_motion(two_frames(&[water], TilePhase::ByTile));
+        // Each tile's own picture: `a` the still, `b` the second frame, a
+        // row of the view at a time.
+        let frames = |scene: &MapScene<Piece>| -> String {
+            let buf = painted(&kit, &skin, scene);
+            let mut rows = Vec::new();
+            for row in buf.sprites()[..9].chunks(3) {
+                let row = row
+                    .iter()
+                    .map(|s| if s.src == src_rect(water) { 'a' } else { 'b' });
+                rows.push(row.collect::<String>());
+            }
+            rows.join(" ")
+        };
+        let at_0 = frames(&sea(p(0, 0), 0));
+        assert_eq!(at_0, BY_TILE_AT_0);
+        assert!(at_0.contains('a') && at_0.contains('b'));
+        // Panned one tile right: each map tile shows what it showed.
+        let panned = frames(&sea(p(1, 0), 0));
+        let shifted = |s: &str| -> String {
+            s.split(' ')
+                .map(|row| &row[1..])
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let cut = |s: &str| -> String {
+            s.split(' ')
+                .map(|row| &row[..2])
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(cut(&panned), shifted(&at_0));
+        // A clock half a cycle on swaps every tile.
+        let later = frames(&sea(p(0, 0), 200));
+        let flipped: String = at_0
+            .chars()
+            .map(|c| match c {
+                'a' => 'b',
+                'b' => 'a',
+                c => c,
+            })
+            .collect();
+        assert_eq!(later, flipped);
+    }
+
+    /// The frames of the view of water from (0, 0) at clock 0, by tile.
+    const BY_TILE_AT_0: &str = "aba bab bab";
+
+    #[test]
+    fn the_tint_over_a_moving_tile_has_the_shape_of_the_frame_shown() {
+        let kit = Kit::new();
+        let water = tiles(kit.tiles_image()).look.tiles[&WATER];
+        let skin = shore(&kit).with_motion(two_frames(&[water], TilePhase::Together));
+        let mut scene = view(["...", ".~.", "..."]);
+        scene.tint([p(1, 1)], MOVE);
+        for (clock, src) in [(0, src_rect(water)), (200, src_rect(second(water)))] {
+            scene.clock_ms = clock;
+            let buf = painted(&kit, &skin, &scene);
+            let wash = *buf.sprites().last().unwrap();
+            assert_eq!(wash.paint, Paint::Solid(kit.looks().range(MOVE)));
+            assert_eq!((wash.src, wash.dest), (src, Rect::new(24, 28, 24, 24)));
+        }
     }
 
     #[test]

@@ -18,5 +18,18 @@
         // The bought packs as they came, which `--library` brings too.
         library: "library",
         no_access: "{{private_url}} is the private repository of {{name}}'s files: without access to it, the game builds and runs on its public files (crates/game/files/). Ask its owner for access, or sign in to git as someone who has it.",
+        // `cargo shuyi check-leaks`, which CI runs: no tracked file quotes a
+        // line of the private scripts or a row of the private maps, and no
+        // job that checks them out caches `target/` or uploads an artifact
+        // but these. Its other rules (`phrase`, `short`, `row`, `unsearched`,
+        // `action`) keep their defaults.
+        leaks: (
+            uploads: [
+                // A release's package (export.yml), which publishes the
+                // private files inside the program anyway: uploaded as it
+                // is from a private repository, sealed from a public one.
+                (workflow: "export.yml", job: "export", artifact: "package-${{ inputs.target }}"),
+            ],
+        ),
     ),
 )

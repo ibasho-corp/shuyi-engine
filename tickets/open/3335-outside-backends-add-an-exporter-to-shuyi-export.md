@@ -3,7 +3,7 @@ id: "3335"
 title: "A backend outside this repository adds an exporter to shuyi export: a shuyi-export-<id> program on PATH, with the CLI's own checks run around it"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -26,16 +26,16 @@ gate, the path search of a release build and the run step all go
 through one closed list:
 
 ```rust
-// crates/cli/src/export.rs:210
+// crates/cli/src/export.rs:222
 static EXPORTERS: [&dyn Exporter; 5] = [
     &desktop::WINDOWS, &desktop::LINUX, &desktop::MACOS, &web::WEB, &playdate::PLAYDATE,
 ];
 ```
 
 `export::find`, `export::ids` and `export::exporters` read only that
-list (`crates/cli/src/export.rs:218-234`), and
+list (`crates/cli/src/export.rs:230-246`), and
 `contract::export::export` answers `no-exporter` (`SH3010`) for any
-other target (`crates/cli/src/contract/export.rs:447-454`). A game may
+other target (`crates/cli/src/contract/export.rs:465-473`). A game may
 add its own target profile (`shuyi.ron`'s `target_profiles`,
 `crates/cli/src/project.rs:135`), so `check --target switch` can pass
 today, and then nothing can package it.
@@ -67,10 +67,21 @@ A test exporter in this repository keeps the seam working, so nothing
 private is needed to test it.
 
 The game is unaffected. It pins engine `50472bbc`, and
-`gh search code --repo Zafnok/visions-of-shuyi 'shuyi_cli::export'`
+`gh search code --repo ibasho-corp/visions-of-shuyi 'shuyi_cli::export'`
 finds only `shuyi_cli::export::playdate::audio`
 (`crates/tools/src/playdate_audio.rs`). It names neither `find`,
 `exporters` nor `Exporter`.
+
+**In a game's release CI** a program on `PATH` has a gap of its own. The
+template's `release.yml` runs `export --plan` on a fresh hosted runner
+that has no `shuyi-export-<id>`. The plan then only adds a limit ("checked
+but not packaged"), so a tag releases without that package: the run is
+green, and only the job's summary says so. Nothing in `release.yml` or
+`export.yml` installs the program. No outside backend exists yet, and many
+console SDKs can't be installed on a hosted runner, so an exporter that CI
+only checks (`InCi::CheckOnly`) is a normal answer, not a failure.
+
+Amended 2026-12-22 (audit): the facts that depend on the export move from `describe` to `cargo-args`, `lld_flags` joins them, and release CI's missing program is handled in the split's part.
 
 ## Nick input
 
@@ -89,9 +100,10 @@ None.
   - what an outside exporter can't do yet;
   - the option weighed and refused: exporters registered from the
     game's tool program through `GameTools`. `export --plan` runs
-    without that program (`in_tools`, `crates/cli/src/lib.rs:279`), so
-    release CI would never see them. And a backend would be tied into
-    every game's tool program, not installed once.
+    without that program (`crates/cli/src/lib.rs:543-545`), so
+    release CI could never see them, where a program can be installed
+    first. And a backend would be tied into every game's tool program,
+    not installed once.
 - **Finding it.** Built-in ids are never looked up on `PATH`: a
   `shuyi-export-windows` on `PATH` is ignored, and `export` says so in a
   limit. For any other target, `export` and `export --plan` look for
@@ -102,14 +114,16 @@ None.
   request and one answer per run, and its messages are contract types
   with schemas in `crates/cli/schemas/` (ADR-0022):
   - `describe`: the protocol version, the engine version it was built
-    against, and the facts the trait gives today: `id`, `profile`,
-    `host`, `container`, `ci`, `triples`, `rustflags` of each triple,
-    `builds_a_program`,
-    `takes_export_part`, `strips_symbols`, `panic`, whether it has a
-    run step, and `bakes_pack` (whether the CLI bakes the game's pack
-    for it first).
-  - `cargo-args`: given the project's root and the `ExportInput`, the
-    `cargo` arguments of each build (`Exporter::cargo_args`).
+    against, and the trait's facts that depend on no export: `id`,
+    `profile`, `host`, `container`, `ci`, `triples`, `rustflags` of each
+    triple, `builds_a_program`, `takes_export_part`, `panic`, whether it
+    has a run step, and `bakes_pack` (whether the CLI bakes the game's
+    pack for it first).
+  - `cargo-args`: given the project's root and the `ExportInput`, what
+    the trait answers for one `ExportCx`: each build's `cargo` arguments
+    (`Exporter::cargo_args`) with its `lld_flags`, and `strips_symbols`.
+    `live_link::refuse` resolves each build with its `lld_flags`, so
+    without them the check could read other features than the build has.
   - `export`: given the same, the `ExportReport` and the `Shipped`
     list.
   - `run`: given the export's folder and its report, the run step.
@@ -126,6 +140,8 @@ None.
   order `contract::export::export` runs them for a built-in exporter:
   - `check --target <profile>` first;
   - the disclosure part's problems;
+  - with 3399 done, the program's `ready`, then the files beside the
+    package;
   - `live_link::refuse` on the program's `cargo-args` (no debug
     feature);
   - `ExportCx::bake_pack` with the game's tools when `bakes_pack` is
@@ -136,8 +152,26 @@ None.
     `paths::check_pack` on a pack) on every file in `Shipped`;
   - then `export-report.json` written by the CLI.
   An outside program can't skip a check by leaving it out.
+- **Either order with 3399:** if 3399 is done, the protocol gains two
+  requests, `ready` (what will stop this export on this machine,
+  `Exporter::ready`) and `outputs` (the names it writes in the export's
+  folder, `Exporter::outputs`), the proxy passes them on, and the CLI
+  asks them where it asks a built-in exporter: right after
+  `ExportCx::of`, before `live_link::refuse`. If not, nothing to do (3399
+  adds both methods with defaults that say nothing, and extends the
+  protocol).
 - `export --plan` lists an outside exporter's `PlannedExport` from its
   `describe`, for each target in `shuyi.ron` with no built-in exporter.
+- **Release CI** (with `--plan`, in the split's part):
+  - a target in `shuyi.ron` may say `exporter: "outside"`, a new optional
+    field with its schema, its docs and its place in `check`;
+  - `export --plan --tag` then fails, naming the program, when the program
+    isn't found. Without the field it stays today's limit. An exporter
+    whose `ci` is `CheckOnly` is listed as such and fails nothing;
+  - the template's plan job and `export.yml` run the game's
+    `scripts/install-exporters.sh` first, when the game has one
+    (`hashFiles(…) != ''`, as for the private files). The engine's own
+    `export.yml` is byte-equal and moves too.
 - **`shuyi_cli::export::outside::serve(exporter: &dyn Exporter) -> u8`**,
   the program's side: it reads the request, answers it with the
   exporter's methods and returns the exit code. A private backend
@@ -173,17 +207,22 @@ None.
   plans the Switch.
 - Contract operations, importers, bake steps and settings rows from
   modules, and a backend conformance harness: 3519.
-- The extension traits' semver policy before 2005 freezes them: 3518.
-  This ticket versions its own protocol, and that is all.
+- The extension traits' semver policy: ADR-0192 (3518, done) keeps
+  `Exporter` on the engine's one version. This ticket versions its own
+  protocol, and that is all.
 - Installing an exporter with `shuyi add`. 2526 adds module crates, not
   programs. An outside exporter is a program the developer puts on
   `PATH`, as with a cargo subcommand.
 - Changing any built-in exporter's behaviour.
 
-**Estimated size:** about 1,400 lines (code 650, tests 450, docs 300).
+**Estimated size:** about 1,600 lines (code 740, tests 530, docs 330;
+estimated: 200 of them are release CI's).
 
 **Split:** past 1,000 lines, split off steps 6 and 7 (`export --plan`
-listing outside exporters, and the run step) into a new ticket.
+listing outside exporters, release CI, and the run step) into a new
+ticket, with their acceptance boxes. The size says this will happen: write
+that ticket first. In between, the docs say that a tag releases without
+an outside package.
 
 ## Implementation steps
 
@@ -211,7 +250,8 @@ listing outside exporters, and the run step) into a new ticket.
    message to name `shuyi-export-<id>`.
 6. `contract::export::plan`: for each target in `config.targets` with
    no built-in exporter, ask `describe` of `shuyi-export-<id>` if there
-   is one, and list it. Keep the limit for a target with neither.
+   is one, and list it. Keep the limit for a target with neither. Then
+   release CI: the field, the failing `--plan --tag`, the two workflows.
 7. The run step: `Exporter::run` on the proxy sends `run` when
    `describe` says there is one. Otherwise it gives today's
    `NoRunStep`.
@@ -233,6 +273,9 @@ listing outside exporters, and the run step) into a new ticket.
 - [ ] A fixture whose `cargo-args` turns on a debug feature is refused
       before its `export` runs (it writes a marker file if it runs, and
       the test finds none).
+- [ ] The `lld_flags` a fixture answers in `cargo-args` reach the
+      resolution `live_link::refuse` runs (a unit test on what the proxy
+      hands `resolve`).
 - [ ] A fixture that ships a file the game's `disclosure` part denies
       gets it removed and answers `SH3012`, as a built-in exporter does.
 - [ ] A `--release` fixture that ships a file holding the project's
@@ -246,6 +289,10 @@ listing outside exporters, and the run step) into a new ticket.
       container, ci) for a game with a `fixture` target, and still
       gives the "not packaged" limit for a target with no exporter at
       all.
+- [ ] `export --plan --tag` fails, naming the program, for a target with
+      `exporter: "outside"` and no program on `PATH`; it passes with the
+      limit when the field is absent, and when the fixture answers
+      `CheckOnly`.
 - [ ] `export fixture --run` runs the fixture's run step.
 - [ ] The schemas of the protocol's messages are in
       `crates/cli/schemas/`, and the schema check passes.

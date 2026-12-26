@@ -1,7 +1,7 @@
 //~ `Voice` is not a voice clip's variant
 //~ write `impl ClipVariant for Voice`, or use `()`
 //~ a game with no voices uses `()`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/assets-and-formats/#voices
+//~ https://shuyi.dev/learn/book/assets-and-formats/#voices
 //! A game's code with its voices, their `impl ClipVariant` missing (ticket 2510).
 
 use shuyi::assets::dialogue::LineId;

@@ -3,7 +3,8 @@ id: "3444"
 title: "An edition's cut list in shuyi_embed: leave out files and folders, keep some back, keep only named entries of a RON file, swap a text, strip RON comments"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -16,7 +17,7 @@ completed:
 ## Context
 
 - **The game ticket:** game#1401
-  (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1401-the-demo-cut-on-the-engines-cut-list.md`),
+  (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1401-the-demo-cut-on-the-engines-cut-list.md`),
   from the game's third engine-friction sweep, game#1397 (row C2). It is
   not a blocker.
 - **The job:** build a smaller edition of a game (a demo, a trial, a

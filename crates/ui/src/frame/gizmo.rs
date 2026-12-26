@@ -232,6 +232,7 @@ impl GizmoShape {
 /// shape, the colour the debug skin gave its role, and the part of the
 /// frame it is drawn in.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
 pub struct GizmoItem {
     /// The id of its channel (`grid`).
     pub channel: &'static str,

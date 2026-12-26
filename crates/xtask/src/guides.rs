@@ -12,7 +12,7 @@
 //! - `Tickets:` the tickets that build it, by id, `, ` between (none for a
 //!   ready guide with nothing left to build).
 //!
-//! [`check`], run by `cargo xtask check-modules` after the modules, fails on:
+//! [`check`], run by `cargo xtask check-guides`, fails on:
 //!
 //! 1. a guide whose facts don't read;
 //! 2. an answer a guide names that `docs/modules.ron` doesn't have;
@@ -54,7 +54,7 @@ const SECTION: &str = "content/learn/book/guides";
 pub const DOC_TESTS: &str = "crates/shuyi/src/lib.rs";
 
 /// Where a relative link that leaves the guides points on the site.
-const BLOB: &str = "https://github.com/Zafnok/shuyi-engine/blob/main/";
+const BLOB: &str = "https://github.com/ibasho-corp/shuyi-engine/blob/main/";
 
 /// The concerns every answer of which needs a direction guide, with the
 /// answers left out: `flat` is every 2D direction's drawing.
@@ -183,7 +183,7 @@ pub fn facts(name: &str, text: &str) -> Result<Facts, String> {
 
 /// `text` with each Markdown link's target, `[…](target)`, made `f`'s,
 /// outside its fenced blocks and its code spans.
-fn map_links(text: &str, mut f: impl FnMut(&str) -> String) -> String {
+pub fn map_links(text: &str, mut f: impl FnMut(&str) -> String) -> String {
     let mut out = String::new();
     let mut fenced = false;
     for line in text.lines() {
@@ -442,15 +442,14 @@ pub fn run(root: &Path, concerns: &Concerns) -> Vec<String> {
 }
 
 /// Checks the guides of the repository at `root` against its concerns,
-/// `docs/modules.ron`: `cargo xtask check-modules`' part.
+/// `docs/modules.ron`: `cargo xtask check-guides`.
 pub fn run_repo(root: &Path) -> Vec<String> {
     let concerns = fs::read_to_string(root.join(CONCERNS))
         .map_err(|e| format!("{CONCERNS}: {e}"))
         .and_then(|text| parse_concerns(&text));
     match concerns {
         Ok(concerns) => run(root, &concerns),
-        // `modules::run` reports the concerns' file.
-        Err(_) => Vec::new(),
+        Err(e) => vec![e],
     }
 }
 
@@ -562,6 +561,11 @@ pub fn site_pages(readme: &str, guides: &[(String, String)]) -> Vec<(String, Str
     let _ = writeln!(index, "description = {}", toml_string(&description(readme)));
     index.push_str(
         "sort_by = \"weight\"\ntemplate = \"guides.html\"\npage_template = \"chapter.html\"\n\
+         \n\
+         # llms-full.txt lists each guide's page rather than holds it: an agent\n\
+         # reads the one of its kind of game, by name (cargo xtask llms).\n\
+         [extra]\n\
+         lookup = true\n\
          +++\n\n",
     );
     index.push_str(

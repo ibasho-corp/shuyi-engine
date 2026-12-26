@@ -2,10 +2,11 @@
 //! target's display shows, how fast it runs, what the player can press,
 //! what a game may spend there, how much motion it shows
 //! ([`GraphicsTier`]), and which platform backend builds it. The
-//! engine's profiles are the files of `targets/` at the repository's root
-//! (`playdate.ron`, `steam-deck.ron`, …); a game adds one, or overrides
+//! engine's profiles are the files of this crate's `targets/`
+//! (`playdate.ron`, `steam-deck.ron`, …), embedded as [`BUILTIN`] and read
+//! by id with [`builtin`]; a game adds one, or overrides
 //! one by its id, with a file of its own. As a format (ADR-0007):
-//! [`TargetRon`].
+//! [`TargetRon`]. A moving look's stills on each tier are [`Motion`].
 //!
 //! Every unit is an integer: pixels are `u16`, milliseconds `u32`, bytes
 //! and instructions `u64`.
@@ -16,9 +17,47 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ContentError;
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::keymap::Button;
 use crate::ron::parse_ron_implicit_some;
+
+mod motion;
+
+pub use motion::{Drawn, Motion, Show, Still, StillsReport, check};
+
+/// The engine's own profiles, by id: each one's file in `targets/`, whole.
+/// [`builtin`] reads one.
+pub const BUILTIN: &[(&str, &str)] = &[
+    ("android", include_str!("../targets/android.ron")),
+    ("desktop", include_str!("../targets/desktop.ron")),
+    ("ios", include_str!("../targets/ios.ron")),
+    ("playdate", include_str!("../targets/playdate.ron")),
+    ("steam-deck", include_str!("../targets/steam-deck.ron")),
+    ("switch", include_str!("../targets/switch.ron")),
+    ("web", include_str!("../targets/web.ron")),
+];
+
+/// The engine's own profile `id`, read and checked, its errors shown as
+/// `targets/<id>.ron`'s. An id not in [`BUILTIN`] is an error naming those
+/// that are.
+///
+/// ```
+/// let playdate = shuyi_assets::target::builtin("playdate").unwrap();
+/// assert_eq!(playdate.id, "playdate");
+/// assert!(shuyi_assets::target::builtin("nope").is_err());
+/// ```
+pub fn builtin(id: &str) -> Result<TargetProfile, Vec<ContentError>> {
+    let file = format!("targets/{id}.ron");
+    let Some((_, source)) = BUILTIN.iter().find(|(known, _)| *known == id) else {
+        let known: Vec<&str> = BUILTIN.iter().map(|(known, _)| *known).collect();
+        let message = format!(
+            "the engine has no profile \"{id}\": it has {}",
+            known.join(", ")
+        );
+        return Err(vec![ContentError::new(file, message)]);
+    };
+    TargetProfile::from_source(&file, id, source)
+}
 
 impl AssetKind for TargetProfile {
     const NAME: &str = "target profile";
@@ -29,28 +68,20 @@ impl AssetKind for TargetProfile {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TargetRon;
 
-impl Format for TargetRon {
+impl TextFormat for TargetRon {
     type Asset = TargetProfile;
 
     fn id(&self) -> &'static str {
         "target-ron"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<TargetProfile, Vec<ContentError>> {
-        TargetProfile::from_source(file.shown(), file.stem(), text(file, bytes)?)
+        TargetProfile::from_source(file.shown(), file.stem(), text)
     }
 }
 
@@ -183,6 +214,9 @@ pub enum Quit {
 /// keeps to, not a limit the engine enforces: the engine draws what a
 /// skin gives it.
 ///
+/// A look's data says that tier and its stills as a [`Motion`], and
+/// [`Motion::drawn`] says what a skin draws on a tier.
+///
 /// A set that grows (ADR-0039 kind 6), a profile's field
 /// ([`TargetProfile::graphics`]) and a platform fact.
 #[derive(
@@ -271,7 +305,7 @@ pub struct FrameRate {
 /// What the player can press on a target (ADR-0008 §3), data read from a
 /// file (ADR-0039 kind 5): in code, start from `Input::default()` and
 /// assign the fields.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 #[non_exhaustive]
 pub struct Input {
@@ -293,6 +327,39 @@ pub struct Input {
     pub touch: bool,
     /// Whether a keyboard exists.
     pub keyboard: bool,
+    /// The longest time from a pointer's press to the next for the two to
+    /// be a double click, in milliseconds: 400 left out
+    /// ([`Input::DOUBLE_CLICK_MS`]).
+    pub double_click_ms: u32,
+    /// The furthest apart the two presses of a double click may be, in
+    /// console pixels each way: 4 left out ([`Input::DOUBLE_CLICK_PX`]).
+    pub double_click_px: u16,
+}
+
+impl Input {
+    /// A profile's [`double_click_ms`](Self::double_click_ms) when it says
+    /// none: 24 frames at 60 a second.
+    pub const DOUBLE_CLICK_MS: u32 = 400;
+    /// A profile's [`double_click_px`](Self::double_click_px) when it says
+    /// none.
+    pub const DOUBLE_CLICK_PX: u16 = 4;
+}
+
+impl Default for Input {
+    /// Nothing to press, and the double click's own defaults.
+    fn default() -> Self {
+        Self {
+            buttons: Vec::new(),
+            chords: Vec::new(),
+            axes: Vec::new(),
+            system_menu_slots: 0,
+            pointer: false,
+            touch: false,
+            keyboard: false,
+            double_click_ms: Self::DOUBLE_CLICK_MS,
+            double_click_px: Self::DOUBLE_CLICK_PX,
+        }
+    }
 }
 
 /// What a game may spend on a target (ADR-0008 §6). A budget left out is
@@ -501,7 +568,7 @@ pub(crate) mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::format::Formats;
+    use crate::format::{Format, Formats, TEXT_MAX_BYTES};
 
     /// A whole profile, with `extra` added to its display.
     pub(crate) fn profile(id: &str, display_extra: &str) -> String {
@@ -523,6 +590,35 @@ pub(crate) mod tests {
             .map_err(|e| e.iter().map(ToString::to_string).collect())
     }
 
+    /// Every file of `targets/`, and nothing else, each reading under its id.
+    #[test]
+    fn the_built_in_profiles_are_the_files_of_targets() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("targets");
+        let mut files: Vec<String> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        let ids: Vec<String> = BUILTIN.iter().map(|(id, _)| format!("{id}.ron")).collect();
+        assert_eq!(files, ids);
+        for (id, source) in BUILTIN {
+            let profile = builtin(id).unwrap();
+            assert_eq!(profile.id, *id);
+            let file = format!("targets/{id}.ron");
+            assert_eq!(Ok(profile), TargetProfile::from_source(&file, id, source));
+        }
+    }
+
+    #[test]
+    fn an_id_the_engine_has_no_profile_of_is_an_error_naming_those_it_has() {
+        let errors = builtin("nope").unwrap_err();
+        let said: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        assert_eq!(said.len(), 1);
+        assert!(said[0].contains("targets/nope.ron"), "{said:?}");
+        assert!(said[0].contains("\"nope\""), "{said:?}");
+        assert!(said[0].contains("desktop, ios, playdate"), "{said:?}");
+    }
+
     #[test]
     fn a_profile_reads_with_optional_fields_as_plain_values() {
         let p = read("small", &profile("small", "")).unwrap();
@@ -538,6 +634,30 @@ pub(crate) mod tests {
         assert_eq!((p.quit, p.display.windowed), (Quit::Game, false));
         // And from before `graphics`: everything moves.
         assert_eq!(p.graphics, GraphicsTier::Full);
+        // And from before the double click's thresholds: the defaults.
+        assert_eq!(
+            (p.input.double_click_ms, p.input.double_click_px),
+            (Input::DOUBLE_CLICK_MS, Input::DOUBLE_CLICK_PX)
+        );
+        assert_eq!((Input::DOUBLE_CLICK_MS, Input::DOUBLE_CLICK_PX), (400, 4));
+        assert_eq!(Input::default().double_click_ms, 400);
+    }
+
+    #[test]
+    fn a_profile_says_its_double_clicks_time_and_distance() {
+        let source = profile("small", "").replace(
+            "system_menu_slots: 3",
+            "system_menu_slots: 3, double_click_ms: 500, double_click_px: 12",
+        );
+        let p = read("small", &source).unwrap();
+        assert_eq!(
+            (p.input.double_click_ms, p.input.double_click_px),
+            (500, 12)
+        );
+        // One alone keeps the other's default.
+        let source = profile("small", "").replace("system_menu_slots: 3", "double_click_px: 0");
+        let p = read("small", &source).unwrap();
+        assert_eq!((p.input.double_click_ms, p.input.double_click_px), (400, 0));
     }
 
     #[test]
@@ -670,7 +790,7 @@ pub(crate) mod tests {
             &DecodeCx::new(),
         );
         assert_eq!(p.map(|p| p.id), Ok("small".to_owned()));
-        assert_eq!(TargetRon.max_bytes(), TEXT_MAX_BYTES);
+        assert_eq!(Format::max_bytes(&TargetRon), TEXT_MAX_BYTES);
     }
 
     proptest! {

@@ -1,11 +1,12 @@
 ---
 id: "2708"
-title: "Parked: RTS space: a uniform spatial grid rebuilt each step, and its queries"
+title: "RTS space: a uniform spatial grid rebuilt each step, and its queries"
 type: feature
 milestone: "Engine: real-time strategy"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2707"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2708 — RTS space: a uniform spatial grid and its queries
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -27,6 +28,9 @@ step, and a fixed order. Quadtrees and bounding-volume trees lose
 
 It builds on 2707's `UnitTable` and `RtsSim`.
 
+Amended 2026-12-22 (audit): the default cell size counts only the kinds
+that move.
+
 ## Nick input
 
 None.
@@ -35,8 +39,10 @@ None.
 
 **In:**
 - **`shuyi_rts::space::SpatialGrid`:**
-  - the cell size in `Fx`: a setting in `RtsSettings`, by default the
-    largest radius of any loaded kind times two;
+  - the cell size in `Fx`: a setting in `RtsSettings`, by default twice
+    the largest radius among the loaded kinds whose speed is above 0, so
+    a large building doesn't make every cell large. ADR-0015 §4 says the
+    largest unit's diameter: amend it (`write-adr` skill);
   - the bounds: the map's size in world `Fx`. If 2709 is done, from its
     terrain grid; if not, from a new `RtsSettings::map_size`, which 2709
     replaces.

@@ -1,0 +1,61 @@
+// A template with three fixture perspectives, each a trivial stage, and
+// one move a part declares, `fixture-a` to `fixture-b` (ticket 2503). Its
+// `base`, `flow` and `door` are the engine's own template's (templates/
+// shuyi-default), which the test that reads it lays beside these files:
+// the games it makes are the engine template's with these stages.
+Template(
+    id: "perspectives",
+    name: "Three fixture perspectives",
+    version: "1.0.0",
+    engine: ">=0.1, <0.2",
+    license: "MIT OR Apache-2.0",
+    format_version: 1,
+    questions: [
+        Question(
+            id: "fixture-perspective",
+            text: "Which fixture perspectives?",
+            pick: Many,
+            answers: [
+                Answer(id: "fixture-a", text: "a"),
+                Answer(id: "fixture-b", text: "b"),
+                Answer(id: "fixture-c", text: "c"),
+            ],
+            default: ["fixture-a"],
+        ),
+    ],
+    parts: [
+        Part(
+            id: "base",
+            when: Always,
+            files: "base",
+            targets: ["desktop", "web"],
+            flow: Some("flow"),
+            door: Some("door"),
+        ),
+        // Leaving `a` once Confirm was pressed in it takes the game to `b`.
+        Part(
+            id: "stage-fixture-a",
+            when: Picked("fixture-perspective", "fixture-a"),
+            files: "stages/fixture-a",
+            stage: Some("fixture-a"),
+            requires: ["base"],
+            moves: [
+                Move(from: "fixture-a", to: "fixture-b", files: "moves/fixture-a-to-fixture-b"),
+            ],
+        ),
+        Part(
+            id: "stage-fixture-b",
+            when: Picked("fixture-perspective", "fixture-b"),
+            files: "stages/fixture-b",
+            stage: Some("fixture-b"),
+            requires: ["base"],
+        ),
+        Part(
+            id: "stage-fixture-c",
+            when: Picked("fixture-perspective", "fixture-c"),
+            files: "stages/fixture-c",
+            stage: Some("fixture-c"),
+            requires: ["base"],
+        ),
+    ],
+)

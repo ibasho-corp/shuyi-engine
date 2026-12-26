@@ -6,7 +6,7 @@ description: Work one Dependabot PR or one GitHub issue labelled advisory (a Rus
 # Dependency upkeep
 
 A Dependabot PR, or one `advisory`-labelled GitHub issue, is the ticket
-for one PR: an exception to "work one ticket at a time from
+for one PR: an exception to "one ticket per worker from
 `tickets/open/`" (`AGENTS.md` hard rule 1,
 [ADR-0037](../../../docs/adr/0037-dependency-upkeep-dependabot-a-weekly-advisory-check-workflow-audits-and-bot-work-as-its-own-ticket.md) §5).
 There is no ticket file to write or move.
@@ -34,23 +34,62 @@ the bot (`AGENTS.md` rule 11). An `ignore` entry in
    (`gh pr checkout <n>`); push your fixes onto it.
 2. **The `backend` group** (macroquad, miniquad, `quad-*`, `sapp-jsutils`,
    `gilrs*`):
+   - macroquad and `sapp-jsutils` are pinned exactly (`=x.y.z`),
+     at the versions the vendored JS in `crates/cli/web` is from. The PR
+     moves the requirement, the vendored files and the register together:
+     `cargo xtask check-pins` rules 5 and 6 fail until it does (ticket
+     3346);
    - re-vendor the JS as [`crates/cli/web/README.md`](../../../crates/cli/web/README.md)
      says, its local patches to `mq_js_bundle.js`
-     included;
-   - when miniquad moves, check its `WM_DROPFILES` in
-     `src/native/windows.rs`: once it skips a path it can't read and
-     calls `files_dropped_event`, take out `crates/app/src/drops/windows.rs`
-     and its `winapi` dependency, and supersede ADR-0104;
+     included, and move its `Pinned:` lines;
+   - walk [`crates/app/WORKAROUNDS.md`](../../../crates/app/WORKAROUNDS.md),
+     the register of every workaround for macroquad, miniquad and
+     `sapp_jsutils`: for each row, check in the new version what its
+     *Removed by* says (miniquad's `WM_DROPFILES`, the bundle's drop and
+     wheel, …). One the release fixes is taken out with
+     its row, and an ADR it names (ADR-0104) is superseded;
    - search the repository for each old version string and update every
      place that names it (`THIRD_PARTY_ASSETS.md`, that README, any table
      in code);
-   - keep `quad-snd` in `crates/app/Cargo.toml` equal to the one
-     macroquad's `audio` feature uses;
+   - never turn on macroquad's `audio` feature: it is quad-snd, which
+     3079 removed, and an xtask test fails it;
    - run `cargo deny check advisories`, and remove an ignore in
      `deny.toml` that no longer matches anything;
    - build Hello, Grid for the web (`cd examples/hello-grid && cargo shuyi
      web --release`) and open it.
+
+   **The `jxl` group** (`jxl-oxide` and the `jxl-*` crates
+   `crates/assets/Cargo.toml` names itself): when `jxl-frame` moves in
+   `Cargo.lock`, run the ignored test that hands the 2285 regression
+   input to `jxl-oxide` with no walk first, natively and on wasm32 (the
+   `run-gates` skill's *Golden tables* says how to install the target
+   and wasmtime, and sets the runner):
+
+   ```bash
+   cargo test -p shuyi-assets --lib -- --ignored jxl_oxide_alone_refuses_sections_past_4_gib
+   cargo test --target wasm32-wasip1 -p shuyi-assets --lib -- --ignored jxl_oxide_alone_refuses_sections_past_4_gib
+   ```
+
+   - It traps or fails on either: the walk stays. Nothing else to do.
+     With `jxl-frame` 0.13.3 wasm32 traps and a 64-bit target accepts
+     the file in `try_init`.
+   - It passes on both (`try_init` returns an error, no trap): remove the walk,
+     `sections_fit` and its `sections` module in
+     `crates/assets/src/image/codecs.rs`, the four crates beside
+     `jxl-oxide` in `crates/assets/Cargo.toml` (and from its `jpeg-xl`
+     feature) and their row in `docs/formats.md`. Keep
+     `a_jpeg_xl_whose_sections_add_past_4_gib_is_refused_on_every_target`
+     refusing the file from `JpegXlInfo`, `JpegXl` and the standard
+     formats alike, only its expected text changed to the error
+     `jxl-oxide` now gives, and run it on wasm32 too. If any of them now
+     reads the file, the walk stays. Drop the ignored test. No ADR names
+     the walk: supersede nothing.
 3. **A requirement change:**
+   - move the crate in every kept lock with `cargo xtask update-locks -p
+     <crate>` (with `--precise <version>` for a version of your choice),
+     not `cargo update` in the root alone: the tutorial steps and `fuzz/`
+     keep locks of their own, and CI's `lint` job checks the steps'
+     advisories;
    - make the template's requirement follow (every `Cargo.toml.tmpl` under
      `templates/shuyi-default/`, the parts' pieces too: the grid part's
      `stages/top-down-grid/Cargo.toml.tmpl` holds `serde` and `ron`;
@@ -65,22 +104,13 @@ the bot (`AGENTS.md` rule 11). An `ignore` entry in
 4. **Actions:** if Dependabot left a template's pin behind
    (`cargo xtask check-pins` names it), push the bump onto its branch.
    An action keeps one SHA across the repository.
-5. **A job red for a reason beside the bump.** Three are known:
-   - **The sound give-up footprint** (`sound-give-up`, and the xtask
-     test `giving_up_covers_all_the_chain_added`):
-     `tools/sound-parity/footprint.ron` names actions and dependencies
-     by key (a `uses: owner/action@` line stops at the `@`, a
-     `version = ""` matches any version), so a bump of a pin or a
-     version leaves it right. If it fails, the bump moved other text an
-     edit quotes: run `cargo xtask sound-parity give-up`, and change the
-     quoted text it names to the new text, on the PR's branch.
+5. **A job red for a reason beside the bump.** Two are known:
    - **The compile budget** (`compile-times`: a new game's crates over
      `dependencies` in `tools/compile-budget.ron`). Decide: raise it in
      the same PR, with the new count and the crates the bump adds in the
      comment beside it, when the bump is worth them; or refuse the bump
      (step 7) when it only duplicates crates another dependency still
-     builds at the old version. #289 (lewton 0.10) was refused so: the
-     old backend still builds lewton 0.9.
+     builds at the old version.
    - **A moved error column** (a test pins a parser's error position,
      as `shuyi-assets`' tests pin `ron`'s): check that the message
      itself, beside the position, is unchanged, then update the test's
@@ -101,8 +131,15 @@ The weekly check (`.github/workflows/security.yml`) opens it, or comments
 on it, when `cargo deny check advisories` fails.
 
 1. Read the run it links. For each advisory, if a fixed version exists,
-   move to it (`cargo update -p <crate> --precise <version>`, or the
-   requirement in a `Cargo.toml`, then step 3 above).
+   move to it in every kept lock at once: `cargo xtask update-locks -p
+   <crate> --precise <version>` (ticket 3921) runs `cargo update` in the
+   root, `fuzz/`, each tutorial step and every other tracked lock with a
+   manifest that holds it, then `tutorial-steps --locks` and `--check`.
+   It refuses, leaving every lock as it was, when another package would
+   move; read what it names, then rerun with `--allow-others` if that
+   move is wanted. A lock holding two versions takes `-p
+   <crate>@<version>`. Or move the requirement in a `Cargo.toml`, then
+   step 3 above.
 2. If none exists, add an `ignore` to `deny.toml` with a reason that ends
    "revisit on `<crate>` upgrade", the shape of the ignores there.
 3. Work on an `advisory/<id>` branch (`ticket-lint` ignores it). The PR

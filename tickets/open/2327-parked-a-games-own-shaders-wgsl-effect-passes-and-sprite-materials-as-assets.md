@@ -1,11 +1,12 @@
 ---
 id: "2327"
-title: "Parked: A game's own shaders: WGSL effect passes and sprite materials as assets, with their parameters as data, and a per-sprite palette swap"
+title: "A game's own shaders: WGSL effect passes and sprite materials as assets, with their parameters as data, and a per-sprite palette swap"
 type: feature
 milestone: "Engine: 2D effects"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2220", "2326", "2337"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2327 — A game's own shaders and sprite materials
 
-> **Parked** (Nick, 2026-10-19, chose "Park until MVP" for the in-house platform layer, `docs/decisions.md`): a follow-up of the parked screen effects (2326), so it starts after 2326 is unparked and done. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -83,14 +84,15 @@ None.
   `Custom` pass runs as a node of its `RenderGraph`, as 2326's passes
   do, and the frame's node draws sprites with their materials; if not,
   nothing to do (2331 moves them into nodes).
-- **Either order with 3237:** if 3237 is done, sprites already carry
-  `material: Option<MaterialRef>`, `MaterialSet` holds a built-in
-  `PaletteSwap` with its CPU reference in the raster, and the snapshot
-  reserves ` (not drawn on cpu)`, so this ticket adds shader materials
-  to `MaterialSet`, a `Custom` pass to `EffectChain`, and their wgpu
-  side, and writes a game shader's snapshot words in 3237's form
-  (` material=<id> (not drawn on cpu)`); if not, nothing to do (this
-  ticket builds `MaterialRef` and `palette_swap` as written).
+- **From 3237** (it comes first, through 2326): `EffectChain` is there and
+  the snapshot reserves ` (not drawn on cpu)`. This ticket adds a `Custom`
+  pass to `EffectChain`, shader materials, the wgpu side of both, and a game
+  shader's snapshot words in 3237's form (` material=<id> (not drawn on
+  cpu)`). 3237's step 1 files a ticket for the built-in `palette_swap`
+  (`MaterialSet`, `Sprite::material`, its CPU reference in the raster);
+  look for it in `tickets/`. If it is done, add the shader materials to its
+  `MaterialSet` and the wgpu side of `PaletteSwap`; if not, build
+  `MaterialRef`, `MaterialSet` and `palette_swap` as written here.
 
 **Out (do not do):**
 - compute shaders;
@@ -112,7 +114,7 @@ None.
 
 - [ ] A shader with a syntax error fails with its file and line; one
       with wrong bindings fails naming the binding.
-- [ ] `palette_swap` on the GPU matches its CPU reference within 2326's
+- [ ] `palette_swap` on the GPU matches its CPU reference within 3237's
       tolerance.
 - [ ] The toy game's wave and outline are reviewed with `frame-png
       --gpu` where an adapter exists, and the CPU snapshot says what was

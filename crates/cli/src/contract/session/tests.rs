@@ -36,7 +36,9 @@ fn a_music_command_is_named_with_its_cue() {
 struct Bare;
 
 impl Session for Bare {
-    fn play(&mut self, _: &Script) {}
+    fn play(&mut self, _: &Script) -> Result<(), String> {
+        Ok(())
+    }
     fn idle(&mut self, _: u32) {}
     fn frame_count(&self) -> u32 {
         0
@@ -146,7 +148,8 @@ mod toy {
         s.play(&Script::new(vec![
             Step::Keys("f f".into()),
             Step::Wait(0.05),
-        ]));
+        ]))
+        .unwrap();
         assert_eq!(s.frame_count(), 7);
         s.idle(3);
         assert_eq!(s.frame_count(), 10);
@@ -190,7 +193,7 @@ mod toy {
             Step::Wait(0.1),
             Step::Keys("f".into()),
         ];
-        s.play(&Script::new(steps));
+        s.play(&Script::new(steps)).unwrap();
         let (out, _) = run_output(&s);
         assert_eq!(out.sounds.len(), 2, "{:?}", out.sounds);
         let whys: Vec<_> = out
@@ -209,7 +212,8 @@ mod toy {
 
         let mut s = clicking();
         // Confirm opens the menu; Confirm there clicks, twice 2 frames apart.
-        s.play(&Script::new(vec![Step::Keys("f f f".into())]));
+        s.play(&Script::new(vec![Step::Keys("f f f".into())]))
+            .unwrap();
         let (out, _) = run_output(&s);
         let click = |frame| Sound {
             frame,
@@ -242,7 +246,8 @@ mod toy {
     #[test]
     fn its_events_are_the_screens_the_quit_and_the_games_own() {
         let mut s = session().with_events(|h| vec![format!("{} frames", h.frame_count())]);
-        s.play(&Script::new(vec![Step::Keys("f d d".into())]));
+        s.play(&Script::new(vec![Step::Keys("f d d".into())]))
+            .unwrap();
         assert_eq!(s.quit_frame(), Some(5));
         assert_eq!(
             s.events(),
@@ -761,4 +766,47 @@ fn a_pointer_that_names_nothing_says_the_keys_of_the_deepest_object_it_reached()
             .unwrap_err()
             .contains("is no JSON Pointer")
     );
+}
+
+/// A tick stage's state as the `shuyi-stage-field` skill keeps it: its
+/// things in an arena, beside a timer (ticket 2175).
+#[derive(Serialize, JsonSchema)]
+struct Field {
+    shots: shuyi_core::Arena<At>,
+    aimed: Option<shuyi_core::Id<At>>,
+    reload: shuyi_core::Countdown,
+}
+
+#[test]
+fn a_state_holding_an_arena_and_a_countdown_goes_in_a_scene_with_its_shape() {
+    let mut shots = shuyi_core::Arena::new();
+    let gone = shots.insert(At { x: 0, y: 0 });
+    let aimed = shots.insert(At { x: 4, y: 1 });
+    shots.remove(gone);
+    let field = Field {
+        shots,
+        aimed: Some(aimed),
+        reload: shuyi_core::Countdown::new(30),
+    };
+    let scene = Scene::new("field", "field", "").with_data(&field).unwrap();
+    // The data is the arena's serde form: the free slot is there too.
+    assert_eq!(
+        scene.data["shots"],
+        serde_json::json!({
+            "slots": [
+                { "generation": 1, "value": null },
+                { "generation": 0, "value": { "x": 4, "y": 1 } }
+            ],
+            "free": [0]
+        })
+    );
+    assert_eq!(scene.data["aimed"], 1);
+    let shape = scene.shape.unwrap().to_value();
+    let defs = shape["$defs"].as_object().unwrap();
+    assert!(defs.contains_key("Arena_of_At"), "{shape}");
+    assert!(defs.contains_key("Countdown"), "{shape}");
+    assert_eq!(defs["Id"]["format"], "uint64", "{shape}");
+    for field in ["shots", "aimed", "reload"] {
+        assert!(shape["properties"].get(field).is_some(), "{field}: {shape}");
+    }
 }

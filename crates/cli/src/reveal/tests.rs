@@ -377,6 +377,13 @@ fn prepare_refuses_a_bad_store_page_two_files_of_one_name_and_a_folder_not_a_kit
     let e = prepare(&project, &root, "2026-11-13", &Build::default()).unwrap_err();
     assert_eq!(e.code, crate::contract::codes::FILE);
     assert!(root.join("a/shot.png").is_file());
+    let e = prepare(&project, &root.join("a"), "2026-11-13", &Build::default()).unwrap_err();
+    assert!(
+        e.message.contains("holds files and no kit"),
+        "{}",
+        e.message
+    );
+    assert!(root.join("a/shot.png").is_file());
 }
 
 #[test]

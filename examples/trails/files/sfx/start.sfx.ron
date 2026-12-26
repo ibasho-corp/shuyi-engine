@@ -1,0 +1,10 @@
+// A round starts: a bright note that steps up a fifth. `cargo shuyi check`
+// checks the numbers, and the game renders them to a sound as it loads.
+(
+    wave: Square(duty: 25),
+    hz: 523,
+    hold_ms: 160,
+    fade_ms: 220,
+    volume: 40,
+    step: (at_ms: 90, percent: 150),
+)

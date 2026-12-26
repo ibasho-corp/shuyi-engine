@@ -121,7 +121,7 @@ and says whether it is easy enough.
       News, in the feed and on its tag page.
 - [x] A post with `draft = true` doesn't show on the live site (checked
       by building and grepping `public/`).
-- [x] ~~The browser steps on the "How to post" page work as written.~~ (not done: walking them is a commit and a PR on the public repository, left to Nick's sign-off; see the notes)
+- [ ] ~~The browser steps on the "How to post" page work as written.~~ (not done: walking them is a commit and a PR on the public repository, left to Nick's sign-off; see the notes)
 - [x] The `write-post` skill exists and its rules are as above.
 - [x] All gates in the `run-gates` skill pass.
 

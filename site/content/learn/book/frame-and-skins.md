@@ -60,10 +60,12 @@ a **console**, a grid of **cells** like an old terminal, each holding one **glyp
 character) with its colors. That grid is a `GlyphBuffer`, sized by the game: 48 × 24
 cells of 8 × 16 pixels on the short path, `BASIC_CONSOLE`, and a game sets its own with
 `BasicGame::console`. Over and under the cells go pictures from the game's images
-(sprites, tiles, a backdrop), each with a layer that says what it covers.
+(sprites, tiles, a backdrop), each with a layer that says what it covers. A backdrop
+shows another frame through see-through cells, at a whole zoom or at
+`BackdropScale::Half`: a whole frame in a window half its size.
 
 A glyph skin paints cells: `fill_rect`, `draw_box`, `print` (which returns how many
-cells it used), `set`, and the prelude's `print_centred`. Colors come from the palette
+cells it used), `set`, and the prelude's `print_centered`. Colors come from the palette
 by name, never as numbers: `ctx.palette.engine(EngineColor::Text)` for the engine's own
 roles, and `ctx.palette.lookup(name)` for one of the game's, from `files/palette.ron`:
 
@@ -76,13 +78,101 @@ picture instead, cut in **nine slices** (its four corners kept, its edges and mi
 stretched or repeated, as every 2D engine's nine-patch does), and `with_plate` puts a
 picture behind the title. The frame may reach a few pixels past the panel
 (`PanelFrame::with_outset`), so a picture with wide corners keeps off the text: the
-text stays on its cells and the frame moves out. `buf.nine_slice` lays the same
-slices over any rectangle of pixels.
+text stays on its cells and the frame moves out. A panel at the buffer's edge keeps its
+corners whole, its outset cut there; a panel that is itself partly off the buffer (a
+window sliding in) keeps its frame's full size, cut by the edge. `buf.nine_slice` lays
+the same slices over any rectangle of pixels, and `buf.tiled` repeats a picture over
+one, from an origin that may scroll: a backdrop, however wide, draws only the tiles on
+the screen.
+
+{{ snippet(file="src/frame.rs", anchor="tiles") }}
+
+The engine's own boxes (the options, key bindings, profiles and layout picker
+screens, the dialogue text box, the question and name entry widgets and the menu)
+ask the game how to look: `GameData::panel_look(kind, look)` gets which box it is (a
+`PanelKind`) and the look the engine built, and gives back the look to draw. Give back
+`look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
+`PanelKind::TextBox` to put the speaker's name on a plate. By default it frames each
+box in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
+single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
+which wear `"panel"` when there is no `"focus"`. A game that names none keeps the
+engine's lines. A plate on the options' title keeps it on the
+screen: the options panel, rising toward the top as its rows grow, stops at the first
+row where the plate's top is still inside the buffer, and its rows scroll there. A frame drawn at one and a half times its picture is
+`NineSlice::with_half_step(true)`: each picture pixel is a whole number of screen pixels
+at every window scale (3 at scale 2, 4 at scale 3), and the frame still meets its
+panel's edge.
+
+The focused row of those boxes is the game's to paint too. Each engine skin paints it
+as a bar of cells, then hands it to `GameData::focus_row(ctx, buf, row)`: a `FocusRow`
+with its box's `kind`, its `cells`, the box's `bg` and whether it is `enabled`. Put a
+picture behind it with `buf.nine_slice`, a pointer beside it with `buf.add_sprite`, or
+recolour its cells; the hook gets the whole `Ctx`, so the look can follow the settings,
+the graphics tier and the clock. By default it paints nothing, and the bar stays. A
+menu the game paints itself with `menu::glyph::paint_with` is not handed over: its
+skin paints its own focus.
+
+The engine's own screens use three more helpers, and a game's skin can use them too.
+`Rect::centered_in(outer, w, h)` places a box `w` by `h` in the middle of another, for
+example a question in the middle of `buf.bounds()`. `buf.bar_label(x, y, label, fg, bar)`
+prints the focused row of a list as a bar, with a space on each side of the label.
+`widgets::list::window_for(heights, focus, room, scroll, 0)` gives the rows a box can
+show with the focused one in view. A painter can call it without keeping a
+`ListCursor`.
 
 {% newcomer(to="programming", topic="a hex color") %}
 A color like `#7ad07a` is three pairs of digits in base 16, for how much red, green and
 blue it has, from `00` to `ff`.
 {% end %}
+
+### What is drawn in front
+
+Inside its layer, a sprite, rectangle or painted picture is drawn by its **sort key**
+(`SortKey`): `z`, a band, then `y`, its foot's row, then `order`. Lower is behind; equal
+keys keep the order added. The bands are `SortKey::GROUND` (0, the default), `UNITS`
+(100), `EFFECTS` (200) and `UI` (300), with room for yours between (`SortKey::band(150)`).
+
+Key each unit `sprite.with_sort(SortKey::UNITS).sorted_by_foot()` (an `atlas::sprite` too)
+and add them in any order: the lower on screen is in front. An `Over` bar beside units goes
+in `EFFECTS`; the engine's cursor, threat tints and key caps' arrows are in `UI`. Debug
+shapes stay on top, and on a one-bit screen a rectangle that flips pixels is drawn after
+every `Over` item. A snapshot shows a key that isn't the default as ` sort=z,y,order`.
+
+The game sorts the frame once, after your screens draw. A buffer you draw yourself calls
+`buf.seal()` before `buf.items()`.
+
+A unit's hit area takes its key, `Hit::new(rect, widget, n).drawn_as(layer, unit.sort)`
+added with `buf.add_hit`, so a click picks the unit in front. Equal keys keep the order
+recorded: record each hit just after its unit. An area of no sprite (a menu's row) is
+over everything recorded before it.
+
+### A picture that moves
+
+A clip (`AnimationClip`, in `shuyi::prelude`) is frames of a picture, each shown for some milliseconds.
+`frame_at(&clip, elapsed_ms)` gives the rectangle shown at a time, worked out from that
+time alone. The time is the game's clock in whole milliseconds, `ctx.clock_ms()`: keep
+its value when the clip starts, and pass the difference. Every rectangle of a picture is
+an `ImageRect` (a clip's frame, a tile, a glyph of a font), and `Rect::from` makes it a
+sprite's `src`: `Sprite::new(image, Rect::from(*shown), dest, Layer::Under)`. On a grid
+map the sprite skin does it for the ground: `with_motion` gives it a `TileMotion`, the
+still pictures that play a clip instead, on the scene's `clock_ms`. The
+`shuyi-animate` skill has the file of clips and the rest.
+
+### Light and masks
+
+`Blend::Add` lights what is under an item, `Blend::Multiply` darkens it, and
+`Paint::Tinted(color)` colours a white picture:
+
+{{ snippet(file="src/frame.rs", anchor="tint") }}
+
+A buffer has four masks (`MaskId`): a sprite `masked(Masking::Marks(id))` sets
+the mask wherever it shows, and a later one is drawn only `Inside(id)`, or only on its
+`Edge(id, width)`, the mask's pixels with one `width` pixels away that it lacks. Water
+made of many overlapping tiles keeps its glint inside and its foam on its shore:
+
+{{ snippet(file="src/frame.rs", anchor="mask") }}
+
+A one-bit screen draws nothing a mask holds.
 
 ## The skin
 
@@ -123,7 +213,7 @@ Nothing else in the game knows. And a color doesn't need code at all:
 
 A second skin of the same view (sprites in place of glyphs, a one-bit look for a
 handheld) is a second function, picked by a setting, and nothing else in the game
-changes. The grid kit's map (`shuyi::ui::grid`) works this way: a **scene** of the
+changes. The grid kit's map (`shuyi::prelude::grid`) works this way: a **scene** of the
 visible tiles, painted by a glyph skin or a sprite skin, with the game's units by a
 painter of its own. Hello, Grid shows both. Here is the same view of its stage, the same
 turn, painted by the glyph skin and by the sprite skin, which its options switch between:
@@ -142,7 +232,7 @@ water) whose pictures it picks from the tiles around, so a map names its terrain
 A game writes them in a `terrain-tiles` file, reads it with `TerrainTilesRon`, and makes
 the skin's tiles with `TerrainTilesDef::resolve` once its pictures and terrains are
 known. The formats page lists [what the file is checked
-for](https://github.com/Zafnok/shuyi-engine/blob/main/docs/formats.md#the-built-in-formats).
+for](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-built-in-formats).
 
 A shore is 15 pictures, one for each way the four tiles round a point can be water or not.
 A game may draw them, or make them from the water's one tile with a tool it opts into:
@@ -165,7 +255,7 @@ A game may draw them, or make them from the water's one tile with a tool it opts
 that the game draws as it draws a drawn one. The corners sit round the point, so their edges
 come out rounded and meet without a seam. The tileset's corner layer names the sheet as an
 image of its own, `image: "tiles/water-corners.png"`, its 15 pictures the sheet's cells
-(`shuyi_assets::corners::sheet_layer` builds it in code), so nothing is pasted into the
+(`shuyi::assets::corners::sheet_layer` builds it in code), so nothing is pasted into the
 tileset's picture. A test keeps the sheet equal to its recipe:
 `shuyi_cli::corners::check`, which fails naming the file and the command that remakes it.
 The sheet is a plain picture, so a game can make it once, touch it up by hand and drop the
@@ -175,8 +265,21 @@ A shore drawn by hand needs only 5 of the 15: one corner of water, two side by s
 across, three, and all four. The other 10 are their quarter turns. A recipe of
 `make: Rotated(image: "tiles/shore.png", size: (16, 16), pieces: [(0, 0), (16, 0), (32, 0),
 (48, 0), (64, 0)])` names the 5 square pieces in that order, and the same command turns
-them into the sheet (`shuyi_assets::corners::rotated` in code). The turns are baked into the
+them into the sheet (`shuyi::assets::corners::rotated` in code). The turns are baked into the
 sheet, so the painter draws it as any other.
+
+A bought kit has the 15 pictures already, laid out its own way, and a recipe cuts them into
+the same sheet. A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
+corners: `make: Tiled(tsx: "tiles/farm.tsx", terrain: "soil", outside: Some("grass"))`
+takes each mix's tile of soil on grass (`pick: 1` the second, where a mix has more than one),
+from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. A patch of 3 × 3 tiles,
+the blob's outside corners, edges and middle, with its four inside corners as a hole of 2 × 2
+tiles beside it: `make: Patch(image: "tiles/cliffs.png", origin: (0, 48), size: (16, 16))`
+(`inside: Some([...])`, their four top-lefts, when they are elsewhere). A kit of quarter
+tiles, each picture joined from four the RPG Maker way: `make: Quarters(image:
+"tiles/water.png", origin: (0, 0), size: (32, 32), layout: RpgMaker)`, or `layout:
+Cells(...)` for a kit laid out otherwise. A terrain, a mix or a tile the kit doesn't have
+fails naming the recipe's line and the file.
 
 A few things no terrain says, a lamp at a gate or a signpost at a crossing, a map
 places by hand in its file's `look`:
@@ -230,6 +333,23 @@ picture's revision, not its pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_plasma") }}
 
+The plasma is cheap to paint, so it's painted at every frame. A picture
+that is costly to paint gets a *tag* instead: a few bytes that say what
+it was made from. `tagged_or_insert_with` gives back the frame's picture
+when its tag is the one you ask for, and only otherwise runs your code
+to paint a new one. A minimap of the rooms the player has seen is made
+from the level and those rooms, so they are its tag:
+
+{{ snippet(file="src/frame.rs", anchor="minimap") }}
+
+The tag isn't drawn, a snapshot doesn't show it, and it goes with the
+picture wherever a frame is copied. Put in it everything the picture
+depends on, as bytes and not a hash of them: two inputs with one hash
+would leave an old picture on screen. The test reads the revision and
+the tag:
+
+{{ snippet(file="src/frame.rs", anchor="test_minimap") }}
+
 A **sprite atlas** is many small pictures packed onto a few big ones, its
 *pages*, so the graphics card holds one picture for many sprites. A file
 `atlas.ron` beside your sprites packs every picture of their folder as the
@@ -239,6 +359,61 @@ and `atlas::sprite` places one of its sprites. A picture made while the
 game runs (a player's avatar) goes in with `atlas::insert`: it finds free
 space on a page, or starts a new one, and only that page is sent to the
 graphics card again.
+
+A game with many made-up people (a town's villagers, a dungeon's monsters
+in colour variants) can make each one's picture from **parts** instead of
+drawing each: heads, eyes, hair and hats drawn once in grey, where each
+grey that matters is a *key* (this grey is skin, that one hair). It's
+something a game turns on, the `parts` feature of `shuyi-ui`, and a
+**part set** file says the slots in drawing order, the keys, the colours
+each key may take, the parts and the *kinds* (a people, a species) that
+roll them; a kind with a `base` changes only what it names. The rules
+keep a person's seed and kind, never their picture. The skin works the
+look out from them, `set.appearance(kind, seed, worn)`, and paints it
+into a `Painted` picture of the set's size with `frame::parts::paint`,
+again only when the person changes. The same seed always gives the same
+face, on every machine, and each slot rolls on its own, so a mod that
+adds earrings leaves every other face of a saved game as it was. The
+formats page has [the whole
+file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part-sets-the-parts-feature).
+
+## Text off the grid
+
+Cells hold one glyph each, all the same width. A title, a speech
+bubble or a button's label often wants more: letters of their own
+widths, placed anywhere in pixels, with an outline or a shadow. That is
+a **text run**: a string in a *proportional font*, drawn into the frame
+with `GlyphBuffer::add_text`. A `TextStyle` says how, its font and
+colour, its alignment in a width, where it wraps, an outline and a
+shadow:
+
+{{ snippet(file="src/frame.rs", anchor="text_run") }}
+
+A font is named by its **id**, as a picture is by its path. The game
+loads its fonts once into a `FontTable` (chapter 3 says from which
+files) and hands it to its screens with `GameData::fonts`, and a style
+holds the id, never the font. The cell font itself can draw runs too:
+`FontTable::insert_cells` makes it a text font, each glyph its cell.
+
+The run's glyphs go into the frame as sprites, the shadow first, then
+the outline, then the glyphs, so no outline covers a neighbour. With
+an outline page, a glyph's outline is one sprite. The
+frame keeps a record of each run, `texts()`, with what it says, what it
+covers and whether some of it was cut off; the frame's snapshot prints
+it as a line. A test of a run reads that record:
+
+{{ snippet(file="src/frame.rs", anchor="test_text_run") }}
+
+A label in a box is `widgets::TextLabel`: its `paint` draws a label in
+the player's language inside a rectangle of pixels, wrapped to its
+width, cut to the lines that fit, and clipped to its edges.
+
+A menu has a text look too, beside its glyph look: `menu::text::paint`
+draws the same `MenuView` off the cell grid, a panel rectangle with
+each item a run in the font a `TextStyle` names, the focused one on a
+bar, and the focused item's note under them. `menu::text::size` says
+how big it is, in pixels. The pointer finds its rows as it finds the
+glyph look's.
 
 ## Why tests read the view
 
@@ -337,12 +512,23 @@ game. The garden's own channel boxes each plot:
 {{ snippet(file="src/frame.rs", anchor="gizmos") }}
 
 The grid kit offers its own channel, `grid`: a map screen calls
-`shuyi::ui::grid::debug::layout_gizmos` from its `debug_draw`, and the cell lines, the
+`shuyi::prelude::grid::layout_gizmos` from its `debug_draw`, and the cell lines, the
 map's edges, the cursor's cell and each unit's appear. Hello, Grid's stage and the stage
 of a `shuyi new --template grid` game offer it already. A test reads the gizmos as it
 reads a view, never their pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_gizmos") }}
+
+Online play offers the `net` channel (the `net` feature): a turn game's screen calls
+`shuyi::net::lockstep::debug::net_gizmos` from its `debug_draw` with its session, its
+transport's `stats()` and a `NetRates`. Its lines say the turn, the peers, whether their
+hashes agree and what went out and in, then, for each peer, its round trip, the messages
+to it the network lost, and its bytes a second on each channel. The engine's networking
+keeps no clock, so the screen samples the rates in `update` with
+`rates.sample(ctx.clock_ms(), &link.stats())`. The round trip is in the transport's own
+unit: steps on the in-memory network of the tests, milliseconds over a WebSocket on a
+desktop (the server's pong to a ping every 2 seconds), and none in a web page, which
+can't send a ping.
 
 To see the same as a picture, `cargo shuyi frame-png out.png --debug plots` turns the
 channels on from the first frame (`--debug all` turns on every one).

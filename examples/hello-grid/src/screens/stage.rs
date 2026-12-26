@@ -10,6 +10,15 @@
 //! What it shows is a [`MapScene`] that the skin of the player's settings
 //! paints, and a [`StageView`] of the lines round it.
 //!
+//! The pointer plays it too, beside the keys (ADR-0134): the cursor
+//! follows it over the map, steering the path as the cursor's keys do,
+//! and a click on a tile (a press and a release on the same tile, as the
+//! skin lays them out: [`GridSkin::tile_at`]) does what Confirm does
+//! there. It never sends a command a key wouldn't: only Confirm's
+//! [`Command::Move`] reaches the rules, so a stage played with the pointer
+//! gives the same record as one played with keys. While a walk is shown
+//! it does nothing, as the keys do.
+//!
 //! Its play is a [`StageRecord`], which the tools' `replay` reads, and
 //! which a crash report holds ([`crash_record`]).
 
@@ -32,6 +41,8 @@ use shuyi::prelude::{
     ConsoleSpec, FrameInput, GlyphBuffer, Rect, Screen, ScreenResult, Transition,
 };
 use shuyi::ui::debug::gizmo::Gizmos;
+use shuyi::ui::frame::PxRect;
+use shuyi::ui::input::PointerInput;
 
 use shuyi::prelude::{ActionSet, UiAction};
 
@@ -154,7 +165,7 @@ impl StageScreen {
     /// What the map shows, in a view of `view` tiles.
     pub fn scene(&self, view: (i32, i32)) -> MapScene<Piece> {
         let map = self.stage.map();
-        let camera = Camera::centred_on(self.stage.hero(), map.width(), map.height(), view);
+        let camera = Camera::centered_on(self.stage.hero(), map.width(), map.height(), view);
         let mut scene = MapScene::new(camera.origin, view);
         scene.set_terrain(|pos| map.get(pos).copied());
         if let Some((reach, path)) = &self.selected {
@@ -236,6 +247,12 @@ impl StageScreen {
         if !self.cursor.step(dir, map.width(), map.height()) {
             return;
         }
+        self.cursor_moved(ctx);
+    }
+
+    /// The cursor moved (by a key or the pointer): it ticks, and steers
+    /// the path while your piece is picked up.
+    fn cursor_moved(&mut self, ctx: &mut HelloCtx) {
         ctx.audio.cursor_tick();
         let to = self.cursor.pos;
         if let Some((reach, path)) = &mut self.selected {
@@ -246,6 +263,56 @@ impl StageScreen {
                     && path.len() <= most
             };
             *path = steer(path, to, |to| reach.path_to(to), legal);
+        }
+    }
+
+    /// The map's tile under the console pixel `px`, as the skin of the
+    /// player's look lays the stage out; `None` off the map.
+    pub fn tile_at(&self, ctx: &HelloCtx, px: (i32, i32)) -> Option<Pos> {
+        let tile = Self::with_skin(ctx, |skin, _| {
+            let area = area(ctx.console);
+            skin.tile_at(&self.scene(skin.view_tiles(area)), area, px)
+        })?;
+        self.stage.map().get(tile).is_some().then_some(tile)
+    }
+
+    /// The console pixels of `tile`, as the skin of the player's look lays
+    /// the stage out; `None` if it isn't shown.
+    pub fn tile_px(&self, ctx: &HelloCtx, tile: Pos) -> Option<PxRect> {
+        Self::with_skin(ctx, |skin, _| {
+            let area = area(ctx.console);
+            skin.tile_px(&self.scene(skin.view_tiles(area)), area, tile)
+        })
+    }
+
+    /// This frame's pointer: on a frame it moved over a tile of the map,
+    /// the cursor goes there; a release whose press began on the same
+    /// tile moves the cursor there and does what Confirm does.
+    fn point(&mut self, ctx: &mut HelloCtx, pointer: Option<&PointerInput>) {
+        let Some(pointer) = pointer else {
+            return;
+        };
+        let over = self.tile_at(ctx, pointer.at);
+        if pointer.moved
+            && let Some(tile) = over
+        {
+            self.jump(ctx, tile);
+        }
+        if !pointer.released {
+            return;
+        }
+        let from = pointer.down_at.and_then(|px| self.tile_at(ctx, px));
+        if let Some(tile) = over.filter(|&tile| from == Some(tile)) {
+            self.jump(ctx, tile);
+            self.confirm(ctx);
+        }
+    }
+
+    /// Moves the cursor to `tile`, if it isn't there.
+    fn jump(&mut self, ctx: &mut HelloCtx, tile: Pos) {
+        if self.cursor.pos != tile {
+            self.cursor.jump(tile);
+            self.cursor_moved(ctx);
         }
     }
 
@@ -363,7 +430,12 @@ impl Screen<Hello> for StageScreen {
             self.walk = None;
             return self.walked();
         }
+        self.point(ctx, input.pointer());
         for &action in &input.actions {
+            if self.walk.is_some() {
+                // The pointer sent your piece walking.
+                break;
+            }
             match action.ui() {
                 Some(UiAction::Up) => self.step(ctx, Dir::Up),
                 Some(UiAction::Down) => self.step(ctx, Dir::Down),

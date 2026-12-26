@@ -4,6 +4,7 @@
 - **Date:** 2026-11-16
 - **Related tickets:** 2092 (this), 2076, 3403
 - **Extends:** ADR-0121 §4
+- **Governs:** `crates/xtask/src/trim.rs`
 
 ## Context
 

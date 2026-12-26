@@ -119,7 +119,10 @@ None.
 - **Why not the patch (the second way):** a `[patch.crates-io]` applies
   only to the workspace that declares it, so a game, which depends on
   the engine by git revision and builds its own workspace, would have
-  kept the panic; `shuyi-app` turns `jpeg-xl` on for every game. The
+  kept the panic once it turned `jpeg-xl` on in its own `Cargo.toml`
+  (corrected by the retro of 2026-11-28: `shuyi-app` names the feature
+  only in its `[dev-dependencies]`, for its own tests, so it turns it on
+  for no game). The
   check needs no patch, so nothing in `Cargo.toml` has to go; the
   dependencies' comment says they go once a release of `jxl-frame`
   refuses such a file itself, and Dependabot moves the `jxl-*` crates in

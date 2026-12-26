@@ -1,19 +1,20 @@
 ---
 id: "2605"
-title: "Parked: Native games have an encrypted UDP internet path through the relay, with NAT traversal and the WebSocket as fallback"
+title: "Native games have an encrypted UDP internet path through the relay, with NAT traversal and the WebSocket as fallback"
 type: feature
-milestone: "Parked: networking"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: networking"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
-blocked_by: ["1141", "1143", "3525"]
+status: todo
+blocked_by: ["1141", "1143"]
 nick_input: none
 completed:
 ---
 
 # 2605 — An encrypted UDP internet path with NAT traversal
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"), like 1140–1150. It may start when Nick unparks networking, or when his answer to decision ticket 3525 puts real-time online play into 1.0. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): online play moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -40,7 +41,8 @@ checked against 1141 lines 46–47, 1143's Out and 1147's §3.)
 This ticket adds that path on our own relay, self-hosted as ADR-0006 §5
 asks:
 
-1. a UDP mode in `shuyi-relay` (1141), beside its WebSocket;
+1. a UDP mode for the relay, 1141's room kind in `shuyi-server`
+   (`crates/server`), beside its WebSocket;
 2. datagrams encrypted and authenticated, keyed by a connect token the
    relay hands out over the TLS WebSocket;
 3. optional hole punching, with the relay as the rendezvous and the
@@ -49,10 +51,6 @@ asks:
 
 It reuses 1143's reliable layer over UDP, so the reliable channel is
 not written twice.
-
-Neither `crates/net` (1140) nor `crates/relay` (1141) exists yet
-(`ls crates`: `alloc-count app assets cli core embed embed-macros
-platform playdate script shuyi sound sound-out ui xtask`).
 
 ## Nick input
 
@@ -76,7 +74,7 @@ same $4–6 a month VPS runs it.
   - that a direct path shows each peer the other's IP address, so it
     is off unless the game turns it on (Steam hides addresses; we
     don't pretend to).
-- **The relay's UDP mode**, in `crates/relay`:
+- **The relay's UDP mode**, in `crates/server`:
   - a UDP socket on a configured port, beside the WebSocket;
   - a `ConnectToken` the relay issues to each peer that joins a room,
     sent as a control message over its TLS WebSocket. It holds the
@@ -97,6 +95,10 @@ same $4–6 a month VPS runs it.
   - the nonce is the packet's sequence number per direction, and a
     replay window of 256 refuses a repeated or stale packet;
   - a packet that fails to decrypt is dropped and counted in `stats()`.
+  - The packet layer is pure, as 1143's `shuyi_net::reliable` is: bytes
+    and the time go in as arguments. `RelayTransport`'s socket and clock
+    are in `shuyi_app::net`, native only, and `crates/shuyi` joins them,
+    as for `UdpTransport`.
 - **`RelayTransport`** (native) implements 2613's `Transport`. Its
   constructor takes the relay's URL, the room code and a `RelayPaths`
   value (`#[non_exhaustive]`, with a constructor and builder methods,
@@ -132,10 +134,8 @@ same $4–6 a month VPS runs it.
   native transport of its rollback ticket, name `RelayTransport`
   there. If not, measure here, and 1147 weighs its browser options
   against this row.
-- **Either order with 2606:** if 2606 is done, the UDP handshake carries
-  the relay's protocol version and refuses an old one the same way the
-  WebSocket does. If not, nothing to do (2606 adds the version to both
-  handshakes).
+- The UDP handshake carries the relay's protocol version (1141) and
+  refuses another one the same way the WebSocket does.
 - **Either order with 2920:** if 2920 is done, link its comparison of
   EOS's P2P and relays with this UDP path from the ADR. If not, nothing
   to do (2920 compares them when it runs and writes a section this
@@ -165,7 +165,7 @@ the direct path) into a new parked ticket, blocked by this one.
 ## Implementation steps
 
 1. Write the ADR (Scope), and link it from ADR-0006 §1.
-2. In `crates/relay`, add the connect token: issue it on join over the
+2. In `crates/server`, add the connect token: issue it on join over the
    WebSocket, seal it with the relay's key, check it on the UDP side.
    Unit tests of the token: expiry, a wrong room, a tampered byte.
 3. Add the encrypted packet layer in `shuyi-net` (sequence nonce,

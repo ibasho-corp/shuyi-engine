@@ -51,5 +51,5 @@ can be checked without a real network.
 Those first pieces are in: room inputs for up to eight seats, the
 swappable network, and the in-memory one with its faults. Rooms, the
 server, the browser and desktop clients, and trails itself come next.
-Follow along on the [roadmap](https://github.com/Zafnok/shuyi-engine/blob/main/docs/ROADMAP.md),
+Follow along on the [roadmap](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/ROADMAP.md),
 or in the feed.

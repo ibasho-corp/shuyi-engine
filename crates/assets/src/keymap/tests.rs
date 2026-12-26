@@ -82,7 +82,10 @@ fn chord_display() {
 }
 
 fn arb_chord() -> impl Strategy<Value = Chord> {
-    (prop::sample::select(Key::ALL), any::<bool>()).prop_map(|(key, shift)| Chord { key, shift })
+    (prop::sample::select(Key::ALL), any::<bool>()).prop_map(|(key, shift)| Chord {
+        key,
+        shift: shift && key.takes_shift(),
+    })
 }
 
 proptest! {
@@ -308,12 +311,13 @@ fn a_chord_may_be_on_one_action_of_each_key_group() {
     let log = k.bindings(LEFT_HANDED, KeyGroup::DialogueLog);
     assert_eq!(log.unwrap_or_default().get(&f), Some(&Action::DialogueLog));
     // In one group they still clash.
-    let errs = errors(&source_with(
+    let clash = source_with(
         "Info",
         "            \"Info\": [\"Up\"],
         \"CursorUp\": [\"Up\"],
 ",
-    ));
+    );
+    let errs = errors(&clash.replacen("            \"CursorUp\": [],\n", "", 1));
     assert!(
         errs.iter().any(|e| e.contains("is bound to both")),
         "{errs:?}"
@@ -919,10 +923,60 @@ fn new_keys_have_readable_names() {
 #[test]
 fn every_key_round_trips_through_its_chord_name() {
     for &key in Key::ALL {
-        for chord in [Chord::plain(key), Chord::shifted(key)] {
-            assert_eq!(Chord::parse(&chord.to_string()), Ok(chord));
+        assert_eq!(Chord::parse(key.name()), Ok(Chord::plain(key)));
+        let shifted = Chord::shifted(key);
+        let parsed = Chord::parse(&shifted.to_string());
+        if key.takes_shift() {
+            assert_eq!(parsed, Ok(shifted));
+        } else {
+            assert!(parsed.is_err(), "{shifted} parsed");
         }
     }
+}
+
+#[test]
+fn the_mouse_buttons_and_modifiers_are_keys_and_never_shifted() {
+    for (name, key) in [
+        ("MouseRight", Key::MouseRight),
+        ("MouseMiddle", Key::MouseMiddle),
+        ("MouseBack", Key::MouseBack),
+        ("MouseForward", Key::MouseForward),
+        ("Shift", Key::Shift),
+        ("Ctrl", Key::Ctrl),
+        ("Alt", Key::Alt),
+    ] {
+        assert_eq!(Chord::parse(name), Ok(Chord::plain(key)), "{name}");
+        assert!(!key.takes_shift(), "{name}");
+        let err = Chord::parse(&format!("Shift+{name}")).unwrap_err();
+        assert!(err.contains("never shifted"), "{err}");
+    }
+    let mice: Vec<Key> = Key::ALL.iter().copied().filter(|k| k.is_mouse()).collect();
+    assert_eq!(
+        mice,
+        [
+            Key::MouseRight,
+            Key::MouseMiddle,
+            Key::MouseBack,
+            Key::MouseForward
+        ]
+    );
+    let mods: Vec<Key> = Key::ALL
+        .iter()
+        .copied()
+        .filter(|k| k.is_modifier())
+        .collect();
+    assert_eq!(mods, [Key::Shift, Key::Ctrl, Key::Alt]);
+    assert!(Key::A.takes_shift() && Key::Escape.takes_shift());
+}
+
+#[test]
+fn a_keymap_file_binds_a_mouse_button_and_a_modifier() {
+    let extra = "        \"Info\": [\"MouseRight\", \"Shift\"],\n";
+    let k = KeymapDef::from_source("k.ron", &source_with("Info", extra)).unwrap_or_default();
+    assert_eq!(
+        k.chords(LEFT_HANDED, Action::Info),
+        [Chord::plain(Key::MouseRight), Chord::plain(Key::Shift)]
+    );
 }
 
 #[test]
@@ -1057,6 +1111,43 @@ fn the_chord_window_is_read_from_the_file() {
     let src = source_with_playdate("", "    chord: (window_ms: 120),\n");
     let k = KeymapDef::from_source("k.ron", &src).unwrap_or_default();
     assert_eq!(k.chord, ChordDef { window_ms: 120 });
+}
+
+#[test]
+fn layer_buttons_are_read_from_the_file() {
+    let k = KeymapDef::from_source("k.ron", &source_with_playdate("", "")).unwrap_or_default();
+    assert!(k.layer_buttons.is_empty(), "absent: none");
+    let src = source_with_playdate(
+        "",
+        "    layer_buttons: [\"RightTrigger\", \"LeftShoulder\"],\n",
+    );
+    let k = KeymapDef::from_source("k.ron", &src).unwrap_or_default();
+    assert_eq!(
+        k.layer_buttons,
+        [Button::RightTrigger, Button::LeftShoulder]
+    );
+}
+
+#[test]
+fn an_unknown_or_repeated_layer_button_is_an_error_at_its_line() {
+    let src = source_with_playdate(
+        "",
+        "    layer_buttons: [\n        \"Trigger3\",\n        \"Start\",\n        \"Start\",\n    ],\n",
+    );
+    let errors = KeymapDef::from_source("k.ron", &src)
+        .err()
+        .unwrap_or_default();
+    let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert_eq!(errors.len(), 2, "{text:?}");
+    assert!(text[0].contains("unknown button \"Trigger3\""), "{text:?}");
+    assert!(text[1].contains("\"Start\" is listed twice"), "{text:?}");
+    let line = |needle: &str| {
+        src.lines()
+            .position(|l| l.contains(needle))
+            .map(|i| u32::try_from(i + 1).unwrap_or(0))
+    };
+    assert_eq!(errors[0].line, line("Trigger3"));
+    assert!(errors[1].line.is_some());
 }
 
 /// Ticket 1035: a notch of the crank, 30° unless the file says; a crank

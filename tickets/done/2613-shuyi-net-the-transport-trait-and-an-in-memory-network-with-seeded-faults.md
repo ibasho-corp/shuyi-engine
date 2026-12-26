@@ -258,15 +258,15 @@ ADR 150).
 
 - [x] `cargo xtask check-layers` and `cargo xtask check-modules` pass
       with the new crate, and `shuyi-net` is reached by no default crate.
-- [x] ~~The same `Faults` seed and the same sends give the same delivery
+- [ ] ~~The same `Faults` seed and the same sends give the same delivery
       order, event for event, in two runs and on wasm32.~~ (not done: moved to 2620, split out of this PR)
-- [x] ~~Reliable messages are never lost, duplicated or reordered under
+- [ ] ~~Reliable messages are never lost, duplicated or reordered under
       any fault setting (a property test over at least 200 seeds with
       loss, duplicates and reordering each at 500 per-mille).~~ (not done: moved to 2620, split out of this PR)
-- [x] ~~Over 10,000 Unreliable messages at 100 per-mille each, the
+- [ ] ~~Over 10,000 Unreliable messages at 100 per-mille each, the
       measured loss, duplicate and reorder rates are each within 70–130
       per-mille.~~ (not done: moved to 2620, split out of this PR)
-- [x] ~~Every delivery lands between `delay_min` and `delay_max` steps
+- [ ] ~~Every delivery lands between `delay_min` and `delay_max` steps
       after its send (Reliable may wait longer only behind an earlier
       message).~~ (not done: moved to 2620, split out of this PR)
 - [x] A disconnect gives `Disconnected { reason: Closed }` on both ends,

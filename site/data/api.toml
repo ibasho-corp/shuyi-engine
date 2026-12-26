@@ -1,7 +1,11 @@
 # The crates Learn links in the API docs (/api/), one `[[crate]]` each, by
-# rustdoc's folder name (the package's name with `_` for `-`). pages.yml
-# builds them with `cargo doc` and fails when one of these has no page;
-# check-build.sh fails when an engine crate (`crates/shuyi*`) has no row.
+# rustdoc's name: the crate's `[lib] name` when its Cargo.toml sets one,
+# else the package's name with `_` for `-`. The one list of them (ticket
+# 3955): `cargo xtask api-text` writes /api/<name>.txt for each, and
+# llms.txt links each. pages.yml builds them with `cargo doc` and fails
+# when one of these has no page; `cargo xtask llms` (CI's `site` job)
+# fails when a published engine crate (`crates/shuyi*`, without
+# `publish = false`) has no row, or a row names no crate.
 
 [[crate]]
 name = "shuyi"
@@ -32,6 +36,10 @@ name = "shuyi_playdate"
 text = "the Playdate backend, for a game built by shuyi export playdate"
 
 [[crate]]
+name = "shuyi_server"
+text = "the headless server backend: a game's rooms over WebSocket on one port, with /healthz, /stats and limits, for a game's server program"
+
+[[crate]]
 name = "shuyi_cli"
 text = "the tools: the tool contract, the MCP server, and BasicTools and GameTools for a game's tool program"
 
@@ -56,8 +64,16 @@ name = "shuyi_net"
 text = "a module: the `Transport` trait a game's online play talks through, and an in-memory network with seeded faults for tests"
 
 [[crate]]
+name = "shuyi_procgen"
+text = "a module: maps made from a seed for grid games, value and gradient noise with octaves in integers, the same on every target"
+
+[[crate]]
+name = "shuyi_ecs"
+text = "a module: an ECS a stage keeps its things in, beside the default arena: entities, components as plain structs, queries, resources, change detection, commands and a deterministic schedule"
+
+[[crate]]
 name = "shuyi_sound"
-text = "decoded sound, its WAV and Ogg Vorbis adapters and an integer mixer, which only the backend of `shuyi-app`'s `in-house-sound` feature plays through yet"
+text = "decoded sound, its WAV, Ogg Vorbis, FLAC and MP3 adapters and the integer mixer every game on `shuyi-app` plays through"
 
 [[crate]]
 name = "shuyi_sound_out"

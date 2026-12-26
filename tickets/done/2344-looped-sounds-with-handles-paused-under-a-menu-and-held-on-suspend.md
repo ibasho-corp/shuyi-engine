@@ -377,14 +377,14 @@ points the tickets that name 2344 for them (2316, 2408, 3029, 3031,
       frame sends its `StopSound`, and `sounds_playing()` is empty
       after. A replace does the same. A loop started by the screen under
       a pushed menu keeps playing.
-- [x] ~~Harness: a menu pushed over a screen with a loop calls
+- [ ] ~~Harness: a menu pushed over a screen with a loop calls
       `pause_sounds`; the loop is paused, a loop the menu starts after
       that plays unpaused, and popping the menu stops the menu's loop
       and resumes the first with no `resume_sounds` call.~~ (not done:
       the pauses moved to 2394 by the size rule)
-- [x] ~~Harness: two pauses send one `PauseSounds`, and one `ResumeSounds`
+- [ ] ~~Harness: two pauses send one `PauseSounds`, and one `ResumeSounds`
       when the last ends.~~ (not done: moved to 2394)
-- [x] ~~Harness: `system(SystemEvent::Suspend)` leaves the `Speaker`
+- [ ] ~~Harness: `system(SystemEvent::Suspend)` leaves the `Speaker`
       suspended and `system(SystemEvent::Resume)` brings it back; a
       second `Suspend` changes nothing.~~ (not done: moved to 2394)
 - [x] In a debug build, `play_sound` of a looped cue panics in
@@ -392,12 +392,13 @@ points the tickets that name 2344 for them (2316, 2408, 3029, 3031,
 - [x] `shuyi-app` with the `Fake`: a looped cue starts a playback with
       `looped`; its volume follows `set_sound_volume` and the player's
       sound volume; `Stop` stops that playback only, while a second copy
-      of the cue plays on. ~~`PauseSounds` and `suspend` set volume 0, and
-      `ResumeSounds` and `resume` restore it.~~ (not done: moved to 2394)
+      of the cue plays on.
+- [ ] ~~`PauseSounds` and `suspend` set volume 0, and `ResumeSounds` and
+      `resume` restore it.~~ (not done: moved to 2394)
 - [x] The web build builds with quad-snd as a direct dependency, and
       the Completion notes say what was heard natively and on the web.
-- [x] The ADR is written (ADR-0055). ~~ADR-0024's header names it.~~
-      (not done: its status line says it extends ADR-0024 §2, and an
+- [x] The ADR is written (ADR-0055).
+- [ ] ~~ADR-0024's header names it.~~ (not done: its status line says it extends ADR-0024 §2, and an
       accepted ADR isn't rewritten; the §5 amendment is 2394's ADR)
 - [x] All gates in the `run-gates` skill pass, but `cargo xtask api`,
       whose `cargo-semver-checks` couldn't build the base's `shuyi-app`

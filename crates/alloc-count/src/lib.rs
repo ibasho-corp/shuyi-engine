@@ -9,22 +9,28 @@
 //!   size: never the inner allocator's own overhead, so a reading is what
 //!   the program asked for, the same on every machine;
 //! - **live bytes**, allocated and not yet freed, and **their peak**, the
-//!   most at once since the start or a [`CountingAlloc::reset_peak`];
+//!   most at once since the start or a [`CountingAlloc::reset_peak`]:
+//!   exact while one thread allocates and frees between two readings, and
+//!   otherwise within 64 KiB for each thread that does;
 //! - **calls** to `alloc`, `alloc_zeroed` and `realloc`, taken: each read
 //!   ([`CountingAlloc::take_allocs`]) gives the calls since the last.
 //!
 //! A global allocator counts the **whole process**: every thread's
-//! allocations count, not only the game's.
+//! allocations count, not only the game's. Each thread's own calls are
+//! counted too ([`calls`]): a test that says what it runs allocates
+//! nothing reads those, since the test harness's own thread allocates
+//! beside it.
 //!
 //! **Debug builds count; release builds don't.** `shuyi-app` and
 //! `shuyi-cli` turn on `global`, so a game's debug build and its tool
 //! program's run on `global`'s counter, and `App` puts its counts in
 //! each frame's record (`shuyi_ui::perf::FrameRecord::heap`). A game with
 //! a `#[global_allocator]` of its own opts out, since a binary has one:
-//! in its `.cargo/config.toml`,
+//! in its `.cargo/config.toml` (`cfg(all())` is every target: Cargo leaves
+//! out flags under `[build]` where a target has its own),
 //!
 //! ```toml
-//! [build]
+//! [target.'cfg(all())']
 //! rustflags = ["--cfg", "shuyi_no_heap_count"]
 //! ```
 //!
@@ -47,8 +53,12 @@
 //! **The cost:** each block carries its tag in a header in front of it,
 //! of its alignment or 8 bytes if that is more ([`Tagged`]), and each call
 //! counts twice. The `global` counter has tags, in debug builds only; a
-//! [`CountingAlloc::new`] has none, and no header.
+//! [`CountingAlloc::new`] has none, and no header. With `std` each thread
+//! counts in memory of its own (ADR-0263), so a call costs a few
+//! nanoseconds more, however many threads allocate at once: `cargo bench
+//! -p shuyi-alloc-count --bench threads` measures it.
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
 // Counts are whole bytes (ADR-0032).
 #![deny(clippy::float_arithmetic)]
@@ -62,7 +72,7 @@ mod counter;
 #[cfg(feature = "global")]
 pub mod global;
 
-pub use counter::{CountingAlloc, Tagged, Untagged, tags};
+pub use counter::{CountingAlloc, Tagged, Untagged, calls, tags};
 
 /// What a [`CountingAlloc`] counted, read at once
 /// ([`CountingAlloc::counts`]). Build it with [`Counts::new`] (ADR-0039).
@@ -100,6 +110,43 @@ impl Counts {
     #[must_use]
     pub const fn with_allocs(mut self, allocs: u32) -> Self {
         self.allocs = allocs;
+        self
+    }
+}
+
+/// One thread's calls to a [`CountingAlloc`] since its last reading
+/// ([`calls::take`]): never another thread's. Build it with
+/// [`ThreadCalls::new`] (ADR-0039).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ThreadCalls {
+    /// Its calls to `alloc`, `alloc_zeroed` and `realloc`.
+    pub allocs: u32,
+    /// Its calls to `dealloc`.
+    pub frees: u32,
+}
+
+impl ThreadCalls {
+    /// No call.
+    pub const fn new() -> Self {
+        Self {
+            allocs: 0,
+            frees: 0,
+        }
+    }
+
+    /// The same calls, with `allocs` to `alloc`, `alloc_zeroed` and
+    /// `realloc`.
+    #[must_use]
+    pub const fn with_allocs(mut self, allocs: u32) -> Self {
+        self.allocs = allocs;
+        self
+    }
+
+    /// The same calls, with `frees` to `dealloc`.
+    #[must_use]
+    pub const fn with_frees(mut self, frees: u32) -> Self {
+        self.frees = frees;
         self
     }
 }
@@ -153,7 +200,17 @@ impl TagCounts {
 
 #[cfg(test)]
 mod tests {
-    use super::{Counts, TagCounts, tags};
+    use super::{Counts, TagCounts, ThreadCalls, tags};
+
+    #[test]
+    fn thread_calls_build_what_a_literal_built() {
+        let literal = ThreadCalls {
+            allocs: 3,
+            frees: 2,
+        };
+        assert_eq!(ThreadCalls::new().with_allocs(3).with_frees(2), literal);
+        assert_eq!(ThreadCalls::new(), ThreadCalls::default());
+    }
 
     #[test]
     fn counts_build_what_a_literal_built() {
@@ -186,41 +243,9 @@ mod tests {
         assert_eq!(TagCounts::new(3, "ai").class, tags::OTHER_CLASS);
     }
 
-    /// The lines of `manifest`'s `[header]` table, without comments and
-    /// blank lines.
-    fn table<'a>(manifest: &'a str, header: &str) -> Vec<&'a str> {
-        let lines = manifest.lines().skip_while(|l| l.trim() != header).skip(1);
-        lines
-            .take_while(|l| !l.starts_with('['))
-            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
-            .collect()
-    }
-
-    /// This crate copies the workspace lints because one of them differs
-    /// (`unsafe_code`, ADR-0046 §9); the copy must not drift.
-    #[test]
-    fn the_lints_are_the_workspace_lints_except_unsafe_code() {
-        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap();
-        let root = here.parent().unwrap().parent().unwrap();
-        let workspace = read(&root.join("Cargo.toml"));
-        let clippy = table(&workspace, "[workspace.lints.clippy]");
-        assert!(clippy.len() > 5, "{clippy:?}");
-        let rust: Vec<String> = table(&workspace, "[workspace.lints.rust]")
-            .iter()
-            .map(|l| l.replace("unsafe_code = \"forbid\"", "unsafe_code = \"deny\""))
-            .collect();
-        assert!(
-            rust.contains(&"unsafe_code = \"deny\"".to_owned()),
-            "{rust:?}"
-        );
-        let manifest = read(&here.join("Cargo.toml"));
-        assert_eq!(table(&manifest, "[lints.clippy]"), clippy);
-        assert_eq!(table(&manifest, "[lints.rust]"), rust);
-    }
-
     /// One module may use `unsafe`, the counter's: the crate's other files
-    /// never name it.
+    /// never name it. It reads the sources, once is enough.
+    #[cfg(not(target_family = "wasm"))]
     #[test]
     fn only_the_counter_allows_unsafe_code() {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

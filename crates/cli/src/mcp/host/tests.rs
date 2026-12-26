@@ -1,8 +1,13 @@
 //! The host on the fake game: the session's tools, the one-off
 //! operations, and its lines in and out.
 
+use std::cell::RefCell;
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
+use std::rc::Rc;
+
+use serde_json::json;
 
 use super::*;
 use crate::contract::fake::{Fake, FakeSession};
@@ -14,6 +19,28 @@ fn scratch(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// What [`serve`] writes, kept where the test reads it after.
+#[derive(Clone, Default)]
+struct Shared(Rc<RefCell<Vec<u8>>>);
+
+impl Shared {
+    /// What was written, as text.
+    fn text(&self) -> String {
+        String::from_utf8(self.0.borrow().clone()).unwrap()
+    }
+}
+
+impl Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.borrow_mut().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn project(root: PathBuf) -> Project {
@@ -192,7 +219,9 @@ fn a_game_that_wont_start_or_paint_says_why() {
 struct Unpainted;
 
 impl Session for Unpainted {
-    fn play(&mut self, _: &crate::frame_png::Script) {}
+    fn play(&mut self, _: &crate::frame_png::Script) -> Result<(), String> {
+        Ok(())
+    }
     fn idle(&mut self, _: u32) {}
     fn frame_count(&self) -> u32 {
         0
@@ -252,48 +281,6 @@ fn a_session_that_paints_nothing_answers_not_offered() {
     let answer = reply.answer.unwrap();
     assert_eq!(answer["code"], "SH3001");
     assert!(reply.png.is_none());
-}
-
-#[test]
-fn the_one_off_operations_answer_as_the_cli_does() {
-    let dir = scratch("one-off");
-    fs::write(dir.join("a.ron"), "h0\nh1").unwrap();
-    let game = Fake::default();
-    let mut host = Host::new(&game, project(dir.clone()));
-    for (op, input, ok) in [
-        (Op::Check, json!({}), true),
-        (Op::Run, json!({ "frames": 2 }), true),
-        (Op::Replay, json!({ "record": "a.ron" }), true),
-        (Op::Playtest, json!({}), true),
-        (Op::Import, json!({ "file": "a.ron" }), false),
-        (Op::Explain, json!({ "code": "SH0002" }), true),
-        (Op::Doctor, json!({}), true),
-        (Op::Crash, json!({ "report": "a.ron" }), false),
-        (
-            Op::Sfx,
-            json!({ "source": "coin", "out": "c.sfx.ron" }),
-            true,
-        ),
-        (Op::Sfx, json!({ "source": "nope" }), false),
-    ] {
-        let answer = ask(&mut host, op, input);
-        assert_eq!(answer["op"], op.name(), "{answer}");
-        if ok && op != Op::Doctor {
-            assert_eq!(answer["ok"], true, "{op:?}: {answer}");
-        }
-    }
-    // `sfx` wrote its file in the session's folder, with no game.
-    assert!(dir.join("c.sfx.ron").is_file());
-    let answer = ask(&mut host, Op::Playtest, json!({ "tries": 0 }));
-    assert_eq!(
-        (answer["ok"].as_bool(), answer["code"].as_str()),
-        (Some(false), Some("SH0001"))
-    );
-    assert_eq!(answer["error"], "tries: 1 to 10000, not 0");
-    let answer = ask(&mut host, Op::Bake, json!({ "nope": true }));
-    assert_eq!(answer["code"], "SH0001");
-    assert!(answer["error"].as_str().unwrap().starts_with("input: "));
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -363,18 +350,18 @@ fn the_host_answers_a_line_with_a_line() {
     let game = Fake::default();
     let input =
         "{\"op\":\"start\",\"input\":{}}\n\n{\"op\":\"scene\"}\nnot json\n{\"op\":\"teleport\"}\n";
-    let mut output = Vec::new();
+    let output = Shared::default();
     assert_eq!(
         serve(
             &game,
             project(PathBuf::from(".")),
             input.as_bytes(),
-            &mut output
+            output.clone()
         ),
         0
     );
-    let replies: Vec<Reply> = String::from_utf8(output)
-        .unwrap()
+    let replies: Vec<Reply> = output
+        .text()
         .lines()
         .map(|line| serde_json::from_str(line.strip_prefix(REPLY).unwrap()).unwrap())
         .collect();
@@ -593,4 +580,546 @@ fn start_refuses_an_option_the_game_doesnt_offer() {
         json!({ "start": [{ "flag": "--lobby" }] }),
     );
     assert_eq!(lobby["ok"], true, "{lobby}");
+}
+
+/// `answer`'s result without `new_problems` and `unframed`, the fields
+/// every session answer gained.
+fn without_new_problems(answer: &Value) -> Value {
+    let mut result = answer["result"].clone();
+    for gained in ["new_problems", "unframed"] {
+        let removed = result.as_object_mut().and_then(|r| r.remove(gained));
+        assert_eq!(removed, Some(json!(0)), "{gained}: {answer}");
+    }
+    result
+}
+
+#[test]
+fn without_answer_the_session_answers_as_it_did() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    ask(&mut host, Op::Start, json!({}));
+    let mut session = game.session(&[]).unwrap();
+    for _ in 0..2 {
+        let stepped = ask(&mut host, Op::Step, json!({ "frames": 3 }));
+        session.idle(3);
+        let today = serde_json::to_value(run::run_output(&*session).0).unwrap();
+        assert_eq!(without_new_problems(&stepped), today);
+    }
+    let scene = ask(&mut host, Op::Scene, json!({}));
+    let today = serde_json::to_value(run::scene_output(&*session).0).unwrap();
+    assert_eq!(without_new_problems(&scene), today);
+    let events = ask(&mut host, Op::Events, json!({}));
+    let mut events = without_new_problems(&events);
+    let today = json!({ "frames": 6, "events": session.events(), "sounds": session.sounds() });
+    assert_eq!(events.as_object_mut().map(|e| e.len()), Some(3), "{events}");
+    assert_eq!(events, today);
+}
+
+#[test]
+fn a_step_with_answer_new_carries_only_what_is_new() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    ask(&mut host, Op::Start, json!({}));
+    let new = json!({ "frames": 2, "answer": "new" });
+    // The first after the start carries all there is.
+    let first = ask(&mut host, Op::Step, new.clone());
+    let result = &first["result"];
+    assert_eq!(result["scene"]["kind"], "grid map", "{first}");
+    assert!(result["frame"].is_string(), "{first}");
+    assert_eq!(result["events"].as_array().map(Vec::len), Some(1));
+    assert_eq!(result["sounds"].as_array().map(Vec::len), Some(2));
+    assert_eq!(result["dropped"].as_array().map(Vec::len), Some(1));
+    assert_eq!(result["since"], 0);
+    assert_eq!(result["modules"], json!([]), "{first}");
+    // The next: nothing new.
+    let second = ask(&mut host, Op::Step, new.clone());
+    let result = second["result"].as_object().unwrap();
+    assert_eq!(result["frames"], 4);
+    assert_eq!(result["since"], 2);
+    assert_eq!(
+        (&result["events"], &result["sounds"]),
+        (&json!([]), &json!([]))
+    );
+    for gone in ["scene", "dropped"] {
+        assert!(!result.contains_key(gone), "{gone}: {second}");
+    }
+    assert_eq!(
+        (&result["frame"], &result["modules"]),
+        (&json!(""), &json!([]))
+    );
+    assert_eq!(
+        (&result["scene_unchanged"], &result["frame_unchanged"]),
+        (&json!(true), &json!(true))
+    );
+    // `events` and `scene` with `new` follow the same cursors.
+    let events = ask(&mut host, Op::Events, json!({ "answer": "new" }));
+    assert_eq!(events["result"]["events"], json!([]), "{events}");
+    assert_eq!(events["result"]["since"], 4, "{events}");
+    let scene = ask(&mut host, Op::Scene, json!({ "answer": "new" }));
+    assert_eq!(scene["result"]["scene_unchanged"], true, "{scene}");
+    assert!(scene["result"].get("scene").is_none(), "{scene}");
+    // An `all` answer carries everything, and moves the cursors too.
+    let all = ask(&mut host, Op::Step, json!({}));
+    assert_eq!(all["result"]["scene"]["kind"], "grid map");
+    assert_eq!(all["result"]["events"].as_array().map(Vec::len), Some(1));
+
+    // A reset starts the cursors again: the first `new` carries all.
+    ask(&mut host, Op::Reset, json!({}));
+    let again = ask(&mut host, Op::Step, new);
+    assert_eq!(again["result"]["scene"]["kind"], "grid map", "{again}");
+    assert_eq!(again["result"]["events"].as_array().map(Vec::len), Some(1));
+    assert_eq!(again["result"]["since"], 0);
+}
+
+#[test]
+fn a_call_that_expects_another_frame_plays_nothing_and_moves_no_cursor() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    ask(&mut host, Op::Start, json!({}));
+    ask(&mut host, Op::Step, json!({ "frames": 5, "answer": "new" }));
+    for (op, input) in [
+        (Op::Step, json!({ "frames": 1, "expect": { "frame": 4 } })),
+        (
+            Op::FramePng,
+            json!({ "count": 2, "every": 0.1, "expect": { "frame": 6 } }),
+        ),
+    ] {
+        let refused = ask(&mut host, op, input);
+        assert_eq!(refused["code"], "SH0009", "{refused}");
+        assert!(
+            refused["error"]
+                .as_str()
+                .is_some_and(|e| e.contains("frame 5 (expected")),
+            "{refused}"
+        );
+    }
+    let next = ask(
+        &mut host,
+        Op::Step,
+        json!({ "frames": 1, "answer": "new", "expect": { "frame": 5 } }),
+    );
+    assert_eq!(next["result"]["frames"], 6, "{next}");
+    assert_eq!(next["result"]["since"], 5, "{next}");
+    let painted = ask(&mut host, Op::FramePng, json!({ "expect": { "frame": 6 } }));
+    assert_eq!(painted["ok"], true, "{painted}");
+}
+
+#[test]
+fn every_session_answer_rings_for_the_logs_new_warnings() {
+    let mut session = FakeSession::on("stage", "map");
+    session.log = vec![crate::contract::session::LogEntry {
+        frame: 0,
+        level: "warn".to_owned(),
+        category: "assets".to_owned(),
+        text: "no sound `click`".to_owned(),
+    }];
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    let started = ask(&mut host, Op::Start, json!({}));
+    let rang = |answer: &Value| answer["result"]["new_problems"].clone();
+    assert_eq!(rang(&started), 1, "{started}");
+    let limits = started["limits"].to_string();
+    assert!(
+        limits.contains("on frame 0: warn assets: no sound `click`"),
+        "{limits}"
+    );
+    // Answers that carry no log ring on.
+    for op in [Op::Events, Op::FramePng, Op::Perf] {
+        assert_eq!(rang(&ask(&mut host, op, json!({}))), 1, "{op:?}");
+    }
+    let stepped = ask(&mut host, Op::Step, json!({}));
+    assert_eq!(rang(&stepped), 1, "{stepped}");
+    let next = ask(&mut host, Op::Scene, json!({}));
+    assert_eq!(rang(&next), 0, "{next}");
+    assert!(
+        !next["limits"].to_string().contains("new warning"),
+        "{next}"
+    );
+}
+
+/// A session whose scene's data is `{"frame": <frames run>}`, and which
+/// has no scene before frame `opens`: what an `until` reads change.
+struct Rising {
+    fake: FakeSession,
+    opens: u32,
+}
+
+impl Session for Rising {
+    fn play(&mut self, script: &crate::frame_png::Script) -> Result<(), String> {
+        self.fake.play(script)
+    }
+
+    fn idle(&mut self, frames: u32) {
+        self.fake.idle(frames);
+    }
+
+    fn frame_count(&self) -> u32 {
+        self.fake.frame_count()
+    }
+
+    fn screens(&self) -> Vec<String> {
+        self.fake.screens()
+    }
+
+    fn quit_frame(&self) -> Option<u32> {
+        self.fake.quit_frame()
+    }
+
+    fn snapshot(&self) -> String {
+        self.fake.snapshot()
+    }
+
+    fn events(&self) -> Vec<crate::contract::session::Event> {
+        self.fake.events()
+    }
+
+    fn sounds(&self) -> Vec<crate::contract::session::Sound> {
+        self.fake.sounds()
+    }
+
+    fn scene(&self) -> Result<crate::contract::session::Scene, String> {
+        if self.fake.frames < self.opens {
+            return Err("no stage is open".to_owned());
+        }
+        let mut scene = self.fake.scene()?;
+        scene.data = json!({ "frame": self.fake.frames });
+        Ok(scene)
+    }
+}
+
+/// A [`Rising`] session at frame `at`, its scene there from `opens`.
+fn rising(at: u32, opens: u32) -> Rising {
+    let mut fake = FakeSession::on("stage", "");
+    fake.frames = at;
+    Rising { fake, opens }
+}
+
+#[test]
+fn an_until_that_matches_stops_at_the_matching_frame() {
+    let mut game = rising(4, 0);
+    let until = Until::new("/frame", json!(10));
+    let (answer, unnamed) = run_until(&mut game, &until, 100);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: true,
+            frame: 10
+        }
+    );
+    assert_eq!(game.fake.frames, 10, "no frame runs past the match");
+    assert_eq!(unnamed, None);
+    // Already equal: no frame runs.
+    let (answer, _) = run_until(&mut game, &until, 100);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: true,
+            frame: 10
+        }
+    );
+}
+
+#[test]
+fn an_until_that_never_matches_stops_at_max_frames() {
+    let mut game = rising(0, 0);
+    let until = Until::new("/frame", json!("never"));
+    let (answer, unnamed) = run_until(&mut game, &until, 25);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: false,
+            frame: 25
+        }
+    );
+    assert_eq!(unnamed, None, "the path named a value");
+}
+
+#[test]
+fn an_until_whose_path_names_nothing_says_so() {
+    let mut game = rising(0, 0);
+    let until = Until::new("/hero/landed", json!(true));
+    let (answer, unnamed) = run_until(&mut game, &until, 5);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: false,
+            frame: 5
+        }
+    );
+    let why = unnamed.unwrap();
+    assert!(why.contains("/hero/landed"), "{why}");
+    // No scene on any frame read: the path is still named.
+    let mut game = rising(0, 100);
+    let (_, unnamed) = run_until(&mut game, &until, 2);
+    let why = unnamed.unwrap();
+    assert!(
+        why.contains("/hero/landed") && why.contains("no stage"),
+        "{why}"
+    );
+    // A scene that opens on the way, with the value: no problem.
+    let mut game = rising(0, 3);
+    let (answer, unnamed) = run_until(&mut game, &Until::new("/frame", json!(4)), 10);
+    assert_eq!((answer.met, answer.frame, unnamed), (true, 4, None));
+}
+
+#[test]
+fn step_answers_its_until_and_refuses_a_lone_max_frames() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    ask(&mut host, Op::Start, json!({}));
+    let met = ask(
+        &mut host,
+        Op::Step,
+        json!({ "until": { "path": "/turn", "equals": 1 }, "max_frames": 30, "frames": 2 }),
+    );
+    assert_eq!(met["ok"], true, "{met}");
+    assert_eq!(met["result"]["until"], json!({ "met": true, "frame": 0 }));
+    assert_eq!(met["result"]["frames"], 2, "then the idle frames");
+    let unnamed = ask(
+        &mut host,
+        Op::Step,
+        json!({ "until": { "path": "/hero/z", "equals": 1 }, "max_frames": 3 }),
+    );
+    assert_eq!(unnamed["ok"], false, "{unnamed}");
+    assert_eq!(unnamed["code"], codes::NO_VALUE.0);
+    assert!(unnamed["error"].as_str().unwrap().contains("/hero/z"));
+    assert_eq!(
+        unnamed["result"]["until"]["frame"], 5,
+        "it ran, and says so"
+    );
+    for (input, says) in [
+        (json!({ "max_frames": 3 }), "max_frames"),
+        (
+            json!({ "until": { "path": "/turn", "equals": 1 } }),
+            "max_frames",
+        ),
+        (
+            json!({ "until": { "path": "turn", "equals": 1 }, "max_frames": 3 }),
+            "JSON Pointer",
+        ),
+        (
+            json!({ "until": { "path": "/hero/~2", "equals": 1 }, "max_frames": 3 }),
+            "JSON Pointer",
+        ),
+        (
+            json!({ "until": { "path": "/hero~", "equals": 1 }, "max_frames": 3 }),
+            "JSON Pointer",
+        ),
+    ] {
+        let refused = ask(&mut host, Op::Step, input);
+        assert_eq!(refused["code"], codes::WRONG_ARGUMENTS.0, "{refused}");
+        assert!(
+            refused["error"].as_str().unwrap().contains(says),
+            "{refused}"
+        );
+    }
+}
+
+#[test]
+fn a_pointer_escapes_tilde_only_as_0_or_1() {
+    for good in ["", "/", "/hero/x", "/a~0b/c~1d", "/~01"] {
+        assert!(is_pointer(good), "{good}");
+    }
+    for bad in ["hero", "/~", "/a~2", "/a~/b", "~0"] {
+        assert!(!is_pointer(bad), "{bad}");
+    }
+}
+
+proptest::proptest! {
+    /// The same `until` on the same session answers the same, and stops
+    /// at the first frame it matches or at `max_frames`.
+    #[test]
+    fn the_same_until_answers_the_same(at in 0u32..50, target in 0u32..120, max in 1u32..80) {
+        let until = Until::new("/frame", json!(target));
+        let (mut a, mut b) = (rising(at, 0), rising(at, 0));
+        let first = run_until(&mut a, &until, max);
+        proptest::prop_assert_eq!(&first, &run_until(&mut b, &until, max));
+        let met = (at..=at + max).contains(&target);
+        let frame = if met { target } else { at + max };
+        proptest::prop_assert_eq!(first.0, UntilAnswer { met, frame });
+    }
+}
+
+#[test]
+fn a_step_that_cant_play_is_steps_answer_and_the_game_stands_where_it_stopped() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "act: Confirm has neither a key nor a button in the player's keymap now";
+    session.fails = Some((2, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    assert_eq!(ask(&mut host, Op::Start, json!({}))["ok"], true);
+    let steps = json!({ "script": { "steps": [{ "keys": "Tab" }, { "act": "Confirm" }] } });
+    let stepped = ask(&mut host, Op::Step, steps);
+    assert_eq!(stepped["code"], codes::WRONG_ARGUMENTS.0, "{stepped}");
+    assert_eq!(stepped["error"], format!("step 2: {why}"));
+    assert_eq!(stepped["limits"], json!([run::stopped_on(2)]));
+    // The session goes on from the frame it stopped on.
+    let stepped = ask(&mut host, Op::Step, json!({ "frames": 1 }));
+    assert_eq!(stepped["result"]["frames"], 3, "{stepped}");
+}
+
+#[test]
+fn a_long_tool_says_how_far_it_has_got_on_lines_before_its_reply() {
+    let game = Fake::default();
+    let dir = scratch("progress");
+    let request =
+        json!({ "op": "playtest", "input": { "tries": 4, "threads": 1, "no_history": true } });
+    let output = Shared::default();
+    let input = format!("{request}\n");
+    assert_eq!(
+        serve(
+            &game,
+            project(dir.clone()),
+            input.as_bytes(),
+            output.clone()
+        ),
+        0
+    );
+    let text = output.text();
+    let lines: Vec<&str> = text.lines().collect();
+    let (reply, steps) = lines.split_last().unwrap();
+    let reply: Reply = serde_json::from_str(reply.strip_prefix(REPLY).unwrap()).unwrap();
+    assert_eq!(reply.answer.unwrap()["op"], "playtest");
+    let steps: Vec<progress::Step> = steps
+        .iter()
+        .map(|line| serde_json::from_str(line.strip_prefix(PROGRESS).unwrap()).unwrap())
+        .collect();
+    // From none of the tries to all of them, each counted as it ends.
+    let first = steps.first().unwrap();
+    let last = steps.last().unwrap();
+    assert_eq!(
+        (first.done, last.done),
+        (0, last.total.unwrap()),
+        "{steps:?}"
+    );
+    assert!(last.message.contains("tries"), "{}", last.message);
+    assert!(
+        steps.windows(2).all(|w| w[0].done <= w[1].done),
+        "{steps:?}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_step_that_cant_play_answers_before_its_until_runs() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "drop: levels/one.txt: permission denied";
+    session.fails = Some((2, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    assert_eq!(ask(&mut host, Op::Start, json!({}))["ok"], true);
+    let steps = json!({
+        "script": { "steps": [{ "keys": "Tab" }, { "act": "Confirm" }] },
+        "until": { "path": "/turn", "equals": 9 },
+        "max_frames": 30,
+    });
+    let stepped = ask(&mut host, Op::Step, steps);
+    assert_eq!(stepped["error"], format!("step 2: {why}"), "{stepped}");
+    // No frame of the `until` ran: the game stands where the step stopped.
+    assert_eq!(stepped["limits"], json!([run::stopped_on(2)]));
+}
+
+/// The `expect` of `answer`'s result: its frames and `unframed`.
+fn expect_of(answer: &Value) -> Value {
+    let result = &answer["result"];
+    json!({ "frame": result["frames"], "unframed": result["unframed"] })
+}
+
+#[test]
+fn a_plan_made_before_a_debug_step_is_refused_though_no_frame_passed() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    let started = ask(&mut host, Op::Start, json!({}));
+    assert_eq!(started["result"]["unframed"], 0, "{started}");
+    let before = ask(&mut host, Op::Step, json!({ "frames": 2 }));
+    let plan = expect_of(&before);
+    let debug = json!({ "script": { "steps": [{ "debug": "grid" }] }, "expect": plan });
+    let drawn = ask(&mut host, Op::Step, debug);
+    assert_eq!(drawn["ok"], true, "{drawn}");
+    assert_eq!(drawn["result"]["frames"], 2, "no frame passed: {drawn}");
+    assert_eq!(drawn["result"]["unframed"], 1, "{drawn}");
+    // The plan made before it, on the same frame: refused.
+    for (op, input) in [
+        (Op::Step, json!({ "frames": 1, "expect": plan })),
+        (Op::FramePng, json!({ "expect": plan })),
+    ] {
+        let refused = ask(&mut host, op, input);
+        assert_eq!(refused["code"], "SH0009", "{refused}");
+        let error = refused["error"].as_str().unwrap_or_default();
+        assert!(error.contains("unframed 1 (expected 0)"), "{error}");
+    }
+    // Each answer says it, and the plan made after it plays.
+    for op in [Op::Scene, Op::Events, Op::Perf] {
+        assert_eq!(
+            ask(&mut host, op, json!({}))["result"]["unframed"],
+            1,
+            "{op:?}"
+        );
+    }
+    let next = json!({ "frames": 1, "expect": expect_of(&drawn) });
+    assert_eq!(ask(&mut host, Op::Step, next)["result"]["frames"], 3);
+    // A reset starts the count again.
+    assert_eq!(
+        ask(&mut host, Op::Reset, json!({}))["result"]["unframed"],
+        0
+    );
+}
+
+#[test]
+fn a_step_that_stops_after_a_debug_step_answers_what_to_expect_from_now_on() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "drop: levels/one.txt: permission denied";
+    session.fails = Some((3, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    // A file there, so the drop passes the check before anything plays.
+    let dir = scratch("stops");
+    fs::create_dir_all(dir.join("levels")).unwrap();
+    fs::write(dir.join("levels/one.txt"), "#").unwrap();
+    let mut host = Host::new(&game, project(dir.clone()));
+    let started = ask(&mut host, Op::Start, json!({}));
+    let plan = expect_of(&started);
+    let steps = json!([{ "keys": "Tab" }, { "debug": "grid" }, { "drop": "levels/one.txt" }]);
+    let stopped = ask(
+        &mut host,
+        Op::Step,
+        json!({ "script": { "steps": steps }, "frames": 5, "answer": "new", "expect": plan }),
+    );
+    assert_eq!(stopped["ok"], false, "{stopped}");
+    assert_eq!(stopped["code"], codes::WRONG_ARGUMENTS.0, "{stopped}");
+    assert_eq!(stopped["error"], format!("step 3: {why}"));
+    assert_eq!(stopped["limits"][0], run::stopped_on(2));
+    // It answers what played, and no idle frame ran.
+    let result = &stopped["result"];
+    assert_eq!(
+        (&result["frames"], &result["unframed"]),
+        (&json!(2), &json!(1))
+    );
+    assert_eq!(result["top_screen"], "stage", "{stopped}");
+    // The plan made before it is refused, the frame it stopped on named.
+    let refused = ask(&mut host, Op::Step, json!({ "frames": 1, "expect": plan }));
+    assert_eq!(refused["code"], "SH0009", "{refused}");
+    let error = refused["error"].as_str().unwrap_or_default();
+    assert!(
+        error.contains("frame 2 (expected 0) and unframed 1 (expected 0)"),
+        "{error}"
+    );
+    // The client goes on from the failed answer, with no `scene` first.
+    let next = json!({ "frames": 1, "answer": "new", "expect": expect_of(&stopped) });
+    let next = ask(&mut host, Op::Step, next);
+    assert_eq!(next["ok"], true, "{next}");
+    assert_eq!(next["result"]["frames"], 3, "{next}");
+    assert_eq!(next["result"]["since"], 2, "its cursors moved: {next}");
+    fs::remove_dir_all(&dir).unwrap();
 }

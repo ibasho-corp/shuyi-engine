@@ -1,11 +1,12 @@
 ---
 id: "2733"
-title: "Parked: RTS economy: resources, workers that gather, construction, production and supply"
+title: "RTS economy: resources, workers that gather, construction, production and supply"
 type: feature
 milestone: "Engine: real-time strategy"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["2711"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2733 — RTS economy: resources, gathering, construction, production
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -30,13 +31,16 @@ It builds on:
   `footprint`, `produces`, `builds` and `gathers`), `RtsCommand`, order
   queues, buckets, spawns and removals;
 - 2708: the spatial grid, for the nearest resource and drop-off;
-- 2709: costs, where buildings mark their cells and bump
-  `map_version`;
+- 2709: costs, where buildings mark their cells and bump the versions
+  of the sectors they touch;
 - 2711: moving to a point and arriving, which workers use.
 
 The simulation stays pure, in `Fx` and integers, with no clock and no
 floats (ADR-0002 §2, ADR-0003 §3). Every step reads the last state and
 writes the next (ADR-0015 §3).
+
+Amended 2026-12-22 (audit): 2709's costs keep a version per sector, not
+one `map_version`.
 
 ## Nick input
 
@@ -97,7 +101,8 @@ None.
   - Progress needs a builder beside it. Several builders add their
     steps (capped by `RtsSettings.max_builders`).
   - The footprint's cells are marked in 2709's costs when it spawns,
-    and freed when it is removed, each bumping `map_version`.
+    and freed when it is removed, each bumping the versions of the
+    sectors it touches (2709).
   - Cancelling (a `Stop` on the building while under construction)
     removes it and refunds `RtsSettings.cancel_refund` percent, rounded
     down.

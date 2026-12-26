@@ -24,8 +24,13 @@ use std::path::{Path, PathBuf};
 
 use toml_edit::{DocumentMut, Item, Table, Value};
 
-use super::{Answers, Part, TARGETS, Template, asked, folder_of, ron_merge};
+use super::stages::{
+    Crossing, DOOR, FLOW, GENERATED_MOVES_TEST, crossings, module_of, moves_rs, readme_section,
+    stages_rs,
+};
+use super::{Answers, Move, Part, TARGETS, Template, asked, folder_of, ron_merge};
 use crate::catalog::{self, Catalog, Concerns};
+use crate::project::CreatedEngine;
 
 /// The flow's list of stages, which `shuyi new` writes from the parts'
 /// stages.
@@ -61,17 +66,26 @@ pub struct Fill {
     /// `{{engine_ref}}`: the engine's commit the game builds with, as a
     /// workflow's `uses: …@` names it (40 hex digits), or `main`.
     pub engine_ref: String,
-    /// `{{engine.docs}}`: the engine's rules and docs for the game's agent,
+    /// `{{engine.docs}}`: the engine's docs for the game's agent,
     /// a Markdown list.
     pub engine_docs: String,
     /// `{{private_url}}`: the game's private repository (ADR-0111), if it
     /// has one; a file that names it fails without.
     pub private_url: Option<String>,
+    /// The engine the game is made on, which its `created_with` keeps with
+    /// the name, the id and the storage; none keeps none of the four, for an
+    /// engine whose own tools may refuse a `shuyi.ron` with them.
+    pub made_on: Option<CreatedEngine>,
+    /// The name of the folder its saves are kept in, when it isn't the id,
+    /// for `created_with`.
+    pub storage: Option<String>,
 }
 
 /// What a template makes for a set of answers: the new game's files and
 /// what its parts turn on.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// It grew `moves` (ticket 2503) and may again: only `compose` makes one.
+#[non_exhaustive]
 pub struct Plan {
     /// Every file, by its path from the game's folder (`/`-separated),
     /// with its bytes.
@@ -82,8 +96,11 @@ pub struct Plan {
     pub modules: Vec<String>,
     /// The targets the parts ship on.
     pub targets: Vec<String>,
-    /// The stages, in order.
+    /// The stages, in the order the answers picked them.
     pub stages: Vec<String>,
+    /// The moves of its flow between them, in order ([`crossings`]): none
+    /// with fewer than two stages.
+    pub moves: Vec<Crossing>,
     /// The engine's skills it holds in `.claude/skills/`, by name: every
     /// skill of its pack but the modules'.
     pub skills: Vec<String>,
@@ -181,6 +198,15 @@ pub enum ComposeError {
         /// What is wrong.
         message: String,
     },
+    /// Two parts declare the same move between two stages.
+    SameMove {
+        /// The stage it leaves.
+        from: String,
+        /// The stage it goes to.
+        to: String,
+        /// The two parts.
+        parts: [String; 2],
+    },
 }
 
 impl fmt::Display for ComposeError {
@@ -245,6 +271,11 @@ impl fmt::Display for ComposeError {
             ComposeError::Stage { parts, message } => {
                 write!(f, "the stages of {}: {message}", names(parts))
             }
+            ComposeError::SameMove { from, to, parts } => write!(
+                f,
+                "the parts {} both declare the move from `{from}` to `{to}`: keep one",
+                names(parts)
+            ),
         }
     }
 }
@@ -317,83 +348,6 @@ pub fn fill(
     }
     out.push_str(&text[at..]);
     Ok(out)
-}
-
-/// The module of stage `stage`: its id with `_` for `-`.
-fn module_of(stage: &str) -> String {
-    stage.replace('-', "_")
-}
-
-/// The flow's list of stages ([`GENERATED_STAGES`]) for `stages`, in
-/// order, each a module `stages/<id with _>.rs` of the game crate that
-/// gives its `Own` part of the game's data and its `own` reader, its
-/// `first` screen, its `screens`, its `crash_record` and its `Tools`. With none, the title is
-/// the game's one screen and its tools are `BasicTools`.
-pub fn stages_rs(stages: &[String]) -> String {
-    let head = "//! The game's stages, in the order its template's parts add them. `shuyi\n\
-                //! new` wrote this file from the parts it was made with: the title\n\
-                //! ([`crate::title`]) starts the first, and a stage's own part of the\n\
-                //! game's data is [`Own`].\n\n";
-    let mut out = head.to_owned();
-    match stages {
-        [] => out.push_str(
-            "use shuyi::prelude::*;\n\n\
-             use crate::Data;\n\n\
-             /// The stages' ids, in order: none yet.\n\
-             pub fn names() -> &'static [&'static str] {\n    &[]\n}\n\n\
-             /// The stages' own part of the game's data: none.\n\
-             pub type Own = ();\n\n\
-             /// Reads the stages' own part from the game's files.\n\
-             pub fn own(_: &Bundle) -> Result<Own, Vec<ContentError>> {\n    Ok(())\n}\n\n\
-             /// The first stage, which the title starts: none.\n\
-             pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {\n    None\n}\n\n\
-             /// Every screen the stages can show, for the check that the game's\n\
-             /// controls fit each target: none.\n\
-             pub fn screens(_: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {\n    Vec::new()\n}\n\n\
-             /// The game's record of its play for a crash report: none.\n\
-             pub fn crash_record() -> Option<shuyi::platform::CrashRecord<Data>> {\n    None\n}\n\n\
-             /// The game's tools: the engine's, for a game on the short path.\n\
-             #[cfg(feature = \"tools\")]\n\
-             pub fn tools() -> shuyi_cli::BasicTools<UiAction, Own> {\n    \
-             shuyi_cli::BasicTools::new(crate::game())\n}\n",
-        ),
-        [stage, ..] => {
-            let module = module_of(stage);
-            // Writing to a `String` can't fail.
-            for stage in stages {
-                let _ = writeln!(out, "pub mod {};", module_of(stage));
-            }
-            let names: Vec<String> = stages.iter().map(|s| format!("\"{s}\"")).collect();
-            let _ = write!(
-                out,
-                "\nuse shuyi::prelude::*;\n\n\
-                 use crate::Data;\n\n\
-                 /// The stages' ids, in order.\n\
-                 pub fn names() -> &'static [&'static str] {{\n    &[{names}]\n}}\n\n\
-                 /// The stages' own part of the game's data.\n\
-                 pub type Own = {module}::Own;\n\n\
-                 /// Reads the stages' own part from the game's files.\n\
-                 pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {{\n    \
-                 {module}::own(bundle)\n}}\n\n\
-                 /// The first stage, which the title starts.\n\
-                 pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {{\n    \
-                 Some({module}::first(ctx))\n}}\n\n\
-                 /// Every screen the stages can show, for the check that the game's\n\
-                 /// controls fit each target.\n\
-                 pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {{\n    \
-                 {module}::screens(ctx)\n}}\n\n\
-                 /// The game's record of its play for a crash report: its stage's.\n\
-                 pub fn crash_record() -> Option<shuyi::platform::CrashRecord<Data>> {{\n    \
-                 Some({module}::crash_record)\n}}\n\n\
-                 /// The game's tools: its stage's, which give the engine's for the rest.\n\
-                 #[cfg(feature = \"tools\")]\n\
-                 pub fn tools() -> {module}::Tools {{\n    \
-                 {module}::Tools::new(crate::game())\n}}\n",
-                names = names.join(", "),
-            );
-        }
-    }
-    out
 }
 
 /// What a file merges as, by its path; `None` if it doesn't.
@@ -630,73 +584,307 @@ fn written(
 ) -> Result<Written, ComposeError> {
     let mut written = Written::new();
     for part in parts {
-        let folder = folder_of(&part.files).map_err(|message| ComposeError::Part {
-            part: part.id.clone(),
-            message,
-        })?;
-        let files = template
-            .files
-            .range(folder.clone()..)
-            .take_while(|(path, _)| path.starts_with(&folder));
-        for (path, bytes) in files {
-            let source = format!("{}{}", folder, &path[folder.len()..]);
-            let to = fill(&source, &path[folder.len()..], with, answers)?;
-            let bytes = match std::str::from_utf8(bytes) {
-                Ok(text) => fill(&source, text, with, answers)?.into_bytes(),
-                Err(_) => bytes.clone(),
-            };
-            written
-                .entry(to)
-                .or_default()
-                .push((part.id.clone(), bytes));
-        }
+        write_folder(template, &part.id, &part.files, with, answers, &mut written)?;
     }
     Ok(written)
 }
 
-/// The stages the parts add, with the part of each, checked for the flow;
-/// and the list of them written, if the template has a part with a stage.
+/// The files of the template's folder `files` added to `written`, each
+/// written by `part`, with its placeholders filled.
+fn write_folder(
+    template: &Template,
+    part: &str,
+    files: &Path,
+    with: &Fill,
+    answers: &Answers,
+    written: &mut Written,
+) -> Result<(), ComposeError> {
+    let folder = folder_of(files).map_err(|message| ComposeError::Part {
+        part: part.to_owned(),
+        message,
+    })?;
+    let files = template
+        .files
+        .range(folder.clone()..)
+        .take_while(|(path, _)| path.starts_with(&folder));
+    for (path, bytes) in files {
+        let source = format!("{}{}", folder, &path[folder.len()..]);
+        let to = fill(&source, &path[folder.len()..], with, answers)?;
+        let bytes = match std::str::from_utf8(bytes) {
+            Ok(text) => fill(&source, text, with, answers)?.into_bytes(),
+            Err(_) => bytes.clone(),
+        };
+        written
+            .entry(to)
+            .or_default()
+            .push((part.to_owned(), bytes));
+    }
+    Ok(())
+}
+
+/// Where `part` comes in the order the answers picked: the first place,
+/// in its question's list, of an answer its `when` names that is picked;
+/// `None` if none is.
+fn picked_at(part: &Part, answers: &Answers) -> Option<usize> {
+    part.when
+        .picks()
+        .into_iter()
+        .filter_map(|(question, answer)| {
+            answers
+                .0
+                .get(question)
+                .and_then(|picked| picked.iter().position(|a| a == answer))
+        })
+        .min()
+}
+
+/// The stages the parts add, in the order the answers picked them, with
+/// the moves of the flow between them (each with the part that declares
+/// it, or a door), checked; and the list of them, the declared moves' and
+/// the door's files, the test that crosses the moves and the README's
+/// section written, if the template has a part with a stage.
 fn stages(
     template: &Template,
     parts: &[&Part],
+    answers: &Answers,
+    with: &Fill,
     written: &mut Written,
-) -> Result<Vec<String>, ComposeError> {
-    let with_part: Vec<(&str, &str)> = parts
+) -> Result<(Vec<String>, Vec<Crossing>), ComposeError> {
+    let mut with_part: Vec<(&Part, &str)> = parts
         .iter()
-        .filter_map(|p| p.stage.as_deref().map(|stage| (p.id.as_str(), stage)))
+        .filter_map(|p| p.stage.as_deref().map(|stage| (*p, stage)))
         .collect();
     if !template.parts.iter().any(|p| p.stage.is_some()) {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
-    if let Some(writers) = written.get(GENERATED_STAGES) {
-        return Err(ComposeError::Stage {
-            parts: writers.iter().map(|(p, _)| p.clone()).collect(),
-            message: format!(
-                "{GENERATED_STAGES} is written by {COMPOSER} from the parts' stages, not by a part"
-            ),
-        });
-    }
-    if with_part.len() > 1 {
-        return Err(ComposeError::Stage {
-            parts: with_part.iter().map(|(p, _)| (*p).to_owned()).collect(),
-            message: "each adds a stage, and a game has one stage for now: pick one".to_owned(),
-        });
+    // A stable sort: parts no answer orders stay in the template's order.
+    with_part.sort_by_key(|(part, _)| picked_at(part, answers).unwrap_or(usize::MAX));
+    for (i, (part, stage)) in with_part.iter().enumerate() {
+        if let Some((first, _)) = with_part[..i].iter().find(|(_, s)| s == stage) {
+            return Err(ComposeError::Stage {
+                parts: vec![first.id.clone(), part.id.clone()],
+                message: format!("both add the stage `{stage}`: a game has each once"),
+            });
+        }
     }
     for (part, stage) in &with_part {
         let module = format!("crates/game/src/stages/{}.rs", module_of(stage));
-        if !written.contains_key(&module) {
+        if !wrote(written, &module, &part.id) {
             return Err(ComposeError::Stage {
-                parts: vec![(*part).to_owned()],
+                parts: vec![part.id.clone()],
                 message: format!("the part adds the stage `{stage}` but writes no {module}"),
             });
         }
     }
     let stages: Vec<String> = with_part.iter().map(|(_, s)| (*s).to_owned()).collect();
+    let moves = moves_of(template, parts, &stages, answers, with, written)?;
+    // Checked once every folder is written: the flow's, the door's and the
+    // moves' may not write them either.
+    let generated: &[&str] = if moves.is_empty() {
+        &[GENERATED_STAGES]
+    } else {
+        &[GENERATED_STAGES, GENERATED_MOVES_TEST]
+    };
+    for generated in generated {
+        if let Some(writers) = written.get(*generated) {
+            return Err(ComposeError::Stage {
+                parts: writers.iter().map(|(p, _)| p.clone()).collect(),
+                message: format!(
+                    "{generated} is written by {COMPOSER} from the parts' stages, not by a part"
+                ),
+            });
+        }
+    }
     written.insert(
         GENERATED_STAGES.to_owned(),
-        vec![(COMPOSER.to_owned(), stages_rs(&stages).into_bytes())],
+        vec![(COMPOSER.to_owned(), stages_rs(&stages, &moves).into_bytes())],
     );
-    Ok(stages)
+    if !moves.is_empty() {
+        written.insert(
+            GENERATED_MOVES_TEST.to_owned(),
+            vec![(COMPOSER.to_owned(), moves_rs(&stages, &moves).into_bytes())],
+        );
+        written.entry("README.md".to_owned()).or_default().push((
+            COMPOSER.to_owned(),
+            readme_section(&stages, &moves).into_bytes(),
+        ));
+    }
+    Ok((stages, moves))
+}
+
+/// Whether `part` is among the writers of `file`: a part's module must be
+/// its own, not another part's of the same path.
+fn wrote(written: &Written, file: &str, part: &str) -> bool {
+    written
+        .get(file)
+        .is_some_and(|writers| writers.iter().any(|(p, _)| p == part))
+}
+
+/// A kind of folder a part may have, `flow` or `door`: its name, how to
+/// read it from a part, and the file it must write.
+type Folder = (&'static str, fn(&Part) -> Option<&PathBuf>, &'static str);
+
+/// A part's flow folder, if it has one.
+fn flow_of(part: &Part) -> Option<&PathBuf> {
+    part.flow.as_ref()
+}
+
+/// A part's door folder, if it has one.
+fn door_of(part: &Part) -> Option<&PathBuf> {
+    part.door.as_ref()
+}
+
+/// The folder `kind` (`flow` or `door`, which `folder` reads) of the first
+/// of `parts` that has one, its files written into `written`, which must
+/// then hold `file`; `missing` is the error when no part has one.
+fn write_first(
+    template: &Template,
+    parts: &[&Part],
+    (kind, folder, file): Folder,
+    missing: impl FnOnce() -> ComposeError,
+    answers: &Answers,
+    with: &Fill,
+    written: &mut Written,
+) -> Result<(), ComposeError> {
+    let (part, files) = parts
+        .iter()
+        .find_map(|p| folder(p).map(|f| (*p, f)))
+        .ok_or_else(missing)?;
+    write_folder(template, &part.id, files, with, answers, written)?;
+    if wrote(written, file, &part.id) {
+        Ok(())
+    } else {
+        Err(ComposeError::Stage {
+            parts: vec![part.id.clone()],
+            message: format!("the part's {kind} writes no {file}"),
+        })
+    }
+}
+
+/// The moves of the flow between `stages` ([`crossings`]), each taken by
+/// the move a picked part declares, with its files written, or by the
+/// door of the first picked part that has one, with its files written once;
+/// and the flow of the first picked part that has one, written when there
+/// is a move.
+fn moves_of(
+    template: &Template,
+    parts: &[&Part],
+    stages: &[String],
+    answers: &Answers,
+    with: &Fill,
+    written: &mut Written,
+) -> Result<Vec<Crossing>, ComposeError> {
+    let mut declared: Vec<(&Part, &Move)> = Vec::new();
+    for part in parts {
+        for step in &part.moves {
+            if let Some((other, _)) = declared
+                .iter()
+                .find(|(_, d)| d.from == step.from && d.to == step.to)
+            {
+                return Err(ComposeError::SameMove {
+                    from: step.from.clone(),
+                    to: step.to.clone(),
+                    parts: [other.id.clone(), part.id.clone()],
+                });
+            }
+            declared.push((part, step));
+        }
+    }
+    let mut moves = crossings(stages);
+    if !moves.is_empty() {
+        let missing = || ComposeError::Stage {
+            parts: parts
+                .iter()
+                .filter(|p| p.stage.is_some())
+                .map(|p| p.id.clone())
+                .collect(),
+            message: "the game has more than one stage, and no part picked has a flow to move \
+                      between them"
+                .to_owned(),
+        };
+        let flow: Folder = ("flow", flow_of, FLOW);
+        write_first(template, parts, flow, missing, answers, with, written)?;
+    }
+    let mut door = false;
+    // Each part's move folders written so far: one folder may serve several
+    // of its moves, and is written once.
+    let mut folders: Vec<(&str, &Path)> = Vec::new();
+    for crossing in &mut moves {
+        let by = declared
+            .iter()
+            .find(|(_, d)| d.from == crossing.from && d.to == crossing.to);
+        if let Some((part, step)) = by {
+            let folder = (part.id.as_str(), step.files.as_path());
+            if !folders.contains(&folder) {
+                write_folder(template, &part.id, &step.files, with, answers, written)?;
+                folders.push(folder);
+            }
+            for file in [crossing.module_file(), crossing.steps_file()] {
+                if !wrote(written, &file, &part.id) {
+                    return Err(ComposeError::Stage {
+                        parts: vec![part.id.clone()],
+                        message: format!(
+                            "the part's move from `{}` to `{}` writes no {file}",
+                            crossing.from, crossing.to
+                        ),
+                    });
+                }
+            }
+            crossing.by = Some(part.id.clone());
+            continue;
+        }
+        if !door {
+            let ends = [&crossing.from, &crossing.to];
+            let missing = || ComposeError::Stage {
+                parts: parts
+                    .iter()
+                    .filter(|p| p.stage.as_ref().is_some_and(|s| ends.contains(&s)))
+                    .map(|p| p.id.clone())
+                    .collect(),
+                message: format!(
+                    "no part declares the move from `{}` to `{}`, and no part picked has a door \
+                     for it",
+                    crossing.from, crossing.to
+                ),
+            };
+            let kind: Folder = ("door", door_of, DOOR);
+            write_first(template, parts, kind, missing, answers, with, written)?;
+            door = true;
+        }
+    }
+    one_module_each(&moves)?;
+    Ok(moves)
+}
+
+/// Whether each declared move of `moves` takes a module of its own. A
+/// stage's id may hold `-to-`, so two declared moves can take one module
+/// (`a-to-b` to `c`, and `a` to `b-to-c`): the game would declare it twice.
+fn one_module_each(moves: &[Crossing]) -> Result<(), ComposeError> {
+    let declared: Vec<&Crossing> = moves.iter().filter(|m| m.by.is_some()).collect();
+    for (i, crossing) in declared.iter().enumerate() {
+        if let Some(other) = declared[..i]
+            .iter()
+            .find(|o| o.module() == crossing.module())
+        {
+            return Err(ComposeError::Stage {
+                parts: [&other.by, &crossing.by]
+                    .into_iter()
+                    .flatten()
+                    .cloned()
+                    .collect(),
+                message: format!(
+                    "the moves from `{}` to `{}` and from `{}` to `{}` both take the module `{}`: \
+                     rename a stage",
+                    other.from,
+                    other.to,
+                    crossing.from,
+                    crossing.to,
+                    crossing.module()
+                ),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// The game `template` makes for `answers` (each question they leave out
@@ -715,14 +903,14 @@ pub fn compose(
     let answers = with_concern_defaults(&template.with_defaults(answers), &catalog.concerns);
     let parts = picked(template, &answers)?;
     let mut written = written(template, &parts, with, &answers)?;
-    let stages = stages(template, &parts, &mut written)?;
+    let (stages, moves) = stages(template, &parts, &answers, with, &mut written)?;
 
     let mut files = BTreeMap::new();
     for (path, writers) in written {
         let bytes = merged(&path, writers)?;
         files.insert(PathBuf::from(path), bytes);
     }
-    keep_created_with(&mut files, template, &answers)?;
+    keep_created_with(&mut files, template, &answers, with)?;
     let examples = answers
         .0
         .get(EXAMPLES)
@@ -813,6 +1001,7 @@ pub fn compose(
         modules,
         targets,
         stages,
+        moves,
         skills,
         answers,
         limits,
@@ -824,33 +1013,36 @@ fn keep_created_with(
     files: &mut BTreeMap<PathBuf, Vec<u8>>,
     template: &Template,
     answers: &Answers,
+    with: &Fill,
 ) -> Result<(), ComposeError> {
     let Some(bytes) = files.get(Path::new(crate::project::FILE)) else {
         return Ok(());
     };
     let text = String::from_utf8_lossy(bytes).into_owned();
-    let merged =
-        ron_merge::merge(&text, &created_with(template, answers)).map_err(|(at, message)| {
-            ComposeError::Merge {
-                path: crate::project::FILE.to_owned(),
-                parts: vec![COMPOSER.to_owned()],
-                at,
-                message,
-            }
-        })?;
+    let merged = ron_merge::merge(&text, &created_with(template, answers, with)).map_err(
+        |(at, message)| ComposeError::Merge {
+            path: crate::project::FILE.to_owned(),
+            parts: vec![COMPOSER.to_owned()],
+            at,
+            message,
+        },
+    )?;
     files.insert(PathBuf::from(crate::project::FILE), merged.into_bytes());
     Ok(())
 }
 
 /// The part of `shuyi.ron` that keeps how `template` made a game for
-/// `answers` (every one, the defaults among them), as RON to merge into
-/// it: `created_with: (template, version, answers)` (ADR-0013 §2).
-pub fn created_with(template: &Template, answers: &Answers) -> String {
+/// `answers` (every one, the defaults among them) filled `with`, as RON to
+/// merge into it: `created_with: (template, version, engine, name, id,
+/// storage, answers)` (ADR-0013 §2, ADR-0261), what makes the same files
+/// again.
+pub fn created_with(template: &Template, answers: &Answers, with: &Fill) -> String {
     let string = |text: &str| ron::to_string(text).unwrap_or_default();
     let mut out = String::from(
-        "(\n    // How `shuyi new` made this game: its template, at its version, and\n    \
-         // every answer, the defaults among them. `shuyi new` printed the\n    \
-         // command that makes it again.\n    created_with: (\n",
+        "(\n    // How `shuyi new` made this game: its template, at its version, the\n    \
+         // engine and the names it was filled with, and every answer, the\n    \
+         // defaults among them. `shuyi new` printed the command that makes it\n    \
+         // again.\n    created_with: (\n",
     );
     // Writing to a `String` can't fail.
     let _ = writeln!(out, "        template: {},", string(&template.id));
@@ -859,6 +1051,25 @@ pub fn created_with(template: &Template, answers: &Answers) -> String {
         "        version: {},",
         string(&template.version.to_string())
     );
+    if let Some(engine) = &with.made_on {
+        let engine = match engine {
+            CreatedEngine::Release { version, commit } => format!(
+                "release(version: {}, commit: {})",
+                string(version),
+                string(commit)
+            ),
+            CreatedEngine::Rev(rev) => format!("rev({})", string(rev)),
+            CreatedEngine::Main { commit: Some(at) } => format!("main(commit: {})", string(at)),
+            CreatedEngine::Main { commit: None } => "main()".to_owned(),
+            CreatedEngine::Path => "path".to_owned(),
+        };
+        let _ = writeln!(out, "        engine: {engine},");
+        let _ = writeln!(out, "        name: {},", string(&with.name));
+        let _ = writeln!(out, "        id: {},", string(&with.id));
+        if let Some(storage) = &with.storage {
+            let _ = writeln!(out, "        storage: {},", string(storage));
+        }
+    }
     out.push_str("        answers: {\n");
     for (question, picked) in &answers.0 {
         let picked: Vec<String> = picked.iter().map(|a| string(a)).collect();
@@ -937,6 +1148,7 @@ fn with_skills(
 
 /// What [`apply`] wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Applied {
     /// Every file written, from the folder, `/`-separated, in order.
     pub written: Vec<String>,

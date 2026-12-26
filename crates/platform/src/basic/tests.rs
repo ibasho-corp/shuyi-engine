@@ -4,9 +4,12 @@
 
 use shuyi_assets::keymap::{Layout, UiAction};
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+use shuyi_ui::settings::Settings;
 use shuyi_ui::{FrameInput, Transition};
 
 use alloc::collections::BTreeMap;
+use alloc::rc::Rc;
+use core::cell::Cell;
 
 use shuyi_assets::dialogue::{DialogueLimits, NoDirective, NoTokens, SceneRules, Tokens};
 use shuyi_ui::dialogue::preview::{Play, PreviewScreen, PreviewView, Showing};
@@ -18,25 +21,10 @@ use crate::harness::{FRAME_DT, Harness};
 use crate::headless::{HeadlessPlatform, Presented};
 use crate::platform::Millis;
 
-const EN: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/en.ron");
-const KEYMAP: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
-const PALETTE: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/palette.ron");
-const ATLAS_RON: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
-const ATLAS_PNG: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
+/// Its pack arriving in parts, as a web page streams it.
+mod streamed;
 
-/// The blank template's files.
-static GOOD: &[(&str, &[u8])] = &[
-    ("en.ron", EN),
-    ("font/atlas.png", ATLAS_PNG),
-    ("font/atlas.ron", ATLAS_RON),
-    ("keymap.ron", KEYMAP),
-    ("palette.ron", PALETTE),
-];
+include!("../../../ui/src/basic/template_files.rs");
 
 /// Its files, with the dialogue preview's words in its language file.
 static WITH_PREVIEW: &[(&str, &[u8])] = &[
@@ -110,11 +98,11 @@ impl Module<Data> for Marker {
     }
 }
 
-fn one_marker() -> Vec<Box<dyn Module<Data>>> {
+fn one_marker(_: &Ctx<Data>) -> Vec<Box<dyn Module<Data>>> {
     vec![Box::new(Marker)]
 }
 
-fn two_markers() -> Vec<Box<dyn Module<Data>>> {
+fn two_markers(_: &Ctx<Data>) -> Vec<Box<dyn Module<Data>>> {
     vec![Box::new(Marker), Box::new(Marker)]
 }
 
@@ -234,6 +222,55 @@ fn its_modules_are_installed_in_its_game_and_its_harness() {
     assert_eq!(game.harness().ctx().module_state::<u8>(), Some(&7));
 }
 
+/// A game whose own part is a greeting it reads from its files.
+type Greeted = BasicData<UiAction, String>;
+
+/// A screen of the greeted game that shows nothing.
+struct Quiet;
+
+impl Screen<Greeted> for Quiet {
+    fn name(&self) -> &'static str {
+        "quiet"
+    }
+
+    fn update(&mut self, _: &mut Ctx<Greeted>, _: &FrameInput<UiAction>) -> Transition<Greeted> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &Ctx<Greeted>, _: &mut GlyphBuffer) {}
+}
+
+/// A module made with the game's greeting, which it puts on the context.
+struct Greeter(String);
+
+impl Module<Greeted> for Greeter {
+    fn name(&self) -> &'static str {
+        "greeter"
+    }
+
+    fn install(&mut self, install: &mut shuyi_ui::module::Install<'_, Greeted>) {
+        install.state(self.0.clone());
+    }
+}
+
+#[test]
+fn its_modules_are_made_from_its_own_part_on_its_context() {
+    let game = BasicGame::<UiAction, String>::with_own(
+        DEMO,
+        Layer::table("files", GOOD),
+        |_| Ok(String::from("Hello from its files")),
+        |_| Box::new(Quiet),
+    )
+    .modules(|ctx| vec![Box::new(Greeter(ctx.game.own.clone()))]);
+    let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    let started = game.game(ctx).unwrap_or_else(|e| panic!("{e}"));
+    let greeting = started.ctx().module_state::<String>();
+    assert_eq!(greeting.map(String::as_str), Some("Hello from its files"));
+    let h = game.harness();
+    let greeting = h.ctx().module_state::<String>();
+    assert_eq!(greeting.map(String::as_str), Some("Hello from its files"));
+}
+
 #[test]
 fn a_module_that_cant_be_installed_is_the_games_error_and_the_loads() {
     let game = demo(GOOD).modules(two_markers);
@@ -315,6 +352,44 @@ fn its_background_and_its_hook_reach_its_start() {
     let start = demo(GOOD).on_system(CANCEL_ON_FOCUS_LOST).start();
     assert!(start.on_system.is_some());
     assert!(unfocused(&demo(GOOD).on_system(CANCEL_ON_FOCUS_LOST)).has_quit());
+}
+
+/// The scales `game`'s start asks for: its loading card's, its first
+/// frame's, its frame's once the player picked `pick`, and its frame's
+/// after "Restore defaults".
+fn scales(game: &BasicGame<UiAction>, pick: ScaleMode) -> [ScaleMode; 4] {
+    let seen = Rc::new(Cell::new(None));
+    let kept = Rc::clone(&seen);
+    let mut p = HeadlessPlatform::new();
+    p.set_present_hook(Some(Box::new(move |frame: &crate::Frame<'_>| {
+        kept.set(Some(frame.scale));
+    })));
+    let mut app = App::new(game.start());
+    let mut frame = |app: &mut App<Data>, ms| {
+        let _ = app.frame(&mut p, Millis(ms));
+        seen.take().unwrap_or_else(|| panic!("no frame at {ms}"))
+    };
+    let card = frame(&mut app, 0);
+    assert!(app.is_loading());
+    let first = frame(&mut app, 16);
+    let mut set = |app: &mut App<Data>, change: fn(&mut Settings<()>, ScaleMode), ms| {
+        let game = app.game_mut().unwrap_or_else(|| panic!("not loaded"));
+        game.ctx_mut().preview_settings(|s| change(s, pick));
+        frame(app, ms)
+    };
+    let picked = set(&mut app, |s, pick| s.scale = Some(pick), 32);
+    let restored = set(&mut app, |s, _| *s = s.restored(), 48);
+    [card, first, picked, restored]
+}
+
+#[test]
+fn its_scale_is_its_cards_its_first_frames_and_the_restored_one() {
+    use ScaleMode::{Fit, Integer};
+    assert_eq!(demo(GOOD).scale_mode(), Integer);
+    assert_eq!(scales(&demo(GOOD), Fit), [Integer, Integer, Fit, Integer]);
+    let filled = demo(GOOD).scale(Fit);
+    assert_eq!(filled.scale_mode(), Fit);
+    assert_eq!(scales(&filled, Integer), [Fit, Fit, Integer, Fit]);
 }
 
 #[test]
@@ -441,15 +516,7 @@ impl PreviewGame<Data> for DemoPreview {
 }
 
 /// The engine's usual limits, in a box of 40 × 3.
-const LIMITS: DialogueLimits = DialogueLimits {
-    box_width: 40,
-    box_lines: 3,
-    max_text: 120,
-    max_option: 30,
-    min_options: 2,
-    max_options: 4,
-    max_reaction_texts: 3,
-};
+const LIMITS: DialogueLimits = DialogueLimits::new(40, 3);
 
 /// The rules the demo's scenes are checked against.
 struct DemoRules(DialogueLimits);

@@ -49,6 +49,7 @@ impl<'a> Rgba<'a> {
 /// How one style of a picture is made (the steps at the top of the
 /// module).
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Method {
     /// Each brightness `b` (0 to 1) becomes `b ^ curve` first: 1 leaves it,
     /// below 1 lightens the middle greys, above 1 darkens them.
@@ -73,6 +74,35 @@ impl Method {
         levels: 0,
         lines: None,
     };
+
+    /// The same method, each brightness `b` first made `b ^ curve`.
+    #[must_use]
+    pub const fn with_curve(mut self, curve: f32) -> Self {
+        self.curve = curve;
+        self
+    }
+
+    /// The same method, `stretch` of the pixels stretched to black and to
+    /// white at each end.
+    #[must_use]
+    pub const fn with_stretch(mut self, stretch: f32) -> Self {
+        self.stretch = stretch;
+        self
+    }
+
+    /// The same method, each grey rounded to one of `levels` levels.
+    #[must_use]
+    pub const fn with_levels(mut self, levels: u8) -> Self {
+        self.levels = levels;
+        self
+    }
+
+    /// The same method, the art's dark lines `lines` drawn black on top.
+    #[must_use]
+    pub const fn with_lines(mut self, lines: Lines) -> Self {
+        self.lines = Some(lines);
+        self
+    }
 }
 
 /// Which pixels of the art are its dark lines: an opaque art pixel (before
@@ -82,11 +112,31 @@ impl Method {
 /// edge there are no neighbours.
 /// Brightnesses are 0 to 1, read before the curve.
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Lines {
     /// How much darker than its brightest neighbour a line pixel is.
     pub contrast: f32,
     /// The brightness at or below which a pixel is a line anyway.
     pub dark: f32,
+}
+
+impl Lines {
+    /// A pixel `contrast` darker than its brightest neighbour is a line,
+    /// and so is a black one ([`dark`](Self::dark) 0).
+    #[must_use]
+    pub const fn darker_by(contrast: f32) -> Self {
+        Self {
+            contrast,
+            dark: 0.0,
+        }
+    }
+
+    /// The same lines, and every pixel at most `dark` bright.
+    #[must_use]
+    pub const fn with_dark(mut self, dark: f32) -> Self {
+        self.dark = dark;
+        self
+    }
 }
 
 /// The one-bit picture file of `image` enlarged `num / den` times (each

@@ -10,7 +10,7 @@
 //! anywhere. Its files are in `files/`, embedded: the engine's (the text,
 //! the keys, the palette, the font and the sounds) and its own part
 //! ([`Own`]): the board and the run's numbers. [`game`] says all the engine
-//! needs to know: `src/main.rs` runs it, and `examples/tools.rs` hands it to
+//! needs to know, with who the game is ([`app_info`]): `src/main.rs` runs it, and `examples/tools.rs` hands it to
 //! the engine's tools (`snake::tools`, with the `tools` feature).
 
 pub mod app_info;
@@ -24,7 +24,6 @@ use std::sync::OnceLock;
 use shuyi::assets::format::Formats;
 use shuyi::assets::ron::Ron;
 use shuyi::core::prelude::{Made, TerrainId};
-use shuyi::platform::SystemHook;
 use shuyi::prelude::grid::MapText;
 use shuyi::prelude::*;
 
@@ -81,23 +80,12 @@ impl Own {
 pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
     let mut formats = Formats::standard();
     // The standard registry has neither kind: none is refused.
-    let _ = formats.register(MapText::<TerrainId, Feature>::new(
-        rules::FORMAT,
-        rules::terrain_named,
-    ));
+    let _ = formats.register(MapText::<TerrainId, Feature>::new(rules::FORMAT, |n| {
+        rules::TERRAIN_NAMES.named(n)
+    }));
     let _ = formats.register(Ron::<Tuning>::new());
-    let board = formats.load::<Board>(bundle, BOARD);
-    let tuning = formats.load::<Tuning>(bundle, TUNING);
-    let (board, tuning) = match (board, tuning) {
-        (Ok(board), Ok(tuning)) => (board, tuning),
-        (board, tuning) => {
-            return Err([board.err(), tuning.err()]
-                .into_iter()
-                .flatten()
-                .flatten()
-                .collect());
-        }
-    };
+    // Both files' errors at once, when either is wrong.
+    let (board, tuning) = formats.load_all::<(Board, Tuning)>(bundle, [BOARD, TUNING])?;
     Snake::new(&board, tuning, 0).map_err(|e| vec![ContentError::new(BOARD, e)])?;
     Ok(Own {
         board,
@@ -113,8 +101,8 @@ pub type Data = BasicData<UiAction, Own>;
 
 /// The game: who it is ([`app_info::APP`]), its files and its part of them,
 /// its console, its title first, and every screen it can show. Without
-/// focus it pauses ([`Background`]), and a run waits in its pause menu
-/// ([`ON_SYSTEM`]).
+/// focus it pauses ([`Background`]), and a run waits in the engine's pause
+/// menu, opened over the stage.
 pub fn game() -> BasicGame<UiAction, Own> {
     // check-text: not player text, a folder
     BasicGame::with_own(app_info::APP, Layer::dir("files", FILES), own, |_| {
@@ -122,18 +110,11 @@ pub fn game() -> BasicGame<UiAction, Own> {
     })
     .console(CONSOLE)
     .screens(screens::every)
-    .modules(shuyi::enabled_modules)
+    .modules(|_| shuyi::enabled_modules())
     .background(Background::KEEP_RUNNING.paused())
-    .on_system(ON_SYSTEM)
+    // check-text: not player text, the screen's id
+    .pause_on_focus_lost("stage")
 }
-
-/// The game's hook for the system's events: when the window loses focus
-/// during a run, the run's pause menu opens over it, as Cancel opens it.
-pub const ON_SYSTEM: SystemHook<Data> = |game, event| {
-    if event == SystemEvent::FocusLost && game.top_screen() == Some("stage") {
-        game.act(UiAction::Cancel);
-    }
-};
 
 /// What made this build, for its records: the game's id and version and
 /// the fingerprint of the files it ships, computed once. A record keeps it,

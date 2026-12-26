@@ -4,8 +4,11 @@
 - **Date:** 2026-11-27
 - **Related tickets:** 2269 (this), 2220 (hot reload), 2905 (keeping a
   screen's place across a reload), 3414 (the MCP session's disk layer)
-- **Amends:** ADR-0071 §4 (what a reload hook changes) and ADR-0040 §3
-  (what a hook may change), for a file reload in a build with debug tools
+- **Amends:** ADR-0040 §3 (what a hook may change, for a file reload in a
+  build with debug tools); ADR-0071 §4 (what a reload hook changes, for the
+  same reload; a file reload of the short path)
+- **Governs:** `crates/ui/src/basic.rs`, `crates/assets/src/hot.rs`,
+  `crates/platform/src/basic.rs`
 
 ## Context
 

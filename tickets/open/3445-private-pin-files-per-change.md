@@ -3,7 +3,8 @@ id: "3445"
 title: "Each change's own private pin file: shuyi private-assets merges a base pin with pin files per branch, so two pull requests never edit one pin line"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -16,7 +17,7 @@ completed:
 ## Context
 
 - **The game ticket:** game#1402
-  (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1402-private-pin-files-on-the-engines.md`),
+  (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1402-private-pin-files-on-the-engines.md`),
   from the game's third engine-friction sweep, game#1397 (row C3). It is
   not a blocker.
 - **The job:** let several changes to a game's private files be in
@@ -54,6 +55,9 @@ completed:
   whose writer and artist each have a private-art pull request open
   the same week.
 
+Amended 2026-12-22 (audit): the effective pin is resolved before any
+check of what is already fetched.
+
 ## Nick input
 
 None.
@@ -72,6 +76,7 @@ None.
 - **The API is additive.** It adds an optional field and new flags.
 - **What changes for the game:** game#1402 deletes its own tool and
   script in the PR that moves the pin.
+- **Either order with 4527:** if 4527 is done, resolve the effective pin before its check of what is in the store, so a checkout already at that pin still asks the network nothing; if not, nothing to do (4527 does it).
 
 **Out (do not do):**
 - Changing the private repository's own workflows.
@@ -102,7 +107,9 @@ None.
 - [ ] `--fold` after a merge moves the base and deletes the landed pin
       files, and leaves unlanded ones.
 - [ ] A project without `pin_dir` behaves exactly as before (the
-      existing tests pass unchanged).
+      existing tests pass unchanged: the tests as they are when this
+      ticket starts, since 4527 moves the last case of
+      `a_fetch_says_why_it_failed`).
 - [ ] The book's chapter is updated (2802), or the completion notes
       have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated (`shuyi-private-files`), or

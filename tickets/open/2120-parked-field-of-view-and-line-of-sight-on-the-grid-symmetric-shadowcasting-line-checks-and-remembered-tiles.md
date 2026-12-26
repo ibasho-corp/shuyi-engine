@@ -1,11 +1,12 @@
 ---
 id: "2120"
-title: "Parked: Field of view and line of sight on the grid: symmetric shadowcasting, line checks, and remembered tiles"
+title: "Field of view and line of sight on the grid: symmetric shadowcasting, line checks, and remembered tiles"
 type: feature
 milestone: "Engine: roguelikes"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: blocked
+status: todo
 blocked_by: []
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2120 — Field of view and line of sight on the grid
 
-> **Parked** (Nick, 2026-10-20, choosing roguelikes as a kind of game the engine serves; Visions of Shuyi is "the first game I want to be launched with the engine"): like real-time strategy, visual novels and detective games, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): grids and generation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -44,7 +45,7 @@ Planned work comes near it but doesn't cover it:
 - 2713 (parked) stamps sight circles for real-time strategy fog, and
   leaves out line of sight blocked by terrain;
 - 2124 (parked) casts rays in free movement, and 3105 (parked) in 3D;
-- 1146 (parked) lets a referee keep each player's view, but computes
+- 1146 (open) lets a referee keep each player's view, but computes
   none.
 
 Why it matters:
@@ -128,7 +129,10 @@ None.
     `line(a, b).into_iter().find(|&p| blocks(p))`;
   - **remembered tiles** need no new type. The module docs show a game
     keeping a `TileSet` of the tiles seen so far, and merging each
-    turn's view into it with `TileSet::union_with`;
+    turn's view into it with `TileSet::union_with`. They belong in a
+    save. **Either order with 4318:** if 4318 is done, `TileSet` has
+    serde: the example saves the set and reads it back; if not, 4318 adds
+    that to the example;
   - the module docs also say that `sees` does not walk `line`: a seen
     tile can have a blocking tile on its `line`, so a game picks which
     one its rules use for a shot.

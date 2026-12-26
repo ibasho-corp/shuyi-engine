@@ -6,8 +6,11 @@
   2284 (the painting, split off 2260), 2246 (picture sets, the
   hand-drawn way), 2327 (a palette swap on the GPU, parked), 2337
   (tints)
-- **Amends:** ADR-0160 §5 (when a module, and when a feature of a
-  default crate)
+- **Amends:** ADR-0160 §5 (when a module, and when a feature of a default
+  crate; a format with its pure function is a feature, even when a shipped
+  game runs it)
+- **Governs:** `crates/assets/src/parts.rs`, `crates/ui/src/frame/parts.rs`,
+  `crates/assets/Cargo.toml`, `crates/ui/Cargo.toml`
 
 ## Context
 

@@ -1,0 +1,544 @@
+name: Release
+
+# The engine's release (ticket 4250, ADR-0251, docs/releasing.md). A pushed
+# tag `vX.Y.Z` runs, in this order, and stops at the first failure:
+#
+# 1. `plan`: the games' and this repository's greens on the commit
+#    (`cargo xtask game-green`), the texts a tag fixes (`cargo xtask
+#    check-install --release`), then the tag against the workspace's
+#    version. `gates`: what can go red after `main`'s CI was green.
+# 2. Every file of the GitHub Release, built from nothing: the four `shuyi`
+#    archives (binaries.yml), Hello, Grid's packages (export.yml),
+#    llms-full.txt and CHANGELOG.md. `package` packages the crates as
+#    `cargo publish` does and uploads none. `draft` attests the files and
+#    puts them, with one SHA256SUMS, in a draft only the repository's
+#    writers see.
+# 3. `publish`: `cargo publish`, in the `release` environment, with a
+#    short-lived token from crates.io's trusted publishing. A version there
+#    can never be replaced, so everything that can fail runs before it.
+# 4. `public`: the draft is made public. `installs`: the install scripts and
+#    `cargo binstall` read it, as a stranger does.
+#
+# Started by hand (`gh workflow run release.yml --ref <branch>`), it is a
+# rehearsal on the branch's commit: the same jobs up to the draft, named
+# `v<version>-pre.<commit>`, which stays a draft to be read and deleted, and
+# a commit that isn't green, or a text of an unreleased engine, is a
+# warning. `publish` and what follows it run on a pushed tag alone.
+#
+# No file of a release is ever replaced: a run that finds a release or a
+# draft of its name fails. No job of a tag's run reads the Actions cache.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions: {}
+
+# One run a tag at a time, never cancelled half-way.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+  CARGO_TERM_COLOR: always
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The commit's CI runs and statuses, which game-green reads.
+      actions: read
+      statuses: read
+    outputs:
+      rehearsal: ${{ steps.plan.outputs.rehearsal }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      packages: ${{ steps.packages.outputs.packages }}
+      crates: ${{ steps.crates.outputs.crates }}
+    env:
+      REHEARSAL: ${{ !(github.event_name == 'push' && github.ref_type == 'tag') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - name: The commit is green, here and in the game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if cargo xtask game-green "$(git rev-parse HEAD)"; then
+            exit 0
+          fi
+          if [ "$REHEARSAL" != true ]; then
+            echo "::error::this commit may not be released: docs/releasing.md, Before a release"
+            exit 1
+          fi
+          echo "::warning::this commit could not be released: game-green says why above (a rehearsal goes on)"
+      # crates.io's pages, Learn inside `shuyi` and llms-full.txt are fixed at
+      # the tag, so they must say so (ticket 4724).
+      - name: The texts are a released engine's
+        run: |
+          set -euo pipefail
+          if cargo xtask check-install --release; then
+            exit 0
+          fi
+          if [ "$REHEARSAL" != true ]; then
+            echo "::error::a page says the engine isn't released: docs/releasing.md, Before a release"
+            exit 1
+          fi
+          echo "::warning::a page says the engine isn't released: check-install says where above (a rehearsal goes on)"
+      - name: Name the release
+        id: plan
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The workspace's version, from the root Cargo.toml.
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          tag="v$version"
+          if [ "$REHEARSAL" = true ]; then
+            # As binaries.yml names it.
+            tag="$tag-pre.$(git rev-parse --short=8 HEAD)"
+          elif [ "$REF_NAME" != "$tag" ]; then
+            echo "::error::the tag $REF_NAME is not $tag, the workspace's version"
+            exit 1
+          fi
+          {
+            echo "rehearsal=$REHEARSAL"
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release: $tag (rehearsal: $REHEARSAL)" >> "$GITHUB_STEP_SUMMARY"
+      # For `publish`, which compiles nothing, xtask neither.
+      - name: List the crates in the order they publish
+        id: crates
+        run: |
+          set -euo pipefail
+          crates=$(cargo xtask check-publish --order | tr '\n' ' ')
+          echo "crates=${crates% }" >> "$GITHUB_OUTPUT"
+      # Hello, Grid's packages: each entry its export plan says CI builds.
+      - name: Plan Hello, Grid's packages
+        id: packages
+        working-directory: examples/hello-grid
+        run: |
+          set -euo pipefail
+          plan="$RUNNER_TEMP/plan.json"
+          if ! cargo shuyi export --plan --json > "$plan"; then
+            jq -r '"::error::export --plan: \(.error // "failed")", (.help // empty)' "$plan" || cat "$plan"
+            exit 1
+          fi
+          packages=$(jq -c '[.result.exports[] | select(.ci == "build") | {target: .exporter, host, container: (.container // "")}]' "$plan")
+          if [ "$(jq length <<< "$packages")" = 0 ]; then
+            echo "::error::export --plan lists no package CI builds"
+            exit 1
+          fi
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+  # Every gate ran on this commit in `main`'s CI, which game-green holds to
+  # green. These two can go red with no change here: an advisory published
+  # since, and a crate's name no longer held on crates.io.
+  gates:
+    name: gates
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: ./.github/actions/cargo-deny
+        with:
+          manifests: |
+            Cargo.toml
+            tools/crew/Cargo.toml
+      - name: Licenses, advisories, bans and sources (deny.toml)
+        run: |
+          cargo deny --offline --all-features check
+          cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check
+      - name: The publish list, every name held
+        run: |
+          cargo xtask check-publish
+          cargo xtask check-publish --index
+
+  # `cargo publish` up to the upload, for every crate, each compiled from
+  # its own package. `publish` uploads the same commit and lockfile, with
+  # the copies made here (ADR-0258), and compiles nothing.
+  package:
+    name: package
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      # shuyi-app needs ALSA's and udev's headers.
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      # --allow-dirty: cargo calls the copies dirty, as git ignores them;
+      # the first line holds the rest of the checkout to clean.
+      - name: Package and compile the crates, upload none
+        run: |
+          set -euo pipefail
+          git diff --exit-code HEAD
+          cargo xtask package-files
+          cargo publish --dry-run --workspace --locked --allow-dirty
+          echo "Packaged and compiled, not uploaded: every engine crate." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-files
+          # Under `crates/`, the folder the two have in common.
+          path: |
+            crates/cli/.package/
+            crates/shuyi/.package/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  binaries:
+    name: binaries
+    needs: plan
+    # `contents: write` is asked by its `release` job, which a call skips:
+    # GitHub refuses a call that grants less than any job of the file asks.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/binaries.yml
+    with:
+      tag: ${{ needs.plan.outputs.rehearsal == 'false' && needs.plan.outputs.tag || '' }}
+      # It checks the tag out again: a tag moved since fails there.
+      sha: ${{ needs.plan.outputs.sha }}
+      # A rehearsal builds the form a tag gets.
+      released: true
+
+  hello:
+    name: hello (${{ matrix.target }})
+    needs: plan
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.packages) }}
+    uses: ./.github/workflows/export.yml
+    with:
+      target: ${{ matrix.target }}
+      host: ${{ matrix.host }}
+      container: ${{ matrix.container }}
+      dir: examples/hello-grid
+      check: tools/export-check/ci.sh
+
+  docs:
+    name: docs
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To read the site's address from the Pages API, as pages.yml does.
+      pages: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The changelog is written from the tags and the whole history.
+          fetch-depth: 0
+      - run: bash scripts/install-rust.sh
+      # A rehearsal's commit has no tag: one in this checkout alone, never
+      # pushed, gives the changelog the section the release will have. `-f`:
+      # after a release, an older commit has the version's tag until the
+      # version is raised.
+      - name: Tag a rehearsal's checkout
+        if: needs.plan.outputs.rehearsal == 'true'
+        run: git tag -f "v$VERSION"
+      - name: Write CHANGELOG.md and the release's text
+        run: |
+          set -euo pipefail
+          mkdir docs-out
+          cargo xtask changelog --format keep-a-changelog > docs-out/CHANGELOG.md
+          # A rehearsal's archives are named by its tag, v<version>-pre.<commit>.
+          cargo xtask changelog --format keep-a-changelog --release "$VERSION" --archives "${TAG#v}" > docs-out/notes.md
+          wc -c docs-out/*
+      # What the Learn pages show, made as pages.yml makes it.
+      - name: Write llms-full.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          set -euo pipefail
+          bash site/errors.sh
+          bash site/copy-playground.sh
+          bash site/copy-previews.sh
+          bash site/copy-shots.sh
+          url="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)"
+          case "$url" in http://*) url="https://${url#http://}" ;; esac
+          cargo xtask llms --full-only --out docs-out --base-url "${url%/}/" --commit "$SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs
+          path: docs-out/
+          if-no-files-found: error
+
+  draft:
+    name: draft
+    needs: [plan, gates, package, binaries, hello, docs]
+    runs-on: ubuntu-latest
+    # The one job that attests, and that puts files on a release.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    outputs:
+      # What `public` holds the draft to.
+      sums: ${{ steps.files.outputs.sums }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      REHEARSAL: ${{ needs.plan.outputs.rehearsal }}
+      PACKAGES: ${{ needs.plan.outputs.packages }}
+    steps:
+      # Before anything is attested. `gh release view` finds a draft too.
+      - name: No release has this name yet
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG has a release or a draft already, and no file of one is replaced: delete a draft a stopped run left, then run this job again (docs/releasing.md)"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: archives
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs
+          path: docs-out
+      # Four archives, a package an export target, CHANGELOG.md and
+      # llms-full.txt. A package's debug file and its reports stay out.
+      - name: The files and their checksums
+        id: files
+        run: |
+          set -euo pipefail
+          (cd archives && sha256sum -c SHA256SUMS)
+          mkdir release
+          mv archives/shuyi-* docs-out/CHANGELOG.md docs-out/llms-full.txt release/
+          find packages -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv -n {} release/ \;
+          (cd release && sha256sum -- *) > SHA256SUMS
+          mv SHA256SUMS release/
+          cat release/SHA256SUMS
+          want=$((4 + $(jq length <<< "$PACKAGES") + 2))
+          count=$(wc -l < release/SHA256SUMS)
+          if [ "$count" -ne "$want" ]; then
+            echo "::error::$count files, not $want"
+            exit 1
+          fi
+          echo "sums=$(sha256sum release/SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      # Where each file was built, which `gh attestation verify <file>
+      # --repo ibasho-corp/shuyi-engine` checks.
+      - name: Attest the files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+      - name: Put them in a draft
+        run: |
+          set -euo pipefail
+          flags=(--verify-tag --title "$TAG")
+          if [ "$REHEARSAL" = true ]; then
+            flags=(--prerelease --target "$SHA" --title "$TAG (a rehearsal: delete it)")
+          else
+            tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            if [ "$tagged" != "$SHA" ]; then
+              echo "::error::$TAG names $tagged now, but these files were built from $SHA"
+              exit 1
+            fi
+          fi
+          gh release create "$TAG" --draft --notes-file docs-out/notes.md "${flags[@]}" release/*
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > held.txt
+          (cd release && printf '%s\n' *) | sort | diff - held.txt
+          {
+            echo "### The draft \`$TAG\` holds"
+            echo
+            sed 's/.*/- `&`/' held.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: publish
+    needs: [plan, draft]
+    # A pushed tag alone: a run started by hand never gets here, on a tag
+    # either.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    # Its reviewer's click, and crates.io trusts this workflow only in it.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      # The copies `package` packaged shuyi-cli and shuyi with. `cargo
+      # publish` packages the rest from the same commit.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-files
+          path: crates
+      - name: The checkout is the commit's
+        run: git diff --exit-code HEAD
+      # The last step before the upload, which compiles nothing: no build
+      # script or proc macro runs beside the token (ADR-0258). `package`
+      # compiled every crate.
+      # A token for this run alone, which the action revokes at its end: no
+      # crates.io token is stored (ADR-0037 §6).
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      # Cargo refuses the whole run when one crate is on crates.io at this
+      # version already. So a job run again after a publish that stopped part
+      # way (docs/releasing.md) leaves out the crates that went out.
+      - name: Publish the crates
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          CRATES: ${{ needs.plan.outputs.crates }}
+        run: |
+          set -euo pipefail
+          read -ra crates <<< "$CRATES"
+          live=()
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
+            for crate in "${crates[@]}"; do
+              versions=$(curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors "https://index.crates.io/sh/uy/$crate")
+              if grep -qF "\"vers\":\"$VERSION\"" <<< "$versions"; then
+                echo "$crate $VERSION is out already"
+                live+=(--exclude "$crate")
+              fi
+            done
+            if [ "${#live[@]}" -eq $((2 * ${#crates[@]})) ]; then
+              echo "Every crate is out: nothing left to publish."
+              exit 0
+            fi
+          fi
+          cargo publish --workspace --locked --no-verify --allow-dirty "${live[@]}"
+
+  public:
+    name: public
+    needs: [plan, draft, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      SUMS: ${{ needs.draft.outputs.sums }}
+    steps:
+      # The publish waits for a person, so the draft may be hours old, and
+      # any writer of the repository can change it.
+      - name: The draft holds the files that were attested
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --dir held
+          cd held
+          if [ "$(sha256sum SHA256SUMS | cut -d ' ' -f 1)" != "$SUMS" ]; then
+            echo "::error::the draft's SHA256SUMS is not the one the draft job attested"
+            exit 1
+          fi
+          sha256sum -c SHA256SUMS
+          diff <(awk '{ print $2 }' SHA256SUMS | sort) <(find . -type f ! -name SHA256SUMS -printf '%f\n' | sort)
+      - name: Make the draft public
+        run: gh release edit "$TAG" --draft=false
+
+  # What a person runs, against the public Release (binaries.yml ran the
+  # same scripts on the files before).
+  installs:
+    name: installs (${{ matrix.os }})
+    needs: [plan, public]
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Both on PATH, as the script tells a person to (binaries.yml).
+      - name: Put the install folders on PATH
+        shell: bash
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "$LOCALAPPDATA\\shuyi\\bin" >> "$GITHUB_PATH"
+          fi
+      - name: The POSIX script installs the Release
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          sh site/static/install.sh --version "$VERSION"
+          shuyi --version | grep -xF "shuyi $VERSION"
+      - name: The PowerShell script installs the Release
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./site/static/install.ps1 -Version $env:VERSION
+          $said = shuyi --version
+          if ($said -ne "shuyi $env:VERSION") { throw "shuyi --version said: $said" }
+      # binstall reads `[package.metadata.binstall]` from crates/cli's
+      # manifest and must find the published archive, never compile.
+      - name: Install the pinned Rust
+        if: runner.os == 'Linux'
+        run: bash scripts/install-rust.sh
+      - run: bash scripts/install-tool.sh cargo-binstall@1.29.0
+        if: runner.os == 'Linux'
+      - name: cargo binstall finds the archive
+        if: runner.os == 'Linux'
+        run: |
+          cargo binstall --dry-run --no-confirm --disable-strategies compile \
+            --manifest-path crates/cli/Cargo.toml shuyi-cli
+      # The `shuyi` compiled from crates.io makes a game on this release,
+      # which builds from crates.io alone, away from the checkout.
+      - name: Set up Linux
+        if: runner.os == 'Linux'
+        run: bash scripts/setup-linux.sh
+      - name: A game on crates.io's engine builds, and turns a module on
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          cargo install --locked shuyi-cli --version "$VERSION" --root "$RUNNER_TEMP/from-crates-io"
+          cd "$RUNNER_TEMP"
+          bash "$GITHUB_WORKSPACE/scripts/check-new-game.sh" \
+            "$RUNNER_TEMP/from-crates-io/bin/shuyi" probe "$VERSION" "$SHA"
+          cd probe
+          cargo shuyi check
+          cargo shuyi modules | tee modules.txt
+          grep -q '^shuyi-net (off)' modules.txt
+          cargo shuyi add net
+          test -f .claude/skills/shuyi-net/SKILL.md
+          cargo shuyi modules | tee modules.txt
+          grep -q '^shuyi-net (on)' modules.txt

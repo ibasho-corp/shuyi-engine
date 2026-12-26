@@ -3,7 +3,7 @@ id: "2329"
 title: "UI layout: rows and columns in the style of flexbox, in whole units, placing every widget"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3230"]
@@ -30,8 +30,8 @@ rectangles that widgets draw in.
 `f32`. The engine's frames are whole cells (glyph skins) or whole
 pixels (sprite skins), the views are tested by equality, and `shuyi-ui`
 is `no_std` (3005). A small integer subset of flexbox of our own is
-simpler to test and to keep deterministic. If a game needs CSS grid,
-a follow-up can wrap `taffy` behind a feature.
+simpler to test and to keep deterministic. Grids and anchored nodes
+extend it in 3266, in integers too.
 
 ## Nick input
 
@@ -58,9 +58,12 @@ None.
   widget contract (the minimum size a widget needs: a menu's longest
   label and its rows, a text box's lines), used by `Fit`; `layout`
   takes 3230's `Size`.
-- **Either order with 2334:** if 2334 is done, its `TextLabel`
-  implements 3230's `Widget`, its `measure` in pixels, with
-  `shuyi_ui::frame::text::measure`; if not, 2334 does it.
+- **From 3296 (done):** `widgets::TextLabel` (`TextLabel::new(label,
+  style)`, `paint(ctx, buf, rect: PxRect)`) implements 3230's `Widget`
+  here, its `measure` in pixels, with `shuyi_ui::frame::text::measure`
+  (2334) of its label in the player's language: its paint draws the
+  outline and the shadow inside the rect, so `measure`'s rect is what
+  it needs.
 - **Screens use it:** the options screen (`crates/ui/src/screens/`) and
   one other engine screen move to a layout, with their `frame-png`
   snapshots unchanged (or changed on purpose, said in the PR).
@@ -79,8 +82,8 @@ None.
 
 **Out (do not do):**
 - UI declared in a data file (2330);
-- CSS grid, absolute positioning, scrolling containers (the list cursor,
-  2307, already scrolls a menu);
+- CSS grid and absolute positioning (3266); scrolling containers (the
+  list cursor, 2307, already scrolls a menu);
 - moving the focus between laid-out widgets with the d-pad (2355, which
   waits for this ticket);
 - hit areas for the pointer: painters record them in the frame as they
@@ -96,8 +99,8 @@ None.
 
 1. Write the layout types and the solver, rows first, then columns,
    then wrap.
-2. Lay out with `Widget::measure` (3230) for the widgets, and for
-   2334's `TextLabel` if it is done.
+2. Lay out with `Widget::measure` (3230) for the widgets, 3296's
+   `TextLabel` among them.
 3. Move the two screens over, keeping their snapshots (and 2353's walk,
    if it is done).
 4. Run the gates.

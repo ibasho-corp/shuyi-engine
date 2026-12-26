@@ -1,11 +1,12 @@
 ---
 id: "2735"
-title: "Parked: Example and template: a small roguelike with generated floors, field of view, and runs from a seed"
+title: "Example and template: a small roguelike with generated floors, field of view, and runs from a seed"
 type: feature
 milestone: "Engine: roguelikes"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2118", "2119", "2120", "2114", "2116", "2003", "2511", "2501", "2004"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2735 — Example and template: a small roguelike
 
-> **Parked** (Nick, 2026-10-20, choosing roguelikes as a kind of game the engine serves; Visions of Shuyi is "the first game I want to be launched with the engine"): like real-time strategy, visual novels and detective games, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -24,11 +25,12 @@ and the starter templates of GameMaker and Construct 3.
 
 What Shuyi has today:
 
-- one example, `examples/hello-grid`: a turn game on a hand-made `.map`,
+- three examples, `examples/hello-grid`, `examples/snake` and
+  `examples/trails`. The first is a turn game on a hand-made `.map`,
   with a Harness playthrough, bots, replay determinism and `frame-png`
-  snapshots (`tests/it/`). Its `src/main.rs` seeds each launch from the
+  snapshots (`tests/it/`). Its `src/lib.rs` seeds each launch from the
   platform (`ctx.game.seed = ctx.music_seed`);
-- two templates, `templates/blank` and `templates/grid`;
+- one template, `templates/shuyi-default`, made of parts (2501, done);
 - [ADR-0009](../../docs/adr/0009-modules-a-small-default-engine-and-opt-in-crates.md)
   §4: a module ships with a README in a fixed order, an example, a skill
   and settings as data, and its README claims a direction only when its
@@ -90,12 +92,12 @@ None.
       counts the hero's commands.
     - An attack hits on `chance(3, 4)` and takes the attacker's `attack`
       from the target's health.
-    - Moves are four-way. If 2117 is done, they are eight-way with its
-      corner rule (`Topology::Square8(Diagonals::KING)`): `Move` takes
+    - Moves are eight-way with 2117's (done) corner rule
+      (`Topology::Square8(Diagonals::KING)`): `Move` takes
       its `Dir8`, the keymap gains four diagonal actions, the foes chase
       by `flow_field_on`, and the stairs are placed by `flow_field_on`
       and checked by `reachable_on`, all with that topology. The tests
-      and the bot use it too. The example's README says which.
+      and the bot use it too. The example's README says so.
   - **Three floors, each from the run's seed and its depth alone**
     (`src/floor.rs`, `Floor::new(run_seed, depth, &Tables)`):
     - a floor's generator, its foes and its things draw from the
@@ -107,7 +109,7 @@ None.
     - floor 1: `rooms`;
     - floor 2: `caves`, with shallow water: an open tile whose
       `Noise::grid` sample (gradient noise) is above a threshold (say
-      `ONE / 4`) becomes water. Water costs the foes 2 to enter in their
+      `Fixed::<16>::from_ratio(1, 4)`) becomes water. Water costs the foes 2 to enter in their
       `flow_field`, and the hero 1;
     - floor 3: `walk`;
     - each floor is repaired with `repair(.., Repair::Connect)` and
@@ -128,7 +130,7 @@ None.
       `TileSet` per floor merged with `TileSet::union_with`;
     - a foe within its sight radius (`dx² + dy² ≤ r² + r`, the rule
       `field_of_view` uses) that `sees` the hero chases it: it steps to
-      the neighbour with the least `flow_field` distance to the hero,
+      the next tile of a cheapest walk down a `flow_field` to the hero,
       never onto another foe. A step onto the hero attacks it;
     - a foe that doesn't see the hero wanders: `roll_below(5)` picks one
       of `Dir::ALL` or waiting.
@@ -195,20 +197,16 @@ None.
   - `cargo shuyi check`, `cargo shuyi check --target all` and
     `cargo shuyi check-keys` report nothing;
   - if 2527 is done, `shuyi soak` over 20 seeds passes.
-- **CI and Pages,** either order with the other examples (2736, 2737,
-  2738, 2739 and 2740):
-  - if the `wasm` job of `.github/workflows/ci.yml` and
-    `.github/workflows/pages.yml` still name each example by hand
-    (today `examples/hello-grid` alone), change both to a loop over
-    every `examples/*/shuyi.ron` that has a `web` section:
-    `cargo shuyi check --target all` and `cargo shuyi web --release` in
-    each folder, an uploaded artifact per example, and in `pages.yml`
-    each `dist/web` copied to a folder named after the example, with a
-    line on the index page from its `web.title`. The `run-gates` skill's
-    web-build step loops the same way;
-  - if an earlier example made the loop, this one needs no workflow
-    change;
-  - the example gets its card in the website's Examples section,
+- **Either order with 4318:** if 4318 is done, the foe's next tile, the
+  turns and the saved `TileSet` are its calls; if not, write the step so
+  that a neighbour's own cost counts (the least distance alone is wrong
+  where ground has a cost), and 4318 moves it onto its call.
+- **Either order with 4320:** if 4320 is done, nothing to do; if not, a
+  golden table made from noise here is written again by 4320.
+- **CI and Pages** (either order with the other examples, 2736, 2737,
+  2738, 2739 and 2740): both loop over every example already, so no
+  workflow changes.
+  - The example gets its card in the website's Examples section,
     `site/content/examples/<name>.md` (2801, done). 2019's `web-render` job (done) boots it too: it loops over the examples as `pages.yml` does.
 - **The template part** (2501): in `templates/shuyi-default/`, a part
   `kind-roguelike`, `when: Picked(kind, roguelike)`:
@@ -236,7 +234,7 @@ None.
   - how it sits beside the other `kind` answers (a tactics game with a
     generated map, say).
 - **The skill** `shuyi-procgen` (`skills/shuyi-procgen/SKILL.md`, which
-  2118 writes). **From 1134 (done):** finish it with a worked example,
+  2118 wrote). **From 1134 (done):** finish it with a worked example,
   `skills/shuyi-procgen/example.ron`, in which `shuyi add procgen` and a
   few lines run on a fresh `shuyi new` game, and drop 2735 from its
   `waits_for` (2118 put it there). It passes `check-skills`, and CI's
@@ -247,6 +245,9 @@ None.
   2524's format (`evals/README.md`), its reference
   `Project("examples/roguelike")`, graded through the contract with
   `cargo xtask eval-grade`. `cargo xtask eval-reference roguelike` passes and CI's `eval` job grades it (3421's `--all` grades every task with a reference).
+- **From 2173 (done):** `Noise::sample` returns `Fixed<16>`
+  (ADR-0198): write floor 2's water threshold as
+  `Fixed::<16>::from_ratio(1, 4)`.
 
 **Out (do not do):**
 - saving a run halfway: 2768's run save (parked), removed when the run
@@ -274,7 +275,7 @@ None.
    `src/screens.rs` and `tests/it/`), 2511's short path, 2118's ADR and
    README, and the APIs of 2119 (`carve`, `regions`, `WeightedTable`),
    2120 (`shuyi_core::sight`), 2114 (`SimRng::stream`, `mix_at`,
-   `chance`) and 2116 (hello-grid's golden table). Check which of 2117,
+   `chance`) and 2116 (hello-grid's golden table). Check which of
    2502, 2512, 2524, 2527, 2801, 2019 and the other examples
    (2736–2739) are done.
 2. Make `examples/roguelike`: its `Cargo.toml` on `shuyi` with
@@ -288,8 +289,7 @@ None.
 5. Write `tests/it/`, the golden table and its record, and the
    pictures. Run `cargo shuyi check --target all` and
    `cargo shuyi check-keys` in the example's folder.
-6. Make CI and Pages build every example, if no earlier example did,
-   and add the golden test to the `determinism` job.
+6. Write the example's card, and add the golden test to the `determinism` job.
 7. Count the diff (`git diff --stat main`, fixtures and snapshots
    aside). Under about 600 lines, write the template part and its
    `templates` job entry, and run the made game's own gates

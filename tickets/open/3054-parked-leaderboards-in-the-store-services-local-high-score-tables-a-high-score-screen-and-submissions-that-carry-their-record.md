@@ -3,7 +3,7 @@ id: "3054"
 title: "Parked: Leaderboards in the store services: local high-score tables, a high-score screen, and submissions that carry their run's record for a replay to check"
 type: feature
 milestone: "Engine: store services"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: blocked
 blocked_by: ["3036"]
@@ -113,10 +113,9 @@ None.
     Vec<ContentError>`, over `Lang::has` (`crates/assets/src/lang.rs:201`),
     as `palette::theme_problems` is a check of its own. The toy's tests
     call it, and a game calls it from its `GameTools::check`;
-  - a property test that random bytes never panic it. If 2020 is done,
-    the format joins its fuzz registry by its skills' line (a format in
-    `Formats::standard()` is there already); if not, nothing to do
-    (2020 walks every registered format).
+  - a property test that random bytes never panic it. The format joins
+    the fuzz registry as `docs/formats.md`'s *Fuzzing* says (2020: a
+    format in `Formats::standard()` is there already).
 - **The service**, in `shuyi_ui::leaderboards`
   (`crates/ui/src/leaderboards.rs`). It builds without `std` (3005):
   `use crate::prelude::*` and `alloc`, as `storage.rs` does. Its types
@@ -236,8 +235,10 @@ None.
     `crates/ui/src/toy/en.ron`, and 2351 moves them with the rest;
   - **Either order with 2322:** if 2322 is done, it describes itself
     for screen readers (`Screen::describe`); if not, 2322 describes it.
-- **"New best":** on `Submitted { new_best: true }`, `Game` shows 3036's
-  unlock notice with `high_scores.new_best` and the board's name. The
+- **"New best":** on `Submitted { new_best: true }`, `Game` shows the
+  unlock notice (split off 3036 into a parked ticket) with
+  `high_scores.new_best` and the board's name. That ticket has no id yet:
+  when it has one, add it to `blocked_by`. The
   game turns it on with a switch of its own (`Ctx::new_best_notice`, a
   `bool`, off by default), apart from the achievements notice: a Steam
   build turns that one off because Steam's overlay shows achievements,

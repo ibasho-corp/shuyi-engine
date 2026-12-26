@@ -1,0 +1,63 @@
+{
+  "example": "Written by hand for ADR-0187 §4 at engine commit 7ff339fb: the shape `shuyi work status --json` aims at (3705), not a real run. The ids are real tickets; the run, its events and its digests are made up.",
+  "schema": "work-status/v1",
+  "repo": "engine",
+  "north_star": "One pane for a whole game: state as data, a pure planner, thin harness adapters (ADR-0187).",
+  "charter": {
+    "digest": "sha256:4be1d07c93a2",
+    "rules": ["AGENTS.md#hard-rules", "decision:2026-11-28-the-north-star", "decision:2026-11-28-a-green-main-only-at-a-release"],
+    "ack": "none here: run shuyi work charter and pass its read id as --ack (ADR-0187 §4)"
+  },
+  "cap": { "workers": 4, "running": 3, "from": "Nick's agent count" },
+  "running": [
+    {
+      "item": "3564",
+      "title": "next-id --reserve takes a ticket id or an ADR number with a git ref",
+      "branch": "t3564-next-id-reserve",
+      "worker": "w1",
+      "claimed": ["path:crates/xtask/src/ids.rs", "path:crates/xtask/src/refs.rs", "path:.claude/skills/write-ticket/SKILL.md"],
+      "last": "journal:E57 step 2 of 4 done: refs.rs create and delete, 9 tests pass"
+    },
+    {
+      "item": "3566",
+      "title": "The ticket lint fails a cycle in blocked_by, naming every ticket on it",
+      "branch": "t3566-blocker-cycles",
+      "worker": "w2",
+      "claimed": ["path:crates/xtask/src/tickets.rs"],
+      "last": "journal:E59 gates --fast failed: typos (\"colour\" in a test name); fixing"
+    },
+    {
+      "item": "3567",
+      "title": "tools/resources.ron names the shared registries, and tickets footprint predicts a ticket's files",
+      "branch": "t3567-resources-and-footprints",
+      "worker": "w3",
+      "claimed": ["path:tools/resources.ron", "path:crates/xtask/src/tickets/footprint.rs", "index:docs-map"],
+      "last": "journal:E58 step 1 of 5 done: resources.ron seeded, 14 resources"
+    }
+  ],
+  "next_wave": {
+    "run": ["3513"],
+    "speculative": [],
+    "held": [
+      { "item": "3573", "code": "score", "why": "3573 waits: apart from 3566: 620‰ (both write path:crates/xtask/src/tickets.rs)" },
+      { "item": "2099", "code": "score", "why": "2099 waits: apart from 3566: 560‰ (both write path:crates/xtask/src/tickets.rs)" },
+      { "item": "3568", "code": "blocked", "why": "3568 waits: blocked by 3567 (running)" },
+      { "item": "3570", "code": "blocked", "why": "3570 waits: blocked by 3567 (running)" },
+      { "item": "3572", "code": "blocked", "why": "3572 waits: blocked by 3564 (running); blocked by 3569 (todo)" }
+    ]
+  },
+  "blocked": { "count": 41, "ref": "shuyi://out/sha256:0c7a3e19f2d4", "digest": "sha256:0c7a3e19f2d4" },
+  "checks": [
+    { "item": "3566", "check": "gates --fast", "result": "failed", "ref": "journal:E59" }
+  ],
+  "playtest": null,
+  "questions": [],
+  "assumptions": [],
+  "landed_since": { "ref": "journal:E41", "items": ["3565"] },
+  "next_action": "Start a worker on 3513 with `shuyi work context 3513 --budget 24576`; then wait for a report.",
+  "limits": {
+    "budget_bytes": 6144,
+    "cut": ["blocked: 41 items listed by ref only", "running[].claimed: paths only, no outlines"]
+  },
+  "digest": "sha256:a91f6c2e5b07"
+}

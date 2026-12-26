@@ -1,11 +1,12 @@
 ---
 id: "2704"
-title: "Parked: Example: a side-view cave with creatures that climb and reach, and the procedural animation module's README, skill and guide"
+title: "Example: a side-view cave with creatures that climb and reach, and the procedural animation module's README, skill and guide"
 type: feature
 milestone: "Engine: procedural animation"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2703", "1121", "1127", "1134", "2004"]
 nick_input: sign-off
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2704 — Example: a cave with creatures that climb and reach
 
-> **Parked** (Nick, 2026-10-16: "this will be very late addition since it won't tie into visions of shuyi game"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after 1119 and 1122. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

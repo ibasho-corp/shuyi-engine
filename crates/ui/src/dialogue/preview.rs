@@ -12,13 +12,17 @@
 //! - **Scenes**: every scene, by file and in file order, a file with
 //!   problems marked. Confirm plays one from its first text box.
 //! - **Switches**: one per character the scene's `@if` blocks test
-//!   ([`Scene::conditions`]), all there at first; the game's own switches;
+//!   ([`Scene::conditions`]), all there at first; one per true-or-false
+//!   story variable its `@if <test>` blocks read ([`Scene::tests`]), at its
+//!   declared default at first (the other variables play at their
+//!   defaults); the game's own switches;
 //!   and whether a strip over the scene shows the file, the line number and
 //!   the line's direction ([`DialoguePlayer::direction`]). Changing one
 //!   plays the scene again from the same text box.
-//! - **Lines**: the scene's text boxes as they play for those there
-//!   ([`ParsedScene::text_boxes`]), to play from one, and a box to type a
-//!   line number of the file in ([`ParsedScene::text_box_at`]).
+//! - **Lines**: the scene's text boxes as they play for those there, over
+//!   the story the switches set ([`ParsedScene::text_boxes_with`]), to play
+//!   from one, and a box to type a line number of the file in
+//!   ([`ParsedScene::text_box_at_with`]).
 //! - **Problems**: every problem of the format's checks and the game's,
 //!   with its file and line, and the fix where its message carries one.
 //!
@@ -42,7 +46,7 @@ pub mod glyph;
 pub mod view;
 
 use crate::prelude::*;
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
 use core::fmt;
 
@@ -56,10 +60,11 @@ pub use view::{
 use shuyi_assets::ContentError;
 use shuyi_assets::dialogue::{
     CharacterId, DialogueFile, Directive, LineId, ParsedScene, Present, Scene, SceneRules, Step,
-    parse_dlg, scripts_from_parsed,
+    parse_dlg_file, scripts_from_parsed,
 };
 use shuyi_assets::error::codes;
 use shuyi_assets::keymap::{ActionSet, UiAction};
+use shuyi_core::story::{StoryDecls, StoryState, Value, VarName};
 
 use super::{DialogueHooks, DialoguePlayer};
 use crate::audio::MenuSound;
@@ -204,17 +209,24 @@ pub struct Play<'a, D> {
     /// The game's own switches ([`PreviewGame::switches`]), on or off, in
     /// its order.
     pub switches: &'a [bool],
+    /// The story's variables the scene starts from: each at its declared
+    /// default, but the true-or-false ones the preview's switches set.
+    pub story: &'a StoryState,
 }
+
+/// The story of a [`Play`] that sets none.
+static NO_STORY: StoryState = StoryState::new();
 
 impl<'a, D> Play<'a, D> {
     /// `scene` for those `present`, from its first text box, with no
-    /// switches.
+    /// switches, over a story with no variables set.
     pub fn new(scene: &'a Scene<D>, present: &'a Present) -> Self {
         Self {
             scene,
             present,
             text_box: 0,
             switches: &[],
+            story: &NO_STORY,
         }
     }
 
@@ -225,11 +237,18 @@ impl<'a, D> Play<'a, D> {
 }
 
 impl<D: Directive> Play<'_, D> {
-    /// The player of the scene, started at the text box
-    /// ([`DialoguePlayer::from_text_box`]), each reply choice on the way
-    /// taking its first reply, as the Lines tab lists them.
+    /// The player of the scene over its story, started at the text box
+    /// ([`DialoguePlayer::from_text_box_with`]), each reply choice on the
+    /// way taking its first reply, as the Lines tab lists them.
     pub fn player<H: DialogueHooks<Directive = D>>(&self, hooks: H) -> DialoguePlayer<H> {
-        DialoguePlayer::from_text_box(self.scene, hooks, self.present, self.text_box, &[])
+        DialoguePlayer::from_text_box_with(
+            self.scene,
+            hooks,
+            self.present,
+            self.story,
+            self.text_box,
+            &[],
+        )
     }
 }
 
@@ -240,6 +259,9 @@ struct FileScenes<D> {
     file: String,
     /// Its scenes, the last version that parsed.
     scenes: Vec<ParsedScene<D>>,
+    /// The story's variables it declares, and the line of each, from the
+    /// same version.
+    story: (StoryDecls, BTreeMap<VarName, u32>),
     /// Whether its last version didn't parse.
     broken: bool,
 }
@@ -271,6 +293,11 @@ pub struct DialoguePreview<G: GameData, P: PreviewGame<G>> {
     focus: [usize; 4],
     /// The characters switched off.
     gone: BTreeSet<CharacterId>,
+    /// The story's variables, as the files declare them.
+    story: StoryDecls,
+    /// The true-or-false variables switched from their defaults, with the
+    /// value each is switched to.
+    flags: BTreeMap<VarName, bool>,
     /// The game's switches: their names, and whether each is on.
     switches: Vec<(String, bool)>,
     /// Whether the strip shows over the scene.
@@ -311,6 +338,8 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
             tab: Tab::Scenes,
             focus: [0; 4],
             gone: BTreeSet::new(),
+            story: StoryDecls::new(),
+            flags: BTreeMap::new(),
             switches: switches.collect(),
             strip: true,
             picked: None,
@@ -333,20 +362,26 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
     }
 
     /// Reads the files again if the module's version moved on, and plays
-    /// the scene again if it changed.
+    /// the scene again if it changed, or the story it starts from did (a
+    /// `@var`'s default).
     fn read_files(&mut self, ctx: &mut Ctx<G>) {
         let before = self.picked_scene().cloned();
+        let story_before = self.story_state();
         if !self.take_files(ctx) {
             return;
         }
         let Some(before) = before else { return };
+        let story_changed = self.story_state() != story_before;
         match self.picked_scene() {
             None => {
                 self.picked = None;
                 self.playing = None;
             }
-            Some(now) if *now != before => {
-                let count = now.text_boxes(&self.present(&now.scene), &[]).len();
+            Some(now) if *now != before || story_changed => {
+                let present = self.present(&now.scene);
+                let count = now
+                    .text_boxes_with(&present, &self.story_state(), &[])
+                    .len();
                 let from = if self.text_box < count {
                     self.text_box
                 } else {
@@ -371,32 +406,58 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         let mut problems = Vec::new();
         let mut read = Vec::new();
         for (file, bytes) in files.files() {
-            let (scenes, errors) = if let Ok(text) = core::str::from_utf8(bytes) {
-                parse_dlg::<P::Directive>(file, text)
+            let (parsed, errors) = if let Ok(text) = core::str::from_utf8(bytes) {
+                parse_dlg_file::<P::Directive>(file, text)
             } else {
                 let error =
                     ContentError::new(file, "file is not valid UTF-8").with_code(codes::NOT_TEXT);
-                (Vec::new(), vec![error])
+                (DialogueFile::new(Vec::new()), vec![error])
             };
             let broken = !errors.is_empty();
-            let scenes = if broken {
+            let (scenes, story) = if broken {
                 // The last good version, if there was one.
                 let last = self.files.iter().find(|f| f.file == file);
-                last.map_or_default(|f| f.scenes.clone())
+                last.map_or_default(|f| (f.scenes.clone(), f.story.clone()))
             } else {
-                scenes
+                (parsed.scenes, (parsed.story, parsed.var_lines))
             };
             problems.extend(errors);
             read.push(FileScenes {
                 file: file.to_owned(),
                 scenes,
+                story,
                 broken,
             });
         }
+        // The variables of every file, the first declaration of each.
+        let mut story = StoryDecls::new();
+        for f in &read {
+            for (name, default) in &f.story.0.vars {
+                story
+                    .vars
+                    .entry(name.clone())
+                    .or_insert_with(|| default.clone());
+            }
+        }
+        self.story = story;
+        // A switch of a variable no longer declared true-or-false goes.
+        let story = &self.story;
+        self.flags
+            .retain(|name, _| matches!(story.get(name.as_str()), Some(Value::Bool(_))));
         // The checks, over the files that parsed: a broken file's last
-        // good scenes were checked when they were read.
-        let parsed = read.iter().filter(|f| !f.broken).map(|f| DialogueFile {
-            scenes: f.scenes.clone(),
+        // good scenes were checked when they were read, and its last good
+        // declarations still declare what the other files read.
+        let parsed = read.iter().map(|f| {
+            let scenes = if f.broken {
+                Vec::new()
+            } else {
+                f.scenes.clone()
+            };
+            let mut parsed = DialogueFile::new(scenes);
+            parsed.file.clone_from(&f.file);
+            parsed.story = f.story.0.clone();
+            parsed.var_lines = f.story.1.clone();
+            parsed
         });
         let rules = self.game.rules(ctx);
         if let Err(errors) = scripts_from_parsed(parsed, &rules) {
@@ -433,6 +494,37 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         Present::only(conditions.into_iter().filter(|c| !self.gone.contains(c)))
     }
 
+    /// The story a scene starts from: each variable at its default, but
+    /// those switched.
+    fn story_state(&self) -> StoryState {
+        let mut story = self.story.start();
+        for (name, &on) in &self.flags {
+            story.set(name.clone(), Value::Bool(on));
+        }
+        story
+    }
+
+    /// The true-or-false variables the scene picked's tests read, each
+    /// once, in the order they first appear, each with its value now.
+    fn flag_rows(&self) -> Vec<(VarName, bool)> {
+        let Some(parsed) = self.picked_scene() else {
+            return Vec::new();
+        };
+        let mut rows: Vec<(VarName, bool)> = Vec::new();
+        for test in parsed.scene.tests() {
+            for name in test.vars() {
+                let Some(&Value::Bool(default)) = self.story.get(name.as_str()) else {
+                    continue;
+                };
+                if !rows.iter().any(|(n, _)| n == name) {
+                    let on = self.flags.get(name).copied().unwrap_or(default);
+                    rows.push((name.clone(), on));
+                }
+            }
+        }
+        rows
+    }
+
     /// Plays the scene picked from its text box `text_box`.
     fn start(&mut self, ctx: &mut Ctx<G>, text_box: usize) {
         let Some(parsed) = self.picked_scene().cloned() else {
@@ -441,9 +533,11 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         };
         let present = self.present(&parsed.scene);
         let switches: Vec<bool> = self.switches.iter().map(|&(_, on)| on).collect();
+        let story = self.story_state();
         let mut play = Play::new(&parsed.scene, &present);
         play.text_box = text_box;
         play.switches = &switches;
+        play.story = &story;
         self.playing = Some(self.game.play(ctx, &play));
         self.text_box = text_box;
     }
@@ -457,7 +551,7 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
             return;
         };
         let present = self.present(&parsed.scene);
-        let boxes = parsed.text_boxes(&present, &[]);
+        let boxes = parsed.text_boxes_with(&present, &self.story_state(), &[]);
         if let Some(i) = boxes.iter().position(|b| line_of(b.step) == Some(&line)) {
             self.text_box = i;
         }
@@ -467,7 +561,9 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
     fn rows(&self, tab: Tab) -> usize {
         match tab {
             Tab::Scenes => self.files.iter().map(|f| f.scenes.len()).sum(),
-            Tab::Switches => self.condition_rows().len() + self.switches.len() + 1,
+            Tab::Switches => {
+                self.condition_rows().len() + self.flag_rows().len() + self.switches.len() + 1
+            }
             Tab::Lines => 1 + self.text_boxes().len(),
             Tab::Problems => self.problems.len(),
         }
@@ -485,7 +581,7 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
             return Vec::new();
         };
         let present = self.present(&parsed.scene);
-        let boxes = parsed.text_boxes(&present, &[]);
+        let boxes = parsed.text_boxes_with(&present, &self.story_state(), &[]);
         boxes.iter().map(|b| (b.line, b.step.clone())).collect()
     }
 
@@ -611,15 +707,19 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         }
     }
 
-    /// Changes switch `row`: a character's, the game's, or the strip's.
-    /// The scene plays again from its text box.
+    /// Changes switch `row`: a character's, a story variable's, the
+    /// game's, or the strip's. The scene plays again from its text box.
     fn switch(&mut self, ctx: &mut Ctx<G>, row: usize) {
         let characters = self.condition_rows();
+        let flags = self.flag_rows();
+        let game_row = row.checked_sub(characters.len() + flags.len());
         if let Some(character) = characters.get(row) {
             if !self.gone.remove(character) {
                 self.gone.insert(character.clone());
             }
-        } else if let Some((_, on)) = self.switches.get_mut(row - characters.len()) {
+        } else if let Some((name, on)) = flags.get(row - characters.len()) {
+            self.flags.insert(name.clone(), !on);
+        } else if let Some((_, on)) = game_row.and_then(|r| self.switches.get_mut(r)) {
             *on = !*on;
         } else {
             self.strip = !self.strip;
@@ -699,7 +799,8 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         let line = self.go_to.take().and_then(|d| d.parse::<u32>().ok());
         let found = line.and_then(|line| {
             let parsed = self.picked_scene()?;
-            parsed.text_box_at(line, &self.present(&parsed.scene), &[])
+            let present = self.present(&parsed.scene);
+            parsed.text_box_at_with(line, &present, &self.story_state(), &[])
         });
         match found {
             Some(text_box) => {
@@ -797,6 +898,10 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
             let on = !self.gone.contains(&character);
             let value = text(if on { HERE } else { GONE });
             rows.push(SwitchRow::new(character.0.clone(), value, on));
+        }
+        for (name, on) in self.flag_rows() {
+            let value = text(if on { ON } else { OFF });
+            rows.push(SwitchRow::new(name.to_string(), value, on));
         }
         for (name, on) in &self.switches {
             let value = text(if *on { ON } else { OFF });

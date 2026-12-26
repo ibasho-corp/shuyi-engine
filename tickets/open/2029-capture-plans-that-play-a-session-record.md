@@ -3,7 +3,7 @@ id: "2029"
 title: "Capture plans that play a session record: the capture mode replays a recorded session and compares the window with the raster at the frames a plan names"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2018", "2518", "2519"]
@@ -53,7 +53,17 @@ hand-written plan reaches, and nothing checks that the window draws
 them as the raster does.
 
 Turning a record into steps is lossy (2518's Out says so). So the
-capture mode plays the record itself, as `Playback` does.
+capture mode plays the record itself, with `Playback`.
+
+**The record plays headless, and the window only repaints it.**
+`Playback::next` takes a `HeadlessPlatform` and stays as it is.
+`App::present_again` (`crates/platform/src/app.rs`) shows the last frame
+again on any `Platform`, with no input read, no step and no time passed,
+and `capture.rs` already calls it with its own platform, `Capturing`,
+whose `present` draws the window and compares it with the raster. So
+each recorded frame plays on the headless platform, then is presented to
+`Capturing`. No new trait, no platform that forwards to another, and no
+change to the public `session` API.
 
 **Why 2519 is a blocker too.** The record must come from Hello, Grid's
 real `Start`, which lives in its binary until 2519 moves it into the
@@ -70,6 +80,8 @@ Why it matters:
   they keep, with a plan of a few lines.
 - **The end goal** (2026-10-19): what an agent sees (the raster) must
   be what players see (the window), on frames players really reach.
+
+Amended 2026-12-22 (audit): the record plays on the headless platform and the window repaints each frame, so `Playback` keeps its signature and no trait is added.
 
 ## Nick input
 
@@ -128,12 +140,6 @@ None.
   `Result` (an action the keymap can't press is an error); the session
   form doesn't change, and `Plan::frames` still gives no frames for a
   session plan.
-- **Playback on a platform other than `HeadlessPlatform`**
-  (`shuyi_platform::session`). 2518's `Playback::next` takes
-  `&mut HeadlessPlatform` only, so give it a trait instead:
-  `session::Replays: Platform` with `fn push_frame(&mut self, frame:
-  &FrameRecord)`. `HeadlessPlatform` implements it with its own
-  `push_frame`. The Harness's calls don't change.
 - **The start check outside the Harness (from 2518, done):**
   `session::prepare<G: GameData>(start: Start<G>, record: &SessionRecord,
   stamps: Stamps) -> Result<(Start<G>, Vec<String>), SessionError>`, public
@@ -152,19 +158,28 @@ None.
   - **the stamp:** `session::prepare(start, &record, Stamps::Check)`.
     A refused stamp exits 2 with 2111's
     `Mismatch` text. A plan never ignores stamps;
-  - **the platform:** a private `SessionWindow` holding
-    `HeadlessPlatform::from_session(&record)` and the window drawing of
-    2018's capture mode. `present` draws, and captures on the frames
-    `marks` names, as for a step plan. It never switches the window to
-    full screen, whatever the frame asks (a record may hold the
-    shortcut). Every other `Platform` method is the headless
-    platform's: the recorded display, input, system events, store (a
-    `MemoryStorage`), music positions and keyboard. Real keys,
-    controllers and focus are never read. It implements `Replays` by
-    passing each frame to the headless platform;
-  - **the loop:** `App::new` on the prepared start, then one
-    `Playback::next(&mut app, &mut platform)` per macroquad frame, at
-    the recorded times (never `frame_after`), to the record's end;
+  - **two platforms:** `HeadlessPlatform::from_session(&record)`, which
+    gives the game all it reads (the recorded display, input, system
+    events, store, music positions and keyboard), and 2018's `Capturing`,
+    which only presents. Real keys, controllers and focus are never read;
+  - **the loop:** `App::new` on the prepared start, then, once per
+    macroquad frame to the record's end:
+    1. `playback.next(&mut app, &mut headless)`, at the recorded time
+       (never `frame_after`);
+    2. a differing frame ends the run (below), before anything is drawn;
+    3. `capturing.frame.capture` is set from `marks`, then
+       `app.present_again(&mut capturing)` draws and captures. The
+       capture is taken inside `present`, so it is set before the call;
+    4. a broken capture, or one still not taken (nothing was shown yet),
+       exits 2;
+    5. macroquad's quit request, then `next_frame().await`;
+  - **never full screen.** `Macroquad::present` switches the window when
+    a game's frame asks for it, and a recorded session's settings or its
+    shortcut can. For a session plan `Capturing::present` hands on a copy
+    of the frame with `fullscreen` false (`Frame` is `Copy`);
+  - **the window's size** need not be the recorded display's: the capture
+    lays the console out from the frame's own spec (`window_layout`). A
+    console that doesn't fit the window is `cut_out`'s error, exit 2;
   - **a differing frame** stops the run with exit 2. Its line, in
     `capture.txt` and on stderr, reads `frame <n> differs: recorded
     <hex>, played <hex>`. The captures before it stay written;
@@ -231,11 +246,7 @@ None.
   run's log, not an asset kind, and plays through `App::frame` at its
   recorded times).
 - **For the game:** `Plan` gains a private field and a reader,
-  additively. If
-  `Playback::next` becomes generic and CI's `api` job calls that a
-  break, the completion notes get a `Breaking:` line (ADR-0038), and
-  the game's PR that moves the pin follows. The game uses neither
-  today.
+  additively. Nothing breaks.
 
 **Out (do not do):**
 - The web build: 2019 checks it with step plans. A session plan on
@@ -263,21 +274,18 @@ None.
    golden session's test.
 2. Add the session form to `Plan`, and `SessionPlan::marks`, with their
    unit and property tests.
-3. Make `Playback::next` take a `Replays` platform; the Harness (2575)
-   calls it.
-4. Write `SessionWindow` and the session loop in
+3. Write the session loop in
    `crates/app/src/capture.rs`, the exit codes and the `capture.txt`
    lines, and the capture case of the recording decision. Run Hello,
    Grid's plan on your own desktop.
-5. Pick the plan's frames with `Harness::play_to`, and write
+4. Pick the plan's frames with `Harness::play_to`, and write
    `examples/hello-grid/capture/session.ron` and its test.
-6. Add the `render` job's steps, and re-run the job three times.
-7. Write the docs, and run the gates.
+5. Add the `render` job's steps, and re-run the job three times.
+6. Write the docs, and run the gates.
 
-Size: about 500 changed lines. The plan's form and `marks` with their
-tests about 200, `Playback` and `prepare` about 60, the capture mode
-about 150, Hello, Grid's plan and test about 50, the job about 30, the
-docs about 30.
+Size: about 400 changed lines (estimated). The plan's form and `marks`
+with their tests about 200, the capture mode about 90, Hello, Grid's
+plan and test about 50, the job about 30, the docs about 30.
 
 ## Acceptance criteria
 
@@ -300,8 +308,12 @@ docs about 30.
 - [ ] A record whose stamp differs from the start's is refused with
       2111's `Mismatch` text, by the function `Harness::from_session`
       uses too.
-- [ ] `Playback` plays a toy record on a test platform that wraps a
-      `HeadlessPlatform` with no differing frame.
+- [ ] After each `Playback::next` on a toy record,
+      `App::present_again` hands a second platform the same buffer,
+      background and look as the headless one was given for that frame,
+      and the record still plays with no differing frame.
+- [ ] A record whose frames ask for full screen leaves the window
+      windowed (a test of the frame `Capturing` hands on).
 - [ ] A capture run, of either form, records no session (a test of the
       decision in `sessions.rs`).
 - [ ] Hello, Grid's test finds each capture of `session.ron` on the
@@ -323,8 +335,8 @@ docs about 30.
 - Property: for random session plans and record lengths at or past the
   last capture, `marks` has one entry per frame and one name per
   capture.
-- Integration: `Playback` through a wrapping platform on the toy game
-  (`shuyi_ui::toy`); the stamp refusal; Hello, Grid's captures on their
+- Integration: a toy record (`shuyi_ui::toy`) played headless and
+  presented again to a second platform; the stamp refusal; Hello, Grid's captures on their
   screens; the `render` job (CI).
 
 ## Completion notes

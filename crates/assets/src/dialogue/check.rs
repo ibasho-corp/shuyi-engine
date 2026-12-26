@@ -1,12 +1,13 @@
 //! Checks on parsed scenes: who is on screen, known characters and
 //! expressions, text length, tokens and names written out, reply choices,
-//! `@if` blocks, music cues, line ids that clash, and scene ids unique
-//! across files. What the game knows (its characters, portraits, tokens and
+//! `@if` blocks, the story's variables (declared, and of the right type),
+//! music cues, line ids that clash, and scene ids unique across files. What the game knows (its characters, portraits, tokens and
 //! cues) comes from its [`SceneRules`].
 use crate::prelude::*;
 
 use alloc::collections::BTreeMap;
 
+use shuyi_core::story::{Expr, StoryDecls, StoryError, Test, VarName};
 use shuyi_core::text::{Part, split_tokens};
 
 use super::line_id::line_hash;
@@ -123,14 +124,28 @@ pub trait SceneRules<D> {
 type Screen<'a> = [Option<&'a CharacterId>; 2];
 
 /// Checks one scene against `rules`, replaying it to know who is on
-/// screen at each line.
+/// screen at each line, as [`check_scene_in`] does for a story that
+/// declares no variable.
 pub fn check_scene<D: Directive>(
     parsed: &ParsedScene<D>,
     rules: &impl SceneRules<D>,
 ) -> Vec<ContentError> {
+    check_scene_in(parsed, rules, &StoryDecls::new())
+}
+
+/// Checks one scene against `rules` and the story's variables `story`,
+/// replaying it to know who is on screen at each line: each variable an
+/// `@set` or an `@if <test>` names must be declared, and of the type its
+/// use needs.
+pub fn check_scene_in<D: Directive>(
+    parsed: &ParsedScene<D>,
+    rules: &impl SceneRules<D>,
+    story: &StoryDecls,
+) -> Vec<ContentError> {
     let mut c = Checker {
         file: &parsed.file,
         rules,
+        story,
         limits: *rules.limits(),
         widths: rules.widths(),
         tokens: rules.tokens(),
@@ -156,6 +171,9 @@ pub fn check_scene<D: Directive>(
 fn texts<D>(steps: &[Step<D>]) -> usize {
     let count = |step: &Step<D>| match step {
         Step::If {
+            then, otherwise, ..
+        }
+        | Step::IfTest {
             then, otherwise, ..
         } => texts(then).max(texts(otherwise)),
         _ => usize::from(step.text().is_some()),
@@ -203,6 +221,8 @@ impl<D: PartialEq> State<'_, D> {
 struct Checker<'a, R> {
     file: &'a str,
     rules: &'a R,
+    /// The story's variables.
+    story: &'a StoryDecls,
     limits: DialogueLimits,
     /// How many cells each character takes.
     widths: &'a CellWidths,
@@ -434,7 +454,22 @@ impl<R> Checker<'_, R> {
                     otherwise,
                 } => {
                     if let Some(parts) = blocks.next() {
-                        self.branch(line, character, [then, otherwise], parts, state);
+                        if !self.rules.can_speak(character) {
+                            self.err(line, format!("unknown character \"{}\"", character.0));
+                        }
+                        let words = Branch::Character(&character.0);
+                        self.branch(line, &words, [then, otherwise], parts, state);
+                    }
+                }
+                Step::IfTest {
+                    test,
+                    then,
+                    otherwise,
+                } => {
+                    if let Some(parts) = blocks.next() {
+                        self.test(line, test);
+                        let words = Branch::Test(test);
+                        self.branch(line, &words, [then, otherwise], parts, state);
                     }
                 }
                 _ => self.step(step, line, state),
@@ -442,22 +477,45 @@ impl<R> Checker<'_, R> {
         }
     }
 
-    /// Checks an `@if` block on `line` and applies it to `state`: its
-    /// character can speak, and its two parts leave the screen, the
-    /// caption and the directives in force the same.
+    /// Checks the test of an `@if <test>` on `line`: its variables are
+    /// declared and of the right types, it is true or false, and its
+    /// characters can speak.
+    fn test<D>(&mut self, line: u32, test: &Test)
+    where
+        R: SceneRules<D>,
+    {
+        for error in test.check(self.story) {
+            self.err(line, error.to_string());
+        }
+        self.known_characters::<D>(line, test.characters());
+    }
+
+    /// Reports each of `characters`, asked about on `line`, that can't
+    /// speak.
+    fn known_characters<D>(&mut self, line: u32, characters: Vec<&CharacterId>)
+    where
+        R: SceneRules<D>,
+    {
+        for character in characters {
+            if !self.rules.can_speak(character) {
+                self.err(line, format!("unknown character \"{}\"", character.0));
+            }
+        }
+    }
+
+    /// Checks an `@if` block on `line` (testing what `words` says) and
+    /// applies it to `state`: its two parts leave the screen, the caption
+    /// and the directives in force the same.
     fn branch<'s, D: Directive>(
         &mut self,
         line: u32,
-        character: &CharacterId,
+        words: &Branch<'_>,
         branches: [&'s [Step<D>]; 2],
         parts: &[PartLines],
         state: &mut State<'s, D>,
     ) where
         R: SceneRules<D>,
     {
-        if !self.rules.can_speak(character) {
-            self.err(line, format!("unknown character \"{}\"", character.0));
-        }
         let mut after = [state.clone(), state.clone()];
         for ((steps, part), after) in branches.into_iter().zip(parts).zip(&mut after) {
             self.steps(steps, &part.lines, after);
@@ -465,13 +523,13 @@ impl<R> Checker<'_, R> {
         let [with, without] = after;
         // Reported where the part without them starts, if it is written.
         let at = parts.get(1).map_or(line, |p| p.line);
+        let (when, otherwise, both) = words.words();
         if with.screen != without.screen {
             self.err(
                 at,
                 format!(
-                    "with \"{}\" here {}; without, {}; an @if block must leave the same \
+                    "{when} {}; {otherwise}, {}; an @if block must leave the same \
                      characters on screen either way",
-                    character.0,
                     describe(with.screen),
                     describe(without.screen)
                 ),
@@ -480,18 +538,16 @@ impl<R> Checker<'_, R> {
             self.err(
                 at,
                 format!(
-                    "this @if block leaves a different caption with \"{}\" here and without; \
-                     it must leave the same caption either way",
-                    character.0
+                    "this @if block leaves a different caption {both}; \
+                     it must leave the same caption either way"
                 ),
             );
         } else if let Some(kind) = with.other_directive(&without) {
             self.err(
                 at,
                 format!(
-                    "this @if block leaves a different @{kind} with \"{}\" here and without; \
-                     it must leave the same {kind} either way",
-                    character.0
+                    "this @if block leaves a different @{kind} {both}; \
+                     it must leave the same {kind} either way"
                 ),
             );
         }
@@ -593,7 +649,38 @@ impl<R> Checker<'_, R> {
                     state.in_force.insert(kind, directive);
                 }
             }
-            Step::Choice { .. } | Step::If { .. } | Step::Music(MusicLine::Stop) => {}
+            Step::Set { name, value } => self.set::<D>(line, name, value),
+            Step::Choice { .. }
+            | Step::If { .. }
+            | Step::IfTest { .. }
+            | Step::Music(MusicLine::Stop) => {}
+        }
+    }
+
+    /// Checks `@set <name> = <value>` on `line`: the variable is declared,
+    /// the value is of its type, and the characters it asks about can
+    /// speak.
+    fn set<D>(&mut self, line: u32, name: &VarName, value: &Expr)
+    where
+        R: SceneRules<D>,
+    {
+        self.known_characters::<D>(line, value.characters());
+        let declared = self.story.kind(name.as_str());
+        match (declared, value.kind_in(self.story)) {
+            (None, _) => {
+                let error = StoryError::Undeclared(name.clone());
+                self.err(line, error.to_string());
+            }
+            (Some(_), Err(errors)) => {
+                for error in errors {
+                    self.err(line, error.to_string());
+                }
+            }
+            (Some(want), Ok(found)) if want != found => {
+                let message = format!("{name} is {}; `{value}` is {}", want.name(), found.name());
+                self.err(line, message);
+            }
+            (Some(_), Ok(_)) => {}
         }
     }
 
@@ -684,6 +771,33 @@ impl<R> Checker<'_, R> {
         }
         if let Some(f) = first {
             *state = f;
+        }
+    }
+}
+
+/// What an `@if` block tests, for its errors.
+enum Branch<'a> {
+    /// Whether this character is there.
+    Character(&'a str),
+    /// A test.
+    Test(&'a Test),
+}
+
+impl Branch<'_> {
+    /// When its first part plays, when its second does, and both: `with
+    /// "scout" here`, `without` and `with "scout" here and without`.
+    fn words(&self) -> (String, String, String) {
+        match self {
+            Branch::Character(c) => (
+                format!("with \"{c}\" here"),
+                "without".to_owned(),
+                format!("with \"{c}\" here and without"),
+            ),
+            Branch::Test(test) => (
+                format!("when \"{test}\" holds"),
+                "otherwise".to_owned(),
+                format!("when \"{test}\" holds and when not"),
+            ),
         }
     }
 }

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-19
 - **Related tickets:** 2306 (game#1158, game#1159)
+- **Governs:** `crates/ui/src/screen.rs`, `crates/ui/src/screens.rs`
 
 ## Context
 

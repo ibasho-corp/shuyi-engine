@@ -1,11 +1,12 @@
 ---
 id: "2750"
-title: "Parked: Abilities as data: costs by charges per level or a pool, learned by level or choice, targets, and where each works"
+title: "Abilities as data: costs by charges per level or a pool, learned by level or choice, targets, and where each works"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2748"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2750 — Abilities as data
 
-> **Parked** (Nick, 2026-10-22: "if we can have tickets to add support for this type of game too"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 
 ## Context
 
@@ -36,6 +37,9 @@ depends on `shuyi-crawl` either way (ADR-0033 §1): it returns
 
 **Either order with 2746:** if 2746 is done, an item's `uses` casts its
 ability through this ticket's `cast`. If not, 2746 wires it.
+
+Amended 2026-12-22 (audit): resting fills pools and sends the trigger
+through 2745's `sheet.rest`, not a second rule here.
 
 **Who uses it** (ADR-0033 §17's bar for engine work): crawlers (spells by level), top-down RPGs (magic points), roguelikes (scrolls and wands cast abilities through items), tactics games' skills.
 
@@ -74,8 +78,10 @@ None.
     targets return `ExplorerEffect`;
   - a zone the game marks as stopping abilities (2741's `Zone`) is the
     game's check: `PartyMath::ability_blocked(place)`.
-- **Rest**: `rest(defs, party)` refills charges (and the pools whose
-  `refill_at_rest` is true in 2745's `sheet.ron`), for the inn (2752).
+- **Rest**: `rest(defs, party)` refills charges, for the inn (2752).
+  For each member it calls 2745's `sheet.rest(def)`, which fills the
+  pools `sheet.ron` lists in `refill_at_rest` and sends its `at_rest`
+  trigger.
 - A party of one with abilities passes the same tests.
 
 **Out (do not do):**
@@ -84,6 +90,8 @@ None.
   the engine's menus (the example's camp menu, 2754; a game's place
   list, 2752, can pop to one by name);
 - skills with cooldowns in real time (ADR-0034, 2757).
+
+**Estimated size:** about 1,000 lines (code 450, tests 450, docs 100).
 
 ## Implementation steps
 

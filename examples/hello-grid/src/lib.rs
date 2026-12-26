@@ -18,6 +18,15 @@
 //! `cargo shuyi bake --target playdate` takes in place of dithering the
 //! colour one ([`one_bit_bake`]). There the device has no standard library,
 //! and the game reads a pack baked so ([`Hello::one_bit_ctx`], `playdate`).
+//!
+//! Its parts: the rules ([`rules`]) and what a player can ask for
+//! ([`action`]); the screens ([`screens`]) and their look ([`skin`]), the
+//! map's look ([`map`]) and the sounds ([`sound`]); the player's
+//! [`settings`]; who the game is ([`app_info`]); and its data read a file
+//! a step under its loading card ([`loading`]). With the standard library,
+//! the palette reloads as its file changes (`hot_palette`), and the
+//! dialogue preview is the program a writer is handed (`preview`); with the
+//! `tools` feature, `tools` is the game's tools for `shuyi`.
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -458,7 +467,6 @@ impl Hello {
         let atlas: &'static FontAtlasDef = Box::leak(Box::new(game.font.clone()));
         let font = Font::new(atlas, bits).map_err(|e| problem(e.to_owned()))?;
         let mut ctx = Ctx::new(game).map_err(|missing| problem(format!("colors: {missing:?}")))?;
-        ctx.use_layout(LAYOUT);
         let map = PatternMap::new(ctx.palette.iter(), &patterns);
         ctx.game.one_bit = Some(OneBit {
             map,
@@ -547,6 +555,11 @@ impl GameData for Hello {
         &self.keymap
     }
 
+    /// Its one layout, [`LAYOUT`]: it has no layout picker.
+    fn default_layout(&self) -> Option<Layout> {
+        Some(LAYOUT)
+    }
+
     fn audio_manifest(&self) -> &AudioManifest {
         &self.audio
     }
@@ -610,21 +623,16 @@ fn ctx_of(loaded: Result<Hello, Vec<ContentError>>, seed: u64) -> Ctx<Hello> {
         panic!("the game's files: {}", errors.join("\n"))
     });
     game.seed = seed;
-    let mut ctx = Ctx::new(game).unwrap_or_else(|missing| panic!("colors: {missing:?}"));
-    ctx.use_layout(LAYOUT);
-    ctx
+    Ctx::new(game).unwrap_or_else(|missing| panic!("colors: {missing:?}"))
 }
 
 /// The game on `ctx`, at its title, its Debug action opening the debug menu.
 pub fn game(ctx: Ctx<Hello>) -> Game<Hello> {
-    let hooks = GameHooks {
-        debug: Some(ScreenHook {
-            name: DebugMenuScreen::<Hello>::NAME,
-            open: |ctx| Box::new(DebugMenuScreen::new(ctx, Vec::new())),
-        }),
-        debug_screens: &[DebugMenuScreen::<Hello>::NAME],
-        ..GameHooks::default()
-    };
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Hello>::NAME, |ctx| {
+        Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<Hello>::NAME];
     Game::new(ctx, Box::new(screens::Title::new()), hooks)
 }
 

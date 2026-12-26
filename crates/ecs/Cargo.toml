@@ -1,0 +1,51 @@
+[package]
+name = "shuyi-ecs"
+description = "Shuyi Engine's opt-in ECS: entities, components as plain structs, queries, resources, change detection, commands and a deterministic schedule"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/shuyi-ecs"
+readme = "README.md"
+keywords = ["game", "engine", "ecs", "deterministic"]
+categories = ["game-engines", "data-structures"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = ["std"]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[lints]
+workspace = true
+
+# What it answers (ADR-0009 §4, ADR-0189 §1), read by the catalog, `shuyi
+# modules` and `shuyi add`. No other module answers game state, so no
+# `alternatives`: the other answer is the default engine's arena.
+[package.metadata.shuyi]
+answers = [{ concern = "state", answer = "ecs" }]
+serves = ["turns", "fixed-ticks"]
+
+# `std` is on by default; without it the crate builds with `no_std` +
+# `alloc`, as `shuyi-core` does.
+[features]
+default = ["std"]
+std = ["serde/std", "shuyi-assets/std", "shuyi-core/std"]
+
+[dependencies]
+# A component is any serde type (ADR-0189 §2), so the world's dump needs no
+# list of types; its one outside crate.
+serde.workspace = true
+# The dump's text (ticket 2179): RON written through `ron::to_string_pretty`
+# and read back by its spans (`ron_text`) and `parse_ron`, so this crate
+# needs no `ron` of its own; and the hash, `state_hash`.
+shuyi-assets.workspace = true
+shuyi-core.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde = { workspace = true, features = ["derive"] }

@@ -9,6 +9,12 @@
 //! punctuation (`，` `》` `《`), and where its quotes, ellipsis and dash are
 //! wide ([`WIDE_PUNCTUATION`](crate::font::WIDE_PUNCTUATION)) a line never
 //! ends with `“` or starts with `”`, and `……` and `——` are never split.
+//!
+//! Beside it, text laid out in cells, where a wide character takes two:
+//! [`wrap_hanging`] (a marker or an indent, later lines hung under the
+//! text), [`pad_cells`] and [`pad_cells_left`] (a column's text, left- or
+//! right-aligned), [`clip_cells`] (the start that fits) and
+//! [`column_width`] (the widest of a column).
 
 use crate::font::CellWidths;
 use crate::lang::text_width;
@@ -95,21 +101,48 @@ fn pieces<'a>(word: &'a str, widths: &CellWidths) -> Vec<&'a str> {
 }
 
 /// The lines being built: those done, the last one, and how many cells
-/// it takes.
+/// it takes. The first line has `width` cells, every later one
+/// `rest_width`.
 struct Lines<'w> {
     width: usize,
+    rest_width: usize,
     widths: &'w CellWidths,
     done: Vec<String>,
     line: String,
     cells: usize,
 }
 
-impl Lines<'_> {
+impl<'w> Lines<'w> {
+    /// No lines yet: the first of `first` cells, the rest of `rest` (each
+    /// at least 1).
+    fn new(first: usize, rest: usize, widths: &'w CellWidths) -> Self {
+        Self {
+            width: first.max(1),
+            rest_width: rest.max(1),
+            widths,
+            done: Vec::new(),
+            line: String::new(),
+            cells: 0,
+        }
+    }
+
+    /// Wraps `text` into the lines.
+    fn wrap(mut self, text: &str) -> Vec<String> {
+        for word in text.split(breaks_at).filter(|w| !w.is_empty()) {
+            for (i, piece) in pieces(word, self.widths).into_iter().enumerate() {
+                self.add(piece, i == 0);
+            }
+        }
+        self.end_line();
+        self.done
+    }
+
     /// Ends the line, if it holds anything.
     fn end_line(&mut self) {
         if self.cells > 0 {
             self.done.push(core::mem::take(&mut self.line));
             self.cells = 0;
+            self.width = self.rest_width;
         }
     }
 
@@ -158,20 +191,119 @@ impl Lines<'_> {
 /// Empty (or all-space) text gives no lines. A `width` of 0 is treated as
 /// 1.
 pub fn word_wrap(text: &str, width: usize, widths: &CellWidths) -> Vec<String> {
-    let mut lines = Lines {
-        width: width.max(1),
-        widths,
-        done: Vec::new(),
-        line: String::new(),
-        cells: 0,
-    };
-    for word in text.split(breaks_at).filter(|w| !w.is_empty()) {
-        for (i, piece) in pieces(word, widths).into_iter().enumerate() {
-            lines.add(piece, i == 0);
-        }
-    }
-    lines.end_line();
-    lines.done
+    Lines::new(width, width, widths).wrap(text)
+}
+
+/// [`word_wrap`] with a hanging indent: the first line starts with
+/// `first` (a marker such as `"- "`, or nothing), every later line with
+/// `rest` (spaces, to hang under the first line's text), each line
+/// wrapped in the cells `width` leaves after its own start.
+///
+/// So no line is wider than `width`, as long as `width` leaves room for
+/// the text's widest character after `first` and after `rest`: two cells
+/// for a wide one. With less room a line still takes one character, and
+/// runs past `width` (`"- 剑"` is four cells at a `width` of 3). Breaks are [`word_wrap`]'s: a break between wide
+/// characters inserts no space. Empty (or all-space) text gives no
+/// lines, not a lone marker.
+///
+/// ```
+/// use shuyi_assets::font::CellWidths;
+/// use shuyi_assets::text::wrap_hanging;
+/// let lines = wrap_hanging("feed the hens", 8, "- ", "  ", &CellWidths::NARROW);
+/// assert_eq!(lines, ["- feed", "  the", "  hens"]);
+/// ```
+pub fn wrap_hanging(
+    text: &str,
+    width: usize,
+    first: &str,
+    rest: &str,
+    widths: &CellWidths,
+) -> Vec<String> {
+    let first_room = width.saturating_sub(text_width(first, widths));
+    let rest_room = width.saturating_sub(text_width(rest, widths));
+    Lines::new(first_room, rest_room, widths)
+        .wrap(text)
+        .into_iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let start = if i == 0 { first } else { rest };
+            format!("{start}{line}")
+        })
+        .collect()
+}
+
+/// `text` followed by spaces to `w` cells (a wide character takes two,
+/// [`text_width`]); unchanged if it is already `w` cells or wider.
+///
+/// A column padded with this lines up in Chinese or Japanese, where
+/// `format!("{name:<w$}")`, which counts characters, does not.
+///
+/// ```
+/// use shuyi_assets::font::CellWidths;
+/// use shuyi_assets::text::pad_cells;
+/// assert_eq!(pad_cells("剑", 4, &CellWidths::wide(['剑'])), "剑  ");
+/// assert_eq!(pad_cells("Sword", 4, &CellWidths::NARROW), "Sword");
+/// ```
+pub fn pad_cells(text: &str, w: usize, widths: &CellWidths) -> String {
+    let gap = w.saturating_sub(text_width(text, widths));
+    format!("{text}{}", " ".repeat(gap))
+}
+
+/// [`pad_cells`] with the spaces before `text`: right-aligned in `w`
+/// cells, as a column of prices or numbers is.
+///
+/// ```
+/// use shuyi_assets::font::CellWidths;
+/// use shuyi_assets::text::pad_cells_left;
+/// assert_eq!(pad_cells_left("剑", 4, &CellWidths::wide(['剑'])), "  剑");
+/// assert_eq!(pad_cells_left("120", 5, &CellWidths::NARROW), "  120");
+/// ```
+pub fn pad_cells_left(text: &str, w: usize, widths: &CellWidths) -> String {
+    let gap = w.saturating_sub(text_width(text, widths));
+    format!("{}{text}", " ".repeat(gap))
+}
+
+/// The start of `text` that fits in `w` cells, with no mark: a wide
+/// character that would end past `w` is left out whole, so the result
+/// may be a cell short. For a cut that ends in `…`, the UI's
+/// `frame::draw::cut`.
+///
+/// ```
+/// use shuyi_assets::font::CellWidths;
+/// use shuyi_assets::text::clip_cells;
+/// assert_eq!(clip_cells("Backspace", 4, &CellWidths::NARROW), "Back");
+/// assert_eq!(clip_cells("长剑", 3, &CellWidths::wide(['长', '剑'])), "长");
+/// ```
+pub fn clip_cells(text: &str, w: usize, widths: &CellWidths) -> String {
+    let mut used = 0;
+    text.chars()
+        .take_while(|&c| {
+            used += widths.of_char(c);
+            used <= w
+        })
+        .collect()
+}
+
+/// The widest of `texts` in cells ([`text_width`]), 0 for none: the
+/// width to [`pad_cells`] a column of them to.
+///
+/// ```
+/// use shuyi_assets::font::CellWidths;
+/// use shuyi_assets::text::column_width;
+/// let widths = CellWidths::wide("铁锄".chars());
+/// assert_eq!(column_width(["Seeds", "铁锄"], &widths), 5);
+/// assert_eq!(column_width(Vec::<String>::new(), &widths), 0);
+/// ```
+pub fn column_width<I>(texts: I, widths: &CellWidths) -> usize
+where
+    I: IntoIterator,
+    I::Item: AsRef<str>,
+{
+    texts
+        .into_iter()
+        .map(|t| text_width(t.as_ref(), widths))
+        .max()
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -437,6 +569,95 @@ mod tests {
         assert_eq!(lines, word_wrap(text, 10, &chinese().in_lang(None, false)));
     }
 
+    #[test]
+    fn pads_to_a_width_in_cells_on_either_side() {
+        let sword = CellWidths::wide(['剑']);
+        assert_eq!(pad_cells("剑", 4, &sword), "剑  ");
+        assert_eq!(pad_cells_left("剑", 4, &sword), "  剑");
+        assert_eq!(pad_cells("Hoe", 5, &CellWidths::NARROW), "Hoe  ");
+        assert_eq!(pad_cells_left("Hoe", 5, &CellWidths::NARROW), "  Hoe");
+        // Exactly `w`, or wider: unchanged.
+        assert_eq!(pad_cells("剑剑", 4, &sword), "剑剑");
+        assert_eq!(pad_cells("剑剑剑", 4, &sword), "剑剑剑");
+        assert_eq!(
+            pad_cells_left("Watering can", 4, &CellWidths::NARROW),
+            "Watering can"
+        );
+        assert_eq!(pad_cells("", 2, &CellWidths::NARROW), "  ");
+    }
+
+    #[test]
+    fn clips_to_a_width_in_cells_with_no_mark() {
+        let widths = CellWidths::wide("长剑".chars());
+        assert_eq!(clip_cells("Backspace", 4, &CellWidths::NARROW), "Back");
+        assert_eq!(clip_cells("Hoe", 4, &CellWidths::NARROW), "Hoe");
+        assert_eq!(clip_cells("Hoe", 0, &CellWidths::NARROW), "");
+        // `剑` would end in the fourth cell of three: it goes whole.
+        assert_eq!(clip_cells("长剑", 3, &widths), "长");
+        assert_eq!(clip_cells("长剑", 4, &widths), "长剑");
+        assert_eq!(clip_cells("a长剑", 4, &widths), "a长");
+        assert_eq!(clip_cells("长", 1, &widths), "");
+    }
+
+    #[test]
+    fn a_column_is_as_wide_as_its_widest_text() {
+        let widths = CellWidths::wide("铁锄种子".chars());
+        assert_eq!(column_width(["Seeds", "Hoe"], &CellWidths::NARROW), 5);
+        assert_eq!(column_width(["铁锄", "种子袋"], &widths), 5);
+        assert_eq!(column_width(["铁锄种子", "Seeds"], &widths), 8);
+        let owned = vec![String::from("ab"), String::from("abc")];
+        assert_eq!(column_width(&owned, &CellWidths::NARROW), 3);
+        assert_eq!(column_width::<[&str; 0]>([], &widths), 0);
+    }
+
+    #[test]
+    fn a_marker_hangs_later_lines_under_the_text() {
+        let lines = wrap_hanging(
+            "water the turnips before the rain comes",
+            14,
+            "- ",
+            "  ",
+            &CellWidths::NARROW,
+        );
+        assert_eq!(
+            lines,
+            ["- water the", "  turnips", "  before the", "  rain comes"]
+        );
+        // A marker wider than the indent: each line wraps in its own room.
+        let lines = wrap_hanging("aa bb cc dd", 7, "10. ", "  ", &CellWidths::NARROW);
+        assert_eq!(lines, ["10. aa", "  bb cc", "  dd"]);
+    }
+
+    #[test]
+    fn an_indent_only_indents_every_line() {
+        let lines = wrap_hanging("one two three", 9, "    ", "    ", &CellWidths::NARROW);
+        assert_eq!(lines, ["    one", "    two", "    three"]);
+        assert_eq!(
+            wrap_hanging("one two", 20, "", "  ", &CellWidths::NARROW),
+            ["one two"]
+        );
+        let found = wrap_hanging("  ", 8, "- ", "  ", &CellWidths::NARROW);
+        assert!(found.is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn a_hanging_wrap_breaks_between_wide_characters_with_no_space() {
+        let widths = CellWidths::wide("收集十个鸡蛋".chars());
+        let lines = wrap_hanging("收集十个鸡蛋", 6, "- ", "  ", &widths);
+        assert_eq!(lines, ["- 收集", "  十个", "  鸡蛋"]);
+        // One cell of room past the marker is too little for a wide
+        // character: the line still takes it, and runs a cell past.
+        let sword = CellWidths::wide(['剑']);
+        let lines = wrap_hanging("剑", 3, "- ", "  ", &sword);
+        assert_eq!(lines, ["- 剑"]);
+        assert_eq!(text_width(&lines[0], &sword), 4);
+        // A line with no room past its start still takes a character.
+        assert_eq!(
+            wrap_hanging("ab", 2, "- ", "  ", &CellWidths::NARROW),
+            ["- a", "  b"]
+        );
+    }
+
     fn words(max_len: usize) -> impl Strategy<Value = Vec<String>> {
         prop::collection::vec(
             prop::string::string_regex(&format!("[a-zA-Z.,!?']{{1,{max_len}}}")).unwrap(),
@@ -530,6 +751,35 @@ mod tests {
                 prop_assert!(!line.is_empty());
             }
             prop_assert_eq!(lines.concat(), text);
+        }
+
+        #[test]
+        fn padding_reaches_the_width_and_clipping_stays_within_it(
+            text in "[a-z长剑铁锄 ]{0,12}",
+            w in 0usize..20,
+        ) {
+            let widths = CellWidths::wide("长剑铁锄".chars());
+            let cells = text_width(&text, &widths);
+            prop_assert_eq!(text_width(&pad_cells(&text, w, &widths), &widths), w.max(cells));
+            prop_assert_eq!(text_width(&pad_cells_left(&text, w, &widths), &widths), w.max(cells));
+            let clipped = clip_cells(&text, w, &widths);
+            prop_assert!(text_width(&clipped, &widths) <= w);
+            prop_assert!(text.starts_with(&clipped));
+            // Only a wide character left out whole leaves a cell unused.
+            prop_assert!(text_width(&clipped, &widths) + 1 >= w.min(cells));
+        }
+
+        #[test]
+        fn hanging_lines_fit_and_hang(
+            ws in words(8),
+            width in 10usize..40,
+        ) {
+            let lines = wrap_hanging(&ws.join(" "), width, "- ", "  ", &CellWidths::NARROW);
+            for (i, line) in lines.iter().enumerate() {
+                prop_assert!(line.chars().count() <= width, "{line:?} > {width}");
+                let start = if i == 0 { "- " } else { "  " };
+                prop_assert!(line.starts_with(start), "{lines:?}");
+            }
         }
 
         #[test]

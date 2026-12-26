@@ -3,7 +3,8 @@ id: "3253"
 title: "Sound over time in shuyi_ui::audio: one looping bed shared by the screens, a music pool that rotates with quiet gaps, and sound cues played after a delay"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -20,7 +21,7 @@ A request from the game.
 1. **The game ticket:** game#1414, which moves its ambience, its camp
    and town music and its battle's queued cues onto these once this
    lands
-   (`github.com/Zafnok/visions-of-shuyi/blob/main/tickets/open/1414-sound-beds-music-rotation-and-cues-on-the-engines.md`).
+   (`github.com/ibasho-corp/visions-of-shuyi/blob/main/tickets/open/1414-sound-beds-music-rotation-and-cues-on-the-engines.md`).
    It is not a blocker of this one.
 2. **The job in one sentence:** keep three kinds of sound going over
    time without a screen tracking them by hand:

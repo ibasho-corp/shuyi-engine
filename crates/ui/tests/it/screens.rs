@@ -61,10 +61,10 @@ fn the_lobby_is_an_engine_menu_with_its_sounds() {
 /// The engine's profile `id`, from `targets/`.
 fn engine_profile(id: &str) -> TargetProfile {
     let source = match id {
-        "desktop" => include_str!("../../../../targets/desktop.ron"),
-        "web" => include_str!("../../../../targets/web.ron"),
-        "steam-deck" => include_str!("../../../../targets/steam-deck.ron"),
-        "playdate" => include_str!("../../../../targets/playdate.ron"),
+        "desktop" => include_str!("../../../assets/targets/desktop.ron"),
+        "web" => include_str!("../../../assets/targets/web.ron"),
+        "steam-deck" => include_str!("../../../assets/targets/steam-deck.ron"),
+        "playdate" => include_str!("../../../assets/targets/playdate.ron"),
         _ => panic!("no profile {id}"),
     };
     TargetProfile::from_source(id, id, source).unwrap_or_else(|e| panic!("{e:?}"))
@@ -108,10 +108,10 @@ fn a_setting_changed_on_the_options_screen_is_kept_on_leaving_and_saved() {
     assert_eq!(h.ctx().settings().text_speed, TextSpeed::Fast);
 }
 
-/// The options screen focused on the Language row, nine rows down.
+/// The options screen focused on the Language row, twelve rows down.
 fn on_the_language_row() -> Harness<Toy> {
     let mut h = lobby();
-    h.keys("f Down Down Down Down Down Down Down Down Down");
+    h.keys("f Down Down Down Down Down Down Down Down Down Down Down Down");
     assert_eq!(options(&h).focus(h.ctx()), LANGUAGE_ROW);
     h
 }
@@ -173,7 +173,7 @@ fn a_volume_is_typed_in_and_a_discarded_change_is_put_back() {
 #[test]
 fn the_options_screen_switches_the_layout_through_the_picker() {
     let mut h = lobby();
-    h.keys("f Down Down Down Down Down Down Down");
+    h.keys("f Down Down Down Down Down Down Down Down Down Down");
     assert_eq!(options(&h).focus(h.ctx()), "options.row.layout");
     h.keys("f");
     assert_eq!(h.screens(), ["lobby", "options", "layout_picker"]);

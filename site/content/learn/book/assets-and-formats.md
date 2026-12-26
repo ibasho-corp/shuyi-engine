@@ -95,6 +95,13 @@ for the plan by its id, the file's path with or without its extension:
 
 `Ron::<Plan>::new()` makes the format that reads a `Plan` from RON.
 
+The same kind can come from JSON too, or from a spreadsheet's CSV file. Turn on the
+`json` or `csv` feature of `shuyi-assets` in the game's `Cargo.toml`, and register
+`Json::<Plan>::new()` (`shuyi::assets::json::Json`), or `Csv::<Plan, Row>::new()`
+(`shuyi::assets::csv::Csv`) for a kind made from a list of rows (`From<Vec<Row>>`),
+beside the RON one: each reads its own extension, and the code that
+loads `"garden"` stays as it is. The engine's own files stay RON.
+
 {% newcomer(to="rust", topic="`let mut`") %}
 `let mut` gives a name to a value that may change, and `register` changes it.
 {% end %}
@@ -110,10 +117,15 @@ error, made by hand, and `Ok(plan)` is the good answer.
 `&Bundle` means this function borrows the bundle, only to look.
 {% end %}
 
-`read_plan` is the function `BasicGame::with_own` takes in
-[chapter 1](@/learn/book/quick-start.md#what-it-is-made-of): it reads the game's own
+`read_plan` is the function `BasicGame::with_own` takes, as [A new
+game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows: it reads the game's own
 part when the game starts. A check the format can't make (a percent over 100) comes
 after loading, and names the file as the bundle shows it.
+
+A game with a few files of its own, each of another kind, reads them together:
+`formats.load_all::<(Board, Tuning)>(bundle, ["board.map", "tuning.ron"])?` gives
+`(board, tuning)` when both read, and otherwise every error of both files at once, not
+only the first file's. It takes two to four kinds.
 
 `cargo shuyi check` loads every file the game reads and gives every error at once, each
 with its file, line and problem code. `cargo shuyi import <file>` reads one file as
@@ -152,6 +164,8 @@ A forgotten closing `)`:
   files/garden.ron:10:1: error[SH2001]: Unexpected end of RON
 ```
 
+A key written twice in one map fails too, with `SH2009`.
+
 The check `read_plan` makes by hand, which knows the file and not the line:
 
 ```text
@@ -175,6 +189,44 @@ the key, not a line:
 
 `cargo shuyi font-atlas files-src/ter-u16n.bdf crates/game/files/font` remakes it: it
 runs the game, and keeps every character its text uses that the font has.
+
+Most pixel fonts come as a TTF or an OTF instead. `font-atlas` reads one too, drawn at
+the size you give in pixels per em, `--px`, the size the font was made for:
+
+```text
+cargo shuyi font-atlas --px 8 files-src/my-pixel-font.ttf crates/game/files/font
+```
+
+Each cell is the widest advance of the glyphs the atlas keeps by the font's line, unless
+`--cell 8x16` pins it. A glyph that reaches past its cell is cut, and the summary names
+it. A pixel half covered or more is drawn, the rest left clear. The atlas is made once,
+at that size, and the game checks it in: no font file is read while the game runs.
+
+A *proportional* font, each glyph its own width, is for text off the grid: a score or a
+title anywhere on the screen. The engine reads one as a `ProportionalFont`, from its RON
+form or a BMFont (`.fnt`) as it is, and a `FontTable` holds the game's by id, each with
+its pages from the image table. `GlyphBuffer::add_text` draws a string in one at any
+pixel, wrapped to a width, with an outline and a shadow: a *text run*, ordinary sprites
+that every painter draws, and one line in the frame's snapshot. `text-font` bakes one from
+a TTF or OTF:
+
+```text
+cargo shuyi text-font files-src/my-pixel-font.ttf crates/game/files/fonts --px 8
+```
+
+It writes `my-pixel-font.ron` and its page `my-pixel-font_0.png`, with the glyphs of
+the atlas's ranges; `--glyphs "ЖЁ"` keeps more, and fails if the font lacks one.
+It writes `my-pixel-font_0_outline.png` too, the glyphs' outlines, for the image table:
+an outline is then one sprite. `--smooth` keeps the edges' coverage, for a font that
+isn't pixel art, and writes none.
+
+A font is named by its id, its path in the bundle without the extension
+(`fonts/my-pixel-font`), and its pages are found beside it in the image table. The game
+loads its fonts once, after its pictures, with `FontTable::load(&bundle, &formats,
+&images, &["fonts/my-pixel-font"])`, which reads each as a RON file or a `.fnt` and names
+every page the image table lacks, and hands the table to its screens with
+`GameData::fonts`. The font atlas joins it as a text font with
+`FontTable::insert_cells`, so a run can be drawn in the same letters as the cells.
 
 Japanese and Chinese characters are twice as wide as a letter: each takes *two cells*
 of the screen. They come from a second font, twice as wide (16 × 16 pixels beside
@@ -203,6 +255,12 @@ its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide, as Chinese w
 (name: "简体中文", made_by: Machine, wide_font: Some("zh-Hans"), wide_punctuation: true)
 ```
 
+A pack's `lang.ron` also lists the pages of the letter grid a name is spelled on where the
+player has no keyboard (`name_grid`): `[Latin, Accented]` for French (A to Z, then `À` to
+`ÿ`), or its own letters, one string a row (`Rows(["あいうえお", "かきくけこ"])`). Without
+one the grid has a single `Latin` page. A name typed on a keyboard takes any letter the
+font draws, so "Zoë" and "José" need no page of their own.
+
 The source language has no `lang.ron`: a game written in Chinese says the same in its
 code, where it declares the source:
 
@@ -213,8 +271,15 @@ names for it (`{"ja": "..."}`). A wide character is drawn from the language's ow
 first, then from any other, so a pack's own name shows in its shapes whatever language is
 on; `cargo shuyi check` fails on a pack character its set lacks. A font in JIS X 0208, as many Japanese bitmap fonts are,
 needs `shuyi-cli`'s `jis` feature in the game's `tools`. Text measured for a layout counts a wide character as
-two: `shuyi::assets::lang::text_width` does, with the widths of the frame
+two: `shuyi::prelude::text::text_width` does, with the widths of the frame
 (`buf.widths()`), and `buf.text_cells(text)` gives the same as a column count.
+To lay text out in columns, measure and pad it in cells too, never with
+`format!("{name:<w$}")`, which counts characters and breaks the columns in Chinese:
+`shuyi::ui::widgets::column_width` gives a column's widest text, `pad_cells` and
+`pad_cells_left` pad each to it (left- or right-aligned), and `clip_cells` cuts one
+to the start that fits, with no `…`. `wrap_hanging` wraps a bulleted or indented
+paragraph: the first line starts with its marker (`"- "`), the later ones with spaces
+(`"  "`) so they hang under its text.
 The checks that keep text to a length count so too, once they have the atlas's widths
 (`CellWidths::of(&atlas)`): a language pack's rules (`PackRules::widths`, or
 `LangPackRon::widths_of`), a tip's (`TipRules::widths`) and a dialogue's
@@ -234,7 +299,7 @@ Each language has its own plural forms: Russian picks among `one`, `few` and `ma
 French counts 0 as `one`. A message follows the rules of the language it is written in,
 and `lang.text_in(code, key)` gives a text with that language's tag. Every choice has an
 `other` branch, and an apostrophe is a letter (`l'arrosoir`); `'{'` writes a brace.
-`shuyi::assets::message::Message` reads one (`Message::parse`) and fills it
+`shuyi::prelude::text::Message` reads one (`Message::parse`) and fills it
 (`Message::format`). The languages read each text once, as they load, and keep what it is:
 `lang.form_in(code, key)` gives it as a `Form` (plain, a message with its parse, or not a
 message), which every `ctx.text_with` fills from, so no frame parses a text.
@@ -278,12 +343,43 @@ kept while its line is there. `voice::plan::recording_script(&plan, "guide")` li
 voice's lines in script order, for a recording session. It reads and writes no file, so
 the tool loads the files, plans, and does the work.
 
+The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
+separate program on your machine, once a clip, copying each voice from a sample. A cast
+for it is a `Cast<VoiceSettings>`, each voice's settings its sample and the sample's
+words. Your game's tools give it the folder, the cast and the plan's wanted clips
+(`GameTools::voices`, built with `GameVoices::from_plan`); it makes the clips whose words,
+direction or voice changed, keeps a record beside them (`made.ron`), and writes the
+manifest the game plays from. `shuyi voice setup` installs the model first, outside the
+game, once you say yes to its download; nothing of it goes into the game.
+
+## Models from Blender
+
+A game's walls, robots and props can be Blender scripts: Python files in the game's
+repository that build a model and export it as glTF 2.0. `cargo shuyi blender run
+art/robot.py` runs one in Blender, headless, with its factory settings and a fixed seed,
+and reads what it wrote. Blender is GPL, so the engine runs it as a program of its own and
+ships no script that calls its API: the scripts are the game's, and the import-art skill
+describes the calls they make.
+
+The script reads its output folder and seed after `--` in `sys.argv` (`--out <dir> --seed
+<n>`; the script's folder and 0 unless given), and promises each file it writes with a
+line, `# shuyi-output: robot.glb`. The run removes those files first, then answers each one
+it wrote with its size and SHA-256, so the same script run twice shows the same hashes;
+a traceback comes back at the script's line, and a promised file it didn't write is an
+error (`SH3025`). Blender is the one `shuyi.ron`'s `blender:` names, else the one on
+`PATH`, else one in the usual install folders, and `cargo shuyi doctor` says which. A
+`.glb` is checked for glTF 2.0 for now: loading it as meshes comes with the engine's 3D
+slice.
+
 ## Layers
 
 A bundle is **layers** read in order: a file comes from the first layer that has it. So
 a layer laid over the game's files replaces a file at its path, and adds the ones only
 it has. A player's **mod**, a change a player makes to a game, is such a layer; on
-desktop, `shuyi::app::read_folder` reads a folder on disk into one. On the web, where
+desktop, `shuyi::app::read_folder` reads a folder on disk into one, and
+`read_folder_keeping` reads one leaving out the files a function of their path refuses
+(a `README.md`, an editor's backups), at the read and each time a debug build looks at
+the folder again. On the web, where
 there are no folders, `shuyi::app::page::page_layer` reads the text files the game's
 page hands it (a page that edits the game's data beside it, and runs it again, as the
 [playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
@@ -315,10 +411,13 @@ are matched, and what two mods changing one row do, is your game's to decide.
 
 A file format the engine lacks is a **plugin**, something you add without changing the
 engine: a type that implements `Format` (its id, the extensions it claims, an optional
-sniff of its first bytes, a size limit, and `decode`), registered beside the others. It
+sniff of its first bytes, a size limit, and `decode`), registered beside the others. A
+format of text with no magic bytes, like most RON files, implements `TextFormat` instead:
+its id and `read`, which gets the file as text already checked to be UTF-8, with
+extensions `ron` and the text formats' 4 MiB limit unless it says otherwise. It
 never panics on a broken file, says every problem rather than the first, and reads the
 same bytes into the same asset on every platform. The engine's [formats
-page](https://github.com/Zafnok/shuyi-engine/blob/main/docs/formats.md) walks through
+page](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md) walks through
 one, with its tests, and lists the built-in formats.
 
 ## Settings beside a file
@@ -329,7 +428,7 @@ whole folder in its `_folder.meta`. Each holds sections named after the step tha
 them, such as `(onebit: (dither: bayer))`, and the nearest file with a section wins. A
 format reads its section with `DecodeCx::import_settings`, and a typo in any settings
 file is an error with its line. The formats page says [how settings are
-found](https://github.com/Zafnok/shuyi-engine/blob/main/docs/formats.md#import-settings).
+found](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#import-settings).
 
 ## Reloading while the game runs
 
@@ -375,14 +474,14 @@ A game may ship its files **baked** into one pack, a `.shuyipak` file indexed fo
 loading. `cargo shuyi bake` makes it, and `cargo shuyi check --baked` proves every asset
 read from the pack equal to the one read from its source, so the text files stay what
 the game is made of. The formats page says [how a pack is
-built](https://github.com/Zafnok/shuyi-engine/blob/main/docs/formats.md#the-pack).
+built](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-pack).
 
 A group of assets is a **folder**. A game whose pack is big, as a web game's can be,
 names the folders its first frame reads in its bake, `.first("title/")`, and the bake
 lays them at the front of the pack. On the web the page streams the pack in that order:
-the game starts once the pack's index has arrived, and its load waits until the bundle's
-`arrived("title/")` says yes (`Progress::Wait`, counting what arrived on the card with
-`Progress::Of`). A file you keep beside the others, `en.ron`, can be named on its own. A
+the game starts once the pack's index has arrived, and its load waits for the folder with
+`Arrivals::of(&["title/"])`, which counts what arrived on the card. A file at the root,
+`en.ron`, can be named on its own. A `BasicGame` waits for its whole pack by itself. A
 screen that opens a later part asks `arrived("part2/")` first, and shows its own wait
 until it says yes. On desktop and the Playdate every folder has always arrived.
 
@@ -402,7 +501,26 @@ moves, `threshold(N)` for line art, or `none` for art already black and white, u
 the target's folder has its own. `cargo shuyi bake --target playdate --sheet sheet.png`
 names the pictures it dithered and draws each beside its source, so you see which ones
 are worth drawing by hand. The formats page says [what each dither
-does](https://github.com/Zafnok/shuyi-engine/blob/main/docs/formats.md#the-onebit-section).
+does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-onebit-section).
+
+## A tool that edits a file
+
+A tool of your game (a level editor, a price tuner) that writes a RON file back keeps
+the designer's comments with `shuyi::assets::ron_text`. `append_to_list(text, &["levels"],
+"\"summit\"")` adds an item at the end of the `levels` list, and `set_field(text,
+&["crops", "wheat"], "price", "4")` sets one field, or adds it when it is missing. Each
+gives the new text, and every byte outside what it changed is the file's own: its
+comments, its blank lines and its layout. It reads white space as `ron` does, so a file
+the game loads is a file the tool can edit, and stops nesting where `ron` stops: a file
+nested deeper than the game could load is an error, never a crash. The formats page says [what each edit
+does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#editing-a-ron-file-keeping-its-comments).
+
+A tool that edits several places at once, or wants an undo, names them by JSON Pointer,
+as the contract's `scene --path` does: `ron_text::apply(text, &[Edit::replace(Pointer::parse("/hero/x")?,
+"3"), Edit::add(Pointer::parse("/levels/-")?, "\"summit\"")])` applies both, and answers the new
+text with the edits that undo them (`applied.inverse`), which `apply` takes like any
+others. A pointer reads a field by name, a list's item by index (`/levels/2`), a map's
+entry by key (`/legend/#`), and looks through `Some`.
 
 ## Check yourself
 

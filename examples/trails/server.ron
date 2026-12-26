@@ -1,0 +1,47 @@
+// The trails server's settings for a dev machine: what `trails-server`
+// runs with when given no `--config`, written out field by field. Run it
+// with them:
+//
+//     cargo run -p trails --no-default-features --features server --bin trails-server -- --config examples/trails/server.ron
+//
+// Every field may be left out, and keeps the value below; an unknown one
+// is refused. The production settings are the host's (2618).
+// `tests/server.rs` checks this file reads as the default.
+(
+    // Where it listens: this machine only, plain WebSocket (`ws://`), on
+    // `/play`, with `/healthz` and `/stats` on the same port. Port 0 picks
+    // a free one.
+    listen: "127.0.0.1:7777",
+    // The most sockets open at once, players and requests alike.
+    max_conns: 200,
+    // The most sockets from one address (an IPv6 address's /64).
+    per_ip: 4,
+    // The longest message a player may send, in bytes: a longer one cuts
+    // it.
+    max_msg_bytes: 512,
+    // The most frames waiting for a player that stopped reading: one more
+    // cuts it, and its seat is the bot's.
+    queue_max: 64,
+    // The quick-play director.
+    director: (
+        // The most rooms open at once: eight seats each.
+        rooms_max: 10,
+        // The rooms kept running with bots only, so a new player lands in
+        // a round under way.
+        rooms_warm: 1,
+        // The seconds a room with no player, past the warm ones, runs
+        // before it closes.
+        idle_close_s: 60,
+        // The most messages a player may send a second: past it, it is cut.
+        msgs_per_second: 30,
+        // The seconds a new link has to send its `Hello`.
+        hello_timeout_s: 5,
+        // The seconds a client turned away, every room full, waits to ask
+        // again.
+        retry_after_s: 10,
+    ),
+    // No proxy in front: each socket's own address counts. Behind one,
+    // such as a Cloudflare Tunnel's `cloudflared` on this machine:
+    // `Some((header: CfConnectingIp))`.
+    behind_proxy: None,
+)

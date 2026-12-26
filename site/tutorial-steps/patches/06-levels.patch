@@ -1,0 +1,391 @@
+diff --git 05-undo/crates/game/files/en.ron 06-levels/crates/game/files/en.ron
+--- 05-undo/crates/game/files/en.ron
++++ 06-levels/crates/game/files/en.ron
+@@ -16,7 +16,14 @@
+ 
+     // ANCHOR: board
+     // The board.
+-    "board.help": "{Cursor} walk · {Undo} undo · {Cancel} back",
+-    "board.help.won": "Solved! {Undo} undo · {Cancel} back",
++    "board.help": "{Cursor} walk · {Undo} undo · {Cancel} levels",
++    "board.help.won": "Solved! {Confirm} next · {Undo} undo · {Cancel} levels",
+     // ANCHOR_END: board
++
++    // ANCHOR: levels
++    // The engine's level select, under its keys.
++    "levels.title": "Levels",
++    "levels.level": "Level {n}",
++    "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
++    // ANCHOR_END: levels
+ }
+diff --git 06-levels/crates/game/files/levels/2.map 06-levels/crates/game/files/levels/2.map
+new file mode 100644
+--- /dev/null
++++ 06-levels/crates/game/files/levels/2.map
+@@ -0,0 +1,14 @@
++// Level 2, in the engine's `.map` format.
++(
++    name: "Two rows",
++    legend: { '.': "floor", '#': "wall", 'o': "target" },
++    features: { (2, 2): Start, (3, 2): Box, (3, 4): Box },
++)
++---
++########
++#......#
++#....o.#
++#......#
++#....o.#
++#......#
++########
+diff --git 06-levels/crates/game/files/levels/3.map 06-levels/crates/game/files/levels/3.map
+new file mode 100644
+--- /dev/null
++++ 06-levels/crates/game/files/levels/3.map
+@@ -0,0 +1,13 @@
++// Level 3, in the engine's `.map` format.
++(
++    name: "Round the corner",
++    legend: { '.': "floor", '#': "wall", 'o': "target" },
++    features: { (2, 4): Start, (4, 3): Box },
++)
++---
++########
++#o.....#
++###.#..#
++#......#
++#......#
++########
+diff --git 06-levels/crates/game/files/levels/4.map 06-levels/crates/game/files/levels/4.map
+new file mode 100644
+--- /dev/null
++++ 06-levels/crates/game/files/levels/4.map
+@@ -0,0 +1,14 @@
++// Level 4, in the engine's `.map` format.
++(
++    name: "Side door",
++    legend: { '.': "floor", '#': "wall", 'o': "target" },
++    features: { (2, 5): Start, (2, 2): Box, (2, 4): Box },
++)
++---
++#########
++#...#...#
++#...#.o.#
++#......o#
++#...#...#
++#...#...#
++#########
+diff --git 06-levels/crates/game/files/levels/5.map 06-levels/crates/game/files/levels/5.map
+new file mode 100644
+--- /dev/null
++++ 06-levels/crates/game/files/levels/5.map
+@@ -0,0 +1,14 @@
++// Level 5, in the engine's `.map` format.
++(
++    name: "The yard",
++    legend: { '.': "floor", '#': "wall", 'o': "target" },
++    features: { (4, 5): Start, (2, 2): Box, (6, 2): Box, (2, 4): Box },
++)
++---
++#########
++#o..#..o#
++#.......#
++##.#.#.##
++#.....o.#
++#.......#
++#########
+diff --git 06-levels/crates/game/files/levels.ron 06-levels/crates/game/files/levels.ron
+new file mode 100644
+--- /dev/null
++++ 06-levels/crates/game/files/levels.ron
+@@ -0,0 +1,8 @@
++// The levels, in the order they are played.
++[
++    "levels/1.map",
++    "levels/2.map",
++    "levels/3.map",
++    "levels/4.map",
++    "levels/5.map",
++]
+diff --git 05-undo/crates/game/src/board.rs 06-levels/crates/game/src/board.rs
+--- 05-undo/crates/game/src/board.rs
++++ 06-levels/crates/game/src/board.rs
+@@ -12,6 +12,9 @@ use shuyi::ui::grid::{
+     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
+     TerrainLooks, UnitPainter, WalkSpeeds, glyph,
+ };
++// ANCHOR: result
++use shuyi::ui::screens::levels::LevelWon;
++// ANCHOR_END: result
+ 
+ use crate::Data;
+ use crate::action::Action;
+@@ -126,6 +129,8 @@ pub struct BoardView {
+ /// The board screen.
+ #[derive(Debug)]
+ pub struct Board {
++    /// Which level, counted from 0.
++    pub level: usize,
+     /// The level's name.
+     name: String,
+     /// The rules' state.
+@@ -136,20 +141,24 @@ pub struct Board {
+ // ANCHOR_END: board
+ 
+ impl Board {
+-    /// The board on the game's level.
++    // ANCHOR: new
++    /// The board on level `level`.
+     ///
+     /// # Panics
+     ///
+-    /// If the level makes no puzzle, which loading it rules out.
+-    pub fn new(ctx: &Ctx<Data>) -> Self {
+-        let file = &ctx.game.own.level;
++    /// If that level isn't one, or makes no puzzle, which loading it rules
++    /// out for each level of the list.
++    pub fn new(ctx: &Ctx<Data>, level: usize) -> Self {
++        let file = &ctx.game.own.levels[level];
+         let puzzle = Puzzle::new(file).unwrap_or_else(|e| panic!("{e}"));
+         Self {
++            level,
+             name: file.name.clone(),
+             history: History::new(puzzle.clone()),
+             puzzle,
+         }
+     }
++    // ANCHOR_END: new
+ 
+     /// What the map shows, in a view of `view` tiles round the player.
+     pub fn scene(&self, view: (i32, i32)) -> MapScene<Piece> {
+@@ -216,12 +225,10 @@ impl Screen<Data> for Board {
+         "board"
+     }
+ 
+-    // ANCHOR: actions
+     /// Every action of the game.
+     fn actions(&self) -> Option<Vec<Action>> {
+         Some(Action::ALL.to_vec())
+     }
+-    // ANCHOR_END: actions
+ 
+     // ANCHOR: update
+     fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<Action>) -> Transition<Data> {
+@@ -232,6 +239,11 @@ impl Screen<Data> for Board {
+                 Action::Left => self.send(Command::Step(Dir::Left)),
+                 Action::Right => self.send(Command::Step(Dir::Right)),
+                 Action::Undo => self.undo(),
++                // ANCHOR: won
++                Action::Confirm if self.puzzle.outcome().is_some() => {
++                    return Transition::pop_with(LevelWon(self.level));
++                }
++                // ANCHOR_END: won
+                 Action::Cancel => return Transition::Pop,
+                 Action::Confirm => {}
+             }
+diff --git 05-undo/crates/game/src/level.rs 06-levels/crates/game/src/level.rs
+--- 05-undo/crates/game/src/level.rs
++++ 06-levels/crates/game/src/level.rs
+@@ -3,7 +3,9 @@
+ 
+ use serde::{Deserialize, Serialize};
+ use shuyi::assets::Formats;
++use shuyi::assets::format::AssetKind;
+ use shuyi::assets::grid_map::{self, GridMap, MapFeature, MapFormat, MapText};
++use shuyi::assets::ron::Ron;
+ use shuyi::core::{TerrainId, TerrainNames};
+ use shuyi::prelude::*;
+ 
+@@ -46,6 +48,9 @@ pub fn formats() -> Formats {
+     // The first format of its kind: never refused.
+     let levels = MapText::<TerrainId, Feature>::new(FORMAT, |n| TERRAIN_NAMES.named(n));
+     let _ = formats.register(levels);
++    // ANCHOR: register
++    let _ = formats.register(Ron::<LevelList>::new());
++    // ANCHOR_END: register
+     formats
+ }
+ 
+@@ -56,3 +61,60 @@ pub fn read(bundle: &Bundle, name: &str) -> Result<Level, Vec<ContentError>> {
+     Ok(level)
+ }
+ // ANCHOR_END: read
++
++// ANCHOR: list
++/// The level list: each level's file, in the order they are played.
++#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
++#[serde(transparent)]
++pub struct LevelList(pub Vec<String>);
++
++impl AssetKind for LevelList {
++    const NAME: &'static str = "level list";
++}
++
++/// Reads every level the list in `levels.ron` names: at least one, since
++/// the game starts on the first.
++pub fn read_all(bundle: &Bundle) -> Result<Vec<Level>, Vec<ContentError>> {
++    // check-text: not player text, a file name
++    let list = formats().load::<LevelList>(bundle, "levels.ron")?;
++    let mut levels = Vec::new();
++    let mut errors = Vec::new();
++    for name in &list.0 {
++        match read(bundle, name) {
++            Ok(level) => levels.push(level),
++            Err(problems) => errors.extend(problems),
++        }
++    }
++    if list.0.is_empty() {
++        errors.push(ContentError::new(
++            bundle.display_path("levels.ron"),
++            "the level list is empty: name at least one level",
++        ));
++    }
++    if errors.is_empty() {
++        Ok(levels)
++    } else {
++        Err(errors)
++    }
++}
++// ANCHOR_END: list
++
++#[cfg(test)]
++mod tests {
++    use std::collections::BTreeMap;
++
++    use shuyi::assets::bundle::Layer;
++
++    use super::*;
++
++    /// A level list that names no level is the file's problem, not a
++    /// game with nothing to start on.
++    #[test]
++    fn an_empty_level_list_is_an_error_naming_its_file() {
++        let files = BTreeMap::from([("levels.ron".to_owned(), b"[]".to_vec())]);
++        let bundle = Bundle::new(vec![Layer::owned("files".to_owned(), files).unwrap()]);
++        let errors = read_all(&bundle).unwrap_err();
++        assert_eq!(errors.len(), 1, "{errors:?}");
++        assert!(errors[0].to_string().contains("levels.ron"), "{errors:?}");
++    }
++}
+diff --git 05-undo/crates/game/src/stages.rs 06-levels/crates/game/src/stages.rs
+--- 05-undo/crates/game/src/stages.rs
++++ 06-levels/crates/game/src/stages.rs
+@@ -3,6 +3,9 @@
+ 
+ use shuyi::assets::lighting::Lighting;
+ use shuyi::prelude::*;
++// ANCHOR: uses
++use shuyi::ui::screens::levels::LevelSelect;
++// ANCHOR_END: uses
+ 
+ use crate::Data;
+ use crate::board::Board;
+@@ -17,8 +20,8 @@ pub fn names() -> &'static [&'static str] {
+ /// The game's own part of its data.
+ #[derive(Debug)]
+ pub struct Own {
+-    /// The level.
+-    pub level: Level,
++    /// Every level, in the order they are played.
++    pub levels: Vec<Level>,
+     /// The lights a level may be in: none, so the default, which changes
+     /// nothing.
+     pub lights: Lighting,
+@@ -27,23 +30,37 @@ pub struct Own {
+ /// Reads the game's own part from its files.
+ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
+     Ok(Own {
+-        // check-text: not player text, a file name
+-        level: level::read(bundle, "levels/1.map")?,
++        levels: level::read_all(bundle)?,
+         lights: Lighting::default(),
+     })
+ }
+ // ANCHOR_END: own
+ 
+-/// What the title starts: the board.
+-pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+-    Some(Box::new(Board::new(ctx)))
++// ANCHOR: levels
++/// The engine's level select: as many levels as the list has, each played
++/// on a board.
++pub fn levels() -> LevelSelect<Data> {
++    LevelSelect::new(
++        |ctx| ctx.game.own.levels.len(),
++        |ctx, n| Box::new(Board::new(ctx, n)),
++    )
+ }
++// ANCHOR_END: levels
+ 
++// ANCHOR: first
++/// What the title starts: the level select.
++pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
++    Some(Box::new(levels()))
++}
++// ANCHOR_END: first
++
++// ANCHOR: screens
+ /// Every screen the game can show past the title, for the check that its
+ /// controls fit each target.
+ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
+-    vec![Box::new(Board::new(ctx))]
++    vec![Box::new(levels()), Box::new(Board::new(ctx, 0))]
+ }
++// ANCHOR_END: screens
+ 
+ /// The game's tools: the engine's, for a game on the short path.
+ #[cfg(feature = "tools")]
+diff --git 05-undo/crates/game/tests/board.rs 06-levels/crates/game/tests/board.rs
+--- 05-undo/crates/game/tests/board.rs
++++ 06-levels/crates/game/tests/board.rs
+@@ -6,14 +6,17 @@ use game::board::Board;
+ use shuyi::core::Pos;
+ use shuyi::core::TurnRules;
+ use shuyi::platform::harness::Harness;
++use shuyi::ui::screens::levels::LevelSelect;
+ 
++// ANCHOR: on_board
+ /// The game on its first level.
+ fn on_board() -> Harness<game::Data> {
+     let mut h = game::game().harness();
+-    h.keys("Enter");
+-    assert_eq!(h.screens(), ["title", "board"]);
++    h.keys("Enter Enter");
++    assert_eq!(h.screens(), ["title", "levels", "board"]);
+     h
+ }
++// ANCHOR_END: on_board
+ 
+ fn board(h: &Harness<game::Data>) -> &Board {
+     h.screen::<Board>()
+@@ -78,3 +81,31 @@ fn undo_takes_back_a_push_and_nothing_before_the_start() {
+     assert_eq!(board(&h).puzzle, start);
+ }
+ // ANCHOR_END: test_undo
++
++// ANCHOR: test_result
++#[test]
++fn a_won_level_hands_its_result_to_the_select() {
++    let mut h = on_board();
++    h.keys("Right Right Enter");
++    assert_eq!(h.screens(), ["title", "levels"]);
++    let select = h.screen::<LevelSelect<game::Data>>();
++    let select = select.unwrap_or_else(|| panic!("no select"));
++    assert_eq!(select.focus(h.ctx()), 1);
++    h.keys("Enter");
++    assert!(h.snapshot().contains("Two rows"), "{}", h.snapshot());
++}
++// ANCHOR_END: test_result
++
++#[test]
++fn confirm_does_nothing_on_a_level_not_won() {
++    let mut h = on_board();
++    h.keys("Enter");
++    assert_eq!(h.screens(), ["title", "levels", "board"]);
++}
++
++#[test]
++fn cancel_leaves_the_select_for_the_title() {
++    let mut h = game::game().harness();
++    h.keys("Enter Backspace");
++    assert_eq!(h.screens(), ["title"]);
++}

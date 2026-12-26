@@ -10,7 +10,8 @@
 //! `--verdict`, it writes what the change did in one word (ticket 2030), for
 //! CI's `api:` label on the PR. With `--pr-branch` too, a change to the
 //! public API that changes no file of the book needs a `Book:` line in the
-//! PR's ticket (ticket 2815). A change to the contract's schemas that
+//! PR's ticket (ticket 2815), and one that changes no file of the skill
+//! pack a `Skills:` line (ticket 2877). A change to the contract's schemas that
 //! breaks a client raises its `VERSION` by exactly one over the base's,
 //! and any other leaves it ([`contract`], ticket 2052, ADR-0151); each such
 //! break is a finding of `shuyi-cli`, and needs its `Breaking:` line.
@@ -18,9 +19,12 @@
 //! doesn't allow in its crate fails the run (ADR-0119, ticket 2089): any
 //! crate its normal dependencies reach, not through an engine crate
 //! ([`reached_outside`], ticket 2090). A constructor of a head's
-//! `#[non_exhaustive]` type that takes two neighbouring numbers, and that
+//! `#[non_exhaustive]` or `private` type (one that returns `Self`, or a
+//! `Result` or an `Option` of it) that takes two neighbouring numbers, and that
 //! [`constructors::FILE`] doesn't list, fails it too ([`constructors`],
-//! ticket 3503, ADR-0151).
+//! ticket 3503, ADR-0151), and so does a head's exhaustive `pub struct` or
+//! `pub enum` that [`exhaustive::FILE`] doesn't list with its kind
+//! ([`exhaustive`], ticket 2096, ADR-0039).
 //!
 //! **What is checked** (tickets 2040 and 2041) is one configuration per
 //! crate, on the host, in a debug build, the same in both tools: each crate
@@ -33,9 +37,9 @@
 //!   surface, `stack_high_water` and `main!` among it. Its doc-hidden
 //!   `device` module is not checked, and of `main!` only that it exists: a
 //!   change to its arms shows in neither tool.
-//! - `shuyi-app` without `in-house-sound`, as that one brings CPAL, which
-//!   needs the root's patch (ADR-0075), and the semver check builds a crate
-//!   outside this workspace. `shuyi`'s `app` builds it without it too.
+//! - `shuyi-app` and `shuyi` without `in-house-sound`, which does nothing: a
+//!   test of the sound gates holds its name (ADR-0252 §2). A base from while
+//!   quad-snd was there can't build it outside the workspace.
 //!
 //! - A crate of [`UNCHECKED`] (a proc-macro crate, ticket 3506) is listed
 //!   and never semver-checked, as `cargo-semver-checks` reads library
@@ -57,7 +61,7 @@ use std::process::Command;
 
 use crate::contract;
 use crate::docs_rules::{waived, ways};
-use crate::layers::is_engine;
+use crate::layers::{is_engine, is_shipped};
 use crate::tickets::{Pr, PrKind, breaking_lines};
 
 /// The features a crate's public API is checked with. There is no "each
@@ -108,7 +112,7 @@ pub struct ApiCrate {
     pub features: Features,
 }
 
-/// Every engine crate (a workspace member [`is_engine`] names), the one
+/// Every engine crate (a workspace member [`is_shipped`] names), the one
 /// catalog of what a game can build on: [`check_catalog`] fails a run on a
 /// member left out. Not `xtask` (never shipped), the examples or the book.
 /// Not read from `publish`: every crate is unpublished before the first
@@ -118,7 +122,7 @@ pub const API_CRATES: &[ApiCrate] = &[
     // what the semver check's own heuristic turned on (no name it skips).
     ApiCrate {
         name: "shuyi-core",
-        features: Features::Only(&["std", "schema", "toy"]),
+        features: Features::Only(&["std", "schema", "toy", "bots"]),
     },
     ApiCrate {
         name: "shuyi-assets",
@@ -137,6 +141,9 @@ pub const API_CRATES: &[ApiCrate] = &[
             "sfx",
             "corners",
             "parts",
+            "json",
+            "csv",
+            "fuzz",
         ]),
     },
     ApiCrate {
@@ -149,29 +156,55 @@ pub const API_CRATES: &[ApiCrate] = &[
             "raster",
             "toy",
             "schema",
+            "parts",
+            "grid",
+            "dialogue",
+            "cinematic",
         ]),
     },
     ApiCrate {
         name: "shuyi-platform",
-        features: Features::Only(&["std", "harness", "link", "heap", "capture", "schema"]),
+        features: Features::Only(&[
+            "std", "harness", "link", "heap", "capture", "schema", "grid", "dialogue", "bots",
+        ]),
     },
-    // Its `in-house-sound` can't be built outside this workspace (ADR-0075): the rest,
-    // which is what the semver check's own choice comes to without it.
+    // Without `in-house-sound`, which does nothing (above).
     ApiCrate {
         name: "shuyi-app",
-        features: Features::Only(&["link", "capture", "sound-probe", "system-languages"]),
+        features: Features::Only(&[
+            "link",
+            "capture",
+            "sound-probe",
+            "system-languages",
+            "dialogue",
+            "net",
+        ]),
     },
     ApiCrate {
         name: "shuyi-cli",
         features: Features::Only(&["toy", "jis", "corners"]),
     },
+    // Without `in-house-sound`, as `shuyi-app`.
     ApiCrate {
         name: "shuyi",
-        features: Features::Only(&["std", "app", "schema", "script", "net", "system-languages"]),
+        features: Features::Only(&[
+            "std",
+            "app",
+            "schema",
+            "script",
+            "net",
+            "procgen",
+            "ecs",
+            "system-languages",
+            "grid",
+            "dialogue",
+            "cinematic",
+            "bots",
+        ]),
     },
     ApiCrate {
         name: "shuyi-sound",
-        features: Features::Only(&["std", "wav", "vorbis"]),
+        features: Features::Only(&["std", "wav", "vorbis", "flac", "mp3"]),
     },
     ApiCrate {
         name: "shuyi-sound-out",
@@ -196,16 +229,34 @@ pub const API_CRATES: &[ApiCrate] = &[
         name: "shuyi-embed-macros",
         features: Features::Only(&[]),
     },
-    // The script runtime (ADR-0093) has no feature.
+    // The script runtime (ADR-0093), with its fuzz driver (ticket 3552),
+    // which is hidden from the docs, so from the listing too.
     ApiCrate {
         name: "shuyi-script",
-        features: Features::Only(&[]),
+        features: Features::Only(&["fuzz"]),
     },
     // The transport, the in-memory network and the rooms (ADR-0155), with
-    // `testing`'s room game, which other crates' tests build on.
+    // `testing`'s room game and turn game, which other crates' tests build
+    // on, commit-reveal, lockstep's debug channel, and the fuzz driver of
+    // lockstep's messages (ticket 1140).
     ApiCrate {
         name: "shuyi-net",
-        features: Features::Only(&["testing"]),
+        features: Features::Only(&["testing", "commit-reveal", "debug", "fuzz"]),
+    },
+    // Maps made from a seed (ADR-0185): `std` its one feature.
+    ApiCrate {
+        name: "shuyi-procgen",
+        features: Features::Only(&["std"]),
+    },
+    // The opt-in ECS (ADR-0189): `std` its one feature.
+    ApiCrate {
+        name: "shuyi-ecs",
+        features: Features::Only(&["std"]),
+    },
+    // The headless server backend (ADR-0155 §5): the crate has no feature.
+    ApiCrate {
+        name: "shuyi-server",
+        features: Features::Only(&[]),
     },
 ];
 
@@ -296,6 +347,10 @@ const SEMVER_TARGET_DIR: &str = "target/api-semver";
 /// API that changes a file under one of them needs no `Book:` line.
 pub const BOOK_DIRS: &[&str] = &["site/content/learn/", "site/snippets/"];
 
+/// The skill pack's folder. A change to the public API that changes a file
+/// under it needs no `Skills:` line.
+pub const SKILLS_DIRS: &[&str] = &["skills/"];
+
 /// The most diff lines the summary shows for one crate.
 const DIFF_LIMIT: usize = 200;
 
@@ -342,6 +397,15 @@ impl Runner for System {
         args: &[&str],
         env: &[(&str, &str)],
     ) -> Result<Ran, String> {
+        // Windows' own words for it are "The directory name is invalid"
+        // (os error 267), which names neither the folder nor what happened.
+        if !dir.is_dir() {
+            return Err(format!(
+                "`{program}` did not run: its folder {} is gone, removed by another \
+                 program while this one ran",
+                dir.display()
+            ));
+        }
         let output = Command::new(program)
             .args(args)
             .envs(env.iter().copied())
@@ -415,8 +479,12 @@ pub struct CrateApi {
     pub outside: Vec<(String, String)>,
     /// Why no semver check ran on it, for a crate of [`UNCHECKED`].
     pub unchecked: Option<&'static str>,
-    /// The head's constructors of its `#[non_exhaustive]` types (ticket 3503).
+    /// The head's constructors of its structs and enums (ticket 3503); the
+    /// check judges those of `#[non_exhaustive]` and `private` types (3556).
     pub constructors: Vec<constructors::Constructor>,
+    /// The head's structs and enums, and whether each is `#[non_exhaustive]`
+    /// (ticket 2096).
+    pub types: Vec<exhaustive::Type>,
 }
 
 impl CrateApi {
@@ -448,6 +516,7 @@ impl CrateApi {
             outside: Vec::new(),
             unchecked: None,
             constructors: constructors::constructors(head),
+            types: exhaustive::types(head),
         }
     }
 
@@ -530,9 +599,10 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
     }
     let compared = base_revision(root, options, runner).and_then(|base| {
         let contract = contract::check(root, &base, runner);
-        compare(root, &base, runner).map(|crates| (base, crates, contract))
+        let base_listed = base_file(root, &base, exhaustive::FILE, runner);
+        compare(root, &base, runner).map(|crates| (base, crates, contract, base_listed))
     });
-    let (base, mut crates, contract) = match compared {
+    let (base, mut crates, contract, base_listed) = match compared {
         Ok(compared) => compared,
         Err(error) => {
             return Outcome {
@@ -555,12 +625,16 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
         title: options.pr_title.as_deref(),
     });
     let verdict = pr.map(|pr| rule(&crates, &pr, &|id| done_ticket(root, id)));
-    let book = pr.map(|pr| {
-        changed_files(root, &base, runner).map_or_else(Verdict::Fail, |changed| {
-            book_rule(&crates, &pr, &changed, &|id| done_ticket(root, id))
-        })
+    let changed = pr.map(|_| changed_files(root, &base, runner));
+    let book = pr.zip(changed.as_ref()).map(|(pr, changed)| match changed {
+        Ok(changed) => book_rule(&crates, &pr, changed, &|id| done_ticket(root, id)),
+        Err(why) => Verdict::Fail(why.clone()),
     });
-    let mut errors: Vec<String> = [&verdict, &book]
+    // A diff git couldn't give is the book's failure already: said once.
+    let skills = pr
+        .zip(changed.as_ref().and_then(|changed| changed.as_ref().ok()))
+        .map(|(pr, changed)| skills_rule(&crates, &pr, changed, &|id| done_ticket(root, id)));
+    let mut errors: Vec<String> = [&verdict, &book, &skills]
         .into_iter()
         .filter_map(|verdict| match verdict {
             Some(Verdict::Fail(why)) => Some(why.clone()),
@@ -569,11 +643,21 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
         .collect();
     errors.extend(contract.error);
     errors.extend(crates.iter().filter_map(outside_error));
+    let listed = fs::read_to_string(root.join(exhaustive::FILE)).ok();
+    let private = listed.as_deref().map_or_default(exhaustive::private);
     let allowed = fs::read_to_string(root.join(constructors::FILE)).ok();
-    let problems = constructors::check(allowed.as_deref(), &crates);
+    let problems = constructors::check(allowed.as_deref(), &private, &crates);
     errors.extend(constructors::error(&problems));
+    let mut unlisted = exhaustive::check(listed.as_deref(), base_listed.as_deref(), &crates);
+    unlisted.extend(exhaustive::reasons(
+        listed.as_deref(),
+        base_listed.as_deref(),
+    ));
+    errors.extend(exhaustive::error(&unlisted));
     let mut summary = summary(&base, &crates, &warnings, verdict.as_ref(), book.as_ref());
+    summary.push_str(&skills_section(skills.as_ref()));
     summary.push_str(&constructors::section(&problems));
+    summary.push_str(&exhaustive::section(&unlisted));
     Outcome {
         summary,
         label: Some(self::verdict(&crates)),
@@ -674,10 +758,18 @@ fn add_worktree(root: &Path, base: &str, runner: &dyn Runner) -> Result<(), Stri
     .map(drop)
 }
 
-/// Removes the base's tree, if there is one.
+/// Removes the base's tree, if there is one: this checkout's, named by its
+/// absolute path. Git finds the worktree to remove by the end of its path
+/// first, among every worktree of the repository, and every worktree under
+/// `.claude/worktrees/` shares that list. Named `target/api-base`, the
+/// first removal of a run with no tree of its own matched another
+/// worktree's, whose `cargo xtask api` then failed with "The directory name
+/// is invalid" (ticket 3939).
 fn remove_worktree(root: &Path, runner: &dyn Runner) {
+    let dir = root.join(BASE_DIR);
+    let dir = dir.to_string_lossy();
     // With no tree to remove both fail, and nothing is left either way.
-    let _ = runner.run(root, "git", &["worktree", "remove", "--force", BASE_DIR]);
+    let _ = runner.run(root, "git", &["worktree", "remove", "--force", &dir]);
     let _ = runner.run(root, "git", &["worktree", "prune"]);
 }
 
@@ -801,7 +893,7 @@ pub fn check_catalog(members: &HashSet<String>, catalog: &[ApiCrate]) -> Result<
     let mut unlisted: Vec<&str> = members
         .iter()
         .map(String::as_str)
-        .filter(|name| is_engine(name) && !catalog.iter().any(|c| c.name == *name))
+        .filter(|name| is_shipped(name) && !catalog.iter().any(|c| c.name == *name))
         .collect();
     unlisted.sort_unstable();
     let gone: Vec<&str> = catalog
@@ -1129,7 +1221,8 @@ pub fn lost_lines(crates: &[CrateApi]) -> Vec<String> {
 /// The rule: a crate with a semver finding is a break, and a break needs a
 /// `Breaking:` line naming the crate in the done ticket of `pr` (its title's
 /// ticket, else its branch's). A game ticket's small change (`Game NNNN: …`)
-/// adds nothing to the public API either. `done_ticket` reads a ticket in
+/// and a move of the Shuyi Crew pin (`Crew pin: …`) add nothing to the
+/// public API either. `done_ticket` reads a ticket in
 /// `tickets/done/` by id.
 pub fn rule(crates: &[CrateApi], pr: &Pr, done_ticket: &dyn Fn(&str) -> Option<String>) -> Verdict {
     let kind = pr.kind();
@@ -1140,6 +1233,15 @@ pub fn rule(crates: &[CrateApi], pr: &Pr, done_ticket: &dyn Fn(&str) -> Option<S
             "the PR is game ticket {game}'s small change (`Game {game}: …`), which adds \
              nothing to the public API. Write a ticket here for the addition (the \
              `write-ticket` skill), and title the PR `[NNNN] …`."
+        ));
+    }
+    if let Ok(PrKind::CrewPin { from, to }) = &kind
+        && verdict(crates) == Label::Added
+    {
+        return Verdict::Fail(format!(
+            "the PR moves the Shuyi Crew pin ({from} → {to}), which adds nothing to the public \
+             API. Write a ticket for the addition (the `write-ticket` skill), and adopt it \
+             there (`adopt → NNNN` in docs/crew-pins.md)."
         ));
     }
     let breaking: Vec<&CrateApi> = crates.iter().filter(|c| !c.findings.is_empty()).collect();
@@ -1195,6 +1297,17 @@ pub fn rule(crates: &[CrateApi], pr: &Pr, done_ticket: &dyn Fn(&str) -> Option<S
     ))
 }
 
+/// The text of `file` at the revision `base`, or `None` when it has no such
+/// file (or git can't read it).
+fn base_file(root: &Path, base: &str, file: &str, runner: &dyn Runner) -> Option<String> {
+    let spec = format!("{base}:{file}");
+    runner
+        .run(root, "git", &["show", &spec])
+        .ok()
+        .filter(|ran| ran.ok)
+        .map(|ran| ran.stdout)
+}
+
 /// The files the head changed from `base`, the working tree's included.
 fn changed_files(root: &Path, base: &str, runner: &dyn Runner) -> Result<Vec<String>, String> {
     let ran = run_ok(runner, root, "git", &["diff", "--name-only", base])?;
@@ -1220,24 +1333,84 @@ pub fn book_rule(
     changed: &[String],
     done_ticket: &dyn Fn(&str) -> Option<String>,
 ) -> Verdict {
+    home_rule(&BOOK, crates, pr, changed, done_ticket)
+}
+
+/// The skill pack's rule (ticket 2877), [`book_rule`]'s twin: a change to
+/// the public API (a listing diff or a semver finding) that changes no file
+/// under [`SKILLS_DIRS`] needs a `Skills:` line in the done ticket of `pr`,
+/// saying why no skill teaches the change. A public item a game names is
+/// one the skills may teach, as the book does (`docs/README.md`'s row of
+/// the skill pack); `cargo xtask docs-rules` asks for a skill only on a
+/// schema, the template, a format or a problem code.
+pub fn skills_rule(
+    crates: &[CrateApi],
+    pr: &Pr,
+    changed: &[String],
+    done_ticket: &dyn Fn(&str) -> Option<String>,
+) -> Verdict {
+    home_rule(&SKILLS, crates, pr, changed, done_ticket)
+}
+
+/// A home of the docs a change to the public API asks for: the book or the
+/// skill pack.
+struct Home {
+    /// Its folders: a change under one is the home changed.
+    dirs: &'static [&'static str],
+    /// Its name in a sentence: "the book".
+    name: &'static str,
+    /// The part of it the docs map names for an item: "the chapter".
+    part: &'static str,
+    /// The line of the notes that says why it needs no change.
+    mark: &'static str,
+}
+
+const BOOK: Home = Home {
+    dirs: BOOK_DIRS,
+    name: "the book",
+    part: "the chapter",
+    mark: "Book:",
+};
+
+const SKILLS: Home = Home {
+    dirs: SKILLS_DIRS,
+    name: "the skill pack",
+    part: "the skill",
+    mark: "Skills:",
+};
+
+/// [`book_rule`] and [`skills_rule`], for `home`.
+fn home_rule(
+    home: &Home,
+    crates: &[CrateApi],
+    pr: &Pr,
+    changed: &[String],
+    done_ticket: &dyn Fn(&str) -> Option<String>,
+) -> Verdict {
+    let Home {
+        dirs,
+        name,
+        part,
+        mark,
+    } = home;
     if verdict(crates) == Label::None {
-        return Verdict::Pass("the public API didn't change, so the book needn't.".to_string());
+        return Verdict::Pass(format!("the public API didn't change, so {name} needn't."));
     }
-    let in_book = changed
+    let in_home = changed
         .iter()
-        .filter(|file| BOOK_DIRS.iter().any(|dir| file.starts_with(dir)))
+        .filter(|file| dirs.iter().any(|dir| file.starts_with(dir)))
         .count();
-    if in_book > 0 {
+    if in_home > 0 {
         return Verdict::Pass(format!(
-            "the book changed with the public API ({in_book} file(s) under {}).",
-            BOOK_DIRS.join(" or ")
+            "{name} changed with the public API ({in_home} file(s) under {}).",
+            dirs.join(" or ")
         ));
     }
     let id = match pr.kind() {
         Ok(PrKind::Work(id)) => id,
         Ok(_) => {
             return Verdict::Pass(format!(
-                "{} names no ticket's work, so no `Book:` line is asked for.",
+                "{} names no ticket's work, so no `{mark}` line is asked for.",
                 describe(pr)
             ));
         }
@@ -1250,10 +1423,21 @@ pub fn book_rule(
         .map(|c| c.name.as_str())
         .collect();
     let what = format!("The public API of {}", changed_crates.join(", "));
-    let ways = ways(&what, BOOK_DIRS, "the book", "the chapter", "Book:");
-    match waived(id, done_ticket(id).as_deref(), "Book:", &ways) {
+    let ways = ways(&what, dirs, name, part, mark);
+    match waived(id, done_ticket(id).as_deref(), mark, &ways) {
         Ok(said) => Verdict::Pass(said),
         Err(why) => Verdict::Fail(why),
+    }
+}
+
+/// The verdict of [`skills_rule`] as the summary's last section.
+fn skills_section(skills: Option<&Verdict>) -> String {
+    match skills {
+        Some(Verdict::Pass(why)) => format!("\n**Skills:** {why}\n"),
+        Some(Verdict::Fail(why)) => {
+            format!("\n**Skills, fail:**\n\n```text\n{}\n```\n", why.trim_end())
+        }
+        None => String::new(),
     }
 }
 
@@ -1453,6 +1637,7 @@ fn done_ticket(root: &Path, id: &str) -> Option<String> {
 }
 
 pub mod constructors;
+pub mod exhaustive;
 
 #[cfg(test)]
 mod tests;

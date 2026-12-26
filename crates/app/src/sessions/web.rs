@@ -6,7 +6,11 @@ use shuyi_platform::Millis;
 
 /// The page's clock now, in ms since the Unix epoch.
 pub(super) fn unix_ms() -> u64 {
-    Millis::from_secs_f64(date::now()).0
+    // A stamp of the wall time, not a frame clock: the system's time is the
+    // one meant here.
+    #[allow(clippy::disallowed_methods)]
+    let now = date::now();
+    Millis::from_secs_f64(now).0
 }
 
 /// Offers the player `text` as a file called `name`.

@@ -356,11 +356,11 @@ choice, made in its own repository.
       the cursor is where the press left it. (On `main` this fails,
       since the release is dropped and the move repeats; check it does
       first, and say so in the Completion notes.)
-- [x] ~~`App` tests with the policy set to `paused()`~~ (not done: moved to 3093): after `FocusLost`,
+- [ ] ~~`App` tests with the policy set to `paused()`~~ (not done: moved to 3093): after `FocusLost`,
       frames run no update and no steps and present the last frame;
       after `FocusGained` the first frame counts no time, and a
       10-minute gap steps at most once.
-- [x] ~~`App` tests with `muted()`~~ (not done: moved to 3093): while unfocused the `AudioFrame`
+- [ ] ~~`App` tests with `muted()`~~ (not done: moved to 3093): while unfocused the `AudioFrame`
       volumes are 0 and its requests are still passed; paused and
       muted, `play` is called with no requests at volume 0; after
       `FocusGained` the player's volumes come back.

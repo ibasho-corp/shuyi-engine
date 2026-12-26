@@ -1,0 +1,10 @@
+# The real MCP client that checks `shuyi mcp` (tools/mcp-check/check.py,
+# ticket 3462): the official Python SDK's. `requirements.txt` is made from
+# this file by hand, never in CI, on Linux (CI's platform, so the
+# Windows-only `pywin32` is left out):
+#
+#     pip-compile --generate-hashes --strip-extras requirements.in
+#
+# so every package is pinned with `==` and its hashes, and CI installs it
+# with `pip install --require-hashes`.
+mcp==2.3.0

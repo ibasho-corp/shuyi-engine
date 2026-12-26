@@ -8,7 +8,7 @@ use alloc::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ContentError;
-use crate::format::{AssetKind, AssetPath, DecodeCx, Format, TEXT_MAX_BYTES, text};
+use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::grid_map::DEFAULT_LIGHT;
 use crate::ron::parse_ron;
 
@@ -39,28 +39,20 @@ impl Default for LightingRon {
     }
 }
 
-impl Format for LightingRon {
+impl TextFormat for LightingRon {
     type Asset = Lighting;
 
     fn id(&self) -> &'static str {
         "lights"
     }
 
-    fn extensions(&self) -> &'static [&'static str] {
-        &["ron"]
-    }
-
-    fn max_bytes(&self) -> usize {
-        TEXT_MAX_BYTES
-    }
-
-    fn decode(
+    fn read(
         &self,
         file: &AssetPath,
-        bytes: &[u8],
+        text: &str,
         _cx: &DecodeCx<'_>,
     ) -> Result<Lighting, Vec<ContentError>> {
-        from_source(file.shown(), text(file, bytes)?, &self.default)
+        from_source(file.shown(), text, &self.default)
     }
 }
 
@@ -142,12 +134,19 @@ fn to_channel(v: f32) -> u8 {
 
 /// Every light, by name.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Lighting {
     /// The lights by name.
     pub lights: BTreeMap<String, Light>,
 }
 
 impl Lighting {
+    /// The lights `lights`, by name.
+    #[must_use]
+    pub const fn new(lights: BTreeMap<String, Light>) -> Self {
+        Self { lights }
+    }
+
     /// The light called `name`.
     pub fn get(&self, name: &str) -> Option<Light> {
         self.lights.get(name).copied()

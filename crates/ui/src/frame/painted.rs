@@ -31,6 +31,29 @@
 //! in a frame whose revision moved. Borrow them only in a frame that
 //! changes them.
 //!
+//! A picture that is costly to make carries a **tag** (ADR-0247): a few
+//! bytes its maker sets, saying what it was made from, kept beside the
+//! pixels and copied wherever the picture is. A skin asks the table for
+//! the picture of its inputs with
+//! [`PaintedTable::tagged_or_insert_with`], and makes it again only when
+//! they changed:
+//!
+//! ```
+//! use shuyi_ui::frame::painted::{Painted, PaintedId, PaintedTable};
+//!
+//! const MINIMAP: PaintedId = PaintedId::new("minimap");
+//! let mut table = PaintedTable::default();
+//! let mut made = 0;
+//! for rooms_seen in [1_u8, 1, 2] {
+//!     table.tagged_or_insert_with(MINIMAP, &[rooms_seen], || {
+//!         made += 1;
+//!         Painted::rgba(32, 32)
+//!     });
+//! }
+//! assert_eq!(made, 2);
+//! assert_eq!(table.get(MINIMAP).map(Painted::tag), Some(&[2][..]));
+//! ```
+//!
 //! [`GlyphBuffer`]: crate::frame::glyph_buffer::GlyphBuffer
 
 use crate::prelude::*;
@@ -41,7 +64,7 @@ use core::fmt;
 use shuyi_assets::fnv::Hasher;
 
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{Layer, PxRect};
+use crate::frame::glyph_buffer::{Layer, PxRect, SortKey};
 
 /// How many colours an indexed picture's palette holds.
 pub const PALETTE_LEN: usize = 256;
@@ -108,7 +131,13 @@ impl PaintedKind {
 /// A picture a skin paints at run time (ADR-0078). Its fields keep their
 /// sizes, so they are read and written through methods; the ones that
 /// write move its [revision](Self::revision).
-#[derive(Clone, PartialEq, Eq)]
+///
+/// Its [`clone_from`](Clone::clone_from) copies the pixels, palette, mask
+/// and tag into its own memory.
+///
+/// Two pictures are equal when their revisions, looks and
+/// [tags](Self::tag) are.
+#[derive(PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Painted {
     /// First, so comparing two pictures stops at it when it differs.
@@ -121,6 +150,38 @@ pub struct Painted {
     palette: Vec<Rgb>,
     /// A one-bit picture's mask, if it has one.
     mask: Option<Vec<u8>>,
+    /// What its maker says it was made from (ADR-0247); empty for none.
+    tag: Vec<u8>,
+}
+
+impl Clone for Painted {
+    fn clone(&self) -> Self {
+        Self {
+            revision: self.revision,
+            width: self.width,
+            height: self.height,
+            kind: self.kind,
+            pixels: self.pixels.clone(),
+            palette: self.palette.clone(),
+            mask: self.mask.clone(),
+            tag: self.tag.clone(),
+        }
+    }
+
+    /// Copies the bytes into its own lists, which keep their memory when
+    /// the two are as big. Not skipped when the revisions are equal: a
+    /// picture taken out and put in again starts its revisions over, so
+    /// an equal revision doesn't always mean equal pixels.
+    fn clone_from(&mut self, source: &Self) {
+        self.revision = source.revision;
+        self.width = source.width;
+        self.height = source.height;
+        self.kind = source.kind;
+        self.pixels.clone_from(&source.pixels);
+        self.palette.clone_from(&source.palette);
+        self.mask.clone_from(&source.mask);
+        self.tag.clone_from(&source.tag);
+    }
 }
 
 impl Painted {
@@ -134,6 +195,7 @@ impl Painted {
             pixels: vec![0; kind.stride(width) * usize::from(height)],
             palette: Vec::new(),
             mask: None,
+            tag: Vec::new(),
         }
     }
 
@@ -172,6 +234,31 @@ impl Painted {
             self.mask = Some(vec![u8::MAX; self.pixels.len()]);
         }
         self
+    }
+
+    /// The same picture [tagged](Self::set_tag) `tag`, for the line that
+    /// makes it.
+    #[must_use]
+    pub fn tagged(mut self, tag: &[u8]) -> Self {
+        self.set_tag(tag);
+        self
+    }
+
+    /// Its tag (ADR-0247): the bytes its maker set, saying what it was
+    /// made from, and empty when it has none. It is the caller's note, not
+    /// part of the look: copied with the picture
+    /// ([`clone`](Clone::clone), a blit, a backdrop), and left out of its
+    /// [`fingerprint`](Self::fingerprint) and of every snapshot.
+    pub fn tag(&self) -> &[u8] {
+        &self.tag
+    }
+
+    /// Sets its [tag](Self::tag) to a copy of `tag`, of any length; an
+    /// empty one takes it off. The revision stays: no pixel changed, so
+    /// nothing is uploaded.
+    pub fn set_tag(&mut self, tag: &[u8]) {
+        self.tag.clear();
+        self.tag.extend_from_slice(tag);
     }
 
     /// Its width and height in pixels.
@@ -232,6 +319,14 @@ impl Painted {
         self.mask.as_deref_mut()
     }
 
+    /// Takes `tag` for its own unless it has it already (the usual case
+    /// of a picture copied in again at every frame).
+    fn carry_tag(&mut self, tag: &[u8]) {
+        if self.tag != tag {
+            self.set_tag(tag);
+        }
+    }
+
     /// Moves the revision.
     fn touch(&mut self) {
         self.revision = self.revision.wrapping_add(1);
@@ -283,7 +378,8 @@ impl Painted {
     }
 
     /// The FNV hash (`shuyi_assets::fnv`) of its size, kind, pixels,
-    /// palette and mask, not its revision: what a snapshot shows of it.
+    /// palette and mask, not its revision or its [tag](Self::tag): what a
+    /// snapshot shows of it.
     pub fn fingerprint(&self) -> u64 {
         let mut hash = Hasher::new();
         hash.word(u64::from(self.width));
@@ -299,7 +395,8 @@ impl Painted {
         hash.finish()
     }
 
-    /// Whether it shows the same as `other`: everything but the revision.
+    /// Whether it shows the same as `other`: everything but the revision
+    /// and the tag.
     fn same_look(&self, other: &Self) -> bool {
         self.width == other.width
             && self.height == other.height
@@ -310,19 +407,24 @@ impl Painted {
     }
 }
 
-/// Its size, kind, revision and fingerprint: its pixels would bury a
-/// failed test's message.
+/// Its size, kind, revision and fingerprint, then ` tag=<n>B` for a tag
+/// of `n` bytes if it has one: its pixels would bury a failed test's
+/// message.
 impl fmt::Debug for Painted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "Painted({}x{} {} r{} {:016x})",
+            "Painted({}x{} {} r{} {:016x}",
             self.width,
             self.height,
             self.kind.name(),
             self.revision,
             self.fingerprint()
-        )
+        )?;
+        if !self.tag.is_empty() {
+            write!(f, " tag={}B", self.tag.len())?;
+        }
+        f.write_str(")")
     }
 }
 
@@ -348,10 +450,16 @@ pub struct PaintedSprite {
     ///
     /// [`GlyphBuffer::fade`]: crate::frame::glyph_buffer::GlyphBuffer::fade
     pub brightness: u8,
+    /// Where it is drawn among the items of its layer (ADR-0196), as a
+    /// sprite's [`sort`](crate::frame::glyph_buffer::Sprite::sort): lower
+    /// on screen in front when its `y` is its [`foot`](Self::foot)
+    /// ([`sorted_by_foot`](Self::sorted_by_foot)).
+    pub sort: SortKey,
 }
 
 impl PaintedSprite {
-    /// `src` of `picture` shown in all of `dest`, as painted.
+    /// `src` of `picture` shown in all of `dest`, as painted, with the
+    /// [default](SortKey::DEFAULT) sort key.
     pub const fn new(picture: PaintedId, src: PxRect, dest: PxRect, layer: Layer) -> Self {
         Self {
             picture,
@@ -360,7 +468,38 @@ impl PaintedSprite {
             clip: dest,
             layer,
             brightness: u8::MAX,
+            sort: SortKey::DEFAULT,
         }
+    }
+
+    /// The console pixel row it stands on: the bottom row of its `dest`
+    /// (a painted picture has no `base`, unlike a
+    /// [sprite](crate::frame::glyph_buffer::Sprite::foot)).
+    ///
+    /// ```
+    /// use shuyi_ui::frame::painted::{PaintedId, PaintedSprite};
+    /// use shuyi_ui::frame::{Layer, PxRect};
+    /// let unit = PaintedSprite::new(PaintedId::new("units#0"), PxRect::new(0, 0, 16, 32), PxRect::new(48, 16, 16, 32), Layer::Over);
+    /// assert_eq!(unit.foot(), 47);
+    /// ```
+    #[must_use]
+    pub const fn foot(&self) -> i32 {
+        self.dest.y.saturating_add(self.dest.h).saturating_sub(1)
+    }
+
+    /// This picture with its sort key's `y` set to its
+    /// [`foot`](Self::foot), its `z` and `order` kept: of two in one band,
+    /// the one lower on screen is drawn in front.
+    #[must_use]
+    pub const fn sorted_by_foot(self) -> Self {
+        let sort = self.sort.with_y(self.foot());
+        Self { sort, ..self }
+    }
+
+    /// This picture drawn at `sort` among the items of its layer.
+    #[must_use]
+    pub const fn with_sort(self, sort: SortKey) -> Self {
+        Self { sort, ..self }
     }
 
     /// The part of `src` that maps to `clip`, as `[x, y, w, h]` in the
@@ -376,9 +515,34 @@ impl PaintedSprite {
 ///
 /// [`GlyphBuffer`]: crate::frame::glyph_buffer::GlyphBuffer
 /// [`GlyphBuffer::pictures_mut`]: crate::frame::glyph_buffer::GlyphBuffer::pictures_mut
-#[derive(Clone, Default, PartialEq, Eq, Debug)]
+///
+/// Its [`clone_from`](Clone::clone_from) keeps each picture both tables
+/// name, copying into its memory, and allocates only for a picture the
+/// source has and it hasn't.
+#[derive(Default, PartialEq, Eq, Debug)]
 pub struct PaintedTable {
     pictures: BTreeMap<PaintedId, Painted>,
+}
+
+impl Clone for PaintedTable {
+    fn clone(&self) -> Self {
+        Self {
+            pictures: self.pictures.clone(),
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.pictures
+            .retain(|id, _| source.pictures.contains_key(id));
+        for (&id, picture) in &source.pictures {
+            match self.pictures.entry(id) {
+                Entry::Occupied(mut slot) => slot.get_mut().clone_from(picture),
+                Entry::Vacant(slot) => {
+                    slot.insert(picture.clone());
+                }
+            }
+        }
+    }
 }
 
 impl PaintedTable {
@@ -403,17 +567,42 @@ impl PaintedTable {
         self.pictures.entry(id).or_insert_with(make)
     }
 
-    /// Puts `picture` in as `id`, in place of any it had: its revision
-    /// moves past the old one's, so it never names the old pixels.
-    pub fn insert(&mut self, id: PaintedId, mut picture: Painted) -> &mut Painted {
+    /// The picture `id` if its [tag](Painted::tag) is `tag`; otherwise the
+    /// one `make` returns, tagged `tag` (in place of any tag `make` set)
+    /// and put in as [`insert`](Self::insert) puts one in. So `make` runs
+    /// only when the table's picture was made from other inputs, or isn't
+    /// there (ADR-0247):
+    ///
+    /// ```
+    /// use shuyi_ui::frame::painted::{Painted, PaintedId, PaintedTable};
+    /// let id = PaintedId::new("minimap");
+    /// let mut table = PaintedTable::default();
+    /// table.tagged_or_insert_with(id, b"level 3, rooms 1 2", || Painted::rgba(8, 8));
+    /// let kept = table.tagged_or_insert_with(id, b"level 3, rooms 1 2", || unreachable!());
+    /// assert_eq!(kept.revision(), 0);
+    /// let again = table.tagged_or_insert_with(id, b"level 3, rooms 1 2 5", || Painted::rgba(8, 8));
+    /// assert_eq!(again.revision(), 1);
+    /// ```
+    ///
+    /// An empty tag matches nothing: with an empty `tag`, or over a
+    /// picture nobody tagged, `make` always runs.
+    pub fn tagged_or_insert_with(
+        &mut self,
+        id: PaintedId,
+        tag: &[u8],
+        make: impl FnOnce() -> Painted,
+    ) -> &mut Painted {
         match self.pictures.entry(id) {
-            Entry::Occupied(mut slot) => {
-                picture.revision = slot.get().revision.wrapping_add(1);
-                slot.insert(picture);
-                slot.into_mut()
-            }
-            Entry::Vacant(slot) => slot.insert(picture),
+            Entry::Occupied(slot) if !tag.is_empty() && slot.get().tag == tag => slot.into_mut(),
+            slot => put(slot, make().tagged(tag)),
         }
+    }
+
+    /// Puts `picture` in as `id`, in place of any it had: its revision
+    /// moves past the old one's, so it never names the old pixels. It
+    /// keeps its own [tag](Painted::tag).
+    pub fn insert(&mut self, id: PaintedId, picture: Painted) -> &mut Painted {
+        put(self.pictures.entry(id), picture)
     }
 
     /// Takes the picture `id` out.
@@ -441,27 +630,49 @@ impl PaintedTable {
     /// the revision moves only when the picture changed, and a skin may
     /// make its picture afresh each frame and have it uploaded only when it
     /// differs. One that differs replaces the table's, as
-    /// [`insert`](Self::insert) does.
-    pub fn update(&mut self, id: PaintedId, mut picture: Painted) -> &mut Painted {
+    /// [`insert`](Self::insert) does. Either way the table's picture ends
+    /// with `picture`'s [tag](Painted::tag): a kept one takes it with
+    /// [`set_tag`](Painted::set_tag), its revision unmoved.
+    pub fn update(&mut self, id: PaintedId, picture: Painted) -> &mut Painted {
         match self.pictures.entry(id) {
-            Entry::Occupied(mut slot) => {
-                if !slot.get().same_look(&picture) {
-                    picture.revision = slot.get().revision.wrapping_add(1);
-                    slot.insert(picture);
-                }
-                slot.into_mut()
+            Entry::Occupied(slot) if slot.get().same_look(&picture) => {
+                let kept = slot.into_mut();
+                kept.carry_tag(&picture.tag);
+                kept
             }
-            Entry::Vacant(slot) => slot.insert(picture),
+            slot => put(slot, picture),
         }
     }
 
-    /// Copies `picture` in as `id` as [`update`](Self::update) does: a
-    /// sub-buffer's or a scene's picture coming into the frame (ADR-0078
-    /// §3), copied only when it differs.
+    /// Copies `picture` in as `id` as [`update`](Self::update) puts one
+    /// in: a sub-buffer's or a scene's picture coming into the frame
+    /// (ADR-0078 §3), copied only when it differs (into the old one's
+    /// memory, at a revision past it), its tag always.
     pub(crate) fn absorb(&mut self, id: PaintedId, picture: &Painted) {
-        if !self.get(id).is_some_and(|old| old.same_look(picture)) {
-            self.update(id, picture.clone());
+        match self.pictures.get_mut(&id) {
+            Some(old) if old.same_look(picture) => old.carry_tag(&picture.tag),
+            Some(old) => {
+                let revision = old.revision.wrapping_add(1);
+                old.clone_from(picture);
+                old.revision = revision;
+            }
+            None => {
+                self.pictures.insert(id, picture.clone());
+            }
         }
+    }
+}
+
+/// Puts `picture` in `slot`: over another, at a revision past the old
+/// one's.
+fn put(slot: Entry<'_, PaintedId, Painted>, mut picture: Painted) -> &mut Painted {
+    match slot {
+        Entry::Occupied(mut slot) => {
+            picture.revision = slot.get().revision.wrapping_add(1);
+            slot.insert(picture);
+            slot.into_mut()
+        }
+        Entry::Vacant(slot) => slot.insert(picture),
     }
 }
 

@@ -687,3 +687,37 @@ fn from_files_reads_data_and_dialogue() {
     );
     assert!(format!("{RULES:?}").contains("variants"));
 }
+
+#[test]
+fn a_lang_ron_reads_its_name_grid_and_none_by_default() {
+    let read = |info: &str| {
+        let sources = PackSources {
+            info: ("xx/lang.ron", info),
+            ui: ("xx/ui.ron", "[]"),
+            data: None,
+            dialogue: Vec::new(),
+        };
+        pack_from_files(&sources, &BTreeMap::new(), None, &RULES)
+            .map(|pack| pack.info.name_grid)
+            .map_err(|e| e.iter().map(ToString::to_string).collect::<Vec<_>>())
+    };
+    assert_eq!(read(INFO), Ok(Vec::new()));
+    let paged =
+        r#"(name: "Xx", made_by: Machine, name_grid: [Latin, Accented, Rows(["ab", "c-'"])])"#;
+    assert_eq!(
+        read(paged),
+        Ok(vec![
+            GridPage::Latin,
+            GridPage::Accented,
+            GridPage::Rows(vec!["ab".to_owned(), "c-'".to_owned()]),
+        ])
+    );
+    // A rule broken is an error on the pack's lang.ron, naming the page.
+    let symbol = r#"(name: "Xx", made_by: Machine, name_grid: [Latin, Rows(["a!"])])"#;
+    assert_eq!(
+        read(symbol),
+        Err(vec![
+            "xx/lang.ron: name_grid page 2, row 1: `!` is not a letter, `-` or `'`".to_owned()
+        ])
+    );
+}

@@ -61,6 +61,13 @@ pub struct FakeSession {
     /// The heap snapshots it takes, in turn: each
     /// [`Session::heap_snapshot`] takes the first left.
     pub snapshots: Vec<HeapSnapshot>,
+    /// What [`Session::play`] panics with, if anything: a game that
+    /// panics.
+    pub panics: Option<&'static str>,
+    /// The step that can't play, counted from 1, and why, if one can't:
+    /// [`Session::play`] plays the steps before it, then answers
+    /// `step N: why`.
+    pub fails: Option<(usize, &'static str)>,
 }
 
 impl FakeSession {
@@ -83,23 +90,36 @@ impl FakeSession {
             perf: Vec::new(),
             perf_on: false,
             snapshots: Vec::new(),
+            panics: None,
+            fails: None,
         }
     }
 }
 
 impl Session for FakeSession {
-    fn play(&mut self, script: &Script) {
-        for step in &script.steps {
+    fn play(&mut self, script: &Script) -> Result<(), String> {
+        if let Some(message) = self.panics {
+            panic!("{message}");
+        }
+        for (i, step) in script.steps.iter().enumerate() {
+            if let Some((n, why)) = self.fails
+                && n == i + 1
+            {
+                return Err(format!("step {n}: {why}"));
+            }
             self.frames += match step {
                 Step::Keys(keys) | Step::Pad(keys) => {
                     2 * u32::try_from(keys.split_whitespace().count()).unwrap_or(0)
                 }
                 Step::Act(_) => 2,
                 Step::Wait(seconds) => wait_frames(*seconds),
+                // Drawn again, as the Harness does: no frame passes.
+                Step::Debug(_) => 0,
                 // A step a later engine adds: a frame.
                 _ => 1,
             };
         }
+        Ok(())
     }
 
     fn idle(&mut self, frames: u32) {
@@ -247,6 +267,9 @@ pub struct Fake {
     pub check: Result<Vec<ContentError>, String>,
     /// `session`'s session, or why there is none.
     pub session: Result<FakeSession, String>,
+    /// What starting a session panics with, if anything: a game whose
+    /// first screen panics.
+    pub start_panics: Option<&'static str>,
     /// `replay`: a run of the record's text, a hash a line.
     pub replay: Result<(), String>,
     /// This build's stamp, or none.
@@ -271,6 +294,9 @@ pub struct Fake {
     /// target's, and a title screen that declares nothing), or why they
     /// don't load; `None`: it doesn't offer them.
     pub controls: Option<Result<(), String>>,
+    /// Whether the game whose controls it offers takes no controller
+    /// (`GameData::takes_controller` is `false`); it takes one by default.
+    pub no_controller: bool,
     /// Its one-bit skin, or why it doesn't load; `None`: it doesn't offer
     /// one.
     pub one_bit: Option<Result<OneBitSkin, String>>,
@@ -297,6 +323,7 @@ impl Default for Fake {
         Self {
             check: Ok(Vec::new()),
             session: Ok(FakeSession::on("stage", "map")),
+            start_panics: None,
             replay: Ok(()),
             made: None,
             fixed: false,
@@ -307,6 +334,7 @@ impl Default for Fake {
             wrote: Arc::new(Mutex::new(Vec::new())),
             sources: Some(SOURCES),
             controls: None,
+            no_controller: false,
             one_bit: None,
             lang: Ok(Lang::default()),
             font_atlas: Some(Ok(FontAtlasDef::default())),
@@ -454,6 +482,9 @@ impl GameTools for Fake {
     }
 
     fn session(&self, _: &[GameArg]) -> Result<Box<dyn Session>, String> {
+        if let Some(message) = self.start_panics {
+            panic!("{message}");
+        }
         let session = self.session.clone()?;
         Ok(Box::new(session))
     }
@@ -554,6 +585,7 @@ impl GameTools for Fake {
                 Ok(one)
             }),
             summary: vec![vec![Summary::sum("won"), Summary::median("turns")]],
+            keep_commands: true,
         })
     }
 
@@ -613,9 +645,10 @@ impl GameTools for Fake {
             return Some(Err(e));
         }
         let title = ScreenActions::<Action>::undeclared("title");
-        Some(Ok(Box::new(
-            GameControls::new(KeymapDef::default()).with(title),
-        )))
+        let game = GameControls::new(KeymapDef::default())
+            .with(title)
+            .with_controller(!self.no_controller);
+        Some(Ok(Box::new(game)))
     }
 
     fn one_bit(&self, _target: &str) -> Option<Result<OneBitSkin, String>> {
@@ -665,5 +698,56 @@ impl GameTools for Fake {
             bundle: Bundle::new(vec![Layer::table("base", sources)]),
             formats: Formats::standard(),
         })
+    }
+}
+
+/// The file at a path held unreadable while it lives: opened shared with
+/// no other reader on Windows, its permissions none on Unix (its own put
+/// back as it ends).
+pub struct Unreadable {
+    #[cfg(windows)]
+    _held: std::fs::File,
+    #[cfg(unix)]
+    path: std::path::PathBuf,
+    /// The file's own permissions, put back as it ends.
+    #[cfg(unix)]
+    before: std::fs::Permissions,
+}
+
+/// The file at `path` held [`Unreadable`]; `None` where it can't be (a
+/// superuser reads a file whatever its permissions, and other systems).
+pub fn unreadable(path: &std::path::Path) -> Option<Unreadable> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .ok()?;
+        Some(Unreadable { _held: held })
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let before = std::fs::metadata(path).ok()?.permissions();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).ok()?;
+        let held = Unreadable {
+            path: path.to_owned(),
+            before,
+        };
+        std::fs::read(path).is_err().then_some(held)
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Unreadable {
+    fn drop(&mut self) {
+        let _ = std::fs::set_permissions(&self.path, self.before.clone());
     }
 }

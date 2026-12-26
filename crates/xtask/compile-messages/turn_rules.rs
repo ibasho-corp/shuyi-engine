@@ -1,7 +1,7 @@
 //~ `Stage` is not a game's rules
 //~ write `impl TurnRules for Stage`
 //~ `check`, `apply`, `legal_commands` and `outcome`
-//~ https://zafnok.github.io/shuyi-engine/learn/book/rules-as-commands/
+//~ https://shuyi.dev/learn/book/rules-as-commands/
 //! A game's code with its rules, their `impl TurnRules` missing (ticket 2510).
 
 use shuyi::core::Sides;

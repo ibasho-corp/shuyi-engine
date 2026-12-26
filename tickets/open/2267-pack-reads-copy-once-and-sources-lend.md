@@ -3,7 +3,7 @@ id: "2267"
 title: "A file read from a pack file by file is copied once, a source that holds the whole pack can lend it, and a folder's files are found by search"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -53,6 +53,11 @@ item T21). Checked in the code on 2026-11-17:
   `playdate` pack, against 588,016 computed, set by opening (the index's
   entries and the layer's table live at once). This ticket records the
   peak before and after; it doesn't promise to close that gap.
+
+**From 3842 (done):** a pack read whole opens by its index (`Pack::open_lazy`, `LazyPack`, its layer `Files::Pack`, ADR-0234) and lends every file from the pack's bytes or its once-set slot, with no `Source`: this ticket's single copy applies to the file-by-file path only (`SourceFiles`).
+
+Amended 2026-12-22 (audit): the clause about a `Bundle::head` is gone,
+since the lazy start of a pack no longer adds one.
 
 ## Nick input
 
@@ -106,6 +111,7 @@ None.
   stored file of a layer whose source lends it (through the same checked
   borrow as `read`), with a test; if not, nothing to do (3220 uses
   `Source::lend` if this ticket is done first).
+- **Either order with 3831:** if 3831 is done, `Packed::decode` calls `AssetKind::check_baked` on the value it reads: keep that call when the read lends its bytes; if not, nothing to do (3831 adds the call to the read this ticket leaves).
 
 **Out (do not do):**
 

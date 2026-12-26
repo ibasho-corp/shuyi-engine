@@ -1,6 +1,6 @@
 ---
 name: shuyi-worktrees
-description: Keep the disk and the first build of a game's many git worktrees in check, as coding agents make them (Codex's and Claude Code's worktree folders included). Seed a new worktree's build from the warm main checkout before its first build (`cargo shuyi seed-target --into`), and trim the incremental caches of idle worktrees after the gates pass or when the disk runs low (`cargo shuyi trim-targets`). Use when starting work in a new worktree, after the gates pass, or when the disk is low. Not for removing, pruning or archiving a worktree, which it never does.
+description: Use when starting work in a new git worktree of a game, setting up a clone, or when the disk is low. Covers seeding a new worktree's build (`cargo shuyi seed-target --into`), trimming idle worktrees' build caches (`cargo shuyi trim-targets`) and git's hooks. Not for removing, pruning or archiving a worktree, which it never does.
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -27,13 +27,15 @@ check:
 
 Neither ever removes, prunes or archives a worktree, nor deletes
 anything outside a `target/`. Both act on the worktrees of the game's own
-git repository, so a game not in git yet is refused (`SH1010`).
+git repository. In a game not in git yet, `trim-targets` has nothing to
+trim and says so (exit 0); `seed-target` is refused (`SH1010`).
 
 ## When to use it
 
 - **Seed:** in a new worktree, before its first build.
-- **Trim:** after the gates pass (the game's `AGENTS.md` ends its gate
-  list with it), and whenever the disk runs low.
+- **Trim:** when the disk runs low, or now and then; never as a step
+  of every check.
+- **Hooks:** once per clone (below).
 
 ## When not to
 
@@ -79,7 +81,8 @@ git repository, so a game not in git yet is refused (`SH1010`).
    game's path dependencies when it builds from a checkout of the
    engine), and few or no third-party crates.
 
-3. **Trim after the gates pass,** from any worktree of the game:
+3. **Trim when the disk runs low, or now and then,** from any worktree
+   of the game:
 
    ```bash
    cargo shuyi trim-targets --dry-run
@@ -95,11 +98,46 @@ git repository, so a game not in git yet is refused (`SH1010`).
 4. **When the disk is still low,** go further:
 
    - `--idle-days 1` counts a worktree idle after one day, not three;
-   - `--stale-hashes` also deletes, in `deps/`, the older builds of a
-     crate that no build read in those days;
-   - `--merged` empties all of `target/` of a worktree whose branch is
-     merged into `origin/main` (or whose pull request is merged, when
-     `gh` is installed). The worktree itself stays.
+   - `--stale-hashes` also deletes the older builds of a crate that no
+     build read in those days: its files in `deps/`, or its units'
+     folders in `build/<package>/`;
+   - `--merged` empties all of `target/` of a worktree on a branch with
+     commits of its own merged into `origin/main` (or whose pull request
+     is merged, when `gh` is installed). A branch made from `origin/main`
+     with no commit yet is never merged, so a session's fresh worktree
+     keeps its build. The worktree itself stays.
+
+## Git's hooks
+
+Set git's hooks once per clone, from the game's root (`cargo shuyi
+repos` and `scripts/setup-linux.sh` do it, by the rule below), in a game that has
+`scripts/git-hooks` (`shuyi new` writes it; with none, set nothing).
+First read what the clone has, with `git config core.hooksPath`:
+
+- `scripts/git-hooks`: already set, nothing to do.
+- another folder (`.githooks`): the developer's own hooks. Leave it.
+- nothing: look in the folder `git rev-parse --git-path hooks` names (in
+  a linked worktree `.git` is a file and the hooks are the main
+  checkout's, so ask git rather than reading `.git/hooks`). A file there
+  not ending in `.sample` is a hook of the developer's: leave the clone
+  as it is. With none, set it.
+
+When you leave it, tell the developer that the game's hooks don't run
+there until they copy their own into `scripts/git-hooks`, leaving the
+folder they came from, which other clones may share (combining any
+of the same name, a `post-checkout` of theirs with the game's) and then
+set the path to it, as below.
+
+```bash
+git config core.hooksPath scripts/git-hooks
+```
+
+Its `post-checkout` hook, on Windows, compresses a new worktree's
+`target/` with NTFS: about half the disk, no slower. `cargo shuyi
+doctor` reports, as optional checks, hooks that aren't set and a
+`target/` without the compression, each with the line that fixes it.
+It gives the line for the hooks only where the rule above sets the path;
+in a clone with hooks of the developer's it says they are kept instead.
 
 ## Where it looks
 
@@ -111,6 +149,15 @@ is a target folder of its own (it holds cargo's `.rustc_info.json`) is
 another build's, and left alone. The seed covers the host's
 `target/debug/` only, the folder the tests and the tools build in.
 
+Both read either of cargo's layouts of a profile folder. The pinned Rust
+(1.100 and later) builds in the build-dir layout: one folder per unit,
+`build/<package>/<hash>/`, with its `fingerprint/` and its compiled
+output in `out/`. An older cargo built in the old one: `deps/` and
+`.fingerprint/`. A worktree's last build is its newest fingerprint of
+either. The seed copies only the layout the warm checkout was last
+built in, so the old files an older cargo left there stay out of the
+new worktree.
+
 ## When it fails
 
 Branch on the answer's `code`, never its message:
@@ -121,8 +168,9 @@ Branch on the answer's `code`, never its message:
   repository: make it with `git worktree add`, and pass its folder.
 - `SH0008`: `--into` names the worktree the command runs in: run it in
   the main checkout instead.
-- `SH1011`: the checkout it runs in has never built: build there first,
-  or run it in one that has.
+- `SH1011`: the checkout it runs in has never built, or its `target/`
+  holds no third-party units (cleaned): build there first, or run it
+  in one that has.
 - `SH3016`: a cargo build is running in one of the two worktrees: wait,
   then run it again.
 - `SH3017`: the two worktrees are on different volumes: skip the seed.

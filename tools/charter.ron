@@ -1,0 +1,26 @@
+// The topics of docs/decisions.md whose rules every context pack carries
+// (ticket 4046): `cargo xtask charter` prints the rules in force of these
+// topics, each once, and Shuyi Crew's `commands.charter` (shuyi-crew.ron)
+// puts them in every pack and reprints them as a session works. The whole
+// page, docs/standing-rules.md, is four times a pack's reading budget
+// (ADR-0187 §4), so only the topics every ticket must keep are here.
+//
+// `cargo xtask charter --check` (CI's `tickets` job) fails an answer over
+// 10,240 bytes, and a topic with no `//` comment on the line above it:
+// a topic added says why every ticket, whatever it is about, needs it.
+(
+    topics: [
+        // How a ticket is worked: one ticket a PR, no unticketed work,
+        // parked work, the gates, who decides what.
+        "process",
+        // What any change may ship: a dependency, an asset or a line of
+        // code under a license the engine can't carry fails every ticket.
+        "licenses",
+        // Secrets, tokens and what an agent may run touch every ticket that
+        // runs a command.
+        "security",
+        // Nothing that costs money: a service, a plan or a tool any ticket
+        // could reach for.
+        "money",
+    ],
+)

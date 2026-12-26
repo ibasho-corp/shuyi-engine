@@ -3,7 +3,7 @@ id: "3023"
 title: "Parked: Surfaces: a frame with more than one screen, layouts for targets with fewer, pointers per surface, and a check for games that need two visible at once"
 type: feature
 milestone: "Parked: export targets"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3003", "3017", "2405"]
@@ -119,8 +119,7 @@ None.
 - more than two surfaces in the layouts (the types allow it; write a
   ticket when a target needs it);
 - a 3D view on each surface (3025);
-- swipes (2407, parked); pinch, long press and other gestures: no
-  ticket plans them.
+- swipes (2407, parked); pinch, long press and other gestures: 2416.
 
 ## Implementation steps
 

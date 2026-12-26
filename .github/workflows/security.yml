@@ -1,8 +1,8 @@
 name: Security
 
 # The weekly advisory check (ticket 2011, ADR-0037 §3): a RustSec advisory
-# published in a week with no push still shows. PRs and pushes run ci.yml's
-# full `deny` job. A failure opens one `advisory` issue, or comments on the
+# published in a week with no push still shows. PRs and pushes run the full
+# check in ci.yml's `lint` job. A failure opens one `advisory` issue, or comments on the
 # open one: the queue the `dependency-upkeep` skill works.
 
 on:
@@ -12,6 +12,13 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
 
 jobs:
   advisories:
@@ -24,9 +31,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2.1.3
+      # cargo-deny reads the crates through cargo (ticket 4231).
+      - run: bash scripts/install-rust.sh
+      # Fetched with retries, then checked offline (ticket 4232).
+      - uses: ./.github/actions/cargo-deny
+      - name: Check the advisories
+        run: cargo deny --offline --all-features check advisories
+      # Shuyi Crew's pin has a lock of its own (ADR-0255), fetched after the
+      # engine's check, so a failed fetch of it can't skip that one.
+      - uses: ./.github/actions/cargo-deny
+        if: ${{ !cancelled() }}
         with:
-          command: check advisories
+          manifests: tools/crew/Cargo.toml
+      - name: Check the pinned Shuyi Crew's advisories
+        if: ${{ !cancelled() }}
+        run: cargo deny --offline --all-features --manifest-path tools/crew/Cargo.toml --config deny.toml check advisories
       # The run's URL goes in through env, never into the script itself.
       - name: Open or update the advisory issue
         if: failure()

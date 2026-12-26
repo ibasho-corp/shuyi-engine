@@ -1,11 +1,12 @@
 ---
 id: "2742"
-title: "Parked: The crawl view: what the explorer sees as slots of plain data, darkness and light, things in cells, and its snapshot text"
+title: "The crawl view: what the explorer sees as slots of plain data, darkness and light, things in cells, and its snapshot text"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2741"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2742 — The crawl view: what the explorer sees, as plain data
 
-> **Parked** (Nick, 2026-10-22: "if we can have tickets to add support for this type of game too"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 
 ## Context
 
@@ -24,6 +25,9 @@ pixels (`AGENTS.md` rule 9). The automap (2744) records what the view
 saw.
 
 It builds on 2741 (`CrawlMap`, `Explorer`, `Facing`, the light effect).
+
+Amended 2026-12-22 (audit): how an edge is seen is one public function,
+which the view and the automap share.
 
 **Who uses it** (ADR-0033 §17's bar for engine work): every game of 2741's map, whatever its skin: crawler RPGs, labyrinth puzzles, grid horror. The automap (2744) and the bots (2755) read it too.
 
@@ -48,7 +52,9 @@ None.
     own cell and `side` is negative to the left;
   - `SeenEdge::{None, Wall(look), Door { look, open: bool }}`, as the
     edge is *seen*: an unfound secret is a wall, a one-way edge from its
-    closed side is a wall, from its open side a door;
+    closed side is a wall, from its open side a door. One public
+    function gives an edge's `SeenEdge` from a cell and a facing; the
+    view and 2744's automap both call it;
   - slots in a fixed order (by depth, far to near, then left to right),
     the order a painter draws them in.
   - `compass: Option<Facing>`: the explorer's facing while it has the
@@ -83,6 +89,10 @@ None.
 - recording what was seen (2744 reads this view to do it);
 - field of view for top-down games (2120, a different rule: a circle
   seen through cells, not a cone through edges).
+
+**Estimated size:** about 1,100 lines (code 450, tests 550, docs 100).
+
+**Split:** past 1,000 lines, split off `crawl.ron` (`CrawlConfig`, its format, fuzz-style test and golden row) into a new ticket that 2743 then also waits for; until then the view uses `ViewShape::default()`.
 
 ## Implementation steps
 

@@ -1,11 +1,14 @@
-//! `--stale-hashes`: the older hashes of a crate in a profile folder's
-//! `deps/` that no build read in days (ADR-0121).
+//! `--stale-hashes`: the older hashes of a crate in a profile folder that
+//! no build read in days (ADR-0121), in either layout
+//! ([`layout`](super::layout)).
 //!
-//! cargo names each unit's output `<crate>-<16 hex digits><kind>`, and one
-//! crate can sit there under several hashes: most live (features, triples,
-//! Clippy), some left by a build that changed them. cargo never rewrites a
-//! Fresh dependency's files, so only the last access tells the stale ones,
-//! and only where the system updates it ([`last_access_updates`]).
+//! In the old layout cargo names each unit's output in `deps/`
+//! `<crate>-<16 hex digits><kind>`; in the build-dir layout each unit is a
+//! folder `build/<package>/<16 hex digits>/`. One crate can be there under
+//! several hashes: most live (features, triples, Clippy, a build script),
+//! some left by a build that changed them. cargo never rewrites a Fresh
+//! dependency's files, so only the last access tells the stale ones, and
+//! only where the system updates it ([`last_access_updates`]).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,10 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
-use super::is_link;
-
-/// How many hex digits cargo's hash in a file name has.
-const HASH_DIGITS: usize = 16;
+use crate::worktrees::layout::{self, HASH_DIGITS, is_link};
 
 /// `name`'s crate and kind, the hash between them taken out:
 /// `libfoo-0123456789abcdef.rlib` is (`libfoo`, `.rlib`). The hash is the
@@ -94,6 +94,87 @@ pub(super) fn stale_files(deps: &Path, cutoff: SystemTime) -> Vec<Stale> {
     }
     stale.sort_by(|a, b| a.path.cmp(&b.path));
     stale
+}
+
+/// A unit's folder of the build-dir layout the trim would delete, with its
+/// files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct StaleUnit {
+    /// `build/<package>/<hash>/`.
+    pub dir: PathBuf,
+    /// Its files, at any depth: a link is never one.
+    pub files: Vec<Stale>,
+}
+
+/// The stale units of `profile`'s `build/` in the build-dir layout: in each
+/// package with more than one unit, those whose files were all last
+/// accessed before `cutoff`, never the most recently accessed one. A
+/// unit's last access is its newest file's: cargo reads every
+/// fingerprint of a build's units, Fresh or not. A unit with no file, or
+/// one whose last access can't be read, is kept.
+pub(super) fn stale_units(profile: &Path, cutoff: SystemTime) -> Vec<StaleUnit> {
+    let mut stale = Vec::new();
+    for package in layout::packages(profile) {
+        let mut group: Vec<(SystemTime, StaleUnit)> = layout::units(&package)
+            .into_iter()
+            .filter_map(|dir| {
+                let mut files = Vec::new();
+                let accessed = files_of(&dir, &mut files)?;
+                Some((accessed, StaleUnit { dir, files }))
+            })
+            .collect();
+        if group.len() < 2 {
+            continue;
+        }
+        group.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.dir.cmp(&b.1.dir)));
+        stale.extend(
+            group
+                .into_iter()
+                .skip(1)
+                .filter(|(accessed, _)| *accessed < cutoff)
+                .map(|(_, unit)| unit),
+        );
+    }
+    stale.sort_by(|a, b| a.dir.cmp(&b.dir));
+    stale
+}
+
+/// Adds the files under `dir` to `files`, links not followed, and answers
+/// the newest last access among them: `None` when there is no file, or one
+/// whose last access can't be read.
+fn files_of(dir: &Path, files: &mut Vec<Stale>) -> Option<SystemTime> {
+    let mut newest: Option<SystemTime> = None;
+    let mut unreadable = false;
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = fs::read_dir(&folder) else {
+            unreadable = true;
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                unreadable = true;
+                continue;
+            };
+            if is_link(&meta) {
+                continue;
+            }
+            if meta.is_dir() {
+                folders.push(path);
+            } else if let Ok(accessed) = meta.accessed() {
+                newest = newest.max(Some(accessed));
+                files.push(Stale {
+                    len: meta.len(),
+                    path,
+                });
+            } else {
+                unreadable = true;
+            }
+        }
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    if unreadable { None } else { newest }
 }
 
 /// Whether the system updates files' last access, so that

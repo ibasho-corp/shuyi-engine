@@ -1,0 +1,42 @@
+---
+source: crates/ui/src/screens/run/tests.rs
+expression: "snapshot(&died(), &c)"
+---
+··················································
+··················································
+············┌───────────────────────┐·············
+············│       Game over       │·············
+············│                       │·············
+············│        Score 7        │·············
+············│ ┌───────────────────┐ │·············
+············│ │ Play again        │ │·············
+············│ │ Back to the title │ │·············
+············│ └───────────────────┘ │·············
+············│   f choose · d title  │·············
+············└───────────────────────┘·············
+··················································
+··················································
+··················································
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaa
+aaaaaaaaaaaabcccccccdddddddddcccccccbaaaaaaaaaaaaa
+aaaaaaaaaaaabcccccccccccccccccccccccbaaaaaaaaaaaaa
+aaaaaaaaaaaabcccccccccccccccccccccccbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbbbbbbbbbbbbbbbbbbbbbcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbeeeeeeeeeeeeeeeeeeebcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbcccccccccccccccccccbcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbbbbbbbbbbbbbbbbbbbbbcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcccffffffffffffffffffccbaaaaaaaaaaaaa
+aaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:text bg:panel
+d = fg:highlight bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:panel

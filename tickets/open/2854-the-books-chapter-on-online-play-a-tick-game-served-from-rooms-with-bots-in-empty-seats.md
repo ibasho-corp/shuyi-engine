@@ -3,7 +3,7 @@ id: "2854"
 title: "The book's chapter on online play: a tick game served from rooms, with bots in empty seats, walked through on trails"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2790"]
@@ -34,8 +34,8 @@ What it builds on:
   Clients step their own copy of the same deterministic rules with
   exactly those inputs. Determinism (ADR-0006 §2) is the network
   contract.
-- **2618's ADR**: where trails' server runs. This
-  chapter only links it; hosting is 2856's page.
+- **2618's ADR**: where trails' server runs. This chapter only links it,
+  if it is written; hosting is 2856's page.
 - **The book today** (`site/content/learn/book/`) has 10 chapters on
   Moon Garden, the book's small game, in `site/snippets/` (the crate
   `book-snippets`). Chapter 5, *Rules as commands*, already has a
@@ -56,6 +56,9 @@ What it builds on:
 - **The home page** says the book goes "to putting a finished game
   online", which means publishing it on the web. This chapter is about
   playing together over a network. Its words keep the two apart.
+
+Amended 2026-12-22 (audit): unparked networking work is called not built
+yet, and the link to 2618's ADR is left to 2856 if the ADR isn't written.
 
 ## Nick input
 
@@ -108,11 +111,18 @@ None.
      rules, bot, `impl RoomGame`, `trails-server` and online screen,
      linked by path.
   10. **What isn't here yet.** Prediction of your own rider and rollback
-      (1147, 2604), lobbies (1145), accounts and ratings (1148), turn
-      games online (1140, 1146). All are parked.
-  11. **Where a server runs.** Two sentences and a link to 2618's ADR.
-      2856 (blocked by this ticket) writes the page *Hosting your
-      server* and changes this link to point at it.
+      (1147, 2604), lobbies (1145), accounts and ratings (1148), and a
+      referee for turn games (1146). None is built yet; only accounts and
+      ratings (1148) are parked. **From 1140
+      (done):** lockstep for a turn game between peers is built
+      (`shuyi_net::lockstep`, ADR-0215), but no link between two
+      players' machines is (the relay 1141 and LAN play 1143 are not
+      built yet): this part says so in a paragraph, and links the module's
+      README and `LockstepSession`'s docs.
+  11. **Where a server runs.** Two sentences, and a link to 2618's ADR if
+      it is written. 2856 (blocked by this ticket and 2618) writes the
+      page *Hosting your server*, links it here, and adds the ADR's link
+      if it isn't there.
 - **The code**, `site/snippets/src/online.rs`, with `// ANCHOR:` marks
   for each snippet. It holds a small `RoomGame` over Moon Garden's
   bees: one bee a seat, and a bot that flies by `SimRng`. It also holds
@@ -140,7 +150,9 @@ None.
   from this chapter.
 - The skill pack's `shuyi-net` skill and `docs/modules.ron`. 2855 does
   those.
-- Turn games online (lockstep, the referee). 1140 and 1146 are parked.
+- Turn games online beyond part 10's paragraph: lockstep's own chapter
+  needs a link between two machines first (1141, 1143 do it), and the
+  referee (1146) isn't built yet.
 - A step of the book's project. The box-pusher is a turn game for one
   player.
 - Pictures (`site/tutorial/tries.toml`). An online screen needs a
@@ -184,8 +196,8 @@ tests 300, glossary and links 50).
       leaves, with the room still stepping.
 - [ ] `cargo xtask check-book` passes, with a glossary row for each
       bold term the chapter uses.
-- [ ] The link checks pass, and the chapter links ADR-0155, 2618's ADR
-      and trails' files.
+- [ ] The link checks pass, and the chapter links ADR-0155, trails'
+      files and, if it is written, 2618's ADR.
 - [ ] The chapter never calls the genre or the example by an existing
       game's name.
 - [ ] Each code ticket whose `Book:` line named 2854 is covered by a

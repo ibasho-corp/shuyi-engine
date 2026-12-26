@@ -12,6 +12,7 @@
 //! holds.
 
 pub mod corpus;
+mod example_text;
 pub mod index;
 
 use std::fmt::Write as _;
@@ -101,6 +102,7 @@ impl DocsInput {
 /// A chunk of the docs that the query matched.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Hit {
     /// What it is from.
     pub kind: HitKind,
@@ -126,6 +128,7 @@ pub struct Hit {
 /// A row of the "how do I" table whose task the query asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct HowRow {
     /// The row's task phrase the query holds (`play a sound`).
     pub ask: String,
@@ -148,6 +151,7 @@ pub struct HowRow {
 /// What `docs` answers.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct DocsOutput {
     /// The "how do I" rows the query asked, in the table's order.
     pub how: Vec<HowRow>,
@@ -156,11 +160,12 @@ pub struct DocsOutput {
 }
 
 /// The "how do I" table, `site/data/how-do-i.toml`.
-const HOW_DO_I: &str = include_str!("../../../../site/data/how-do-i.toml");
+const HOW_DO_I: &str = include_str!(concat!(env!("OUT_DIR"), "/how-do-i.toml"));
 
 /// A row of the "how do I" table, as written.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Row {
     /// Its task phrases.
     pub ask: Vec<String>,

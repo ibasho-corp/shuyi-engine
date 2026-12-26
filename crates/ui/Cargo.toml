@@ -7,12 +7,36 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi-ui"
+readme = "README.md"
+keywords = ["game", "engine", "ui", "2d", "input"]
+categories = ["game-engines", "gui", "no-std"]
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = [
+    "std",
+    "debug-tools",
+    "storage-conformance",
+    "onebit-reference",
+    "raster",
+    "toy",
+    "schema",
+    "parts",
+    "grid",
+    "dialogue",
+    "cinematic",
+]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
 
 [features]
-default = ["std"]
+default = ["std", "grid", "dialogue", "cinematic"]
 # Without it the crate is `no_std` + `alloc` for the Playdate (game ADR-0070 §3).
 std = ["shuyi-core/std", "shuyi-assets/std", "ron/std", "thiserror/std", "serde/std"]
 # The developer's actions (those a player can't rebind) keep their keys
@@ -31,10 +55,28 @@ onebit-reference = []
 # `shuyi-cli`'s `frame-png` and a game that paints a picture at run time.
 # The tests have it anyway.
 raster = []
+# `parts`: a part set's look painted into a painted picture (ticket 2284,
+# ADR-0165): `frame::parts::paint`, with `shuyi-assets`' `parts` feature, which
+# reads the set and rolls the look. No dependency and no `std`. A game that
+# makes its people's pictures from parts turns it on.
+parts = ["shuyi-assets/parts"]
+# The default engine's kits (ADR-0173), each on by default and each
+# without `std`: a game that doesn't use one turns the default features off
+# and names the others. Its build compiles less; nothing else changes.
+# `grid`: the tactics kit's grid map (`grid`): its scene, skins, camera,
+# cursor, paths and walks.
+grid = []
+# `dialogue`: a `.dlg` scene played one text box at a time (`dialogue`),
+# and the writer's dialogue preview.
+dialogue = []
+# `cinematic`: a timeline of a game's shots drawn from the time alone
+# (`cinematic`), and the scene camera among the debug screens
+# (`debug::SceneCameraScreen`), which pans as a shot does.
+cinematic = []
 # `toy`: a toy game of a few screens over the sample game's actions, for
 # this crate's integration tests, with a stage stepping core's toy tick
-# simulation.
-toy = ["shuyi-assets/sample-actions", "shuyi-core/toy"]
+# simulation, a grid field and a dialogue.
+toy = ["shuyi-assets/sample-actions", "shuyi-core/toy", "grid", "dialogue"]
 # JSON schemas of the perf records (`perf`), for the tool contract
 # (`shuyi-cli`).
 schema = ["dep:schemars"]
@@ -53,14 +95,21 @@ libm.workspace = true
 schemars = { version = "1", optional = true, default-features = false, features = ["derive"] }
 
 [dev-dependencies]
-# The toy game for the integration tests in tests/.
-shuyi-ui = { path = ".", default-features = false, features = ["toy"] }
+# The toy game for the integration tests in tests/, and every kit, whose
+# tests run with or without `std`.
+shuyi-ui = { path = ".", default-features = false, features = ["toy", "parts", "cinematic"] }
 # The Harness the integration tests drive the toy with (a dev-dependency
 # cycle Cargo allows: it is built on this crate as the tests see it).
 shuyi-platform = { path = "../platform", default-features = false, features = ["harness"] }
 # A sample game's actions and keymap file for the tests, and the golden
 # tables (the one-bit renderer's dithered pictures, `tests/golden/`), and
-# the count of parses, which no frame makes (ticket 2266).
-shuyi-assets = { path = "../assets", default-features = false, features = ["sample-actions", "golden", "parse-count"] }
+# the count of parses, which no frame makes (ticket 2266), and the part
+# sets' fixture, a PNG (ticket 2284).
+shuyi-assets = { path = "../assets", default-features = false, features = ["sample-actions", "golden", "parse-count", "png", "parts"] }
 proptest.workspace = true
 insta.workspace = true
+# Writes the one-bit flash's golden picture as a PNG (ticket 4153).
+png = "0.18"
+# The heap counter `tests/stack_frame_alloc.rs` (ticket 4119) and
+# `tests/fill.rs` (ticket 4118) read, each a test program of its own.
+shuyi-alloc-count = { path = "../alloc-count", features = ["global"] }

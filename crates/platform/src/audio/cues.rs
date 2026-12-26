@@ -15,7 +15,11 @@
 //!
 //! **Copies.** A play that sounds is a copy of its cue until its start plus
 //! its file's length ([`SoundCue::length_ms`]); one whose length is unknown
-//! ends at once, so it never holds a copy or a voice. A copy cut to make
+//! ends at once, so it never holds a copy or a voice. A manifest read from
+//! its file refuses such a file in a counted cue (`from_source`); one built
+//! in code calls [`AudioManifest::measure_sounds`], then
+//! [`AudioManifest::unmeasured_counted`], and refuses what it lists, as no
+//! backend's word that a copy ended is read here (ADR-0139). A copy cut to make
 //! room is stopped alone ([`SoundRequest::StopCopy`], before the new play)
 //! and reported as [`DropWhy::Cut`]. Music, voice clips and sounds started
 //! with a handle don't count.

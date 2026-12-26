@@ -25,6 +25,7 @@ use crate::template::{self, Answers, EXAMPLES, Pick, TARGETS, Template};
 
 /// A target an engine profile adds, as `--targets` takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Target {
     /// The profile's id (`playdate`).
     pub id: String,
@@ -192,6 +193,7 @@ pub struct Questions {
 /// What the game is called so far: its folder, its name, its id and the
 /// folder of its saves, each as given or at its default.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Named {
     /// Its folder, as given.
     pub dir: String,
@@ -645,10 +647,14 @@ pub fn command(
             _ => set(&mut words, None, &question.id, picked),
         }
     }
+    // Always named: another `shuyi`'s default is another engine.
     match &input.engine {
+        Engine::Main => words.push("--engine-main".into()),
+        Engine::Release { version, commit } => {
+            words.extend(["--engine-release".into(), format!("{version}@{commit}")]);
+        }
         Engine::Rev { rev } => words.extend(["--engine-rev".into(), rev.clone()]),
         Engine::Path { path } => words.extend(["--engine-path".into(), path.clone()]),
-        _ => {}
     }
     if let Some(url) = &input.private_url {
         words.extend(["--private-url".into(), url.clone()]);

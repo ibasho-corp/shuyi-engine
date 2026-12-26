@@ -35,7 +35,7 @@ is most of what makes a game easy to change.
 | `crates/game/tests/board.rs` | New | A test of the board |
 
 Your project should end up like
-[this step's copy](https://github.com/Zafnok/shuyi-engine/tree/main/site/tutorial/02-board).
+[this step's copy](https://github.com/ibasho-corp/shuyi-engine/tree/main/site/tutorial/02-board).
 
 ## The level's file
 
@@ -111,16 +111,18 @@ kind of ground a name, and each kind of thing that stands on it:
 {% newcomer(to="rust", topic="`const`, tuple structs and arrays") %}
 `const` makes a fixed value. `TerrainId(0)` is a **tuple struct**: a struct
 whose fields have no names, here just wrapping a number, so that a terrain can never
-be mixed up with some other number. `[&str; 3]` is an **array** of exactly three
-pieces of text, and `&str` is borrowed text, as opposed to the owned `String`.
+be mixed up with some other number. `&["floor", "wall", "target"]` is an **array** of
+three pieces of text, borrowed: `&str` is borrowed text, as opposed to the owned `String`.
 {% end %}
 
-{% newcomer(to="rust", topic="`Option` and `?`") %}
-`pub fn terrain_named(name: &str) -> Option<TerrainId>` turns a word from the legend
-into a terrain, or `None` if there's no such word. The `?` at the end of the
-`position` line says: "if this is `None`, stop here and return `None`; if it's
-`Some`, carry on with what's inside". `?` is how Rust passes a problem up to whoever
-called, in a single character, and you'll use it constantly.
+`TerrainNames` is the engine's table of those names, in the order of the numbers:
+`"floor"` is `TerrainId(0)`, so it is `FLOOR`. The level's legend writes these words,
+and the table turns each back into its terrain.
+
+{% newcomer(to="rust", topic="`Option`") %}
+`TERRAIN_NAMES.named("wall")` gives an `Option<TerrainId>`: `Some(WALL)`, or `None`
+if there's no such word, as for `"lava"`. An `Option` is how Rust says "maybe a value",
+and you can't use what's inside without saying what happens when there's nothing.
 {% end %}
 
 {% newcomer(to="rust", topic="`enum`") %}
@@ -153,9 +155,14 @@ The **bundle** is your game's files, the ones `shuyi::files!` put inside it.
 {% newcomer(to="rust", topic="`Result`") %}
 `Result<Level, Vec<ContentError>>` is the other type you'll see everywhere.
 `Option` says "maybe a value". `Result` says "a value, or what went wrong": it's
-either `Ok(value)` or `Err(problem)`. The `?` works on these too, passing an `Err` up
-to the caller.
+either `Ok(value)` or `Err(problem)`. The `?` at the end of the `load` line says: "if
+this is an `Err`, stop here and pass it up to whoever called; if it's `Ok`, carry on
+with what's inside". `?` passes a problem up in a single character, and you'll use it
+constantly.
 {% end %}
+
+`|n| TERRAIN_NAMES.named(n)` is a closure: what `MapText` asks of each word in a
+legend, the terrain it names.
 
 {% newcomer(to="rust", topic="the turbofish and `let _`") %}
 `load::<Level>` fills in a generic by hand, to say which kind you want, a form of
@@ -256,30 +263,26 @@ height. This one leaves the top and bottom rows free for text:
 
 {{ snippet(step="02-board", file="crates/game/src/board.rs", anchor="looks") }}
 
-Each row here is one terrain, in the order `level.rs` numbered them. Each tile takes up
-*two cells*, side by side, because a cell is twice as tall as it is wide, so two make a
-square. Floor is two spaces, a wall is two blocks, and a target is `<>`. Then come two
-names from the palette, for the text color and the background.
+A `TerrainLooks` is the skin's half of the terrains: their names from `level.rs`, and
+a look for each. Each row here is one terrain, in the order `level.rs` numbered them.
+Each tile takes up *two cells*, side by side, because a cell is twice as tall as it is
+wide, so two make a square. Floor is two spaces, a wall is two blocks, and a target is
+`<>`. Then come two names from the palette, for the text color and the background.
+There must be one row for each name: with one too few or too many, the game doesn't
+compile.
 
 Try changing a wall's look. Only the first part of the row changes:
 
 {{ try_it(name="wall-look") }}
 
-To paint the terrains, the engine asks about them through a trait:
-
-{{ snippet(step="02-board", file="crates/game/src/board.rs", anchor="terrains") }}
-
-{% newcomer(to="rust", topic="`.get`, `.0` and `usize`") %}
-`TERRAIN_LOOKS.get(...)` gives an `Option`, since there might be no such row, and `?`
-handles that. `usize::from(id.0)` takes the number from inside the `TerrainId` (`.0`
-means the first field of a tuple struct), and turns it into the kind of number used for
-counting positions in a list, `usize`.
-{% end %}
+The names stay in `level.rs`, beside the rules, which read a level without ever
+drawing it; the looks stay here, with the screen. To paint a terrain, the engine's
+skin asks `TERRAINS` for its look.
 
 ### The skin
 
 {% newcomer(to="shuyi", topic="the grid kit, scenes and skins") %}
-The **grid kit** (`shuyi::ui::grid`) paints maps for you. You build a
+The **grid kit** (`shuyi::prelude::grid`) paints maps for you. You build a
 **scene**, plain data saying which terrain and which pieces are where, and a **skin**
 paints it. A `GlyphSkin` paints with characters, and a sprite skin paints with pictures.
 They take the same scene. So your rules and your scene are already ready for art.
@@ -431,7 +434,7 @@ many later messages. Fix the first and run it again.
 {% end %}
 
 Compare with
-[this step's copy](https://github.com/Zafnok/shuyi-engine/tree/main/site/tutorial/02-board)
+[this step's copy](https://github.com/ibasho-corp/shuyi-engine/tree/main/site/tutorial/02-board)
 when you're stuck.
 
 Press Enter on the title, and you'll see the picture from the top of this page. Note that

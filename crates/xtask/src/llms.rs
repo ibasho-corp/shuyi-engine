@@ -7,9 +7,15 @@
 //!   it shows, each `try_it` and `shot` by its pictures as images,
 //!   `engine_terms` by appendix A's table, and its links made absolute;
 //! - `llms.txt`: `site/llms-header.md`, the version and the commit, then the
-//!   links, a list per Learn section, the contract, the API docs, the
-//!   released versions' copies and the optional reading;
-//! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`];
+//!   links, a list per Learn section, the contract, the API docs (the
+//!   crates of `site/data/api.toml`, the list `cargo xtask api-text` writes
+//!   from, which this command holds to the packages under `crates/`, ticket
+//!   3955), the released versions' copies and the optional reading;
+//! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`],
+//!   warning within [`FULL_MARGIN_BYTES`] of it; a section with
+//!   `extra.lookup` (the problem codes, the guides) is its own page and a
+//!   list of its pages' links; a table's rows whose `New to` cell names only the
+//!   newcomers it leaves out go too (the glossary's, ticket 2886);
 //! - the contract's schemas at `/contract/schemas/v<N>/`, with an index.
 //!
 //! The URL rule is Zola's for names already in slug form, and only that: a
@@ -28,6 +34,7 @@ use pulldown_cmark::{Event, LinkType, Options as Extensions, Parser, Tag, TagEnd
 
 use crate::{api_text, book, tries};
 
+mod new_to;
 #[cfg(test)]
 mod tests;
 
@@ -35,14 +42,20 @@ mod tests;
 /// four bytes each. Raising it is a change in a PR, on purpose.
 pub const FULL_BUDGET_BYTES: usize = 400_000;
 
+/// How close under [`FULL_BUDGET_BYTES`] `llms-full.txt` may come before
+/// the command warns, in bytes: about one chapter of the book. PRs merged
+/// close together each fit on their own base and passed the budget
+/// together (ticket 2876); the warning says so while there is room to trim.
+pub const FULL_MARGIN_BYTES: usize = 20_000;
+
 /// The repository, as GitHub's addresses name it.
-const REPO: &str = "Zafnok/shuyi-engine";
+const REPO: &str = "ibasho-corp/shuyi-engine";
 /// Zola's content, from the repository's root.
 const CONTENT: &str = "site/content";
 /// The book's Codespace (ticket 2837, ADR-0126 §1), which each step's page
 /// links beside **Play this step**: `site/config.toml`'s `extra.codespace`,
 /// which `templates/chapter.html` reads.
-const CODESPACE: &str = "https://codespaces.new/Zafnok/shuyi-engine?devcontainer_path=.devcontainer/book/devcontainer.json&machine=basicLinux32gb";
+const CODESPACE: &str = "https://codespaces.new/ibasho-corp/shuyi-engine?devcontainer_path=.devcontainer/book/devcontainer.json&machine=basicLinux32gb";
 /// Learn's folder, from [`CONTENT`], as a section's folder is written.
 const LEARN: &str = "learn/";
 /// The newcomers whom `llms-full.txt` leaves out, a page written whole for
@@ -51,8 +64,10 @@ const LEARN: &str = "learn/";
 /// new to Shuyi, so `shuyi` stays in.
 /// A project's pages (a section with `extra.project = true`) are left out
 /// too: a project teaches people from nothing, and an agent has the
-/// chapters, the API docs and the steps' sources (ticket 2818). Both keep
-/// their twins and `llms.txt` lines.
+/// chapters, the API docs and the steps' sources (ticket 2818). So are the
+/// how-to pages (a section with `extra.skills = true`): an agent has the
+/// skills themselves, and their 174 KB would crowd [`FULL_BUDGET_BYTES`]
+/// (ticket 2843). All keep their twins and `llms.txt` lines.
 const NOT_FOR_AGENTS: [&str; 3] = ["programming", "games", "rust"];
 /// The book's code, which the `snippet` shortcode reads.
 const SNIPPETS: &str = "site/snippets";
@@ -116,6 +131,8 @@ pub struct Env<'a> {
     pub date: &'a dyn Fn(&str) -> Result<String, String>,
     /// The most `llms-full.txt` may weigh ([`FULL_BUDGET_BYTES`]).
     pub budget: usize,
+    /// How close under the budget it warns ([`FULL_MARGIN_BYTES`]).
+    pub margin: usize,
 }
 
 /// What [`run`] found: what fails it, and what it prints.
@@ -123,6 +140,9 @@ pub struct Env<'a> {
 pub struct Outcome {
     /// Every check that failed (empty means it passed).
     pub errors: Vec<String>,
+    /// What doesn't fail it but should be seen on the PR: the full file
+    /// near its budget.
+    pub warnings: Vec<String>,
     /// What it says, on stdout: the full file's size, the links it didn't
     /// check.
     pub notes: Vec<String>,
@@ -161,6 +181,7 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
             return out;
         }
     };
+    out.errors.extend(check_membership(root));
     let (pages, errors) = read_pages(root);
     out.errors.extend(errors);
     let sections = sections(&pages);
@@ -193,18 +214,13 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
         texts.push(text);
     }
 
+    // The book's projects and the how-to pages: out of the full file.
     let projects: Vec<&str> = pages
         .iter()
-        .filter(|page| page.is_section && page.project)
+        .filter(|page| page.is_section && matches!(page.kind, Kind::Project | Kind::Skills))
         .map(|page| page.folder.as_str())
         .collect();
-    // A twin's errors are named once, above: the full file's copy of it
-    // only leaves the passages out.
-    let in_full: Vec<String> = listed
-        .iter()
-        .filter(|page| for_agents(page, &projects))
-        .map(|page| twin(page, &site, &snippets, &NOT_FOR_AGENTS).0)
-        .collect();
+    let in_full = full_twins(&pages, &listed, &projects, &site, &snippets);
     let full = full_text(&facts, &in_full);
     // A twin's error is already named at its twin; the full file has only
     // its own start to add.
@@ -224,6 +240,16 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
              shorten Learn, or raise the budget in a PR that says why",
             full.len(),
             env.budget
+        ));
+    } else if full.len() + env.margin > env.budget {
+        out.warnings.push(format!(
+            "llms-full.txt is {} bytes, {} under its budget of {} (FULL_BUDGET_BYTES in \
+             crates/xtask/src/llms.rs), less than its margin of {}: a PR merged beside this one \
+             can pass the budget, so shorten Learn now, or raise the budget in a PR that says why",
+            full.len(),
+            env.budget - full.len(),
+            env.budget,
+            env.margin
         ));
     }
     out.errors
@@ -253,6 +279,61 @@ fn for_agents(page: &Page, projects: &[&str]) -> bool {
         .as_deref()
         .is_some_and(|to| NOT_FOR_AGENTS.contains(&to));
     !in_project && !for_newcomer
+}
+
+/// The twins `llms-full.txt` holds, in `listed`'s order: each page's for
+/// an agent ([`for_agents`]), without the passages for newcomers, and a
+/// lookup section's own page with the list of its pages in place of them
+/// ([`lookup_list`]). A twin's errors are named once, at its twin: these
+/// copies only leave the passages out.
+fn full_twins(
+    pages: &[Page],
+    listed: &[&Page],
+    projects: &[&str],
+    site: &Site,
+    snippets: &Path,
+) -> Vec<String> {
+    let lookups: Vec<&str> = pages
+        .iter()
+        .filter(|page| page.is_section && page.kind == Kind::Lookup)
+        .map(|page| page.folder.as_str())
+        .collect();
+    listed
+        .iter()
+        .filter(|page| for_agents(page, projects) && !looked_up(page, &lookups))
+        .map(|page| {
+            let mut text = twin(page, site, snippets, &NOT_FOR_AGENTS).0;
+            if page.is_section && page.kind == Kind::Lookup {
+                text.push_str(&lookup_list(page, listed, site.base));
+            }
+            text
+        })
+        .collect()
+}
+
+/// Whether `page` is one of a `lookups` section's pages, which
+/// `llms-full.txt` lists by its section ([`lookup_list`]) rather than
+/// holds. The section's own page is not.
+fn looked_up(page: &Page, lookups: &[&str]) -> bool {
+    !page.is_section && lookups.contains(&page.folder.as_str())
+}
+
+/// What `llms-full.txt` adds under a section with `extra.lookup`, whose
+/// pages are each read by name (the problem codes, which `cargo shuyi
+/// explain` prints one at a time, ticket 2876): a line for each of its
+/// pages in `listed`, its title linked to its twin at `base`.
+fn lookup_list(section: &Page, listed: &[&Page], base: &str) -> String {
+    let mut out = String::from(
+        "\nThis file lists this section's pages rather than holding them, as each is read on its \
+         own, by name:\n\n",
+    );
+    for page in listed
+        .iter()
+        .filter(|page| !page.is_section && page.folder == section.folder)
+    {
+        let _ = writeln!(out, "- [{}]({base}{}index.md)", page.title, page.url);
+    }
+    out
 }
 
 /// What [`run`] made, for [`write_site`].
@@ -297,7 +378,13 @@ fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) 
         }
     };
     let header = match fs::read_to_string(root.join(HEADER)) {
-        Ok(text) => text.replace("\r\n", "\n"),
+        Ok(text) => {
+            // Its install lines, on this build's base (ticket 3562).
+            let text = text.replace("\r\n", "\n");
+            let (text, errors) = expand_at(HEADER, &text, 1, &root.join(SNIPPETS), &facts.base);
+            out.errors.extend(errors);
+            text
+        }
         Err(e) => {
             out.errors.push(format!("{HEADER}: {e}"));
             String::new()
@@ -313,15 +400,34 @@ fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) 
         released: &released(public),
     });
     out.errors.extend(write(&public.join("llms.txt"), &llms));
-    let api_built = public.join("api").is_dir();
-    if !api_built {
+    // pages.yml puts cargo doc's in api/, and the change feed in changes/
+    // (ticket 3455).
+    let unbuilt: Vec<&str> = ["api/", "changes/"]
+        .into_iter()
+        .filter(|dir| !public.join(dir).is_dir())
+        .collect();
+    for dir in &unbuilt {
+        let held = if *dir == "api/" {
+            ", only held to site/data/api.toml's crates"
+        } else {
+            ""
+        };
         out.notes.push(format!(
-            "llms.txt: the API links weren't checked, since {} has no api/ (pages.yml puts cargo doc's there)",
+            "llms.txt: the links into {dir} weren't checked{held}, since {} has no {dir} (pages.yml writes it)",
             public.display()
         ));
     }
-    out.errors
-        .extend(check_links(&llms, facts, root, public, api_built));
+    let libs: Vec<&str> = crates.iter().map(|krate| krate.lib.as_str()).collect();
+    out.errors.extend(check_links(
+        &llms,
+        facts,
+        root,
+        public,
+        &Unbuilt {
+            dirs: &unbuilt,
+            api_libs: &libs,
+        },
+    ));
 }
 
 /// What `llms.txt` and `llms-full.txt` say they document.
@@ -385,8 +491,8 @@ struct Page {
     title: String,
     description: Option<String>,
     weight: i64,
-    /// A section's `extra.project`: it is one of the book's projects.
-    project: bool,
+    /// A section's kind, from its `extra`.
+    kind: Kind,
     /// `extra.newcomer`: the newcomer the whole page is written for.
     newcomer: Option<String>,
     /// `extra.step`: it is a step of one of the book's projects.
@@ -496,7 +602,7 @@ fn page(source: &str, shown: &str, text: &str) -> Result<Option<Page>, String> {
         title: front.title,
         description: front.description,
         weight: front.weight,
-        project: front.project,
+        kind: front.kind,
         newcomer: front.newcomer,
         step: front.step,
         rust: front.rust,
@@ -522,6 +628,23 @@ fn nearest(sections: &BTreeSet<String>, mut folder: &str) -> Option<String> {
     }
 }
 
+/// What a section is, as its `_index.md`'s `extra` says; a page's is
+/// [`Kind::Plain`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A section of the book or of Learn.
+    Plain,
+    /// `extra.project = true`: one of the book's projects, left out of
+    /// `llms-full.txt` ([`NOT_FOR_AGENTS`]).
+    Project,
+    /// `extra.lookup = true`: its pages are each read on their own, by
+    /// name, so `llms-full.txt` lists them ([`lookup_list`], ticket 2876).
+    Lookup,
+    /// `extra.skills = true`: the how-to pages, written from the skill
+    /// pack (ticket 2843), left out of `llms-full.txt` ([`NOT_FOR_AGENTS`]).
+    Skills,
+}
+
 /// What a page's front matter gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Front {
@@ -529,8 +652,8 @@ struct Front {
     description: Option<String>,
     weight: i64,
     draft: bool,
-    /// `extra.project`.
-    project: bool,
+    /// `extra.project`, or else `extra.lookup`.
+    kind: Kind,
     /// `extra.newcomer`.
     newcomer: Option<String>,
     /// Whether it has `extra.step`.
@@ -592,6 +715,12 @@ fn front_matter(shown: &str, text: &str) -> Result<Front, String> {
         .and_then(toml::Value::as_str)
         .ok_or_else(|| format!("{shown}:1: no `title` in its front matter"))?;
     let extra = table.get("extra").and_then(toml::Value::as_table);
+    let flag = |key: &str| {
+        extra
+            .and_then(|extra| extra.get(key))
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false)
+    };
     Ok(Front {
         title: title.to_owned(),
         description: table
@@ -606,10 +735,15 @@ fn front_matter(shown: &str, text: &str) -> Result<Front, String> {
             .get("draft")
             .and_then(toml::Value::as_bool)
             .unwrap_or(false),
-        project: extra
-            .and_then(|extra| extra.get("project"))
-            .and_then(toml::Value::as_bool)
-            .unwrap_or(false),
+        kind: if flag("project") {
+            Kind::Project
+        } else if flag("skills") {
+            Kind::Skills
+        } else if flag("lookup") {
+            Kind::Lookup
+        } else {
+            Kind::Plain
+        },
         newcomer: extra
             .and_then(|extra| extra.get("newcomer"))
             .and_then(toml::Value::as_str)
@@ -710,7 +844,8 @@ struct Site<'a> {
 }
 
 /// The twin of `page` without the passages marked for the newcomers
-/// `leave_out`, and every error making it. A page marked whole has its
+/// `leave_out`, nor its tables' rows marked for them in a `New to` column
+/// ([`new_to`]), and every error making it. A page marked whole has its
 /// label under its `Source:` line, and each passage left in is a
 /// blockquote under its label and topic (ADR-0090 §5).
 fn twin(page: &Page, site: &Site, snippets: &Path, leave_out: &[&str]) -> (String, Vec<String>) {
@@ -728,8 +863,14 @@ fn twin(page: &Page, site: &Site, snippets: &Path, leave_out: &[&str]) -> (Strin
         } else if let Some(exercise) = &part.exercise {
             exercised(exercise)
         } else {
-            let (text, part_errors) = expand(&shown, part.text, part.line, snippets);
+            let (text, part_errors) = expand_at(&shown, part.text, part.line, snippets, site.base);
             errors.extend(part_errors);
+            // A table's rows marked in its `New to` column, as a passage is
+            // (ticket 2886), before a marked passage is quoted; the errors
+            // come from the twin, whose `leave_out` is empty and which keeps
+            // every row.
+            let (text, row_errors) = new_to::without_rows_for(&shown, &text, leave_out);
+            errors.extend(row_errors);
             text
         };
         let text = match &part.mark {
@@ -829,11 +970,30 @@ fn quoted(mark: &book::Mark, text: &str) -> String {
     out
 }
 
+/// [`expand_at`] on the site at the install lines' own address.
+#[cfg(test)]
+fn expand(shown: &str, body: &str, first_line: usize, snippets: &Path) -> (String, Vec<String>) {
+    expand_at(
+        shown,
+        body,
+        first_line,
+        snippets,
+        crate::install_lines::SITE,
+    )
+}
+
 /// `body`, the text of `shown` from its line `first_line`, with Zola's
 /// shortcodes expanded, as Zola reads them: before the Markdown, so in code
-/// too. `snippet` becomes its code; the escaped form, `{{/*` … `*/}}`,
+/// too. `snippet` becomes its code, and `install_line` the install script's
+/// one-liner on the site at `base`; the escaped form, `{{/*` … `*/}}`,
 /// becomes plain `{{` … `}}`; any other is an error.
-fn expand(shown: &str, body: &str, first_line: usize, snippets: &Path) -> (String, Vec<String>) {
+fn expand_at(
+    shown: &str,
+    body: &str,
+    first_line: usize,
+    snippets: &Path,
+    base: &str,
+) -> (String, Vec<String>) {
     let mut out = String::with_capacity(body.len());
     let mut errors = Vec::new();
     let mut at = 0;
@@ -869,10 +1029,14 @@ fn expand(shown: &str, body: &str, first_line: usize, snippets: &Path) -> (Strin
             Some(Ok(call)) => {
                 at = open + 2 + call.len;
                 if opener == "{{"
-                    && matches!(call.name, "snippet" | "try_it" | "shot" | "engine_terms")
+                    && matches!(
+                        call.name,
+                        "snippet" | "try_it" | "shot" | "engine_terms" | "install_line"
+                    )
                 {
                     let expanded = match call.name {
                         "snippet" => snippet(call.args, snippets),
+                        "install_line" => install_line(call.args, base),
                         "try_it" => try_it(call.args, snippets),
                         "engine_terms" => engine_terms(call.args, snippets),
                         _ => shot(call.args, snippets),
@@ -1020,6 +1184,25 @@ fn snippet(args: &str, snippets: &Path) -> Result<String, String> {
 /// The `engine_terms` shortcode (`site/templates/shortcodes/engine_terms.md`,
 /// ticket 3413): appendix A's table, from `site/data/engine-terms.toml`
 /// beside `site/snippets`. It takes no argument.
+/// The `install_line` shortcode's code block on the site at `base`:
+/// `shell="sh"`, or `shell="powershell"` (ticket 3562), as its template
+/// (`site/templates/shortcodes/install_line.md`) writes it.
+fn install_line(args: &str, base: &str) -> Result<String, String> {
+    match args.split_whitespace().collect::<String>().as_str() {
+        "shell=\"sh\"" => Ok(format!(
+            "```bash\n{}\n```",
+            crate::install_lines::sh_at(base)
+        )),
+        "shell=\"powershell\"" => Ok(format!(
+            "```powershell\n{}\n```",
+            crate::install_lines::ps_at(base)
+        )),
+        _ => Err(format!(
+            "install_line: it takes `shell=\"sh\"` or `shell=\"powershell\"`, and was given `{args}`"
+        )),
+    }
+}
+
 fn engine_terms(args: &str, snippets: &Path) -> Result<String, String> {
     if !args.trim().is_empty() {
         return Err(format!(
@@ -1142,7 +1325,7 @@ fn whole(source: &str) -> Vec<&str> {
 
 /// The lines of `source` inside its first `anchor`, without the lines of
 /// other anchors; none when it has no such anchor, or it doesn't end.
-fn anchored<'a>(source: &'a str, anchor: &str) -> Option<Vec<&'a str>> {
+pub fn anchored<'a>(source: &'a str, anchor: &str) -> Option<Vec<&'a str>> {
     let begin = format!("// ANCHOR: {anchor}");
     let end = format!("// ANCHOR_END: {anchor}");
     let mut lines = Vec::new();
@@ -1326,7 +1509,11 @@ fn full_text(facts: &Facts, twins: &[String]) -> String {
          rest of the docs, are in {}llms.txt. It leaves out the book's projects, which teach people \
          from nothing, and the pages and passages written for a newcomer to programming, to making \
          games or to Rust: an agent has the chapters, the API docs and the projects' sources. It \
-         keeps the passages for a newcomer to Shuyi, each a blockquote under \"New to Shuyi?\".\n",
+         leaves out the how-to pages too, as an agent has the skill pack they are written from. It \
+         keeps the passages for a newcomer to Shuyi, each a blockquote under \"New to Shuyi?\". \
+         A section whose pages are each read on their own, by name, as the problem codes are \
+         (`cargo shuyi explain <code>` prints one), keeps its own page here and lists its pages \
+         under it, each title linked to its page.\n",
         facts.version, facts.commit, facts.date, facts.base
     );
     for twin in twins {
@@ -1344,52 +1531,43 @@ struct Crate {
     description: String,
 }
 
-/// Every `shuyi` and `shuyi-*` package in `crates/*/Cargo.toml`, by
-/// rustdoc's folder name.
+/// The crates of `site/data/api.toml`, the one list of the crates whose API
+/// the site documents (ticket 3955), sorted by rustdoc's folder name: each
+/// with the `description` of the package under `crates/` its row names
+/// ([`api_text::row_package`]).
 fn api_crates(root: &Path) -> Result<Vec<Crate>, Vec<String>> {
-    let entries = fs::read_dir(root.join("crates")).map_err(|e| vec![format!("crates/: {e}")])?;
+    let rows = api_text::site_rows(root).map_err(|e| vec![e])?;
+    let packages = api_text::engine_packages(root)?;
     let mut crates = Vec::new();
     let mut errors = Vec::new();
-    for entry in entries.flatten() {
-        let manifest = entry.path().join("Cargo.toml");
-        if !manifest.is_file() {
-            continue;
+    for row in &rows {
+        match api_text::row_package(row, &packages) {
+            Ok(package) => crates.push(Crate {
+                lib: row.name.clone(),
+                description: package.description.clone(),
+            }),
+            Err(e) => errors.push(e),
         }
-        let shown = format!("crates/{}/Cargo.toml", entry.file_name().to_string_lossy());
-        let table = match read_toml(&manifest, &shown) {
-            Ok(table) => table,
-            Err(e) => {
-                errors.push(e);
-                continue;
-            }
-        };
-        let package = table.get("package");
-        let Some(name) = package
-            .and_then(|p| p.get("name"))
-            .and_then(toml::Value::as_str)
-        else {
-            continue;
-        };
-        if name != "shuyi" && !name.starts_with("shuyi-") {
-            continue;
-        }
-        let lib = table
-            .get("lib")
-            .and_then(|lib| lib.get("name"))
-            .and_then(toml::Value::as_str)
-            .map_or_else(|| name.replace('-', "_"), str::to_owned);
-        let description = package
-            .and_then(|p| p.get("description"))
-            .and_then(toml::Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
-        crates.push(Crate { lib, description });
     }
     crates.sort_by(|a, b| a.lib.cmp(&b.lib));
     if errors.is_empty() {
         Ok(crates)
     } else {
         Err(errors)
+    }
+}
+
+/// What [`api_text::check_rows`] finds between `site/data/api.toml` and the
+/// packages under `crates/` at `root`: the membership check, held here, in a
+/// command CI's `site` job runs on every PR (ticket 3955).
+fn check_membership(root: &Path) -> Vec<String> {
+    let rows = match api_text::site_rows(root) {
+        Ok(rows) => rows,
+        Err(e) => return vec![e],
+    };
+    match api_text::engine_packages(root) {
+        Ok(packages) => api_text::check_rows(&rows, &packages),
+        Err(errors) => errors,
     }
 }
 
@@ -1526,10 +1704,10 @@ fn llms_txt(listing: &Listing) -> String {
         "This copy documents Shuyi Engine {} at commit [`{short}`](https://github.com/{REPO}/commit/{}), \
          of {}. It follows the `main` branch and changes with each merge, so a game on a released \
          version reads its version's copy, under *Released versions*. Each page listed under \
-         Learn's sections, but a project's, which teaches people from nothing, and a page written \
-         whole for a newcomer to programming, to making games or to Rust, is also in one file, \
+         Learn's sections, but a project's, which teaches people from nothing, a how-to page, \
+         written from the skill pack an agent has, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, \
          without its passages for those newcomers, [llms-full.txt]({base}llms-full.txt): {} bytes, \
-         about {} tokens.",
+         about {} tokens. A page read by name, a problem code's, is only listed there, by its title.",
         facts.version,
         facts.commit,
         facts.date,
@@ -1556,6 +1734,12 @@ fn llms_txt(listing: &Listing) -> String {
          on a game, each with a typed input and a typed answer, on the command line or over MCP\n\
          - [Its schemas, version {version}]({base}contract/schemas/v{version}/index.md): the JSON \
          Schema of each operation's input and answer\n\
+         \n## Changes\n\n\
+         - [The change feed]({base}changes/index.md): what a game sees change, as it lands on \
+         `main`, newest first: each signature changed, removed or added, each `Breaking:` and \
+         `Behaviour:` line, and how a game's code moves over a break; search it for your \
+         `Cargo.lock`'s engine commit\n\
+         - [The same as JSON]({base}changes/changes.json): every entry, with each commit and field\n\
          \n## API\n\n\
          Each crate's API is rustdoc's HTML, and its items as text: a line each, its signature, \
          its first doc sentence and the names other engines use for it (its doc aliases), to read \
@@ -1588,15 +1772,36 @@ fn llms_txt(listing: &Listing) -> String {
     out
 }
 
+/// The folders of the site `pages.yml` alone writes, which a build in CI's
+/// `site` job has not: `llms.txt`'s links into them aren't checked against
+/// `public`. A link into `api/` is still held to the crates of
+/// `site/data/api.toml` (ticket 3955).
+struct Unbuilt<'a> {
+    /// The folders, each with its `/` (`api/`, `changes/`).
+    dirs: &'a [&'a str],
+    /// The rustdoc names of `api.toml`'s crates.
+    api_libs: &'a [&'a str],
+}
+
+/// The rustdoc name an API link's `path` (`api/<lib>/index.html` or
+/// `api/<lib>.txt`) names, if it is one of those.
+fn api_link_lib(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("api/")?;
+    rest.strip_suffix("/index.html")
+        .or_else(|| rest.strip_suffix(".txt"))
+        .filter(|lib| !lib.is_empty() && !lib.contains('/'))
+}
+
 /// Every link of `llms` that names no file: one to the site, in `public`
-/// (one to the API docs only when `api_built`), and one to the repository
-/// at the commit, in the checkout at `root`.
+/// (but one into a folder of `unbuilt`, and there an API link to a crate
+/// of no row of `api.toml`), and one to the repository at the commit, in
+/// the checkout at `root`.
 fn check_links(
     llms: &str,
     facts: &Facts,
     root: &Path,
     public: &Path,
-    api_built: bool,
+    unbuilt: &Unbuilt,
 ) -> Vec<String> {
     let at_commit = [
         raw_url(facts),
@@ -1615,7 +1820,16 @@ fn check_links(
             if path.is_empty() || path.ends_with('/') {
                 path.push_str("index.html");
             }
-            if (api_built || !path.starts_with("api/")) && !public.join(&path).is_file() {
+            let unchecked = unbuilt.dirs.iter().any(|dir| path.starts_with(dir));
+            if unchecked && unbuilt.dirs.contains(&"api/") && path.starts_with("api/") {
+                // Its shape, as pages.yml will write it: a crate of the list.
+                if !api_link_lib(&path).is_some_and(|lib| unbuilt.api_libs.contains(&lib)) {
+                    errors.push(format!(
+                        "llms.txt:{line}: {dest_url} names no crate of site/data/api.toml \
+                         (api/<crate>/index.html or api/<crate>.txt, which pages.yml writes)"
+                    ));
+                }
+            } else if !unchecked && !public.join(&path).is_file() {
                 errors.push(format!(
                     "llms.txt:{line}: {dest_url} names no file in {}",
                     public.display()

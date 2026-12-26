@@ -62,6 +62,19 @@
     }
   })();
 </script>
+<script>
+  // The mouse's other buttons are the game's keys (2415, ADR-0213): no
+  // browser menu on a right click over the canvas, and no leaving the page
+  // on the back and forward buttons, which a browser acts on as they come
+  // up.
+  (function () {
+    const canvas = document.querySelector("#glcanvas");
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("mouseup", (e) => {
+      if (e.button === 3 || e.button === 4) e.preventDefault();
+    });
+  })();
+</script>
 <script src="mq_js_bundle.js"></script>
 <!-- The JS objects some of our plugins hand strings and bytes across with. -->
 <script src="sapp_jsutils.js"></script>
@@ -69,9 +82,12 @@
 <script src="storage.js"></script>
 <!-- Controllers (0219): our own plugin over the browser's Gamepad API. -->
 <script src="gamepad.js"></script>
+<!-- The mouse's back and forward buttons (2419): our own plugin over the
+     canvas's mouse events, which miniquad's bundle reads as one button. -->
+<script src="mouse.js"></script>
 <!-- The system's languages (2349): our own plugin over navigator.languages. -->
 <script src="languages.js"></script>
-<!-- Sound output (3031): our own plugin over Web Audio, for the in-house sound. -->
+<!-- Sound output (3031): our own plugin over Web Audio. -->
 <script src="sound.js"></script>
 <!-- Files the player keeps (3309): a download, and the browser's file picker
      for a file the game asks for; our own plugin, after sapp_jsutils.js. -->
@@ -83,6 +99,9 @@
      streamed in the order the bake laid them, the game started once their
      index has arrived; our own plugin, after sapp_jsutils.js. -->
 <script src="pack-file.js"></script>
+<!-- WebSockets (2522): our own plugin over the browser's WebSocket, which a
+     debug build's live link dials out on when the page's hash asks. -->
+<script src="net.js"></script>
 <script>
   // Note: `mq_js_bundle.js` already declares a top-level `canvas` (and runs
   // in strict mode), so re-declaring it here — even as a plain `var` — would

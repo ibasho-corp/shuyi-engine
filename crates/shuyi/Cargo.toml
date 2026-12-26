@@ -7,6 +7,38 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/shuyi"
+keywords = ["game", "engine", "2d", "gamedev", "deterministic"]
+categories = ["game-engines", "game-development"]
+# `.package/` holds the module catalog, copied from outside this folder: a
+# game on crates.io's engine has no checkout to read it from (ADR-0261). Git
+# ignores it, so only an `include` packages it. The tests stay out.
+include = ["/.package/**", "/src/**", "/LICENSE-*"]
+# The crates.io page of the crate a game depends on is the engine's
+# README, whose install section recommends the engine's sidecar install
+# (ADR-0248).
+readme = "../../README.md"
+
+# What docs.rs documents: the features the API gate checks, its entry
+# in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
+# list to (ticket 2872). `--cfg docsrs` labels each item with them.
+[package.metadata.docs.rs]
+features = [
+    "std",
+    "app",
+    "schema",
+    "script",
+    "net",
+    "procgen",
+    "ecs",
+    "system-languages",
+    "grid",
+    "dialogue",
+    "cinematic",
+    "bots",
+]
+rustdoc-args = ["--cfg", "docsrs"]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints]
 workspace = true
@@ -17,17 +49,42 @@ workspace = true
 # joins the frame loop, its line in `enabled_modules` (ADR-0009 §6). `cargo xtask
 # check-modules` fails on a feature with no catalog row. `std` and `app` are
 # the default engine's, no modules: a game on a device with neither, such as
-# the Playdate, turns the default features off (ADR-0062).
+# the Playdate, turns the default features off (ADR-0062). So are the
+# default engine's kits, `grid`, `dialogue`, `cinematic` and `bots`, on by
+# default (ADR-0173).
+# So is `in-house-sound`, which chooses nothing any more.
 [features]
-default = ["std", "app", "system-languages"]
-std = ["shuyi-core/std", "shuyi-assets/std", "shuyi-ui/std", "shuyi-platform/std"]
+default = ["std", "app", "system-languages", "grid", "dialogue", "cinematic", "bots", "in-house-sound"]
+std = ["shuyi-core/std", "shuyi-assets/std", "shuyi-ui/std", "shuyi-platform/std", "shuyi-procgen?/std", "shuyi-ecs?/std"]
 app = ["std", "dep:shuyi-app"]
+# `in-house-sound`: chooses nothing. It put the engine's own sound in quad-snd's
+# place while both were there, and its name stays for good, on by default, as a
+# game may name it (ADR-0252 §2, ticket 3079). It still turns `app` on, as it did.
+in-house-sound = ["app"]
 # `system-languages`: the macroquad backend reads the system's preferred
 # languages on a desktop (`sys-locale`, ticket 2349), so a new player starts
 # in the system's language when the game has it. On by default; a game
 # turns it off with `default-features = false` and `features = ["std",
 # "app"]`, and then starts in its source language until the player picks.
 system-languages = ["app", "shuyi-app?/system-languages"]
+# The default engine's kits (ADR-0173), parts of the default crates that
+# some kinds of game don't use, each on by default and each without `std`.
+# A game that turns the default features off names the kits it uses; a build
+# without one compiles less, and nothing else changes.
+# `grid`: the tactics kit's grid map (`ui::grid`) and the prelude's `grid`
+# domain.
+grid = ["shuyi-ui/grid", "shuyi-platform/grid"]
+# `dialogue`: a `.dlg` scene played one text box at a time (`ui::dialogue`)
+# and the writer's dialogue preview (`BasicGame::preview_start`,
+# `run_dialogue_preview`).
+dialogue = ["shuyi-ui/dialogue", "shuyi-platform/dialogue", "shuyi-app?/dialogue"]
+# `cinematic`: a timeline of shots drawn from the time alone
+# (`ui::cinematic`) and the debug screens' scene camera.
+cinematic = ["shuyi-ui/cinematic"]
+# `bots`: the bots that play a turn game, plan, play tests and balance a
+# stage (`core::bots`), the threat areas (`core::threat`), and their items
+# in the preludes.
+bots = ["shuyi-core/bots", "shuyi-platform/bots"]
 # `schema`: the engine's types describe their shapes with `schemars`
 # (ADR-0084 §2), for a game's tools: a game's `tools` feature turns it on,
 # and a shipped game builds no schema.
@@ -36,9 +93,25 @@ schema = ["shuyi-core/schema", "shuyi-ui/schema", "shuyi-platform/schema"]
 # so no `Module`. It needs `std`.
 script = ["std", "dep:shuyi-script"]
 # `shuyi-net` (ADR-0155): the transport a game's online play talks
-# through, and an in-memory network for its tests; a library, so no
-# `Module`. It needs `std`.
-net = ["std", "dep:shuyi-net"]
+# through, an in-memory network for its tests, and lockstep for turn games
+# with its `net` channel of the debug view (`shuyi-net`'s `debug`, ADR-0215);
+# a library, so no `Module`. It needs `std`. With `app`, it also turns on the backend's
+# WebSocket client, and `net::connect` links a game to a server over it
+# (ticket 2617). Off by default (rule 13): the client adds about 1.6 MB to
+# a stripped release game that connects (snake on 2026-11-30: +1,607,168
+# bytes on Windows GNU, 5,102,592 to 6,709,760; +1,688,440 on Linux,
+# 5,411,928 to 7,100,368), and about 18 KB to its web build's `.wasm`
+# (+18,215 bytes before wasm-opt, ticket 1142), where it is the browser's
+# own WebSocket.
+net = ["std", "dep:shuyi-net", "shuyi-net/debug", "shuyi-app?/net"]
+# `shuyi-procgen` (ADR-0185): maps made from a seed, noise in integers; a
+# library the rules call, so no `Module`. It builds without `std`.
+procgen = ["dep:shuyi-procgen"]
+# `shuyi-ecs` (ADR-0189): an ECS a stage keeps its things in, beside the
+# default arena; a library the rules call, so no `Module`. It builds
+# without `std`. Off by default (rule 13): it adds about 18 KB to a web
+# build's `.wasm` (ticket 2904's harness), and no crate but itself.
+ecs = ["dep:shuyi-ecs"]
 
 [dependencies]
 shuyi-core = { workspace = true }
@@ -47,6 +120,8 @@ shuyi-ui = { workspace = true }
 shuyi-platform = { workspace = true }
 shuyi-script = { workspace = true, optional = true }
 shuyi-net = { workspace = true, optional = true }
+shuyi-procgen = { workspace = true, optional = true }
+shuyi-ecs = { workspace = true, optional = true }
 
 # The macroquad backend, on every target with a window. WASI has none, and
 # macroquad's web callbacks there are imports nothing provides: a game's
@@ -56,5 +131,17 @@ shuyi-net = { workspace = true, optional = true }
 shuyi-app = { workspace = true, optional = true }
 
 [dev-dependencies]
+# `net`, so the tests (and the mutants of CI, which build each package with
+# its default features) always build `net::connect` and its adapter.
+shuyi = { path = ".", features = ["net"] }
 # The toy game, to install every module on.
 shuyi-ui = { path = "../ui", features = ["toy"] }
+# The Harness the crate root's example drives its game with (ticket 2842).
+shuyi-platform = { path = "../platform", features = ["harness"] }
+
+# The echo server `net::connect`'s test talks to (`tests/net.rs`).
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# A port held that refuses a connection (`tests/net.rs`, through the CLI's
+# `test_port`, ticket 4237). MIT OR Apache-2.0; in the lock through tokio.
+socket2 = { version = "0.6", default-features = false }

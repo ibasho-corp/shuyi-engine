@@ -1,11 +1,12 @@
 ---
 id: "3325"
-title: "Parked: shuyi-gpu, the 2D renderer over wgpu: textures, batched quads in one shader, blends, clips, targets and read-back, tested headless"
+title: "shuyi-gpu, the 2D renderer over wgpu: textures, batched quads in one shader, blends, clips, targets and read-back, tested headless"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["3079"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 3325 — shuyi-gpu, the 2D renderer over wgpu
 
-> **Parked** (Nick, 2026-11-22, `docs/decisions.md`): written by research 3034, whose research alone he unparked. The build waits for the MVP with the rest of the in-house platform layer (2026-10-19), and for 3079 (quad-snd removed), so it never closes the way back on sound (ADR-0068).
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -30,6 +31,15 @@ vertices), drawing from at most 22 textures with at most 58 texture
 switches in the painter's order. So the renderer is a batcher of
 textured, coloured quads with one WGSL shader and one pipeline per blend
 state (ADR-0136 §1–§2).
+
+**From 4127 (done):** since that research a sprite may also mark one of
+its buffer's masks, or be drawn only inside a mask or on its edge
+(`shuyi_ui::frame::Masking`). `crates/app/src/render/masks.rs` does it
+with a texture the size of the surface and a shader that reads it. The
+render card draws such sprites, and 3326 must pass the card through this
+renderer, so this renderer needs masks.
+
+Amended 2026-12-22 (audit): the renderer gains masks, planned in the split's ticket, and its `Blend` is its own type, as it depends on no `shuyi-*` crate.
 
 ## Nick input
 
@@ -70,20 +80,37 @@ None.
     texture), with an optional clear colour and its quads.
   - `Quad`: destination rectangle in the target's pixels (`f32`), source
     rectangle in the texture's texels, texture, colour (RGBA, multiplied
-    into the texel), `flip_x`, `Blend` (`Over`, `Add`, `Multiply`) and
-    an optional clip rectangle in whole pixels.
+    into the texel), `flip_x`, `Blend`, an optional mask (below) and an
+    optional clip rectangle in whole pixels.
+  - `Blend` is this crate's own enum, `Over`, `Add` and `Multiply`
+    (ADR-0136 §2's names). 3326's `paint.rs` maps
+    `shuyi_ui::frame::Blend` to it.
+  - **Masks.** A pass of kind *marks* draws into a `TargetId` white
+    wherever a quad's texel has an alpha above 0, and nothing elsewhere.
+    A quad's `mask: Option<QuadMask>` holds that target and a `reach` in
+    whole pixels. With a reach of 0 the quad is drawn only where the mask
+    is set. Above 0 it is drawn only where the mask is set and one of the
+    four pixels `reach` away (left, right, up, down) isn't: the mask's
+    edge. A pixel past the pass's area reads the nearest one in it. These
+    are `masked_material`'s rules in `masks.rs`.
+  - **From 2337 (done):** the renderer draws a sprite's `Paint::Tinted`
+    (its colour is the quad's, never a recoloured texture) and `blend`,
+    and a rectangle's `opacity` and `blend`, to
+    `shuyi_ui::frame::blend`'s integer rules, within a step a channel,
+    as `shuyi-app` does; 2392's render card holds them.
   - `Gpu::draw(&Frame)` draws a frame and presents it;
     `Gpu::read(target) -> Rgba` reads a target back, top row first.
 - **The batcher:** the frame's quads in order, into one vertex buffer
   and one `u32` index buffer per frame (grown by doubling, never
   shrunk), four vertices and six indices a quad, 20 bytes a vertex
   (position, texel coordinate, colour). Consecutive quads with the same
-  texture, blend and clip are one draw call. Pure code over plain data,
-  tested without a GPU.
-- **One shader**, `src/quad.wgsl`, from the WGSL specification: the
-  texel times the vertex colour. Pipelines: one per blend state and
-  target format, made at start. Over is `SrcAlpha`, `OneMinusSrcAlpha`;
-  Add is `SrcAlpha`, `One`; Multiply is `Dst`, `Zero` over a colour the
+  texture, blend, clip and mask (its target and its reach) are one draw
+  call. Pure code over plain data, tested without a GPU.
+- **One shader file**, `src/quad.wgsl`, from the WGSL specification: the
+  texel times the vertex colour, and two more entry points for the marks
+  and for a masked quad. Pipelines: one per entry point, blend state and
+  target format it is used with, made at start. Over is `SrcAlpha`,
+  `OneMinusSrcAlpha`; Add is `SrcAlpha`, `One`; Multiply is `Dst`, `Zero` over a colour the
   shader mixes toward white by the alpha. The screen's format is a
   non-sRGB one the surface offers (`Bgra8Unorm` or `Rgba8Unorm`), so
   blending is in the same values as the raster's integer rules
@@ -112,11 +139,15 @@ None.
 - Reading wgpu's source to copy it; its documentation and examples are
   fair to read (ADR-0021 §2). Never miniquad's.
 
-**Estimated size:** about 1,700 lines (code 1,050, tests 500, docs 150).
+**Estimated size:** about 1,850 lines (code 1,130, tests 560, docs 160;
+estimated: 150 of them are the masks').
 
-**Split:** past 1,000 lines, split off the Add and Multiply blends and
-the targets a later pass samples (steps 5 and 6, but the screen-sized
-target the read-back uses) into a new ticket.
+**Split:** past 1,000 lines, split off the Add and Multiply blends, the
+targets a later pass samples and the masks, which need such a target
+(steps 5 and 6, but the screen-sized target the read-back uses) into a
+new ticket. The size says this will happen, so write it in the first
+hour, and put its id in 3326's `blocked_by`: the render card needs all
+three.
 
 ## Implementation steps
 
@@ -138,8 +169,9 @@ target the read-back uses) into a new ticket.
    the buffers and draw ranges.
 5. `quad.wgsl` and the pipelines; draw a `Frame`'s passes in one command
    buffer, the clip as a scissor rectangle.
-6. Targets, and `read`.
-7. Tests (below), the `render` job's steps, the wasm build, the README.
+6. Targets, and `read`; then the marks pass and the masked quads.
+7. Tests (below), the `render` job's steps, the wasm build, the README,
+   and a line on masks in an ADR that amends ADR-0136 §1 and §2.
 
 ## Acceptance criteria
 
@@ -150,7 +182,10 @@ target the read-back uses) into a new ticket.
       reached only through `raw`, hidden.
 - [ ] A frame of 3,600 quads in the order of a game's frame (cell fills,
       glyphs, sprites from 22 textures) is one vertex and one index
-      buffer and as many draw calls as texture switches, by a test.
+      buffer and as many draw calls as texture switches, by a test: masks
+      a frame doesn't use cost it no draw call.
+- [ ] A quad inside a mask, one on its edge at a reach of 1 and of 2, and
+      one whose edge meets the picture's side give the expected pixels.
 - [ ] On lavapipe and on llvmpipe's GL, in the `render` job: nearest
       sampling, the colour multiply, `flip_x`, a clip, each blend, a
       target drawn into and sampled, and read-back give the expected
@@ -164,7 +199,7 @@ target the read-back uses) into a new ticket.
 ## Tests required
 
 - Unit: the backend order per platform; the batcher (merging, the
-  break on a texture, a blend or a clip, the vertices of a flipped
+  break on a texture, a blend, a clip or a mask, the vertices of a flipped
   quad, the buffers' growth).
 - Pixel: the cases above, on a software adapter, in the `render` job.
   Outside it, a test that finds no adapter says so and passes; the job

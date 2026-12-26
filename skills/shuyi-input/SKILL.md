@@ -1,6 +1,6 @@
 ---
 name: shuyi-input
-description: Input on Shuyi Engine — a game's code reacts to actions, never keys, and every key and button is the player's to rebind. Covers the keymap file, actions of the game's own, help text that names the player's keys, controllers, targets without a keyboard, and the checks that catch a hard-coded key. Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Not for building a screen itself (shuyi-screen) or for the rest of the checks before a commit (shuyi-gates).
+description: Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Covers actions never keys, the keymap, help text, controllers, targets without a keyboard. Not for building a screen (shuyi-screen) or the other checks before a push (shuyi-gates).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -69,6 +69,13 @@ the player's keymap.
    repeat: (delay_ms: 300, interval_ms: 70),
    ```
 
+   Two buttons pressed together are a chord (`"RightTrigger+West"`). A
+   button listed in `layer_buttons: ["RightTrigger"]` is a layer button:
+   held first as long as you like, it gives its chords' other buttons a
+   second meaning, and tapped alone it gives its own action on release.
+   A guide while it is held reads `InputState::held_layer` and
+   `Keymap::chords_with`.
+
    Plain `Escape` and `Delete` may not appear: the rebinding screen keeps
    them (Escape backs out of a capture, Delete empties a slot). `cargo
    shuyi check` reads the file, and names a wrong one by its line.
@@ -131,21 +138,78 @@ the player's keymap.
    frame's presses and releases until a step runs, gives each to exactly
    one step, and never gives a key repeat to a step.
 9. **Pointing is never the only way.** A screen hands its menu the
-   frame's pointer beside its actions (`Menu::point_with_sound`), and a
+   frame's pointer beside its actions (`Menu::point_with_sound`; a
+   question `Ask::point`, the letter grid `NameEntry::point`, a list of
+   its own the wheel through `ListCursor::scroll_by`), and a game's own
+   painter records the same hit areas as the engine's (`grid_item(row,
+   col)` for a cell of a table), and a
    grid screen turns a click on a tile (`GridSkin::tile_at`) into what
    Confirm does there. Nothing binds the pointer, and it never enters a
-   command: the command sent is the one a key would send.
+   command: the command sent is the one a key would send. A screen never
+   times a press itself: `PointerInput::repeats` counts the held press's
+   repeats this frame (the keymap's repeat, while it stays on the hit
+   area it began on), `double_clicked` is the hit area of a double
+   click, on its second press (the target's `input.double_click_ms` and
+   `input.double_click_px`), and
+   `wheel_x` is the wheel sideways, positive to the right.
+   The cursor
+   stays shown on a screen that records a hit area and is a hand over
+   one a click chooses, with no code; a screen asks for another shape
+   for a frame with `ctx.set_cursor(CursorShape::Text)` in its update.
+10. **The other mouse buttons and the modifiers are keys.** A keymap
+    binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
+    `Shift`, `Ctrl` and `Alt` like any key, never shifted
+    (`Shift+MouseRight` is refused). A shift-click is a click whose
+    `PointerInput::held` has the game's own Shift-like action, never
+    a check of the Shift key. `MouseBack` and `MouseForward` go down
+    only on the web and on Windows: an action bound to one has another
+    key too.
 
 ## The short path's actions, and leaving them
 
 A game made with `shuyi new` plays with `UiAction`'s six moves: `Up`,
 `Down`, `Left`, `Right`, `Confirm` and `Cancel`, every one required and
-rebindable, the four moves repeating while held. The engine's own
+rebindable, the four moves repeating while held. Its `stages::Action`
+names them; a game made with several perspectives whose flow has a door
+plays with `stages/door.rs`' `Action` instead, the six moves and
+`Travel`, which `files/keymap.ron` binds like the others. The engine's own
 screens and widgets (menus, the options and key bindings screens) react
 to them too.
 
-A game that needs more (a jump, a debug key, a map's own keys) writes
-its own action enum and implements `ActionSet` for it:
+A game that needs more (a jump, an undo, a map's own keys) writes its
+actions with `shuyi::action_set!` (in the prelude): the six, then its own,
+each with its doc, `: repeat` on one that repeats while held, and
+`: optional` on one the player may leave with no key (a shortcut the
+game also offers on screen); `: optional repeat` is both:
+
+```text
+shuyi::action_set! {
+    /// Everything a player can ask for.
+    pub enum Action: UiAction + {
+        /// Take back the last move.
+        Undo: repeat,
+        /// Show or hide the grid.
+        ToggleGrid: optional,
+    }
+}
+```
+
+It writes the enum and its `ActionSet`: the six as `UiAction` has them
+(the menus' moves, the four directions repeating, plain `Escape`
+cancelling, all in the engine, so the game's code names no key), its own
+with no `ui`, every action rebindable, and required unless its line says
+`optional`, named in the keymap
+file by its variant (`Undo`), and labelled on the Key bindings screen by
+the text key `key_bindings.action.<name in snake case>`
+(`key_bindings.action.undo`, `NextUnit` → `next_unit`), which the
+language file gives words. A game that saves its actions writes
+`#[derive(Serialize, Deserialize)]` above the enum. Anything else after
+an action (`repeat optional` too) is a compile error naming it. The
+keymap file still lists an optional action, with `[]` where it has no
+key.
+
+A set the macro doesn't write (actions that share a key, one the player
+can't rebind, a jump the menus take for Confirm) implements `ActionSet` by hand, the long form:
 
 - `ALL`, every action in order, and `name`, each one's name in the
   keymap file and the saved bindings;
@@ -154,22 +218,36 @@ its own action enum and implements `ActionSet` for it:
 - `group`: which actions may share a key (`()` when none may);
 - `ui`: the `UiAction` an engine widget takes it for, if any, so menus
   keep working;
-- `fixed_keys`: the keys every keymap has on top of the player's.
+- `fixed_keys`: the keys every keymap has on top of the player's. A
+  game's code names no key, so a fixed key lives in a file its
+  `shuyi.ron`'s `check_keys` lists in `key_files`;
+- `label_key`, optional: the text key of each action's label on the Key
+  bindings screen.
 
 Then the game's data is `BasicData<MyAction, stages::Own>`, its
-`BasicGame<MyAction, stages::Own>`, and `files/keymap.ron` names every
-action of `ALL`. An engine screen declares the game's actions for the
+`BasicGame<MyAction, stages::Own>` (with `stages::Action` naming
+`MyAction`, so the stages use it too), and `files/keymap.ron` names every
+action of `ALL`. A game with a door between two stages keeps `Travel`:
+`stages::door` hands the flow `Action::Travel`, so `MyAction` grows the
+door's `Action` (`stages/door.rs`) or has a `Travel` of its own, and the
+keymap keeps its keys. An engine screen declares the game's actions for the
 `UiAction`s it reacts to with `ui_actions` (`shuyi::ui::input`).
 
 ## The player's keys
 
 The player rebinds on the engine's Key bindings screen
-(`KeyBindingsScreen::new(ctx, rows)`, `shuyi::ui::screens::key_bindings`):
-three key slots per action in each layout, three button slots, saved for
-the player. It refuses to close while a required action has no key or
+(`shuyi::ui::screens::key_bindings`). `KeyBindingsScreen::all(ctx)` lists
+every action with a `label_key` (each one `action_set!` writes): those
+that must keep a key under their heading, then the others. A set written
+by hand gives its rows instead, `KeyBindingsScreen::new(ctx, &ROWS)`, each
+`(action, text key, RowGroup)`, a `RowGroup::Shared` for a key group of
+its own. The screen has three key slots per action in each layout, three
+button slots, saved for the player. It refuses to close while a required action has no key or
 no button. A keymap file with several `layouts` lets the player pick one
 on the layout picker; `layout_picker` names the keys that work before
-one is picked.
+one is picked. A game with no picker returns its layout from
+`GameData::default_layout`: every profile that never picked one plays
+with it (a game on the short path gets its keymap file's first).
 
 ## Targets without a keyboard
 
@@ -180,6 +258,29 @@ the buttons of the keymap file's table named after it, `targets: {
 buttons. When they don't fit, redesign the screen: the engine never
 folds actions onto fewer buttons to make a game fit.
 
+## A game that takes no controller
+
+A game played with its keys and the pointer alone (an idle game, a text
+game) says so once, where it is built: `.no_controller()` on the `BasicGame`
+its `game()` returns (the short path), or
+`fn takes_controller(&self) -> bool { false }` in a `GameData` of its
+own. Then:
+
+- the Key bindings screen shows keys alone, with no row to switch to the
+  buttons, and closes once each required action has a key;
+- text that names an action names its key, whatever the player last
+  touched;
+- the keymap file keeps its `pad` table, with `[]` for each action. A
+  button it still binds still acts: the statement hides the buttons, it
+  doesn't turn them off;
+- `cargo shuyi check --target <id>` checks no buttons, and fails with
+  `SH3027` on a target that has no keyboard, which nothing plays the
+  game on.
+
+A screen of the game's own that shows controller help asks
+`ctx.shows_controller()`: `false` only for such a game on a target with
+a keyboard.
+
 ## Tests
 
 - A screen's unit tests feed it a `FrameInput` of actions
@@ -188,18 +289,29 @@ folds actions onto fewer buttons to make a game fit.
   press the game's default keys by the Harness's names, and
   `h.pad("South")` presses buttons by place. `h.act(action)` presses an
   action's own key. `h.click_text("Play")` clicks a menu row by its
-  words; `h.point(x, y)` and `h.click(x, y)` take console pixels.
+  words; `h.point(x, y)` and `h.click(x, y)` take console pixels, as
+  `h.double_click(x, y)` and `h.hold_at(x, y, seconds)` do,
+  `h.wheel(notches)` and `h.wheel_x(notches)` turn the wheel, and
+  `h.cursor_shape()` is the cursor's shape in the last frame.
 - A test of rebinding rebinds in the test, then presses the new key.
 
-## Before you commit input work
+## Before you push input work
+
+`cargo shuyi lint`, among the checks before a push (`shuyi-gates`),
+fails the common ways code and text name a key or button (`SH2101`: a
+`Key::` in the game's code outside its tests; "press F", "[F]",
+`Shift+` or `WASD` in player text). It is a partial check: a key type
+used under another name (`use … Key as InputKey;`, then
+`InputKey::Space`) and prose such as "Space to end your turn" pass it.
+What no gate fails:
 
 - [ ] No key or button is named in the game's code outside its tests.
 - [ ] No key name in player text; `{Action}` placeholders name them.
+- [ ] Every new or changed screen declares its actions: `cargo shuyi
+      check --target all` only warns on a screen that declares none, so
+      read its warnings.
 - [ ] It works with a rebound key, and with no key for an optional action.
-- [ ] Every new or changed screen declares its actions, and `cargo shuyi
-      check --target all` passes.
 - [ ] Text that names a key reads right on a controller.
-- [ ] `cargo shuyi lint` passes.
 
 ## When it fails
 
@@ -212,6 +324,9 @@ Branch on the `code`, never the message (`cargo shuyi explain <code>`):
   has a capitalized `{Name}` that is no action nor `{Cursor}` (a value a
   screen passes is lowercase); the error gives its line.
 - `SH3003`: no such target, or the target profiles don't load.
+- `SH3027`: the game takes no controller and the target has no keyboard.
+  Take the target out of `shuyi.ron`'s `targets`, or drop the game's
+  `no_controller` and give the target its buttons.
 - A `check --target` problem names the screen, the action and the
   target's inputs: bind the action to a button the target has, or
   change the screen.

@@ -14,7 +14,7 @@
 use rules::{Feature, Outcome, Player, Stage};
 use serde::Serialize;
 use shuyi::core::prelude::{Bot, Limits, Made, Pos, RandomBot, Solve, TerrainId, play, solve};
-use shuyi::prelude::grid::{GridMap, MapText};
+use shuyi::prelude::grid::GridMap;
 use shuyi::prelude::test::{Harness, Measures, PlayedTry, SessionRecord, Stamps, Tried, bot_seed};
 use shuyi::prelude::text::FontAtlasDef;
 use shuyi::prelude::*;
@@ -24,8 +24,9 @@ use shuyi_cli::prelude::{
     PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
 };
 
-use super::{MAP, Own, StageRecord, StageScreen, Terrain};
+use super::{MAP, StageRecord, StageScreen, TERRAINS};
 use crate::Data;
+use crate::stages::{Action, Own};
 
 /// The game's own options, for `frame-png`, `run` and `scene`.
 pub const OPTIONS: [GameOption; 1] = [GameOption::new(
@@ -72,7 +73,7 @@ pub fn scene(h: &Harness<Data>) -> Result<Scene, String> {
         seed: screen.seed,
         commands: screen.commands.len(),
     };
-    Scene::new("stage", "grid map", map.to_text(&Terrain)).with_data(&data)
+    Scene::new("stage", "grid map", map.to_text(&TERRAINS)).with_data(&data)
 }
 
 /// What happened in the rules of the stage in `h`.
@@ -84,10 +85,17 @@ pub fn events(h: &Harness<Data>) -> Vec<String> {
 /// Whether the stage of `map` can be won on seed 0 (the seed `--seed`
 /// defaults to, and the first stage's): the engine's level solver
 /// (`shuyi::core::search`) looks for a line of commands that wins it,
-/// within `limits`. No error when it finds one; else one on
-/// [`MAP`]. The stage lists every open step, so "can't be won" is a
-/// proof. The stage keeps its turn, so a goal walled off from a piece that
-/// can still walk runs into the limit instead: "isn't proved winnable".
+/// within `limits`. Nothing when it finds one. The stage lists every open
+/// step, so "can't be won" is a proof, and an error on [`MAP`]. A search
+/// that stops at its limit proves nothing either way, so it is a warning
+/// there ([`ContentError::as_warning`]): `check` still passes.
+///
+/// The search compares whole stages (`solve`, not `solve_keyed`): the
+/// stage keeps its turn, and the wanderer steps where the stage's luck
+/// picks, every turn, so two arrivals at one place have different luck to
+/// come and every state is new. A goal walled off from a piece that can
+/// still walk, or a stage too big to search, runs into the limit:
+/// "isn't proved winnable".
 ///
 /// # Errors
 ///
@@ -99,18 +107,21 @@ pub fn prove_stage(
 ) -> Result<Vec<ContentError>, String> {
     let stage = Stage::new(map, 0)?;
     let won = |outcome: &Outcome| matches!(outcome, Outcome::Won { .. });
-    let message = match solve(&stage, won, limits).map_err(|e| e.to_string())? {
+    let problem = match solve(&stage, won, limits).map_err(|e| e.to_string())? {
         Solve::Solved { .. } => return Ok(Vec::new()),
-        Solve::Exhausted { states } => {
-            format!("the stage can't be won on seed 0: every line among {states} states was tried")
-        }
-        Solve::LimitReached { states } => {
+        Solve::Exhausted { states } => ContentError::new(
+            MAP,
+            format!("the stage can't be won on seed 0: every line among {states} states was tried"),
+        ),
+        Solve::LimitReached { states } => ContentError::new(
+            MAP,
             format!(
                 "the stage isn't proved winnable on seed 0: the search stopped at {states} states"
-            )
-        }
+            ),
+        )
+        .as_warning(),
     };
-    Ok(vec![ContentError::new(MAP, message)])
+    Ok(vec![problem])
 }
 
 /// The stage's bot run for `playtest` (`cargo shuyi playtest --tries 20`):
@@ -159,24 +170,24 @@ fn session_of(harness: Harness<Data>) -> Box<dyn Session> {
     let session = Headless::new(harness)
         .with_scene(scene)
         .with_events(events)
-        .with_picture(|h, scale| BasicTools::<UiAction, Own>::picture(h, scale.unwrap_or(1)));
+        .with_picture(|h, scale| BasicTools::<Action, Own>::picture(h, scale.unwrap_or(1)));
     Box::new(session)
 }
 
 /// The game's tools: the engine's, and the stage's on top.
 #[derive(Debug, Clone, Copy)]
 pub struct Tools {
-    game: BasicGame<UiAction, Own>,
+    game: BasicGame<Action, Own>,
 }
 
 impl Tools {
     /// The tools of `game`.
-    pub fn new(game: BasicGame<UiAction, Own>) -> Self {
+    pub fn new(game: BasicGame<Action, Own>) -> Self {
         Self { game }
     }
 
     /// The engine's tools for the game.
-    fn basic(&self) -> BasicTools<UiAction, Own> {
+    fn basic(&self) -> BasicTools<Action, Own> {
         BasicTools::new(self.game)
     }
 
@@ -184,7 +195,7 @@ impl Tools {
     /// `seed`.
     pub fn harness(&self, seed: u64) -> Result<Harness<Data>, String> {
         let mut ctx = self.game.ctx()?;
-        ctx.game.own.seed = seed;
+        ctx.game.own.top_down_grid.seed = seed;
         let game = self.game.game(ctx).map_err(|e| e.to_string())?;
         Ok(Harness::new(game))
     }
@@ -195,7 +206,7 @@ impl Tools {
             let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
             lines.join("\n")
         })?;
-        Ok(data.own.map)
+        Ok(data.own.top_down_grid.map)
     }
 }
 
@@ -211,9 +222,12 @@ impl GameTools for Tools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = self.harness(seed_of(options)?)?;
-        script.play(&mut h);
-        let image = BasicTools::<UiAction, Own>::picture(&h, scale.unwrap_or(1))?;
-        Ok(Shot::new(image, h.top_screen()))
+        // As on a platform: a screen transition look plays. The tests'
+        // `harness` keeps idle motion off, so a look is a cut there.
+        h.ctx_mut().idle_motion = IdleMotion::On;
+        script.try_play(&mut h)?;
+        let image = BasicTools::<Action, Own>::picture(&h, scale.unwrap_or(1))?;
+        Ok(Shot::of_game(image, h.game()))
     }
 
     fn lang(&self) -> Result<GameLang, String> {
@@ -221,7 +235,8 @@ impl GameTools for Tools {
     }
 
     /// The files' errors, or, when they load, whether the stage can be won
-    /// ([`prove_stage`]).
+    /// ([`prove_stage`]): an error when it can't, a warning when the
+    /// search stops at its limit.
     fn check(&self) -> Result<Vec<ContentError>, String> {
         let errors = self.basic().check()?;
         if !errors.is_empty() {
@@ -271,12 +286,10 @@ impl GameTools for Tools {
     }
 
     fn importers(&self) -> Importers {
-        let mut importers = Importers::standard();
-        // The standard registry has no map format, so this is never
-        // refused.
-        let map = MapText::<TerrainId, Feature>::new(rules::FORMAT, rules::terrain_named);
-        let _ = importers.formats.register(map);
-        importers.kind::<GridMap<TerrainId, Feature>>(|map| {
+        // The `.map` format and kind: `patch` edits a map through its
+        // value, keeping its comments.
+        let terrain = |n: &str| rules::TERRAIN_NAMES.named(n);
+        Importers::standard().map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
             format!(
                 "{} tiles by {}, {} piece(s)",
                 map.tiles.width(),

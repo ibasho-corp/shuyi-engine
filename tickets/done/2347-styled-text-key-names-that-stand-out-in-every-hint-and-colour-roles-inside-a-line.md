@@ -367,7 +367,7 @@ game's palette names `key`.
       `text_dim` `#000000`, on a `#ffffff` panel, the one-bit reference
       renderer (`crates/ui/src/frame/onebit/reference.rs`) draws a help
       line's key glyphs white on black and its words black on white.
-- [x] ~~`hello-grid`'s snapshots change only in key cells: its help
+- [ ] ~~`hello-grid`'s snapshots change only in key cells: its help
       lines, its text box's wait corner and its leave question
       (reviewed).~~ (not done: moved with step 7 to 2785; its wait corner,
       switched here, changes no snapshot)

@@ -1,11 +1,12 @@
 ---
 id: "2119"
-title: "Parked: Seeded level generators over a grid: cellular caves, BSP rooms, a drunkard's walk, connectivity repair, and weighted tables as data"
+title: "Seeded level generators over a grid: cellular caves, BSP rooms, a drunkard's walk, connectivity repair, and weighted tables as data"
 type: feature
 milestone: "Engine: roguelikes"
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2118", "2114", "2116"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2119 — Seeded level generators and weighted tables
 
-> **Parked** (Nick, 2026-10-20, choosing roguelikes as a kind of game the engine serves; Visions of Shuyi is "the first game I want to be launched with the engine"): like real-time strategy, visual novels and detective games, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): grids and generation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -35,13 +36,21 @@ and Unreal 5.8:
 
 What Shuyi has today:
 
-- `Grid<T>`, `Pos`, `Dir::ALL` and `neighbors4`, four directions only,
-  and `TileSet`, a bitset of a map's tiles (`crates/core/src/grid.rs`);
-- `reachable` and `flow_field`, one Dijkstra over four directions
-  (`crates/core/src/path.rs`);
-- `RandomSource` with `roll_percent` and `roll_below`, `SimRng`, and
+- `Grid<T>`, `Pos`, `Dir`, `Dir8`, `neighbors4` and `neighbors8`, and
+  `TileSet`, a bitset of a map's tiles (`crates/core/src/grid.rs`);
+- `reachable`, `flow_field` and, for eight-way maps, `reachable_on`,
+  `flow_field_on` and `find_path` (2117, done; `crates/core/src/path.rs`);
+- `RandomSource` with `roll_percent`, `roll_below`, ranges, picks,
+  shuffles, bags, `weighted_index` over `&[u32]` and `pick_weighted` over
+  `(u32, T)`, `SimRng` with named streams and forks (2114, done), and
   `ScriptedRng` for tests (`new` scripts `roll_percent`, `with_below`
   scripts `roll_below`) in `crates/core/src/rng.rs`;
+- `shuyi-procgen` with noise, `Grid::map`, the `shuyi-procgen` skill
+  (`skills/shuyi-procgen/`), and the ADR on what a seed promises (2118,
+  done);
+- golden tables (`shuyi_assets::golden`, the `golden!` macro, `cargo xtask
+  golden --bless`) and the CI job `determinism`, which runs them on wasm32
+  (2116, done);
 - `state_hash`, whose `StateHash` prints as 16 hex digits
   (`crates/core/src/hash.rs`);
 - the `.map` format reads a `GridMap<T, F>` whose `tiles` are a
@@ -53,31 +62,19 @@ What Shuyi has today:
   the map looks like". So a generated `Grid<TerrainId>` draws right with
   no extra step.
 
-Planned:
+Weighted tables as data, checked at load, are here. A game's loot design
+beyond them is the game's.
 
-- 2118 adds `shuyi-procgen`, noise, `Grid::map`, the `shuyi-procgen`
-  skill (`skills/shuyi-procgen/`), and the ADR on what a seed promises;
-- 2114 adds RNG helpers on `RandomSource` (ranges, picks, shuffles,
-  bags, and `weighted_index` over `&[u32]` and `pick_weighted` over
-  `(u32, T)`), and named streams and forks of `SimRng`. Weighted tables
-  as data, checked at load, are here; a game's loot design beyond them
-  is the game's;
-- 2116 adds golden tables (`shuyi_assets::golden`, the `golden!` macro,
-  `cargo xtask golden --bless`) and the CI job `determinism`, which runs
-  them on wasm32;
-- 2117 adds eight-way moves and point-to-point A* to the grid kit,
-  with `Grid::neighbors8`;
-- 2120 adds field of view; 2735 is the example and template.
+Planned: 2120 adds field of view, and 2735 is the example and template.
 
 Why it matters:
 
-- **The game first:** Visions of Shuyi planned no generated levels
-  when this was parked. Since then, game#1277 plans a run-time room
-  generator for a delve (rooms, walls and doors, connectivity; its
-  enemies and chests stay the game's), which is this ticket's BSP rooms
-  and connectivity repair. Unparking is Nick's call. Until then the
-  game writes its own, and its pin bump after this ticket replaces it. Nothing here changes for the game:
-  it doesn't use `shuyi-procgen`.
+- **The game first:** Visions of Shuyi's delve has generated floors now.
+  game#1277 is done with a stand-in generator of the game's own
+  (`crates/core/src/delve/floor.rs` in its repository). It waits for this
+  ticket's rooms and connectivity repair only (game ADR-0139), and the
+  pin bump after this ticket replaces it. Its enemies and chests stay the
+  game's. So rooms and repair come first here.
 - **Other 2D games:** Nick added roguelikes on 2026-10-20
   (`docs/decisions.md`). Each generator here is under a hundred lines,
   but a roguelike needs several, and each needs the same promises: pure,
@@ -90,11 +87,20 @@ Why it matters:
 The comparison's reviewers cut two parts of the first proposal:
 
 - **wave function collapse:** none of Bevy, Godot or Unity ships it in
-  its core, and no game asks for it;
+  its core. Arcane, an agent-first 2D engine, does (the analysis of
+  2026-11-28, its `runtime/procgen/*`): backtracking with weights and a
+  seed, constraints for reachability, exact and bounded tile counts and
+  borders, and a generate-and-test over many seeds. It is left out of
+  this ticket for size, not for want of a user: 2165 builds it after
+  this one;
 - **terrain rules at run time:** the corner rule already follows changed
   terrain (it reads the terrain and `TileView::becomes` each frame).
   Keeping the chosen pictures in map data would move a look into logic
   (`AGENTS.md` rule 9).
+
+Amended 2026-12-22 (audit): `WeightedTable` has one home, the core,
+`generate_and_test` has a module and a criterion and takes a `make` that
+can fail, and the split comes first.
 
 ## Nick input
 
@@ -131,10 +137,9 @@ None.
       otherwise;
   - the defaults: `CaveRules { fill_percent: 45, steps: 4, solid_at: 5,
     stay_solid_at: 4 }`;
-  - the eight neighbours: if 2117 is done, `Grid::neighbors8` (in-bounds
+  - the eight neighbours: `Grid::neighbors8` (from 2117, done; in-bounds
     only, so the neighbours it leaves out are off the map and count as
-    `Solid`). If not, a private table of the eight offsets in
-    `carve.rs`.
+    `Solid`).
 - **Rooms by binary space partition**, `rooms(width, height, &RoomRules,
   rng) -> Rooms`:
   - one depth-first pass, from the inner rectangle as the first leaf.
@@ -210,8 +215,15 @@ None.
       Manhattan distance (ties: the first, row-major);
     - `Repair` is `Copy` and serde;
   - after either, `regions(..)` has at most one region.
-- **`shuyi_procgen::table`: weighted tables as data**
-  (`crates/procgen/src/table.rs`). 2114 gives every `RandomSource`
+- **`shuyi_core::WeightedTable`: weighted tables as data**
+  (`crates/core/src/rng/table.rs`, re-exported from `rng` and the crate
+  root). It is in the core, beside `rng.rs`'s weighted picks, not in
+  `shuyi-procgen` (`docs/decisions.md`, 2026-12-01, where
+  `shuyi-procgen` is held): encounter, drop and roll tables hold a
+  `WeightedTable<Entry>` in games that generate no map. **Either order
+  with 2747, 2751 and 2760:** if one is done, use its
+  `shuyi_core::WeightedTable` and check it against this list; if not,
+  write it here, and they use this one. 2114 gives every `RandomSource`
   `weighted_index` over `&[u32]` and `pick_weighted` over `&[(u32, T)]`,
   which return `None` on a bad slice. This adds the table a game reads
   from a file and checks once, at load:
@@ -236,10 +248,20 @@ None.
   - a game keeps its tables inside its own data table and reads that
     with `shuyi_assets::ron::Ron<T>`, as ADR-0019 §7 says a game's data
     tables are read. No new file format. A test in
-    `crates/procgen/tests/table.rs` reads such a table with
+    `crates/core/tests/table.rs` reads such a table with
     `shuyi_assets::parse_ron` (what `Ron<T>` calls), and shows that a
     bad table's error names its file and line. `shuyi-assets` is a
-    dev-dependency only.
+    dev-dependency of the core already.
+- **Generate and test** (`shuyi_procgen::batch`,
+  `crates/procgen/src/batch.rs`): `generate_and_test(seeds: Range<u64>,
+  make: impl Fn(u64) -> Result<Grid<T>, String>, test: impl Fn(&Grid<T>)
+  -> Result<(), String>) -> Batch`. `Batch` holds the pass count, the
+  first failing seeds with their reasons (at most a constant the module
+  names), and the `state_hash` of each passing grid, in seed order. A
+  `make` that fails is a failing seed with its reason, so a generator
+  that can give up (2165's) plugs in. The test may be
+  the level solver (2112, `solve`), so a generator is checked for "every
+  floor can be won". The skill's worked example runs it over 100 seeds.
 - **Golden hashes**, `crates/procgen/tests/golden/carve.ron`, through
   2116's `shuyi_assets::golden` (`golden!`, the `golden` feature on the
   dev-dependency), beside 2118's noise table:
@@ -247,32 +269,33 @@ None.
     `rooms seed 4` (the whole `Rooms`) and `walk seed 1` to
     `walk seed 4`: the `state_hash` of the output for `SimRng::new(n)`
     on a 48 × 32 map with the default rules;
-  - a row `table picks seed 1`: the counts of 10 000 `pick_index`
-    draws from `SimRng::new(1)` over the weights `1, 2, 3, 4`, written
-    as four numbers;
+  - in the core, a new table `crates/core/tests/golden/table.ron` with a
+    row `table picks seed 1`: the counts of 10 000 `pick_index` draws
+    from `SimRng::new(1)` over the weights `1, 2, 3, 4`, written as four
+    numbers;
   - the test's name has `golden` in it, and the table is written with
     `cargo xtask golden --bless`;
-  - `shuyi-procgen` must be in the `determinism` job's wasm32 run
-    (`.github/workflows/ci.yml`), as 2118's noise table needs too. If it
-    is missing, add `-p shuyi-procgen` to that run;
+  - `shuyi-procgen` is in the `determinism` job's wasm32 run
+    (`.github/workflows/ci.yml`): 2118 (done) put it there for its
+    noise table;
   - the rows change only under 2118's ADR's rule for seeds: a PR that
     moves one carries a `Breaking:` line.
 - **Public types (ADR-0039):** `CaveRules`, `RoomRules`, `WalkRules`,
-  `Repair`, `RulesError` and `TableError` are `#[non_exhaustive]`,
-  `Cell` and `Room` stay exhaustive (plain values), and `WeightedTable`
-  keeps its fields private.
+  `Repair`, `RulesError`, `TableError` and `Batch` are
+  `#[non_exhaustive]`, `Cell` and `Room` stay exhaustive (plain values),
+  and `WeightedTable` keeps its fields private.
 - **Docs:**
   - the crate's `lib.rs` doc and re-exports name the generators,
-    `regions`, `repair` and `WeightedTable`, with a doc test of a cave
-    from a seed, repaired and mapped to a game's terrain with
-    `Grid::map`;
+    `regions`, `repair` and `generate_and_test`, with a doc test of a
+    cave from a seed, repaired and mapped to a game's terrain with
+    `Grid::map`; the core's `rng` doc names `WeightedTable`;
   - the README's "what it is for" section (2118 wrote it) names them;
   - **from 1134 (done):** the `shuyi-procgen` skill
-    (`skills/shuyi-procgen/SKILL.md`, which 2118 writes) lists them,
+    (`skills/shuyi-procgen/SKILL.md`, which 2118 wrote) lists them,
     and `check-skills` passes.
 
 **Out (do not do):**
-- wave function collapse: a ticket when a game asks;
+- wave function collapse with gameplay constraints: 2165, after this ticket;
 - terrain rules at run time: the grid kit's corner rule draws from
   terrain already. For 1124's tile layers (Tiled terrain sets, LDtk
   auto-layer rules), a follow-up beside 1124 if a game asks;
@@ -293,36 +316,47 @@ None.
 - noise (2118), field of view (2120), and the example and template
   (2735).
 
-**`WeightedTable` lives in `shuyi-core`** (the redundancy sweep of 2026-11-28), beside
-`rng.rs`'s weighted picks, not in `shuyi-procgen`, so the parked
-encounter, drop, pack and roll tables (2751, 2760, 2747) hold
-`WeightedTable<Entry>` and check their weights once.
+**Estimated size:** about 1,300 lines (code 500, tests 650, docs 150).
 
-**Either order with 2747, 2751 and 2760:** if one is done, use its
-`shuyi_core::WeightedTable`. If not, nothing to do (they use this one,
-their clauses say so).
+**Split:** past 900 lines, split off steps 4 to 6. The estimate is past
+it already, so split before writing code: rooms, regions and repair stay
+here (about 600 lines, estimated), as the game waits for them. Two new
+tickets take the rest, each with its golden rows, criteria and tests:
+- the caves, the walk and `generate_and_test` (tier 2, blocked by this
+  one). Its id goes in the `blocked_by` of 2735 and 2764, which use the
+  caves;
+- `WeightedTable` in the core, with no blocker. Its id goes in 2735's
+  `blocked_by`, and the clauses of 2747, 2751 and 2760 then name it in
+  place of this ticket.
+
+**Either order with 4320:** if 4320 is done, noise has its new values; if
+not, 4320 writes the golden rows of any generator here that reads noise
+again. None of this ticket's own does.
+
+**Either order with 3603:** if 3603 is done, replace the rooms and
+corridors that delve's `floors.rs` makes itself with `rooms`; if not,
+nothing to do (3603 calls `rooms`).
 
 ## Implementation steps
 
-1. Read 2118's ADR, crate and README, 2114's helpers and ADR, 2116's
-   `shuyi_assets::golden` and ADR-0039. Check whether
-   2117 is done.
-2. Write `Cell`, the three rules types with their raw forms and checks,
-   and the corridor helper, with unit tests.
-3. Write `caves`, then `rooms`, then `walk`, each with its unit and
-   property tests, in `crates/procgen/src/carve/tests.rs` (as
+1. Do the split (the **Split:** line above) with the `write-ticket`
+   skill, and fix the lines of open tickets that name 2119 for what
+   moved. Read 2118's ADR, crate and README, 2114's helpers and ADR,
+   2116's `shuyi_assets::golden` and ADR-0039.
+2. Write `Cell`, `RoomRules` with its raw form and checks, and the
+   corridor helper, with unit tests.
+3. **The game's part first.** Write `rooms`, then `regions` and `repair`,
+   each with its unit and property tests, in
+   `crates/procgen/src/carve/tests.rs` (as
    `crates/core/src/path/tests.rs` sits beside `path.rs`).
-4. Write `regions` and `repair`, with their tests.
-5. Write `WeightedTable`, its tests and `crates/procgen/tests/table.rs`.
-6. Write the golden test, bless `carve.ron` with `cargo xtask golden
+4. Write `caves`, then `walk`, with their rules types and tests.
+5. Write `generate_and_test` and `Batch` in `batch.rs`, with their
+   tests.
+6. Write `WeightedTable` in `crates/core/src/rng/table.rs`, its tests,
+   `crates/core/tests/table.rs` and its golden row.
+7. Write the golden test, bless `carve.ron` with `cargo xtask golden
    --bless`, and check the `determinism` job runs it.
-7. Write the docs and the doc test. Run the gates.
-
-If the diff passes about 700 changed lines without the golden table,
-leave `WeightedTable` out with its tests and its golden row. Write a
-parked follow-up ticket for it (the `write-ticket` skill, blocked by
-this one), add it to 2735's `blocked_by`, fix 2114's and 2735's lines
-that name 2119 for it, and say so in the completion notes.
+8. Write the docs and the doc test. Run the gates.
 
 ## Acceptance criteria
 
@@ -345,6 +379,10 @@ that name 2119 for it, and say so in the completion notes.
 - [ ] `WeightedTable` refuses each of its three bad inputs, from code
       and from RON, and for every draw in `0..total` its `pick` gives
       what 2114's `pick_weighted` gives (a `ScriptedRng` per draw).
+- [ ] `generate_and_test` over seeds 0 to 99, with a test that refuses
+      known seeds, lists exactly those with their reasons, counts the
+      rest and holds one hash for each, and a second run gives an equal
+      `Batch`.
 - [ ] `grep -rnE "f32|f64" crates/procgen/src` finds nothing (the
       float ban 2118 puts in `crates/procgen/src/lib.rs` covers it, and
       `cargo xtask check-layers` keeps it there), and `cargo build -p
@@ -363,12 +401,14 @@ that name 2119 for it, and say so in the completion notes.
   - `regions` and `repair` on a drawn map with two islands, in both
     modes;
   - table picks at the edges of each weight;
+  - a `Batch` with no failure, and one with more failures than it lists;
   - each rules type from RON, and its errors.
 - Property: the criteria above; caves with `steps: 0` on 64 × 64 leave
   the inner tiles open within ten points of `100 - fill_percent`.
-- Integration: `crates/procgen/tests/table.rs`, a game's data table
+- Integration: `crates/core/tests/table.rs`, a game's data table
   with two weighted tables, read with `parse_ron`, and a bad one.
-- Golden: `carve.ron`, natively and in the `determinism` job.
+- Golden: `carve.ron` and the core's `table.ron`, natively and in the
+  `determinism` job.
 - Doc test: a cave from a seed, repaired and mapped to terrain.
 
 ## Completion notes

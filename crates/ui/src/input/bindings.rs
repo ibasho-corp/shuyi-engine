@@ -143,6 +143,7 @@ impl<A: ActionSet, T: Copy + fmt::Display> SlotTable<A, T> {
 
 /// Why [`LayoutBindings::bind`] or [`PadBindings::bind`] refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum BindError<A: ActionSet> {
     /// The chord is fixed (`Escape`, `Delete`) or is the key of an action
     /// that can't be rebound (Debug) in a build with debug tools.
@@ -438,7 +439,7 @@ impl<A: ActionSet> PlayerKeys<A> {
     pub fn keymap(&self, def: &KeymapDef<A>, layout: Layout) -> Keymap<A> {
         let keys = self.bindings(def, layout).keymap(def.repeat);
         keys.with_pad(self.pad_bindings(def).pairs())
-            .with_chord(def.chord)
+            .with_def_chords(def)
     }
 
     /// The keymap before any layout is chosen ([`Keymap::layout_picker`]),
@@ -491,11 +492,11 @@ impl<A: ActionSet> PlayerKeys<A> {
             layouts,
             pad: self.pad.as_ref().map(|pad| pad.table.saved()),
         };
-        let config = ron::ser::PrettyConfig::new()
+        let config = shuyi_assets::ron::pretty_config()
             .struct_names(true)
             .compact_arrays(true);
         // Strings, maps and options always serialise.
-        ron::ser::to_string_pretty(&file, config).unwrap_or_default()
+        shuyi_assets::ron::to_string_pretty(&file, config).unwrap_or_default()
     }
 
     /// Reads the saved form, repairing rather than failing, and returns

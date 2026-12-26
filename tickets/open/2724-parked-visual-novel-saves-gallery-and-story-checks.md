@@ -1,19 +1,20 @@
 ---
 id: "2724"
-title: "Parked: Visual novel saves at any line with thumbnails, the gallery and endings, and story checks with a route chart"
+title: "Visual novel saves at any line with thumbnails, the gallery and endings, and story checks with a route chart"
 type: feature
 milestone: "Engine: visual novels"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
-blocked_by: ["2723", "1129", "2332", "2110"]
+status: todo
+blocked_by: ["2723", "1129", "2332", "2110", "3276"]
 nick_input: none
 completed:
 ---
 
 # 2724 — Saves at any line, the gallery, story checks and a route chart
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -21,8 +22,8 @@ completed:
 sets four things this ticket builds:
 
 - **§2, saves**: a save is the story's history, with a snapshot every N
-  lines so loading is quick. It names lines by id, so it stays valid
-  when the text of a line is fixed in a patch.
+  lines so loading is quick. It names lines by id, and loads after a
+  patch that fixes, adds or reorders lines.
 - **§4, thumbnails**: each save shows a picture drawn with `frame-png`'s
   drawing code from the scene, so it needs no window.
 - **§3, the gallery and endings**: kept in the player's profile, across
@@ -38,12 +39,28 @@ lines by id" concrete: each saved command records the line id it was
 sent at, and each choice is saved with its own line id beside its
 index.
 
+**Line ids don't survive a rewording.** A `LineId` is
+`<scene>_<8 hex>`, a hash of the speaker and the text
+(`crates/assets/src/dialogue/line_id.rs`: "rewording a line gives it a
+new id and moving it does not"). So a typo fix makes the recorded id
+vanish, and a replay that passes the line stops there. ADR-0016 §2 says
+the ids alone keep a save valid; they don't. What does is a snapshot of
+the state the save was made at: restoring from it replays nothing, so
+only a change to that very line can stop it.
+
+**Slots and their screen are 3276's**, for every game:
+`SaveSlots<F: SaveFormat>`, `SlotHeader` (a label, and the time the
+platform gives) and `SaveSlotsScreen`. This ticket puts `VnSave` in
+them.
+
 The save is a file format, so it follows
 [ADR-0007](../../docs/adr/0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md):
 a text source, versioned, a `Format`, a fuzz-style test and a
 determinism fixture. Storage is the platform's, by key
 ([ADR-0008](../../docs/adr/0008-export-targets-profiles-as-data-platform-backends-controls-that-fit-one-bit-and-budgets.md)
 §2).
+
+Amended 2026-12-22 (audit): a reworded line gets a new id, so a save ends with a snapshot of its own state; slots and their screen come from 3276; the split now names the story checks.
 
 ## Nick input
 
@@ -60,23 +77,29 @@ None.
     at_line: LineId)`; a `Choose` also records the picked choice's line
     id;
   - snapshots: every `snapshot_every` lines (a `vn.ron` field, default
-    50), `(command count, VnState)`. `VnState` already names lines by
-    id (2721);
-  - a label for the slot (the scene's name key and the line's text key)
-    and a timestamp given by the caller. The core reads no clock; the
-    screen passes the time the platform gave the frame;
+    50), and always one of the state the save is made at,
+    `(command count, VnState)`. `VnState` already names lines by id
+    (2721);
   - the thumbnail is stored under its own storage key, not inside the
-    save.
+    save. The label and the time are the slot header's (3276).
 - **Loading** (`VnSave::restore(story) -> Result<Restored, LoadError>`):
   - start from the latest snapshot whose line id still exists in the
     story, then replay the later commands, checking that each one is
-    sent at the line id it recorded;
+    sent at the line id it recorded. That is the save's own state,
+    with nothing to replay, unless the line it was made at is gone;
   - a `Choose` is resolved by its choice's line id, so a reordered
     choice still picks the same answer;
-  - if a recorded line id is gone, stop at the last command that still
-    matches, and return `Restored { state, commands, notice }` with a
-    notice the save screen shows. A save never fails to load because a
+  - if a recorded line id is gone (the line was removed, or its text or
+    speaker changed), stop at the last command that still matches, and
+    return `Restored { state, commands, notice }` with a notice the save
+    screen shows. So a player loses at most the lines since the snapshot
+    before (`snapshot_every`). A save never fails to load because a
     line's text changed;
+  - no guess at which new line replaces an old one: a wrong match is
+    worse than a short step back. The module's docs name one limit:
+    the same speaker and text twice in a scene are told apart by `_2`,
+    `_3` in script order, so a patch that adds an earlier copy moves
+    such a save to that copy;
   - a save of another story, or a newer version, is a clear error
     (`SaveError::Newer`, naming both versions);
   - **Either order with 2725:** if 2725 is done, loading a save stops
@@ -88,15 +111,22 @@ None.
   snapshot is a `History` too: `History::from_parts` with the rules
   rebuilt from the snapshot's `VnState` as its first state and the
   commands after it, and `rewind_to` on that. No second replay loop;
-  `History` itself doesn't change.
-- **The save and load screens**, glyph cells and sprite items:
-  - pages of slots (the count is a `vn.ron` field), each with its
-    thumbnail, label and time;
-  - save, load, and overwrite with a confirmation; quick save and quick
-    load as optional actions of `VnAction` (2723), also in the quick
-    menu;
-  - they react to actions only, and declare them through
-    `Screen::actions` (3002).
+  `History` itself doesn't change. Going back past a line that is gone
+  stops at the last command that still matches, as `restore` does.
+- **An ADR amending ADR-0016 §2** (the `write-adr` skill): a line id
+  changes with its text, and a save ends with a snapshot of its own
+  state.
+- **Slots, through 3276**, not a second set:
+  - `VnSave` is stored with `SaveSlots<VnSave>`; its `SlotHeader`'s
+    label is the scene's name key and the line's text key. The slot
+    count is a `vn.ron` field, within 3276's most (99);
+  - the screens are `SaveSlotsScreen` in its two modes. This ticket
+    gives its row view what a visual novel needs and it lacks, for
+    every game: an optional picture per row, pages, and a question
+    before an overwrite;
+  - quick save and quick load, optional actions of `VnAction` (2723)
+    and rows of the quick menu, use one reserved slot. If 3276's `Slot`
+    has none, add `Slot::Quick` (additive), which `newest()` counts.
 - **Thumbnails** in `shuyi_vn::view::thumb`:
   - render the current `VnScene` with `VnSkin` into a `Frame`, then
     turn the frame into pixels with the code behind `frame-png`, scaled
@@ -142,8 +172,9 @@ None.
   "Reached" comes from 2723's `ReadLines`: a node is reached when any of
   its lines was read.
 - **Either order with 2727** (the mystery module): if 2727 is done,
-  make `VnSave` generic over the command type, each command keeping its
-  `at_line` id, so a case saves its `MysteryCommand`s unchanged; if
+  make `VnSave` generic over the command type and the state its
+  snapshots hold, each command keeping its `at_line` id, so a case
+  saves its `MysteryCommand`s and `CaseState` unchanged; if
   not, nothing to do (2727 does it). 2727's reference check is never
   this ticket's: 2727 calls it from `shuyi check` if this ticket is
   done, and 2731 wires it if not.
@@ -157,22 +188,36 @@ None.
 - the example and its saves (2726);
 - movies in the gallery (2909 researches video; a ticket it writes adds
   them);
-- anything of the detective module's fair-play check (2731).
+- anything of the detective module's fair-play check (2731);
+- saves that follow a reworded line by aligning the old and new scripts:
+  a ticket of its own if a game asks.
 
-If the PR grows well past about 600 changed lines, split the route
-chart screen into a ticket of its own (`write-ticket` skill) and say so
-in the Completion notes.
+**Estimated size:** about 2,200 lines (code 1,000, tests 950, docs 250),
+an estimate from the steps, not a count.
+
+**Split:** past 1,000 lines, split off the writer's half into a new
+ticket, parked with 2721 and blocked by it alone: `StoryGraph`,
+`shuyi_vn::check` with its wiring, and `shuyi route-chart` with its
+schema. The estimate is past that already, so write that ticket before
+starting. It reads only 2721's `Story`, so a story can be checked
+before its skin exists. The route chart screen and `--reached` stay
+here, as they read 2723's `ReadLines` and the profile, and this ticket
+is then blocked by the new one. In the same PR, put the new id in place
+of 2724 in 2731's `blocked_by`, and point the check clauses of 2725 and
+2727 at it.
 
 ## Implementation steps
 
 1. Write `VnSave`, its format, the fuzz-style test and the determinism
    fixture.
 2. Write `restore`, with fixtures: a save, then the same story with a
-   line's text fixed, with a line added, with a choice reordered, and
-   with a line removed.
+   line's text fixed, a reply's text fixed, a line added, a choice
+   reordered, a line removed, and the save's own line reworded. Write
+   the ADR.
 3. Make `history::back` start from snapshots (a `History` from each).
 4. Write the thumbnail with 2332's `raster::Painter`.
-5. Write the save and load screens.
+5. Put `VnSave` in 3276's slots, and add the picture, the pages, the
+   overwrite question and the quick slot.
 6. Write `VnProfile`, the gallery and the endings list.
 7. Write `StoryGraph`, then the check rules with one bad fixture story
    per rule, then wire them into `shuyi check`.
@@ -182,11 +227,14 @@ in the Completion notes.
 
 - [ ] A save made at any stop of the fixture story restores to the
       same `VnState` hash (property test over random command records).
-- [ ] After fixing a line's text, adding a line, or reordering a
-      choice, every fixture save restores to the same line id and
-      variables.
-- [ ] After removing a line, restore stops at the last matching
-      command and returns a notice; it never panics or fails.
+- [ ] After rewording a line or a reply, adding a line, or reordering a
+      choice, every fixture save made at another line restores to the
+      same line id and variables, with no notice.
+- [ ] After removing or rewording the line a save was made at, restore
+      stops at the last matching command and returns a notice; it never
+      panics or fails.
+- [ ] A quick save and a numbered save are both read back through
+      3276's `SaveSlots`, and `shuyi-vn` has no slot list of its own.
 - [ ] If 2725 is done, loading a save stops the voice playing (fake
       audio test).
 - [ ] Restoring from a snapshot and replaying from the start give the
@@ -213,8 +261,8 @@ in the Completion notes.
 - Fuzz-style: random bytes into `vn-save` never panic.
 - Fixture and determinism: the save's decode hash; the thumbnail's
   bytes.
-- Snapshot: the Mermaid output; the save screen's, gallery's and route
-  chart screen's scene dumps.
+- Snapshot: the Mermaid output; the scene dumps of the slots screen
+  with pictures, the gallery and the route chart screen.
 - Integration: `shuyi check` and `shuyi route-chart` through the CLI on
   the fixture game.
 

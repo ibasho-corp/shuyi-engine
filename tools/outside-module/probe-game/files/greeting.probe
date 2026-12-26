@@ -1,0 +1,4 @@
+probe
+# Read through the module's format; `greeting.probe.meta` turns on its
+# `shout` step.
+greeting = hello from outside

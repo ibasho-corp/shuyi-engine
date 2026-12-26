@@ -23,7 +23,7 @@ use shuyi_assets::image::ImageId;
 
 use crate::frame::color::{KEY_BG, KEY_EDGE, Palette, Rgb};
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{GlyphStyle, Layer, PxRect, Rect, Sprite};
+use crate::frame::glyph_buffer::{GlyphStyle, Layer, PxRect, Rect, SortKey, Sprite};
 
 /// How a game draws a key's name in text as a key cap: what its theme
 /// turns on ([`GameData::key_caps`](crate::GameData::key_caps)). The box's
@@ -235,7 +235,7 @@ impl KeyCaps {
         let cells = i32::from(self.arrows_cells()?);
         let left = x * self.cell_w + (cells * self.cell_w - w) / 2;
         let dest = Rect::new(left, y * self.cell_h, w, h);
-        Some(Sprite::new(image, src, dest, Layer::Over))
+        Some(Sprite::new(image, src, dest, Layer::Over).with_sort(SortKey::UI))
     }
 
     /// The arrow cluster's picture's height and width as drawn: one line

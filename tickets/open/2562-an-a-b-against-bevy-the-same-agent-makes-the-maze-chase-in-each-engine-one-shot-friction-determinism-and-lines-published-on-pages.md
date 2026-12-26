@@ -3,7 +3,7 @@ id: "2562"
 title: "An A/B against Bevy: the same agent makes the maze chase in each engine, scored on one-shot passes, friction, deterministic checks and lines, published on Pages"
 type: infra
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2572", "2525"]
@@ -55,15 +55,26 @@ itself ships on the day (its docs, its examples, the Bevy Remote
 Protocol) is the Bevy arm's; a community MCP server is not, and the
 report says which were there.
 
+This ticket and the blind benchmark (3432) each plan a command, a data
+file, a workflow and a Pages report for one job: agents making a game in
+several engines, scored alike. 3432 needs nothing of the maze chase. It
+is blocked by this ticket because the 2026-11-25 rules put it after the
+A/B (D-2026-11-25.19). Q1 below asks Nick whether that order may turn
+round, which would leave one harness instead of two.
+
+Amended 2026-12-22 (audit): Q1 and what a yes changes here were added,
+and the schedule went from the spending question.
+
 ## Nick input
 
 **Decision** first, in one `ask-nick` round:
 
-1. **What may the A/B spend?** It runs the agent 2k times (k on each
-   side) per round. The session estimates a round's cost from 2525's
-   recorded runs, and offers: one round when it lands; one a quarter;
-   one with each minor release of either engine. It comes out of the
-   monthly cap Nick set for 2525, or a cap of its own.
+1. **May this one round run?** It runs the agent 2k times (k on each
+   side) on his Claude plan (D-2026-12-14.11), within the budget file's
+   cap, so it asks for no token budget (D-2026-11-28.41). The session
+   says how many runs and about how many hours, from 2525's recorded
+   runs. A later round is asked for when it is wanted and started by
+   hand, never on a schedule (D-2026-12-14.14).
 2. **Which page says it?** The numbers and both games on Pages
    (decided 2026-10-26), with Bevy named. Ask whether the page may say
    which engine scored better in its own words, or shows the numbers
@@ -71,7 +82,25 @@ report says which were there.
 
 His answers go in `docs/decisions.md` and in `evals/ab/maze-chase.ron`.
 
+Q1 needs no agent run and can be asked alone, at any time before this
+ticket or 3432 starts.
+
+## Open questions
+
+- Q1 [product] May the blind benchmark (3432) be built before this warm
+  A/B, which then runs as one more round of its harness? | default: yes,
+  both rounds stay and each still asks before it runs | open
+
 ## Scope
+
+**If Nick says yes to Q1,** edit both tickets first, in a ticket-only
+PR. 3432 drops this ticket from its `blocked_by` and writes the shared
+module itself, and this ticket takes 3432 as a blocker beside its own.
+Here, the two arms and their prepared starts become a round of 3432's
+data file. `ab.rs`, `eval-ab`, `evals/ab/maze-chase.ron` and
+`agent-ab.yml` below go. The shared checks, the deterministic score, the
+contract column, the kept games on Pages, the license check and the
+spending question stay. If he says no, the scope is as written.
 
 **In:**
 - **The A/B as data,** `evals/ab/maze-chase.ron`, read by
@@ -104,6 +133,12 @@ His answers go in `docs/decisions.md` and in `evals/ab/maze-chase.ron`.
   2. **Friction:** per run, the agent's minutes and cargo's minutes, the
      number of failed `cargo` runs and the longest run of failures in
      `cargo.log`, the agent's turns, tokens and cost.
+     **Either order with 4566:** if 4566 is done, count failed `cargo`
+     runs, and the longest run of failures, from the `end <id> <ns> <exit
+     code>` lines of `cargo.log`; if not, today's log holds no exit code
+     (`crates/xtask/src/eval/run.rs`, `wrapper`, writes `start end args`
+     after cargo exits), so the wrapper must log it first, and 4566 then
+     moves the count to its own format.
   3. **Deterministic checks:** per run, how the agent checked its work:
      tool calls that check by replay, by the contract or MCP, or by tests
      the run added, against those that only look at a frame. Counted from
@@ -137,8 +172,8 @@ His answers go in `docs/decisions.md` and in `evals/ab/maze-chase.ron`.
   index, or from the site's examples section if the site has one by
   then.
 - **The workflow:** `.github/workflows/agent-ab.yml`, run by hand
-  (`workflow_dispatch`) and on the schedule Nick chose, in 2525's
-  `agent-eval` environment, within its budget plan (`eval-plan`
+  (`workflow_dispatch`) and on no schedule, in 2525's `agent-eval`
+  environment, within its budget plan (`eval-plan`
   reserves the 2k runs, or skips the round and says why). Pinned actions
   and zizmor as every workflow.
 
@@ -157,9 +192,15 @@ the judge and the rubric format as library functions in one module
 under `crates/xtask/src/eval/`, not inside `ab.rs`. 3432's blind
 benchmark calls them.
 
+**Either order with 3977:** if 3977 is done, its counts and milestone
+times are a module under `crates/xtask/src/eval/`: add this ticket's
+stream rules there and write no second counter; if not, write the stream
+counter as such a module here, and 3977 adds its counts and times to it.
+
 ## Implementation steps
 
-1. Ask Nick (`ask-nick`) with the cost estimate, record his answers.
+1. Ask Nick (`ask-nick`) with the number of runs and hours, and Q1 if it
+   is still open; record his answers.
 2. Write `evals/ab/maze-chase.ron`, `evals/ab/rubric.md` and `ab.rs`'s
    reading of them, with tests.
 3. Write the Bevy arm's start, reusing 2525's run code.

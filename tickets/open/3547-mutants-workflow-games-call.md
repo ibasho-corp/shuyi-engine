@@ -3,7 +3,8 @@ id: "3547"
 title: "The diff-mutation workflow is one a game calls: mutants.yml takes workflow_call inputs, as playtest.yml does"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+tier: 0
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
@@ -36,7 +37,7 @@ Three open tickets each plan to change one of the copies:
 
 Games already call engine workflows this way. The grid template's
 `playtest.yml` calls
-`Zafnok/shuyi-engine/.github/workflows/playtest.yml@{{engine_ref}}`. The
+`ibasho-corp/shuyi-engine/.github/workflows/playtest.yml@{{engine_ref}}`. The
 engine's `changes`, `compile-times`, `export`, `playtest` and
 `sound-parity` workflows are `workflow_call`.
 
@@ -70,7 +71,18 @@ None.
 - **Either order with 2055:** if 2055 is done, keep its verdict step
   in the called workflow. If not, 2055 writes it there (its clause says
   so).
+- **Either order with 3553:** if 3553 is done, the engine's
+  `mutants.yml` has no weekly jobs and no `schedule` trigger, so a game's
+  own weekly full run comes in behind an input; if not, keep the weekly
+  jobs as they are, and 3553 deletes them.
 - **The game's adoption is game#1425.**
+
+**From 3593 (done):** `mutants.yml` already has `workflow_call` with a
+`code` input, and the engine's pull-request run is `ci.yml`'s call (no
+`pull_request` trigger of its own, no `changes` job): add the inputs
+beside `code`, keep the engine's run as CI's call (not a `pull_request`
+trigger, as the **In** above says), and a game's call gives `code` or
+leaves it empty to run. The PR's check is `mutants / mutants (diff)`.
 
 **Out (do not do):**
 - Changing what is mutated, or the engine's thresholds.

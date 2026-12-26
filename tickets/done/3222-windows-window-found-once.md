@@ -80,7 +80,7 @@ None.
       the tests shows it.
 - [x] `find` makes no `String`.
 - [x] The window's record and the drop of files behave as before.
-      ~~3044's manual check (resize, then relaunch at 175 % scale, on
+- [ ] ~~3044's manual check (resize, then relaunch at 175 % scale, on
       Windows) is repeated, and the completion notes say what it showed.~~
       (not done: it changes the system's display scale, which the agent
       may not change; see the completion notes)

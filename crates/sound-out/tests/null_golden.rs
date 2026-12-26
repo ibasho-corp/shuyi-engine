@@ -37,8 +37,8 @@ fn noise(seed: u32, count: usize) -> Vec<i16> {
 }
 
 fn pcm(rate: u32, channels: Channels, samples: Vec<i16>) -> SharedPcm {
-    let format = PcmFormat::new(rate, u32::from(channels.count()), &Limits::default())
-        .unwrap_or_else(|e| panic!("{e}"));
+    let format =
+        PcmFormat::new(rate, channels, &Limits::default()).unwrap_or_else(|e| panic!("{e}"));
     SharedPcm::new(Pcm::new(format, samples, &Limits::default()).unwrap_or_else(|e| panic!("{e}")))
 }
 

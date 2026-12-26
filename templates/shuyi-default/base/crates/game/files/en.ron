@@ -13,4 +13,15 @@
     // Shown when the game has a stage to start.
     "title.play": "{Confirm} play",
     "title.help": "{Cancel} leave",
+
+    // The engine's pause menu and end of a run (`shuyi::ui::screens::run`),
+    // for a stage that opens them. Their help lines name the keys for
+    // Confirm and Cancel as {confirm} and {cancel}.
+    "pause.title": "Paused",
+    "pause.resume": "Resume",
+    "pause.quit": "Back to the title",
+    "pause.help": "{confirm} choose · {cancel} resume",
+    "over.again": "Play again",
+    "over.title": "Back to the title",
+    "over.help": "{confirm} choose · {cancel} title",
 }

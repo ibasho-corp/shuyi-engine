@@ -17,7 +17,7 @@ use shuyi_ui::input::{Chord, Key};
 use shuyi_ui::log::{LogCategory, LogFilter, LogLevel};
 use shuyi_ui::perf::{FrameRecord, HeapCounts, PerfClock};
 use shuyi_ui::screen::{FrameInput, Screen, Transition};
-use shuyi_ui::storage::MemoryStorage;
+use shuyi_ui::storage::{FaultyStorage, MemoryStorage};
 use shuyi_ui::system_keyboard::TextAsk;
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{GameHooks, IdleMotion, Keyboard};
@@ -52,11 +52,7 @@ impl Screen<Toy> for Steps {
             ctx.audio.play_sound("click");
         }
         if input.actions.contains(&Action::CursorUp) {
-            ctx.system_keyboard.ask(TextAsk {
-                prompt: "Name".into(),
-                text: String::new(),
-                max_chars: 8,
-            });
+            ctx.system_keyboard.ask(TextAsk::new("Name", 8));
         }
         if input.actions.contains(&Action::Cancel) {
             return Transition::Quit;
@@ -325,20 +321,39 @@ fn the_game_is_shown_with_its_look_and_its_background() {
         |setup| Ok(toy::game_on(setup.ctx(toy::ctx()))),
     );
     let mut app = App::new(start);
-    let mut p = RecordLook::default();
-    let _ = app.frame(&mut p.headless, Millis(0));
+    let (mut p, looks) = record_look();
+    let _ = app.frame(&mut p, Millis(0));
     let _ = app.frame(&mut p, Millis(16));
-    assert_eq!(p.looked, Some(true));
+    assert_eq!(looks.borrow().looked, Some(true));
     let ctx = running(&app).ctx();
     let background = ctx.game.blank_cell(&ctx.palette).bg;
     assert!(matches!(
-        p.headless.last_frame(),
+        p.last_frame(),
         Some(Presented::Game { background: shown, .. }) if *shown == background
     ));
     // A running App a test made has no look.
     let mut app = App::running(toy::game());
     let _ = app.frame(&mut p, Millis(0));
-    assert_eq!(p.looked, Some(false));
+    assert_eq!(looks.borrow().looked, Some(false));
+}
+
+/// Ticket 2346: the game's text boxes take only what its look's font
+/// draws; a running App a test made has no look, and refuses nothing.
+#[test]
+fn the_look_says_which_characters_the_text_boxes_take() {
+    let start = Start::new(
+        Card::text("A toy"),
+        |toy: &Toy| toy.look(),
+        |setup| Ok(toy::game_on(setup.ctx(toy::ctx()))),
+    );
+    let mut app = App::new(start);
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    let _ = app.frame(&mut p, Millis(16));
+    let drawn: alloc::collections::BTreeSet<char> = FONT.drawn().collect();
+    assert_eq!(running(&app).ctx().font_chars, Some(drawn));
+    let app = App::running(toy::game());
+    assert_eq!(running(&app).ctx().font_chars, None);
 }
 
 #[test]
@@ -349,64 +364,37 @@ fn the_card_and_the_game_ask_for_the_games_scale() {
         |setup| Ok(toy::game_on(setup.ctx(toy::ctx()))),
     );
     let mut app = App::new(start);
-    let mut p = RecordLook::default();
+    let (mut p, looks) = record_look();
     let _ = app.frame(&mut p, Millis(0));
     // The card, before the player's settings are read: the toy's default.
-    assert!(matches!(p.headless.last_frame(), Some(Presented::Card(_))));
-    assert_eq!(p.scales, [ScaleMode::Fit]);
+    assert!(matches!(p.last_frame(), Some(Presented::Card(_))));
+    assert_eq!(looks.borrow().scales, [ScaleMode::Fit]);
     let _ = app.frame(&mut p, Millis(16));
-    assert!(matches!(
-        p.headless.last_frame(),
-        Some(Presented::Game { .. })
-    ));
-    assert_eq!(p.scales.last(), Some(&ScaleMode::Fit));
+    assert!(matches!(p.last_frame(), Some(Presented::Game { .. })));
+    assert_eq!(looks.borrow().scales.last(), Some(&ScaleMode::Fit));
 }
 
-/// A headless backend that notes whether the game's frames came with
-/// their look, and each frame's scale.
-#[derive(Default)]
-struct RecordLook {
-    headless: HeadlessPlatform,
+/// Whether the game's frames came with their look, and each frame's
+/// scale.
+#[derive(Debug, Default)]
+struct Looks {
     looked: Option<bool>,
     scales: Vec<ScaleMode>,
 }
 
-impl Platform for RecordLook {
-    fn display(&self) -> DisplayInfo {
-        self.headless.display()
-    }
-
-    fn present(&mut self, frame: &Frame<'_>) {
+/// A headless backend that notes the [`Looks`] of the frames it is shown.
+fn record_look() -> (HeadlessPlatform, Rc<RefCell<Looks>>) {
+    let looks = Rc::new(RefCell::new(Looks::default()));
+    let kept = Rc::clone(&looks);
+    let mut p = HeadlessPlatform::new();
+    p.set_present_hook(Some(Box::new(move |frame: &Frame<'_>| {
+        let mut looks = kept.borrow_mut();
         if let Show::Game { look, .. } = frame.show {
-            self.looked = Some(look.is_some());
+            looks.looked = Some(look.is_some());
         }
-        self.scales.push(frame.scale);
-        self.headless.present(frame);
-    }
-
-    fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
-        self.headless.poll_input(out);
-    }
-
-    fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
-        self.headless.system_events(out);
-    }
-
-    fn storage(&mut self) -> Box<dyn Storage> {
-        self.headless.storage()
-    }
-
-    fn facts(&self) -> PlatformFacts {
-        self.headless.facts()
-    }
-
-    fn audio(&mut self) -> &mut dyn crate::audio::Audio {
-        self.headless.audio()
-    }
-
-    fn text_input(&mut self) -> Option<&mut dyn TextInput> {
-        self.headless.text_input()
-    }
+        looks.scales.push(frame.scale);
+    })));
+    (p, looks)
 }
 
 #[test]
@@ -503,27 +491,8 @@ fn by_default_the_setup_waits_for_a_key_on_a_keyboard() {
     assert_eq!(ctx.key_prompt, KeyPrompt::Waiting);
 }
 
-/// A storage two games share, one after the other.
-#[derive(Debug, Clone, Default)]
-struct Shared(Rc<RefCell<MemoryStorage>>);
-
-impl Storage for Shared {
-    fn read(&self, key: &str) -> Result<Option<String>, shuyi_ui::storage::StorageError> {
-        self.0.borrow().read(key)
-    }
-    fn write(&mut self, key: &str, value: &str) -> Result<(), shuyi_ui::storage::StorageError> {
-        self.0.borrow_mut().write(key, value)
-    }
-    fn delete(&mut self, key: &str) -> Result<(), shuyi_ui::storage::StorageError> {
-        self.0.borrow_mut().delete(key)
-    }
-    fn list(&self) -> Result<Vec<String>, shuyi_ui::storage::StorageError> {
-        self.0.borrow().list()
-    }
-}
-
 /// A game loaded on `storage`: the last crash its setup gave, and the app.
-fn loaded_on(storage: &Shared) -> (Option<crash::LastCrash>, App<Toy>) {
+fn loaded_on(storage: &FaultyStorage) -> (Option<crash::LastCrash>, App<Toy>) {
     let heard = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&heard);
     let start = Start::new(
@@ -546,11 +515,12 @@ fn loaded_on(storage: &Shared) -> (Option<crash::LastCrash>, App<Toy>) {
 
 #[test]
 fn the_newer_crash_is_offered_at_the_first_load_and_not_again() {
-    let storage = Shared::default();
+    // A storage two games share, one after the other.
+    let storage = FaultyStorage::new();
     for (when, message) in [(100, "older"), (200, "newer")] {
         let text = crash::CrashReport::new(when, message).to_text();
         let key = crash::crash_key(when);
-        storage.0.borrow_mut().write(&key, &text).unwrap();
+        storage.clone().write(&key, &text).unwrap();
     }
     let (last, app) = loaded_on(&storage);
     let last = last.unwrap();
@@ -573,7 +543,7 @@ fn a_game_without_a_crash_record_gives_none() {
 /// no keyboard and always full screen.
 #[test]
 fn the_load_hands_the_platforms_facts_to_the_game() {
-    let source = include_str!("../../../../targets/steam-deck.ron");
+    let source = include_str!("../../../assets/targets/steam-deck.ron");
     let deck = TargetProfile::from_source("steam-deck.ron", "steam-deck", source).unwrap();
     let facts = PlatformFacts::from_profile(&deck);
     let start = Start::new(
@@ -772,6 +742,31 @@ fn losing_focus_lets_go_of_what_is_held_before_the_hook_hears_it() {
     p.push_input(&press(Key::Right));
     let _ = app.frame(&mut p, Millis(now + 17));
     assert_eq!(rights(&log), 2);
+}
+
+/// Ticket 3275: a lost focus over the screen named opens the engine's
+/// pause menu over it, once; over any other screen, the menu itself
+/// included, nothing opens.
+#[test]
+fn a_lost_focus_over_the_named_screen_opens_the_pause_menu_once() {
+    let lose = |app: &mut App<Toy>, p: &mut HeadlessPlatform, at: u64| {
+        p.push_system(SystemEvent::FocusLost);
+        let _ = app.frame(p, Millis(at));
+        p.push_system(SystemEvent::FocusGained);
+        let _ = app.frame(p, Millis(at + 17));
+        running(app).screens()
+    };
+    let mut app = App::running(toy::lobby());
+    app.set_pause_on_focus_lost("lobby");
+    let mut p = HeadlessPlatform::new();
+    assert_eq!(lose(&mut app, &mut p, 0), ["lobby", "pause"]);
+    assert_eq!(lose(&mut app, &mut p, 100), ["lobby", "pause"]);
+    // Named another screen, or none, it opens nothing.
+    let mut app = App::running(toy::lobby());
+    app.set_pause_on_focus_lost("stage");
+    assert_eq!(lose(&mut app, &mut p, 200), ["lobby"]);
+    let mut app = App::running(toy::lobby());
+    assert_eq!(lose(&mut app, &mut p, 300), ["lobby"]);
 }
 
 /// By default a game without focus runs on with its sound.

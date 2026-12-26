@@ -134,7 +134,7 @@ mod tests {
     ) -> MapScene<Piece> {
         let view = GridSkin::<Piece>::view_tiles(&GLYPH, area);
         let half = Pos::new(origin.x + view.0 / 2, origin.y + view.1 / 2);
-        let camera = Camera::centred_on(half, map.0, map.1, view);
+        let camera = Camera::centered_on(half, map.0, map.1, view);
         let mut scene = MapScene::new(camera.origin, view);
         let (w, h) = (i32::from(map.0), i32::from(map.1));
         scene.set_terrain(|p| {

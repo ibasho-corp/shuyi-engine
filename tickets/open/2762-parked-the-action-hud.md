@@ -1,19 +1,22 @@
 ---
 id: "2762"
-title: "Parked: The action HUD: pools as bars or orbs, a skill bar with cooldowns, floating numbers, and labels on the ground through the loot filter"
+title: "The action HUD: pools as bars or orbs, a skill bar with cooldowns, floating numbers, and labels on the ground through the loot filter"
 type: feature
 milestone: "Engine: action RPGs"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
-blocked_by: ["2757", "2758", "2109"]
+status: todo
+blocked_by: ["2757", "2758", "2109", "4102", "3277"]
 nick_input: none
 completed:
 ---
 
 # 2762 — The action HUD
 
-> **Parked** (Nick, 2026-10-22: "I also want support for roguelikes, and Diablo-likes"): like the other kinds of game, and the real-time work it builds on, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the generic HUD (bars, boss bar, counters, slots, prompts, edge markers, toasts) is 4102's, and floating text is 3277's. In the Scope below, `PoolGauge`'s bar is 4102's `HudBar` and floating numbers are 3277's text fed by `ActionEvent::Hit`; this ticket writes only the orb, the `SkillBar`'s cooldowns and charges (2757), and the loot labels.
+
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 

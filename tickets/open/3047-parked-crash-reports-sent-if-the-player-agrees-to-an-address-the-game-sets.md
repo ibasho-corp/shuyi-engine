@@ -3,7 +3,7 @@ id: "3047"
 title: "Parked: Crash reports sent, if the player agrees, to an address the game sets"
 type: feature
 milestone: "Engine: crash reports"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3046", "2601"]
@@ -282,7 +282,7 @@ record).
       *Ask*, *Always* and *Never*, keeps *Never*, and the saved settings
       read it back.
 - [ ] `Cargo.lock` gains no crate; `cargo xtask check-no-std` and CI's
-      `layers` job pass with
+      `checks` job pass with
       `serde_json` in `shuyi-platform`.
 - [ ] The ADR is written and listed in `docs/adr/README.md`.
 - [ ] All gates in the `run-gates` skill pass.

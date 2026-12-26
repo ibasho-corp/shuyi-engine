@@ -1,9 +1,9 @@
 ---
 id: "2848"
-title: shuyi new asks for the game's license, and the scaffold is licensed so a game owes nothing for it
+title: "shuyi new asks for the game's license, the engine notice and the made-with card, and the scaffold is licensed so a game owes nothing for it"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3529"]
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 2848 — shuyi new asks for the game's license, and the scaffold is licensed so a game owes nothing for it
+# 2848 — shuyi new asks for the game's license, the engine notice and the made-with card, and the scaffold is licensed so a game owes nothing for it
 
 ## Context
 
@@ -48,20 +48,27 @@ engines' starters avoid this with a public-domain-style license (MIT-0,
 `MIT-0`, `0BSD` and `CC0-1.0` are all in ADR-0002 §8's code list and in
 `deny.toml`'s allow list.
 
-The scaffold's license is a product decision: 3529 asks Nick (its
-question on the starter code's license, proposed as `MIT-0 OR MIT OR
-Apache-2.0` for the templates and the shipped skills). This ticket
-carries out whatever he answers, and adds the half that needs no
+**From 3529 (done):** Nick chose `MIT-0 OR MIT OR Apache-2.0` for the
+templates and the shipped skills, so a game owes nothing for them, and
+asked that `shuyi new` still offer the engine's notice, and the
+made-with card, each defaulting to yes (`D-2026-12-19.5`,
+`D-2026-12-19.6`):
+
+> "the notice is unnecessary, but probably can be included as an option
+> in shuyi new or something "Do you want to include the engine notice
+> (optional)?" and default to yes
+>
+> and I also want the engine splash screen to be optional too default
+> to yes"
+
+This ticket carries that out, and adds the half that needed no
 decision: the game's own license.
 
 Source: the engine blind-spot audit of 2026-11-23 (proposed ticket 96).
 
 ## Nick input
 
-`None.` Nick's answer is 3529's, recorded in `docs/decisions.md` before
-this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
-`CC0-1.0`, or unchanged) is Nick's answer to 3529's question 3, in
-`docs/decisions.md`.
+`None.` Nick answered in 3529 (`D-2026-12-19.5`, `D-2026-12-19.6`).
 
 ## Scope
 
@@ -97,26 +104,41 @@ this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
   (letters, digits, `.`, `-`, `+`, or `LicenseRef-…`) joined by `OR`,
   `AND`, `WITH` and parentheses. A malformed one is refused with
   `new`'s refusal code and the expression.
-- **The scaffold's license, as 3529 decided:**
-  - **if a public-domain-style license** (the proposal:
-    `MIT-0 OR MIT OR Apache-2.0`, or `CC0-1.0`, `0BSD`): set it in
-    `template.ron`'s `license`, `docs/templates.md`'s example, every
-    shipped skill's `license:` line and `marketplace.json`. Add
-    `templates/LICENSE.md` and `skills/LICENSE.md`, each naming the
-    expression and holding the MIT-0 (or CC0, 0BSD) text. The game's
-    README section says the files `shuyi new` wrote are the game's own,
-    owing nothing;
-  - **if Nick keeps `MIT OR Apache-2.0`:** the template and skills keep
-    it. `new` writes the engine's two texts as `STARTER-LICENSE-MIT` and
-    `STARTER-LICENSE-APACHE` at the game's root, and the README section
-    says the starter files are under them and the game keeps those two
-    files.
-  - Either way the composer reads `Template::license`: a new
+- **The scaffold's license, `MIT-0 OR MIT OR Apache-2.0`**
+  (`D-2026-12-19.5`): set it in `template.ron`'s `license`,
+  `docs/templates.md`'s example, every shipped skill's `license:` line
+  and `marketplace.json`. Add `templates/LICENSE.md` and
+  `skills/LICENSE.md`, each naming the expression and holding the MIT-0
+  text. The game's README section says the files `shuyi new` wrote are
+  the game's own, owing nothing. The engine's own crates keep MIT OR
+  Apache-2.0 and their notices in `NOTICES.txt`.
+  - The composer reads `Template::license`: a new
     placeholder, `{{template.license}}`, fills the README section, and
     `NewOutput` gains `template_license: String` (additive:
     `NewOutput` is in the contract's answer, so regenerate its schema
     and add its line to `versions.json`; `contract::VERSION` stays,
     ADR-0150).
+- **The engine notice, asked** (`D-2026-12-19.5`): "Do you want to
+  include the engine notice? (optional)", default yes. `NewInput` gains
+  `engine_notice: Option<bool>` (`None` is yes); flag `--no-engine-notice`.
+  - yes: the game's root gets `STARTER-LICENSE.md` (the scaffold's
+    expression and the MIT-0 text, from `templates/LICENSE.md`), and the
+    README's `## License` section says the game was started from Shuyi
+    Engine's template, with a link to the engine;
+  - no: neither; the README section still names the game's own license.
+- **The made-with card, asked** (`D-2026-12-19.6`): "Show the 'Made
+  with Shuyi Engine' card when the game starts?", default yes.
+  `NewInput` gains `made_with_card: Option<bool>` (`None` is yes); flag
+  `--no-made-with-card`.
+  - yes: nothing is written; the card is on by default (3279);
+  - no: the game's start gets 3279's call that turns the card off
+    (`BasicGame::no_intro()` on the short path).
+  - **Either order with 3279:** if 3279 is done, no writes that call;
+    if not, the question is asked and its answer kept in `NewOutput`
+    only, with a `limits` line that the card isn't built yet, and 3279
+    writes the call when `made_with_card` is false.
+- Off a terminal, with `--json` or `--no-input`, both questions take
+  their default, yes.
 - **From 3423 (done)** (the wizard's prompts): `shuyi new` asks its
   questions through a `Prompter` (`crates/cli/src/contract/new/prompts.rs`:
   `text`, `one`, `many`, `say`; `prompts::pick` asks a `wizard::Question`
@@ -129,7 +151,8 @@ this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
   `Prompter::text`, and listed in `--questions --json` with its
   `agent` field (`Question::agent`, which 3423 added for `github`)
   saying an agent asks its user and never picks a license itself. Keep
-  `--license` and `--copyright`; `--no-input` means `none`.
+  `--license` and `--copyright`; `--no-input` means `none`. The notice
+  and card questions follow the license question, in the same style.
 - What changes for the game (Visions of Shuyi): nothing. It isn't made
   by `shuyi new` again, and no public item it uses breaks. `NewInput`
   and `NewOutput` gain fields; the completion notes have a `Behaviour:`
@@ -138,30 +161,30 @@ this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
   `LICENSE`, so the new files don't count against the template's cap.
 
 **Out (do not do):**
-- choosing the scaffold's license: Nick does, in 3529;
+- choosing the scaffold's license: Nick did, in 3529;
+- the card itself and its off switch: 3279;
 - the game's third-party credits and license texts in `NOTICES.txt`
   (2223); the game's own license is not a third-party notice;
 - a check in `shuyi check` that a public game has a license: the
   warning at `new` is enough for now;
 - templates from outside the engine and their license warning (2505);
 - the engine repository's own licensing, contributor policy and
-  community files (2847, 2849);
+  community files (2847, 1132);
 - changing the root `README.md`'s `## License` section beyond one line
-  naming the templates' and skills' license, if 3529 changed it.
+  naming the templates' and skills' license (`MIT-0 OR MIT OR
+  Apache-2.0`).
 
-**Estimated size:** about 600 lines (code 250, tests 250, docs and data
-100).
+**Estimated size:** about 750 lines (code 320, tests 320, docs and data
+110).
 
 ## Implementation steps
 
-1. Read 3529's answer in `docs/decisions.md`. Write the scaffold's
-   license into `templates/shuyi-default/template.ron`,
+1. Write the scaffold's license (`MIT-0 OR MIT OR Apache-2.0`) into `templates/shuyi-default/template.ron`,
    `docs/templates.md` (the example and the `license` row: "the license
    of the files it writes, which `new` names in the game's README"),
    `skills/*/SKILL.md`'s `license:` lines and
    `.claude-plugin/marketplace.json`, and add `templates/LICENSE.md` and
-   `skills/LICENSE.md` (or, if he kept `MIT OR Apache-2.0`, the two
-   `STARTER-LICENSE-*` files the plan writes). Raise each skill's
+   `skills/LICENSE.md`. Raise each skill's
    `version` if `cargo xtask check-skills` asks for it.
 2. `crates/cli/src/template.rs` and `template/compose.rs`: add
    `template_license` to `Fill` and the `{{template.license}}`
@@ -177,7 +200,9 @@ this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
    placeholders `{{license.game}}` and `{{template.license}}`).
 4. `crates/cli/src/contract/new/questions.rs`: the license question
    after the GitHub questions (as the 3423 note above says), its parse,
-   and the warning for a public repository with no license.
+   and the warning for a public repository with no license; then the
+   engine-notice and made-with-card questions, their flags, and what
+   each answer writes.
 5. `NewOutput::template_license`; regenerate the contract's schema;
    add its line to `versions.json`.
 6. Update `template/plans.golden` and the `new` snapshots; the
@@ -204,8 +229,13 @@ this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
       `template.ron` says it; changing `template.ron`'s `license`
       changes that line (a test over a fixture template).
 - [ ] `template.ron`, the skills' `license:` lines and
-      `marketplace.json` say the license 3529 chose, and the files it
-      needs exist.
+      `marketplace.json` say `MIT-0 OR MIT OR Apache-2.0`, and
+      `templates/LICENSE.md` and `skills/LICENSE.md` exist.
+- [ ] By default a new game gets `STARTER-LICENSE.md` and its README
+      names Shuyi Engine; `--no-engine-notice` writes neither.
+- [ ] By default a new game shows the made-with card;
+      `--no-made-with-card` writes the call that turns it off (or, before
+      3279, keeps the answer with a `limits` line).
 - [ ] The license is asked after the GitHub questions through the
       `Prompter`, and `--questions --json` lists it with its `agent`
       field.
@@ -219,6 +249,9 @@ this starts. The scaffold's license (`MIT-0 OR MIT OR Apache-2.0`,
   `LicenseRef-Proprietary`, `none`, and refuses `MIT OR`, `OR MIT`,
   `MIT AND (` and an empty string; `questions::license` over a scripted
   `Terminal` (Enter gives `none`, a bad line asks again).
+- Unit: the engine-notice and made-with-card questions over a scripted
+  `Terminal` (Enter gives yes), their flags, and the plan with each
+  answer.
 - Unit: the plan for each case above (files, the `Cargo.toml` lines,
   the README section, the MIT copyright line), with no I/O.
 - Snapshot / integration: `plans.golden` with a license and without;

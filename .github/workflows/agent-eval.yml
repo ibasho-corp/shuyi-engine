@@ -1,0 +1,227 @@
+name: Agent eval
+
+# A real coding agent makes each ready task of the eval (evals/tasks/), k
+# times, within the budget in evals/budget.ron, and its
+# minutes, tokens, cost, lines and checks are kept on the data branch
+# `eval-results` (ticket 2525, evals/README.md). The agent is Claude Code on
+# Nick's subscription (docs/decisions.md, 2026-12-14): its token is the
+# `agent-eval` environment's secret, which only `main` may use, and only the
+# step that runs the agent gets it.
+#
+# By hand only, and before each release (docs/releasing.md): never on a
+# schedule, a push, a pull request or anything a fork can start, as each
+# run uses Nick's subscription (docs/decisions.md, D-2026-12-14.14). Start
+# one from Actions, "Agent eval", Run workflow, on main.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "One task's id (evals/tasks/<id>.ron); empty for every ready task"
+        type: string
+        default: ""
+      runs:
+        description: "Runs of each task; empty for evals/budget.ron's runs_per_task"
+        type: string
+        default: ""
+
+# Two runs never plan against the same results.json.
+concurrency:
+  group: agent-eval
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+
+jobs:
+  plan:
+    name: plan
+    # The environment allows only main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: Install git
+        run: |
+          apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          apt-get -o Acquire::Retries=20 install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Linux from nothing
+        run: bash scripts/setup-linux.sh
+      - name: Read the recorded runs
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if git fetch --depth=1 origin eval-results; then
+            git show FETCH_HEAD:results.json > "$RUNNER_TEMP/results.json" || echo '[]' > "$RUNNER_TEMP/results.json"
+          else
+            echo '[]' > "$RUNNER_TEMP/results.json"
+          fi
+      - name: Plan within the budget
+        id: plan
+        env:
+          # Inputs reach the script through the environment, never `${{ }}`
+          # inside `run:` (zizmor's template-injection audit).
+          TASK: ${{ inputs.task }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          cargo build -q -p xtask --locked
+          target/debug/xtask eval-plan --results "$RUNNER_TEMP/results.json" --task "$TASK" --runs "$RUNS" \
+            >> "$GITHUB_OUTPUT" 2>> "$GITHUB_STEP_SUMMARY"
+
+  run:
+    name: run (${{ matrix.task }}, ${{ matrix.agent }})
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    strategy:
+      fail-fast: false
+      # One agent at a time.
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    # `--init`: a first process that reaps. The image's own, `tail -f
+    # /dev/null`, reaps nothing, so each process of the agent's user
+    # orphaned and killed stays a zombie (ticket 3987).
+    container:
+      image: ubuntu:24.04
+      options: --init
+    environment: agent-eval
+    permissions:
+      contents: read
+    timeout-minutes: ${{ matrix.timeout }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TASK: ${{ matrix.task }}
+      AGENT: ${{ matrix.agent }}
+      RUNS: ${{ matrix.runs }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      # git so the checkout is a repository and the grader's git works;
+      # procps for eval-run's pkill and pgrep. The agent's own user, which
+      # may write only its run's game, home and cargo log.
+      - name: Install git and procps, and add the agent's user
+        run: |
+          apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          apt-get -o Acquire::Retries=20 install -y --no-install-recommends git ca-certificates procps
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          useradd --no-create-home --shell /usr/sbin/nologin eval-agent
+          echo "UPLOAD=$RUNNER_TEMP/upload" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Linux from nothing
+        run: bash scripts/setup-linux.sh
+      # The agent's user runs the toolchain, never writes it: its runs keep
+      # their own CARGO_HOME.
+      - name: Let the agent's user read the toolchain
+        run: |
+          chmod a+x "$HOME" "$HOME/.cargo"
+          chmod -R a+rX "$HOME/.cargo/bin" "$HOME/.rustup"
+      # Built as root before any agent starts: the agent's user only runs
+      # them.
+      - name: Build xtask and shuyi
+        run: cargo build -q -p xtask -p shuyi-cli --locked
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the agent
+        run: npm install -g "$PACKAGE@$VERSION"
+      - name: Run the agent
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: target/debug/xtask eval-run --task "$TASK" --agent "$AGENT" --runs "$RUNS" --out "$RUNNER_TEMP"
+      # Only upload/: eval-run moves a run there whole once its copy was
+      # searched for the token, so a run stopped before that has nothing
+      # there. The transcripts and the reports never leave the runner.
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-run-${{ matrix.task }}-${{ matrix.agent }}
+          path: ${{ env.UPLOAD }}/*/eval-run.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload the projects
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-project-${{ matrix.task }}-${{ matrix.agent }}
+          path: |
+            ${{ env.UPLOAD }}/*/game
+            ${{ env.UPLOAD }}/*/cargo.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
+
+  record:
+    name: record
+    needs: [plan, run]
+    # No environment, no secret of it, no code of a run: the records are
+    # data, read by main's xtask.
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install git
+        run: |
+          apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          apt-get -o Acquire::Retries=20 install -y --no-install-recommends git ca-certificates
+          echo "RECORDS=$RUNNER_TEMP/records" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Set up Linux from nothing
+        run: bash scripts/setup-linux.sh
+      - name: Build xtask
+        run: cargo build -q -p xtask --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: eval-run-*
+          path: ${{ env.RECORDS }}
+      # The data branch holds data only and is never merged; the first run
+      # makes it, an orphan.
+      - name: Record the runs on eval-results
+        env:
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          data="$RUNNER_TEMP/data"
+          git init -q "$data"
+          cd "$data"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git fetch -q --depth=1 origin eval-results; then
+            git checkout -q -b eval-results FETCH_HEAD
+          else
+            git checkout -q --orphan eval-results
+          fi
+          mkdir -p "$RECORDS"
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(find "$RECORDS" -name eval-run.json -print0 | sort -z)
+          "$GITHUB_WORKSPACE/target/debug/xtask" eval-record results.json --planned "$MATRIX" "${files[@]}"
+          git add results.json summary.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Agent eval: run $GITHUB_RUN_ID"
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/eval-results

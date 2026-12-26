@@ -55,6 +55,7 @@ pub const MAX_SEATS: usize = 8;
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct ActionId(pub u16);
 
@@ -70,6 +71,7 @@ pub struct ActionId(pub u16);
 ///   release is always in a step after its press's, so a step that has an
 ///   action both released and pressed let it go and pressed it again.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 // What a step's input holds may grow (axes and the pointer, ticket 1121;
 // ADR-0039).
@@ -115,6 +117,19 @@ impl SeatInput {
     pub fn is_empty(&self) -> bool {
         self.pressed.is_empty() && self.held.is_empty() && self.released.is_empty()
     }
+
+    /// This input, each action of `held_before` (held on the step before)
+    /// that it doesn't hold added to its `released`, as a driver gives a
+    /// step after keys came up.
+    #[must_use]
+    pub fn releasing(mut self, held_before: &[ActionId]) -> Self {
+        for &action in held_before {
+            if !self.held.contains(&action) && !self.released.contains(&action) {
+                self.released.push(action);
+            }
+        }
+        self
+    }
 }
 
 /// What one step of a [`TickSim`] is given: one [`SeatInput`] per seat,
@@ -123,6 +138,7 @@ impl SeatInput {
 /// than that is refused, naming the limit; its byte form, for a wire, is
 /// [`TickInput::encode`]'s.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 // It may grow (ADR-0039): built with `new` or `one`.
 #[non_exhaustive]
@@ -203,6 +219,57 @@ impl TickInput {
 /// - [`hash`](Self::hash) changes when the state does and is the same on
 ///   every platform: most simply `state_hash(self)`'s
 ///   ([`state_hash`](crate::state_hash)).
+///
+/// # Example
+///
+/// A counter that adds one each step its first action is pressed, stepped
+/// with inputs as they are recorded ([`TickRecord`]), then [`replay`]ed from
+/// the record's seed to the same hash at every step:
+///
+/// ```
+/// use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickRecord, TickSim, replay};
+/// use shuyi_core::{ContentHash, Made};
+///
+/// /// The rules' state: the presses counted.
+/// struct Counter(u32);
+///
+/// /// The first action of the game's list (`ActionSet::ALL`).
+/// const ADD: ActionId = ActionId(0);
+///
+/// impl TickSim for Counter {
+///     /// The new count.
+///     type Event = u32;
+///
+///     fn step(&mut self, input: &TickInput) -> Vec<u32> {
+///         if input.is_pressed(0, ADD) {
+///             self.0 += 1;
+///             vec![self.0]
+///         } else {
+///             Vec::new()
+///         }
+///     }
+///
+///     fn hash(&self) -> u64 {
+///         u64::from(self.0)
+///     }
+/// }
+///
+/// let made = Made::new("counter 0.1.0", ContentHash::default());
+/// let mut record = TickRecord::new(made.clone(), 7);
+/// let mut sim = Counter(0);
+/// let press = TickInput::one(SeatInput::new(vec![ADD], vec![ADD], vec![]));
+/// let mut hashes = Vec::new();
+/// for input in [press.clone(), TickInput::default(), press] {
+///     sim.step(&input);
+///     hashes.push(sim.hash());
+///     record.push(input);
+/// }
+/// assert_eq!(sim.0, 2);
+///
+/// // The same seed and inputs step the same: a replay finds no change.
+/// let mut again = Counter(0);
+/// assert_eq!(replay(&mut again, &record, &made), Ok(hashes));
+/// ```
 #[doc(alias = "physics_process")]
 #[doc(alias = "FixedUpdate")]
 pub trait TickSim {
@@ -216,9 +283,47 @@ pub trait TickSim {
     fn hash(&self) -> u64;
 }
 
+/// A move a bot or a search tries: one seat's input given for `steps`
+/// steps in a row, as a player gives it. The first step gets the input
+/// whole; each later one only its held actions, which stay down, so a
+/// press is pressed once. What a move lets go of is the next step's
+/// `released` ([`SeatInput::releasing`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+// It may grow (ADR-0039): built with `new`.
+#[non_exhaustive]
+pub struct Move {
+    /// The seat's input on the move's first step.
+    pub input: SeatInput,
+    /// The steps it lasts: at least 1.
+    pub steps: u32,
+}
+
+impl Move {
+    /// `input` for `steps` steps (0 counts as 1).
+    pub fn new(input: SeatInput, steps: u32) -> Self {
+        Self {
+            input,
+            steps: steps.max(1),
+        }
+    }
+
+    /// The seat's input on step `step` of the move, from 0; nothing past
+    /// its end.
+    pub fn input_at(&self, step: u32) -> SeatInput {
+        match step {
+            0 => self.input.clone(),
+            s if s < self.steps => SeatInput::new(Vec::new(), self.input.held.clone(), Vec::new()),
+            _ => SeatInput::default(),
+        }
+    }
+}
+
 /// One run of a [`TickRecord`]: an input and the steps in a row that saw
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Run {
     /// How many steps in a row saw it: at least 1.
@@ -237,6 +342,7 @@ pub struct Run {
 /// made it. Written as `(made: …, seed: …, runs: [(steps: 30, input:
 /// (seats: [(held: [3])])), …])`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 // Its runs stay merged, and it may grow (ADR-0039): built with `new` and
 // `push`.

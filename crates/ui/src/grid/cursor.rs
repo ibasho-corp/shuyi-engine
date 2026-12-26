@@ -36,6 +36,7 @@ const PULSE: Tween<i32> = Tween::new(ONE, DIM, ONE.unsigned_abs() / 2)
 
 /// The cursor: a map tile and the time into its pulse.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Cursor {
     /// The tile under the cursor; always on the map.
     pub pos: Pos,

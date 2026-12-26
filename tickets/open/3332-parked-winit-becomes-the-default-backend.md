@@ -3,7 +3,7 @@ id: "3332"
 title: "Parked: winit becomes shuyi-app's default backend, with macroquad still selectable by one line, the template and the book on wasm-bindgen, and AGENTS.md's web rule changed"
 type: infra
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3327", "3328", "3329", "3331"]
@@ -53,11 +53,11 @@ None.
   - The jobs that build programs build them on winit.
   - The `render` and `web-render` jobs keep their macroquad runs until
     3333, now as the second backend.
-- **`AGENTS.md`:**
-  - *Environment*'s line on macroquad's loader becomes the web build on
-    `wasm-bindgen`, with the CLI installed with `cargo install --locked
-    wasm-bindgen-cli --version <the pin>`.
-  - Rule 5's backend list says `shuyi-app` (winit and wgpu).
+- **`AGENTS.md`:** rule 5's backend list says `shuyi-app` (winit and
+  wgpu).
+- **`crates/cli/web/README.md`:** the line on macroquad's loader becomes
+  the web build on `wasm-bindgen`, with the CLI installed with `cargo
+  install --locked wasm-bindgen-cli --version <the pin>`.
 - **The docs:**
   - `docs/platform-backends.md`'s backends table;
   - `crates/cli/web/README.md`;
@@ -69,10 +69,6 @@ None.
   - the window's first size (3328);
   - the web build's files: the glue and `_bg.wasm` in place of
     `mq_js_bundle.js`.
-- **Either order with 3104:** if 3104 is done and `shuyi-app-3d` still
-  draws through miniquad, move it to `shuyi-gpu`'s raw pass (ADR-0136
-  §6) in this ticket, with its look test green in the `render` job on
-  winit; if not, nothing to do (3104 writes it over `shuyi-gpu`).
 - **Either order with 1149:** if 1149 is done, its paste and copy work
   on winit before the default moves: `arboard` on the desktop (check its
   license with `cargo deny`), the browser's `paste` and `copy` events
@@ -86,20 +82,21 @@ None.
 - Removing macroquad, miniquad, `sapp-jsutils` or the vendored loader
   (3333).
 - Changing doctor's Linux table or `setup-linux.sh` (3333).
+- 3D (3104 does it, over `shuyi-gpu` from the start).
 
 **Estimated size:** about 900 lines (code 250, CI and templates 250,
 docs 400).
 
 ## Implementation steps
 
-1. Read ADR-0136 §12, §13 and §16, ADR-0068 §5 and §8, and the template's
-   workflows.
+1. Read ADR-0136 §12, §13 and §16, ADR-0068 §5 (superseded, for how sound
+   moved its default) and ADR-0252 §2, and the template's workflows.
 2. The default features, and every program built on winit; fix what
    breaks.
 3. The template, its CI and `check-pins`.
 4. CI's jobs.
 5. `AGENTS.md`, the docs and the book.
-6. The clause with 3104; the game's ticket.
+6. The game's ticket.
 
 ## Acceptance criteria
 

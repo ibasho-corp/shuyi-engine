@@ -1,19 +1,20 @@
 ---
 id: "3343"
-title: "Parked: Skins skip world items outside the camera, and a map's levels load and drop as the camera moves"
+title: "Skins skip world items outside the camera, and a map's levels load and drop as the camera moves"
 type: feature
-milestone: "Parked: real time"
-model: opus-5.5 / gpt-6.1-sol
+milestone: "Engine: real time"
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
-blocked_by: ["3525", "1120", "1124"]
+status: todo
+blocked_by: ["1120", "1124", "2335"]
 nick_input: none
 completed:
 ---
 
 # 3343 — Cull world items to the camera, and stream a map's levels
 
-> **Parked** (the blind-spot audit, 2026-11-23): it may start when Nick unparks it in decision ticket 3525 (what 1.0 is for, among them "world space" and "map import"). Until then nobody starts it. It also needs 1120 and 1124, both parked as real-time work (Nick, 2026-10-20). Whoever unparks it sets `status: todo`, drops `Parked:` from the title, and sets the milestone 3525's answer gives.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -57,9 +58,12 @@ drawn, and the rules never read the camera. Streaming here moves
 pictures and map data the view draws; what the rules read stays theirs
 (ADR-0002, ADR-0015 §2 keeps the camera out of the hash).
 
+Amended 2026-12-22 (audit): 2335 (rotated sprites) is a blocker of its own,
+since 1120 no longer brings it.
+
 ## Nick input
 
-None (the unpark is 3525's).
+None. Cameras (1120) and map import (1124) stay tier 2 (Nick, 2026-12-01, `docs/decisions.md`, *what 1.0 is for*), so this does too.
 
 ## Scope
 
@@ -119,6 +123,9 @@ None (the unpark is 3525's).
   teach `WorldView` and `LevelSet`. Update ADR-0128 §3's streaming
   line to point at this ticket's API, and ADR-0003 §5 to say world
   layers are culled before any painter reads them.
+- **Either order with 4312:** if 4312 is done, level loading skips the
+  layers that are off, read from the game's state and never from the
+  camera; if not, nothing to do (4312 reads what this ticket shipped).
 
 **Out (do not do):**
 - a spatial index for many entities' queries: 2708 (parked) builds the

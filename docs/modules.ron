@@ -22,7 +22,8 @@
 //   - `name`: how the catalog says it;
 //   - `by`: who answers it, `default` (a kit of the default engine) or a
 //     module's crate (`shuyi-physics`);
-//   - `status`: `ready`, `planned` or `parked` (docs/ROADMAP.md);
+//   - `status`: `ready`, `building` (its crate is begun, not yet
+//     ready), `planned` or `parked` (docs/ROADMAP.md);
 //   - `tickets`: the tickets that build it.
 //
 // A ticket that adds a concern or an answer adds it here (ADR-0009 §2),
@@ -64,7 +65,7 @@
             question: "How do bodies move?",
             serves: ["top-down", "isometric", "side-view", "first-person", "third-person", "top-down-3d"],
             answers: [
-                (id: "movers", name: "movers and drawn clips", by: "default", status: parked, tickets: ["1122", "2231"]),
+                (id: "movers", name: "movers", by: "default", status: parked, tickets: ["1122"]),
                 (id: "rigid-body", name: "rigid-body physics", by: "shuyi-physics", status: parked, tickets: ["1128"]),
                 (id: "procedural", name: "procedural animation", by: "shuyi-procanim", status: parked, tickets: ["2701", "2702", "2703", "2704"]),
             ],
@@ -78,7 +79,7 @@
             answers: [
                 (id: "none", name: "none", by: "default", status: ready, tickets: []),
                 (id: "server", name: "a game server: rooms, bots in empty seats, quick play", by: "shuyi-net", status: planned, tickets: ["2614", "2615", "2616"]),
-                (id: "lockstep", name: "lockstep", by: "shuyi-net", status: parked, tickets: ["1140", "1141"]),
+                (id: "lockstep", name: "lockstep", by: "shuyi-net", status: ready, tickets: ["1140", "1141"]),
                 (id: "rollback", name: "rollback", by: "shuyi-net", status: parked, tickets: ["1140"]),
                 (id: "referee", name: "a referee server", by: "shuyi-net", status: parked, tickets: ["1140"]),
             ],
@@ -90,7 +91,7 @@
             pick: Many,
             question: "How is the world drawn?",
             answers: [
-                (id: "flat", name: "flat 2D", by: "default", status: ready, tickets: []),
+                (id: "flat", name: "flat 2D", by: "default", status: ready, tickets: ["2231"]),
                 (id: "diorama", name: "diorama (HD-2D)", by: "shuyi-diorama", status: parked, tickets: ["3107"]),
                 (id: "full-3d", name: "full 3D", by: "shuyi-3d", status: parked, tickets: ["3101", "3104"]),
             ],
@@ -108,10 +109,11 @@
                 (id: "rts", name: "real-time strategy", by: "shuyi-rts", status: parked, tickets: ["2707"]),
                 (id: "visual-novel", name: "visual novel", by: "shuyi-vn", status: parked, tickets: ["2721"]),
                 (id: "mystery", name: "mystery", by: "shuyi-mystery", status: parked, tickets: ["2727"]),
-                (id: "roguelike", name: "roguelike", by: "shuyi-procgen", status: parked, tickets: ["2118", "2119", "2735"]),
+                (id: "roguelike", name: "roguelike", by: "shuyi-procgen", status: building, tickets: ["2118", "2119", "2120", "2735"]),
                 (id: "dungeon-crawler", name: "dungeon crawler", by: "shuyi-crawl", status: parked, tickets: ["2741"]),
                 (id: "party-rpg", name: "party RPG", by: "shuyi-rpg", status: parked, tickets: ["2745"]),
                 (id: "action-rpg", name: "action RPG", by: "shuyi-action", status: parked, tickets: ["2756"]),
+                (id: "idle", name: "idle or management, played on panels", by: "default", status: planned, tickets: ["3614", "2794"]),
             ],
         ),
         (
@@ -123,6 +125,19 @@
             answers: [
                 (id: "none", name: "none: rules in Rust", by: "default", status: ready, tickets: []),
                 (id: "rhai", name: "Rhai scripts", by: "shuyi-script", status: planned, tickets: ["2101", "2102"]),
+            ],
+        ),
+        (
+            // Where a stage keeps its things (ADR-0189 §1): a stage uses one
+            // store, and a game may pick another per stage.
+            id: "state",
+            name: "Game state",
+            alternatives: true,
+            pick: One,
+            question: "Where does the game keep its things?",
+            answers: [
+                (id: "plain", name: "plain structs and the arena", by: "default", status: ready, tickets: []),
+                (id: "ecs", name: "an ECS: many things with mixed parts, as in Bevy", by: "shuyi-ecs", status: building, tickets: ["2107", "2108", "2179"]),
             ],
         ),
     ],

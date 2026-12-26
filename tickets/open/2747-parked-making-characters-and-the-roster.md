@@ -1,11 +1,12 @@
 ---
 id: "2747"
-title: "Parked: Making characters and the roster: choices as data, bonus points rolled from the seed, the making screen, and a roster kept in the profile"
+title: "Making characters and the roster: choices as data, bonus points rolled from the seed, the making screen, and a roster kept in the profile"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: sonnet-5 / gpt-6.1-terra
+tier: 2
+model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2745", "2114"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2747 — Making characters and the roster
 
-> **Parked** (Nick, 2026-10-22: "if we can have tickets to add support for this type of game too"): like the other kinds of game, this waits until after Visions of Shuyi launches. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`: "our next example game I want is a MUD type game, but first person and with graphics"): delve (3601–3609) needs it, after trails. It is tier 2 (`docs/decisions.md`, 2026-11-28, *the tiers*).
 
 ## Context
 
@@ -33,6 +34,9 @@ values (2308, done).
 items are 2746 kind ids, resolved when the def is built, and
 `outcome()` holds the made items. If not, options have no starting
 items and `outcome()` is the sheet and its tags, and 2746 adds both.
+
+Amended 2026-12-22 (audit): `legal_commands` lists a default name so a bot
+can finish, and `Done` is the command that leaves the spending step.
 
 **Who uses it** (ADR-0033 §17's bar for engine work): crawlers (Wizardry's bonus points), tabletop-style RPGs, roguelikes that make a hero before a run, and tactics games that recruit by making units.
 
@@ -54,7 +58,7 @@ None.
       (2114), with `reroll: unlimited | count | none`;
     - `Spend`: the rolled points spent on stats within each stat's
       least and most, as long as points remain;
-    - `Name { max_len }`;
+    - `Name { max_len, default }`;
   - an option whose `needs` aren't met is shown greyed (2307's disabled
     rows) and refused;
   - fuzz-style test and golden row.
@@ -62,8 +66,15 @@ None.
   character replays and a bot can do it:
   - commands `Pick(option)`, `Reroll`, `Raise(stat)`, `Lower(stat)`,
     `SetName(String)`, `Back`, `Done`;
+  - `Done` leaves the open `Roll` or `Spend` step, and after the last
+    step finishes the character;
   - `check` refuses an option not met, a raise with no points or past
-    the most, a lower below the start, `Done` before every step is done;
+    the most, a lower below the start, `Done` on an open `Choose` or
+    `Name` step, and `Done` on `Spend` while a point can still be
+    spent;
+  - `legal_commands()`: while the `Name` step is open it lists one
+    `SetName` with the default name from `make.ron`, so a bot can
+    finish. Its doc says other names are accepted and not listed;
   - `outcome()` is the made `Sheet` with its tags and items;
   - rolls come from the seed (the game passes a stream from its
     `SimRng`).
@@ -95,6 +106,10 @@ None.
 `shuyi_core::WeightedTable<Entry>` and drop this ticket's own weight
 checks. If not, write `WeightedTable` in `shuyi-core` beside `rng.rs`
 as 2119's Scope says, and 2119 uses it.
+
+**Estimated size:** about 1,300 lines (code 600, tests 450, docs 250).
+
+**Split:** past 1,000 lines, split off the roster and its screen into a new ticket that 2754 then also waits for; delve keeps characters on its server (3603) and needs only `MakeRules` and the making screen.
 
 ## Implementation steps
 

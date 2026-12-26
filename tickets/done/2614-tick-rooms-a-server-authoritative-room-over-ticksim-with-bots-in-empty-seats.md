@@ -1,6 +1,6 @@
 ---
 id: "2614"
-title: "Tick rooms: a server-authoritative room over TickSim, with bots in empty seats, drop-in and drop-out, and a client that follows it"
+title: "Tick rooms: a server-authoritative room over TickSim, with bots in empty seats, and drop-in and drop-out"
 type: feature
 milestone: "Engine: networking"
 model: opus-5.5 / gpt-6.1-sol
@@ -172,13 +172,13 @@ and the room's tests, and 2790's `blocked_by` gains the new ticket.
 
 ## Acceptance criteria
 
-- [x] ~~Three `RoomClient`s and one `Room` of `Dots` over a `MemoryNetwork`
+- [ ] ~~Three `RoomClient`s and one `Room` of `Dots` over a `MemoryNetwork`
       with delay, and loss, duplicates and reordering on (Reliable
       channel): every client's hash equals the room's at every check,
       across 10 rounds.~~ (not done: split off to 2621 with `RoomClient`)
-- [x] ~~A client that joins mid-round reaches the room's state (equal
+- [ ] ~~A client that joins mid-round reaches the room's state (equal
       `hash()`) after applying its catch-up, and its next check passes.~~
-      (the client's half split off to 2621; the room's half is here: a
+      (not done: the client's half split off to 2621; the room's half is here: a
       mid-round catch-up, and a `Resync`'s, replayed from its
       `RoundStart` equals the room's sim)
 - [x] A `leave`, or `5 * STEPS_PER_SECOND` steps of silence, makes the
@@ -188,7 +188,7 @@ and the room's tests, and 2790's `blocked_by` gains the new ticket.
 - [x] Joining a room whose seats are all humans or watchers is `Full`.
 - [x] Rounds restart after `PAUSE_STEPS` with wins counted; a round at
       `MAX_ROUND_STEPS` ends as a `Draw`.
-- [x] ~~A client whose sim is deliberately corrupted sends `Resync` and is
+- [ ] ~~A client whose sim is deliberately corrupted sends `Resync` and is
       equal again after the catch-up.~~ (not done: split off to 2621; the
       room's answer to a `Resync` is tested here)
 - [x] A catch-up never holds more than `MAX_ROUND_STEPS` inputs.

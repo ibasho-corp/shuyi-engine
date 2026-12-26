@@ -17,15 +17,22 @@
 //! | `scene` | the scene or stage on screen after a script; with `--path` one value of its data, with `--shape` its shape | [`run`] |
 //! | `replay <record>` | a state hash per step, and the first step where two runs differ; with `--crash`, a crash report's record replayed to its panic | [`replay`] |
 //! | `crash <report>` | a crash report read, with no game: the panic, the versions, the frames (named from the build's debug file with `--symbols`), the log | [`crash`] |
+//! | `verify` | the game's `play.ron` scenarios each played in a fresh game and judged by their expectations; with `--guide`, the play guide as text: what the game is, its controls by screen from its keymap, how it is won and lost, its scenarios | [`verify`] |
 //! | `playtest` | the game's named bots each play K tries on every core, timed and judged against its bands (none: a plain bot run); each try's commands and record for `replay`, each bot's outcomes counted and the spread of its numbers | [`playtest`] |
 //! | `autobalance` | the game's knobs change a stage until its named bots land in their bands: the changes, the reports before and after; with `--apply`, the stage written | [`autobalance`] |
 //! | `import <file>` | a file read through the format registry, or its errors | [`import`] |
+//! | `patch <file>` | a data file edited by RFC 6902 ops with RON values, checked against its hash and the game's formats, answered with the ops that undo it | [`patch`] |
 //! | `bake [--target <id>]` | the game's sources baked into one pack: sizes and times | [`bake`] |
 //! | `export <target>` | the target's check, then the game built and packaged for it: a zip, a `tar.gz`, an `.app` or a web folder, with `NOTICES.txt`, `export-report.json` and `exposure-report.json`; with `--plan`, what each target's exporters build and where, in CI | [`export`] |
 //! | `doctor` | the toolchain: what is missing and how to install it | [`doctor`] |
+//! | `blender run <script.py>` | a game's Blender script run in Blender, headless, as an outside program: each file it promised, with its SHA-256, and its log's errors as problems | [`blender`] |
+//! | `voice make [--only <clip>]` | the game's voice clips made by Qwen3-TTS, an outside program, from its cast and the clips its plan wants: only those whose words, direction or voice changed | [`voice`] |
 //! | `sfx <preset \| file>` | a sound effect from a preset or a `.sfx.ron` file: its text, length and peak; with `--out` its text written, with `--wav` the sound | [`sfx`] |
 //! | `explain [<code>]` | every problem code, or one code's page | [`explain`] |
+//! | `changes [--from <rev>] [--to <rev>] [--feed <file \| URL>]` | what changed in the engine since the game's pin (its `Cargo.lock`'s, or `--from`), from the engine's change feed: each entry's API lines, `Breaking:` and `Behaviour:` lines and migrations, with the call sites of each migration in the game's code | [`changes`] |
 //! | `docs <query>` | the engine's docs searched: Learn pages, skills, examples and problem codes, best first, and the "how do I" rows the query asks | [`docs`] |
+//! | `clip [<out.gif>]` | a key script played headless, the frames of a span of the run, every `--stride` frames, written as a GIF | [`clip`] |
+//! | `compare [<out.gif>]` | the same replay played twice, a field of one of the game's RON files set to `--a`, then `--b`: the two clips side by side in one GIF, and the scene's numbers at the end | [`clip`] |
 //! | `attach <host:port>` | a running debug build over the live link: steps played as a player's input, then its screens, frame, log and window's picture | [`attach`] |
 //!
 //! Every answer is an [`Answer`]: the contract's [`VERSION`], the
@@ -46,10 +53,15 @@ pub mod add;
 pub mod attach;
 pub mod autobalance;
 pub mod bake;
+pub mod blender;
+pub mod changes;
 pub mod check;
 pub mod cli;
+pub mod clip;
 pub mod codes;
 pub mod crash;
+pub mod diff;
+pub mod dispatch;
 pub mod docs;
 pub mod doctor;
 pub mod explain;
@@ -62,13 +74,18 @@ pub mod import;
 pub mod lint;
 pub mod modules;
 pub mod new;
+pub mod patch;
+pub(crate) mod paths;
 pub mod perf;
 pub mod playtest;
+pub(crate) mod pointer;
 pub mod replay;
 pub mod run;
 pub mod session;
 pub mod sfx;
 pub mod target;
+pub mod verify;
+pub mod voice;
 
 use std::fmt::Write as _;
 
@@ -143,9 +160,25 @@ pub enum Op {
     Sfx,
     /// The engine's docs searched.
     Docs,
-    /// A crash report read. Last, so the variants before it keep their
-    /// places.
+    /// A crash report read.
     Crash,
+    /// What changed in the engine since the game's pin.
+    Changes,
+    /// A replay's frames as a GIF. After the others, so the variants
+    /// before it keep their places.
+    Clip,
+    /// One replay played with two values of a setting, side by side.
+    Compare,
+    /// The scenarios of the game's play guide played and judged.
+    Verify,
+    /// A data file edited, checked against its hash and the game's
+    /// formats.
+    Patch,
+    /// A game's voice clips made by an outside program.
+    Voice,
+    /// A game's Blender script run in Blender, headless. Last, so the
+    /// variants before it keep their places.
+    Blender,
 }
 
 impl Op {
@@ -160,16 +193,23 @@ impl Op {
         Op::Run,
         Op::Scene,
         Op::Replay,
+        Op::Clip,
+        Op::Compare,
         Op::Crash,
+        Op::Verify,
         Op::Playtest,
         Op::Autobalance,
         Op::Import,
+        Op::Patch,
         Op::Bake,
         Op::Export,
         Op::Doctor,
+        Op::Blender,
         Op::Sfx,
+        Op::Voice,
         Op::Explain,
         Op::Docs,
+        Op::Changes,
         Op::Attach,
     ];
 
@@ -198,15 +238,22 @@ impl Op {
             Op::Run => "run",
             Op::Scene => "scene",
             Op::Replay => "replay",
+            Op::Clip => "clip",
+            Op::Compare => "compare",
             Op::Crash => "crash",
+            Op::Verify => "verify",
             Op::Playtest => "playtest",
             Op::Autobalance => "autobalance",
             Op::Import => "import",
+            Op::Patch => "patch",
             Op::Bake => "bake",
             Op::Doctor => "doctor",
+            Op::Blender => "blender",
             Op::Sfx => "sfx",
+            Op::Voice => "voice",
             Op::Explain => "explain",
             Op::Docs => "docs",
+            Op::Changes => "changes",
             Op::Attach => "attach",
             Op::Export => "export",
             Op::Start => "start",
@@ -224,11 +271,36 @@ impl Op {
     pub fn named(name: &str) -> Option<Op> {
         Op::ALL.iter().copied().find(|op| op.name() == name)
     }
+
+    /// Whether it runs on the project's game: in the game's tool program
+    /// when its tools aren't at hand and the project names one.
+    pub fn runs_the_game(self) -> bool {
+        matches!(
+            self,
+            Op::Check
+                | Op::Run
+                | Op::Scene
+                | Op::Replay
+                | Op::Clip
+                | Op::Compare
+                | Op::Verify
+                | Op::Playtest
+                | Op::Autobalance
+                | Op::Import
+                | Op::Patch
+                | Op::Bake
+                | Op::Export
+                | Op::Voice
+        )
+    }
 }
 
 /// What an operation answers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+// Built with `Answer::new` and its kin; it grows (3415 gives it the
+// build's diagnostics), so `#[non_exhaustive]` (ADR-0039 kind 3).
+#[non_exhaustive]
 pub struct Answer<T> {
     /// The contract's version ([`VERSION`]).
     pub contract: u32,
@@ -360,6 +432,7 @@ impl<T> Answer<T> {
 /// A problem in a file: what a validator found, with where.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Problem {
     /// The file, as the game shows it (`files/stage.map`).
     pub file: String,
@@ -460,8 +533,8 @@ fn names_its_op(mut answer: Schema, op: Op) -> Schema {
 /// tool does (named `session.<op>`; [`Op::SESSION`]).
 pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
     use crate::mcp::{
-        EventsOutput, FramePngInput, FramePngOutput, NoInput, PerfInput, PerfOutput, SceneInput,
-        StartInput, StartOutput, StepInput, StopOutput,
+        EventsInput, EventsOutput, FramePngInput, FramePngOutput, NoInput, PerfInput, PerfOutput,
+        SceneInput, SessionSceneOutput, StartInput, StartOutput, StepInput, StepOutput, StopOutput,
     };
     let name = if session {
         format!("session.{}", op.name())
@@ -477,9 +550,12 @@ pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
         (Op::Add, _) => pair::<add::AddInput, add::AddOutput>(op, name),
         (Op::Run, _) => pair::<run::RunInput, run::RunOutput>(op, name),
         (Op::Scene, false) => pair::<run::RunInput, run::SceneOutput>(op, name),
-        (Op::Scene, true) => pair::<SceneInput, run::SceneOutput>(op, name),
+        (Op::Scene, true) => pair::<SceneInput, SessionSceneOutput>(op, name),
         (Op::Replay, _) => pair::<replay::ReplayInput, replay::ReplayOutput>(op, name),
+        (Op::Clip, _) => pair::<clip::ClipInput, clip::ClipOutput>(op, name),
+        (Op::Compare, _) => pair::<clip::CompareInput, clip::CompareOutput>(op, name),
         (Op::Crash, _) => pair::<crash::CrashInput, crash::CrashOutput>(op, name),
+        (Op::Verify, _) => pair::<verify::VerifyInput, verify::VerifyOutput>(op, name),
         (Op::Playtest, _) => {
             pair::<playtest::PlaytestInput, Vec<playtest::PlaytestOutput>>(op, name)
         }
@@ -487,17 +563,21 @@ pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
             pair::<autobalance::AutobalanceInput, autobalance::AutobalanceOutput>(op, name)
         }
         (Op::Import, _) => pair::<import::ImportInput, import::ImportOutput>(op, name),
+        (Op::Patch, _) => pair::<patch::PatchInput, patch::PatchOutput>(op, name),
         (Op::Bake, _) => pair::<bake::BakeInput, bake::BakeOutput>(op, name),
         (Op::Doctor, _) => pair::<doctor::DoctorInput, doctor::DoctorOutput>(op, name),
+        (Op::Blender, _) => pair::<blender::BlenderInput, blender::BlenderOutput>(op, name),
         (Op::Sfx, _) => pair::<sfx::SfxInput, sfx::SfxOutput>(op, name),
+        (Op::Voice, _) => pair::<voice::VoiceInput, voice::VoiceOutput>(op, name),
         (Op::Explain, _) => pair::<explain::ExplainInput, explain::ExplainOutput>(op, name),
         (Op::Docs, _) => pair::<docs::DocsInput, docs::DocsOutput>(op, name),
+        (Op::Changes, _) => pair::<changes::ChangesInput, changes::ChangesOutput>(op, name),
         (Op::Attach, _) => pair::<attach::AttachInput, attach::AttachOutput>(op, name),
         (Op::Export, _) => pair::<export::ExportInput, export::ExportResult>(op, name),
         (Op::Start, _) => pair::<StartInput, StartOutput>(op, name),
-        (Op::Step, _) => pair::<StepInput, run::RunOutput>(op, name),
+        (Op::Step, _) => pair::<StepInput, StepOutput>(op, name),
         (Op::FramePng, _) => pair::<FramePngInput, FramePngOutput>(op, name),
-        (Op::Events, _) => pair::<NoInput, EventsOutput>(op, name),
+        (Op::Events, _) => pair::<EventsInput, EventsOutput>(op, name),
         (Op::Perf, _) => pair::<PerfInput, PerfOutput>(op, name),
         (Op::Reset, _) => pair::<NoInput, StartOutput>(op, name),
         (Op::Stop, _) => pair::<NoInput, StopOutput>(op, name),

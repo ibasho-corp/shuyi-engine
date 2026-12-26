@@ -3,7 +3,7 @@ id: "3330"
 title: "Parked: The web build on wasm-bindgen with the winit backend: cargo shuyi web with a pinned wasm-bindgen-cli, the page and the shell's start, WebGPU then WebGL 2, saves and the console through web-sys, and the web-render job on both backends"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["3327"]
@@ -19,8 +19,8 @@ completed:
 
 wgpu and winit reach the browser through `wasm-bindgen` and `web-sys`.
 So the web build leaves macroquad's loader (`mq_js_bundle.js`), and the
-rule against `wasm-bindgen` (game ADR-0034's web part, `AGENTS.md`
-*Environment*) goes with it.
+rule against `wasm-bindgen` (game ADR-0034's web part,
+`crates/cli/web/README.md`) goes with it.
 
 [ADR-0136](../../docs/adr/0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md)
 §13 says how. This ticket builds and runs a game on the web with the

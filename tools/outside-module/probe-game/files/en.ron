@@ -1,0 +1,11 @@
+// The probe game's English: every screen's text by key.
+{
+    // The keys and layouts the engine names.
+    "keys.not_mapped": "! not mapped",
+    "keys.arrows": "arrows",
+    "keys.chord_join": "+",
+    "layout.arrows": "Arrows",
+
+    "title.name": "Probe",
+    "title.subtitle": "a game that installs an outside module",
+}

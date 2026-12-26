@@ -23,6 +23,8 @@ use shuyi_platform::link::{Answer, Handled, MAX_LINE, MAX_UNSENT, Server};
 use shuyi_ui::perf::HeapSnapshot;
 use shuyi_ui::{GameData, RawInputEvent};
 
+use crate::LinkEnd;
+
 /// The variable that turns the link on: the port to listen on.
 pub(crate) const PORT_VAR: &str = "SHUYI_LINK";
 /// The variable that chooses the token, instead of a random one.
@@ -199,16 +201,12 @@ impl Listener {
             .local_addr()
             .map_or_else(|_| "127.0.0.1".to_owned(), |a: SocketAddr| a.to_string())
     }
+}
 
-    /// Before `app`'s frame: takes a new client (another one while one is
-    /// attached hears `busy` and is closed), reads its lines and answers
-    /// what can be answered now, and puts the server's input for the frame
-    /// in `input`.
-    pub(crate) fn before_frame<G: GameData>(
-        &mut self,
-        app: &App<G>,
-        input: &mut Vec<RawInputEvent>,
-    ) {
+impl LinkEnd for Listener {
+    /// Takes a new client too: another one while one is attached hears
+    /// `busy` and is closed. The listener always goes on.
+    fn before_frame<G: GameData>(&mut self, app: &App<G>, input: &mut Vec<RawInputEvent>) -> bool {
         // A client that hung up is let go before a new one is taken.
         self.read(app);
         self.accept();
@@ -221,10 +219,10 @@ impl Listener {
             client.server.input(app, input);
         }
         self.flush();
+        true
     }
 
-    /// After `app`'s frame: sends the answers now due.
-    pub(crate) fn after_frame<G: GameData>(&mut self, app: &App<G>) {
+    fn after_frame<G: GameData>(&mut self, app: &App<G>) {
         if let Some(client) = &mut self.client {
             for line in client.server.after_frame(app) {
                 client.send(&line);
@@ -234,14 +232,14 @@ impl Listener {
     }
 
     /// Whether the client waits for a picture of this frame.
-    pub(crate) fn wants_screenshot(&self) -> bool {
+    fn wants_screenshot(&self) -> bool {
         self.client
             .as_ref()
             .is_some_and(|client| client.server.wants_screenshot())
     }
 
     /// Answers the picture: `png`, `width` × `height` pixels.
-    pub(crate) fn screenshot(&mut self, png: &[u8], width: u32, height: u32) {
+    fn screenshot(&mut self, png: &[u8], width: u32, height: u32) {
         if let Some(client) = &mut self.client {
             let line = client.server.screenshot(png, width, height);
             client.send(&line);
@@ -250,7 +248,7 @@ impl Listener {
     }
 
     /// Whether the client waits for a heap snapshot after this frame.
-    pub(crate) fn wants_snapshot(&self) -> bool {
+    fn wants_snapshot(&self) -> bool {
         self.client
             .as_ref()
             .is_some_and(|client| client.server.wants_snapshot())
@@ -258,7 +256,7 @@ impl Listener {
 
     /// Answers the frames' records asked for with `snapshot`, taken after
     /// `app`'s frame.
-    pub(crate) fn snapshot<G: GameData>(&mut self, app: &App<G>, snapshot: Option<HeapSnapshot>) {
+    fn snapshot<G: GameData>(&mut self, app: &App<G>, snapshot: Option<HeapSnapshot>) {
         if let Some(client) = &mut self.client {
             let line = client.server.snapshot(app, snapshot);
             client.send(&line);
@@ -267,14 +265,16 @@ impl Listener {
     }
 
     /// Answers a picture that couldn't be taken with `error`.
-    pub(crate) fn no_screenshot(&mut self, error: String) {
+    fn no_screenshot(&mut self, error: String) {
         if let Some(client) = &mut self.client {
             let _ = client.server.screenshot(&[], 0, 0);
             client.send(&Answer::Error { error }.to_line());
         }
         self.flush();
     }
+}
 
+impl Listener {
     fn accept(&mut self) {
         loop {
             let accepted = self.socket.accept();
@@ -385,6 +385,13 @@ fn lines<G: GameData>(client: &mut Client, app: &App<G>) {
                 if let Some(last) = last {
                     client.send(&last);
                 }
+                client.closing = true;
+                client.read.clear();
+                return;
+            }
+            // The web bridge's own line, never a client's: closed, as any
+            // first line that isn't a hello is.
+            Handled::Detached => {
                 client.closing = true;
                 client.read.clear();
                 return;

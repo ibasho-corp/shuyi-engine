@@ -5,7 +5,8 @@
 //! them ([`PRIVATE`]). A release export builds it with `packed`: then
 //! it embeds none of them, and reads the pack the export bakes of them beside
 //! the program in their place. It opens on the title ([`title`]), which
-//! starts its first stage ([`stages`]) if it has one. [`game`] says all
+//! starts the first of its stages ([`stages`]) if it has one, through the
+//! flow that moves between them if it has more. [`game`] says all
 //! the engine needs to know: `src/main.rs` runs it, and
 //! `examples/tools.rs` hands it to the engine's tools. Who the game is,
 //! its name, id and version, is `shuyi.ron`'s `app`, which
@@ -67,22 +68,23 @@ fn files() -> (Layer, Option<&'static str>) {
 }
 
 /// The game's data and state, which its screens share: the engine's, read
-/// from `files/`, with the six moves of `files/keymap.ron` as its actions,
-/// and its stages' own part.
-pub type Data = BasicData<UiAction, stages::Own>;
+/// from `files/`, with the moves of `files/keymap.ron` as its actions
+/// ([`stages::Action`]: `Travel` too where a door leads between two
+/// stages), and its stages' own part.
+pub type Data = BasicData<stages::Action, stages::Own>;
 
 /// The game: who it is ([`app_info::APP`]: its name, and where the
 /// player's settings and keys are kept), its files, its private files over
 /// them, and its stages' part of them, its first screen, every screen it can show, the engine's modules
 /// its features turn on (`Cargo.toml`), and its stages' record of its play
 /// for a crash report, if they have one.
-pub fn game() -> BasicGame<UiAction, stages::Own> {
+pub fn game() -> BasicGame<stages::Action, stages::Own> {
     let (files, unreadable) = files();
     let game = BasicGame::with_own(app_info::APP, files, stages::own, |_| {
         Box::new(title::Title)
     })
     .screens(screens)
-    .modules(shuyi::enabled_modules);
+    .modules(|_| shuyi::enabled_modules());
     // A packed build's pack holds its private files already.
     #[cfg(not(feature = "packed"))]
     // check-text: not player text, a folder
@@ -95,6 +97,18 @@ pub fn game() -> BasicGame<UiAction, stages::Own> {
         Some(hook) => game.crash_record(hook),
         None => game,
     }
+}
+
+/// Runs [`game`] in a window, as `src/main.rs` does with `run_game`.
+///
+/// The engine's loop is generic over the game's actions and data, so it is
+/// compiled where `run_game` is first named with them. Naming it here, in
+/// the library, compiles it with the game's code; a debug build's
+/// `main.rs` then reuses that copy, and a change to `main.rs` rebuilds in
+/// about a second. Without this function, every such rebuild compiles the
+/// whole loop again (the engine's ticket 4221).
+pub fn run() {
+    run_game(game());
 }
 
 /// What made this build, for its records and saves: the game's id and

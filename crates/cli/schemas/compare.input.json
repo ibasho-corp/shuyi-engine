@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CompareInput",
+  "description": "What `compare` plays twice: a clip, and the field it sets to each\nvalue.",
+  "type": "object",
+  "properties": {
+    "a": {
+      "description": "Its value on the left, one RON value (`3`, `(x: 1, y: 2)`).",
+      "type": "string",
+      "default": ""
+    },
+    "b": {
+      "description": "Its value on the right.",
+      "type": "string",
+      "default": ""
+    },
+    "clip": {
+      "description": "The clip both runs paint, from the same start options and script.",
+      "$ref": "#/$defs/ClipInput",
+      "default": {
+        "frames": 0,
+        "from": 0,
+        "max_bytes": 8388608,
+        "max_frames": 120,
+        "out": null,
+        "scale": null,
+        "script": {
+          "steps": []
+        },
+        "start": [],
+        "stride": 1,
+        "to": null
+      }
+    },
+    "field": {
+      "description": "The field set, its struct's field names from the file's root joined\nby `.` (`hero.jump`, or `jump` at the root); added if missing.",
+      "type": "string",
+      "default": ""
+    },
+    "file": {
+      "description": "The RON file the setting is in, its path in the game's files\n(`data/hero.ron`).",
+      "type": "string",
+      "default": ""
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ClipInput": {
+      "description": "What `clip` paints, and `compare` plays twice.",
+      "type": "object",
+      "properties": {
+        "frames": {
+          "description": "Frames to run after the script with no input.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
+        },
+        "from": {
+          "description": "The first frame painted, as `run` counts frames (the game's start\nhas run some already); the first one there is if earlier.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
+        },
+        "max_bytes": {
+          "description": "The largest GIF written, in bytes, 1 to [`MAX_BYTES`]; a larger one\nis refused.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 8388608,
+          "minimum": 0
+        },
+        "max_frames": {
+          "description": "The most frames painted, 1 to [`MAX_CLIP_FRAMES`]; the clip is cut\nthere.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 120,
+          "minimum": 0
+        },
+        "out": {
+          "description": "The GIF's file, from the project's folder: `clip.gif` (or\n`compare.gif`) if not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "scale": {
+          "description": "Pixels per console pixel, 1 to [`MAX_SCALE`]; the game's choice if\nnot given.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "script": {
+          "description": "The steps to play.",
+          "$ref": "#/$defs/Script",
+          "default": {
+            "steps": []
+          }
+        },
+        "start": {
+          "description": "The game's own start options (`frame-png --help` lists them), in\nthe order given: its `--seed`, if it takes one.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GameArg"
+          }
+        },
+        "stride": {
+          "description": "Paint every this many frames from `from`, 1 to [`MAX_STRIDE`]: the\nGIF shows each for as long, so it plays at the game's speed.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 1,
+          "minimum": 0
+        },
+        "to": {
+          "description": "The last frame that may be painted; the run's last if not given.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "GameArg": {
+      "description": "A game option as given.",
+      "type": "object",
+      "properties": {
+        "flag": {
+          "description": "Its flag.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Its value, if it takes one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "flag"
+      ]
+    },
+    "Script": {
+      "description": "Steps played in order.",
+      "type": "object",
+      "properties": {
+        "steps": {
+          "description": "The steps, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "steps"
+      ]
+    },
+    "Step": {
+      "description": "One step of a script, played in the order written.",
+      "oneOf": [
+        {
+          "description": "Key chords pressed in turn, a frame each (`\"Enter Up Shift+Space\"`).",
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "keys"
+          ]
+        },
+        {
+          "description": "Controller buttons pressed in turn, a frame each (`\"South\"`; `\"East+DpadDown\"`: together).",
+          "type": "object",
+          "properties": {
+            "pad": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "pad"
+          ]
+        },
+        {
+          "description": "The game's action of that name (`Confirm`), pressed by the player's\nprimary key for it, or its primary button if it has no key.",
+          "type": "object",
+          "properties": {
+            "act": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "act"
+          ]
+        },
+        {
+          "description": "That many seconds of frames with no input, 60 a second, rounded up.",
+          "type": "object",
+          "properties": {
+            "wait": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "wait"
+          ]
+        },
+        {
+          "description": "The crank wound that many degrees in one frame; backwards is negative.",
+          "type": "object",
+          "properties": {
+            "crank": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "crank"
+          ]
+        },
+        {
+          "description": "Debug channels turned on from here on, comma-separated (`\"grid,collision\"`, `\"all\"`); no frame passes. Harness only.",
+          "type": "object",
+          "properties": {
+            "debug": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "debug"
+          ]
+        },
+        {
+          "description": "A file of the game's folder dropped on its window in one frame: the game hears its name. Harness only.",
+          "type": "object",
+          "properties": {
+            "drop": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "drop"
+          ]
+        }
+      ]
+    }
+  }
+}

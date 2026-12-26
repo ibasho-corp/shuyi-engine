@@ -3,7 +3,7 @@ id: "3519"
 title: "Modules add contract tools, saved option rows, importers and bake steps, and a backend outside this repository runs a conformance harness"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
@@ -68,13 +68,16 @@ Exporters from outside are 3335's (a `shuyi-export-<id>` program on
 list and the conformance harness.
 
 The game is unaffected. It pins engine `50472bbc`.
-`gh search code --repo Zafnok/visions-of-shuyi 'impl GameTools'` finds
+`gh search code --repo ibasho-corp/visions-of-shuyi 'impl GameTools'` finds
 `crates/tools/src/game_tools.rs` and `crates/tools/src/skirmish.rs`:
 every addition here to `GameTools` is a defaulted method, so they keep
-building. `gh search code --repo Zafnok/visions-of-shuyi 'with_module'`
+building. `gh search code --repo ibasho-corp/visions-of-shuyi 'with_module'`
 finds `crates/ui/src/hot.rs` and `crates/ui/src/story_preview.rs`: those
 modules declare no option rows, so the game's options screen shows what
 it shows today.
+
+Amended 2026-12-22 (audit): 4168 takes out the options screen's
+`opened_with` snapshot, so the module values have a clause for both orders.
 
 ## Nick input
 
@@ -150,6 +153,9 @@ None.
   - Keep, throw away and *Restore defaults* cover module values as they
     cover the engine's. The screen's `opened_with` snapshot holds them,
     and `Settings::restored` clears them.
+    **Either order with 4168:** if 4168 is done, there is no
+    `opened_with`: compare module values with the saved ones, and Discard
+    puts the saved ones back; if not, use the snapshot (4168 moves them).
   - New public types are `#[non_exhaustive]` with constructors
     (ADR-0039). `Settings` itself doesn't change.
 - **Importers and bake steps from modules**, as the game's call. The ADR
@@ -196,10 +202,13 @@ None.
   section goes in its `docs/writing-a-module.md`, and its outside-module
   probe lists a crate's module tools and option rows; if not, write the
   section in `docs/modules.md` (2526 moves it when it writes its page).
-- **Either order with 3518:** if 3518 is done, its throwaway outside
-  module also adds one module tool and one option row, and its findings
-  file lists any friction with them; if not, nothing to do here (3518's
-  module uses whatever extension points exist when it runs).
+- **From 3518 (done):** the outside module
+  (`tools/outside-module/probe-module`, built by CI's `modules` job) also
+  adds one module tool (`ModuleTool`, through `GameTools::module_tools`)
+  and one option row (`Install::option_row`), `probe-game`'s test checks
+  both, and this ticket's completion notes list any friction with them,
+  each fixed or filed as 3518 filed its own (a break is MVP and in
+  2005's `blocked_by`).
 
 **Out (do not do):**
 - Exporters from outside the engine (`shuyi export <id>` for a private
@@ -257,8 +266,8 @@ rows from modules) too.
    `preview_module_setting`. Keep, discard and restore through the paths
    `preview_settings` and `keep_settings` use. In
    `crates/ui/src/screens/options.rs`, add the module rows in
-   `OptionsScreen::rows`, put them in the `opened_with` snapshot, and
-   clear them in the *Restore defaults* row. List `option_rows` in
+   `OptionsScreen::rows`, put them in the `opened_with` snapshot (or,
+   with 4168 done, compare them with the saved ones), and clear them in the *Restore defaults* row. List `option_rows` in
    `ModuleEntry` (`crates/cli/src/contract/session.rs`).
 7. The test module: `crates/cli/tests/it/module_tools.rs` with a small
    module in the test. It installs a `Module` with an option row. It has

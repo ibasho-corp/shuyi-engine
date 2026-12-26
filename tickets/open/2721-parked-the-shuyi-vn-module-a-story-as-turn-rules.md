@@ -3,17 +3,20 @@ id: "2721"
 title: "Parked: The shuyi-vn module: a story as turn rules, stage directions as dialogue commands, and characters as data"
 type: feature
 milestone: "Engine: visual novels"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
-blocked_by: ["game#1131", "2003", "2116", "2140"]
+blocked_by: ["2003", "2116", "2140", "3874"]
 nick_input: none
 completed:
 ---
 
 # 2721 — The shuyi-vn module: a story as turn rules
 
-> **Parked** (Nick, 2026-10-18: "make tickets parked for after visions of shuyi launches for all of these"): after Visions of Shuyi launches, which is later than the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): new genre work, the genre packs among it, starts once Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+
+> **Unparked before that** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -30,14 +33,13 @@ What it builds on:
 - **The dialogue the engine already has**: `.dlg` scenes (game
   ADR-0011, game ADR-0055) with speakers, choices, `@if`, story
   variables (`@var`, `@set`, `@if <test>`, 2140), line ids (game ADR-0045) and the game's own `@` lines (its
-  `Directive` type `D`). **From 2201 (done):** ADR-0007's
+  `Directive` type `D`). **3874** adds `@goto <scene>` and replies shown
+  only when a test holds. **From 2201 (done):** ADR-0007's
   `DialogueScene` kind is `shuyi_assets::dialogue::DialogueFile<D>`, a
   file's scenes, read by the format `Dlg<D>` (`docs/formats.md`, "The
-  kinds of ADR-0007 §1"). The runner is `DialoguePlayer` in
-  `shuyi_ui::dialogue` (`crates/ui/src/dialogue/player.rs`). It is
-  pure, but it lives in `shuyi-ui`, which this crate uses only behind
-  `view`; how `VnRules` drives it headless (moving it down a layer,
-  with an ADR, say) is this ticket's to decide.
+  kinds of ADR-0007 §1"). The headless runner is 4335's `Cursor` in
+  `shuyi_assets::dialogue`, which `DialoguePlayer` (`shuyi_ui::dialogue`)
+  plays through too. 4335 comes before 3874.
 - **Formats are plugins** ([ADR-0007](../../docs/adr/0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
   §2, §5): every new file kind is a `Format`, never panics, and is
   deterministic. Its determinism fixture is a row in its crate's golden
@@ -48,6 +50,10 @@ What it builds on:
 - **The *Kind of game* concern** ([ADR-0015](../../docs/adr/0015-real-time-strategy-at-scale-command-sims-columns-flow-fields-and-ai-in-layers.md)
   §1): `kind`, `pick: Many`, marked `alternatives: false`. 2003 adds it
   with `visual-novel` as a parked answer.
+
+Amended 2026-12-22 (audit): the story plays through 4335's cursor and
+branches with 3874's `@goto` and tested replies. Calling a scene, holding
+the story and naming the position are this ticket's.
 
 Drawing is 2722. The player's conveniences (text speed, auto, skip, the
 backlog, the going-back control) are 2723. Saves, the gallery and the
@@ -76,14 +82,10 @@ None.
   - the catalog row in `docs/modules.md` (2003 wrote it as parked): set
     its status to building, with tickets 2721–2726. 2726 sets the row
     and the answer to ready, when the example passes CI;
-  - **the `building` status.** 2003 (done) gave the catalog three
-    statuses: ready, planned and parked. If `shuyi_cli::catalog::Status`
-    (`crates/cli/src/catalog.rs`) has no `Building` yet, add it, named
-    `building`, with its doc, to the enum,
-    `crates/cli/schemas/modules.output.json`, the `status` line of
-    `docs/modules.ron`'s header and the *Status* line of *How to read
-    it* in `docs/modules.md`. It is a new variant of `Status`,
-    which is `#[non_exhaustive]` since 2086 (done), so no break. 2118 adds it the same way if it lands first;
+  - **the `building` status.** **From 2118 (done):**
+    `shuyi_cli::catalog::Status::Building`, named `building`, is in the
+    enum, its schema, `docs/modules.ron`'s header and *How to read it*
+    in `docs/modules.md`: use it, nothing to add;
   - the README's first two sections in ADR-0009 §4's order (what it is
     for, what it is not for). 2726 finishes the rest;
   - the `shuyi-vn` skill. **From 1134 (done):** a short skill,
@@ -97,8 +99,10 @@ None.
     comment that 2726 checks it against the example. If 3017 isn't done,
     3017 gives it a `needs` key with the other modules.
 - **`VnState`** in `shuyi_vn::state` (ADR-0016 §2):
-  - where the story is: the scene and the line, named by **line id**
-    (game ADR-0045), never by an index into the file;
+  - where the story is: the scene id and the **line id** (game ADR-0045),
+    never an index into the file, and never the cursor's path, which
+    doesn't outlive a patch;
+  - the scenes to return to, for calls;
   - the story variables, a `shuyi_core::story::StoryState` (2140), as
     `DialoguePlayer::with_story` plays them;
   - the *stage*: the background, the characters on screen (each with
@@ -108,13 +112,15 @@ None.
   - `hash()` over stable bytes, and a text dump, one fact per line.
   - No floats, no clock, nothing from a convenience (ADR-0016 §3).
 - **`VnRules: TurnRules`** in `shuyi_vn::rules`:
-  - commands `VnCommand::{Advance, Choose(u16), Jump(Label)}`. Each
-    command moves the story to its next *stop*: a line shown, a choice
-    offered, or the end;
+  - commands `VnCommand::{Advance, Choose(u16), Jump(Label)}`, `Label`
+    being a scene id. Each command moves the story to its next *stop*: a
+    line shown, a choice offered, or the end;
+  - the story branches by 3874's `@goto <scene>`;
   - `check` refuses: `Advance` while a choice is offered or after the
-    end; `Choose` with no choice offered, out of range, or on a choice
-    whose condition is false; `Jump` to an unknown label. An error
-    changes nothing;
+    end; `Choose` with no choice offered or out of range; `Jump` to an
+    unknown scene. `Choose(n)` numbers the replies shown, as 3874 does,
+    so a reply whose test doesn't hold can't be picked. An error changes
+    nothing;
   - `legal_commands()` lists exactly the commands `check` accepts;
   - `outcome()` is `Some` when the story has ended, with the endings
     reached;
@@ -126,6 +132,12 @@ None.
     `Custom { name, args }` for a game's own commands. The state holds
     the end result; transitions and durations live only in the events,
     for the view (2722).
+- **Calling a scene and holding the story,** which 3874 leaves here:
+  - `VnRules::call(scene)` plays a scene and, at its end, returns to the
+    scene and line that called it instead of ending the story;
+  - a game's command can be registered to hold the story
+    (`with_commands`, `stops: true`): the `Advance` that reaches it ends
+    there.
 - **Going back** in `shuyi_vn::history`, on the engine's
   `shuyi_core::history::History<VnRules>` (`VnRules` is `TurnRules` and
   `Clone`), not a second replay: `back(history: &mut
@@ -249,9 +261,9 @@ None.
 4. Write `Story::build`: read every scene's commands into directions,
    with errors carrying the file and line from each scene's
    `ParsedScene` (in the `DialogueFile`).
-5. Write `VnState`, `VnCommand`, `VnEvent` and `VnRules`, driving the
-   engine's dialogue runner (don't write a second one), and apply each
-   direction to the stage.
+5. Write `VnState`, `VnCommand`, `VnEvent` and `VnRules`, playing through
+   4335's `Cursor` (don't write a second runner), with calls and holding
+   commands, and apply each direction to the stage.
 6. Write `history::back` over `History<VnRules>`.
 7. If 2202 is done, add the Yarn and Ink forms, their fixtures, and the
    rows in `docs/formats/dialogue.md`.
@@ -260,13 +272,15 @@ None.
 ## Acceptance criteria
 
 - [ ] A fixture story of three short scenes with a choice and two
-      endings plays headlessly through `VnRules` to each ending, and the
+      endings, each reached by a reply's `@goto`, plays headlessly through `VnRules` to each ending, and the
       test reads `VnState`, never a picture.
 - [ ] Every command `check` refuses leaves the state's hash unchanged,
       and `legal_commands()` equals the set `check` accepts (property
       test over random command lists).
 - [ ] Two runs with the same seed and commands give the same hash after
       every command.
+- [ ] A called scene returns to the line that called it, and a holding
+      command ends the `Advance` that reaches it (unit tests).
 - [ ] `back(…, 1)` after any command gives the state before that
       command (property test), and `back_past_choices: false` stops at
       the last choice.

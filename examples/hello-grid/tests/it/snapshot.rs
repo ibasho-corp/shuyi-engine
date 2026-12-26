@@ -42,7 +42,7 @@ fn the_walk_as_a_sheet() {
         flag: "--stage".to_owned(),
         value: None,
     }];
-    let capture = Capture::new(3, 8).unwrap();
+    let capture = Capture::new(8).and_then(|c| c.every(3)).unwrap();
     let shots = HelloTools.frames(&options, &script, None, capture).unwrap();
     assert!(shots.iter().all(|shot| shot.shows == "stage"));
     let sheet = sheet::build(&shots, capture.every, Some(4)).unwrap();

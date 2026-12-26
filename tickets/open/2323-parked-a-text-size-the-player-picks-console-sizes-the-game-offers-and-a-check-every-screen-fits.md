@@ -1,11 +1,12 @@
 ---
 id: "2323"
-title: "Parked: A text size the player picks: the game offers console sizes, the options screen switches between them, and a check that every screen fits each"
+title: "A text size the player picks: the game offers console sizes, the options screen switches between them, and a check that every screen fits each"
 type: feature
 milestone: "Engine: accessibility"
-model: opus-5.5 / gpt-6.1-sol
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2209", "2018", "2392"]
 nick_input: none
 completed:
@@ -13,7 +14,7 @@ completed:
 
 # 2323 — A text size the player picks
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): the game doesn't ask for it, so this waits until after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`) and after 2209. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): accessibility moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
 
@@ -41,6 +42,16 @@ assume 80 columns don't, and the check here finds them.
 Sound captions (2366, parked) are drawn in cells by
 `sound_captions::paint`, which reads the buffer's width and height, so
 they follow the text size with no work here.
+
+There is a third renderer, `shuyi_ui::frame::onebit`, for one-bit screens.
+It takes a cell's size from the buffer's spec but a glyph's from the
+font, so bigger cells alone would only spread the same small glyphs
+apart. Its frame is always 400 × 240 pixels, where 8 × 16 cells at scale
+2 leave 25 × 7 of them: too few for a screen of text. So a one-bit
+screen keeps the game's first size.
+
+Amended 2026-12-22 (audit): said what a one-bit screen does, which the
+ticket left out: it offers no sizes.
 
 ## Nick input
 
@@ -80,11 +91,15 @@ None.
   nearest-neighbour sampling, with the same pixels: a capture at the
   second size, on 2392's render card or in a hello-grid plan, compared
   by 2018's `render` CI job.
-- **Text runs (2334), if done:** a run keeps its position, and its
+- **One-bit screens** (`ctx.platform.screen`, `ScreenColor`): the game
+  runs at its first size whatever the saved setting says, and the options
+  screen leaves the row out, as it leaves Fullscreen out where there is
+  no window (`OptionsScreen::rows`). The one-bit renderer doesn't change.
+  A game there makes its text bigger with its own `console()`.
+- **Text runs (from 2334, done):** a run keeps its position, and its
   glyphs, advances, line height, and outline and shadow offsets grow by
   `glyph_scale`, so text placed in pixels grows with the cells. The
-  check covers runs too (`TextRun::cut`). If 2334 isn't done, nothing
-  here: 2334 does it when it lands (its clause says so).
+  check covers runs too (`TextRun::cut`).
 - **The check:** a harness helper, `harness::check_text_sizes(&mut
   Harness, screens)`, draws each named screen at every offered size and
   reports text cut off or drawn past the buffer, with 2209's
@@ -105,6 +120,9 @@ None.
 - per-element sizes, such as only the dialogue bigger;
 - changing the game's own screens (the game's tickets, after the check
   shows which ones);
+- text sizes on one-bit screens (a follow-up if a game asks: the glyphs
+  of `frame/onebit.rs` and `onebit/reference.rs` then grow with the
+  cells);
 - a second cell font in the atlas (a follow-up if a game asks). A
   sharper big font for text off the grid is a proportional font drawn
   as a text run (2224, 2334);
@@ -117,10 +135,10 @@ None.
 
 1. Read `ConsoleSpec`, `GlyphBuffer::new`, `GameData`, `Settings` and the
    options rows, 2209's check, 2392's render card and 2018's plans. Check
-   which of 2110, 2334, 2351, 2353 and 3001 are done.
+   which of 2110, 2351, 2353 and 3001 are done.
 2. Add `TextSize`, the default, the setting and its saved form.
 3. Rebuild the buffer on a change; scale glyphs in `shuyi-app` and the
-   raster, and text runs if 2334 is done. Add the capture at the second
+   raster, and text runs (2334). Add the capture at the second
    size.
 4. Write the harness check (on 2353's walk if it is done) and run it on
    the toy game.
@@ -137,6 +155,9 @@ None.
 - [ ] A screen that draws at column 79 at every size fails the check,
       naming the screen and the size.
 - [ ] Old saved settings load with size 0.
+- [ ] With a one-bit screen in the platform's facts and size 1 saved, the
+      frame has the first size's console and the options screen has no
+      text size row.
 - [ ] `shuyi-app` and the raster give the same pixels for a scaled
       glyph (2018's `render` job passes with a capture at the second
       size).
@@ -145,7 +166,7 @@ None.
 ## Tests required
 
 - Unit: cols and rows for each scale; the setting's saved form; a text
-  run's advances and line height at each scale, if 2334 is done.
+  run's advances and line height at each scale (2334's runs).
 - Property: for any scale, every cell lies inside the logical frame.
 - Snapshot / integration: the toy game's screens at both sizes; the
   check failing on a bad screen; the capture at the second size in

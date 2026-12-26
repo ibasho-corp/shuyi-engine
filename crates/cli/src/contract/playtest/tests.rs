@@ -60,6 +60,8 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
             "50",
             "--threads",
             "3",
+            "--time",
+            "60",
             "--report",
             "out.json",
             "--history",
@@ -78,6 +80,7 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         seed: Some(9),
         turns: Some(50),
         threads: Some(3),
+        time: Some(60),
         start: vec![GameArg {
             flag: "--hard".to_owned(),
             value: None,
@@ -568,7 +571,8 @@ fn a_plan_with_no_checks_judges_nothing_and_passes_when_every_try_played() {
         format!(
             "the fake on its stage\n\n{}\nwalk · won 2/2 · turns median 200 · 0.50 s per try\n\
              outcomes: Won 2\nturns: 200–200, mean 200.00\n\
-             turns: 200–200, mean 200.00, total 400\nwon: 1–1, mean 1.00, total 2\n",
+             turns: 200–200, mean 200.00, total 400, p10 200 p50 200 p90 200\n\
+             won: 1–1, mean 1.00, total 2, p10 1 p50 1 p90 1\n",
             outputs[0].report
         )
     );
@@ -736,6 +740,7 @@ fn played(name: &str, summary: &[&str]) -> Played {
         outcomes: BTreeMap::new(),
         turns: None,
         measures: BTreeMap::new(),
+        quantiles: BTreeMap::new(),
         tries: Vec::new(),
     }
 }
@@ -1030,4 +1035,178 @@ fn no_history_writes_nothing_and_a_history_that_cant_be_written_fails() {
     let failed = kept(&game, &root, &input(0, |_| {}));
     assert!(failed.result.is_none());
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_time_limit_stops_with_the_seeds_every_entrant_finished() {
+    // Two entrants' 40 tries of 20 ms each, on one thread: 1.6 seconds in
+    // all, cut at 1.
+    let game = fake(FakePlaytest {
+        sleep: Duration::from_millis(20),
+        ..FakePlaytest::default()
+    });
+    let timed = playtest(
+        &game,
+        &input(40, |i| {
+            i.threads = Some(1);
+            i.time = Some(1);
+        }),
+    );
+    let output = &timed.result.as_ref().unwrap()[0];
+    let played = output.tries_played;
+    assert!(played < 40, "{played} tries in a second");
+    assert!(output.seconds >= 1.0, "{}", output.seconds);
+    for entrant in &output.report.entrants {
+        assert_eq!(entrant.tries.len(), played as usize, "{}", entrant.name);
+    }
+    assert!(
+        timed.limits[0].starts_with("the time limit of 1 seconds ran out: each entrant played"),
+        "{:?}",
+        timed.limits
+    );
+    // Its report is the one that many tries give.
+    if played > 0 {
+        let fast = fake(FakePlaytest::default());
+        let untimed = playtest(&fast, &input(played, |i| i.threads = Some(1)));
+        assert_eq!(untimed.result.unwrap()[0].report, output.report);
+    }
+}
+
+#[test]
+fn a_time_too_long_to_count_is_refused() {
+    let answer = playtest(&Fake::default(), &input(5, |i| i.time = Some(u64::MAX)));
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert_eq!(answer.error.as_deref(), Some("time: too long a limit"));
+}
+
+#[test]
+fn a_time_already_out_plays_nothing_and_a_long_one_changes_nothing() {
+    let game = staged(&["cave", "lake"]);
+    let none = playtest(
+        &game,
+        &input(5, |i| {
+            i.every_stage = true;
+            i.time = Some(0);
+        }),
+    );
+    let outputs = none.result.as_ref().unwrap();
+    // The first stage is started, with no try; the next isn't reached.
+    assert_eq!(outputs.len(), 1);
+    assert_eq!(outputs[0].tries_played, 0);
+    assert!(
+        none.limits.iter().any(|l| l.contains("the stages lake")),
+        "{:?}",
+        none.limits
+    );
+    let long = playtest(
+        &game,
+        &input(5, |i| {
+            i.every_stage = true;
+            i.time = Some(3600);
+        }),
+    );
+    let free = playtest(&game, &input(5, |i| i.every_stage = true));
+    let reports = |answer: &Answer<Vec<PlaytestOutput>>| -> Vec<PlaytestReport> {
+        let outputs = answer.result.as_ref().unwrap();
+        outputs.iter().map(|o| o.report.clone()).collect()
+    };
+    assert_eq!(reports(&long), reports(&free));
+    assert_eq!(long.limits, free.limits);
+    assert!(long.result.unwrap().iter().all(|o| o.tries_played == 5));
+}
+
+#[test]
+fn a_playtest_says_how_many_tries_have_ended_as_they_do() {
+    let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let into = std::rc::Rc::clone(&heard);
+    crate::progress::reporting(
+        move |step| into.borrow_mut().push(step.clone()),
+        || playtest(&Fake::default(), &input(3, |i| i.threads = Some(2))),
+    );
+    let heard = heard.borrow();
+    // Two entrants of three tries: from none of the six to all.
+    let counts: Vec<(u64, Option<u64>)> = heard.iter().map(|s| (s.done, s.total)).collect();
+    assert_eq!(counts.first(), Some(&(0, Some(6))));
+    assert_eq!(counts.last(), Some(&(6, Some(6))));
+    assert_eq!(heard.last().unwrap().message, "tries 6/6");
+}
+
+#[test]
+fn each_entrant_reports_its_measures_quantiles() {
+    let answer = playtest(&Fake::default(), &input(10, |_| {}));
+    let output = answer.result.unwrap().remove(0);
+    let walk = &output.entrants[0];
+    // The fake's `walk` takes 200 turns a try, and wins every one.
+    assert_eq!(walk.quantiles["turns"], [200, 200, 200]);
+    assert_eq!(walk.quantiles["won"], [1, 1, 1]);
+    let json = serde_json::to_value(&output).unwrap();
+    assert_eq!(
+        json["entrants"][0]["quantiles"]["turns"],
+        serde_json::json!([200, 200, 200])
+    );
+    assert!(
+        tally_lines(walk, None)
+            .contains("turns: 200–200, mean 200.00, total 2000, p10 200 p50 200 p90 200"),
+        "{}",
+        tally_lines(walk, None)
+    );
+}
+
+#[test]
+fn a_changed_quantile_is_named_in_the_was_line() {
+    let band = shuyi_core::bots::playtest::Band { min: 0, max: 1000 };
+    let with = |value: i64| {
+        let mut output = playtest(&Fake::default(), &input(3, |_| {}))
+            .result
+            .unwrap()
+            .remove(0);
+        let check = Check::quantile("walk", "turns", 90, band);
+        let tries: Vec<Tried> = (0..3)
+            .map(|seed| tried(seed, &[("turns", value)]))
+            .collect();
+        output.report = judge(vec![("walk".to_owned(), tries)], &[check]).unwrap();
+        output.entrants[0].summary.clear();
+        output
+    };
+    let (now, before) = (with(120), with(150));
+    assert_eq!(
+        was(&now, &before, "walk").as_deref(),
+        Some("was p90 of turns 150")
+    );
+    // Unchanged: nothing to say.
+    assert_eq!(was(&now, &with(120), "walk"), None);
+}
+
+#[test]
+fn a_plan_that_keeps_no_commands_keeps_no_record() {
+    let make = |keep: bool| {
+        let each: crate::game::PlayTry = Box::new(|_, seed, turns| {
+            let tried = tried(seed, &[]);
+            let mut one = PlayedTry::new(Tried { turns, ..tried }, 5);
+            one.record = Some(format!("(seed: {seed})"));
+            Ok(one)
+        });
+        let mut plan = PlaytestPlan::new(
+            "p",
+            vec![("a".to_owned(), None)],
+            Box::new(|_| Vec::new()),
+            each,
+        );
+        plan.keep_commands = keep;
+        plan
+    };
+    let tries = Tries::new(2);
+    let kept = |keep: bool| {
+        let mut heard = |_: usize, _: usize| {};
+        play(&make(keep), &[0], &tries, 1, None, &mut heard)
+            .unwrap()
+            .entrants
+            .remove(0)
+            .tries
+    };
+    assert_eq!(kept(true)[0].record.as_deref(), Some("(seed: 0)"));
+    let lean = kept(false);
+    assert_eq!(lean[0].record, None);
+    // The count of commands stays.
+    assert_eq!(lean[0].commands, 5);
 }

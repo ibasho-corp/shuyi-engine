@@ -8,7 +8,7 @@ use game::title::Title;
 use shuyi::prelude::audio::{AudioConfig, format_problem, playable};
 use shuyi::prelude::test::{Harness, Stamps};
 use shuyi::prelude::text::{StyledText, TextRole};
-use shuyi::prelude::{Cell, GameData, GlyphBuffer, Rgb, Screen, UiAction};
+use shuyi::prelude::{Cell, GameData, GlyphBuffer, Rgb, Screen};
 use shuyi::ui::frame::color::KEY;
 use shuyi_cli::prelude::{
     BasicTools, CheckInput, Event, GameTools, PlaytestInput, Project, RunInput, check,
@@ -17,7 +17,7 @@ use shuyi_cli::prelude::{
 
 /// The engine's tools for the game: `game::stages::tools` gives its
 /// stages' own on top of them.
-fn tools() -> BasicTools<UiAction, game::stages::Own> {
+fn tools() -> BasicTools<game::stages::Action, game::stages::Own> {
     BasicTools::new(game::game())
 }
 
@@ -67,6 +67,49 @@ fn the_titles_help_and_play_paint_their_keys_in_the_palettes_key_colour() {
         assert!(!keys.is_empty(), "{play:?}");
         assert_eq!(cells, keys);
     }
+}
+
+/// The title drawn on a console of `cols × rows`, and the row each of its
+/// lines is on (the name, the subtitle, the play line if any, the help),
+/// `None` for a line the buffer doesn't show whole.
+fn title_rows(cols: u16, rows: u16) -> Vec<Option<i32>> {
+    let h = game::game().harness();
+    let ctx = h.ctx();
+    let view = Title::view(ctx);
+    let black = Rgb::new(0, 0, 0);
+    let mut buf = GlyphBuffer::new(cols, rows, Cell::new(' ', black, black));
+    Title.draw(ctx, &mut buf);
+    let row_text = |y: i32| -> String {
+        (0..i32::from(cols))
+            .filter_map(|x| buf.get(x, y))
+            .map(|cell| cell.glyph)
+            .collect()
+    };
+    let mut lines = vec![view.title.clone(), view.subtitle.clone()];
+    lines.extend(view.play.as_ref().map(StyledText::plain));
+    lines.push(view.help.plain());
+    lines
+        .iter()
+        .map(|line| (0..i32::from(rows)).find(|&y| row_text(y).contains(line.as_str())))
+        .collect()
+}
+
+#[test]
+fn the_title_keeps_its_rows_on_the_default_console() {
+    let mut want = vec![Some(9), Some(12)];
+    if !game::stages::names().is_empty() {
+        want.push(Some(15));
+    }
+    want.push(Some(23));
+    assert_eq!(title_rows(48, 24), want);
+}
+
+#[test]
+fn every_line_of_the_title_is_inside_a_console_of_15_rows() {
+    let rows = title_rows(50, 15);
+    assert!(rows.iter().all(Option::is_some), "{rows:?}");
+    assert_eq!(rows.first(), Some(&Some(4)), "{rows:?}");
+    assert_eq!(rows.last(), Some(&Some(14)), "{rows:?}");
 }
 
 #[test]

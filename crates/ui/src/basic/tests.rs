@@ -6,26 +6,7 @@ use shuyi_assets::keymap::{Layout, UiAction};
 
 use super::*;
 
-/// The blank template's files.
-const EN: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/en.ron");
-const KEYMAP: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
-const PALETTE: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/palette.ron");
-const ATLAS_RON: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
-const ATLAS_PNG: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
-
-/// Every file a game on the short path has.
-static GOOD: &[(&str, &[u8])] = &[
-    ("en.ron", EN),
-    ("font/atlas.png", ATLAS_PNG),
-    ("font/atlas.ron", ATLAS_RON),
-    ("keymap.ron", KEYMAP),
-    ("palette.ron", PALETTE),
-];
+include!("template_files.rs");
 
 /// The console of the tests.
 const CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
@@ -65,6 +46,24 @@ fn the_standard_files_load_into_the_games_data() {
     // The font's picture is the font's, not a picture of the game's.
     assert!(data.images.images.is_empty(), "{:?}", data.images.images);
     assert!(data.bundle.has(FONT_PNG));
+}
+
+#[test]
+fn a_game_takes_a_controller_until_it_says_it_takes_none() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(data.takes_controller());
+    let keys_only = data.no_controller();
+    assert!(!keys_only.takes_controller());
+    // Nothing else of the game changes with it.
+    assert_eq!(keys_only.console(), CONSOLE);
+}
+
+#[test]
+fn a_games_frame_is_at_a_whole_scale_until_it_says_it_fills_the_window() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.default_scale(), ScaleMode::Integer);
+    let filled = data.scale(ScaleMode::Fit);
+    assert_eq!(filled.default_scale(), ScaleMode::Fit);
 }
 
 #[test]
@@ -513,4 +512,60 @@ fn a_new_own_part_starts_the_game_over_at_its_first_screen() {
     save(&mut game, "stage.map", b"broken".to_vec());
     assert_eq!(game.screens(), ["first"]);
     assert_eq!(game.ctx().reload_errors(), ["disk/stage.map:1: broken"]);
+}
+
+/// A game on the short path has no layout picker: its keymap file's first
+/// layout is its default, in use at start and after a switch to a profile,
+/// just added, that has none of its own (ticket 2401).
+#[test]
+fn a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    let arrows = Layout::named("Arrows");
+    assert_eq!(data.default_layout(), Some(arrows));
+    let mut ctx = Ctx::new(data)
+        .unwrap_or_else(|missing| panic!("{missing:?}"))
+        .with_storage(Box::new(crate::storage::MemoryStorage::new()));
+    assert_eq!(ctx.layout(), Some(arrows));
+    let mei = ctx.add_profile("Mei").unwrap();
+    ctx.switch_profile(mei).unwrap();
+    assert_eq!(ctx.layout(), Some(arrows));
+    assert_eq!(ctx.keymap, ctx.keymap_for(arrows));
+    for action in [UiAction::Confirm, UiAction::Cancel, UiAction::Up] {
+        let none: Vec<shuyi_assets::keymap::Chord> = Vec::new();
+        assert_ne!(ctx.keymap.chords_for(action), none, "{action:?}");
+    }
+}
+
+/// A reloaded keymap without the layout in use gives the game its new
+/// first layout, not a keymap with no keys; the profile's layout is used
+/// again once the file has it again.
+#[test]
+fn a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first() {
+    let data = Data::load(disk(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    let mut ctx = Ctx::new(data)
+        .unwrap_or_else(|missing| panic!("{missing:?}"))
+        .with_storage(Box::new(crate::storage::MemoryStorage::new()));
+    assert_eq!(ctx.layout(), Some(Layout::named("Arrows")));
+    let keymap = edited(KEYMAP, "id: \"Arrows\"", "id: \"Keys\"");
+    assert!(ctx.game.bundle.replace(KEYMAP_RON, keymap));
+    let reloads = ctx.game.reload(&changed(&[KEYMAP_RON]));
+    assert_eq!(outcomes(&reloads), [(KEYMAP_RON, "reloaded")]);
+    ctx.refresh_keymap();
+    let keys = Layout::named("Keys");
+    assert_eq!(ctx.layout(), Some(keys));
+    assert_eq!(ctx.keymap, ctx.keymap_for(keys));
+    let none: Vec<shuyi_assets::keymap::Chord> = Vec::new();
+    assert_ne!(ctx.keymap.chords_for(UiAction::Cancel), none);
+    // The player's choice, gone from the file and back, is used again.
+    ctx.choose_layout(keys).unwrap();
+    let reload = |ctx: &mut Ctx<Data>, keymap: Vec<u8>| {
+        assert!(ctx.game.bundle.replace(KEYMAP_RON, keymap));
+        ctx.game.reload(&changed(&[KEYMAP_RON]));
+        ctx.refresh_keymap();
+    };
+    reload(&mut ctx, KEYMAP.to_vec());
+    assert_eq!(ctx.layout(), Some(Layout::named("Arrows")));
+    reload(&mut ctx, edited(KEYMAP, "id: \"Arrows\"", "id: \"Keys\""));
+    assert_eq!(ctx.layout(), Some(keys));
+    assert_eq!(ctx.keymap, ctx.keymap_for(keys));
 }

@@ -3,7 +3,7 @@ id: "2607"
 title: "Parked: Saves sync through a store-neutral cloud layer with a conflict screen, and the web build asks to keep its storage"
 type: feature
 milestone: "Parked: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3527"]
@@ -133,6 +133,8 @@ None. (Whether cloud saves are wanted at all is 3527's question.)
   to use Auto-Cloud (3037) and when `SyncedStorage`; how a conflict is
   found; and that the web build's storage may still be cleared by the
   player.
+
+- **Either order with 3387:** if 3387 is done, the web build already asks `navigator.storage.persist()` (with a setting to turn it off): leave out the item above, *The web build asks to keep its storage*, and step 7's `persist()` part; if not, do them, and 3387 keeps them when it lands.
 
 **Out (do not do):**
 - GOG Galaxy, Epic Online Services and console backends: each a ticket

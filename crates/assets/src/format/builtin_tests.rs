@@ -2,13 +2,13 @@
 //! magic bytes and limit; each reads what the parser it wraps reads, with
 //! the files it names from the bundle; and no bytes make one panic (§5),
 //! from random bytes to its own fixtures with a few characters changed.
-use std::sync::OnceLock;
-
 use proptest::prelude::*;
+use proptest::test_runner::RngSeed;
 use serde::{Deserialize, Serialize};
 
 use super::codec_tests;
 use super::*;
+use crate::anim::AnimationSetRon;
 use crate::audio::{
     self, AudioManifest, AudioManifestRon, Flac, FlacTrack, MAX_SOUND_BYTES, Mp3, Mp3Track,
     MusicTrack, OggVorbis, OggVorbisTrack, Sound, Wav, format_problem,
@@ -20,9 +20,10 @@ use crate::credits::{self, CreditsRon, Places};
 use crate::dialogue::tests::{Cue, HeroTokens, LIMITS};
 use crate::dialogue::{
     CharacterId, DialogueFile, DialogueLimits, DialogueTable, Dlg, NoDirective, NoTokens,
-    SceneRules, Tokens, parse_dlg, scripts_from_parsed, scripts_from_sources,
+    SceneRules, Tokens, parse_dlg, parse_dlg_file, scripts_from_parsed, scripts_from_sources,
 };
-use crate::font::{FontAtlasDef, FontAtlasRon};
+use crate::font::bmfont::BmFont;
+use crate::font::{FontAtlasDef, FontAtlasRon, ProportionalFont, ProportionalFontRon};
 use crate::grid_map::{self, MapFormat, MapText, NoFeature};
 use crate::image::{
     Image, ImageId, ImageInfo, ImageTable, Jpeg, JpegInfo, JpegXl, JpegXlInfo, MAX_PNG_BYTES,
@@ -37,7 +38,9 @@ use crate::names::{self, Names, NamesRon};
 use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
 use crate::picture_set::{PictureRules, PictureSetRon};
+use crate::quest::{self, QuestRon};
 use crate::ron::{Ron, parse_ron};
+use crate::sequence::{self, SequenceRon, SequenceSource, StepFile};
 use crate::tileset::{TerrainTilesRon, TileRules};
 use shuyi_core::TerrainId;
 use std::collections::BTreeMap;
@@ -252,6 +255,41 @@ pub(crate) enum Shot {
     Card(char),
 }
 
+/// The tests' own steps of an event sequence.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) enum Act {
+    Bell,
+    Walk(i8, i8),
+}
+
+/// An event sequence of every kind of step, as `sequences/gate.ron`.
+pub(crate) const SEQUENCE: &str = r#"(steps: [
+    Await(Walk(2, 3)),
+    Dialogue("gate"),
+    Wait(30),
+    Set(var: "$open", value: "true"),
+    If(when: "$open", then: [Do(Bell)]),
+    Run("gate"),
+])"#;
+
+/// A quest of every field, as `quests/gate.ron`.
+pub(crate) const QUEST: &str = r#"(quests: [(
+    id: "gate",
+    title: "quest.gate",
+    summary: "quest.gate.summary",
+    starts_when: "$open",
+    fails_when: "$rings > 9",
+    sequence: "gate",
+    objectives: [(
+        id: "ring",
+        text: "quest.gate.ring",
+        done_when: "$rings >= 3",
+        optional: true,
+        shown_when: "$open",
+        progress: (var: "$rings", target: 3),
+    )],
+)])"#;
+
 /// Every shot is fine, and kept as the letter of its card.
 struct AnyShot;
 
@@ -276,6 +314,22 @@ impl AssetKind for Table {
     const NAME: &str = "table";
 }
 
+/// One row of [`Table`] in a CSV file: a column `row`.
+#[cfg(feature = "csv")]
+#[derive(Debug, Deserialize)]
+pub(crate) struct TableRow {
+    row: u8,
+}
+
+#[cfg(feature = "csv")]
+impl From<Vec<TableRow>> for Table {
+    fn from(rows: Vec<TableRow>) -> Self {
+        Self {
+            rows: rows.into_iter().map(|r| r.row).collect(),
+        }
+    }
+}
+
 /// The tests' dialogue rules: a ghost can't speak.
 struct Rules;
 
@@ -298,11 +352,52 @@ pub(crate) const PATTERN_MAP: &str = "(roles: {\"black\": (fg: Black), \"grass\"
 pub(crate) const LIGHTS: &str = "{\"noon\": (grey: 0.0, tint: (1.0, 1.0, 1.0)), \"dusk\": (grey: 0.35, tint: (0.62, 0.56, 0.46))}";
 pub(crate) const NAMES: &str = "{\"hero\": \"Ana\", \"town\": \"Osk\"}";
 pub(crate) const ATLAS: &str = "(cell_w: 8, cell_h: 16, columns: 16, glyphs: {'a': 0, 'b': 1})";
+/// A `BMFont` of two pages (`fonts/tiny_0.png`, 16 × 8, and
+/// `fonts/tiny_1.png`, 8 × 8) and a kerning pair; its second pair names a
+/// character it lacks, and is dropped.
+pub(crate) const TINY_FNT: &str = "\
+info face=\"Tiny Test\" size=8 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=1,1
+common lineHeight=8 base=7 scaleW=16 scaleH=8 pages=2 packed=0
+page id=0 file=\"tiny_0.png\"
+page id=1 file=\"tiny_1.png\"
+chars count=4
+char id=32   x=0  y=0  width=0  height=0  xoffset=0  yoffset=0  xadvance=3  page=0  chnl=15
+char id=65   x=0  y=0  width=5  height=7  xoffset=0  yoffset=0  xadvance=6  page=0  chnl=15
+char id=86   x=6  y=0  width=5  height=7  xoffset=0  yoffset=0  xadvance=6  page=0  chnl=15
+char id=1046 x=0  y=0  width=7  height=7  xoffset=0  yoffset=1  xadvance=8  page=1  chnl=15
+kernings count=2
+kerning first=65  second=86  amount=-1
+kerning first=65  second=66  amount=-1
+";
+/// [`TINY_FNT`] in the engine's RON form.
+pub(crate) const TINY_RON: &str = "(
+    line_height: 8,
+    baseline: 7,
+    pages: [\"tiny_0.png\", \"tiny_1.png\"],
+    glyphs: {
+        ' ': (page: 0, rect: (x: 0, y: 0, w: 0, h: 0), advance: 3),
+        'A': (page: 0, rect: (x: 0, y: 0, w: 5, h: 7), advance: 6),
+        'V': (page: 0, rect: (x: 6, y: 0, w: 5, h: 7), advance: 6),
+        'Ж': (page: 1, rect: (x: 0, y: 0, w: 7, h: 7), offset: (0, 1), advance: 8),
+    },
+    kerning: {('A', 'V'): -1},
+)";
+
+/// The tiny font's files at `fonts/`: [`TINY_FNT`], [`TINY_RON`] and their
+/// two pages.
+pub(crate) fn tiny_font_files() -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        ("fonts/tiny.fnt", TINY_FNT.into()),
+        ("fonts/tiny.ron", TINY_RON.into()),
+        ("fonts/tiny_0.png", png_header(16, 8)),
+        ("fonts/tiny_1.png", png_header(8, 8)),
+    ]
+}
 pub(crate) const CREDITS: &str = r#"(credits: [
     (id: "font", group: Fonts, title: "A Font", author: "Ann",
      source: "https://example.org/font", license: "OFL-1.1"),
 ])"#;
-const BAD_CREDITS: &str = r#"(credits: [
+pub(crate) const BAD_CREDITS: &str = r#"(credits: [
     (id: "song", group: Music, title: "Song", author: "Ann",
      source: "https://example.org/song", license: "CC0-1.0"),
     (id: "art", group: Art, title: "Art", author: "Bob",
@@ -342,24 +437,31 @@ mentor: Still here.
 ";
 pub(crate) const MAP: &str = "(name: \"Field\", legend: {'.': \"plain\", '~': \"water\"}, look: (tiles: \"indoor\"))\n---\n.~\n~.\n";
 pub(crate) const FILM: &str = "(id: \"title\", length: Seconds(10.0), shots: [(at: 0.0, shot: Logo), (at: 6.0, shot: Card('A'))])";
-pub(crate) const ENGLISH_UI: &str = r#"{"a.one": "One", "a.two": "Two {count}"}"#;
-pub(crate) const PACK_INFO: &str = r#"(name: "Test", made_by: Machine)"#;
-pub(crate) const PACK_UI: &str = r#"[(key: "a.one", source: "One", text: "Un")]"#;
+pub(crate) use crate::fuzz::{ENGLISH_UI, PACK_UI};
+/// A pack's `lang.ron` with a name grid of every kind of page.
+pub(crate) const PACK_INFO: &str =
+    r#"(name: "Test", made_by: Machine, name_grid: [Latin, Accented, Rows(["ab-'"])])"#;
 pub(crate) const TABLE: &str = "(rows: [1, 2])";
-
-/// The files the fuzzed files name: an atlas's picture, a manifest's
-/// sound, a pack's English and screen text.
-pub(crate) fn fixtures() -> &'static Bundle {
-    static FIXTURES: OnceLock<&Bundle> = OnceLock::new();
-    FIXTURES.get_or_init(|| {
-        bundle(vec![
-            ("fonts/atlas.png", png_header(128, 16)),
-            ("audio/sfx/tick.wav", wav(1, audio::SAMPLE_RATE, 1)),
-            ("lang/en/ui.ron", ENGLISH_UI.into()),
-            ("lang/xx/ui.ron", PACK_UI.into()),
-        ])
-    })
-}
+/// An animation set of three clips naming `water.png` beside it: at
+/// `anim/water.ron`, it reads with `fuzz::fixtures()`'s 32 × 32 picture.
+pub(crate) const ANIMATIONS: &str = r#"(
+    image: "water.png",
+    clips: {
+        "waves": (frames: [
+            (show: (x: 0, y: 0, w: 16, h: 16), ms: 250),
+            (show: (x: 16, y: 0, w: 16, h: 16), ms: 250),
+        ]),
+        "splash": (frames: [
+            (show: (x: 0, y: 16, w: 16, h: 16), ms: 100),
+            (show: (x: 16, y: 16, w: 16, h: 16), ms: 120),
+        ], repeat: Once),
+        "wind": (frames: [
+            (show: (x: 0, y: 0, w: 8, h: 8), ms: 80),
+            (show: (x: 8, y: 0, w: 8, h: 8), ms: 80),
+            (show: (x: 16, y: 0, w: 8, h: 8), ms: 80),
+        ], direction: PingPong, repeat: Times(3)),
+    },
+)"#;
 
 #[test]
 fn every_built_in_has_its_id_extensions_and_limit() {
@@ -368,7 +470,12 @@ fn every_built_in_has_its_id_extensions_and_limit() {
     named(&OneBitInfo, "one-bit", &[], bitmap::MAX_BYTES);
     named(&Wav, "wav", &["wav"], MAX_SOUND_BYTES);
     named(&OggVorbis, "ogg-vorbis", &["ogg"], MAX_SOUND_BYTES);
-    named(&OggVorbisTrack, "ogg-vorbis", &["ogg"], MAX_SOUND_BYTES);
+    named(
+        &OggVorbisTrack::default(),
+        "ogg-vorbis",
+        &["ogg"],
+        MAX_SOUND_BYTES,
+    );
     named(
         &AudioManifestRon,
         "audio-manifest",
@@ -382,6 +489,13 @@ fn every_built_in_has_its_id_extensions_and_limit() {
         &["ron"],
         TEXT_MAX_BYTES,
     );
+    named(
+        &ProportionalFontRon::default(),
+        "proportional-font",
+        &["ron"],
+        TEXT_MAX_BYTES,
+    );
+    named(&BmFont::default(), "bmfont", &["fnt"], TEXT_MAX_BYTES);
     named(&PaletteRon::default(), "palette", &["ron"], TEXT_MAX_BYTES);
     named(&PatternMapRon, "pattern-map", &["ron"], TEXT_MAX_BYTES);
     named(&LightingRon::default(), "lights", &["ron"], TEXT_MAX_BYTES);
@@ -402,7 +516,15 @@ fn every_built_in_has_its_id_extensions_and_limit() {
         &["ron"],
         TEXT_MAX_BYTES,
     );
+    named(
+        &SequenceRon::<Act>::new(),
+        "sequence",
+        &["ron"],
+        TEXT_MAX_BYTES,
+    );
+    named(&QuestRon, "quest", &["ron"], TEXT_MAX_BYTES);
     named(&lang_pack(), "lang-pack", &["ron"], TEXT_MAX_BYTES);
+    named(&AnimationSetRon, "animation-set", &["ron"], TEXT_MAX_BYTES);
     named(&Ron::<Table>::default(), "ron", &["ron"], TEXT_MAX_BYTES);
     let custom = Ron::<Table>::named("table", &["tbl", "table"]);
     named(&custom, "table", &["tbl", "table"], TEXT_MAX_BYTES);
@@ -433,7 +555,7 @@ fn the_binary_formats_know_their_magic_bytes() {
             OneBitInfo.sniff(bytes),
             Wav.sniff(bytes),
             OggVorbis.sniff(bytes),
-            OggVorbisTrack.sniff(bytes),
+            OggVorbisTrack::default().sniff(bytes),
         ];
         let expected = [is_png, is_png, is_bits, is_wav, is_ogg, is_ogg];
         assert_eq!(sniffed, expected, "{bytes:?}");
@@ -605,7 +727,7 @@ fn wav_and_ogg_read_a_sounds_header_as_the_manifest_check_does() {
 fn a_music_track_is_a_whole_ogg_vorbis_file_whose_last_page_gives_its_length() {
     let rate = audio::SAMPLE_RATE;
     assert_eq!(
-        alone(&OggVorbisTrack, "a.ogg", &ogg_file(rate, 88_200)),
+        alone(&OggVorbisTrack::default(), "a.ogg", &ogg_file(rate, 88_200)),
         Ok(MusicTrack {
             channels: 2,
             sample_rate: rate,
@@ -613,15 +735,15 @@ fn a_music_track_is_a_whole_ogg_vorbis_file_whose_last_page_gives_its_length() {
         })
     );
     assert_eq!(
-        shown(alone(&OggVorbisTrack, "a.ogg", &ogg(2, rate))),
+        shown(alone(&OggVorbisTrack::default(), "a.ogg", &ogg(2, rate))),
         ["a.ogg: its length can't be read (no last Ogg page)"]
     );
     assert_eq!(
-        shown(alone(&OggVorbisTrack, "a.ogg", &ogg(3, rate))),
+        shown(alone(&OggVorbisTrack::default(), "a.ogg", &ogg(3, rate))),
         ["a.ogg: 3 channels; must be mono or stereo"]
     );
     assert_eq!(
-        shown(alone(&OggVorbisTrack, "a.ogg", b"OggS")),
+        shown(alone(&OggVorbisTrack::default(), "a.ogg", b"OggS")),
         ["a.ogg: not an OGG Vorbis file"]
     );
     // Through the registry, which keeps the format to its limit.
@@ -746,6 +868,85 @@ fn a_font_atlas_is_read_with_the_png_beside_it() {
 }
 
 #[test]
+fn a_bmfont_and_its_ron_twin_load_as_one_proportional_font() {
+    let files = bundle(tiny_font_files());
+    let standard = Formats::standard();
+    let from_fnt = standard.load::<ProportionalFont>(files, "fonts/tiny.fnt");
+    let from_ron = standard.load::<ProportionalFont>(files, "fonts/tiny.ron");
+    let font = from_fnt.unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(Ok(&font), from_ron.as_ref());
+    assert_eq!(font.pages, ["tiny_0.png", "tiny_1.png"]);
+    assert_eq!(font.glyphs.len(), 4);
+    // The pair naming `B`, which has no char line, is dropped.
+    assert_eq!(font.kerning, BTreeMap::from([(('A', 'V'), -1)]));
+    // By sniffing, too: `info ` starts the text form.
+    assert!(BmFont::default().sniff(TINY_FNT.as_bytes()));
+    assert!(!BmFont::default().sniff(TINY_RON.as_bytes()));
+}
+
+#[test]
+fn a_proportional_font_names_the_file_of_each_of_its_problems() {
+    let mut files = tiny_font_files();
+    files.retain(|(path, _)| *path != "fonts/tiny_1.png");
+    let without_page = bundle(files);
+    let lacks = |format: &dyn Fn(&Bundle, &str) -> Vec<String>, path| format(without_page, path);
+    let fnt = |b: &Bundle, p: &str| shown(bundled(&BmFont::default(), b, p));
+    let ron = |b: &Bundle, p: &str| shown(bundled(&ProportionalFontRon::default(), b, p));
+    let missing = ["base/fonts/tiny_1.png: file not found in asset bundle"];
+    assert_eq!(lacks(&fnt, "fonts/tiny.fnt"), missing);
+    assert_eq!(lacks(&ron, "fonts/tiny.ron"), missing);
+    // A page too small for a glyph: the font file and, in a `.fnt`, the
+    // glyph's line.
+    let mut files = tiny_font_files();
+    for (path, bytes) in &mut files {
+        if *path == "fonts/tiny_0.png" {
+            *bytes = png_header(10, 8);
+        }
+    }
+    let small = bundle(files);
+    let outside = "glyph 'V' (U+0056): its rect at (6, 0), 5×7, reaches past page 0, which is \
+                   10×8 pixels (tiny_0.png)";
+    assert_eq!(
+        fnt(small, "fonts/tiny.fnt"),
+        [format!("base/fonts/tiny.fnt:8: {outside}")]
+    );
+    assert_eq!(
+        ron(small, "fonts/tiny.ron"),
+        [format!("base/fonts/tiny.ron: {outside}")]
+    );
+    // A glyph the game requires.
+    let files = bundle(tiny_font_files());
+    let needs = "missing required glyphs: 'B' (U+0042)";
+    assert_eq!(
+        shown(bundled(&BmFont::requiring("AB"), files, "fonts/tiny.fnt")),
+        [format!("base/fonts/tiny.fnt: {needs}")]
+    );
+    assert_eq!(
+        shown(bundled(
+            &ProportionalFontRon::requiring("AVB"),
+            files,
+            "fonts/tiny.ron"
+        )),
+        [format!("base/fonts/tiny.ron: {needs}")]
+    );
+    // `packed=1` and the binary form.
+    let packed = TINY_FNT.replace("packed=0", "packed=1");
+    let read = alone(&BmFont::default(), "fonts/tiny.fnt", packed.as_bytes());
+    assert!(
+        shown(read)[0].starts_with("fonts/tiny.fnt:2: packed=1: its glyphs are packed"),
+        "packed"
+    );
+    let binary = alone(&BmFont::default(), "fonts/tiny.fnt", b"BMF\x03\x01\x14\0\0");
+    assert_eq!(
+        shown(binary),
+        [
+            "fonts/tiny.fnt: a BMFont file in the binary form: export the text form (in BMFont's \
+             export options, the file format \"Text\")"
+        ]
+    );
+}
+
+#[test]
 fn a_picture_set_is_named_as_its_file_and_has_the_names_the_game_requires() {
     let bytes = PICTURE_SET.as_bytes();
     let def = alone(&picture_set(), "cards/fox.ron", bytes).unwrap_or_else(|e| panic!("{e:?}"));
@@ -834,10 +1035,10 @@ fn names_are_read_as_the_names_table_is() {
 #[test]
 fn dlg_reads_a_files_scenes_as_the_parser_does() {
     let format = Dlg::<Cue>::new();
-    let (scenes, errors) = parse_dlg::<Cue>("story/gate.dlg", SCRIPT);
+    let (parsed, errors) = parse_dlg_file::<Cue>("story/gate.dlg", SCRIPT);
     assert_eq!(errors, []);
     let read = alone(&format, "story/gate.dlg", SCRIPT.as_bytes());
-    assert_eq!(read, Ok(DialogueFile { scenes }));
+    assert_eq!(read, Ok(parsed));
     // Its errors are the parser's.
     let broken = "@scene gate\nmentor: Hi.\n@weather\n";
     let (_, errors) = parse_dlg::<Cue>("story/gate.dlg", broken);
@@ -846,6 +1047,20 @@ fn dlg_reads_a_files_scenes_as_the_parser_does() {
         alone(&format, "story/gate.dlg", broken.as_bytes()),
         Err(errors)
     );
+}
+
+#[test]
+fn dlg_reads_with_the_character_policy_it_is_given() {
+    let curly = "@scene gate\n> It\u{2019}s late.\n@end\n";
+    assert!(alone(&Dlg::<Cue>::new(), "gate.dlg", curly.as_bytes()).is_ok());
+    let ascii = Dlg::<Cue>::new().with_text_chars(crate::dialogue::TextChars::Ascii);
+    let (_, errors) = crate::dialogue::parse_dlg_file_with::<Cue>(
+        "gate.dlg",
+        curly,
+        crate::dialogue::TextChars::Ascii,
+    );
+    assert_eq!(errors.len(), 1);
+    assert_eq!(alone(&ascii, "gate.dlg", curly.as_bytes()), Err(errors));
 }
 
 #[test]
@@ -927,6 +1142,66 @@ fn cinematic_reads_a_file_as_written_and_check_takes_its_stem() {
     let read = alone(&format, "films/title.ron", broken.as_bytes());
     let parsed = cinematic::parse::<Shot, ()>("films/title.ron", &broken);
     assert_eq!(read.err(), parsed.err().map(|e| vec![e]));
+}
+
+#[test]
+fn sequence_reads_a_file_as_written_and_check_takes_its_stem() {
+    let format = SequenceRon::<Act>::default();
+    let read = alone(&format, "sequences/gate.ron", SEQUENCE.as_bytes());
+    let parsed = sequence::parse::<Act>("sequences/gate.ron", SEQUENCE).map_err(|e| vec![e]);
+    assert_eq!(read, parsed);
+    let file = AssetPath::new("sequences/gate.ron");
+    let raw = read.unwrap_or_else(|e| panic!("{e:?}"));
+    let decls = shuyi_core::story::StoryDecls::new().bool("$open", false);
+    let sources = [SequenceSource::new(file.shown(), file.stem(), &raw)];
+    let checked = sequence::check(&sources, &["gate"], &decls);
+    // The sequence runs itself: refused at its line, the last.
+    assert_eq!(
+        shown(checked),
+        [
+            "sequences/gate.ron:7: Run(\"gate\"): a cycle of Runs, gate -> gate; a sequence \
+          can't run itself, even through others"
+        ]
+    );
+    let raw = sequence::SequenceFile::new(vec![StepFile::Do(Act::Bell)]);
+    let sources = [SequenceSource::new(file.shown(), file.stem(), &raw)];
+    let checked = sequence::check(&sources, &[], &decls).map(|s| s.len());
+    assert_eq!(checked, Ok(1));
+    let broken = SEQUENCE.replace("steps", "step");
+    let read = alone(&format, "sequences/gate.ron", broken.as_bytes());
+    let parsed = sequence::parse::<Act>("sequences/gate.ron", &broken);
+    assert_eq!(read.err(), parsed.err().map(|e| vec![e]));
+}
+
+#[test]
+fn quest_reads_a_file_as_written_and_check_builds_its_quests() {
+    let read = alone(&QuestRon, "quests/gate.ron", QUEST.as_bytes());
+    let parsed = quest::parse("quests/gate.ron", QUEST).map_err(|e| vec![e]);
+    assert_eq!(read, parsed);
+    let raw = read.unwrap_or_else(|e| panic!("{e:?}"));
+    let decls = shuyi_core::story::StoryDecls::new()
+        .bool("$open", false)
+        .int("$rings", 0);
+    let english = |keys: &[&str]| {
+        crate::lang::English(
+            keys.iter()
+                .map(|k| ((*k).to_owned(), String::new()))
+                .collect(),
+        )
+    };
+    let all = english(&["quest.gate", "quest.gate.summary", "quest.gate.ring"]);
+    let checked = quest::check(&[("quests/gate.ron", &raw)], &all, &["gate"], &decls);
+    assert_eq!(checked.map(|q| q.len()), Ok(1));
+    // The objective's text is missing: refused at its line.
+    let some = english(&["quest.gate", "quest.gate.summary"]);
+    let checked = quest::check(&[("quests/gate.ron", &raw)], &some, &["gate"], &decls);
+    assert_eq!(
+        shown(checked),
+        [
+            "quests/gate.ron:10: quest \"gate\", objective \"ring\": text: no English text \
+          \"quest.gate.ring\""
+        ]
+    );
 }
 
 /// The languages of the files under `lang/` of `bundle`, as
@@ -1286,6 +1561,8 @@ fn every_text_format_refuses_bytes_that_arent_utf8() {
     refuses(&AudioManifestRon);
     refuses(&CreditsRon::default());
     refuses(&FontAtlasRon::default());
+    refuses(&ProportionalFontRon::default());
+    refuses(&BmFont::default());
     refuses(&PaletteRon::default());
     refuses(&LightingRon::default());
     refuses(&PatternMapRon);
@@ -1295,7 +1572,10 @@ fn every_text_format_refuses_bytes_that_arent_utf8() {
     refuses(&terrain_tiles());
     refuses(&KeymapRon::<sample::Action>::new());
     refuses(&CinematicRon::<Shot>::new());
+    refuses(&SequenceRon::<Act>::new());
+    refuses(&QuestRon);
     refuses(&lang_pack());
+    refuses(&AnimationSetRon);
     refuses(&Ron::<Table>::new());
 }
 
@@ -1307,6 +1587,7 @@ fn the_formats_of_a_games_types_show_what_they_are() {
         "KeymapRon"
     );
     assert_eq!(format!("{:?}", CinematicRon::<Shot>::new()), "CinematicRon");
+    assert_eq!(format!("{:?}", SequenceRon::<Act>::new()), "SequenceRon");
     assert_eq!(
         format!("{:?}", Ron::<Table>::named("table", &["tbl"])),
         "Ron { id: \"table\", extensions: [\"tbl\"] }"
@@ -1419,15 +1700,25 @@ fn one_bit((flags, styles, size, source, exact, body): OneBitParts) -> Vec<u8> {
     bytes
 }
 
-/// Decodes `bytes` at `path` with `format`, alone and beside
-/// [`fixtures`]: neither may panic.
+/// Decodes `bytes` at `path` with `format`, alone and beside the fuzz
+/// drivers' fixtures ([`crate::fuzz::fixtures`]): neither may panic.
 fn decodes<F: Format>(format: &F, path: &str, bytes: &[u8]) {
     let _ = alone(format, path, bytes);
-    let cx = DecodeCx::in_bundle(fixtures());
+    let cx = DecodeCx::in_bundle(crate::fuzz::fixtures());
     let _ = format.decode(&AssetPath::new(path), bytes, &cx);
 }
 
 proptest! {
+    // A fixed seed: the cases are the same on every run, so a failure is
+    // the PR's own (ticket 2297). Random search is the fuzz job's
+    // (ADR-0172), which keeps each crash it finds as a regression input
+    // in `crates/assets/tests/fuzz-regressions/formats/`. A seed that
+    // fails is a bug to fix, never a seed to swap.
+    #![proptest_config(ProptestConfig {
+        rng_seed: RngSeed::Fixed(2297),
+        ..ProptestConfig::default()
+    })]
+
     #[test]
     fn no_bytes_panic_an_image_format(
         random in bytes(),
@@ -1462,7 +1753,7 @@ proptest! {
         for bytes in [&random, &riff, &fmt, &oggs, &pages] {
             decodes(&Wav, "a.wav", bytes);
             decodes(&OggVorbis, "a.ogg", bytes);
-            decodes(&OggVorbisTrack, "a.ogg", bytes);
+            decodes(&OggVorbisTrack::default(), "a.ogg", bytes);
         }
     }
 
@@ -1489,9 +1780,9 @@ proptest! {
             decodes(&JpegXlInfo, "a.jxl", bytes);
             decodes(&JpegXl, "a.jxl", bytes);
             decodes(&Flac, "a.flac", bytes);
-            decodes(&FlacTrack, "a.flac", bytes);
+            decodes(&FlacTrack::default(), "a.flac", bytes);
             decodes(&Mp3, "a.mp3", bytes);
-            decodes(&Mp3Track, "a.mp3", bytes);
+            decodes(&Mp3Track::default(), "a.mp3", bytes);
             let file = AssetPath::new("a");
             let _ = standard.decode::<Image>(&file, bytes, &cx);
             let _ = standard.decode::<MusicTrack>(&file, bytes, &cx);
@@ -1510,6 +1801,7 @@ proptest! {
         credits in edited(BAD_CREDITS),
         manifest in edited(MANIFEST),
         table in edited(TABLE),
+        animations in edited(ANIMATIONS),
     ) {
         let random_text = [random.as_slice(), text.as_bytes()];
         for bytes in random_text.iter().copied().chain([palette.as_bytes()]) {
@@ -1536,6 +1828,43 @@ proptest! {
         for bytes in random_text.iter().copied().chain([table.as_bytes()]) {
             decodes(&Ron::<Table>::new(), "t.ron", bytes);
         }
+        for bytes in random_text.iter().copied().chain([animations.as_bytes()]) {
+            decodes(&AnimationSetRon, "anim/water.ron", bytes);
+        }
+    }
+
+    #[test]
+    fn no_bytes_panic_a_proportional_font_and_what_decodes_passes_its_checks(
+        random in bytes(),
+        text in TEXT,
+        ron in edited(TINY_RON),
+        fnt in edited(TINY_FNT),
+        lines in "((info|common|page|char|kerning|chars) ((id|x|y|width|height|xoffset|yoffset|xadvance|page|pages|lineHeight|base|packed|first|second|amount)=-?[0-9]{1,6} ?){0,9}(file=\"tiny_[01].png\")?\n){0,12}",
+    ) {
+        let files = bundle(tiny_font_files());
+        let random_text = [random.as_slice(), text.as_bytes()];
+        for bytes in random_text.iter().copied().chain([ron.as_bytes()]) {
+            decodes(&ProportionalFontRon::requiring("A"), "fonts/tiny.ron", bytes);
+        }
+        for bytes in random_text.iter().copied().chain([fnt.as_bytes(), lines.as_bytes()]) {
+            decodes(&BmFont::requiring("A"), "fonts/tiny.fnt", bytes);
+        }
+        // What decodes, beside the fixture's pages, passes its own checks.
+        let at = |path: &str| AssetPath::in_bundle(files, path);
+        let cx = DecodeCx::in_bundle(files);
+        let read = [
+            ProportionalFontRon::default().decode(&at("fonts/tiny.ron"), ron.as_bytes(), &cx),
+            BmFont::default().decode(&at("fonts/tiny.fnt"), fnt.as_bytes(), &cx),
+            BmFont::default().decode(&at("fonts/tiny.fnt"), lines.as_bytes(), &cx),
+        ];
+        for font in read.into_iter().flatten() {
+            prop_assert_eq!(font.problems(""), Vec::<String>::new());
+            for (page, name) in (0_u16..).zip(&font.pages) {
+                let bytes = files.bytes(&format!("fonts/{name}")).unwrap_or_default();
+                let (width, height) = crate::image::png_size(&bytes).unwrap_or_default();
+                prop_assert_eq!(font.page_problems(page, width, height), Vec::<String>::new());
+            }
+        }
     }
 
     #[test]
@@ -1545,6 +1874,8 @@ proptest! {
         script in edited(SCRIPT),
         lines in "((@(scene|end|left|right|caption|music|choice|endchoice|if|else|endif|weather|shake)( [a-z_]{0,6}){0,2}|[a-z]{1,5}(\\[[a-z]{1,4}\\])?: [ -~]{0,20}|> [ -~]{0,20}|\\* [a-z]{1,5}: [ -~]{0,10}|  [a-z]{1,5}: [a-z ]{0,10}|)\n){0,30}",
         film in edited(FILM),
+        steps in edited(SEQUENCE),
+        quests in edited(QUEST),
         keymap in edited(sample::SOURCE),
     ) {
         let random_text = [random.as_slice(), text.as_bytes()];
@@ -1554,6 +1885,12 @@ proptest! {
         }
         for bytes in random_text.iter().copied().chain([film.as_bytes()]) {
             decodes(&CinematicRon::<Shot>::new(), "films/title.ron", bytes);
+        }
+        for bytes in random_text.iter().copied().chain([steps.as_bytes()]) {
+            decodes(&SequenceRon::<Act>::new(), "sequences/gate.ron", bytes);
+        }
+        for bytes in random_text.iter().copied().chain([quests.as_bytes()]) {
+            decodes(&QuestRon, "quests/gate.ron", bytes);
         }
         for bytes in random_text.iter().copied().chain([keymap.as_bytes()]) {
             decodes(&KeymapRon::<sample::Action>::new(), "keymap.ron", bytes);

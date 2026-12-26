@@ -3,15 +3,17 @@
 //! frame of a game each time the backend's own loop calls
 //! [`App::frame`] with its clock.
 //!
-//! - [`Platform`]: the display a [`Frame`] is presented on, the player's
-//!   input, the system's events ([`SystemEvent`]), the game's
+//! - [`Platform`] ([`platform`]): the display a [`Frame`] is presented on,
+//!   the player's input, the system's events ([`SystemEvent`]), the game's
 //!   [`Storage`], the sound device ([`Audio`]) and the system keyboard
-//!   ([`TextInput`]);
+//!   ([`TextInput`], [`text_input`]);
 //! - [`audio::player`]: the rules of playing a game's sounds and music, which
 //!   every backend shares over its small [`Backend`](audio::player::Backend);
-//! - [`App`]: the game's screens and input state ([`shuyi_ui::Game`]), its
+//! - [`App`] ([`app`]): the game's screens and input state ([`shuyi_ui::Game`]), its
 //!   fixed simulation steps ([`tick`]), suspend and resume, and the
 //!   loading phase ([`Start`], [`Card`]);
+//! - [`Arrivals`] ([`arrivals`]): a load's wait for files that arrive in
+//!   time (a pack the page streams);
 //! - [`BasicGame`] ([`basic`]): a game on the short path, described once
 //!   for its binary, its tools and its tests, and the [`prelude`] such a
 //!   game names;
@@ -23,6 +25,8 @@
 //!   feature);
 //! - [`player_files`]: where a file the game offered the player went, and
 //!   the file the player picked ([`ChosenFile`]), as the system's events;
+//! - [`dropped`]: the files the player dropped on the game's window or
+//!   canvas, as a backend hands them over;
 //! - [`crash`]: the report a backend's panic hook writes through the
 //!   game's storage, and the last crash the game hears of at its next
 //!   start ([`Setup::last_crash`]);
@@ -42,6 +46,7 @@
 //! `shuyi-playdate`, and private crates for closed consoles.
 //! `docs/platform-backends.md` says how to write one. Nothing here touches
 //! a device: no window, file, sound card or clock.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -56,6 +61,7 @@ mod alloc_prelude {
 
 pub mod app;
 pub mod app_info;
+pub mod arrivals;
 pub mod audio;
 pub mod basic;
 #[cfg(feature = "capture")]
@@ -81,6 +87,7 @@ pub use app::{
     Progress, Setup, Start, SystemHook,
 };
 pub use app_info::{AppInfo, WindowIcon};
+pub use arrivals::Arrivals;
 pub use audio::{Audio, AudioFrame, Silent, SoundRequest};
 pub use basic::BasicGame;
 pub use dropped::DroppedFile;
@@ -110,20 +117,29 @@ pub const WATCH_PRIVATE_VAR: &str = "SHUYI_WATCH_PRIVATE";
 pub const GRAPHICS_VAR: &str = "SHUYI_GRAPHICS";
 
 /// What a game on the short path names (ADR-0036), and the start types a
-/// game names when it leaves it. Anything else is named by its module's
+/// game names when it leaves it: with the glyph buffer, a painted item's
+/// `SortKey`, and the animation clips a screen draws (`AnimationClip`,
+/// `AnimationSet`, `frame_at`). Anything else is named by its module's
 /// path.
 pub mod prelude {
+    pub use shuyi_assets::anim::{AnimationClip, AnimationSet, frame_at};
     pub use shuyi_assets::bundle::Embedded;
     pub use shuyi_assets::keymap::{ActionSet, UiAction};
     pub use shuyi_assets::{Bundle, ContentError, Layer};
     pub use shuyi_core::{Bag, RandomSource};
-    pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+    pub use shuyi_ui::frame::flash::Flash;
+    pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect, SortKey};
+    pub use shuyi_ui::frame::shake::Shake;
+    pub use shuyi_ui::frame::transition::{Edge, TransitionLook};
     pub use shuyi_ui::frame::{ConsoleSpec, EngineColor, Rgb};
     pub use shuyi_ui::module::{Hook, Install, Module};
-    pub use shuyi_ui::screens::print_centred;
+    pub use shuyi_ui::screens::print_centered;
+    // The overlays over a run most games show (ticket 3275).
+    pub use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
     pub use shuyi_ui::settings::Background;
     pub use shuyi_ui::{
-        BasicData, Ctx, FrameInput, Game, GameData, GameHooks, Screen, ScreenResult, Transition,
+        BasicData, Ctx, FrameInput, Game, GameData, GameHooks, IdleMotion, Screen, ScreenResult,
+        Transition,
     };
 
     pub use crate::{AppInfo, BasicGame, Card, Look, Setup, Start, SystemEvent};
@@ -133,7 +149,9 @@ pub mod prelude {
     /// cursor, skins, scene and painters (`shuyi-ui`'s `grid`), the map
     /// file (`GridMap`, `MapText`) and its lights. Its `Grid` is the
     /// screen's layout, not the rules' `shuyi_core::Grid`: a file that
-    /// names both names one by its path.
+    /// names both names one by its path. With the `grid` feature, on by
+    /// default.
+    #[cfg(feature = "grid")]
     pub mod grid {
         pub use shuyi_assets::grid_map::{self, GridMap, MapFeature, MapFormat, MapText};
         pub use shuyi_assets::lighting::Lighting;
@@ -141,8 +159,8 @@ pub mod prelude {
         pub use shuyi_ui::grid::debug::{GRID, layout_gizmos};
         pub use shuyi_ui::grid::{
             Camera, Cursor, CursorStyle, CursorView, GlyphSkin, Grid, GridSkin, Looks, MapColors,
-            MapScene, MapUnit, RangeName, SpriteSkin, TerrainGlyphs, Terrains, UnitPainter,
-            WalkSpeeds, glyph, steer, walk,
+            MapScene, MapUnit, RangeName, SpriteSkin, TerrainGlyphs, TerrainLooks, Terrains,
+            UnitPainter, WalkSpeeds, glyph, steer, walk,
         };
     }
 
@@ -155,8 +173,8 @@ pub mod prelude {
         pub use shuyi_assets::lang::{English, Lang, LangCode, SourceLang, SourceText, text_width};
         pub use shuyi_assets::message::Message;
         pub use shuyi_ui::frame::onebit::Font;
-        pub use shuyi_ui::screens::print_centred_styled;
-        pub use shuyi_ui::text::{StyledText, TextRole, check_key_placeholders};
+        pub use shuyi_ui::screens::print_centered_styled;
+        pub use shuyi_ui::text::{Label, StyledText, TextRole, check_key_placeholders};
     }
 
     /// Sound, by one path (ADR-0161): `use shuyi::prelude::audio::*;`. The
@@ -173,21 +191,27 @@ pub mod prelude {
     /// A game's tests, by one path (ADR-0161): `use
     /// shuyi::prelude::test::*;`. The Harness, with the `harness` feature
     /// (a game's tests get it through `shuyi-cli`), its session files, the
-    /// playtest runner's checks and the autobalance search. The bots that
-    /// play a turn game are in `shuyi_core::prelude`.
+    /// playtest runner's checks and the autobalance search (with the `bots`
+    /// feature, on by default). The bots that play a turn game are in
+    /// `shuyi_core::prelude`.
     pub mod test {
         #[cfg(all(feature = "harness", feature = "std"))]
         pub use crate::harness::assert_session;
         #[cfg(feature = "harness")]
         pub use crate::harness::{FRAME_DT, Harness, check_session};
         pub use crate::session::{SessionRecord, Stamps};
+        #[cfg(feature = "bots")]
         pub use shuyi_core::bots::balance::Change;
+        #[cfg(feature = "bots")]
         pub use shuyi_core::bots::playtest;
+        #[cfg(feature = "bots")]
         pub use shuyi_core::bots::playtest::{
-            Band, Check, Condition, Entrant, Found, Measure, Measures, MedianVerdict, PlayedTry,
-            PlaytestError, PlaytestReport, RateVerdict, Tried, Tries, UnknownEntrant, bot_seed,
-            judge, play_tries, play_try,
+            Band, Check, Condition, Entrant, Found, Measure, Measures, MedianVerdict, PlayedTicks,
+            PlayedTry, PlaytestError, PlaytestReport, RateVerdict, TickEntrant, TickMeasure, Tried,
+            Tries, UnknownEntrant, bot_seed, judge, play_tick_tries, play_tick_try, play_tries,
+            play_try, run_ticks,
         };
+        #[cfg(feature = "bots")]
         pub use shuyi_core::{BalanceSettings, Balanced, Knob, Stop, autobalance};
     }
 }

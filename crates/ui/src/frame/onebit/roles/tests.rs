@@ -47,10 +47,7 @@ fn def() -> PatternMapDef {
         ),
         ("text", RolePatterns::new(Pattern::BLACK, Pattern::WHITE)),
     ];
-    PatternMapDef {
-        roles: roles.map(|(n, p)| (n.to_owned(), p)).into(),
-        ..PatternMapDef::default()
-    }
+    PatternMapDef::new(roles.map(|(n, p)| (n.to_owned(), p)).into())
 }
 
 fn map() -> PatternMap {

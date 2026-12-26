@@ -5,18 +5,20 @@
 //! ([`Ctx::set_debug_channel`]); the game shows the channels on over its
 //! screens once the menu is closed.
 
-use core::fmt::{self, Write as _};
+use core::fmt;
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
 use super::gizmo::DebugView;
 use super::glyph;
+use super::{help_line, key_span};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
-use crate::input::help_keys::{HelpKeys, cursor_keys_name, help_line, key_name};
+use crate::input::help_keys::{HelpKeys, SEPARATOR, cursor_keys_styled, key_name};
 use crate::log::{LogCategory, LogLevel};
 use crate::prelude::*;
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::text::StyledText;
 use crate::widgets::menu::SuffixKind;
 use crate::widgets::{Menu, MenuEvent, MenuItem, MenuView};
 
@@ -27,16 +29,17 @@ pub struct DebugViewView {
     /// Its title.
     pub title: String,
     /// Whether the game is paused: `Game running`, `Game paused`, or
-    /// `Game paused, step N` after N steps.
-    pub status: String,
+    /// `Game paused, step N` after N steps; then the keys that pause, step
+    /// or run it, each in a key span.
+    pub status: StyledText,
     /// The channels, each with on or off after its name, then slow
     /// motion with its speed.
     pub menu: MenuView,
     /// What it says when no screen has offered a channel yet; `None` when
     /// some have.
     pub empty: Option<String>,
-    /// The help line.
-    pub help: String,
+    /// The help line, each key in a key span.
+    pub help: StyledText,
 }
 
 /// A row of the "Debug view" screen's menu.
@@ -133,10 +136,10 @@ impl DebugViewScreen {
     /// What the screen shows, naming the keys of the device used last.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>) -> DebugViewView {
         let km = ctx.help_keys();
-        let key = |ui| G::Action::for_ui(ui).map(|a| key_name(km, a));
+        let key = |ui| G::Action::for_ui(ui).map(|a| key_span(&key_name(km, a)));
         // check-text: not player text (debug tools are English only)
         let help = help_line(&[
-            (Some(cursor_keys_name(km)), "move"),
+            (Some(cursor_keys_styled(km)), "move"),
             (key(UiAction::Confirm), "change"),
             (key(UiAction::Cancel), "back"),
         ]);
@@ -152,10 +155,10 @@ impl DebugViewScreen {
         let pace_key = |ui| {
             G::Action::for_ui(ui)
                 .filter(|&a| ctx.keymap.primary(a).is_some())
-                .map(|a| key_name(keyboard, a))
+                .map(|a| key_span(&key_name(keyboard, a)))
         };
         // check-text: not player text (debug tools are English only)
-        let (mut status, keys) = match ctx.debug_view.pause_line() {
+        let (words, keys) = match ctx.debug_view.pause_line() {
             Some(paused) => (
                 format!("Game {paused}"),
                 vec![
@@ -168,8 +171,13 @@ impl DebugViewScreen {
                 vec![(pace_key(UiAction::DebugPause), "pause")],
             ),
         };
+        let mut status = StyledText::from(words);
         for (key, what) in keys.into_iter().filter_map(|(k, w)| Some((k?, w))) {
-            let _ = write!(status, " · {key} {what}");
+            status
+                .push_plain(SEPARATOR)
+                .append(&key)
+                .push_plain(" ")
+                .push_plain(what);
         }
         DebugViewView {
             // check-text: not player text (debug tools are English only)
@@ -218,6 +226,11 @@ impl<G: GameData> Screen<G> for DebugViewScreen {
 
     fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
         glyph::paint_view(ctx, &self.view(ctx), buf);
+    }
+
+    /// Found by its type, so a test reads what it shows (`Harness::screen`).
+    fn as_any(&self) -> Option<&dyn core::any::Any> {
+        Some(self)
     }
 }
 
