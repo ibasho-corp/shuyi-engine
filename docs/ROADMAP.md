@@ -2418,7 +2418,7 @@ every post in his own words. Nobody is pitched or contacted.
 | Ticket | What |
 | ------ | ---- |
 | 2859 | Decide the launch: the channels, the agent-written disclosure, the held crate names, the listings, 7DRL, and what counts as traction |
-| 2860 | Traction as a number: stars, issues, views, clones and downloads, collected weekly from before the release |
+| 2860 (done) | Traction as a number: stars, issues, views, clones and downloads, collected weekly from before the release |
 | 2861 | One honest page: today, not yet, how it is built, where it came from, contributions |
 | 2862 | No `shuyi` crate left at 0.0.0 after the release, and each crate's page says what it does (after 2005) |
 | 2863 | The demo: an uncut recording of an agent making an original grid puzzle, and the puzzle on the website (after 2005) |
