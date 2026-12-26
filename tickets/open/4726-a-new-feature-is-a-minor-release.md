@@ -36,9 +36,16 @@ alternatives reject "A minor release for each new feature". What follows it:
 
 0.1.0 is out, so the next release is the first one this rule decides.
 
+Amended 2026-12-26: the rule is a general one, which Nick can set aside for
+a release (`D-2026-12-26.2`). Nick did so for the next one: 3052, a feature,
+counts as a fix, and the release is 0.1.1 "as long as it doesn't break
+backward compatibility" (`D-2026-12-26.1`). So the check at the tag warns
+about a feature in a patch and refuses only a break. "A warning, not a
+refusal" is the session's reading of Nick's words, not a quote.
+
 ## Nick input
 
-None. He decided it (`D-2026-12-25.3`).
+None. He decided it (`D-2026-12-25.3`, `D-2026-12-26.2`).
 
 ## Scope
 
@@ -63,14 +70,19 @@ None. He decided it (`D-2026-12-25.3`).
   update`; ADR-0254 §4's old names live one minor release, so a minor that
   only adds counts as one, and the ADR settles whether that is long enough;
   and the agent eval runs before each minor (`D-2026-12-14.14`), so before
-  more of the releases Nick asks for.
+  more of the releases Nick asks for. It says too that the feature's row is
+  a general rule, which Nick can set aside for a release
+  (`D-2026-12-26.2`), and that a break's row isn't loosened by that.
 - **The rule in one function,** in `crates/xtask/src/changelog.rs` or beside
   it: from the tickets since a tag to `patch` or `minor`, with the tickets
-  that made it so. No other code works it out again.
+  that made it so, and for each whether it is a break or a feature. No other
+  code works it out again.
 - **The guard:** `cargo xtask check-publish`, or the step of `release.yml`
-  that compares the tag with the workspace's version, fails a tag whose
-  version is a patch while that function says `minor`, and names the
-  tickets. In a rehearsal it is a warning, as `game-green` is.
+  that compares the tag with the workspace's version, reads that function
+  when the tag's version is a patch, and names the tickets:
+  - a break (a `Breaking:` line, or the oldest Rust raised) fails the tag.
+    In a rehearsal it is a warning, as `game-green` is;
+  - a new feature is a warning, on a tag too, and the run goes on.
 - **The words:** `docs/releasing.md`, the `work-ticket` and
   `security-release` skills.
 - **The three open tickets:**
@@ -101,8 +113,10 @@ None. He decided it (`D-2026-12-25.3`).
 - [ ] The function gives a patch for bug fixes alone, and a minor for a
       feature, for a `Breaking:` line and for a raised Rust, naming the
       tickets (tests).
-- [ ] A tag v0.2.4 with a feature since v0.2.3 is refused with the feature's
+- [ ] A tag v0.2.4 with a `Breaking:` line since v0.2.3 is refused with the
       ticket named, and v0.3.0 passes (tests); a rehearsal only warns.
+- [ ] A tag v0.2.4 with a feature and no break since v0.2.3 passes with a
+      warning that names the feature's ticket (test).
 - [ ] `git grep -n "from the .Breaking:. lines"` finds no page or skill that
       gives them as the only thing that decides the version.
 - [ ] ADR-0254 names the ADR that amends it, and 2028, 4703 and 4803 agree
@@ -116,7 +130,8 @@ None. He decided it (`D-2026-12-25.3`).
 
 - Unit: the function over fake histories: fixes alone, a feature, a break,
   a raised Rust, and no ticket at all.
-- Unit: the guard on a tag and in a rehearsal.
+- Unit: the guard on a tag and in a rehearsal, over a feature alone, a break
+  alone and both.
 - `check-workflows` passes on `release.yml`.
 
 ## Completion notes
