@@ -1309,7 +1309,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |
-| 4076 | A release web export works on a Windows PC whose `PATH` leads `wasm-opt` to the wrong library, and one that fails says why before it compiles the game, as `doctor` does |
+| 4076 (done) | A release web export works on a Windows PC whose `PATH` leads `wasm-opt` to the wrong library, and one that fails says why before it compiles the game, as `doctor` does |
 | 4809 | A debug package is named `-debug`, in a folder of its own, so nobody ships one by mistake |
 | 4077 (done) | `shuyi bake --audio` can no longer delete a maker's own files: it empties only a folder an earlier bake made, and only once its arguments are right |
 | 4078 | When a game's rules crash or never end a turn, `playtest`, `autobalance` and `replay` name the seed and the place, in place of dying or hanging |
