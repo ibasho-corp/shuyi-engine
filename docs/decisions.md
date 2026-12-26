@@ -4637,7 +4637,7 @@ tickets before 0.1.0?":
 **Rule:** `D-2026-12-24.7` (releases) 4593 (`check` and `verify` fail on
 every data file the engine refuses) and 3052 (the web page shows how far
 the program has come) are for 0.1.1, the first release after 0.1.0. They
-wait for 2005 and are not in its `blocked_by`.
+come after 2005 and are not in its `blocked_by`.
 
 ## 2026-12-25: 0.1.0 is out, and what a later release's number says
 
