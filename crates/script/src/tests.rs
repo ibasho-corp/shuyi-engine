@@ -747,8 +747,9 @@ fn each_run_on_a_runtime_gets_the_whole_limit() {
 #[test]
 fn a_full_list_sorts_within_the_default_limit() {
     let source = "let l = []; for i in 0..1024 { l.push((i * 7919) % 1024); }\n\
-                  l.sort(|a, b| if a > b { 1 } else if a < b { -1 } else { 0 }); l[1023]";
-    assert_eq!(run_value(source, &no_view()), Ok(Value::Int(1023)));
+                  l.sort(|a, b| if a > b { 1 } else if a < b { -1 } else { 0 }); l";
+    let sorted = Value::List((0..1024).map(Value::Int).collect());
+    assert_eq!(run_value(source, &no_view()), Ok(sorted));
 }
 
 #[test]

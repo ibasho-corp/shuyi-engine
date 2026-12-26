@@ -37,6 +37,7 @@ use crate::contract::paths::{emptiable, kept_below};
 use crate::export::paths;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
+use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, WasmOpt};
 
 /// The shell's files: name and contents. `index.html` has `%TITLE%`,
 /// `%WASM%` and `%PACK%` in it, for the game's title, its binary and the
@@ -500,17 +501,8 @@ fn fill(
     if options.release {
         match run_wasm_opt(opt, &wasm_dst) {
             WasmOptRun::Ran => check_sections(&wasm_dst)?,
-            WasmOptRun::Missing if options.require_wasm_opt => {
-                return Err(format!(
-                    "{NO_WASM_OPT}, and a release export needs it: {WASM_OPT_HELP}; or set \
-                     `export.wasm_opt: optional` in {}",
-                    crate::project::FILE
-                ));
-            }
-            WasmOptRun::Failed if options.require_wasm_opt => {
-                return Err("wasm-opt failed, and a release export needs it".to_owned());
-            }
-            WasmOptRun::Missing | WasmOptRun::Failed => {}
+            WasmOptRun::Failed(why) if options.require_wasm_opt => return Err(why),
+            WasmOptRun::Failed(_) => {}
         }
     }
 
@@ -642,103 +634,53 @@ pub fn copy_tree(src: &Path, dst: &Path, keep: &dyn Fn(&Path) -> bool) -> Result
     Ok(copied)
 }
 
-/// Runs `wasm-opt -Oz` on a wasm binary, abstracted so tests can substitute a
-/// fake instead of depending on a real `wasm-opt` install (which `shuyi web`
-/// warns of when absent, and a release `export web` refuses).
-pub(crate) trait WasmOpt {
-    /// Optimizes `input` into `output` (mirroring `wasm-opt -Oz
-    /// --strip-debug --strip-producers -o <output> <input>`).
-    /// `Ok(true)`/`Ok(false)` is a completed process's exit status; `Err`
-    /// means it couldn't be spawned at all (not on `PATH`, say).
-    fn optimize(&self, input: &Path, output: &Path) -> Result<bool, String>;
-}
-
 /// What became of `wasm-opt` in a build ([`run_wasm_opt`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum WasmOptRun {
     /// It ran, and its output replaced the binary.
     Ran,
-    /// It ran and failed, or its output couldn't replace the binary: the
-    /// binary is as the build left it.
-    Failed,
-    /// It isn't installed: the binary is as the build left it.
-    Missing,
+    /// It isn't installed, it failed, or its output couldn't replace the
+    /// binary, which is as the build left it: the error of a build that
+    /// needs it.
+    Failed(String),
 }
-
-/// The start of the error of a release export with no `wasm-opt`.
-pub(crate) const NO_WASM_OPT: &str = "wasm-opt isn't installed";
-
-/// How to install `wasm-opt`.
-pub(crate) const WASM_OPT_HELP: &str = "install Binaryen, which has it, and put its `bin` \
-                                        folder on PATH: `apt-get install binaryen`, `brew \
-                                        install binaryen`, MSYS2's `pacman -S \
-                                        mingw-w64-x86_64-binaryen`, or a release from \
-                                        github.com/WebAssembly/binaryen";
-
-/// The Wasm features the pinned Rust turns on for [`TARGET`]
-/// (`rustc --print cfg --target wasm32-unknown-unknown`), named as Binaryen
-/// names them. A stripped binary has no `target_features` section to read
-/// them from, so `wasm-opt` is told: without them it validates the binary as
-/// the first Wasm, and refuses it.
-pub(crate) const WASM_FEATURES: [&str; 6] = [
-    "bulk-memory",
-    "multivalue",
-    "mutable-globals",
-    "nontrapping-float-to-int",
-    "reference-types",
-    "sign-ext",
-];
 
 /// The custom sections a shipped Wasm binary never holds: the functions'
 /// names and the tools that made it.
 pub(crate) const NAMED_SECTIONS: [&str; 2] = ["name", "producers"];
 
-/// The real `wasm-opt` binary on `PATH`.
-pub(crate) struct RealWasmOpt;
-
-impl WasmOpt for RealWasmOpt {
-    /// Not covered by mutation testing (`.cargo/mutants.toml` leaves it
-    /// out): its only job is spawning an optional external tool that isn't
-    /// guaranteed to be installed anywhere tests run, so there's no way to
-    /// exercise it without one; [`package`]'s tests cover every branch of
-    /// the logic that consumes its result via a fake [`WasmOpt`] instead.
-    fn optimize(&self, input: &Path, output: &Path) -> Result<bool, String> {
-        Command::new("wasm-opt")
-            .args(["-Oz", "--strip-debug", "--strip-producers"])
-            .args(WASM_FEATURES.map(|feature| format!("--enable-{feature}")))
-            .arg("-o")
-            .arg(output)
-            .arg(input)
-            .status()
-            .map(|status| status.success())
-            .map_err(|e| e.to_string())
-    }
-}
-
 /// Runs `opt` on `wasm_path` in place, replacing it with the optimized
-/// output on success, and says what became of it. A tool that isn't
-/// installed is a warning naming it and how to install it. Whatever a failed
-/// run left behind isn't shipped.
+/// output on success, and says what became of it, warning when it didn't
+/// run. Whatever a failed run left behind isn't shipped.
 fn run_wasm_opt(opt: &impl WasmOpt, wasm_path: &Path) -> WasmOptRun {
     let optimized = wasm_path.with_extension("wasm.opt");
-    let outcome = match opt.optimize(wasm_path, &optimized) {
-        Ok(true) => match fs::rename(&optimized, wasm_path) {
-            Ok(()) => WasmOptRun::Ran,
-            Err(e) => {
-                eprintln!("web: wasm-opt ran but replacing the binary failed: {e}");
-                WasmOptRun::Failed
+    let outcome = match wasm_opt::optimize(opt, wasm_path, &optimized) {
+        Ok(library) => {
+            if let Some(library) = library {
+                eprintln!("web: wasm-opt was {}", library.said());
             }
-        },
-        Ok(false) => {
-            eprintln!("web: wasm-opt exited with a failure, skipping optimization");
-            WasmOptRun::Failed
+            match fs::rename(&optimized, wasm_path) {
+                Ok(()) => WasmOptRun::Ran,
+                Err(e) => {
+                    let why = format!("wasm-opt ran but replacing the binary failed: {e}");
+                    eprintln!("web: {why}");
+                    WasmOptRun::Failed(why)
+                }
+            }
         }
-        Err(_) => {
-            eprintln!(
-                "web: warning: {NO_WASM_OPT}, so the binary isn't optimized, and nothing checks \
-                 that it holds no names: {WASM_OPT_HELP}"
-            );
-            WasmOptRun::Missing
+        Err(fault) => {
+            match &fault {
+                Fault::Broken(why) => {
+                    eprintln!(
+                        "web: warning: wasm-opt failed, so the binary isn't optimized: {why}"
+                    );
+                }
+                Fault::Missing => eprintln!(
+                    "web: warning: {NO_WASM_OPT}, so the binary isn't optimized, and nothing \
+                     checks that it holds no names: {WASM_OPT_HELP}"
+                ),
+            }
+            WasmOptRun::Failed(fault.refusal())
         }
     };
     let _ = fs::remove_file(&optimized);
@@ -805,7 +747,12 @@ pub(crate) fn check_sections(wasm: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
+    use std::io;
+
     use super::*;
+    use crate::wasm_opt::tests::{Machine, ended};
+    use crate::wasm_opt::{Ended, WASM_FEATURES};
 
     /// The Rust side of `web/gamepad.js`: the engine's web pads.
     const PADS_WEB: &str = include_str!("../../app/src/pads/web.rs");
@@ -834,9 +781,16 @@ mod tests {
 
     struct FakeWasmOpt<F>(F);
 
+    /// Given the input and the output: whether it succeeded, or an error
+    /// for one that isn't installed.
     impl<F: Fn(&Path, &Path) -> Result<bool, String>> WasmOpt for FakeWasmOpt<F> {
-        fn optimize(&self, input: &Path, output: &Path) -> Result<bool, String> {
-            (self.0)(input, output)
+        fn run(&self, args: &[OsString], _first: Option<&Path>) -> io::Result<Ended> {
+            let [.., output, input] = args else {
+                panic!("{args:?}")
+            };
+            let ok = (self.0)(Path::new(input), Path::new(output))
+                .map_err(|e| io::Error::new(io::ErrorKind::NotFound, e))?;
+            Ok(ended(i32::from(!ok), "its last line\n"))
         }
     }
 
@@ -1353,13 +1307,16 @@ mod tests {
         fs::write(&wasm, b"built").unwrap();
         assert_eq!(run_wasm_opt(&ran, &wasm), WasmOptRun::Ran);
         assert_eq!(fs::read(&wasm).unwrap(), b"opt");
-        for (result, outcome) in [
-            (Ok(false), WasmOptRun::Failed),
-            (Err("not found".to_owned()), WasmOptRun::Missing),
+        for (result, says) in [
+            (Ok(false), "wasm-opt failed"),
+            (Err("not found".to_owned()), NO_WASM_OPT),
         ] {
             fs::write(&wasm, b"built").unwrap();
             let opt = FakeWasmOpt(|_: &Path, _: &Path| result.clone());
-            assert_eq!(run_wasm_opt(&opt, &wasm), outcome);
+            let WasmOptRun::Failed(why) = run_wasm_opt(&opt, &wasm) else {
+                panic!("{says}");
+            };
+            assert!(why.starts_with(says), "{why}");
             assert_eq!(fs::read(&wasm).unwrap(), b"built");
         }
         fs::remove_dir_all(&root).unwrap();
@@ -1371,6 +1328,31 @@ mod tests {
             require_wasm_opt: true,
             ..release()
         }
+    }
+
+    /// The owner's machine: Windows would hand `wasm-opt` another compiler's
+    /// library, and it works only with its own toolchain's.
+    #[test]
+    fn a_release_that_needs_wasm_opt_is_made_with_its_toolchains_library() {
+        let root = fixture("package-library");
+        write_wasm(&root, &release(), b"unoptimized");
+        let mut machine = Machine::with_a_wrong_library_on_path();
+        machine.writes = wasm_with(&[]);
+        package(
+            &machine,
+            &rules(),
+            &root,
+            &root.join("target"),
+            &required(),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read(root.join("dist/web/the-game.wasm")).unwrap(),
+            wasm_with(&[])
+        );
+        assert_eq!(machine.ran(), [Some(machine.toolchain())]);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     /// The smallest Wasm binary, with a custom section for each of `names`.

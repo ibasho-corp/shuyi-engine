@@ -236,8 +236,8 @@ and a program that still holds one is refused. Nor does it carry what only you n
 has no symbol table (the names of its functions), and a build without debug tools leaves out its
 log's info and debug lines. On Windows and Linux, `<package>.debug` beside the package keeps the
 symbols and line tables for reading crash reports, and is never shipped. A release `web` export needs
-Binaryen's `wasm-opt`, which makes the `.wasm` smaller; without it the export says how to install it,
-unless the `export` part says `wasm_opt: optional`.
+Binaryen's `wasm-opt`, which makes the `.wasm` smaller; missing or broken, the export says so before
+compiling, unless the `export` part says `wasm_opt: optional`.
 `export-report.json` beside it gives the version, the sizes, the check's warnings and the signing,
 and `--run` runs the package. `cargo shuyi try-package <archive>` starts a desktop one with no window
 and [reports how it went](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/desktop.md#a-start-without-a-window).
