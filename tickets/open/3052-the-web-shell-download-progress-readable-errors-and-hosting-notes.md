@@ -14,6 +14,7 @@ completed:
 # 3052 — The web shell: download progress, readable errors and hosting notes
 
 > **For 0.1.1** (Nick, 2026-12-24, `docs/decisions.md`, D-2026-12-24.7): work on it starts once 0.1.0 is out.
+> It counts as a fix there as long as it doesn't break backward compatibility (Nick, 2026-12-26): a game made on 0.1.0 exports and runs unchanged.
 
 ## Context
 
@@ -497,6 +498,9 @@ loader. 2407's clause then names that ticket.
       with no `PackFileError`.
 - [ ] A copy of `index.html` with `%WASM_BYTES%` left in still starts
       the game.
+- [ ] A game made on 0.1.0 still exports for the web and runs with no edit,
+      and so does one that keeps its own web page or shell, made from
+      0.1.0's `index.html` (both tried, in the Completion notes).
 - [ ] Two builds that differ by one byte of the pack have two `%BUILD%`
       values, and equal inputs have one. Every script's `src`, the preload
       and `load` carry it, and the pack's address does when there is a
