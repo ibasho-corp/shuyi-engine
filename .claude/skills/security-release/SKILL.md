@@ -59,8 +59,7 @@ exists already; for a hole found by a session, he opens one.
 2. **Fill the affected products** (the session writes the values for him
    to paste): one product per affected crate, ecosystem *Rust*, the
    crate's name, *Affected versions* `>= <first affected>, < <fixed>`,
-   *Patched versions* `<fixed>` (the next patch version: the workspace's
-   `version` in the root `Cargo.toml`, plus one in its last number). A
+   *Patched versions* `<fixed>` (the version step 5.1 gives). A
    CWE, a severity, a description and the workaround if one exists.
    Every crate at the version is released (step 5); list as affected
    only the crates whose code holds the hole.
@@ -112,8 +111,12 @@ exists already; for a hole found by a session, he opens one.
 
 1. **The version.** A PR never raises it (`work-ticket` §3); it is raised
    at release time, as `docs/releasing.md` says. A security release is
-   the next patch version of every crate, never a backport. If the fix
-   carries a `Breaking:` line, it is the next 0.x minor instead.
+   the next version of every crate, never a backport. The release holds
+   everything on `main`, so `cargo xtask check-publish --bump` says which
+   (ADR-0264): a patch if `main` and the fix hold bug fixes alone since the
+   last tag, else the next 0.x minor. A minor doesn't reach a game that
+   asks for the old one: say so to Nick in step 4's go. If only a new
+   feature makes it one, ask him there whether to count it as a fix.
 2. **What a release waits for** stays: `docs/releasing.md`, *Before a
    release*, the game's green report at the commit included (`cargo
    xtask game-green <sha>`, ticket 3551), and the release smoke test,

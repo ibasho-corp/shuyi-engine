@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-26
 ---
 
 # 4726 — A new feature is a minor release
@@ -110,21 +110,22 @@ None. He decided it (`D-2026-12-25.3`, `D-2026-12-26.2`).
 
 ## Acceptance criteria
 
-- [ ] The function gives a patch for bug fixes alone, and a minor for a
+- [x] The function gives a patch for bug fixes alone, and a minor for a
       feature, for a `Breaking:` line and for a raised Rust, naming the
       tickets (tests).
-- [ ] A tag v0.2.4 with a `Breaking:` line since v0.2.3 is refused with the
+- [x] A tag v0.2.4 with a `Breaking:` line since v0.2.3 is refused with the
       ticket named, and v0.3.0 passes (tests); a rehearsal only warns.
-- [ ] A tag v0.2.4 with a feature and no break since v0.2.3 passes with a
+- [x] A tag v0.2.4 with a feature and no break since v0.2.3 passes with a
       warning that names the feature's ticket (test).
-- [ ] `git grep -n "from the .Breaking:. lines"` finds no page or skill that
+- [x] `git grep -n "from the .Breaking:. lines"` finds no page or skill that
       gives them as the only thing that decides the version.
-- [ ] ADR-0254 names the ADR that amends it, and 2028, 4703 and 4803 agree
-      with it.
-- [ ] The completion notes have a `Guard:` line naming the release's check.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and xtask's clippy and tests pass locally.
+- [x] ADR-0254 names the ADR that amends it, and 2028, 4703 and 4803 agree
+      with it. (The adr-index bot writes ADR-0254's line on `main` after the
+      merge, from ADR-0264's `Amends:`; a PR may not.)
+- [x] The completion notes have a `Guard:` line naming the release's check.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and xtask's clippy and tests pass locally.
 
 ## Tests required
 
@@ -136,6 +137,35 @@ None. He decided it (`D-2026-12-25.3`, `D-2026-12-26.2`).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- **The rule** is [ADR-0264](../../docs/adr/0264-a-new-feature-is-a-minor-release.md),
+  and `changelog::bump::since` (`crates/xtask/src/changelog/bump.rs`) the one
+  place that works it out, with `level` and `next` for the version.
+- **What counts as a feature:** every done ticket of `type: feature`, as
+  planned. There were three done tickets since v0.1.0 (2005, 2860, 4076) and
+  none is a feature, so the 45 features done last before it were read: about
+  five are of this repository alone, too few for a narrower test.
+- **The check** is `cargo xtask check-publish --bump`, in `release.yml`'s
+  `plan` job, whose checkout now has the tags. It prints the next version and
+  why; run here it says "after v0.1.0, the next version is 0.1.1".
+- **Deviations:** the tickets since a tag are those its tree lacks, not the
+  changelog's section: a later commit naming an old ticket would have counted
+  it again. The check also prints the next version before it is raised, which
+  the `security-release` skill needs until 4803.
+- **The three tickets:** 4803 names the functions to call. 2028 and 4703 were
+  being worked beside this one: 2028's table has `patch` for a 0.y patch
+  already, and 4703's step takes this rule's number; the later of two to land
+  joins the texts.
+- **For Nick:** 0.1.1 with 3052 in it gets a warning at the tag and goes out.
+  A `Breaking:` line in any ticket before it would stop the tag.
+
+Coordinated: 2028 (it owns `release.yml`'s `release-api` job, this ticket the
+`plan` job), 4703 (it owns the "raise the version" step and `set-version`, this
+ticket the sentence on which number); 3052 and 4593 told.
+
+Guard: `cargo xtask check-publish --bump` refuses the tag of a patch that holds a break; `the_release_runs_the_check` fails if `release.yml`'s `plan` job stops running it
+
+Book: none, the book says nothing of how the engine's version is chosen
+
+Skills: none, no schema, template, format or problem code changed
+
+Follow-ups: none

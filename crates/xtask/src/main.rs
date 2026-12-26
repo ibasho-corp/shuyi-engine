@@ -38,7 +38,7 @@
 //! - `cargo xtask crew-pin --check`
 //! - `cargo xtask check-targets`
 //! - `cargo xtask check-lld`
-//! - `cargo xtask check-publish [--order | --index]`
+//! - `cargo xtask check-publish [--order | --index | --bump [--rehearsal]]`
 //! - `cargo xtask check-modules`
 //! - `cargo xtask check-guides`
 //! - `cargo xtask check-pins`
@@ -742,10 +742,13 @@ fn check_install(root: &Path, args: &[String]) -> ExitCode {
     report("check-install", &errors, &[])
 }
 
-/// `check-publish [--order | --index]` (ticket 3510).
+/// `check-publish [--order | --index | --bump [--rehearsal]]` (tickets 3510
+/// and 4726).
 fn check_publish(root: &Path, args: &[String]) -> ExitCode {
     let flag = match args {
         [] => None,
+        [flag] if flag == "--bump" => return check_bump(root, false),
+        [flag, how] if flag == "--bump" && how == "--rehearsal" => return check_bump(root, true),
         [flag] if flag == "--order" || flag == "--index" => Some(flag.as_str()),
         _ => {
             return usage_error(DONT_FIT);
@@ -773,6 +776,19 @@ fn check_publish(root: &Path, args: &[String]) -> ExitCode {
             report("check-publish", &errors, &[])
         }
         None => report("check-publish", &errors, &[]),
+    }
+}
+
+/// `check-publish --bump`: the workspace's version against what was done
+/// since the last release.
+fn check_bump(root: &Path, rehearsal: bool) -> ExitCode {
+    let git = changelog::system_git(root);
+    match changelog::bump::check(root, rehearsal, &git) {
+        Ok(checked) => {
+            let _ = writeln!(std::io::stdout(), "{}", checked.says);
+            report("check-publish", &checked.errors, &checked.warnings)
+        }
+        Err(error) => report("check-publish", &[error], &[]),
     }
 }
 

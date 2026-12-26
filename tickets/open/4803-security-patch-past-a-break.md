@@ -57,13 +57,17 @@ release*).
 **In:**
 - **`cargo xtask next-version`**: the highest `vX.Y.Z` tag, the done tickets
   that tag's tree lacks, how many `Breaking:` lines they hold (each with its
-  ticket), and the version ADR-0254 §2 gives. It reads git and
+  ticket), and the version ADR-0264 §1 gives. It reads git and
   `tickets/done/` only.
-  **Either order with 4726:** Nick's rule is that a new feature makes a
-  minor release too (`D-2026-12-25.3`). If 4726 is done, call its function;
-  if not, `next-version` counts the features itself and 4726 moves that into
-  one place. Either way a pending feature takes the release branch below, as
-  a pending break does.
+  **From 4726 (done):** a new feature makes a minor release too
+  (`D-2026-12-25.3`). `changelog::bump::since(root, tag, git)` gives the
+  causes with their tickets, and `level` and `next` the version: call them,
+  never count again. `cargo xtask check-publish --bump` prints the same for
+  the newest tag up to the workspace's version, so `next-version` may
+  replace that printing. A pending feature takes the release branch below,
+  as a pending break does; the `security-release` skill's §5.1 says until
+  then that such a fix ships as a minor, or that Nick counts the feature as
+  a fix.
 - **An ADR** (`write-adr`) amending ADR-0244 §2 and §3 and ADR-0254 §9:
   - **no break pending:** as today, from `main`;
   - **a break pending:** a branch `release/<x.y>` at the last release's tag.

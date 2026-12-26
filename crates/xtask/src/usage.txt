@@ -436,7 +436,7 @@ cargo xtask check-lld
     too, and exports with --release.
 
 == check-publish | you
-cargo xtask check-publish [--order | --index]
+cargo xtask check-publish [--order | --index | --bump [--rehearsal]]
     Check that the engine crates are the publish list (ADR-0152): each takes the workspace's version and `publish`, every
     other member says `publish = false` itself, an engine crate's normal
     and build dependencies on engine crates come from
@@ -447,7 +447,11 @@ cargo xtask check-publish [--order | --index]
     sparse index for each name (needs the network and `curl`), and fails
     a name that isn't held. Each engine crate fills the fields crates.io
     shows (description, keywords, categories, readme, documentation), and
-    its folder holds its README and the root's two license files.
+    its folder holds its README and the root's two license files. --bump
+    alone reads the done tickets since the last release tag, prints the
+    next version they make (ADR-0264) and why, and holds the workspace's
+    version to it: a patch that holds a break fails, and one that holds a
+    new feature warns. With --rehearsal a break warns too.
 
 == package-files | you | engine
 cargo xtask package-files
