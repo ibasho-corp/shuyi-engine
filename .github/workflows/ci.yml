@@ -698,6 +698,12 @@ jobs:
             "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "target/web/$name" \
               --out "target/web-check/boot-$name" --coverage target/web-check/js-coverage.lcov
           done
+      # Ticket 3052: the panel's states and each error, on copies of the
+      # page, and a slow and a mistyped .wasm.
+      - name: The page says why it can't run the game
+        run: |
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py errors target/web/hello-grid \
+            --out target/web-check/errors-hello-grid --coverage target/web-check/js-coverage.lcov
       - name: A page without `var register_plugin;` fails
         run: |
           page="$RUNNER_TEMP/no-register-plugin"

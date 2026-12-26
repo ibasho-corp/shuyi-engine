@@ -1,7 +1,8 @@
 //! `web [--release] [--<feature>...]`: builds the game's binary
 //! ([`crate::project::Web`]) for `wasm32-unknown-unknown` and packages it
 //! with the web shell into the project's `web.dist` folder: the page
-//! (`web/index.html`, with the game's title and binary written in), the
+//! (`web/index.html`, with the game's title and binary written in), what
+//! it shows while the game loads and when it can't (`web/shell.js`), the
 //! vendored JS loaders (`web/mq_js_bundle.js`, and `web/sapp_jsutils.js`
 //! for the JS objects some plugins hand across) and the engine's own
 //! plugins (`web/storage.js` for `localStorage`, `web/gamepad.js` for
@@ -37,13 +38,16 @@ use crate::contract::paths::{emptiable, kept_below};
 use crate::export::paths;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
+use crate::sha256;
 use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, WasmOpt};
 
 /// The shell's files: name and contents. `index.html` has `%TITLE%`,
-/// `%WASM%` and `%PACK%` in it, for the game's title, its binary and the
-/// pack beside it (empty for a build that embeds its files).
-const SHELL: [(&str, &str); 12] = [
+/// `%WASM%`, `%WASM_BYTES%`, `%PACK%` and `%BUILD%` in it, for the game's
+/// title, its binary, the binary's size, the pack beside it (empty for a
+/// build that embeds its files) and the build's name ([`build_name`]).
+const SHELL: [(&str, &str); 13] = [
     ("index.html", include_str!("../web/index.html")),
+    ("shell.js", include_str!("../web/shell.js")),
     ("mq_js_bundle.js", include_str!("../web/mq_js_bundle.js")),
     ("sapp_jsutils.js", include_str!("../web/sapp_jsutils.js")),
     ("storage.js", include_str!("../web/storage.js")),
@@ -67,8 +71,9 @@ enum Origin {
 }
 
 /// Each file of [`SHELL`], by name, and where it comes from.
-const SHELL_NOTICES: [(&str, Origin); 12] = [
+const SHELL_NOTICES: [(&str, Origin); 13] = [
     ("index.html", Origin::Engine),
+    ("shell.js", Origin::Engine),
     ("mq_js_bundle.js", Origin::Vendored),
     ("sapp_jsutils.js", Origin::Vendored),
     ("storage.js", Origin::Engine),
@@ -454,7 +459,7 @@ fn publish(staging: &Path, dist: &Path) -> Result<(), String> {
 
 /// Copies the wasm artifact and writes the web shell and `NOTICES.txt`
 /// (with `works`) into the empty folder `dist`, optimizing the wasm binary
-/// with `opt` first if `options.release`. Returns the binary's size.
+/// with `opt` before the page is written if `options.release`. Returns the binary's size.
 fn fill(
     opt: &impl WasmOpt,
     rules: &Web,
@@ -478,11 +483,34 @@ fn fill(
         None => String::new(),
     };
 
+    // Before the page is written: it holds the binary's final size and name.
+    if options.release {
+        match run_wasm_opt(opt, &wasm_dst) {
+            WasmOptRun::Ran => check_sections(&wasm_dst)?,
+            WasmOptRun::Failed(why) if options.require_wasm_opt => return Err(why),
+            WasmOptRun::Failed(_) => {}
+        }
+    }
+    let read = |path: &Path| fs::read(path).map_err(|e| format!("read {}: {e}", path.display()));
+    let wasm = read(&wasm_dst)?;
+    let pack = match pack_name.as_str() {
+        "" => Vec::new(),
+        name => read(&dist.join(name))?,
+    };
+    let build = build_name(&wasm, &pack);
+    let pack_address = match pack_name.as_str() {
+        "" => String::new(),
+        name => format!("{name}?v={build}"),
+    };
+
     for (name, text) in SHELL {
         let text = if name == "index.html" {
-            text.replace("%TITLE%", &rules.title)
-                .replace("%WASM%", &wasm_name)
-                .replace("%PACK%", &pack_name)
+            // The title last, so a title can't be read as another's place.
+            text.replace("%WASM%", &wasm_name)
+                .replace("%WASM_BYTES%", &wasm.len().to_string())
+                .replace("%PACK%", &pack_address)
+                .replace("%BUILD%", &build)
+                .replace("%TITLE%", &escaped(&rules.title))
         } else {
             shipped_shell_file(name, text)
         };
@@ -498,17 +526,26 @@ fn fill(
         copy_voice(&root.join(voice), &dist.join(voice))?;
     }
 
-    if options.release {
-        match run_wasm_opt(opt, &wasm_dst) {
-            WasmOptRun::Ran => check_sections(&wasm_dst)?,
-            WasmOptRun::Failed(why) if options.require_wasm_opt => return Err(why),
-            WasmOptRun::Failed(_) => {}
-        }
-    }
+    Ok(wasm.len() as u64)
+}
 
-    Ok(fs::metadata(&wasm_dst)
-        .map_err(|e| format!("stat {}: {e}", wasm_dst.display()))?
-        .len())
+/// `text` as the page's markup shows it: the title stands in the page as
+/// text, not in an attribute.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;")
+}
+
+/// The build's name, which the page puts on each address as a query, so a
+/// browser's cache can't pair a file of one build with a file of another:
+/// 12 hex digits of the digest of the binary, the pack and the shell's
+/// files.
+fn build_name(wasm: &[u8], pack: &[u8]) -> String {
+    let shell = SHELL.iter().map(|(_, text)| text.as_bytes());
+    let mut digests = Vec::new();
+    for part in [wasm, pack].into_iter().chain(shell) {
+        digests.extend_from_slice(sha256::hex(part).as_bytes());
+    }
+    sha256::hex(&digests)[..12].to_owned()
 }
 
 /// Whether `path` is a music track the web build ships.
@@ -839,7 +876,7 @@ mod tests {
             .find("class TrackedAudioContext extends Base")
             .expect("index.html wraps AudioContext");
         let bundle = html
-            .find(r#"<script src="mq_js_bundle.js">"#)
+            .find(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#)
             .expect("index.html loads mq_js_bundle.js");
         assert!(shim < bundle, "wrap AudioContext before the bundle loads");
         assert!(html.contains(r#"for (const type of ["keydown", "mousedown", "touchend"])"#));
@@ -1002,6 +1039,104 @@ mod tests {
         fs::remove_dir_all(&alone).unwrap();
     }
 
+    /// The build's name in a written page: what its preload carries.
+    fn built(html: &str) -> String {
+        let at = html.find(".wasm?v=").expect("the preload has a query") + ".wasm?v=".len();
+        let build = html[at..].split('"').next().unwrap().to_owned();
+        assert_eq!(build.len(), 12, "{build}");
+        assert!(build.bytes().all(|b| b.is_ascii_hexdigit()), "{build}");
+        build
+    }
+
+    #[test]
+    fn index_html_shows_the_start_before_the_bundle_and_starts_the_game_once() {
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        // The panel is markup, drawn before any script is done.
+        let panel = at(r#"<div id="shuyi-panel">"#);
+        let loader = at(r#"<script src="shell.js?v=%BUILD%">"#);
+        let global = at("var register_plugin;");
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        assert!(panel < loader && loader < global && global < bundle);
+        let call = at(
+            r#"if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });"#,
+        );
+        assert!(at(r#"<script src="net.js?v=%BUILD%">"#) < call);
+        assert_eq!(html.matches("load(").count(), 1, "the game starts once");
+        // Every script's address names the build.
+        for tag in html.split("<script src=\"").skip(1) {
+            let address = tag.split('"').next().unwrap();
+            assert!(address.ends_with("?v=%BUILD%"), "{address}");
+        }
+    }
+
+    #[test]
+    fn the_readmes_table_lists_the_codes_shell_js_fails_with() {
+        let js = shell("shell.js");
+        let failed: BTreeSet<&str> = js
+            .split(r#"fail(""#)
+            .skip(1)
+            .filter_map(|call| call.split('"').next())
+            .collect();
+        let readme = include_str!("../web/README.md");
+        let table = readme
+            .split("| Code | When |")
+            .nth(1)
+            .expect("the README has the table of codes");
+        let listed: BTreeSet<&str> = table
+            .lines()
+            .skip(2)
+            .take_while(|line| line.starts_with('|'))
+            .filter_map(|line| line.split('`').nth(1))
+            .collect();
+        assert_eq!(failed, listed);
+        assert_eq!(failed.len(), 6, "{failed:?}");
+    }
+
+    #[test]
+    fn shell_js_names_no_key() {
+        let js = shell("shell.js");
+        for key in ["F5", "F11", "F12", "Ctrl", "Escape", "Enter"] {
+            assert!(!js.contains(key), "shell.js names {key}");
+        }
+    }
+
+    #[test]
+    fn a_build_is_named_by_its_bytes() {
+        // Equal inputs, one name; one byte of the pack or the binary, another.
+        let name = build_name(b"wasm", b"pack");
+        assert_eq!(name, build_name(b"wasm", b"pack"));
+        assert_ne!(name, build_name(b"wasm", b"pacl"));
+        assert_ne!(name, build_name(b"wasn", b"pack"));
+        assert_ne!(build_name(b"ab", b"c"), build_name(b"a", b"bc"));
+    }
+
+    #[test]
+    fn the_page_has_the_size_of_the_binary_wasm_opt_left() {
+        let root = fixture("package-opt-size");
+        write_wasm(&root, &release(), b"wasm-bytes");
+        let opt = FakeWasmOpt(|_: &Path, out: &Path| {
+            fs::write(out, wasm_with(&[])).map_err(|e| e.to_string())?;
+            Ok(true)
+        });
+        package(&opt, &rules(), &root, &root.join("target"), &release(), &[]).unwrap();
+        let html = fs::read_to_string(root.join("dist/web/index.html")).unwrap();
+        let size = wasm_with(&[]).len();
+        assert!(
+            html.contains(&format!(r#", "{size}")) shuyi_fetch_pack"#)),
+            "{html}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_titles_markup_is_shown_as_text() {
+        assert_eq!(escaped("Ducks & <Drakes>"), "Ducks &amp; &lt;Drakes>");
+    }
+
     #[test]
     fn package_copies_wasm_and_writes_the_shell() {
         let root = fixture("package-basic");
@@ -1015,8 +1150,20 @@ mod tests {
         assert_eq!(fs::read(dist.join("the-game.wasm")).unwrap(), b"wasm-bytes");
         let html = fs::read_to_string(dist.join("index.html")).unwrap();
         assert!(html.contains("<title>The Game</title>"), "{html}");
-        assert!(html.contains(r#"load("the-game.wasm");"#), "{html}");
-        assert!(!html.contains("%TITLE%") && !html.contains("%WASM%"));
+        let build = built(&html);
+        assert!(
+            html.contains(&format!(r#"load("the-game.wasm?v={build}");"#)),
+            "{html}"
+        );
+        for left in ["%TITLE%", "%WASM%", "%WASM_BYTES%", "%PACK%", "%BUILD%"] {
+            assert!(!html.contains(left), "{left} is left: {html}");
+        }
+        assert!(
+            html.contains(&format!(
+                r#"shuyiShell.start("the-game.wasm?v={build}", "10")"#
+            )),
+            "{html}"
+        );
         // A build that embeds its files names no pack: the game starts at once.
         assert!(html.contains(r#"shuyi_fetch_pack("", "#), "{html}");
         assert!(!dist.join("game-app.pack").exists());
@@ -1025,6 +1172,7 @@ mod tests {
             "{html}"
         );
         for (name, header) in [
+            ("shell.js", ""),
             (
                 "mq_js_bundle.js",
                 "/*! mq_js_bundle.js: macroquad 0.4.16, MIT. See NOTICES.txt. */\n",
@@ -1661,7 +1809,7 @@ mod tests {
             .find("var register_plugin;")
             .expect("index.html declares `var register_plugin;`");
         let bundle = html
-            .find(r#"<script src="mq_js_bundle.js">"#)
+            .find(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#)
             .expect("index.html loads mq_js_bundle.js");
         assert!(
             declared < bundle,
@@ -1784,9 +1932,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let mouse = at(r#"<script src="mouse.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let mouse = at(r#"<script src="mouse.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < mouse && mouse < load);
     }
 
@@ -1826,9 +1974,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let languages = at(r#"<script src="languages.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let languages = at(r#"<script src="languages.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < languages && languages < load);
     }
 
@@ -1875,9 +2023,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let sound = at(r#"<script src="sound.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let sound = at(r#"<script src="sound.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < sound && sound < load);
     }
 
@@ -1905,9 +2053,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let gamepad = at(r#"<script src="gamepad.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let gamepad = at(r#"<script src="gamepad.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < gamepad && gamepad < load);
     }
 
@@ -2004,9 +2152,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let net = at(r#"<script src="net.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let net = at(r#"<script src="net.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < net && net < load);
     }
 
@@ -2054,9 +2202,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let jsutils = at(r#"<script src="sapp_jsutils.js">"#);
-        let files = at(r#"<script src="player-files.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let jsutils = at(r#"<script src="sapp_jsutils.js?v=%BUILD%">"#);
+        let files = at(r#"<script src="player-files.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(jsutils < files && files < load);
     }
 
@@ -2125,11 +2273,11 @@ mod tests {
         };
         // The .wasm is fetched from the start, as the fetch `load` makes
         // (ADR-0128 §6).
-        let preload = at(r#"<link rel="preload" href="%WASM%" as="fetch" crossorigin>"#);
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let jsutils = at(r#"<script src="sapp_jsutils.js">"#);
-        let plugin = at(r#"<script src="pack-file.js">"#);
-        let fetch = at(r#"shuyi_fetch_pack("%PACK%", function () { load("%WASM%"); });"#);
+        let preload = at(r#"<link rel="preload" href="%WASM%?v=%BUILD%" as="fetch" crossorigin>"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let jsutils = at(r#"<script src="sapp_jsutils.js?v=%BUILD%">"#);
+        let plugin = at(r#"<script src="pack-file.js?v=%BUILD%">"#);
+        let fetch = at(r#"shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });"#);
         assert!(preload < bundle && jsutils < plugin && plugin < fetch);
         assert!(preload < at("</head>"));
         assert_eq!(html.matches("load(").count(), 1, "the game starts once");
@@ -2175,10 +2323,11 @@ mod tests {
             b"SHUYIPAK the pack"
         );
         let html = fs::read_to_string(dist.join("index.html")).unwrap();
+        let build = built(&html);
         assert!(
-            html.contains(
-                r#"shuyi_fetch_pack("game-app.pack", function () { load("the-game.wasm"); });"#
-            ),
+            html.contains(&format!(
+                r#"shuyi_fetch_pack("game-app.pack?v={build}", function () {{ load("the-game.wasm?v={build}"); }});"#
+            )),
             "{html}"
         );
         fs::remove_dir_all(&root).unwrap();
@@ -2204,9 +2353,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let jsutils = at(r#"<script src="sapp_jsutils.js">"#);
-        let page = at(r#"<script src="page-files.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let jsutils = at(r#"<script src="sapp_jsutils.js?v=%BUILD%">"#);
+        let page = at(r#"<script src="page-files.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(jsutils < page && page < load);
     }
 
@@ -2279,9 +2428,9 @@ mod tests {
             html.find(needle)
                 .unwrap_or_else(|| panic!("index.html has `{needle}`"))
         };
-        let bundle = at(r#"<script src="mq_js_bundle.js">"#);
-        let storage = at(r#"<script src="storage.js">"#);
-        let load = at(r#"load("%WASM%")"#);
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let storage = at(r#"<script src="storage.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < storage && storage < load);
         assert!(!html.contains("quad-storage.js"));
     }

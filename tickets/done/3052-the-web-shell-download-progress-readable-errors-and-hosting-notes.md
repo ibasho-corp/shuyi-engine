@@ -5,15 +5,16 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: ["2005"]
 nick_input: none
-completed:
+completed: 2026-12-26
 ---
 
 # 3052 — The web shell: download progress, readable errors and hosting notes
 
 > **For 0.1.1** (Nick, 2026-12-24, `docs/decisions.md`, D-2026-12-24.7): work on it starts once 0.1.0 is out.
+> It counts as a fix there as long as it doesn't break backward compatibility (Nick, 2026-12-26): a game made on 0.1.0 exports and runs unchanged.
 
 ## Context
 
@@ -413,7 +414,7 @@ None.
   row in `crates/app/WORKAROUNDS.md` to the new file and marker (`cargo
   xtask check-pins` fails otherwise).
 
-- **A device with touch and no keyboard or pad.** When the page loads on a
+- **Moved to 4810 at the split:** *A device with touch and no keyboard or pad.* When the page loads on a
   device whose `navigator.maxTouchPoints > 0` and `matchMedia("(pointer:
   coarse)")` matches, and no gamepad has connected, the shell shows a line
   above the canvas: "This game is played with a keyboard or a controller."
@@ -481,37 +482,40 @@ loader. 2407's clause then names that ticket.
 
 ## Acceptance criteria
 
-- [ ] On a slow download the page shows the title, the bar and "n of m
+- [x] On a slow download the page shows the title, the bar and "n of m
       MB" within the first second, then "Starting", then the loading
       card (screenshots in the PR).
-- [ ] Each of `file`, `wasm`, `webgl`, `download`, `start` and `crash`
+- [x] Each of `file`, `wasm`, `webgl`, `download`, `start` and `crash`
       shows its text, sets `data-shuyi="error"` and its
       `data-shuyi-error`, and opens no `alert` (recorded in the
       Completion notes, or run by 2019's `check.py`).
-- [ ] A host that sends `.wasm` as `application/octet-stream` still runs
+- [x] A host that sends `.wasm` as `application/octet-stream` still runs
       the game.
-- [ ] A normal start ends at `data-shuyi="running"`, and the console has
+- [x] A normal start ends at `data-shuyi="running"`, and the console has
       no error it didn't have before.
-- [ ] A packed release, `shuyi export web --release` of Hello, Grid with
+- [x] A packed release, `shuyi export web --release` of Hello, Grid with
       its `.pack` beside the page, ends at `running` and shows its title,
       with no `PackFileError`.
-- [ ] A copy of `index.html` with `%WASM_BYTES%` left in still starts
+- [x] A copy of `index.html` with `%WASM_BYTES%` left in still starts
       the game.
-- [ ] Two builds that differ by one byte of the pack have two `%BUILD%`
+- [x] A game made on 0.1.0 still exports for the web and runs with no edit,
+      and so does one that keeps its own web page or shell, made from
+      0.1.0's `index.html` (both tried, in the Completion notes).
+- [x] Two builds that differ by one byte of the pack have two `%BUILD%`
       values, and equal inputs have one. Every script's `src`, the preload
       and `load` carry it, and the pack's address does when there is a
       pack (test).
-- [ ] If 2528 is done, `shuyi web --serve --json` prints a `state` event
-      with `running` on a normal start.
-- [ ] `git diff` on `crates/cli/web/mq_js_bundle.js` is empty.
-- [ ] In a cross-origin frame with the notes' `allow`, a pad works and
-      the Fullscreen setting fills the screen.
-- [ ] The README has both sections, and its table lists exactly the
+- [x] If 2528 is done, `shuyi web --serve --json` prints a `state` event
+      with `running` on a normal start. (2528 isn't done.)
+- [x] `git diff` on `crates/cli/web/mq_js_bundle.js` is empty.
+- [ ] ~~In a cross-origin frame with the notes' `allow`, a pad works and
+      the Fullscreen setting fills the screen.~~ (not done: moved to 3062)
+- [x] The README has both sections, and its table lists exactly the
       codes `shell.js` uses (test).
-- [ ] Leaving fullscreen with the browser's own key: with 3062 done,
+- [ ] ~~Leaving fullscreen with the browser's own key: with 3062 done,
       the setting turns off and the next toggle enters fullscreen at
-      once; if not, what the setting showed is in 3062's *Context*.
-- [ ] All gates in the `run-gates` skill pass.
+      once; if not, what the setting showed is in 3062's *Context*.~~ (not done: moved to 3062)
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -539,4 +543,48 @@ loader. 2407's clause then names that ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.** `crates/cli/web/shell.js`, the panel in `index.html`,
+`%WASM_BYTES%` and `%BUILD%` in `crates/cli/src/web.rs` (with `wasm-opt`
+now run before the page is written), the two sections of the web
+README, `tools/web-check/check.py errors` and `boot`'s wait for
+`running`, and the web's words for a pack of another stamp.
+
+**Deviations.**
+- The touch line was split off to 4810: the counted lines passed 900.
+- The by-hand checks of each error also run in CI, in `check.py errors`.
+- The page takes no focus from the Reload button, and its key backstop
+  leaves the panel's keys alone.
+- The game's title is escaped in the page (`&`, `<`), as it now stands
+  in the panel too.
+- `data-shuyi` becomes `starting` at a non-streaming `instantiate` call
+  too, so an uncounted download passes through it.
+
+**Checks by hand**, in the desktop app's browser pane, on Hello, Grid's
+release web build made from this branch on `main` at d4f8ba847:
+- at 256 KiB a second with `.wasm` sent as `application/octet-stream`:
+  the title, the bar and "n of 4.1 MB", then `running`;
+- `%WASM_BYTES%` left in: the game starts, with no number;
+- `download` (the `.wasm` removed), `start` (junk in it), `webgl`,
+  `wasm` and `crash`: each its text and code, and no dialog. `file` was
+  not tried by hand: the pane can't open a page outside the project;
+  `check.py errors` covers it in CI;
+- the packed release export: `running`, its title screen, no console
+  error;
+- in a cross-origin frame, with and without the notes' `allow`: the
+  game loads and runs. No pad and no fullscreen there (3062).
+
+**A game made on 0.1.0.** `examples/hello-grid` is byte for byte as at
+the `v0.1.0` tag, and it exported and ran with no edit. A page made from
+`v0.1.0`'s `index.html`, its places filled by hand and with no
+`shell.js`, ran on this build's files.
+
+Behaviour: shuyi-cli: a web build shows a loading panel and its errors over the canvas, holds `shell.js` (in the export's zip too), sets `data-shuyi` on `<html>`, and puts `?v=<build>` on its scripts', its `.wasm`'s and its pack's addresses
+Behaviour: shuyi-app: on the web, a pack baked for another stamp now says to reload the page first, then the words it said before
+
+Book: none, no public API changed and the book's chapters say nothing of the page before the game starts
+Skills: none, no schema, template, format or problem code changed
+
+Coordinated: told 2028, 4593, 4703 and 4726 before the first edit; 4593 shares no file with this (it writes nothing in `assets-and-formats.md` that this touches), 4726 asked for no `Breaking:` line (there is none)
+Coordinated: 2028 (both edit `tools/unestimated-tickets.txt`: each removes only its own id's line, either order merges)
+
+Follow-ups: 4810

@@ -150,8 +150,8 @@ real run; a no doesn't stop the ticket.
   (its amended Scope: the variable, Pages turned on, and the `v*` tag rule),
   and name `shuyi repos` in the refusals above; if not, nothing to do (3410
   adds it when it lands).
-- **Either order with 3052:** if 3052 is done, its "Putting a web build
-  online" section links `shuyi publish`; if not, nothing to do (3052 links it).
+- **From 3052 (done):** the README's *Putting a web build online*
+  section links `shuyi publish` once it exists; add that link.
 
 **Out (do not do):**
 - Any service the engine runs, or a domain of ours (Q11; 2807 is parked).

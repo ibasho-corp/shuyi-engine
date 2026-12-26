@@ -81,8 +81,8 @@ None.
 
 **Out (do not do):**
 - a web app manifest and an install script;
-- the shell's progress bar and error panel (3052): whichever lands second
-  keeps the other's parts of `index.html`;
+- the shell's progress bar and error panel (3052, done): keep its parts
+  of `index.html`;
 - an icon for hello-grid (3049's Out).
 
 **Estimated size:** about 400 lines (code 150, tests 180, docs 70).

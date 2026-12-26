@@ -74,12 +74,11 @@ None.
     template's game gets the same pin.
 - **The page:** a second shell, `crates/cli/web/winit/index.html`, that
   imports the glue and calls `init({ module_or_path })`.
-  - **Either order with 3052:** if 3052 is done, the start goes through
-    its `shell.js`: it fetches the `.wasm` itself, counting bytes for its
-    progress, and passes the `Response` to `init`, which streams it, and
-    its `data-shuyi` states keep working, the GPU's error among them,
-    with a test in `tools/web-check`; if not, nothing to do (3052 wraps
-    this page's start too).
+  - **From 3052 (done):** the start goes through its `shell.js`: it
+    wraps `fetch` for the `.wasm`'s address, counting bytes for its
+    progress, so pass that fetch's `Response` to `init`, which streams
+    it, and its `data-shuyi` states keep working, the GPU's error among
+    them, with a test in `tools/web-check`.
   - The pack's streaming (`shuyi_fetch_pack`) still starts before the
     `.wasm`, as today.
   - The focus and the keys inside a site's frame (3505) keep working.
