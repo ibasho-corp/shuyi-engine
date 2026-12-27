@@ -6,7 +6,8 @@ name: Release
 # 1. `plan`: the games' and this repository's greens on the commit
 #    (`cargo xtask game-green`), the texts a tag fixes (`cargo xtask
 #    check-install --release`), then the tag against the workspace's
-#    version. `gates`: what can go red after `main`'s CI was green.
+#    version, and that version against what it holds (`cargo xtask
+#    check-publish --bump`). `gates`: what can go red after `main`'s CI was green.
 # 2. Every file of the GitHub Release, built from nothing: the four `shuyi`
 #    archives (binaries.yml), Hello, Grid's packages (export.yml),
 #    llms-full.txt and CHANGELOG.md. `package` packages the crates as
@@ -70,6 +71,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The version is held to the tickets done since the last tag.
+          fetch-depth: 0
       - run: bash scripts/install-rust.sh
       - name: The commit is green, here and in the game
         env:
@@ -120,6 +123,17 @@ jobs:
             echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
           echo "Release: $tag (rehearsal: $REHEARSAL)" >> "$GITHUB_STEP_SUMMARY"
+      # A patch reaches every game that asks for its minor version on `cargo
+      # update`, so it may hold no break (ADR-0264). A new feature in one is a
+      # warning: Nick may count it as a fix.
+      - name: The version is large enough for what it holds
+        run: |
+          set -euo pipefail
+          if [ "$REHEARSAL" = true ]; then
+            cargo xtask check-publish --bump --rehearsal
+          else
+            cargo xtask check-publish --bump
+          fi
       # For `publish`, which compiles nothing, xtask neither.
       - name: List the crates in the order they publish
         id: crates
