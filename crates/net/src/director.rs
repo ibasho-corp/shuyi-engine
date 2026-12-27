@@ -251,7 +251,7 @@ pub struct Refusals {
     /// [`msgs_per_second`](DirectorConfig::msgs_per_second).
     pub flood: u64,
     /// Clients a room let go for asking past its
-    /// [`CATCH_UPS`](crate::room::CATCH_UPS) in a round: their sim keeps
+    /// [`CATCH_UPS`] in a round: their sim keeps
     /// differing from the room's, or they ask to cost the server.
     pub desynced: u64,
     /// [`Refusal::Busy`]s answered to a client that asked to play again with
