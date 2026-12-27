@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-27
 ---
 
 # 4735 — A new game's texts name real commands
@@ -72,17 +72,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The test fails on the text as it was at 5c45d4e45, with the file, the
+- [x] The test fails on the text as it was at 5c45d4e45, with the file, the
       line and `--script`, and passes after the fix.
-- [ ] It fails on a command that doesn't exist, in a template's text and in a
+- [x] It fails on a command that doesn't exist, in a template's text and in a
       skill's.
-- [ ] `cargo shuyi frame-png stage.png --keys "Enter Right"` draws a picture
+- [x] `cargo shuyi frame-png stage.png --keys "Enter Right"` draws a picture
       in a game made with `shuyi new --template grid`.
-- [ ] The completion notes have a `Guard:` line naming the test, and
+- [x] The completion notes have a `Guard:` line naming the test, and
       `Breaking: none`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -90,6 +90,24 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+The grid template's `crates/rules/AGENTS.md` now says `frame-png stage.png
+--keys "Enter Right"`. The guard found no other wrong command or option in the
+Markdown files of `templates/` and `skills/`. It reads each command's usage as
+`--help` prints it (`help::text`), and allows the grid stage's start option
+`--seed` on the commands that take a game's options. Checked by hand: the
+corrected line draws a picture in a game made with `shuyi new --template grid`.
+
+Coordinated: 4727 (its `docs/releasing.md` steps are untouched here, and this
+lands first), 4730 (no shared file; it lands after).
+
+Guard: `every_command_and_option_a_new_games_texts_name_exists`
+(`crates/cli/src/help/tests/named.rs`) reads every Markdown file under
+`templates/` and `skills/`.
+
+Breaking: none
+
+Book: none, no command changed: only a template's wrong line.
+
+Skills: none, the skill pack named no wrong command.
+
+Follow-ups: none

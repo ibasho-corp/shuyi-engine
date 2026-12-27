@@ -31,5 +31,5 @@ and its tools (`top_down_grid/tools.rs`) give `cargo shuyi check` its proof, `sc
 | `cargo shuyi scene --script "Enter Right" --path /hero/x` | one value of the state, by JSON Pointer; `--shape` gives every key it may hold |
 | `cargo shuyi playtest --tries 20` | how 20 tries played by the stage's bot ended, the spread of their turns and measures, and with `--json` a record of each for `replay` |
 | `cargo shuyi replay record.ron` | a hash of the state at every step of a record |
-| `cargo shuyi frame-png stage.png --script "Enter Right"` | a picture of a frame, with no window |
+| `cargo shuyi frame-png stage.png --keys "Enter Right"` | a picture of a frame, with no window |
 | `cargo shuyi import crates/game/files/stage.map` | what a file reads as, or its errors |
