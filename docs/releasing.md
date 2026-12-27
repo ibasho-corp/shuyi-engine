@@ -102,7 +102,7 @@ A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
    `gates` checks what can go
    red after `main`'s CI was green: the advisories (`cargo deny`) and the
    crates' names on crates.io. Every other gate ran in that CI, which
-   `game-green` requires. `release-api` runs step 6's check, and a
+   `game-green` requires. `release-api` runs step 7's check, and a
    refusal stops the run before anything is attested (a warning in a
    rehearsal).
 2. The files are built from nothing, with no cache, and `package` runs
@@ -220,7 +220,7 @@ its tests pinned to it, and this repository's own CI passed on it.
    `llms-full.txt`. None may say that the engine isn't released, or
    install `shuyi-cli` from the repository outside the quick start's *Build
    the tools from source*.
-6. **`cargo xtask release-api --version <X.Y.Z>` passes** at the release
+7. **`cargo xtask release-api --version <X.Y.Z>` passes** at the release
    commit, with the network: each crate against its last version on
    crates.io, so the version holds its breaks
    ([ADR-0265](adr/0265-release-api-checked-against-crates-io.md)). If the
