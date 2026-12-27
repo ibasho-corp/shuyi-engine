@@ -1,7 +1,8 @@
 //! Shuyi Engine's assets: the bundle of files a game embeds, laid in layers
 //! the game gives ([`bundle`]), errors that name a file, line and column
-//! ([`error`]), RON files read with those errors ([`ron`]), and RON text
-//! edited keeping its comments and layout ([`ron_text`]). On top of
+//! ([`error`]) and a list of those the readers gave ([`refused`]), RON
+//! files read with those errors ([`ron`]), and RON text edited keeping its
+//! comments and layout ([`ron_text`]). On top of
 //! them, the kinds of file every game has: images ([`image`]) and their
 //! one-bit versions ([`bitmap`]), a font atlas
 //! ([`font`]), named colours ([`palette`]) and their one-bit
@@ -104,6 +105,7 @@ pub mod quest;
 // The engine's own: semver doesn't cover it (its doc, ADR-0119).
 #[doc(hidden)]
 pub mod recipient;
+pub mod refused;
 pub mod ron;
 pub mod ron_text;
 pub mod sequence;

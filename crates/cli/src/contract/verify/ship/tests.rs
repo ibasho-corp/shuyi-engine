@@ -40,6 +40,8 @@ struct Shape {
     audio: Option<&'static str>,
     /// The levels its scene counts.
     levels: u32,
+    /// A table of its own the stage reads as it opens, dropping the error.
+    table: &'static str,
 }
 
 /// A game with every part of the bar.
@@ -63,6 +65,7 @@ const SHIPPED: Shape = Shape {
         "(sounds: [(id: \"step\", files: [\"step.wav\"])], music: [(id: \"theme\", files: [\"theme.ogg\"])])",
     ),
     levels: 3,
+    table: "{}",
 };
 
 /// A game shaped like `shuyi new`'s grid game: no pause, no settings, no
@@ -80,6 +83,7 @@ const NEW_GAME: Shape = Shape {
         "(music_fade_ms: 500, sounds: [(id: \"ui_move\", files: [\"move.sfx.ron\"])], music: [], pools: [], credits: [])",
     ),
     levels: 1,
+    table: "{}",
 };
 
 /// The fixture game: a title whose Confirm opens the stage; in the stage,
@@ -108,7 +112,12 @@ impl Played {
     fn act(&mut self, action: &str) {
         let top = self.screens.last().cloned().unwrap_or_default();
         match (top.as_str(), action) {
-            ("title", "Confirm") => self.screens.push("stage".to_owned()),
+            ("title", "Confirm") => {
+                self.screens.push("stage".to_owned());
+                let table =
+                    shuyi_assets::parse_ron::<BTreeMap<u8, u8>>("base/table.ron", self.shape.table);
+                drop(table.unwrap_or_default());
+            }
             ("stage", "Cancel") if self.shape.pauses => self.screens.push("pause".to_owned()),
             ("stage", "Cancel") if self.shape.pauses_in_place => self.paused = !self.paused,
             ("stage" | "pause", "Cancel") => {
@@ -449,6 +458,26 @@ fn a_play_ron_without_ship_still_verifies_and_complete_takes_the_defaults() {
              into play, the menus' act(\"Confirm\") and the moves between their rows"
         )
     );
+}
+
+#[test]
+fn a_file_refused_in_play_fails_each_part_that_plays_to_it() {
+    let shape = Shape {
+        table: "{1: 2,\n1: 3}",
+        ..SHIPPED
+    };
+    let output = complete("refused", shape, PLAY, &Ok(()));
+    assert!(output.scenarios.iter().all(|v| !v.passed));
+    // The title opens before the table is read.
+    let items: Vec<&str> = failed(&output).iter().map(|(item, _)| *item).collect();
+    assert_eq!(items, ["menus", "pause", "hud", "restart", "levels"]);
+    for verdict in output.ship.iter().filter(|v| !v.passed) {
+        let why = verdict.why.as_deref().unwrap_or_default();
+        assert!(
+            why.contains("base/table.ron:2:1: error[SH2009]: the key 1 is written twice"),
+            "{why}"
+        );
+    }
 }
 
 #[test]

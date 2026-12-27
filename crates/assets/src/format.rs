@@ -54,6 +54,7 @@ use crate::error::{ContentError, codes};
 use crate::import_settings::{
     self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
 };
+use crate::refused::told_whole;
 
 mod several;
 pub use several::Kinds;
@@ -494,19 +495,21 @@ pub fn decode_with<F: Format + ?Sized>(
     bytes: &[u8],
     cx: &DecodeCx<'_>,
 ) -> Result<F::Asset, Vec<ContentError>> {
-    let max = format.max_bytes().min(cx.limits.max_bytes);
-    if bytes.len() > max {
-        let message = format!(
-            "the file is {} bytes; the \"{}\" {} format reads at most {max}",
-            bytes.len(),
-            format.id(),
-            <F::Asset as AssetKind>::NAME
-        );
-        return Err(vec![
-            ContentError::new(file.shown(), message).with_code(codes::TOO_BIG),
-        ]);
-    }
-    format.decode(file, bytes, cx)
+    told_whole(file.shown(), || {
+        let max = format.max_bytes().min(cx.limits.max_bytes);
+        if bytes.len() > max {
+            let message = format!(
+                "the file is {} bytes; the \"{}\" {} format reads at most {max}",
+                bytes.len(),
+                format.id(),
+                <F::Asset as AssetKind>::NAME
+            );
+            return Err(vec![
+                ContentError::new(file.shown(), message).with_code(codes::TOO_BIG),
+            ]);
+        }
+        format.decode(file, bytes, cx)
+    })
 }
 
 /// One decode the registry made ([`Formats::decode`]), as a
