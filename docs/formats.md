@@ -1608,7 +1608,9 @@ format.
   embedded file stays as it is. The old bytes are leaked so every borrowed
   read (`Cow::Borrowed`) stays valid, which is why this is for debug builds.
 - `bundle::recording(f)` gives the paths `f` found on its thread, for a tool
-  that wants to know what a load read.
+  that wants to know what a load read; `refused::recording(f)`, the errors
+  the RON readers and the formats gave it, whatever `f` did with them
+  (`shuyi check` and `shuyi verify` run the game in it).
 
 The game's half is a module: it declares `Hook::Reloaded`, keeps its `Hot`
 values as its own state, refreshes them in `Module::reloaded`, and says how each

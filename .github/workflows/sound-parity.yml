@@ -246,7 +246,7 @@ jobs:
           rm -rf "$page"
           mkdir -p "$page"
           cp target/wasm32-unknown-unknown/release/sound_probe.wasm crates/cli/web/*.js "$page/"
-          sed -e 's/%TITLE%/Sound probe/' -e 's/%WASM%/sound_probe.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
+          sed -e 's/%TITLE%/Sound probe/g' -e 's/%WASM%/sound_probe.wasm/g' -e 's/%WASM_BYTES%//g' -e 's/%PACK%//g' -e 's/%BUILD%/ci/g' crates/cli/web/index.html > "$page/index.html"
       - name: Record the web backend on its real loader
         run: |
           "$RUNNER_TEMP/capture/bin/python" tools/sound-parity/capture.py browser --dir target/sound-parity \

@@ -1123,7 +1123,8 @@ pub(crate) fn reads_of<T>(f: impl FnOnce() -> T) -> (T, Reads) {
 /// this thread (also through [`Bundle::file`], [`Bundle::versions`] and the
 /// formats that read a bundle). Unlike [`watch`], it is scoped, and more than one tool can use
 /// it at once. Nested, the outer call sees the inner one's reads too.
-/// [`Bundle::has`] records nothing.
+/// [`Bundle::has`] records nothing. The errors of the files read are
+/// [`refused::recording`](crate::refused::recording)'s.
 #[cfg(feature = "std")]
 pub fn recording<T>(f: impl FnOnce() -> T) -> (T, BTreeSet<String>) {
     let (value, reads) = reads_of(f);

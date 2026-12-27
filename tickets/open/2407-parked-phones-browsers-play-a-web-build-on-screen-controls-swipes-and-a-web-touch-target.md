@@ -229,7 +229,10 @@ grows past that, its painter goes in a ticket of its own.
    - **Sign-off:** Nick plays Hello, Grid on his phone, opened from the
      QR code.
 
-- **Either order with 3052:** if 3052 is done, the web-touch target never shows its touch line (`data-shuyi-controls` on `<html>`); if not, nothing to do (3052 reads the target when it lands).
+- **Either order with 4810** (the touch line, split off 3052): if 4810
+  is done, the web-touch target never shows its line
+  (`data-shuyi-controls` on `<html>`); if not, nothing to do (4810 reads
+  the target when it lands).
 
 **Out (do not do):**
 - any code in this PR;

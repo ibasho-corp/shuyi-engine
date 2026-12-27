@@ -578,7 +578,9 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-24.7`](decisions.md#2026-12-24-two-faults-a-game-met-go-in-011): 4593 (`check` and `verify` fail on every data file the engine refuses) and 3052 (the web page shows how far the program has come) are for 0.1.1, the first…
 - [`D-2026-12-25.1`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): 0.1.0 is published, on his go.
 - [`D-2026-12-25.2`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): Nick picks when the engine releases.
-- [`D-2026-12-25.3`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): Before 1.0, a breaking change or a new feature makes a minor release.
+- [`D-2026-12-25.3`](decisions.md#2026-12-25-010-is-out-and-what-a-later-releases-number-says): Before 1.0, a breaking change or a new feature makes a minor release. (narrowed by [`D-2026-12-26.2`](decisions.md#2026-12-26-3052-counts-as-a-fix-so-the-next-release-is-011))
+- [`D-2026-12-26.1`](decisions.md#2026-12-26-3052-counts-as-a-fix-so-the-next-release-is-011): The next release is 0.1.1, with 3052 counted as a fix.
+- [`D-2026-12-26.2`](decisions.md#2026-12-26-3052-counts-as-a-fix-so-the-next-release-is-011): What a release's number says is a general rule.
 
 ## security
 
