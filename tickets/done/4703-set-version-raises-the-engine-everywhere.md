@@ -144,8 +144,8 @@ None.
   holds that each tracked template takes the move.
 - Deviation: only the kept locks that hold an engine crate are refreshed,
   so `tools/crew/`'s and `lune-cafe`'s are left alone.
-- The step doesn't say which number to give: 4726's rule, which is still
-  open, adds it.
+- 4726 merged before this: step 1 takes its number from `cargo xtask
+  check-publish --bump`.
 
 Coordinated: 4593 (no shared file). 2028 (`main.rs`, `usage.txt`,
 `docs/releasing.md`: separate hunks, it lands after this and renumbers).

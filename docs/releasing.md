@@ -151,7 +151,8 @@ its tests pinned to it, and this repository's own CI passed on it.
 
 1. **Raise the version**, in the release's pull request, never in a
    ticket's. The first release needed none: the workspace said 0.1.0.
-   With the chosen version:
+   The number is the one `cargo xtask check-publish --bump` prints
+   ([ADR-0264](adr/0264-a-new-feature-is-a-minor-release.md)):
 
    ```bash
    cargo xtask set-version <X.Y.Z>
