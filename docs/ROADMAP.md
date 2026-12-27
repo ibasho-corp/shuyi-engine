@@ -1671,7 +1671,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 2654 | Leaving and playing again can't make a server send a whole round's history every step |
+| 2654 (done) | Leaving and playing again can't make a server send a whole round's history every step |
 | 2655 | A panic in one room's rules closes that room and names its seed, and the server's other rooms play on |
 | 2656 | A player whose link dies silently is told within seconds, on desktop and the web, instead of watching a frozen room |
 | 2657 | A room plays every key its player holds or presses: one held before the seat came, and one pressed right after another was let go |
