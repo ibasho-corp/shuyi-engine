@@ -1,0 +1,11 @@
+
+--- failure function_marked_deprecated: function #[deprecated] added ---
+
+Description:
+A function is now #[deprecated]. Downstream crates will get a compiler warning when using this function.
+        ref: https://doc.rust-lang.org/reference/attributes/diagnostics.html#the-deprecated-attribute
+       impl: https://github.com/obi1kenobi/cargo-semver-checks/tree/v0.51.0/src/lints/function_marked_deprecated.ron
+
+Failed in:
+  function shuyi_core::timer::steps_from_ms in ~\crates\core\src\timer.rs:72
+  function shuyi_core::steps_from_ms in ~\crates\core\src\timer.rs:72

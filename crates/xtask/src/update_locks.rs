@@ -448,7 +448,7 @@ fn cargo(dir: &Path, args: &[String]) -> Result<(), String> {
 }
 
 /// `tutorial-steps --locks`, then `--check`.
-fn tutorial_steps_after(root: &Path) -> Vec<String> {
+pub fn tutorial_steps_after(root: &Path) -> Vec<String> {
     let errors = tutorial_steps::run(root, &tutorial_steps::Mode::Locks);
     if !errors.is_empty() {
         return errors;

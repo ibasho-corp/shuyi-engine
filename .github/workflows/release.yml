@@ -6,7 +6,9 @@ name: Release
 # 1. `plan`: the games' and this repository's greens on the commit
 #    (`cargo xtask game-green`), the texts a tag fixes (`cargo xtask
 #    check-install --release`), then the tag against the workspace's
-#    version. `gates`: what can go red after `main`'s CI was green.
+#    version, and that version against what it holds (`cargo xtask
+#    check-publish --bump`). `gates`: what can go red after `main`'s CI was green.
+#    `release-api`: the version against the public API's changes.
 # 2. Every file of the GitHub Release, built from nothing: the four `shuyi`
 #    archives (binaries.yml), Hello, Grid's packages (export.yml),
 #    llms-full.txt and CHANGELOG.md. `package` packages the crates as
@@ -70,6 +72,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The version is held to the tickets done since the last tag.
+          fetch-depth: 0
       - run: bash scripts/install-rust.sh
       - name: The commit is green, here and in the game
         env:
@@ -120,6 +124,17 @@ jobs:
             echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
           echo "Release: $tag (rehearsal: $REHEARSAL)" >> "$GITHUB_STEP_SUMMARY"
+      # A patch reaches every game that asks for its minor version on `cargo
+      # update`, so it may hold no break (ADR-0264). A new feature in one is a
+      # warning: Nick may count it as a fix.
+      - name: The version is large enough for what it holds
+        run: |
+          set -euo pipefail
+          if [ "$REHEARSAL" = true ]; then
+            cargo xtask check-publish --bump --rehearsal
+          else
+            cargo xtask check-publish --bump
+          fi
       # For `publish`, which compiles nothing, xtask neither.
       - name: List the crates in the order they publish
         id: crates
@@ -172,6 +187,40 @@ jobs:
         run: |
           cargo xtask check-publish
           cargo xtask check-publish --index
+
+  # Each crate's public API against its last version on crates.io, so a
+  # version too small for its breaks publishes nothing (ADR-0265). No
+  # Actions cache: each crate builds twice.
+  release-api:
+    name: release-api
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      # shuyi-app's rustdoc, its baseline's too, needs ALSA's and udev's headers.
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - run: bash scripts/install-tool.sh cargo-semver-checks@0.51.0
+      - name: The version holds what changed since the last release
+        env:
+          REHEARSAL: ${{ needs.plan.outputs.rehearsal }}
+          # As in ci.yml's `api` job (ADR-0038 §8).
+          RUSTFLAGS: ""
+        run: |
+          set -euo pipefail
+          if cargo xtask release-api --summary "$GITHUB_STEP_SUMMARY"; then
+            exit 0
+          fi
+          if [ "$REHEARSAL" != true ]; then
+            echo "::error::nothing was published: docs/releasing.md, Before a release"
+            exit 1
+          fi
+          echo "::warning::this release would be refused: release-api says why above (a rehearsal goes on)"
 
   # `cargo publish` up to the upload, for every crate, each compiled from
   # its own package. `publish` uploads the same commit and lockfile, with
@@ -295,7 +344,7 @@ jobs:
 
   draft:
     name: draft
-    needs: [plan, gates, package, binaries, hello, docs]
+    needs: [plan, gates, release-api, package, binaries, hello, docs]
     runs-on: ubuntu-latest
     # The one job that attests, and that puts files on a release.
     permissions:

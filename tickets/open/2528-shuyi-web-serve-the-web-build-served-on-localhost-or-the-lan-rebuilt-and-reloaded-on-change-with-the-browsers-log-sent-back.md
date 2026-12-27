@@ -289,12 +289,12 @@ None.
     `#link=127.0.0.1:<port>&token=<token>`). With `--lan`, the bridge
     stays on loopback, and a printed note says a page opened from
     another machine has no link;
-  - **with 3052:** if it is done, `dev.js` also watches `<html>`'s
-    `data-shuyi` with a `MutationObserver` and sends each state, which
-    prints as `{"event":"state","build":2,"state":"running"}` (with
-    `"error":<code>` from `data-shuyi-error` under `error`), and 3052's
-    `file` message names `shuyi web --serve`, as its table says. If not,
-    3052 does both (its own clause says so);
+  - **From 3052 (done):** `dev.js` also watches `<html>`'s `data-shuyi`
+    with a `MutationObserver` and sends each state, which prints as
+    `{"event":"state","build":2,"state":"running"}` (with
+    `"error":<code>` from `data-shuyi-error` under `error`), and
+    `shell.js`'s `file` message and the README's table name
+    `shuyi web --serve`. `dev.js` gets the `?v=%BUILD%` query;
   - **From 3346 (done):** if `dev.js` calls
     `miniquad_add_plugin`, it gets a row in `crates/app/WORKAROUNDS.md`'s
     plugin table (`cargo xtask check-pins` fails without one), and it

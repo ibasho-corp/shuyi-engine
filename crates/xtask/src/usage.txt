@@ -436,7 +436,7 @@ cargo xtask check-lld
     too, and exports with --release.
 
 == check-publish | you
-cargo xtask check-publish [--order | --index]
+cargo xtask check-publish [--order | --index | --bump [--rehearsal]]
     Check that the engine crates are the publish list (ADR-0152): each takes the workspace's version and `publish`, every
     other member says `publish = false` itself, an engine crate's normal
     and build dependencies on engine crates come from
@@ -447,7 +447,11 @@ cargo xtask check-publish [--order | --index]
     sparse index for each name (needs the network and `curl`), and fails
     a name that isn't held. Each engine crate fills the fields crates.io
     shows (description, keywords, categories, readme, documentation), and
-    its folder holds its README and the root's two license files.
+    its folder holds its README and the root's two license files. --bump
+    alone reads the done tickets since the last release tag, prints the
+    next version they make (ADR-0264) and why, and holds the workspace's
+    version to it: a patch that holds a break fails, and one that holds a
+    new feature warns. With --rehearsal a break warns too.
 
 == package-files | you | engine
 cargo xtask package-files
@@ -530,6 +534,15 @@ cargo xtask api [--base <rev>] [--pr-branch <branch>] [--pr-title <title>] [--su
     (crates/cli/src/contract.rs) by exactly one over <rev>'s, any other
     leaves it, and each break is a finding of shuyi-cli (ADR-0150). With --verdict, write `none`, `added` or `breaking`
     to <file>, for the PR's `api:` label.
+
+== release-api | you | engine
+cargo xtask release-api [--version <X.Y.Z>] [--summary <file>]
+    release.yml runs this before it publishes; run it before tagging.
+    Check each engine crate's public API against its newest version on
+    crates.io below <X.Y.Z> (by default the workspace's), with
+    cargo-semver-checks, and fail on a version too small for its breaks,
+    naming the smallest that passes (ADR-0265). A 0.y patch that only adds
+    is a warning. Needs the network.
 
 == contract | you
 cargo xtask contract [--base <rev>]
@@ -938,6 +951,15 @@ cargo xtask update-locks --package <spec> [--precise <version>] [--allow-others]
     tutorial-steps --locks and --check. Fails, naming the lock, when any
     other package is added, removed or moved, unless --allow-others. On
     a failure every tracked lock is written back as it was.
+
+== set-version | you | engine
+cargo xtask set-version <X.Y.Z>
+    Raise the engine's version, in a release's pull request
+    (docs/releasing.md): the workspace's version and every engine pin,
+    each template's `engine` range at a new minor or major, every kept
+    lock that holds an engine crate, then tutorial-steps --locks and
+    --check. Fails when a package from a registry or git was added,
+    removed or moved in any lock, and writes every file back.
 
 == golden | you
 cargo xtask golden --bless

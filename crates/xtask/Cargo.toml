@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Shuyi Engine's repository tooling (`cargo xtask`): the ticket lint, the link check, the docs map check, the `no_std` path check, the layers check, the modules check, the pins check, the pinned Rust check, the public API check, the skill pack's worked examples, the agent eval's grader and reference solutions, the trim of idle worktrees' builds, a new game's compile times, the lines a game's author owns, the sound parity gates, the changelog and the website's docs for agents; never shipped"
+description = "Shuyi Engine's repository tooling (`cargo xtask`): the ticket lint, the link check, the docs map check, the `no_std` path check, the layers check, the modules check, the pins check, the pinned Rust check, the public API check, the release's check against crates.io, the skill pack's worked examples, the agent eval's grader and reference solutions, the trim of idle worktrees' builds, a new game's compile times, the lines a game's author owns, the sound parity gates, the changelog and the website's docs for agents; never shipped"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

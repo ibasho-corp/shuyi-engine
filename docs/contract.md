@@ -215,6 +215,18 @@ is an error too, one per language and character; a combining mark
 (U+0300 to U+036F) always is. A `play.ron` that doesn't read is an
 error too, with its line ([`verify`](#verify)).
 
+A file the engine refused while the content loaded is an error too, though
+the game dropped the error and its `check` doesn't list it
+(`shuyi_assets::refused::recording`): its file, line and code. And every
+`.ron` file of the game (`GameTools::bake`'s bundle, each the copy its top
+layer gives) is searched for a key written twice in one map (`SH2009`),
+whether the game reads it or not: `check` plays nothing, so it never meets
+a file that only a screen reads. Nothing else is said of such a file: a
+wrong type or a syntax error in a file neither `check` nor a scenario of
+`verify` reads isn't found, as it may not be meant to be read. A file read
+as one shape and, when that fails, well as another is fine, and so is one
+asked for that isn't there.
+
 Flags:
 
 - `--baked`: bakes the game's pack too, and every asset read from it
@@ -232,7 +244,8 @@ character names its file under the languages' folder (`ru/ui.ron`,
 `ch01.dlg`; `en` for English's screen and data text), no line, and a
 message naming the character, its code point, the first key using it
 and how many more keys do. A game whose tools don't offer the atlas, or
-whose content has errors, gets a line in `limits` instead.
+whose content has errors, gets a line in `limits` instead, and so does one
+whose tools don't offer its files (`GameTools::bake`).
 
 Refuses:
 
@@ -601,7 +614,12 @@ says them (the frames after the game asked to quit, the log's dropped
 lines, no scene). A scenario that couldn't play (an action the game
 hasn't, a start option it doesn't take, a step that can't play, `until`)
 fails with why and no expectation, and so does one in which the game
-panicked, with the panic. A game that asked to quit fails its scenario
+panicked, with the panic. A file of the game the engine refused while a
+scenario played fails it, whatever its expectations say and whatever the
+game did with the error: `why` names the file, line, code and message, then
+what else failed. As for [`check`](#check), a file that also read well, or
+isn't there, is no refusal; nor is a file the scenario's own `drop` step
+hands the game, which is the player's. A game that asked to quit fails its scenario
 unless an expectation reads `/quit` (`Has("/quit")` for a scenario about
 quitting). A `drop` step's file is the project's, whatever folder the
 tools run in, as for every operation ([Steps](#steps)), and one that
@@ -643,7 +661,8 @@ number, or a list's length), `audio` (`SH2210`: `audio.ron` names a music
 cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
 text of the game's languages, nor `about`, holds `{{` or `TODO`) and
 `web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
-Ok only when every scenario passed and every part held. A failed part is
+Ok only when every scenario passed and every part held. A part that plays
+the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
 describes it.
 

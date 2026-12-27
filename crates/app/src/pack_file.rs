@@ -150,8 +150,29 @@ impl core::fmt::Display for PackFileError {
             Self::Unreadable { file, error } => {
                 write!(f, "{file}: {error}: bake it again with the game's export")
             }
-            Self::Refused { file, error } => write!(f, "{file}: {error}"),
+            Self::Refused { file, error } => {
+                write_refused(f, file, error, cfg!(target_arch = "wasm32"))
+            }
         }
+    }
+}
+
+/// What a refused pack says. On the web, one baked for another stamp is
+/// most often a browser's old copy of the page or the pack, so it says to
+/// reload first.
+fn write_refused(
+    f: &mut core::fmt::Formatter<'_>,
+    file: &str,
+    error: &PackError,
+    web: bool,
+) -> core::fmt::Result {
+    if web && matches!(error, PackError::Stamp { .. }) {
+        write!(
+            f,
+            "{file}: reload the page, as the browser may hold an older copy; if it stays: {error}"
+        )
+    } else {
+        write!(f, "{file}: {error}")
     }
 }
 
@@ -592,5 +613,26 @@ mod tests {
             ),
             "{error:?}"
         );
+    }
+
+    #[test]
+    fn on_the_web_a_pack_of_another_stamp_says_to_reload_the_page() {
+        struct OnWeb(PackError, bool);
+        impl core::fmt::Display for OnWeb {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                write_refused(f, "toy.pack", &self.0, self.1)
+            }
+        }
+        let stamp = PackError::Stamp {
+            found: "toy 1".to_owned(),
+            expected: "toy 2".to_owned(),
+        };
+        let web = OnWeb(stamp.clone(), true).to_string();
+        assert!(web.starts_with("toy.pack: reload the page"), "{web}");
+        assert!(web.contains("bake it again"), "{web}");
+        let desktop = OnWeb(stamp, false).to_string();
+        assert!(!desktop.contains("reload"), "{desktop}");
+        let cut = OnWeb(PackError::Truncated, true).to_string();
+        assert!(!cut.contains("reload"), "{cut}");
     }
 }

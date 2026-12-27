@@ -6,6 +6,11 @@
 //! without errors, the game's text is checked against its font atlas
 //! ([`GameTools::font_atlas`], `shuyi_assets::font::undrawn`): a character
 //! the atlas can't draw is an error. It passes when there are no errors.
+//! A file the engine refused while the game loaded is an error too when the
+//! game's `check` doesn't list it ([`refused::recording`]), and so is a key
+//! written twice in any `.ron` file of the game ([`GameTools::bake`]'s
+//! bundle), read or not: `check` plays nothing, so a file that only a
+//! screen reads is never read here.
 //! A problem the game's `check` marks as a warning
 //! ([`ContentError::as_warning`]) is listed apart, in `warnings`, and
 //! doesn't fail it: the atlas check still runs when the list holds
@@ -26,6 +31,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::font;
+use shuyi_assets::refused;
+use shuyi_assets::ron::repeated_key_errors;
 use shuyi_assets::target::Color;
 use shuyi_ui::input::fit::{Controls, FitRule};
 
@@ -33,7 +40,7 @@ use super::codes::Code;
 use super::target::{self, Level, TargetReport};
 use super::{Answer, Op, Problem, bake, codes};
 use crate::app_info;
-use crate::game::{GameTools, code_of};
+use crate::game::{GameTools, code_of, is_unsupported};
 use crate::project::{Config, FILE, Project};
 
 /// What `check` checks: everything the game loads (with `baked`, its pack
@@ -99,10 +106,17 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
             ),
         };
     }
-    let found = game.check().and_then(|found| {
+    let mut limits = Vec::new();
+    let (checked, refused) = refused::recording(|| game.check());
+    let found = checked.and_then(|mut found| {
+        let loaded = found.iter().all(|problem| problem.warning);
+        add_unlisted(&mut found, refused);
+        match repeated_keys(game) {
+            Ok(repeats) => add_unlisted(&mut found, repeats),
+            Err(limit) => limits.push(limit),
+        }
         let (warnings, mut errors): (Vec<_>, Vec<_>) =
             found.into_iter().partition(|problem| problem.warning);
-        let loaded = errors.is_empty();
         if let Some(project) = &input.project {
             errors.extend(super::verify::problems(&project.root));
         }
@@ -124,7 +138,6 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
                 atlas_limit = Some(ATLAS_AFTER_ERRORS);
             }
             let errors: Vec<Problem> = errors.iter().map(Problem::from).collect();
-            let mut limits = Vec::new();
             if errors.iter().any(|e| e.line.is_none()) {
                 limits.push(
                     "some errors are about a whole file: their validator gives no line".to_owned(),
@@ -140,6 +153,50 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
         }
         Err(e) => Answer::failed(Op::Check, code_of(&e), e),
     }
+}
+
+/// Adds each of `more` to `found`, unless `found` lists it: the same place
+/// of the same file, with the same words or the same code (a names table
+/// says in its own words that an id is written twice). One the game marked
+/// as a warning is listed, and stays a warning.
+fn add_unlisted(found: &mut Vec<ContentError>, more: Vec<ContentError>) {
+    for error in more {
+        let listed = found.iter().any(|known| {
+            (&known.file, known.line, known.column) == (&error.file, error.line, error.column)
+                && (known.message == error.message
+                    || (error.line.is_some() && error.code.is_some() && known.code == error.code))
+        });
+        if !listed {
+            found.push(error);
+        }
+    }
+}
+
+/// Every key written twice in one map of a `.ron` file of `game`, whether
+/// the game reads the file or not, each file the copy its top layer gives;
+/// or the limit that says why they weren't looked for.
+fn repeated_keys(game: &dyn GameTools) -> Result<Vec<ContentError>, String> {
+    let bundle = game
+        .bake(None)
+        .map_err(|e| {
+            let why = if is_unsupported(&e) {
+                "the game's tools don't offer its files (GameTools::bake)"
+            } else {
+                &e
+            };
+            format!("the game's .ron files aren't searched for a key written twice: {why}")
+        })?
+        .bundle;
+    let files = bundle.files_under("").into_iter();
+    Ok(files
+        .filter(|path| {
+            Path::new(path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("ron"))
+        })
+        .filter_map(|path| Some((path, bundle.file(path)?)))
+        .flat_map(|(path, text)| repeated_key_errors(&bundle.display_path(path), &text))
+        .collect())
 }
 
 /// `check`'s limit when the game's tools don't offer its font atlas.
@@ -478,6 +535,54 @@ mod tests {
             text(out),
             "check: 1 error(s), 1 warning(s)\n  a.ron:2: bad\n  warning: files/stage.map: not \
              proved\n"
+        );
+    }
+
+    #[test]
+    fn every_ron_file_is_searched_for_a_key_written_twice() {
+        static FILES: &[(&str, &[u8])] = &[
+            ("a/deep.RON", b"[{1: 2, 1: 2, 1: 2}]"),
+            ("names.ron", b"{\"hero\": \"Ana\", \"hero\": \"Eva\"}"),
+            ("not.txt", b"{1: 2, 1: 2}"),
+            ("odd.ron", b"{1: 2, 1: "),
+        ];
+        // The names table's own words for the same key, marked a warning.
+        let listed = ContentError::new("base/names.ron", "name id \"hero\" is listed twice")
+            .at(1, Some(17))
+            .with_code(shuyi_assets::error::codes::DUPLICATE)
+            .as_warning();
+        let game = Fake {
+            check: Ok(vec![listed]),
+            sources: Some(FILES),
+            ..Fake::default()
+        };
+        let answer = check(&game, &CheckInput::default());
+        assert!(!answer.ok);
+        let out = answer.result.unwrap();
+        let places: Vec<_> = (out.errors.iter())
+            .map(|e| (e.file.as_str(), e.line, e.column))
+            .collect();
+        assert_eq!(
+            places,
+            [
+                ("base/a/deep.RON", Some(1), Some(9)),
+                ("base/a/deep.RON", Some(1), Some(15)),
+            ]
+        );
+        assert_eq!(out.warnings.len(), 1);
+    }
+
+    #[test]
+    fn a_game_that_offers_no_bake_has_a_limit() {
+        let none = Fake {
+            sources: None,
+            ..Fake::default()
+        };
+        let answer = check(&none, &CheckInput::default());
+        assert!(answer.ok);
+        assert_eq!(
+            answer.limits,
+            ["the game's .ron files aren't searched for a key written twice: no bake"]
         );
     }
 

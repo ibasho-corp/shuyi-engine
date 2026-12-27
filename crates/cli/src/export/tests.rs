@@ -650,7 +650,7 @@ fn the_web_package_is_a_folder_and_its_zip_with_index_html_at_the_root() {
 }
 
 /// What a web build of [`web_build`]'s game makes.
-const WEB_FILES: [&str; 15] = [
+const WEB_FILES: [&str; 16] = [
     "NOTICES.txt",
     "gamepad.js",
     "hello-grid.wasm",
@@ -664,6 +664,7 @@ const WEB_FILES: [&str; 15] = [
     "page-files.js",
     "player-files.js",
     "sapp_jsutils.js",
+    "shell.js",
     "sound.js",
     "storage.js",
 ];

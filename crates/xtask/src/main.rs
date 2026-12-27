@@ -38,7 +38,7 @@
 //! - `cargo xtask crew-pin --check`
 //! - `cargo xtask check-targets`
 //! - `cargo xtask check-lld`
-//! - `cargo xtask check-publish [--order | --index]`
+//! - `cargo xtask check-publish [--order | --index | --bump [--rehearsal]]`
 //! - `cargo xtask check-modules`
 //! - `cargo xtask check-guides`
 //! - `cargo xtask check-pins`
@@ -80,6 +80,7 @@
 //! - `cargo xtask tutorial-tries [--check] [<name>...]`
 //! - `cargo xtask exercises [--copy] [<step>...]`
 //! - `cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)`
+//! - `cargo xtask set-version <X.Y.Z>`
 //! - `cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]`
 //! - `cargo xtask golden --bless`
 //! - `cargo xtask seed-target --into <worktree>`
@@ -160,9 +161,12 @@ mod pr_title;
 mod publish;
 mod readme;
 mod refs;
+mod release_api;
 mod rustdoc_index;
 #[cfg(feature = "engine")]
 mod script;
+#[cfg(feature = "engine")]
+mod set_version;
 mod siblings;
 mod site_data;
 #[cfg(feature = "engine")]
@@ -373,6 +377,7 @@ fn light_command(name: &str) -> Option<Command> {
         "check-publish" => check_publish,
         "book-pad" => book_pad,
         "api" => api,
+        "release-api" => release_api,
         "api-text" => api_text,
         "docs-rs" => docs_rs,
         "contract" => contract_check,
@@ -431,6 +436,7 @@ fn engine_command(name: &str) -> Option<Command> {
         "trim-targets" => trim_targets,
         "tutorial-steps" => tutorial_steps,
         "update-locks" => update_locks,
+        "set-version" => set_version,
         "seed-target" => seed_target,
         "tools-reuse" => |_, rest| tools_reuse_command(rest),
         _ => return None,
@@ -742,10 +748,13 @@ fn check_install(root: &Path, args: &[String]) -> ExitCode {
     report("check-install", &errors, &[])
 }
 
-/// `check-publish [--order | --index]` (ticket 3510).
+/// `check-publish [--order | --index | --bump [--rehearsal]]` (tickets 3510
+/// and 4726).
 fn check_publish(root: &Path, args: &[String]) -> ExitCode {
     let flag = match args {
         [] => None,
+        [flag] if flag == "--bump" => return check_bump(root, false),
+        [flag, how] if flag == "--bump" && how == "--rehearsal" => return check_bump(root, true),
         [flag] if flag == "--order" || flag == "--index" => Some(flag.as_str()),
         _ => {
             return usage_error(DONT_FIT);
@@ -773,6 +782,19 @@ fn check_publish(root: &Path, args: &[String]) -> ExitCode {
             report("check-publish", &errors, &[])
         }
         None => report("check-publish", &errors, &[]),
+    }
+}
+
+/// `check-publish --bump`: the workspace's version against what was done
+/// since the last release.
+fn check_bump(root: &Path, rehearsal: bool) -> ExitCode {
+    let git = changelog::system_git(root);
+    match changelog::bump::check(root, rehearsal, &git) {
+        Ok(checked) => {
+            let _ = writeln!(std::io::stdout(), "{}", checked.says);
+            report("check-publish", &checked.errors, &checked.warnings)
+        }
+        Err(error) => report("check-publish", &[error], &[]),
     }
 }
 
@@ -1253,6 +1275,28 @@ fn api(root: &Path, args: &[String]) -> ExitCode {
         options.verdict.as_deref(),
     ));
     report("api", &errors, &outcome.warnings)
+}
+
+/// `release-api [--version <X.Y.Z>] [--summary <file>]` (ticket 2028).
+fn release_api(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = release_api::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let outcome = release_api::run(root, &options, &api::System);
+    let mut errors = outcome.errors;
+    let mut stdout = std::io::stdout().lock();
+    errors.extend(api::write_summary(
+        &outcome.summary,
+        options.summary.as_deref(),
+        &mut stdout,
+    ));
+    if std::env::var("GITHUB_ACTIONS").is_ok_and(|v| v == "true") {
+        for notice in &outcome.notices {
+            let _ = writeln!(stdout, "{}", workflow_command("notice", notice));
+        }
+    }
+    drop(stdout);
+    report("release-api", &errors, &outcome.warnings)
 }
 
 /// `docs-rs [<crate>...] | --features-flag` (ticket 2872).
@@ -1764,6 +1808,23 @@ fn update_locks(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+/// `set-version <X.Y.Z>`: the engine's version raised everywhere.
+#[cfg(feature = "engine")]
+fn set_version(root: &Path, args: &[String]) -> ExitCode {
+    let [version] = args else {
+        return usage_error(DONT_FIT);
+    };
+    match set_version::run(root, version) {
+        Ok(done) => {
+            for line in done {
+                eprintln!("{line}");
+            }
+            report("set-version", &[], &[])
+        }
+        Err(errors) => report("set-version", &errors, &[]),
+    }
+}
+
 /// `cli-notices --target <triple> --out <dir>`: `NOTICES.txt` for the
 /// release build of `shuyi` for `triple`, written into `dir`.
 #[cfg(feature = "engine")]
@@ -1829,11 +1890,16 @@ fn report(check: &str, errors: &[String], warnings: &[String]) -> ExitCode {
 /// `warning` as a GitHub workflow command: `::warning::` and the text, with
 /// `%`, CR and LF escaped as workflow commands require.
 fn annotation(warning: &str) -> String {
-    let text = warning
+    workflow_command("warning", warning)
+}
+
+/// `::<command>::` and `message`, escaped as [`annotation`] says.
+fn workflow_command(command: &str, message: &str) -> String {
+    let text = message
         .replace('%', "%25")
         .replace('\r', "%0D")
         .replace('\n', "%0A");
-    format!("::warning::{text}")
+    format!("::{command}::{text}")
 }
 
 // The retitle's re-run (ticket 3927): tests of a script and workflows only.
