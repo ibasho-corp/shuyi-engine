@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["2654"]
 nick_input: none
-completed:
+completed: 2026-12-27
 ---
 
 # 4730 — A release can't be planned or tagged while a bug that an earlier release named is still open
@@ -149,29 +149,31 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Step 1's repository fails the ticket lint, with 2654, `v0.1.0.md` and
+- [x] Step 1's repository fails the ticket lint, with 2654, `v0.1.0.md` and
       4727's stand-in named in the error.
-- [ ] It passes when 2654 is in `blocked_by`; when 2654 is in
+- [x] It passes when 2654 is in `blocked_by`; when 2654 is in
       `tickets/done/`; and with a rule that says `**Ships without:** 2654 in
       0.1.1.` The same rule doesn't let "Release 0.1.2" pass.
-- [ ] With a workspace at 0.1.1 after `v0.1.0` and 2654 open,
+- [x] With a workspace at 0.1.1 after `v0.1.0` and 2654 open,
       `check-publish --bump` fails at the tag even when a release ticket
       lists 2654, and warns with `--rehearsal`. A workspace at 0.2.0 fails
       the same way, and one still at 0.1.0 doesn't.
-- [ ] A bug that `v0.1.0.md` names holds "Release 0.1.2" when `v0.1.1.md`
+- [x] A bug that `v0.1.0.md` names holds "Release 0.1.2" when `v0.1.1.md`
       is missing or doesn't name it.
-- [ ] 0.1.0's own text fails with no `bugs` key, and with `bugs = []`. A
+- [x] 0.1.0's own text fails with no `bugs` key, and with `bugs = []`. A
       text that says only "bug fixes" passes with `bugs = []`.
-- [ ] The warning `crates/net/README.md` had at `v0.1.0`, used as a fixture,
+- [x] The warning `crates/net/README.md` had at `v0.1.0`, used as a fixture,
       fails without its `known-bug:` line. With the line it holds a release
       ticket while 2654 is open, and fails as out of date once it is done.
-- [ ] The ticket lint passes on the repository, and `main` stayed green over
-      the merges of this and pull request 1162.
-- [ ] The completion notes have a `Guard:` line naming the tests of the plan
+- [x] The ticket lint passes on the repository.
+- [ ] `main` stayed green over the merges of this and pull request 1162
+      (not done: dropped, it can only be read after this merges; 1162 merged
+      first, and the lint passes on a tree that holds its introduction).
+- [x] The completion notes have a `Guard:` line naming the tests of the plan
       and of the tag (`AGENTS.md` rule 14).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and `xtask`'s clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and `xtask`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -186,6 +188,28 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+The check is `crates/xtask/src/known_bugs.rs`: the ticket lint asks it for
+the declarations and each open release ticket, and `check-publish --bump`
+for the workspace's version. `**Ships without:**` is read in
+`decisions.rs`. `v0.1.0.md` has its key; `v0.1.1.md` came to `main` with
+its own (pull request 1162, merged first).
+
+Differences from the plan:
+
+- A `known-bug:` line that a reader would see (in rustdoc, or outside an
+  HTML comment) fails the lint too, so that no mark is silently skipped.
+- No edit to `docs/ROADMAP.md`: the ticket's row was there already.
+- No ADR: the rules are this ticket's, and `docs/releasing.md` states them.
+
+Guard: `the_plan_of_a_release_waits_for_a_bug_an_earlier_one_named` (the
+plan) and `a_bug_an_earlier_release_named_holds_the_tag` (the tag)
+
+Book: none, a repository tool that games never run.
+
+Skills: none, no game-facing schema, template, format or problem code.
+
+Coordinated: told 4727 (its new worker) the files before the first edit;
+4727 also edits `docs/releasing.md` (other lines), and whichever merges
+second resolves it.
+
+Follow-ups: none

@@ -191,7 +191,9 @@ pub struct Checked {
 
 /// Holds the workspace's version to what was done since the release before
 /// it: as a patch it may hold no break, and a new feature in it is a warning.
-/// In a `rehearsal` a break is a warning too. A version that is out already
+/// Any version, a new minor too, is held back by a bug an earlier release
+/// named that is still open (`known_bugs`). In a `rehearsal` a break and such
+/// a bug are warnings. A version that is out already
 /// isn't raised yet, so nothing is wrong with it.
 pub fn check(root: &Path, rehearsal: bool, git: Git) -> Result<Checked, String> {
     let version = workspace_version(&read_manifest(root)?)?;
@@ -233,8 +235,18 @@ pub fn check(root: &Path, rehearsal: bool, git: Git) -> Result<Checked, String> 
         says,
         ..Checked::default()
     };
+    if version == last {
+        return Ok(checked);
+    }
+    crate::known_bugs::check_tag(
+        root,
+        &version,
+        rehearsal,
+        &mut checked.errors,
+        &mut checked.warnings,
+    )?;
     let ([major, minor, _], [last_major, last_minor, _]) = (numbers(&version), numbers(last));
-    if version == last || (major, minor) != (last_major, last_minor) {
+    if (major, minor) != (last_major, last_minor) {
         return Ok(checked);
     }
     for Cause { why, what } in &causes {

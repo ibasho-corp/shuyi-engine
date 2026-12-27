@@ -451,7 +451,9 @@ cargo xtask check-publish [--order | --index | --bump [--rehearsal]]
     alone reads the done tickets since the last release tag, prints the
     next version they make (ADR-0264) and why, and holds the workspace's
     version to it: a patch that holds a break fails, and one that holds a
-    new feature warns. With --rehearsal a break warns too.
+    new feature warns. It also fails any new version while a bug that an
+    earlier release's text named is open, unless docs/decisions.md says
+    `Ships without:`. With --rehearsal a break and such a bug warn.
 
 == package-files | you | engine
 cargo xtask package-files

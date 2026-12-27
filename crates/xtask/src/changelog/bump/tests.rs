@@ -230,3 +230,58 @@ fn the_release_runs_the_check() {
     assert!(rehearsal.contains("--bump --rehearsal"));
     assert!(tag.contains("--bump") && !tag.contains("--rehearsal"));
 }
+
+/// A repository at `version` whose 0.1.0 named 2654, which is open.
+fn named_in_010(version: &str) -> Scratch {
+    let dir = repository(version, "1.98", &[]);
+    let write = |file: &str, text: &str| {
+        let path = dir.0.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(
+        "site/content/news/intro/v0.1.0.md",
+        "+++\n[extra]\nbugs = [\"2654\"]\n+++\n\nA known bug.\n",
+    );
+    write("tickets/open/2654-a-bug.md", "---\nid: \"2654\"\n---\n");
+    // A release ticket that lists the bug doesn't let its tag through.
+    write(
+        "tickets/open/4727-release.md",
+        "---\nid: \"4727\"\ntitle: \"Release 0.1.1\"\nblocked_by: [\"2654\"]\n---\n",
+    );
+    dir
+}
+
+/// `git` where `v0.1.0` is the only release and `here` are `HEAD`'s tags.
+fn since_010(here: &'static str) -> impl Fn(&[&str]) -> Result<String, String> {
+    move |args| {
+        Ok(match args {
+            ["tag", "--points-at", "HEAD"] => here.to_string(),
+            ["tag", "--list", "v*"] => format!("v0.1.0\n{here}"),
+            ["ls-tree", ..] => "tickets/done/2001-then.md\n".to_string(),
+            ["show", _] => manifest("0.1.0", "1.98"),
+            _ => return Err(format!("unexpected: git {}", args.join(" "))),
+        })
+    }
+}
+
+#[test]
+fn a_bug_an_earlier_release_named_holds_the_tag() {
+    let named = "v0.1.0.md names bug 2654, which is open";
+    for (version, tag) in [("0.1.1", "v0.1.1"), ("0.2.0", "v0.2.0")] {
+        let dir = named_in_010(version);
+        let tagged = check(&dir.0, false, &since_010(tag)).unwrap();
+        assert_eq!(tagged.errors.len(), 1, "{:?}", tagged.errors);
+        assert!(tagged.errors[0].contains(named), "{:?}", tagged.errors);
+        assert!(tagged.errors[0].contains(&format!("2654 in {version}.")));
+
+        let rehearsed = check(&dir.0, true, &since_010("")).unwrap();
+        assert_eq!(rehearsed.errors, Vec::<String>::new());
+        assert_eq!(rehearsed.warnings.len(), 1, "{:?}", rehearsed.warnings);
+        assert!(rehearsed.warnings[0].contains(named));
+    }
+    // Out already: nothing is being released.
+    let dir = named_in_010("0.1.0");
+    let out = check(&dir.0, false, &since_010("")).unwrap();
+    assert_eq!((out.errors, out.warnings), (vec![], vec![]));
+}
