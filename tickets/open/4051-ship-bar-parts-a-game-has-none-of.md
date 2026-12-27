@@ -47,6 +47,10 @@ completed:
 Amended 2026-12-22 (audit): the new problem code has no fixed number,
 since other open tickets take codes from the same table.
 
+**Seen again** in 0.1.1's smoke test (2026-12-27, `evals/smoke/0.1.1.md`,
+miss 2): a box-pushing puzzle whose every move can be undone has no loss, so
+its `lose` part (`SH2207`) can't pass.
+
 ## Nick input
 
 None.
