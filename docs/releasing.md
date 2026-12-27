@@ -147,7 +147,7 @@ the files and their digests.
 
 A release is cut from a commit that is green twice over (Nick,
 2026-11-28, [`decisions.md`](decisions.md)): the game builds and passes
-its tests pinned to it, and this repository's own CI passed on it.
+its tests on it, and this repository's own CI passed on it.
 `main` has no required checks day to day, so this is where a green
 `main` is asked for.
 
@@ -168,11 +168,19 @@ its tests pinned to it, and this repository's own CI passed on it.
    the golden session
    (`examples/hello-grid/tests/sessions/stage.session.ron`): its diff may
    change only the `engine` and `game` stamps. Merge the pull request.
-   Its merge is the release commit, and the one the game's pin moves to.
-2. **The game moves its pin to the release commit**, and its CI passes
-   on its `main`. That run sets the commit status `visions-of-shuyi` to
-   `success` on the commit here (the game's `engine-status` job,
-   game#1426); a red run sets `failure`. Other games report the same way
+   Its merge is the release commit, and the one the game reports on.
+2. **The game reports on the release commit.** It builds on released
+   versions, so no pin of its moves here. Start its report by hand, with
+   the commit's 40 hex digits, once the commit is on `main`:
+
+   ```bash
+   gh workflow run engine-report.yml -R ibasho-corp/visions-of-shuyi -f commit=<commit>
+   ```
+
+   It builds the game's `main` on that commit, runs its tests, and sets
+   the commit status `visions-of-shuyi` here to `success` or `failure`
+   (game#1766). A report holds for its one commit: a new release commit
+   needs a new one. Other games report the same way
    under their own context, and are printed but never waited for: which
    games are listed, and which hold a release, is
    [`tools/games.ron`](../tools/games.ron) (ticket 4241; only Visions of
@@ -183,7 +191,7 @@ its tests pinned to it, and this repository's own CI passed on it.
    extra scope. It names each:
    - *the games*, each of `tools/games.ron`: the newest status of its
      context is `success`. A game that holds a release (`visions-of-shuyi`)
-     fails the command with none or a red one: move its pin there first.
+     fails the command with none or a red one: run step 2 first.
      A game reported only (`wurmvor-idle`) prints a warning for a red or
      missing report, and the command still passes. Only an account or token
      with write access here can set a status, and the game's token is
