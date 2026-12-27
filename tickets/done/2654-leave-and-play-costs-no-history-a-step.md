@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-27
 ---
 
 # 2654 — Leaving and playing again can't make a server send a whole round's history every step
@@ -118,28 +118,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] In step 1's test, the client gets at most 6 catch-ups in 300 steps
+- [x] In step 1's test, the client gets at most 6 catch-ups in 300 steps
       (4, and one each 10 seconds of the 20), and the bytes it is sent stay
       under 7 of the largest catch-up plus its steps.
-- [ ] A client that plays, asks four resyncs a second apart, leaves and
+- [x] A client that plays, asks four resyncs a second apart, leaves and
       starts over for 1,200 steps gets at most 16 catch-ups (4, one each
       10 seconds of the 80, and a debt of 4).
-- [ ] `leaving_frees_the_seat_and_the_player_may_play_again` passes
+- [x] `leaving_frees_the_seat_and_the_player_may_play_again` passes
       unchanged: one leave and one play again seats the player at once.
-- [ ] A client refused this way is told a `retry_after_s` after which its
+- [x] A client refused this way is told a `retry_after_s` after which its
       next `Play` is seated.
-- [ ] Over real sockets (`crates/server/tests/it/limits.rs`), the ninth
+- [x] Over real sockets (`crates/server/tests/it/limits.rs`), the ninth
       `/play` link that one address opens and closes in a row is answered
       429, and a link from another address is taken (two addresses through
       the trusted proxy's header, as `proxy.rs` does).
-- [ ] The completion notes have a `Behaviour:` line (2623's stated rule
+- [x] The completion notes have a `Behaviour:` line (2623's stated rule
       changes) and a `Guard:` line naming both tests (`AGENTS.md` rule 14).
-- [ ] If a published release already has this code, the
+- [x] If a published release already has this code, the
       `security-release` skill was read first and followed.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and `shuyi-net`'s and `shuyi-server`'s clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and `shuyi-net`'s and `shuyi-server`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -149,4 +149,34 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done as the Scope says. A client's allowance is kept as what it is short of
+full, in steps. The server's is kept per address as the time it is full
+again. `Director`'s stats count the refusals in `too_often`, not `busy`.
+Nick, 2026-12-27 (`D-2026-12-27.1`): this ships in 0.1.1.
+
+- **Without the fix** the new tests fail: 300 catch-ups in 300 steps, 67 in
+  the resync script, and the ninth link comes in.
+- **A game made on 0.1.0.** `examples/trails` is unchanged since the
+  `v0.1.0` tag. Built against this branch's `shuyi-net` and `shuyi-server`,
+  its tests pass, and a `RoomClient` over a real socket joined, left, played
+  again and left, with no resync (a temporary test, not kept).
+- **The bound.** A new link has a full allowance, so one address can make a
+  server send about 4 catch-ups each 10 seconds, and 1 more for each link it
+  holds: by arithmetic from ADR-0155 about 16 KB/s for trails, not measured.
+  Many addresses at once are the month's budget's to bound (2640).
+- **Left as it is.** `Play` and `Leave` in one step send no catch-up and
+  spend nothing, and the room's others are sent a roster: at most 15 a
+  second from one link, by reading about what one more player costs, not
+  measured. No ticket: it is bounded by the messages a second.
+- **`security-release`, read first.** By ADR-0244 §1 a release of that kind
+  is for memory unsafety, a crash or a hang, a sandbox escape or a file that
+  should not have shipped. A client costing bandwidth is none of those, so
+  this is an ordinary bug: no advisory, private fork or yank, and no
+  `Security:` line. The hole was already public, in 0.1.0's release text.
+
+Follow-ups: none
+Guard: `leaving_and_playing_each_step_gets_a_bounded_number_of_catch_ups`, `resyncing_and_starting_over_owes_the_catch_ups_it_took` (`crates/net/tests/director.rs`) and `the_ninth_link_one_address_opens_in_a_row_is_refused` (`crates/server/tests/it/limits.rs`)
+Behaviour: shuyi-net: a `Play` from a client with no catch-up left in its allowance is answered `Refusal::Busy` with the wait, where it was seated; 0.1.1 is the first release from which a server may face the open internet
+Behaviour: shuyi-server: an address's player's links past `2 * per_ip` at once, and `per_ip` more each 40 seconds, are answered 429; `/stats` has `director.refused.too_often`
+Book: none, the book has no chapter on servers or rooms yet
+Guides: none, no new direction, module or move

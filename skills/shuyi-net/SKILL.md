@@ -32,10 +32,8 @@ example (`examples/trails`) is one: its rules as a `RoomGame` in
 (`cargo doc`, or the crates' docs) say how; this skill teaches lockstep
 alone until its guidance for tick games is written.
 
-Such a server isn't for the open internet yet. A client that leaves and
-joins again, or opens links again and again, can make it send a round's
-whole history each step. Keep a server off the open internet until the
-release that fixes this.
+Such a server may face the open internet from 0.1.1: it bounds what a
+client can make it send again. Keep a 0.1.0 server off the open internet.
 
 ## When to use it
 

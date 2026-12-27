@@ -27,6 +27,12 @@
 //!   [`idle_close_s`](DirectorConfig::idle_close_s), unless it is one of
 //!   the `rooms_warm` oldest open rooms, which stay. A room's id is never
 //!   reused while the director runs, so a log line names one room.
+//! - **Starting over is bounded.** Each catch-up ([`Frame::Joined`]) holds
+//!   the round so far. A client has an allowance of 4, which gains one each
+//!   10 seconds and which leaving doesn't reset. Every catch-up it is sent
+//!   spends one, a resync's too, and resyncs may take it 4 below none. A
+//!   `Play` with less than one left is answered [`Refusal::Busy`] with the
+//!   wait until there is one.
 //! - **A flood is cut off.** A client that sends more than
 //!   [`msgs_per_second`](DirectorConfig::msgs_per_second) messages in a
 //!   second is no longer read: its seat goes back to the bot, and its link
@@ -79,12 +85,18 @@ use core::fmt;
 use shuyi_core::{Made, SimRng};
 
 use crate::room::wire::{ClientMsg, Frame, PROTOCOL, Refusal};
-use crate::room::{Outbox, Room, RoomGame, draw_seed};
+use crate::room::{CATCH_UPS, Outbox, Room, RoomGame, draw_seed};
 use crate::{NetEvent, PeerId};
 
 /// A player silent this many seconds is let go, in a room (the room's own
 /// rule) or out of one.
 const SILENT_S: u32 = 5;
+
+/// The catch-ups a client's allowance holds when full.
+const ALLOWANCE: u32 = 4;
+
+/// The seconds in which a client's allowance gains one catch-up.
+const GAIN_S: u16 = 10;
 
 /// A room's number, from 0, never reused while its director runs.
 ///
@@ -239,9 +251,12 @@ pub struct Refusals {
     /// [`msgs_per_second`](DirectorConfig::msgs_per_second).
     pub flood: u64,
     /// Clients a room let go for asking past its
-    /// [`CATCH_UPS`](crate::room::CATCH_UPS) in a round: their sim keeps
+    /// [`CATCH_UPS`] in a round: their sim keeps
     /// differing from the room's, or they ask to cost the server.
     pub desynced: u64,
+    /// [`Refusal::Busy`]s answered to a client that asked to play again with
+    /// no catch-up left in its allowance.
+    pub too_often: u64,
 }
 
 /// A [`Director`]'s counts, for a server's stats page.
@@ -283,6 +298,28 @@ struct Client {
     msgs: u32,
     /// Steps left in its current second; 0 when none runs.
     second_left: u32,
+    /// What its allowance of catch-ups is short of full, in steps of its
+    /// gain: a catch-up is [`GAIN_S`] seconds of them.
+    spent: u32,
+}
+
+impl Client {
+    /// Takes one catch-up from its allowance, down to [`CATCH_UPS`] below
+    /// none.
+    fn spend<G: RoomGame>(&mut self) {
+        let one = steps::<G>(GAIN_S);
+        let most = one.saturating_mul(ALLOWANCE + CATCH_UPS);
+        self.spent = self.spent.saturating_add(one).min(most);
+    }
+
+    /// The whole seconds until its allowance holds a catch-up; none when
+    /// it does.
+    fn wait_s<G: RoomGame>(&self) -> Option<u16> {
+        let one = steps::<G>(GAIN_S);
+        let short = self.spent.saturating_sub(one.saturating_mul(ALLOWANCE - 1));
+        let seconds = short.div_ceil(G::STEPS_PER_SECOND.max(1));
+        (seconds > 0).then(|| u16::try_from(seconds).unwrap_or(u16::MAX))
+    }
 }
 
 /// An open room and the steps it has run with no player.
@@ -432,6 +469,7 @@ impl<G: RoomGame + Clone> Director<G> {
                     quiet: 0,
                     msgs: 0,
                     second_left: 0,
+                    spent: 0,
                 });
             }
             NetEvent::Message { peer, bytes, .. } => self.message(peer, &bytes),
@@ -450,8 +488,16 @@ impl<G: RoomGame + Clone> Director<G> {
         for (id, open) in &mut self.rooms {
             let before = out.drop.len();
             let desynced = open.room.desynced;
+            let framed = out.frames.len();
             open.room.step(out);
             self.refused.desynced += open.room.desynced - desynced;
+            for (peer, frame) in &out.frames[framed..] {
+                if matches!(frame, Frame::Joined { .. })
+                    && let Some(client) = self.clients.get_mut(peer)
+                {
+                    client.spend::<G>();
+                }
+            }
             for peer in &out.drop[before..] {
                 // Let go by its room: silent too long, or past its
                 // catch-ups.
@@ -520,7 +566,14 @@ impl<G: RoomGame + Clone> Director<G> {
                 }
             }
             (Stage::Connected, _) => self.refuse(peer, Refusal::Protocol { ours: PROTOCOL }),
-            (Stage::Greeted, Ok(ClientMsg::Play)) => self.seat(peer),
+            (Stage::Greeted, Ok(ClientMsg::Play)) => match client.wait_s::<G>() {
+                None => self.seat(peer),
+                Some(retry_after_s) => {
+                    self.refused.too_often += 1;
+                    let why = Refusal::Busy { retry_after_s };
+                    self.pending.push((peer, Frame::Refused { why }));
+                }
+            },
             (Stage::In(id), Ok(ClientMsg::Leave)) => {
                 if let Some(open) = self.rooms.get_mut(&id) {
                     open.room.leave(peer);
@@ -613,6 +666,7 @@ impl<G: RoomGame + Clone> Director<G> {
         let mut gone = Vec::new();
         for (peer, client) in &mut self.clients {
             client.second_left = client.second_left.saturating_sub(1);
+            client.spent = client.spent.saturating_sub(1);
             let limit = match client.stage {
                 Stage::Connected => hello,
                 Stage::Greeted => silent,
