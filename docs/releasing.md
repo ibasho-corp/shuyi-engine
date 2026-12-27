@@ -209,9 +209,10 @@ its tests pinned to it, and this repository's own CI passed on it.
    and tag again.
 
 `release.yml` runs step 2's and step 5's commands first, then the
-version's check, and stops on a failure. In a rehearsal each is a
-warning, but a checkout with no release tag, which the version's check
-can't read, still stops it. Steps 3 and 4 are a session's
+version's check, and step 6's in a job of its own, and stops on a
+failure. In a rehearsal each is a warning, but a checkout with no release
+tag, which the version's check can't read, still stops it. Steps 3 and 4
+are a session's
 work, not the workflow's: a release ticket's `blocked_by` holds their
 breaks.
 

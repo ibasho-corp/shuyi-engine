@@ -54,8 +54,9 @@ the release's version, by default the workspace's, and `release.yml`'s
    breaks nothing, and is a warning. That reads Nick's decision of
    2026-12-26 that a release's number follows general rules and that a
    patch is right while it keeps backward compatibility
-   (`docs/decisions.md`); the decision says nothing of the tool's asks,
-   and this reading is the engine's.
+   (`D-2026-12-26.1`, `.2` in `docs/decisions.md`); the decision says
+   nothing of the tool's asks, and this reading is the engine's. A new
+   feature in a patch is ADR-0264's check, not this one's.
 6. **No verdict is never a pass:** a run that fails without naming a
    break, or an index that answers neither 200 nor 404, fails the command.
 7. **A refused release publishes nothing:** the job comes before the
