@@ -1,6 +1,8 @@
 use shuyi_core::{ContentHash, Made, SimRng};
 
-use super::{Director, DirectorConfig, DirectorStats, Pick, Refusals, RoomId, RoomSeats, pick};
+use super::{
+    Client, Director, DirectorConfig, DirectorStats, Pick, Refusals, RoomId, RoomSeats, Stage, pick,
+};
 use crate::room::testing::Dots;
 use crate::room::wire::{ClientMsg, Frame, PROTOCOL, Refusal};
 use crate::room::{Outbox, RoomGame, Seat};
@@ -549,4 +551,29 @@ fn a_client_its_room_lets_go_for_its_resyncs_is_counted_and_may_come_back() {
     // Linked again, it greets and plays as any client.
     play(&mut d, 0);
     assert!(d.room_of(PeerId(0)).is_some());
+}
+
+#[test]
+fn an_allowance_refills_a_catch_up_in_ten_seconds_and_stops_at_its_floor() {
+    let mut client = Client {
+        stage: Stage::Greeted,
+        quiet: 0,
+        msgs: 0,
+        second_left: 0,
+        spent: 0,
+    };
+    for _ in 0..4 {
+        assert_eq!(client.wait_s::<Dots>(), None);
+        client.spend::<Dots>();
+    }
+    assert_eq!(client.wait_s::<Dots>(), Some(10));
+    client.spent -= of(10) - 1;
+    assert_eq!(client.wait_s::<Dots>(), Some(1), "a step short");
+    client.spent -= 1;
+    assert_eq!(client.wait_s::<Dots>(), None);
+    // However many it is sent, it owes 4 at most.
+    for _ in 0..100 {
+        client.spend::<Dots>();
+    }
+    assert_eq!(client.wait_s::<Dots>(), Some(50));
 }

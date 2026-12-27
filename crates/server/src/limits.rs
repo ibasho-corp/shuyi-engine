@@ -3,6 +3,10 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+/// The time in which an address gains `per_ip` more new links.
+const GAIN_TIME: Duration = Duration::from_secs(40);
 
 /// Why a socket was turned away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +29,9 @@ pub(crate) struct Admission {
 struct Open {
     all: usize,
     by_addr: HashMap<IpAddr, u32>,
+    /// Each address whose allowance of new links isn't full, with when it
+    /// is full again.
+    links: HashMap<IpAddr, Instant>,
 }
 
 impl Open {
@@ -36,6 +43,26 @@ impl Open {
         }
         *count += 1;
         true
+    }
+
+    /// Takes one new link from `addr`'s allowance, unless none is left: it
+    /// holds `2 * per_ip`, and gains `per_ip` each [`GAIN_TIME`].
+    fn take_link(&mut self, addr: IpAddr, per_ip: u32, now: Instant) -> bool {
+        self.forget_full(now);
+        let one = GAIN_TIME / per_ip.max(1);
+        let most = one * per_ip.saturating_mul(2);
+        let key = group(addr);
+        let full_at = self.links.get(&key).copied().unwrap_or(now) + one;
+        if per_ip == 0 || full_at.duration_since(now) > most {
+            return false;
+        }
+        self.links.insert(key, full_at);
+        true
+    }
+
+    /// Forgets each address whose allowance of new links is full at `now`.
+    fn forget_full(&mut self, now: Instant) {
+        self.links.retain(|_, full_at| *full_at > now);
     }
 
     fn give_back(&mut self, addr: IpAddr) {
@@ -69,6 +96,17 @@ impl Admission {
             per_ip,
             open: Mutex::new(Open::default()),
         })
+    }
+
+    /// Takes one new player's link from `addr`'s allowance at `now`; false
+    /// when `addr` has opened too many lately.
+    pub(crate) fn link(&self, addr: IpAddr, now: Instant) -> bool {
+        self.lock().take_link(addr, self.per_ip, now)
+    }
+
+    /// Forgets the addresses whose allowance of new links is full at `now`.
+    pub(crate) fn forget_full(&self, now: Instant) {
+        self.lock().forget_full(now);
     }
 
     /// The sockets open.

@@ -4,10 +4,11 @@ use std::time::Duration;
 
 use shuyi_net::director::DirectorConfig;
 use shuyi_net::room::testing::Dots;
-use shuyi_server::ServerConfig;
+use shuyi_server::{Proxy, ProxyHeader, ServerConfig};
 use tokio::time::{Instant, sleep};
+use tokio_tungstenite::tungstenite::Error;
 
-use crate::common::{PATIENCE, Running, Ws, connect, get, refusal};
+use crate::common::{PATIENCE, Running, Ws, connect, connect_with, get, refusal, stats_reach};
 
 /// Links `n` sockets, each of which must come in.
 async fn link(addr: std::net::SocketAddr, n: usize) -> Vec<Ws> {
@@ -72,4 +73,28 @@ async fn a_socket_past_max_conns_is_answered_busy() {
     assert_eq!(refusal(server.addr).await, 503);
     assert!(connect(server.addr).await.is_err());
     assert_eq!(held.len(), 3);
+}
+
+#[tokio::test]
+async fn the_ninth_link_one_address_opens_in_a_row_is_refused() {
+    let config = ServerConfig::new()
+        .with_director(patient())
+        .with_behind_proxy(Some(Proxy::new(ProxyHeader::XForwardedFor)));
+    assert_eq!(config.per_ip(), 4);
+    let server = Running::start(config, Dots);
+    let one = [("X-Forwarded-For", "203.0.113.7")];
+    for k in 0..8 {
+        let ws = connect_with(server.addr, &one)
+            .await
+            .unwrap_or_else(|e| panic!("link {k}: {e}"));
+        drop(ws);
+        // Gone at the server too: only the socket that asks is left.
+        stats_reach(server.addr, "/connections", 1).await;
+    }
+    match connect_with(server.addr, &one).await {
+        Err(Error::Http(answer)) => assert_eq!(answer.status(), 429),
+        other => panic!("the ninth link: {:?}", other.map(|_| "came in")),
+    }
+    let other = [("X-Forwarded-For", "203.0.113.8")];
+    assert!(connect_with(server.addr, &other).await.is_ok());
 }
