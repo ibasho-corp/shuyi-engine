@@ -18,6 +18,7 @@
 - **Extended by [ADR-0149](0149-the-docs-maps-rows-as-checked-rules-with-a-waiver-line.md):** (its `api` job, whose `Book:` rule stays as it is)
 - **Extended by [ADR-0169](0169-the-change-feed-a-pull-on-the-site.md):** §6 (who reads the `Breaking:` lines: any game, through the feed; ADR-0045 stays for Nick's own repositories; the change feed carries the lines to every game)
 - **Extended by [ADR-0254](0254-version-policy.md):** §6 (what else needs a `Breaking:` line: formats, golden values, codes, stored records)
+- **Extended by [ADR-0265](0265-release-api-checked-against-crates-io.md):** §9 (the baseline it left to the first release)
 <!-- /changed-by -->
 
 ## Context

@@ -18,6 +18,7 @@
 - **Extended by [ADR-0258](0258-packages-hold-what-their-build-reads.md):** §1 and §4 (the packages are compiled before the token exists, and nothing is compiled beside it)
 - **Extended by [ADR-0261](0261-a-game-on-the-engine-from-crates-io.md):** §1 (a rehearsal builds the released form, and `installs` builds a game from crates.io)
 - **Amended by [ADR-0262](0262-a-releases-text-says-what-it-is.md):** §8 (what the Release's text is)
+- **Extended by [ADR-0265](0265-release-api-checked-against-crates-io.md):** (a job before the draft)
 <!-- /changed-by -->
 
 ## Context

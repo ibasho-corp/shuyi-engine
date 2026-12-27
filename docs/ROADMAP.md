@@ -2225,7 +2225,7 @@ The parked ones are under *Parked* below.
 
 | Ticket | What |
 | ------ | ---- |
-| 2028 | Each release after the first checked against the last version on crates.io (after 2005 and 2040's complete API catalog) |
+| 2028 (done) | Each release after the first checked against the last version on crates.io (after 2005 and 2040's complete API catalog) |
 | 2029 | Capture plans that play a session record: the real window checked against the raster on a recorded session's frames |
 | 2135 | `Sequence` and `Points` in `shuyi_core::ease` (after 2109) |
 | 2136 (done) | The motions written by hand moved onto 2109's ease: the grid cursor's pulse, music fades and `Pan` |
