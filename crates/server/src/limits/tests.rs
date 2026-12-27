@@ -76,6 +76,31 @@ fn a_socket_of_the_proxy_counts_by_the_address_it_names() {
 }
 
 #[test]
+fn an_address_opens_twice_its_cap_at_once_and_its_cap_each_40_seconds() {
+    let admission = Admission::new(200, 4);
+    let start = Instant::now();
+    let at = |seconds| start + Duration::from_secs(seconds);
+    let one = ip("198.51.100.1");
+    for n in 0..8 {
+        assert!(admission.link(one, start), "link {n}");
+    }
+    assert!(!admission.link(one, start));
+    assert!(admission.link(ip("198.51.100.2"), start), "another address");
+    assert!(!admission.link(one, at(9)));
+    assert!(admission.link(one, at(10)), "one each 10 seconds");
+    assert!(!admission.link(one, at(10)));
+    // Full again 80 seconds after its last link, and then forgotten.
+    admission.forget_full(at(89));
+    assert_eq!(admission.lock().links.len(), 1);
+    admission.forget_full(at(90));
+    assert!(admission.lock().links.is_empty());
+    for n in 0..8 {
+        assert!(admission.link(one, at(1_000)), "link {n}: full, no more");
+    }
+    assert!(!admission.link(one, at(1_000)));
+}
+
+#[test]
 fn an_ipv6_address_counts_as_its_64() {
     assert_eq!(group(ip("2001:db8:1:2:aaaa::1")), ip("2001:db8:1:2::"));
     assert_eq!(group(ip("203.0.113.7")), ip("203.0.113.7"));

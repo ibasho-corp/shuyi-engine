@@ -411,3 +411,161 @@ fn a_hundred_thousand_seeded_operations_keep_the_directors_invariants() {
     assert!(refused.busy > 0 && refused.other_build > 0);
     assert!(refused.protocol > 0 && refused.flood > 0);
 }
+
+/// The step frames' and the catch-ups' bytes one client was sent.
+#[derive(Default)]
+struct Cost {
+    catch_ups: usize,
+    largest: usize,
+    /// Every byte but the step frames'.
+    rest: usize,
+}
+
+/// A director whose room is full: the client [`ONE`], welcomed a second
+/// ago and in no room yet, and every other seat's player.
+struct Crowd {
+    director: Director<Dots>,
+    out: Outbox,
+    steps: u32,
+    cost: Cost,
+}
+
+const ONE: PeerId = PeerId(1);
+
+impl Crowd {
+    fn new() -> Self {
+        let mut crowd = Self {
+            director: Director::new(DirectorConfig::new(), Dots, made(), 7),
+            out: Outbox::new(),
+            steps: 0,
+            cost: Cost::default(),
+        };
+        for peer in 1..=Dots::SEATS {
+            let peer = PeerId(u32::try_from(peer).unwrap_or(0));
+            crowd.director.on_event(NetEvent::Connected(peer));
+            crowd.say(peer, &ClientMsg::hello(made()));
+            if peer != ONE {
+                crowd.say(peer, &ClientMsg::Play);
+            }
+        }
+        for _ in 0..Dots::STEPS_PER_SECOND {
+            crowd.step();
+        }
+        crowd.cost = Cost::default();
+        crowd
+    }
+
+    fn say(&mut self, peer: PeerId, msg: &ClientMsg) {
+        self.director.on_event(NetEvent::Message {
+            peer,
+            channel: Channel::Reliable,
+            bytes: msg.encode(),
+        });
+    }
+
+    /// One step, the other players having said they are there once a
+    /// second.
+    fn step(&mut self) {
+        self.steps += 1;
+        if self.steps.is_multiple_of(Dots::STEPS_PER_SECOND) {
+            for peer in 2..=Dots::SEATS {
+                let peer = PeerId(u32::try_from(peer).unwrap_or(0));
+                self.say(peer, &ClientMsg::Alive);
+            }
+        }
+        self.out.clear();
+        self.director.step(&mut self.out);
+        assert!(!self.out.drop.contains(&ONE), "let go");
+        for (peer, frame) in &self.out.frames {
+            if *peer != ONE {
+                continue;
+            }
+            let bytes = frame.encode().len();
+            match frame {
+                Frame::Joined { .. } => {
+                    self.cost.catch_ups += 1;
+                    self.cost.largest = self.cost.largest.max(bytes);
+                    self.cost.rest += bytes;
+                }
+                Frame::Step { .. } => {}
+                _ => self.cost.rest += bytes,
+            }
+        }
+    }
+}
+
+#[test]
+fn leaving_and_playing_each_step_gets_a_bounded_number_of_catch_ups() {
+    let mut crowd = Crowd::new();
+    for _ in 0..300 {
+        crowd.say(ONE, &ClientMsg::Leave);
+        crowd.say(ONE, &ClientMsg::Play);
+        crowd.step();
+    }
+    let Cost {
+        catch_ups,
+        largest,
+        rest,
+    } = crowd.cost;
+    // Four to start with, and one each 10 seconds of the 20.
+    assert!((4..=6).contains(&catch_ups), "{catch_ups} catch-ups");
+    assert!(rest < 7 * largest, "{rest} bytes, {largest} the largest");
+    assert_eq!(crowd.director.stats().refused.flood, 0);
+    assert!(crowd.director.stats().refused.too_often > 0);
+    assert_eq!(crowd.director.stats().refused.busy, 0);
+}
+
+#[test]
+fn resyncing_and_starting_over_owes_the_catch_ups_it_took() {
+    let mut crowd = Crowd::new();
+    let second = Dots::STEPS_PER_SECOND;
+    // Each 6 seconds: play, four resyncs a second apart, and leave.
+    for step in 0..1_200 {
+        match step % (6 * second) {
+            0 => crowd.say(ONE, &ClientMsg::Play),
+            at if at == 5 * second + 1 => crowd.say(ONE, &ClientMsg::Leave),
+            at if at % second == 0 && at <= 4 * second => crowd.say(ONE, &ClientMsg::Resync),
+            at if at % second == 2 => crowd.say(ONE, &ClientMsg::Alive),
+            _ => {}
+        }
+        crowd.step();
+    }
+    let catch_ups = crowd.cost.catch_ups;
+    // 4, one each 10 seconds of the 80, and a debt of 4.
+    assert!((5..=16).contains(&catch_ups), "{catch_ups} catch-ups");
+}
+
+#[test]
+fn a_player_refused_for_starting_over_too_often_is_seated_after_the_wait() {
+    let mut crowd = Crowd::new();
+    for _ in 0..4 {
+        crowd.say(ONE, &ClientMsg::Play);
+        crowd.step();
+        crowd.say(ONE, &ClientMsg::Leave);
+        crowd.step();
+    }
+    crowd.say(ONE, &ClientMsg::Play);
+    crowd.step();
+    let wait = crowd
+        .out
+        .frames
+        .iter()
+        .find_map(|(peer, frame)| match frame {
+            Frame::Refused {
+                why: Refusal::Busy { retry_after_s },
+            } if *peer == ONE => Some(*retry_after_s),
+            _ => None,
+        });
+    let wait = wait.expect("refused");
+    assert!((1..=10).contains(&wait), "{wait} s");
+    assert_eq!(crowd.director.room_of(ONE), None);
+    for step in 0..u32::from(wait) * Dots::STEPS_PER_SECOND {
+        if step % Dots::STEPS_PER_SECOND == 0 {
+            crowd.say(ONE, &ClientMsg::Alive);
+        }
+        crowd.step();
+    }
+    crowd.say(ONE, &ClientMsg::Play);
+    crowd.step();
+    assert!(crowd.director.room_of(ONE).is_some(), "seated");
+}

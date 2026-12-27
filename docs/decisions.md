@@ -4696,3 +4696,17 @@ minor release. Asked "Should 3052 count as a fix, so the release stays
 What follows for the tools is the session's reading, not Nick's words: the
 check at the tag warns about a new feature in a patch and names its ticket,
 and it still refuses a patch that holds a break. 4726 builds it so.
+
+## 2026-12-27: the online play fix joins 0.1.1
+
+Source: Nick, told that 0.1.1's introduction still warns of the online play
+bug (2654):
+
+> "wait why, fix it"
+
+`D-2026-12-23.2` kept 2654 out of 0.1.0, and 0.1.0 shipped with the bug
+named.
+
+**Rule:** `D-2026-12-27.1` (releases, networking) 2654 is in 0.1.1, and the
+release (4727) waits for it. `D-2026-12-26.1`'s condition holds for it: a
+game made on 0.1.0 still works with no edit.

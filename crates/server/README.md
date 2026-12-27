@@ -9,10 +9,9 @@ crate is the I/O around them: tokio on one thread, the sockets and the
 clock. It holds no rule, and never a window: `tools/layers.ron` keeps
 `shuyi-app`, `shuyi-ui` and macroquad out of it.
 
-**Not for the open internet yet.** A client that leaves and joins again, or
-opens links again and again, can make a server send a round's whole history
-each step. Keep a server off the open internet until the release that fixes
-this.
+A server may face the open internet from 0.1.1: what a client can make it
+send again, by leaving and joining or by opening links, is bounded. Keep a
+0.1.0 server off the open internet, where it isn't.
 
 A game owns its server binary. It reads its settings, often a RON file
 (`ServerConfig::from_ron`), and calls `shuyi_server::run(config, game)`,

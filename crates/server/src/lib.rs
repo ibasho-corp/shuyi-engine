@@ -3,11 +3,6 @@
 //! port. The rooms and the director are `shuyi-net`'s, pure; this crate is
 //! the sockets and the clock around them. It never holds a rule.
 //!
-//! **Not for the open internet yet.** A client that leaves and joins again,
-//! or opens links again and again, can make a server send a round's whole
-//! history each step. Keep a server off the open internet until the release
-//! that fixes this.
-//!
 //! A game's own server binary reads its settings and calls [`run`], which
 //! blocks until a SIGTERM or a Ctrl-C:
 //!
@@ -53,6 +48,7 @@
 //! | `director.refused.other_build`, `.busy`, `.protocol` | Clients refused for another build, for every room being full, and for another protocol or no `Hello` first |
 //! | `director.refused.flood` | Players cut for sending past the messages a second |
 //! | `director.refused.desynced` | Players let go for asking past their catch-ups in a round |
+//! | `director.refused.too_often` | `Play`s refused because the player had no catch-up left in its allowance |
 //!
 //! # The limits
 //!
@@ -64,12 +60,26 @@
 //! [`queue_max`](ServerConfig::queue_max) frames waiting for a player
 //! that stopped reading. A socket past a cap is closed at once.
 //!
+//! What a client can make the server send again is bounded too. Each
+//! catch-up holds a round's whole history, so the director gives each link
+//! an allowance of them
+//! ([`director`](shuyi_net::director), *Starting over is bounded*). And an
+//! address may open `2 * per_ip` player's links at once, and gains `per_ip`
+//! more each 40 seconds (with the default 4, one each 10 seconds); past
+//! that, a link is answered `429`.
+//!
+//! A server may face the open internet from 0.1.1. 0.1.0's may not: a
+//! client that leaves and joins again, over and over, can make it send a
+//! round's whole history each step.
+//!
 //! Behind a proxy every visitor comes from the proxy's one address, so
 //! `per_ip` 4 would let four players in all: set
 //! [`behind_proxy`](ServerConfig::with_behind_proxy) to the proxy's own
 //! addresses and its header, and the address the proxy wrote counts
 //! instead. Addresses are kept in memory for the counts only, never
-//! logged or written.
+//! logged or written: while a socket of one is open, and after its last new
+//! link until its allowance is full again (80 seconds at most), plus up to a
+//! minute until the server next forgets the full ones.
 //!
 //! # Its log
 //!
