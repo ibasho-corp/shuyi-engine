@@ -20,7 +20,9 @@
 //! isn't deterministic from one that asks to cost the server, and treats
 //! both alike. A client bounds its own queue at [`FAR_BEHIND`] steps and
 //! resyncs past it, and tells its game at its [`CATCH_UPS`]-th resync of
-//! a round ([`Advance::Desynced`]).
+//! a round ([`Advance::Desynced`]). Leaving and joining again starts those
+//! counts afresh, so a [`Director`](crate::director::Director) also gives
+//! each client an allowance of catch-ups that outlives leaving.
 //!
 //! The room is pure: no I/O, no clock, no floats. A host (a server's
 //! socket loop, or a test over [`MemoryNetwork`](crate::MemoryNetwork))

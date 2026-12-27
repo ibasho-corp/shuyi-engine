@@ -26,12 +26,9 @@ resync. This ticket puts that binary on a free VM that Nick owns,
 behind TLS, so the GitHub Pages web build (2790) can reach it over
 `wss://`.
 
-2654 comes first. A catch-up also goes on every join, so it is not rare:
-a client that sends `Leave` and `Play` each step is sent the round's whole
-history each step. By arithmetic from ADR-0155 that is up to 480 KB/s a
-link at a round's end, and about half that on average, so the four links
-of one address could spend 2640's 1 TB budget in about 12 days. No limit
-or counter of the server sees it.
+**From 2654 (done):** what a client can make the server send again, by
+leaving and joining or by opening links, is bounded, so a server may face
+the internet from 0.1.1.
 
 **Research of 2026-11-25** (recorded here and in the hosting ADR). Only Oracle
 Cloud Infrastructure (OCI) Always Free has both a VM that is always on
