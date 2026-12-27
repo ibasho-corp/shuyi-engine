@@ -80,6 +80,7 @@
 //! - `cargo xtask tutorial-tries [--check] [<name>...]`
 //! - `cargo xtask exercises [--copy] [<step>...]`
 //! - `cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)`
+//! - `cargo xtask set-version <X.Y.Z>`
 //! - `cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]`
 //! - `cargo xtask golden --bless`
 //! - `cargo xtask seed-target --into <worktree>`
@@ -164,6 +165,8 @@ mod release_api;
 mod rustdoc_index;
 #[cfg(feature = "engine")]
 mod script;
+#[cfg(feature = "engine")]
+mod set_version;
 mod siblings;
 mod site_data;
 #[cfg(feature = "engine")]
@@ -433,6 +436,7 @@ fn engine_command(name: &str) -> Option<Command> {
         "trim-targets" => trim_targets,
         "tutorial-steps" => tutorial_steps,
         "update-locks" => update_locks,
+        "set-version" => set_version,
         "seed-target" => seed_target,
         "tools-reuse" => |_, rest| tools_reuse_command(rest),
         _ => return None,
@@ -1801,6 +1805,23 @@ fn update_locks(root: &Path, args: &[String]) -> ExitCode {
             report("update-locks", &[], &[])
         }
         Err(errors) => report("update-locks", &errors, &[]),
+    }
+}
+
+/// `set-version <X.Y.Z>`: the engine's version raised everywhere.
+#[cfg(feature = "engine")]
+fn set_version(root: &Path, args: &[String]) -> ExitCode {
+    let [version] = args else {
+        return usage_error(DONT_FIT);
+    };
+    match set_version::run(root, version) {
+        Ok(done) => {
+            for line in done {
+                eprintln!("{line}");
+            }
+            report("set-version", &[], &[])
+        }
+        Err(errors) => report("set-version", &errors, &[]),
     }
 }
 
