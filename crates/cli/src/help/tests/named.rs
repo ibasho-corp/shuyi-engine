@@ -149,8 +149,8 @@ fn every_command_and_option_a_new_games_texts_name_exists() {
 fn an_option_the_command_lacks_fails_with_its_file_and_line() {
     let table = "# Rules\n\n| `cargo shuyi frame-png stage.png --script \"Enter Right\"` | x |\n";
     assert_eq!(
-        check("AGENTS.md", table),
-        ["AGENTS.md:3: `shuyi frame-png` has no option --script"]
+        check("a.md", table),
+        ["a.md:3: `shuyi frame-png` has no option --script"]
     );
 }
 
@@ -180,5 +180,5 @@ fn a_command_that_doesnt_exist_fails_in_a_templates_text_and_a_skills() {
 #[test]
 fn a_games_option_a_comment_and_a_piped_commands_options_pass() {
     let fine = "```sh\ncargo shuyi web --release --extra\ncargo shuyi frame-png a.png \\\n  --seed 3 | tee --append log # --nope\n```\n";
-    assert_eq!(check("README.md", fine), Vec::<String>::new());
+    assert_eq!(check("a.md", fine), Vec::<String>::new());
 }
