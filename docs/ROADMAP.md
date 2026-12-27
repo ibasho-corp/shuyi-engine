@@ -1500,7 +1500,7 @@ already. In each table the tickets the audit valued most come first.
 | 4299 | shuyi-cli's public API is what a game's tools name: its internal modules leave it, and a new public module needs a reason |
 | 4701 | Two PRs that change the tool contract no longer always conflict: `schemas/versions.json` goes |
 | 4702 | The sound gate stops comparing one build with itself, and what served quad-snd alone leaves it |
-| 4703 | `cargo xtask set-version 0.1.1` raises the engine's version everywhere at once, and docs/releasing.md says when to run it |
+| 4703 (done) | `cargo xtask set-version 0.1.1` raises the engine's version everywhere at once, and docs/releasing.md says when to run it |
 | 4704 (done) | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses |
 | 4705 | CI reuses an earlier run job by job: a merge whose tree its pull request tested, and a push that changes only tests |
 | 4706 | One fuzz job builds the fuzz crate once and runs its targets side by side, instead of a job and a build for each target |
