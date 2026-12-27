@@ -1177,6 +1177,7 @@ is done.
 | 2223 | Credits are the game's: every third-party file covered, and the credits in every build's notices |
 | 3050 (done) | Release a game from a tag: every target's package built in CI, a GitHub Release, and itch.io |
 | 3052 | The web shell: a download progress bar, and readable errors in place of a black page |
+| 4810 | The web page tells a device with touch and no keyboard that the game wants a keyboard or a controller |
 
 **The ecosystem:**
 

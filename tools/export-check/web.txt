@@ -13,5 +13,6 @@ pack-file.js
 page-files.js
 player-files.js
 sapp_jsutils.js
+shell.js
 sound.js
 storage.js

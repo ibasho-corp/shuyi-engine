@@ -68,16 +68,18 @@ What Shuyi does today (read 2026-10-24):
   changes; the system has no control that takes it out. On Linux,
   miniquad 0.4.11 can't read the window's state, and can't leave
   fullscreen at all (its X11 TODO, 3044's *Context*).
-- **What 3052's browser check saw** when the player left fullscreen
-  with the browser's own control: *(3052's PR writes it here if it
-  lands first.)*
-- **Either order with 3052:** if 3052 is done, its Completion notes
-  say what the setting showed, and its PR copied that into the line
-  above. Add one sentence to the fullscreen point of *Putting a web
-  build online* in `crates/cli/web/README.md`: leaving fullscreen with
-  the browser's own control turns the setting off. If not, nothing to
-  do for it here: 3052's by-hand check then checks that the setting
-  turns off, and its notes say so (its clause says so).
+- **From 3052 (done):** its browser check couldn't try this: the desktop
+  app's browser pane and CI's headless Chromium have no window to leave
+  fullscreen in. From the code, nothing reads the browser's state back,
+  so the setting stays on. This ticket's by-hand check therefore also
+  covers, on Hello, Grid's web build: that leaving fullscreen with the
+  browser's own control turns the setting off and the next toggle enters
+  at once (then add that sentence to the fullscreen point of *Putting a
+  web build online* in `crates/cli/web/README.md`, in place of its
+  "leaves the setting as it was"); and, in a cross-origin frame with that
+  section's `<iframe>` `allow`, that the Fullscreen setting fills the
+  screen and a controller works (3052 saw the game load and run in such a
+  frame, with no pad and no fullscreen).
 
 Why it matters:
 
