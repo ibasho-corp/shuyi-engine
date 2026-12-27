@@ -22,10 +22,14 @@ The workflow is `.github/workflows/release.yml`
   packages the crates; git ignores the copies. The same command copies the
   module catalog into `crates/shuyi/.package/`, for `shuyi modules` and
   `shuyi add` on a game that has no checkout (ADR-0261).
-- The version and `CHANGELOG.md` change at release time only: the
-  version is chosen from the `Breaking:` lines since the last tag, and
+- The version and `CHANGELOG.md` change at release time only, and
   `cargo xtask changelog` writes `CHANGELOG.md`. A ticket's PR edits
-  neither.
+  neither. Before 1.0, a break or a new feature since the last tag makes
+  a minor release, and bug fixes alone a patch
+  ([ADR-0264](adr/0264-a-new-feature-is-a-minor-release.md)): `cargo xtask
+  check-publish --bump` prints the next version and the tickets that make
+  it so. Nick can count a feature as a fix (`D-2026-12-26.2`), never a
+  break.
 - `CHANGELOG.md` is a file of the GitHub Release, not of the repository:
   the workflow writes it from the tags and the history. The Release's
   text (`cargo xtask changelog --format keep-a-changelog --release
@@ -92,7 +96,9 @@ A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
 
 1. `plan` runs `cargo xtask game-green` on the commit and `cargo xtask
    check-install --release` on its texts, then checks that the tag is `v`
-   and the workspace's version. `gates` checks what can go
+   and the workspace's version, and that a patch holds no break (`cargo
+   xtask check-publish --bump`, which only warns of a new feature in one).
+   `gates` checks what can go
    red after `main`'s CI was green: the advisories (`cargo deny`) and the
    crates' names on crates.io. Every other gate ran in that CI, which
    `game-green` requires.
@@ -194,8 +200,10 @@ its tests pinned to it, and this repository's own CI passed on it.
    install `shuyi-cli` from the repository outside the quick start's *Build
    the tools from source*.
 
-`release.yml` runs step 2's and step 5's commands first, and stops on a
-failure; in a rehearsal each is a warning. Steps 3 and 4 are a session's
+`release.yml` runs step 2's and step 5's commands first, then the
+version's check, and stops on a failure. In a rehearsal each is a
+warning, but a checkout with no release tag, which the version's check
+can't read, still stops it. Steps 3 and 4 are a session's
 work, not the workflow's: a release ticket's `blocked_by` holds their
 breaks.
 
@@ -224,8 +232,9 @@ new version and the rest are not.
    build, a wrong file in a package, a crate crates.io refuses):
    - Never change a version that is live.
    - Fix it on `main` with a ticket, as any change.
-   - Release the next patch version of **every** engine crate from the
-     fixed commit, all at one version. A crate that went out at the
+   - Release the next version of **every** engine crate from the fixed
+     commit, all at one version: the one `cargo xtask check-publish --bump`
+     prints, a minor if a break is on `main` by then. A crate that went out at the
      stopped version goes out again at the new one.
    - Once the new version is live, yank the stopped version of each
      crate that went out (`cargo yank --version <stopped> <crate>`),

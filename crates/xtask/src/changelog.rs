@@ -27,6 +27,8 @@ use crate::tickets::{
 };
 use crate::unnamed;
 
+pub(crate) mod bump;
+
 /// The repository, for the links to a ticket and a PR.
 pub(crate) const REPO_URL: &str = "https://github.com/ibasho-corp/shuyi-engine";
 /// A release post's introduction, if Nick or Claude wrote one, is
