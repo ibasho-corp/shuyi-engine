@@ -67,6 +67,9 @@ minimum Rust, which trails it (*What `rust-version` promises*, below).
    - **when the `api` job fails to read the new stable's rustdoc JSON**,
      move `SEMVER_CHECKS` to the release that reads it.
 
+   `release.yml`'s `cargo-semver-checks` line moves with `SEMVER_CHECKS`
+   too (a test keeps them equal).
+
    Run `cargo xtask api` once with the new pins.
 4. **Run the full `cargo xtask gates` on Windows with the GNU host and
    MSYS2**, as Nick's machine builds: the one change where the full run

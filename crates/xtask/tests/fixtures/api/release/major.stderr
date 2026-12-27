@@ -1,0 +1,11 @@
+    Building shuyi-core v0.1.0 (current)
+       Built [   2.158s] (current)
+     Parsing shuyi-core v0.1.0 (current)
+      Parsed [   0.048s] (current)
+     Parsing shuyi-core v0.1.0 (baseline, cached)
+      Parsed [   0.034s] (baseline)
+    Checking shuyi-core v0.1.0 -> v0.1.0 (assume patch change)
+     Checked [   0.090s] 229 checks: 228 pass, 1 fail, 0 warn, 31 skip
+
+     Summary semver requires new major version: 1 major and 0 minor checks failed
+    Finished [   3.573s] shuyi-core

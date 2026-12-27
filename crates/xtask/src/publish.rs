@@ -33,6 +33,7 @@ use std::process::Command;
 
 use serde::Deserialize;
 
+use crate::api::{Runner, System};
 use crate::layers::{Kind, is_shipped};
 
 #[cfg(test)]
@@ -509,21 +510,21 @@ pub fn missing_from_index(
         .collect()
 }
 
-/// Whether crates.io's sparse index has `name`, asked with `curl`.
-pub fn on_index(name: &str) -> Result<bool, String> {
+/// `name`'s file in crates.io's sparse index, asked with `curl`: its lines,
+/// or `None` when crates.io has no such crate. Any other answer than those
+/// two is an error.
+pub fn index_file(root: &Path, name: &str, runner: &dyn Runner) -> Result<Option<String>, String> {
     let url = format!("{INDEX}/{}", index_path(name));
-    let null = if cfg!(windows) { "NUL" } else { "/dev/null" };
-    let output = Command::new("curl")
-        .args(["-sS", "-o", null, "-w", "%{http_code}", &url])
-        .output()
-        .map_err(|e| format!("curl does not run: {e}"))?;
-    let code = String::from_utf8_lossy(&output.stdout);
+    let ran = runner.run(root, "curl", &["-sS", "-w", "\n%{http_code}", &url])?;
+    let (body, code) = ran.stdout.rsplit_once('\n').unwrap_or(("", &ran.stdout));
     match code.trim() {
-        "200" => Ok(true),
-        "404" => Ok(false),
-        other => Err(format!(
-            "{url} answered {other:?}: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )),
+        "200" if ran.ok => Ok(Some(body.to_string())),
+        "404" if ran.ok => Ok(None),
+        other => Err(format!("{url} answered {other:?}: {}", ran.stderr.trim())),
     }
+}
+
+/// Whether crates.io's sparse index has `name`.
+pub fn on_index(name: &str) -> Result<bool, String> {
+    index_file(Path::new("."), name, &System).map(|file| file.is_some())
 }

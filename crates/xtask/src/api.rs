@@ -86,7 +86,11 @@ impl Features {
     /// baseline and the current version both, so it takes those both
     /// manifests have: an item behind a feature new on one side is an
     /// addition or a removal in the listing.
-    fn semver_args(self, head: &HashSet<String>, base: &HashSet<String>) -> Vec<&'static str> {
+    pub(crate) fn semver_args(
+        self,
+        head: &HashSet<String>,
+        base: &HashSet<String>,
+    ) -> Vec<&'static str> {
         self.args("--only-explicit-features", |name| {
             head.contains(name) && base.contains(name)
         })
@@ -341,7 +345,7 @@ const BASE_TARGET_DIR: &str = "target/api-base-target";
 /// `.claude/worktrees/` on Windows a build script's path there passed 259
 /// characters, and Windows starts no program at a longer path, even with
 /// long paths on: the build failed with "could not execute process".
-const SEMVER_TARGET_DIR: &str = "target/api-semver";
+pub(crate) const SEMVER_TARGET_DIR: &str = "target/api-semver";
 
 /// The folders of the book: its words and its code. A change to the public
 /// API that changes a file under one of them needs no `Book:` line.
@@ -669,23 +673,13 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
 /// An error for each tool that is missing or at another version, with the
 /// line that installs it.
 pub fn missing_tools(root: &Path, runner: &dyn Runner) -> Vec<String> {
-    let mut missing = Vec::new();
-    for (subcommand, package, version) in [
-        ("semver-checks", "cargo-semver-checks", SEMVER_CHECKS),
-        ("public-api", "cargo-public-api", PUBLIC_API),
-    ] {
-        let install = format!("cargo install --locked {package}@{version}");
-        match runner.run(root, "cargo", &[subcommand, "--version"]) {
-            Ok(ran) if ran.ok && ran.stdout.trim() == format!("{package} {version}") => {}
-            Ok(ran) if ran.ok => missing.push(format!(
-                "this check needs {package} {version}, not `{}`; install it with:\n    {install}",
-                ran.stdout.trim()
-            )),
-            _ => missing.push(format!(
-                "{package} {version} is not installed; install it with:\n    {install}"
-            )),
-        }
-    }
+    let mut missing: Vec<String> = [
+        missing_semver_checks(root, runner),
+        missing_cargo_tool(root, runner, "public-api", "cargo-public-api", PUBLIC_API),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     let has_nightly = runner
         .run(root, "rustup", &["toolchain", "list"])
         .is_ok_and(|ran| ran.ok && ran.stdout.lines().any(is_the_nightly));
@@ -696,6 +690,38 @@ pub fn missing_tools(root: &Path, runner: &dyn Runner) -> Vec<String> {
         ));
     }
     missing
+}
+
+/// The error when `cargo-semver-checks` is not at [`SEMVER_CHECKS`]: all
+/// `cargo xtask release-api` needs.
+pub fn missing_semver_checks(root: &Path, runner: &dyn Runner) -> Option<String> {
+    missing_cargo_tool(
+        root,
+        runner,
+        "semver-checks",
+        "cargo-semver-checks",
+        SEMVER_CHECKS,
+    )
+}
+
+fn missing_cargo_tool(
+    root: &Path,
+    runner: &dyn Runner,
+    subcommand: &str,
+    package: &str,
+    version: &str,
+) -> Option<String> {
+    let install = format!("cargo install --locked {package}@{version}");
+    match runner.run(root, "cargo", &[subcommand, "--version"]) {
+        Ok(ran) if ran.ok && ran.stdout.trim() == format!("{package} {version}") => None,
+        Ok(ran) if ran.ok => Some(format!(
+            "this check needs {package} {version}, not `{}`; install it with:\n    {install}",
+            ran.stdout.trim()
+        )),
+        _ => Some(format!(
+            "{package} {version} is not installed; install it with:\n    {install}"
+        )),
+    }
 }
 
 /// Whether a line of `rustup toolchain list` is [`NIGHTLY`], for any host.
@@ -1142,17 +1168,37 @@ fn semver(
         &args,
         &[("CARGO_TARGET_DIR", target_dir.as_ref())],
     )?;
-    parse_semver(krate, &ran)
+    match parse_semver(krate, &ran)? {
+        (findings, None | Some(Bump::Major)) => Ok(findings),
+        // `--release-type minor` can only ask for a major.
+        (_, Some(Bump::Minor)) => Err(format!(
+            "`cargo semver-checks` asked {krate} for a new minor version, which \
+             `--release-type minor` already is"
+        )),
+    }
 }
 
-/// The findings in what `cargo semver-checks` printed. A run that failed
-/// without saying a major version is needed (a build error, a tool error)
-/// is an error, never "no break".
-pub fn parse_semver(krate: &str, ran: &Ran) -> Result<Vec<Finding>, String> {
+/// The version step `cargo semver-checks` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bump {
+    Minor,
+    Major,
+}
+
+/// The findings in what `cargo semver-checks` printed, and the step its
+/// `Summary` line asks for. A run that failed without asking for one (a
+/// build error, a tool error) is an error, never "no break".
+pub fn parse_semver(krate: &str, ran: &Ran) -> Result<(Vec<Finding>, Option<Bump>), String> {
     let findings = failures(&ran.stdout);
-    let needs_major = ran.stderr.contains("semver requires new major version");
-    match (ran.ok, findings.is_empty(), needs_major) {
-        (true, true, false) | (false, false, true) => Ok(findings),
+    let asks = [("major", Bump::Major), ("minor", Bump::Minor)]
+        .into_iter()
+        .find(|(word, _)| {
+            ran.stderr
+                .contains(&format!("semver requires new {word} version"))
+        })
+        .map(|(_, bump)| bump);
+    match (ran.ok, findings.is_empty(), asks) {
+        (true, true, None) | (false, false, Some(_)) => Ok((findings, asks)),
         _ => Err(format!(
             "`cargo semver-checks` failed on {krate} without naming a break:\n{}",
             ran.stderr.trim_end()

@@ -102,7 +102,9 @@ A pushed tag `vX.Y.Z` runs `release.yml`. A failure stops it there:
    `gates` checks what can go
    red after `main`'s CI was green: the advisories (`cargo deny`) and the
    crates' names on crates.io. Every other gate ran in that CI, which
-   `game-green` requires.
+   `game-green` requires. `release-api` runs step 7's check, and a
+   refusal stops the run before anything is attested (a warning in a
+   rehearsal).
 2. The files are built from nothing, with no cache, and `package` runs
    `cargo publish --dry-run`, which compiles every crate from its own
    package. `draft` writes one `SHA256SUMS`, attests every
@@ -218,11 +220,18 @@ its tests pinned to it, and this repository's own CI passed on it.
    `llms-full.txt`. None may say that the engine isn't released, or
    install `shuyi-cli` from the repository outside the quick start's *Build
    the tools from source*.
+7. **`cargo xtask release-api --version <X.Y.Z>` passes** at the release
+   commit, with the network: each crate against its last version on
+   crates.io, so the version holds its breaks
+   ([ADR-0265](adr/0265-release-api-checked-against-crates-io.md)). If the
+   tag's run refuses the release, nothing was published: raise the version
+   and tag again.
 
 `release.yml` runs step 3's and step 6's commands first, then the
-version's check, and stops on a failure. In a rehearsal each is a
-warning, but a checkout with no release tag, which the version's check
-can't read, still stops it. Steps 4 and 5 are a session's
+version's check, and step 7's in a job of its own, and stops on a
+failure. In a rehearsal each is a warning, but a checkout with no release
+tag, which the version's check can't read, still stops it. Steps 4 and 5
+are a session's
 work, not the workflow's: a release ticket's `blocked_by` holds their
 breaks.
 
@@ -255,6 +264,11 @@ new version and the rest are not.
      commit, all at one version: the one `cargo xtask check-publish --bump`
      prints, a minor if a break is on `main` by then. A crate that went out at the
      stopped version goes out again at the new one.
+   - The release check compares a crate that went out with its stopped
+     version, so it refuses a next patch that removes or changes what
+     that version added. Keep it as it was in the fix, or release the next
+     minor instead. Decide before the tag, and don't yank first to get
+     past the check.
    - Once the new version is live, yank the stopped version of each
      crate that went out (`cargo yank --version <stopped> <crate>`),
      so no new game resolves a half set.

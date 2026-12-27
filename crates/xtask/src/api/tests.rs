@@ -408,20 +408,26 @@ fn a_crate_new_in_the_head_adds_every_item() {
 
 #[test]
 fn a_pass_has_no_finding() {
-    assert_eq!(parse_semver("shuyi-core", &fixture("pass")), Ok(Vec::new()));
+    assert_eq!(
+        parse_semver("shuyi-core", &fixture("pass")),
+        Ok((Vec::new(), None))
+    );
 }
 
 #[test]
 fn one_finding_names_its_lint_and_items() {
     assert_eq!(
         parse_semver("shuyi-core", &fixture("one-finding")),
-        Ok(vec![finding(
-            "function_missing",
-            &[
-                "function shuyi_core::hash::state_hash",
-                "function shuyi_core::state_hash"
-            ]
-        )])
+        Ok((
+            vec![finding(
+                "function_missing",
+                &[
+                    "function shuyi_core::hash::state_hash",
+                    "function shuyi_core::state_hash"
+                ]
+            )],
+            Some(Bump::Major)
+        ))
     );
 }
 
@@ -429,25 +435,55 @@ fn one_finding_names_its_lint_and_items() {
 fn findings_in_two_lints() {
     assert_eq!(
         parse_semver("shuyi-core", &fixture("two-lints")),
-        Ok(vec![
-            finding(
-                "function_missing",
-                &[
-                    "function shuyi_core::hash::state_hash",
-                    "function shuyi_core::state_hash",
-                    "function shuyi_core::text::split_tokens",
-                    "function shuyi_core::split_tokens",
-                ]
-            ),
-            finding(
-                "struct_missing",
-                &[
-                    "struct shuyi_core::rng::ScriptedRng",
-                    "struct shuyi_core::ScriptedRng"
-                ]
-            ),
-        ])
+        Ok((
+            vec![
+                finding(
+                    "function_missing",
+                    &[
+                        "function shuyi_core::hash::state_hash",
+                        "function shuyi_core::state_hash",
+                        "function shuyi_core::text::split_tokens",
+                        "function shuyi_core::split_tokens",
+                    ]
+                ),
+                finding(
+                    "struct_missing",
+                    &[
+                        "struct shuyi_core::rng::ScriptedRng",
+                        "struct shuyi_core::ScriptedRng"
+                    ]
+                ),
+            ],
+            Some(Bump::Major)
+        ))
     );
+}
+
+/// The captures of a release check (ticket 2028): `--release-type patch`
+/// asks for a major or a minor, as its `Summary` line says.
+#[test]
+fn the_summary_line_says_which_version_is_asked() {
+    for (stdout, stderr, asks) in [
+        (
+            include_str!("../../tests/fixtures/api/release/major.stdout"),
+            include_str!("../../tests/fixtures/api/release/major.stderr"),
+            Bump::Major,
+        ),
+        (
+            include_str!("../../tests/fixtures/api/release/minor.stdout"),
+            include_str!("../../tests/fixtures/api/release/minor.stderr"),
+            Bump::Minor,
+        ),
+    ] {
+        let ran = Ran {
+            ok: false,
+            stdout: stdout.to_string(),
+            stderr: stderr.to_string(),
+        };
+        let (findings, asked) = parse_semver("shuyi-core", &ran).unwrap();
+        assert_eq!(asked, Some(asks));
+        assert_eq!(findings.len(), 1);
+    }
 }
 
 #[test]

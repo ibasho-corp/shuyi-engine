@@ -55,7 +55,7 @@ request that changes a script of the macOS test leg runs that leg.
 `the_scripts_that_check_a_download_use_the_sha256_script` holds that
 `install-tool.sh` and `setup-zola.sh` really check their hash.
 
-**Either order with 2028:** if 2028 is done, its `release-api` job keeps `scripts/install-tool.sh`; if not, 2028 uses that script because it retries and checks the hash, with no rule to hold it.
+**From 2028 (done):** its `release-api` job in `release.yml` installs through `scripts/install-tool.sh`, which retries and checks the hash; keep it.
 
 **Either order with 3590:** if 3590 is done, its loop round the Windows sound driver's download stays; if not, this ticket's list holds that download's `618` line, and 3590 leaves the loop out.
 
