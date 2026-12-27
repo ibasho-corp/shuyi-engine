@@ -1176,7 +1176,8 @@ is done.
 | 3354 | The identity on the web: the page's icons, and its title from `app.name` (split from 3049) |
 | 2223 | Credits are the game's: every third-party file covered, and the credits in every build's notices |
 | 3050 (done) | Release a game from a tag: every target's package built in CI, a GitHub Release, and itch.io |
-| 3052 | The web shell: a download progress bar, and readable errors in place of a black page |
+| 3052 (done) | The web shell: a download progress bar, and readable errors in place of a black page |
+| 4810 | The web page tells a device with touch and no keyboard that the game wants a keyboard or a controller |
 
 **The ecosystem:**
 
@@ -1451,7 +1452,7 @@ already. In each table the tickets the audit valued most come first.
 | 4590 | A playtest plan adds lines of its own to the report: notes on the stage, and a table worked out from an entrant's tries |
 | 4591 | Two agents in one checkout: a second export waits for the first instead of deleting its files, and start says when it waits for another build |
 | 4592 (done) | Investigate the debug heap counter's cost when threads allocate at once, and choose a way that keeps a game's tests fast |
-| 4593 | `check` and `verify` fail on every data file the engine refuses, also one a game reads itself, and name the file, the key and the line |
+| 4593 (done) | `check` and `verify` fail on every data file the engine refuses, also one a game reads itself, and name the file, the key and the line |
 
 **Developing the engine: CI, build, tests, gates and what a session reads:**
 
@@ -1519,7 +1520,7 @@ already. In each table the tickets the audit valued most come first.
 | 4720 | A weekly job fails when frames or a game's rebuild have grown past a margin since the last release |
 | 4721 | An engine crate's checked features are written once, in its manifest: a new feature is two edits in one file |
 | 4722 | A sound recording that ended early fails its timing, and one nobody reads repeats nothing |
-| 4726 | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
+| 4726 (done) | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
 
 **Rules, simulation, bots, replays, saves and scripts:**
 

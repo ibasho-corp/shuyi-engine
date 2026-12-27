@@ -125,8 +125,12 @@ colours or the frame's text.
    verdict is the engine's, never "it works" on your word. A game made
    before its template ran `verify` in CI has no such step: add `cargo
    shuyi verify` to its CI's steps after the tests. A failure names the expectation, the value found and the
-   frame. Never write the controls in `play.ron`: the guide reads them
-   from the keymap.
+   frame. A scenario also fails for a data file the engine refused while it
+   played, with its line, though your code dropped the error and drew a
+   fallback: mend the file. `check` finds only a key written twice in a
+   table no loader reads, so give each screen that reads one a scenario.
+   Never write the controls in `play.ron`: the guide reads them from the
+   keymap.
 
    **Done means the ship bar holds.** `cargo shuyi verify --complete`
    plays the scenarios, then checks `play.ron`'s `ship:` part by part

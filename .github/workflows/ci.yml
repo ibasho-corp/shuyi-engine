@@ -698,6 +698,12 @@ jobs:
             "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "target/web/$name" \
               --out "target/web-check/boot-$name" --coverage target/web-check/js-coverage.lcov
           done
+      # Ticket 3052: the panel's states and each error, on copies of the
+      # page, and a slow and a mistyped .wasm.
+      - name: The page says why it can't run the game
+        run: |
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py errors target/web/hello-grid \
+            --out target/web-check/errors-hello-grid --coverage target/web-check/js-coverage.lcov
       - name: A page without `var register_plugin;` fails
         run: |
           page="$RUNNER_TEMP/no-register-plugin"
@@ -763,7 +769,7 @@ jobs:
           rm -rf "$page"
           mkdir -p "$page"
           cp target/wasm32-unknown-unknown/release/examples/render_card.wasm crates/cli/web/*.js "$page/"
-          sed -e 's/%TITLE%/Render card/' -e 's/%WASM%/render_card.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
+          sed -e 's/%TITLE%/Render card/g' -e 's/%WASM%/render_card.wasm/g' -e 's/%WASM_BYTES%//g' -e 's/%PACK%//g' -e 's/%BUILD%/ci/g' crates/cli/web/index.html > "$page/index.html"
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 896x784 \
             --out target/web-check/capture-render-card
       - name: The consoles in the summary

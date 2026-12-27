@@ -11,6 +11,7 @@ use serde::de::{DeserializeOwned, DeserializeSeed};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes, excerpt};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
+use crate::refused::told;
 use crate::ron_text::{RepeatedKey, repeated_keys};
 
 mod watch;
@@ -121,9 +122,11 @@ pub fn parse_ron_implicit_some<T: DeserializeOwned>(
     file: &str,
     source: &str,
 ) -> Result<T, ContentError> {
-    let (value, repeats) = parse_ron_repeats_implicit_some(file, source)?;
-    each_key_once(file, source, &repeats)?;
-    Ok(value)
+    let options = implicit_some();
+    told(
+        file,
+        once(file, source, read(&options, source, PhantomData)),
+    )
 }
 
 /// [`parse_ron`]'s value and every key the text writes twice, for a reader
@@ -132,7 +135,7 @@ pub(crate) fn parse_ron_repeats<T: DeserializeOwned>(
     file: &str,
     source: &str,
 ) -> Result<(T, Vec<RepeatedKey>), ContentError> {
-    read(&::ron::Options::default(), source, PhantomData).map_err(|e| error(file, &e))
+    all_repeats(file, read(&::ron::Options::default(), source, PhantomData))
 }
 
 /// [`parse_ron_repeats`] with RON's `implicit_some` on.
@@ -140,9 +143,27 @@ pub(crate) fn parse_ron_repeats_implicit_some<T: DeserializeOwned>(
     file: &str,
     source: &str,
 ) -> Result<(T, Vec<RepeatedKey>), ContentError> {
-    let options = ::ron::Options::default()
-        .with_default_extension(::ron::extensions::Extensions::IMPLICIT_SOME);
-    read(&options, source, PhantomData).map_err(|e| error(file, &e))
+    all_repeats(file, read(&implicit_some(), source, PhantomData))
+}
+
+/// RON's options with `implicit_some` on.
+fn implicit_some() -> ::ron::Options {
+    ::ron::Options::default().with_default_extension(::ron::extensions::Extensions::IMPLICIT_SOME)
+}
+
+/// What [`read`] gave of `file`, for a reader that reports the repeats
+/// itself. A text RON refuses is told to
+/// [`refused::recording`](crate::refused::recording) here; the repeats, in
+/// the reader's own words, by the format it reads for.
+fn all_repeats<T>(
+    file: &str,
+    read: ::ron::error::SpannedResult<(T, Vec<RepeatedKey>)>,
+) -> Result<(T, Vec<RepeatedKey>), ContentError> {
+    match read {
+        // Not known to be good yet: nothing is told.
+        Ok((value, repeats)) if !repeats.is_empty() => Ok((value, repeats)),
+        read => told(file, read.map_err(|e| error(file, &e))),
+    }
 }
 
 /// The value `seed` reads from `source`, and the keys its maps repeat:
@@ -169,17 +190,42 @@ pub fn parse_ron_seed<'de, S: DeserializeSeed<'de>>(
     source: &'de str,
     seed: S,
 ) -> Result<S::Value, ContentError> {
-    let (value, repeats) =
-        read(&::ron::Options::default(), source, seed).map_err(|e| error(file, &e))?;
-    each_key_once(file, source, &repeats)?;
-    Ok(value)
+    let read = read(&::ron::Options::default(), source, seed);
+    told(file, once(file, source, read))
 }
 
-/// The error of the first of `repeats`, `source`'s, if any.
-fn each_key_once(file: &str, source: &str, repeats: &[RepeatedKey]) -> Result<(), ContentError> {
-    repeats
-        .first()
-        .map_or(Ok(()), |repeat| Err(repeat_error(file, source, repeat)))
+/// The value [`read`] gave of `source`, or its error in `file`: the text's,
+/// or that of the first key written twice.
+fn once<T>(
+    file: &str,
+    source: &str,
+    read: ::ron::error::SpannedResult<(T, Vec<RepeatedKey>)>,
+) -> Result<T, ContentError> {
+    let (value, repeats) = read.map_err(|e| error(file, &e))?;
+    match repeats.first() {
+        Some(repeat) => Err(repeat_error(file, source, repeat)),
+        None => Ok(value),
+    }
+}
+
+/// Every key RON `source` writes twice in one map, each as the error
+/// [`parse_ron`] gives of the first: for a tool that looks through a file
+/// whose type it doesn't know. A text that isn't RON gives none
+/// ([`repeated_keys`]).
+///
+/// ```
+/// let twice = "{\n    \"wall\": 1,\n    \"wall\": 2,\n}";
+/// let errors = shuyi_assets::ron::repeated_key_errors("t.ron", twice);
+/// assert_eq!(
+///     errors[0].to_string(),
+///     "t.ron:3:5: the key \"wall\" is written twice, here and on line 2: keep one"
+/// );
+/// ```
+pub fn repeated_key_errors(file: &str, source: &str) -> Vec<ContentError> {
+    repeated_keys(source)
+        .iter()
+        .map(|repeat| repeat_error(file, source, repeat))
+        .collect()
 }
 
 /// `repeat`, a key of `source`, as an error of `file` at its second place.

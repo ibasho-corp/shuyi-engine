@@ -124,19 +124,19 @@ after loading, and names the file as the bundle shows it.
 
 A game with a few files of its own, each of another kind, reads them together:
 `formats.load_all::<(Board, Tuning)>(bundle, ["board.map", "tuning.ron"])?` gives
-`(board, tuning)` when both read, and otherwise every error of both files at once, not
-only the first file's. It takes two to four kinds.
+`(board, tuning)` when both read, and otherwise every error of both files at once.
+It takes two to four kinds.
 
-`cargo shuyi check` loads every file the game reads and gives every error at once, each
-with its file, line and problem code. `cargo shuyi import <file>` reads one file as
+`cargo shuyi check` loads the game's files and gives every error at once, each with its
+file, line and problem code. `cargo shuyi import <file>` reads one file as
 every kind whose formats know it, and says what it read.
 
 ## When a file is wrong
 
-A broken file should never crash a game, or be half read. A format finds each problem
-and says where it is, and the tools say how to fix it. These are real messages from
-Moon Garden's `garden.ron`. A **problem code**, like `SH2001`, has a page of its own
-that `cargo shuyi explain SH2001` prints.
+A broken file should never crash a game, or be half read. A format says where each
+problem is, and the tools say how to fix it. These are messages from
+Moon Garden's `garden.ron`. `cargo shuyi explain SH2001` prints the page of that
+**problem code**.
 
 The wrong type, `grow_percent: "lots"`:
 
@@ -164,9 +164,11 @@ A forgotten closing `)`:
   files/garden.ron:10:1: error[SH2001]: Unexpected end of RON
 ```
 
-A key written twice in one map fails too, with `SH2009`.
+A key written twice in one map fails too, with `SH2009`: `check` finds one in any `.ron`
+file. Another fault in a table only a screen reads fails the `cargo shuyi verify`
+scenario that reads it.
 
-The check `read_plan` makes by hand, which knows the file and not the line:
+`read_plan`'s check, which knows no line:
 
 ```text
   files/garden.ron: grow_percent is over 100
