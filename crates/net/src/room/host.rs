@@ -144,7 +144,10 @@ struct CatchUps {
 ///   waits is the same. Each a peer asks in a round counts, in the round
 ///   it arrives in; past [`CATCH_UPS`] of them, the next lets it go at
 ///   the next step: its seat is the bot's and it is listed in
-///   [`Outbox::drop`]. A peer that joins again starts its count afresh.
+///   [`Outbox::drop`]. A peer that joins
+///   again starts its count afresh, so a host that lets one join again
+///   bounds that itself, as a [`Director`](crate::director::Director)
+///   does.
 ///
 /// ```
 /// use shuyi_net::room::testing::Dots;

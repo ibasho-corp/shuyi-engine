@@ -87,9 +87,7 @@ async fn route(
         Route::Play { key } => {
             if shared.stopping() {
                 http::text("503 Service Unavailable", "shutting-down")
-            } else if trusted
-                && !slot.count_as(http::counted(peer, &head, shared.config.behind_proxy()))
-            {
+            } else if !admits_link(&mut slot, peer, trusted, &head, shared) {
                 http::text("429 Too Many Requests", "")
             } else {
                 if timeout(HEAD_TIME, stream.write_all(&http::switching(&key)))
@@ -118,6 +116,25 @@ async fn route(
         }
     };
     answer(stream, &reply).await;
+}
+
+/// Whether the player's link that `head` asks for comes in: its address
+/// holds fewer than its most sockets and hasn't opened too many links
+/// lately. A trusted proxy's socket is counted here, by the address its
+/// head names.
+fn admits_link(
+    slot: &mut Slot,
+    peer: IpAddr,
+    trusted: bool,
+    head: &http::Head,
+    shared: &Shared,
+) -> bool {
+    let addr = if trusted {
+        http::counted(peer, head, shared.config.behind_proxy())
+    } else {
+        peer
+    };
+    (!trusted || slot.count_as(addr)) && shared.admission.link(addr, std::time::Instant::now())
 }
 
 /// Writes `reply` and closes the socket, within [`HEAD_TIME`].

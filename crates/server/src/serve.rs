@@ -131,6 +131,7 @@ impl Shared {
                     protocol: refused.protocol,
                     flood: refused.flood,
                     desynced: refused.desynced,
+                    too_often: refused.too_often,
                 },
             },
         };
@@ -175,6 +176,7 @@ struct RefusedJson {
     protocol: u64,
     flood: u64,
     desynced: u64,
+    too_often: u64,
 }
 
 /// Serves `game` on `listener` until `stop` turns true.
@@ -213,7 +215,12 @@ pub(crate) async fn serve<G: RoomGame + Clone>(
         Links::new(inbound_rx),
         stop.subscribe(),
         publish,
-        move || admission.open(),
+        // Read once a minute, for the log's line: a full allowance of new
+        // links is forgotten then too.
+        move || {
+            admission.forget_full(std::time::Instant::now());
+            admission.open()
+        },
     )
     .await;
     log::info!("stopping: closing every player's link");
