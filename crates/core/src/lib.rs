@@ -146,8 +146,8 @@ pub use story::{Reconciled, StoryDecls, StoryState};
 pub use text::{Part, split_tokens};
 #[cfg(feature = "bots")]
 pub use threat::{
-    Danger, GoalDistance, OrderHooks, Ranges, Strike, TacticsOrder, Threat, Threats, strike_area,
-    strike_area_from,
+    Danger, GoalDistance, OrderHooks, Ranges, Strike, TacticsOrder, Threat, ThreatAreas,
+    ThreatPlanner, Threats, strike_area, strike_area_from,
 };
 pub use tick::{ActionId, Move, SeatInput, TickInput, TickRecord, TickSim};
 pub use timer::{Countdown, Every, STEPS_PER_SECOND, ms_from_steps, steps_from_ms};
