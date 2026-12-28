@@ -791,7 +791,7 @@ fn a_press_in_a_long_frame_gives_one_action() {
 }
 
 #[test]
-fn held_on_the_first_repeat_comes_a_delay_after_the_presss_frame() {
+fn held_on_the_first_repeat_comes_a_delay_after_the_frame_of_the_press() {
     let mut s = state_with(300, 55);
     s.key_down(chord("l"));
     assert_eq!(s.update(ms(400)), vec![CursorRight]);
