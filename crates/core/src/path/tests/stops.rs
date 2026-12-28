@@ -166,3 +166,19 @@ proptest! {
         );
     }
 }
+
+#[test]
+fn a_step_error_says_what_is_wrong_and_where() {
+    for (kind, words) in [
+        (StepErrorKind::Empty, "the path is empty"),
+        (
+            StepErrorKind::NotAdjacent,
+            "tile 3 isn't one step from the tile before it",
+        ),
+        (StepErrorKind::Closed, "tile 3 can't be entered"),
+        (StepErrorKind::Stopped, "the walk must stop at tile 3"),
+    ] {
+        let error = StepError { index: 3, kind };
+        assert_eq!(alloc::string::ToString::to_string(&error), words);
+    }
+}
