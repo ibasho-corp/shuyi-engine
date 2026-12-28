@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-27
 ---
 
 # 4737 — A ticket that says `Breaking: none` is no break
@@ -90,27 +90,27 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `Breaking: none`, `none.`, `None (why)`, `NONE, why`, `none; why` and
+- [x] `Breaking: none`, `none.`, `None (why)`, `NONE, why`, `none; why` and
       `- Breaking: none: why` give no line. `Behaviour:` and `Security:` read
       the same.
-- [ ] `Breaking: nonempty: …`, `Breaking: none_of: …` and a real line beside
+- [x] `Breaking: nonempty: …`, `Breaking: none_of: …` and a real line beside
       a `none` line in the same notes still count.
-- [ ] `cargo xtask check-publish --bump` for a patch passes over a ticket that
+- [x] `cargo xtask check-publish --bump` for a patch passes over a ticket that
       says `Breaking: none`, and still refuses one with a real break (tests).
-- [ ] On the branch, `cargo xtask check-publish --bump` exits 0 at 0.1.1, and
+- [x] On the branch, `cargo xtask check-publish --bump` exits 0 at 0.1.1, and
       warns only of 3052.
-- [ ] On the branch, with a local `v0.1.1` tag in a scratch clone that has no
+- [x] On the branch, with a local `v0.1.1` tag in a scratch clone that has no
       remote, `cargo xtask changelog --format keep-a-changelog --release
       0.1.1` has no `**Breaking:**` line.
-- [ ] `pr-body` accepts `Breaking: none` in a pull request's body, and still
+- [x] `pr-body` accepts `Breaking: none` in a pull request's body, and still
       fails it over a ticket with a real break (tests).
-- [ ] The API gate fails a break it found when the ticket says only
+- [x] The API gate fails a break it found when the ticket says only
       `Breaking: none` (a test).
-- [ ] `Book: none, …` and the other docs marks read as before.
-- [ ] This ticket's notes write `No break.`, not a `Breaking:` line, and have
+- [x] `Book: none, …` and the other docs marks read as before.
+- [x] This ticket's notes write `No break.`, not a `Breaking:` line, and have
       a `Guard:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] `gates --fast` and `xtask`'s clippy and tests pass locally, with and
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] `gates --fast` and `xtask`'s clippy and tests pass locally, with and
       without `--no-default-features`.
 
 ## Tests required
@@ -124,5 +124,34 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, a `Follow-ups:` line and a `Guard:` line.)*
+`says_none` in `crates/xtask/src/tickets.rs` is the one rule, and
+`breaking_lines`, `behaviour_lines` and `security_lines` leave such a line
+out. `changes::read_line` and `pr_body` lost their own rules. `read_line`
+now returns a `Line`, not an `Option`: nothing is left for it to refuse.
+The API gate's code didn't change; a test shows that a line that says none
+never waives a break it found. 2523's sentence saying `breaking_lines`
+returns the none lines is corrected.
+
+Deviation: `the_classes_name_real_commands_and_the_split_readers`
+(`workflows/reuse.rs`) already failed without the `engine` feature, on the
+engine-only `check-imports`. The last acceptance line needs that run, so the
+test now allows a command a light build leaves to the engine.
+
+No break.
+
+Book: none, only `xtask` changes, which is never published.
+
+Skills: none, no skill tells anyone how a none line is read.
+
+Coordinated: 4730 (it owns its `check_known_bugs` in `tickets.rs` and its
+skill lines; this ticket edits neither, and merges first).
+
+Coordinated: 4727 (no workflow changes here).
+
+Follow-ups: none
+
+Guard: `a_none_line_is_no_line_of_any_of_the_three_marks`,
+`a_line_that_says_none_is_no_break_at_the_tag`,
+`a_line_that_says_none_is_in_neither_format`,
+`a_tickets_none_lines_are_not_in_the_feed` and
+`a_line_that_says_none_never_waives_a_break`

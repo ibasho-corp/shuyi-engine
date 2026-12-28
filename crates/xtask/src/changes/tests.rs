@@ -353,20 +353,35 @@ fn a_lines_crates_are_before_its_second_colon() {
         "2001",
         "Breaking: shuyi-core,  shuyi-ui : `a::b`: c",
         "Breaking:",
-    )
-    .unwrap();
+    );
     assert_eq!(line.crates, ["shuyi-core", "shuyi-ui"]);
     assert_eq!(line.text, "`a::b`: c");
-    let line = read_line("2001", "Behaviour: no crates named", "Behaviour:").unwrap();
+    let line = read_line("2001", "Behaviour: no crates named", "Behaviour:");
     assert_eq!(line.crates, [] as [String; 0]);
     assert_eq!(line.text, "no crates named");
-    assert_eq!(read_line("2001", "Breaking: none.", "Breaking:"), None);
-    assert_eq!(
-        read_line("2001", "Breaking: None, it is new", "Breaking:"),
-        None
-    );
+}
+
+#[test]
+fn a_tickets_none_lines_are_not_in_the_feed() {
+    let done = [(
+        "2001-a.md".to_owned(),
+        "## Completion notes\n\nBreaking: none.\nBehaviour: none; why\n\
+         Behaviour: nonesuch: x\n"
+            .to_owned(),
+    )];
+    let commit = Commit {
+        sha: "a".repeat(40),
+        date: "2026-12-27".to_owned(),
+        subject: "[2001] A".to_owned(),
+        pr: None,
+        ticket: Some("2001".to_owned()),
+        tag: None,
+    };
+    let (breaking, behaviour, _) = ticket_lines(&[commit], &done).unwrap();
+    assert_eq!(breaking, []);
     // A crate whose name starts with `none` is a crate.
-    assert!(read_line("2001", "Breaking: nonesuch: x", "Breaking:").is_some());
+    assert_eq!(behaviour.len(), 1);
+    assert_eq!(behaviour[0].crates, ["nonesuch"]);
 }
 
 #[test]

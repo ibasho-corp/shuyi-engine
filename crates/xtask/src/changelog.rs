@@ -1510,6 +1510,29 @@ mod tests {
     }
 
     #[test]
+    fn a_line_that_says_none_is_in_neither_format() {
+        let (name, content) = ticket(
+            "2001",
+            "The workspace",
+            "bug",
+            "2026-11-01",
+            "Breaking: none.\n- Behaviour: none; why\nSecurity: none",
+        );
+        let releases = build(
+            &[(name, content)],
+            "2026-11-01\ttag: v0.1.0\t[2001] The workspace (#30)\n",
+        )
+        .unwrap();
+        for format in [Format::Markdown, Format::KeepAChangelog] {
+            let text = notes(&releases[0], format, 3);
+            assert!(text.contains("The workspace"), "{text}");
+            for word in ["Breaking", "Behaviour", "Security", "none"] {
+                assert!(!text.contains(word), "{word}: {text}");
+            }
+        }
+    }
+
+    #[test]
     fn behaviour_lines_get_their_own_section() {
         let releases = built();
         let entry = releases[1].tickets.iter().find(|t| t.id == "2402").unwrap();
