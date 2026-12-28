@@ -21,17 +21,20 @@
 //!   are no threads, and the feeding is done as the page asks for frames.
 //!
 //! **What the web hands the adapters.** A library's panic stops the program there, as
-//! `wasm32-unknown-unknown` doesn't unwind. So each file goes to the browser's own
-//! decoder first, which runs off the page's thread and refuses a corrupt file with an
-//! error, and only a file it read goes on. A file that it reads and a library panics
-//! on would still stop the program; the game's own files are all that get here.
+//! `wasm32-unknown-unknown` doesn't unwind. So a file of the game's goes to the
+//! browser's own decoder first, which runs off the page's thread and refuses a corrupt
+//! file with an error, and only a file it read goes on. A file that it reads and a
+//! library panics on would still stop the program; the game's own files are all that
+//! get here. The sounds a game starts with are asked about together, before any is
+//! loaded (`vets`), as an answer takes a frame at least. A `.sfx.ron`, `.flac` or
+//! `.mp3` sound is never asked about: it reaches the mixer as a WAV the engine wrote.
 
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use shuyi_assets::audio::LoopRegion;
+use shuyi_assets::audio::{Files, LoopRegion, decode_to_wav};
 use shuyi_platform::audio::player::{Backend, Looping};
 use shuyi_sound::flac::FlacSource;
 use shuyi_sound::mix::queue::{Inbox, Remote};
@@ -51,6 +54,8 @@ use super::pending::Pending;
 
 mod kept;
 use kept::Kept;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod vets;
 
 /// The most voices at once: what the cue rules let sound, while no manifest says.
 const VOICES: usize = 32;
@@ -313,6 +318,15 @@ pub enum Clip {
 }
 
 impl Clip {
+    /// The sound at `id` in the bank, at its own rate and with nothing playing it.
+    const fn effect(id: SoundId) -> Self {
+        Self::Effect {
+            id,
+            rate: Cell::new(shuyi_sound::mix::RATE_ONE),
+            voices: RefCell::new(Vec::new()),
+        }
+    }
+
     fn rate(&self) -> &Cell<u32> {
         match self {
             Self::Effect { rate, .. } | Self::Stream { rate, .. } => rate,
@@ -897,6 +911,13 @@ pub struct InHouse {
     /// Whether a frame of the player's is open: its commands are held back until
     /// it closes, so that what it starts starts at one block.
     framing: bool,
+    /// The place in the bank of each sound file loaded, by its name: the cues that
+    /// name one file share it. Never a sound the game made at run time, whose place
+    /// is given back when it is removed.
+    banked: BTreeMap<String, SoundId>,
+    /// What the browser said of the sound files it was asked about.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    vets: vets::Vets,
     /// Why the output discards, for the probe's log, which has no logger.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     silent_because: Option<String>,
@@ -987,11 +1008,46 @@ impl InHouse {
             engine.remote.release_sound(id);
             return Err("the sound queue is full".to_owned());
         }
-        Ok(Clip::Effect {
-            id,
-            rate: Cell::new(shuyi_sound::mix::RATE_ONE),
-            voices: RefCell::new(Vec::new()),
-        })
+        Ok(Clip::effect(id))
+    }
+
+    /// The sound file `file` in the bank: once, so that the cues that name one file
+    /// share its place, each with a rate and voices of its own.
+    fn load_file(&mut self, file: &str, files: &Files<'_>) -> Result<Clip, String> {
+        if let Some(id) = self.banked.get(file) {
+            return Ok(Clip::effect(*id));
+        }
+        #[cfg(any(test, target_arch = "wasm32"))]
+        if self.vets.answer(file) == Some(false) {
+            return Err(UNREAD.to_owned());
+        }
+        let bytes = (files.sound)(file).ok_or("not in the asset bundle")?;
+        let clip = match decode_to_wav(file, &bytes) {
+            Some(wav) => self.load_effect(&wav?)?,
+            None => self.load_effect(&bytes)?,
+        };
+        if let Clip::Effect { id, .. } = &clip {
+            self.banked.insert(file.to_owned(), *id);
+        }
+        Ok(clip)
+    }
+
+    /// Asks the browser about each of the sound files `names` that needs its word.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn ask_sounds<'a>(
+        &mut self,
+        names: impl IntoIterator<Item = &'a str>,
+        files: &Files<'_>,
+    ) {
+        self.vets.ask(names, files, &mut web::Page);
+    }
+
+    /// Takes what the browser answered: whether it still has a sound file to answer
+    /// about.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn sounds_pending(&mut self, files: &Files<'_>) -> bool {
+        self.vets.poll(files, &mut web::Page);
+        self.vets.pending()
     }
 
     /// Starts `track` from its first frame: its stream in the ring and the mixer, its
@@ -1291,6 +1347,32 @@ impl Backend for InHouse {
     async fn load_sound(&mut self, bytes: &[u8]) -> Result<Clip, String> {
         web::vetted(bytes).await?;
         self.load_effect(bytes)
+    }
+
+    /// As by default, but once for a file that several cues name.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn load_sound_file(
+        &mut self,
+        file: &str,
+        files: &Files<'_>,
+    ) -> impl std::future::Future<Output = Result<Clip, String>> {
+        std::future::ready(self.load_file(file, files))
+    }
+
+    /// As by default, but once for a file that several cues name, and a file played
+    /// from its own bytes at the browser's word: what it answered when it was asked
+    /// about them all ([`ask_sounds`](Self::ask_sounds)), or, for a file nobody asked
+    /// about, what it answers now, frames later.
+    #[cfg(target_arch = "wasm32")]
+    async fn load_sound_file(&mut self, file: &str, files: &Files<'_>) -> Result<Clip, String> {
+        let asked = self.vets.answer(file).is_some() || self.banked.contains_key(file);
+        if !asked
+            && !shuyi_assets::audio::decodes_to_wav(file)
+            && let Some(bytes) = (files.sound)(file)
+        {
+            web::vetted(&bytes).await?;
+        }
+        self.load_file(file, files)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1599,6 +1681,19 @@ impl Reached {
 /// What goes through the browser's decoder before a library sees it.
 #[cfg(target_arch = "wasm32")]
 mod web {
+    /// The page's decoder, through `sound.js`.
+    pub(super) struct Page;
+
+    impl super::vets::Browser for Page {
+        fn ask(&mut self, bytes: &[u8]) -> u32 {
+            shuyi_sound_out::web::vet(bytes)
+        }
+
+        fn answer(&self, number: u32) -> Option<bool> {
+            shuyi_sound_out::web::vetted(number)
+        }
+    }
+
     /// Waits for the browser's own decoder's word on `bytes`.
     pub(super) async fn vetted(bytes: &[u8]) -> Result<(), String> {
         let number = shuyi_sound_out::web::vet(bytes);

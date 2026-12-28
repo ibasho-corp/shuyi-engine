@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -167,6 +167,15 @@ None.
 - Unit (`in_house/tests.rs`): the shared file's one place, and two cues of
   it played, stopped and set apart.
 - Integration: `check.py --no-black` on the examples, and its red fixture.
+
+## Progress
+
+- Step 1: `--no-black` and its fixture are in; on `main` (5428a61ec)
+  Hello, Grid shows 4 black frames and Snake 2, three runs each.
+- Steps 2 to 7: the code, its tests, ADR-0267, the README and `ci.yml` are
+  in. Hello, Grid shows none after the change.
+- Next: Snake, Trails and Snake with `.wav` sounds in the browser, the fast
+  gates, the notes, the hand-over to 4167, then the PR.
 
 ## Completion notes
 

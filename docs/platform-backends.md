@@ -101,6 +101,9 @@ by default).
 asynchronously, or only once the game's data exists (decoding its sounds,
 reading its stick thresholds), the backend does **between** frames, once
 `app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do).
+Where that takes frames, and the device clears the picture in each (the
+web), the backend shows the last frame again in them with
+`app.present_again`, or the player sees black.
 
 A backend whose system says how long the last frame took, rather than
 what time it is, calls `App::frame_after(&mut platform, seconds)`

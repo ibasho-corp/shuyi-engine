@@ -377,6 +377,88 @@ fn an_added_sound_mixes_as_the_same_samples_as_a_cue_of_the_manifest() {
     assert_eq!(heard[0][100..], [0; 20]);
 }
 
+/// A backend with `both.wav` loaded for two cues, and each cue's sound.
+fn two_cues_of_one_file() -> (InHouse, AudioSide, Clip, Clip) {
+    let (mut backend, side) = backend();
+    let read = |_: &str| Some(std::borrow::Cow::Owned(wav(2_000)));
+    let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
+    let mut load = || {
+        let loaded = block_on(backend.load_sound_file("both.wav", &files));
+        loaded.unwrap_or_else(|e| panic!("{e}"))
+    };
+    let (a, b) = (load(), load());
+    (backend, side, a, b)
+}
+
+#[test]
+fn two_cues_of_one_file_share_its_place_and_nothing_else() {
+    let (backend, _side, a, b) = two_cues_of_one_file();
+    let (Clip::Effect { id: first, .. }, Clip::Effect { id: second, .. }) = (&a, &b) else {
+        panic!("sounds of the bank");
+    };
+    assert_eq!(first, second);
+    assert_eq!(backend.banked.len(), 1);
+    // A rate is the next play's of its own cue.
+    let (mut backend, mut side, a, b) = two_cues_of_one_file();
+    assert_eq!(backend.set_rate(&b, RATE_ONE * 2), Ok(()));
+    backend.play(&a, 1.0, false);
+    assert_eq!(left(&mut side, 3), [1, 2, 3]);
+    backend.play(&b, 1.0, false);
+    assert_eq!(left(&mut side, 3), [4 + 1, 5 + 3, 6 + 5]);
+    // A stop too.
+    backend.stop(&b);
+    assert_eq!(left(&mut side, 2), [7, 8]);
+    // And a volume, once its ramp is over.
+    backend.play(&b, 1.0, false);
+    backend.set_volume(&b, 0.0);
+    left(&mut side, 480);
+    assert_eq!(left(&mut side, 2), [489, 490]);
+}
+
+#[test]
+fn a_file_the_browser_refuses_is_the_players_warning_and_the_others_play() {
+    use shuyi_assets::audio::{AudioManifest, CreditRef, SoundCue};
+    use shuyi_platform::audio::player::Player;
+    /// Refuses every file but a WAV, at once.
+    struct Strict(Vec<bool>);
+    impl vets::Browser for Strict {
+        fn ask(&mut self, bytes: &[u8]) -> u32 {
+            self.0.push(bytes.starts_with(b"RIFF"));
+            u32::try_from(self.0.len() - 1).unwrap_or(u32::MAX)
+        }
+        fn answer(&self, number: u32) -> Option<bool> {
+            self.0.get(usize::try_from(number).ok()?).copied()
+        }
+    }
+    let bytes = wav(3);
+    let read = |file: &str| {
+        Some(match file {
+            "good.wav" => std::borrow::Cow::Owned(bytes.clone()),
+            // As much of an Ogg file as the library is ever given.
+            _ => std::borrow::Cow::Borrowed(&b"OggS"[..]),
+        })
+    };
+    let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
+    let mut manifest = AudioManifest::default();
+    for (id, file) in [("bad", "bad.ogg"), ("good", "good.wav")] {
+        let cue = SoundCue::new(vec![file.to_owned()], 100, CreditRef::Own);
+        manifest.sounds.insert(id.to_owned(), cue);
+    }
+    let (mut backend, _side) = backend();
+    let mut browser = Strict(Vec::new());
+    let names = ["bad.ogg", "good.wav"];
+    backend.vets.ask(names, &files, &mut browser);
+    backend.vets.poll(&files, &mut browser);
+    let (music, voice) = ("music".to_owned(), "voice".to_owned());
+    let load = Player::load(&mut backend, manifest, &files, music, voice);
+    let mut player = block_on(load);
+    assert_eq!(
+        player.take_warnings(),
+        ["sound \"bad\": bad.ogg: not a readable OGG, WAV, FLAC or MP3 file"]
+    );
+    assert_eq!(backend.banked.keys().collect::<Vec<_>>(), ["good.wav"]);
+}
+
 /// An output whose device wakes late calls back seconds after a track was started,
 /// and the mix plays it from its first frame then: the music's clock doesn't count
 /// the time before as played. Here the callback isn't called until 12.0

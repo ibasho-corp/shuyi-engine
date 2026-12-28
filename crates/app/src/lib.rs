@@ -721,11 +721,9 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
-        if !platform.started()
-            && let Some(game) = app.game()
-        {
-            let voice_dir = voice_dir.clone().unwrap_or_default();
-            platform.start(game, &config.sounds, voice_dir).await;
+        if !platform.started() {
+            let voice_dir = voice_dir.as_deref().unwrap_or_default();
+            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
@@ -736,6 +734,42 @@ async fn run<G: GameData>(
         }
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
+    }
+}
+
+/// Once `app`'s game has loaded, readies what plays it, with its `sounds` and
+/// its voices in `voice_dir`.
+async fn start_loaded<G: GameData>(
+    app: &mut App<G>,
+    platform: &mut Macroquad,
+    sounds: &Files<'static>,
+    voice_dir: &str,
+) {
+    #[cfg(target_arch = "wasm32")]
+    vet_sounds(app, platform, sounds).await;
+    if let Some(game) = app.game() {
+        platform.start(game, sounds, voice_dir.to_owned()).await;
+    }
+}
+
+/// Waits for the browser's word on the loaded game's sound files, all asked
+/// about at once (nothing before the game has loaded). Meanwhile the game
+/// steps nothing, so no sound it asks for is lost: each frame shows its last
+/// picture again, as the canvas starts black, and keeps the input for the
+/// game's next frame.
+#[cfg(target_arch = "wasm32")]
+async fn vet_sounds<G: GameData>(
+    app: &mut App<G>,
+    platform: &mut Macroquad,
+    sounds: &Files<'static>,
+) {
+    let Some(game) = app.game() else { return };
+    platform.ask_sounds(game, sounds);
+    while platform.sounds_pending(sounds) {
+        next_frame().await;
+        pack_file::pump();
+        platform.hold_input();
+        app.present_again(platform);
     }
 }
 

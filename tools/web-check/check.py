@@ -12,7 +12,10 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         console error, a page error, a failed
                                         request, a canvas of one colour, or a
                                         right click or a side button over the
-                                        canvas the browser acts on (2415)
+                                        canvas the browser acts on (2415);
+                                        with `--no-black`, also on a frame
+                                        of one colour in the 3 seconds after
+                                        the first picture (4173)
     check.py errors <dir>               the start's states and errors
                                         (ticket 3052) on copies of the build:
                                         each code, a host's wrong type for
@@ -147,7 +150,63 @@ FIXTURES = {
     "missing-wasm": "missing.wasm",
     "one-colour": "the canvas is one colour",
     "context-menu": "a right click over the canvas opens the browser's menu",
+    "black-frame": "2 frames of one colour",
 }
+
+# How long after the first picture `--no-black` looks for a frame of one
+# colour, in seconds.
+NO_BLACK_SECONDS = 3
+
+# Reads the game's canvas after each animation frame that painted it, in the
+# frame's own task, before the browser takes the picture: the frames of more
+# than one colour (`pictures`), and those of one colour after the first of
+# them (`black`). It waits for the page to make its context and never makes
+# one, whose attributes would win over the page's. A frame that draws and
+# clears nothing keeps the picture before it, so it isn't read.
+WATCH_FRAMES = """() => {
+    const seen = { pictures: 0, black: 0 };
+    window.shuyiFrames = seen;
+    let gl = null;
+    let painted = false;
+    let until = Infinity;
+    const make = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...args) {
+        const made = make.apply(this, args);
+        if (gl === null && made && made.readPixels && this.id === "glcanvas") {
+            gl = made;
+            for (const name of ["clear", "drawArrays", "drawElements"]) {
+                const call = gl[name];
+                gl[name] = function (...drawn) {
+                    painted = true;
+                    return call.apply(gl, drawn);
+                };
+            }
+        }
+        return made;
+    };
+    const colours = () => {
+        const [width, height] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+        const bytes = new Uint8Array(width * height * 4);
+        const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+        const pixels = new Uint32Array(bytes.buffer);
+        return pixels.some((pixel) => pixel !== pixels[0]) ? 2 : 1;
+    };
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => ask((now) => {
+        painted = false;
+        callback(now);
+        if (!painted || now > until) return;
+        if (colours() > 1) {
+            if (seen.pictures === 0) until = now + %MS%;
+            seen.pictures += 1;
+        } else if (seen.pictures > 0) {
+            seen.black += 1;
+        }
+    });
+}""".replace("%MS%", str(NO_BLACK_SECONDS * 1000))
 
 # The mouse's other buttons over the canvas, as a browser sends them: a
 # right click's `contextmenu`, and the back and forward buttons' `mouseup`,
@@ -404,10 +463,12 @@ def check(
     seconds: float,
     out: Path,
     coverage: Path | None = None,
+    no_black: bool = False,
 ) -> tuple[list[str], Record]:
     """Opens `folder`'s page as `mode` says: why it fails, if it does, and its record.
 
     With `coverage`, the shell's plugins' line hits are merged into that file.
+    With `no_black`, a frame of one colour after the first picture fails it.
     """
     record = Record()
     server = serve(folder)
@@ -421,11 +482,15 @@ def check(
         page.on("pageerror", record.on_page_error)
         page.on("requestfailed", record.on_request_failed)
         page.on("response", record.on_response)
+        if no_black:
+            page.add_init_script(f"({WATCH_FRAMES})()")
         cdp = start_coverage(context, page) if coverage else None
         host, port = server.server_address[:2]
         page.goto(f"http://{host}:{port}/index.html", wait_until="load")
         failures = run(page, mode, record, seconds)
         failures = record.failures() + failures
+        if no_black:
+            failures += black_frames(page.evaluate("() => window.shuyiFrames"))
         if cdp is not None and coverage is not None:
             js_coverage.merge_into(coverage, take_coverage(cdp, folder, f"http://{host}:{port}"))
         png = save(page, record, out)
@@ -469,6 +534,16 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
         if time.monotonic() > deadline:
             return [f"no {DONE!r} in {CAPTURE_TIMEOUT} seconds"]
         page.wait_for_timeout(250)
+    return []
+
+
+def black_frames(seen: dict[str, int]) -> list[str]:
+    """Why the frames `WATCH_FRAMES` read fail the page, if they do."""
+    print(f"frames: {seen['pictures']} pictures, {seen['black']} of one colour after the first")
+    if seen["pictures"] == 0:
+        return ["no frame showed a picture"]
+    if seen["black"] > 0:
+        return [f"{seen['black']} frames of one colour in the {NO_BLACK_SECONDS} seconds after the first picture"]
     return []
 
 
@@ -742,7 +817,7 @@ def fixtures(browser: Browser, out: Path) -> bool:
     here = Path(__file__).resolve().parent / "fixtures"
     passed = True
     for name, reason in FIXTURES.items():
-        failures, _ = check(browser, "boot", here / name, size(DEFAULT_SIZE), 1, out / name)
+        failures, _ = check(browser, "boot", here / name, size(DEFAULT_SIZE), 1, out / name, no_black=name == "black-frame")
         if any(reason in failure for failure in failures):
             print(f"{name}: failed as it should: {reason}")
         else:
@@ -759,6 +834,7 @@ def main() -> int:
     parser.add_argument("--size", type=size, default=size(DEFAULT_SIZE), help=f"the page's size, WxH ({DEFAULT_SIZE} unless given)")
     parser.add_argument("--out", type=Path, help="where page.png and console.txt go")
     parser.add_argument("--coverage", type=Path, help="the lcov file boot and js-tests merge the plugins' coverage into")
+    parser.add_argument("--no-black", action="store_true", help="boot also fails on a frame of one colour just after the first picture")
     args = parser.parse_args()
     # The capture lines have `×` in them, whatever the terminal's code page.
     sys.stdout.reconfigure(encoding="utf-8")
@@ -766,6 +842,8 @@ def main() -> int:
         parser.error("boot, capture, errors, frame and js-tests take a folder; fixtures takes none")
     if args.coverage is not None and args.mode not in ("boot", "errors", "js-tests"):
         parser.error("only boot, errors and js-tests take --coverage")
+    if args.no_black and args.mode != "boot":
+        parser.error("only boot takes --no-black")
     out = args.out or Path("target/web-check") / args.mode
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=CHROMIUM_ARGS)
@@ -788,7 +866,7 @@ def main() -> int:
                 failures, _ = js_tests(browser, args.dir, out, coverage)
                 print(f"coverage: {coverage}")
                 return 0 if report(f"js-tests {args.dir}", failures, out) else 1
-            failures, record = check(browser, args.mode, args.dir, args.size, args.seconds, out, args.coverage)
+            failures, record = check(browser, args.mode, args.dir, args.size, args.seconds, out, args.coverage, args.no_black)
             for _, text in record.console:
                 if "shuyi-capture: " in text:
                     print(text)
