@@ -78,10 +78,13 @@ None.
 - **Either order with 4588** (Hello, Grid's end is the engine's `RunOver`):
   if 4588 is done, Hello, Grid has its title's menu alone to move; if not,
   move both, and 4588 removes the end's.
-- **Either order with 3230:** if 3230 is done, its `Widget` trait gains a
-  provided method with this order, over `handle`, and `Menu`'s and
-  `PopupMenu`'s `update` agree with it. If not, nothing to do (3230 adds
-  the provided method when it lands).
+- **From 3230 (done, ADR-0266):** its `Widget` trait has the provided
+  method, `Widget::update(ctx, input) -> Handled`: the pointer first,
+  then each action, stopping at an event that ends the widget's turn
+  (`Chosen`, `Cancelled`, `Done`) and going on after a `Changed`.
+  `Menu`'s and `PopupMenu`'s own `update` take the same order and agree
+  with it, in the property test beside 3230's
+  (`widgets/contract/tests.rs`).
 
 **Out (do not do):**
 - A whole screen with a menu in the `shuyi-screen` skill (4552 does it).

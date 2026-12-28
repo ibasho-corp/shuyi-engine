@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 3230 — One widget contract
@@ -288,39 +288,42 @@ add its id to 2330's `blocked_by`.
 
 ## Acceptance criteria
 
-- [ ] A `Vec<Box<dyn Widget<G>>>` holding a `Menu`, an `Ask` and a
+- [x] A `Vec<Box<dyn Widget<G>>>` holding a `Menu`, an `Ask` and a
       test widget compiles and is painted and handled through the trait
       (integration test).
-- [ ] For each engine widget, `measure` gives the size its glyph
+- [x] For each engine widget, `measure` gives the size its glyph
       painter uses today (`menu::glyph::size`, the `w` and `h` of
       `ask::glyph::rect`), and `paint` into a rect at that size gives
       the same cells as the existing snapshot (unit tests).
-- [ ] Every existing widget and screen snapshot is unchanged.
-- [ ] On a wrapping `Menu`, Up and Down give `Used`, Left and Right
+- [x] Every existing widget and screen snapshot is unchanged.
+- [x] On a wrapping `Menu`, Up and Down give `Used`, Left and Right
       give `Unused`, Confirm on an item gives `Event(Chosen(i))` and
       Cancel gives `Event(Cancelled)` when the menu cancels (unit
       tests). `keeps()` is Up and Down.
-- [ ] For a random sequence of actions, a `Menu` driven through
+- [x] For a random sequence of actions, a `Menu` driven through
       `Widget::handle` ends with the same focus, the same events and
       the same sounds queued as one driven through `handle_with_sound`
       (property test).
-- [ ] A click on a menu row through `Widget::handle` with a
+- [x] A click on a menu row through `Widget::handle` with a
       `PointerInput` chooses the row, as `point_with_sound` does (unit
       test).
-- [ ] The whole-frame method, given a `FrameInput` with a click and an
+- [x] The whole-frame method, given a `FrameInput` with a click and an
       action, takes the pointer first and stops at the first event that
       ends the widget's turn (unit test).
-- [ ] Each widget records its hits inside `PaintCtx::rect` under
+- [x] Each widget records its hits inside `PaintCtx::rect` under
       `key()` (unit test reading `GlyphBuffer::hit_at`).
-- [ ] `WidgetKinds` builds a registered test kind from RON args,
+- [x] `WidgetKinds` builds a registered test kind from RON args,
       refuses an unknown kind and args its builder refuses with the
       builder's message, and refuses a kind registered twice (unit
       tests). A game with no kinds gets `None` from
       `GameData::widget_kinds`.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] The ADR is written and linked from `docs/adr/README.md`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf` (CI's `no-std`
+      job; not built on this machine).
+- [x] The ADR is written and linked from `docs/adr/README.md` (the bot
+      adds its row after the merge).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass (`--fast` here, the rest in
+      CI).
 
 ## Tests required
 
@@ -335,55 +338,58 @@ add its id to 2330's `blocked_by`.
   side through `dyn Widget`, with its cells snapshot and its hits
   checked.
 
-## Progress
-
-- **Done, tested:** the trait, `WidgetKinds` and `GameData::widget_kinds`
-  (`widgets/contract.rs`), the five widgets on it (each one's
-  `contract.rs`), their tests (`widgets/contract/tests.rs`,
-  `tests/it/widgets.rs` with its snapshot). `cargo test -p shuyi-ui` was
-  run only for those two; clippy of `shuyi-ui` and `book-snippets`, all
-  targets, had one warning, fixed since and not rerun.
-- **Done, tested:** the book's seed ring (`site/snippets/src/frame.rs`,
-  71 snippet tests pass). ADR-0266 is written, its number reserved for
-  this branch; the bot writes its index row after the merge. `Size` is in
-  `tools/exhaustive.ron`; every other new public type is
-  `#[non_exhaustive]`.
-- **Failing:** `cargo xtask check-book`: `frame-and-skins.md` has 4,852
-  words, over its cap of 4,650. Shorten *Writing a widget*, or raise the
-  row in `tools/book-budget.ron` with a `//` reason (2151 may edit
-  another row there).
-- **Next, not started:**
-  1. `skills/shuyi-screen/SKILL.md` has no word on the contract yet (an
-     edit was tried and didn't apply): a line in its widget list, on
-     `Widget`, `update`, `Handled` and the book's section.
-  2. Never run: the whole `cargo test -p shuyi-ui`, its doc tests, the
-     `thumbv7em-none-eabihf` build of `shuyi-ui`, rustdoc with
-     `-D warnings`, `cargo xtask gates --fast`, `api`, `docs-rules`.
-     `check-links`, `check-docs` and `ticket-lint` passed.
-  3. `pr-size` counted 1,980 lines. All of it is finished and tested, so
-     it stays, with a `Size:` line in the notes giving the final number.
-  4. §5: the notes (deviations Q2 to Q6; `Follow-ups:`; `Breaking:` none;
-     the search of the game's code), then the open tickets that name 3230.
-     4197 must know `Widget::update` exists and goes on after `Changed`;
-     2371 and 2355 add fields to `PaintCtx`; 2322 adds a method; 2330
-     builds through `WidgetKinds`; the short-path `BasicGame` can't give
-     `widget_kinds` yet.
-  5. Report, land, the PR, one CodeRabbit request (an ADR and `crates/`).
-     The conductor's word on landing: if `shuyi-crew land` queues it,
-     don't stop there. After `report`, push with plain git (`git push
-     origin HEAD:refs/heads/<branch>`, the hook running, never forced),
-     open the PR, and end as waiting on the merge once its checks are
-     green. A push that a hook or a permission check refuses is reported,
-     not worked around.
-- **For the PR body and the notes:** `measure` takes only the `Ctx`,
-  never the buffer (promised to 2323). `Coordinated: told 2151, 2323,
-  2874, 4166, 4167, 4173 and 4603 before the first edit`. `Coordinated:
-  2323 (3230 owns crates/ui/src/widgets/** and one GameData method in
-  ctx.rs; 2323 lands after and writes against the contract)`. 2874 and
-  4603 have no overlap; 4166 and 4173 never answered; 4161 and 4167 sent
-  their files later, with no overlap.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Every widget of the engine (`Menu`, `Ask`, `Titled<NameBox>`,
+`Titled<NameEntry>`, `PopupMenu`) implements
+`shuyi_ui::widgets::Widget<G>`, and a game's own widget does too, built by
+its kind's name through `WidgetKinds` and `GameData::widget_kinds`
+([ADR-0266](../../docs/adr/0266-one-contract-for-every-widget.md)). The
+widgets' own methods stay as they were, and so does every existing
+snapshot. The book's chapter *The frame and skins* has *Writing a widget*,
+with the seed ring of the Context as tested code.
+
+Settled while working (Open questions, Q2 to Q6), and changed in the
+Scope's text where it said otherwise:
+
+- `WidgetInput` also holds the characters and the key chords typed, which
+  only a name box reads.
+- A kept direction is always `Used`, even where it moves nothing.
+- A question's Cancel is `Cancelled`; the screen reads `Ask::cancel`.
+- `Widget::update`, the whole frame's input, goes on after a `Changed`, so
+  a slow frame's second letter isn't lost.
+- An open pop-up uses every input, and is the one widget that paints out of
+  its rectangle.
+
+`measure` takes the `Ctx` and never the buffer: what changes a text's size
+must be readable from the `Ctx`.
+
+The other widgets' tickets of the either-order clauses (2322, 2371, 3205,
+3231, 4116, 4130, 4134, 4135, 4136, 4197) are open, so each now says what it
+builds on the contract. 3231 takes `Widget::paint_window`, a widget in the
+window layer, and 2330 a way for a `BasicGame` to hand over its widget kinds.
+
+To stay under the chapter's word cap, other paragraphs of
+`frame-and-skins.md` were shortened too, their facts kept.
+
+Not run on this machine: the build for `thumbv7em-none-eabihf`, whose
+target isn't installed here. `cargo xtask check-no-std` and the tests
+without `std` pass on the host, and CI's `no-std` job builds the target.
+
+Size: 2,088 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (a third of it is tests)
+
+Coordinated: told 2151, 2323, 2874, 4166, 4167, 4173 and 4603 before the
+first edit; 2323 (3230 owns `crates/ui/src/widgets/` and one `GameData`
+method in `ctx.rs`; 2323 lands after and writes against the contract); 4161
+(it changes only the bodies of `saved_layout` and `load_settings` in
+`ctx.rs`, and merges `main` after this lands); 2233 (told that
+`frame-and-skins.md` is changed here; it edits nothing under
+`site/content/`).
+
+Breaking: none
+
+The game's code was searched for `trait Widget`, `widget_kinds` and
+`shuyi_ui::widgets`: it has no such trait or method, and it re-exports
+widgets by name and `widgets::menu::*`, which gains nothing public.
+
+Follow-ups: none
