@@ -2501,4 +2501,32 @@ mod tests {
         );
         assert!(!bundle.contains("n.name.length"));
     }
+
+    #[test]
+    fn the_page_asks_whether_a_frame_is_due_before_it_runs_the_game() {
+        // Ticket 4167, a local patch (web/README.md): a frame the game isn't
+        // due for calls nothing of the wasm's but the question. A wasm
+        // without the export runs in every frame, as upstream's does.
+        let bundle = shell("mq_js_bundle.js");
+        assert!(
+            bundle.contains(
+                "function animation(){const e=wasm_exports.shuyi_frame_due,t=e==null||e()!==0;\
+                 (t||canvas_cleared)&&(canvas_cleared=!1,wasm_exports.frame()),"
+            ),
+            "web/mq_js_bundle.js must ask `shuyi_frame_due` before it calls `frame`"
+        );
+        assert_eq!(bundle.matches("wasm_exports.frame()").count(), 1);
+        // Writing the canvas's size clears it, so each place that does makes
+        // the next frame run.
+        for (flagged, writes) in [
+            (
+                "canvas_cleared=!0,canvas.width=e,canvas.height=t,",
+                "canvas.width=",
+            ),
+            ("canvas_cleared=!0,e.width=n,e.height=s,", "e.width="),
+        ] {
+            assert_eq!(bundle.matches(flagged).count(), 1, "{flagged}");
+            assert_eq!(bundle.matches(writes).count(), 1, "{writes}");
+        }
+    }
 }

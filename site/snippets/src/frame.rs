@@ -7,19 +7,27 @@
 //! off the cells, in a proportional font named by id. And a pond of
 //! overlapping tiles with a glint kept inside its water and light along
 //! its shore, by a mask. And one white seed picture drawn in each plot's
-//! colour, a spark added over it and a shadow multiplied under it.
+//! colour, a spark added over it and a shadow multiplied under it. And a
+//! widget of the game's own, a ring of seed bags, beside the engine's menu.
 
 use shuyi::assets::font::FontTable;
 use shuyi::assets::image::{ImageId, Picture};
-use shuyi::core::prelude::{Ease, Family, TurnRules, Tween};
+use shuyi::assets::keymap::ActionSet;
+use shuyi::core::prelude::{Dir, Ease, Family, TurnRules, Tween};
+use shuyi::prelude::audio::MenuSound;
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
 use shuyi::ui::frame::draw::PanelFrame;
+use shuyi::ui::frame::hit::WidgetKey;
 use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
 use shuyi::ui::frame::text::{Shadow, TextAlign, TextStyle};
 use shuyi::ui::frame::{
     Blend, Layer, MaskId, Masking, Overlay, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
     TextRunId,
+};
+use shuyi::ui::widgets::{
+    Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput, WidgetKindError,
+    WidgetKinds,
 };
 
 use crate::Data;
@@ -287,8 +295,127 @@ pub fn plot_gizmos(view: &GardenView, ctx: &Ctx<Data>, out: &mut Gizmos) {
 }
 // ANCHOR_END: gizmos
 
+// ANCHOR: widget
+/// A ring of seed bags, turned with Left and Right: the one in front is
+/// the one picked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeedRing {
+    /// The text key of each bag's name, round the ring.
+    bags: Vec<String>,
+    /// The bag in front.
+    front: usize,
+}
+
+/// The key the ring's hit areas are recorded under.
+const RING: WidgetKey = WidgetKey(1);
+
+impl SeedRing {
+    /// What the ring shows, by text key: the bag to the left, the one in
+    /// front, and the one to the right.
+    pub fn view(&self) -> [&str; 3] {
+        let bags = self.bags.len();
+        [bags - 1, 0, 1].map(|turn| self.bags[(self.front + turn) % bags].as_str())
+    }
+}
+
+impl<G: GameData> Widget<G> for SeedRing {
+    // check-text: not player text, the widget's kind
+    fn kind(&self) -> &'static str {
+        "seed_ring"
+    }
+
+    fn key(&self) -> WidgetKey {
+        RING
+    }
+
+    fn measure(&self, ctx: &Ctx<G>, _room: Size) -> Size {
+        let names = self.bags.iter().map(|bag| ctx.text(bag).chars().count());
+        let widest = i32::try_from(names.max().unwrap_or(0)).unwrap_or(0);
+        Size {
+            w: 3 * (widest + 2),
+            h: 1,
+        }
+    }
+
+    fn handle(&mut self, ctx: &mut Ctx<G>, input: &WidgetInput<'_, G::Action>) -> Handled {
+        let clicked = input.pointer.and_then(|p| p.clicked);
+        let place = clicked.filter(|hit| hit.widget == RING).map(|hit| hit.item);
+        let turn = match (place, input.action.and_then(ActionSet::ui)) {
+            (Some(0), _) | (None, Some(UiAction::Left)) => self.bags.len() - 1,
+            (Some(2), _) | (None, Some(UiAction::Right)) => 1,
+            (Some(1), _) | (None, Some(UiAction::Confirm)) => {
+                let bag = u32::try_from(self.front).unwrap_or(0);
+                return Handled::Event(WidgetEvent::Chosen(bag));
+            }
+            _ => return Handled::Unused,
+        };
+        self.front = (self.front + turn) % self.bags.len();
+        ctx.audio.menu(MenuSound::Move);
+        Handled::Used
+    }
+
+    fn keeps(&self) -> &'static [Dir] {
+        &[Dir::Left, Dir::Right]
+    }
+
+    fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
+        let c = |color| paint.ctx.palette.engine(color);
+        let (text, bg, bar) = (
+            c(EngineColor::Text),
+            c(EngineColor::Panel),
+            c(EngineColor::Focus),
+        );
+        let w = paint.rect.w / 3;
+        for (place, bag) in (0..).zip(self.view()) {
+            let x = paint.rect.x + place * w;
+            let (fg, bg) = if place == 1 { (bg, bar) } else { (text, bg) };
+            buf.bar_label(x, paint.rect.y, paint.ctx.text(bag), fg, bg);
+            let item = place.unsigned_abs();
+            buf.hit_cells(Rect::new(x, paint.rect.y, w, 1), RING, item);
+        }
+    }
+}
+// ANCHOR_END: widget
+
+// ANCHOR: widget_kinds
+/// The game's own widgets by kind: a seed ring is built from the list of
+/// its bags' text keys. Keep it in your data, and hand it to the engine
+/// from `GameData::widget_kinds`.
+pub fn widget_kinds<G: GameData>() -> Result<WidgetKinds<G>, WidgetKindError> {
+    let mut kinds = WidgetKinds::new();
+    kinds.register("seed_ring", |args: &WidgetArgs| {
+        let bags: Vec<String> = args.read()?;
+        if bags.is_empty() {
+            return Err("a seed ring needs a bag".to_owned());
+        }
+        Ok(Box::new(SeedRing { bags, front: 0 }))
+    })?;
+    Ok(kinds)
+}
+
+/// Paints `widgets` side by side, the engine's and the game's alike.
+pub fn paint_row<G: GameData>(widgets: &[Box<dyn Widget<G>>], ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
+    let mut x = 1;
+    for widget in widgets {
+        let room = Size {
+            w: i32::from(buf.width()) - x,
+            h: i32::from(buf.height()),
+        };
+        let Size { w, h } = widget.measure(ctx, room);
+        widget.paint(&PaintCtx::new(ctx, Rect::new(x, 1, w, h)), buf);
+        x += w + 1;
+    }
+}
+// ANCHOR_END: widget_kinds
+
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use shuyi::ui::input::pointer::PointerInput;
+    use shuyi::ui::widgets::{Menu, MenuItem};
+
     use super::*;
     use crate::game;
 
@@ -318,6 +445,133 @@ mod tests {
         assert!(frame.contains("9 seeds left"), "{frame}");
     }
     // ANCHOR_END: test_look
+
+    // ANCHOR: test_widget
+    #[test]
+    fn a_seed_ring_sits_beside_the_shops_menu() {
+        let mut h = game().harness();
+        let bags = r#"["seed.turnip", "seed.melon", "seed.pumpkin"]"#;
+        let args = WidgetArgs::from_ron(bags).unwrap();
+        let mut ring = widget_kinds::<Data>()
+            .and_then(|kinds| kinds.build("seed_ring", &args))
+            .unwrap();
+        let right = WidgetInput::new(Some(UiAction::Right), None);
+        assert_eq!(ring.handle(h.ctx_mut(), &right), Handled::Used);
+        let buy = WidgetInput::new(Some(UiAction::Confirm), None);
+        let picked = ring.handle(h.ctx_mut(), &buy);
+        assert_eq!(picked, Handled::Event(WidgetEvent::Chosen(1)));
+
+        let menu = Menu::new(vec![MenuItem::new("Buy"), MenuItem::new("Leave")]);
+        let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 8, blank);
+        paint_row(&[Box::new(menu), ring], h.ctx(), &mut buf);
+        let row = |y| -> String { (0..38).map(|x| buf.get(x, y).unwrap().glyph).collect() };
+        assert_eq!(row(1), " ┌───────┐  Turnip   Melon    Pumpkin ");
+        assert_eq!(row(2), " │ Buy   │                            ");
+    }
+    // ANCHOR_END: test_widget
+
+    /// A ring of three bags, the first in front.
+    fn ring() -> SeedRing {
+        let bags = ["seed.turnip", "seed.melon", "seed.pumpkin"];
+        SeedRing {
+            bags: bags.map(str::to_owned).to_vec(),
+            front: 0,
+        }
+    }
+
+    #[test]
+    fn a_seed_ring_turns_both_ways_and_leaves_up_and_down() {
+        let mut h = game().harness();
+        let mut ring = ring();
+        let mut press = |action| {
+            let input = WidgetInput::new(Some(action), None);
+            let handled = Widget::<Data>::handle(&mut ring, h.ctx_mut(), &input);
+            (handled, ring.front)
+        };
+        assert_eq!(press(UiAction::Left), (Handled::Used, 2));
+        assert_eq!(press(UiAction::Left), (Handled::Used, 1));
+        assert_eq!(press(UiAction::Right), (Handled::Used, 2));
+        assert_eq!(press(UiAction::Right), (Handled::Used, 0));
+        assert_eq!(press(UiAction::Up), (Handled::Unused, 0));
+        let keeps = Widget::<Data>::keeps(&ring);
+        assert_eq!(keeps, [Dir::Left, Dir::Right]);
+    }
+
+    #[test]
+    fn a_seed_ring_is_clicked_by_the_hits_it_paints() {
+        let mut h = game().harness();
+        let mut ring = ring();
+        assert_eq!(Widget::<Data>::key(&ring), RING);
+        assert_eq!(Widget::<Data>::kind(&ring), "seed_ring");
+        let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 8, blank);
+        ring.paint(&PaintCtx::new(h.ctx(), Rect::new(2, 1, 27, 1)), &mut buf);
+        let bar = h.ctx().palette.engine(EngineColor::Focus);
+        let mut click = |x: i32, widget| {
+            let mut pointer = PointerInput::at(x * 8, 16);
+            pointer.clicked = buf.hit_at(x * 8, 16).map(|mut hit| {
+                hit.widget = widget;
+                hit
+            });
+            let input = WidgetInput::new(None, Some(&pointer));
+            let handled = Widget::<Data>::handle(&mut ring, h.ctx_mut(), &input);
+            (handled, ring.front)
+        };
+        let chosen = Handled::Event(WidgetEvent::Chosen(0));
+        assert_eq!(click(12, RING), (chosen, 0));
+        assert_eq!(click(12, WidgetKey(9)), (Handled::Unused, 0));
+        assert_eq!(click(2, RING), (Handled::Used, 2));
+        assert_eq!(click(28, RING), (Handled::Used, 0));
+        assert_eq!(click(29, RING), (Handled::Unused, 0));
+        // The bag in front is on the bar, and only it.
+        let on_bar = [3, 12, 21].map(|x| buf.get(x, 1).unwrap().bg == bar);
+        assert_eq!(on_bar, [false, true, false]);
+    }
+
+    #[test]
+    fn a_seed_ring_needs_a_bag() {
+        let refused = widget_kinds::<Data>()
+            .and_then(|kinds| kinds.build("seed_ring", &WidgetArgs::from_ron("[]").unwrap()))
+            .err();
+        let why = refused.map(|e| e.to_string());
+        let expected = "the widget \"seed_ring\": a seed ring needs a bag";
+        assert_eq!(why.as_deref(), Some(expected));
+    }
+
+    /// A widget that keeps the room it was measured in.
+    struct Probe(Rc<RefCell<Vec<Size>>>);
+
+    impl<G: GameData> Widget<G> for Probe {
+        fn kind(&self) -> &'static str {
+            "probe"
+        }
+
+        fn measure(&self, _: &Ctx<G>, room: Size) -> Size {
+            self.0.borrow_mut().push(room);
+            Size { w: 5, h: 1 }
+        }
+
+        fn handle(&mut self, _: &mut Ctx<G>, _: &WidgetInput<'_, G::Action>) -> Handled {
+            Handled::Unused
+        }
+
+        fn paint(&self, _: &PaintCtx<'_, G>, _: &mut GlyphBuffer) {}
+    }
+
+    #[test]
+    fn a_row_gives_each_widget_the_room_that_is_left() {
+        let h = game().harness();
+        let rooms = Rc::new(RefCell::new(Vec::new()));
+        let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(48, 8, blank);
+        let probe = || -> Box<dyn Widget<Data>> { Box::new(Probe(Rc::clone(&rooms))) };
+        paint_row(&[probe(), probe()], h.ctx(), &mut buf);
+        assert_eq!(
+            *rooms.borrow(),
+            [Size { w: 47, h: 8 }, Size { w: 41, h: 8 }]
+        );
+    }
 
     // ANCHOR: test_tween
     #[test]

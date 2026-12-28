@@ -83,6 +83,10 @@ exclude_re = [
     # which is `FirstLanguage::default()`: its `Default::default()` mutant is
     # itself.
     'replace GameData::first_language -> FirstLanguage with Default::default\(\)',
+    # The default `Widget::key` is `WidgetKey::default()`, and the default
+    # `Widget::keeps` is an empty slice: these mutants are themselves.
+    'replace Widget::key -> WidgetKey with Default::default\(\)',
+    "replace Widget::keeps -> &'static\\[Dir\\] with Vec::leak\\(Vec::new\\(\\)\\)",
     # The default `Source::arrived` is `true` (a source with every byte at
     # once): its only viable mutant of that kind is itself.
     "replace Source::arrived -> bool with true",

@@ -142,13 +142,14 @@ None.
      `focus()` is the same after `handle` as before. The screen sets
      `MenuView::active` (item 3) from `Focus::at()`. A doc test shows the
      `update` and the views of a screen with two menus side by side.
-   - **From 3230:** `FocusNode` is part of one widget contract. A
+   - **From 3230 (done, ADR-0266):** `FocusNode` is part of one widget contract. A
      `FocusNode`'s kept directions come from the widget's
      `Widget::keeps`, and a direction the widget leaves unused is
      `Handled::Unused` from `Widget::handle`, so a screen holding
      `Box<dyn Widget<G>>` builds its `FocusMap` without naming widget
-     types. Whether a widget has the focus reaches its painter as a
-     field of 3230's `PaintCtx` (`focused`), which sets
+     types. A kept direction is never `Unused`, even where it moves
+     nothing. Whether a widget has the focus reaches its painter as a
+     field this ticket adds to 3230's `PaintCtx` (`focused`), which sets
      `MenuView::active`.
    - **Either order with 3233:** if 3233 is done, move its carried item
      between drop targets by `FocusMap` (where they sit) instead of the

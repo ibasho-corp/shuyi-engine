@@ -92,10 +92,11 @@ None.
   function is replaced from outside, as 2435 does with its key table.
 - `WORKAROUNDS.md`'s row on `-deltaY`, the comment on `NOTCH`, and
   `crates/cli/web/README.md`.
-- **Either order with 4167** (a frame the game isn't due for runs no wasm):
-  if 4167 is done, the web leaves its sum of the wheel's events for this
-  script's, and `fit()` sets its flag that the canvas was cleared; if not,
-  nothing to do (4167 does both).
+- **From 4167 (done)** (a frame the game isn't due for runs no wasm): the
+  backend adds up the wheel's events of a frame (`Replay` in
+  `crates/app/src/keys.rs`); on the web this script's sum takes its place.
+  `fit()` sets the bundle's `canvas_cleared` where it writes the canvas's
+  size, so that the next frame runs.
 
 **Out (do not do):**
 - Counting a small first step as a whole click. A light touch on a

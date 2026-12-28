@@ -5,8 +5,8 @@
 //! miniquad 0.4 reads a drop on Linux (X11 and Wayland), macOS and the
 //! web, where its loader reads each file the page was handed. macroquad
 //! keeps each file's path and bytes until the end of the frame
-//! (`get_dropped_files`), so the backend reads them in every frame, a web
-//! frame that doesn't run the game too ([`Held`](crate::pacing::Held)), and
+//! (`get_dropped_files`), so the backend reads them in every frame, one
+//! that doesn't run the game too ([`Held`](crate::pacing::Held)), and
 //! `App` hands them to the game in the next that does. On Windows the
 //! backend reads a drop itself ([`windows`], ADR-0104):
 //! miniquad 0.4.11 panics on a dropped folder there and never tells

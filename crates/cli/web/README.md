@@ -182,6 +182,17 @@ it; `cargo xtask check-pins` rule 6 keeps that register whole.
   miniquad's `js/gl.js` too. Re-apply it when re-vendoring, unless
   upstream has fixed it; the test
   `a_dropped_files_name_is_sized_in_utf8_bytes` fails if it is lost.
+- **Local patch** (ticket 4167,
+  [ADR-0269](../../../docs/adr/0269-a-web-frame-not-due-runs-nothing.md)):
+  `animation()` asks the wasm's `shuyi_frame_due` (`shuyi-app`'s
+  `pacing/web.rs`) and calls `frame()` only when it answers 1, when a wasm
+  lacks it, or when the canvas was cleared since the last frame:
+  `canvas_cleared`, set beside each write of the canvas's size (`resize()`
+  and `sapp_set_window_size`). It asks for the next animation frame either
+  way. Re-apply it when re-vendoring, at every place the new file writes
+  the canvas's size; the test
+  `the_page_asks_whether_a_frame_is_due_before_it_runs_the_game` fails if
+  it is lost.
 
 When bumping the `macroquad` crate version, re-vendor this file from the
 matching tag (or commit, if no tag exists) and update this note. The
@@ -615,6 +626,16 @@ more, `/favicon.ico` aside). In order:
    It stops at the first failure, logs `shuyi-capture: done` and keeps
    that frame on the page. `check.py` waits for `done` (two minutes at
    most) and fails on a console error.
+7. `check.py due` on Hello, Grid's page (ticket 4167), its saved frame cap
+   30. It drives the page's animation loop and its clock by hand, as a
+   60 Hz display does, and counts each frame's draw calls and clears: every
+   other frame runs the game and paints, and the others paint nothing. A
+   key and a mouse button pressed and let go between two of the game's
+   frames do what they do frames apart, in their order; a resize is painted
+   in the next frame, due or not; and a wasm without the export runs in
+   every frame. A copy whose loop doesn't ask must fail. It picks the
+   cap, and a button for Confirm, in the game's saved settings and keys
+   (`DUE_SAVED`), so a change of their saved form changes it.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))

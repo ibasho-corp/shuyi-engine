@@ -51,13 +51,13 @@ if it lists it.
   measured there is no line.
 - The line is part of the frame's buffer, so a screenshot has it, and a
   test and a replay give the same.
-- The `()` form and the toy's save the setting, with a default for an older
-  record. The toy and hello-grid list the row.
+- The engine's saved record (`crates/ui/src/settings/saved.rs`) has the
+  setting, at its default in an older record. The toy and hello-grid list
+  the row.
 - The book's `saves-and-settings.md` and the `shuyi-screen` skill.
 
-**Either order with 4161** (the engine saves its own settings): if 4161 is
-done, the setting is one field of the engine's own form; if not, it is
-added to each form named above, and 4161 moves it.
+**From 4161 (done)** (the engine saves its own settings): the setting is
+one field of `Settings` and one of the engine's record. No game writes it.
 
 **Either order with 2110** (saved forms with versions): if 2110 is done,
 the forms it changes raise their `VERSION` and get a fixture; if not, the

@@ -35,9 +35,9 @@ completed:
 The plan was the first half of 3043's *The second ticket*, moved here. The
 other half, the player's *Mute in background* row, stays there.
 
-**Why it waits for 4167.** That ticket moves the web's pacer behind
-`shuyi_frame_due` and takes the path of skipped frames away. Its branch is
-open. After it, both platforms ask one pacer.
+**From 4167 (done):** the web's pacer is behind `shuyi_frame_due`
+(`crates/app/src/pacing/web.rs`), and the path of skipped frames is gone.
+Both platforms ask one pacer.
 
 ## Nick input
 

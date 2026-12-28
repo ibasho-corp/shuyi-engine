@@ -64,9 +64,8 @@ None.
   pointer: `PointerInput::double_clicked` is the hit area both presses
   are on, set on the second press's frame. The Harness's
   `double_click(x, y)` drives it.
-- **Either order with 3230:** if 3230 is done, the field's pointer
-  input comes through `WidgetInput`'s pointer; if not, through the
-  field's own `point`, and 3230 carries it onto the contract.
+- **From 3230 (done, ADR-0266):** the field's pointer input comes
+  through `WidgetInput`'s pointer.
 
 - **Settled when written:**
   - A click maps to the character cell under it; the caret goes before

@@ -32,6 +32,7 @@ mod sprites;
 mod text_speed;
 mod tick;
 mod transitions;
+mod widgets;
 
 use std::cell::RefCell;
 use std::rc::Rc;
