@@ -220,7 +220,7 @@ Playdate: none, `SdkStorage` forwards two more calls to the storage on files und
 
 Size: 1,913 counted lines, the parts can't land apart: the kept save needs `read_save`, the copy on `Storage` and each wrapper, and the book's page shows them together; finished and tested as one, about half of it tests and docs.
 
-Follow-ups: 4741 (two local checks that fail where CI passes, found on the way)
+Follow-ups: 4741 (three local checks that fail where CI passes, found on the way)
 
 Coordinated: 2151 (it edits the same lists of `crates/core/src/lib.rs` and lands first; `SaveError` has a `use` line of its own in the prelude so the two merge)
 Coordinated: 4161 (it owns *Settings* in the saves chapter, this ticket the sections on saves; whoever lands second merges main)
