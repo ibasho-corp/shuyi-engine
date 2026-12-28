@@ -107,8 +107,8 @@ None.
   step), 3472 (held and pointer steps), 2353 (the language step) and 2356
   (the command step) do theirs;
 - playing a crank or a drop over the live link;
-- the grid template's `AGENTS.md` table: its line is right as it is when
-  `--script` works.
+- the grid template's `AGENTS.md` table: 4735 makes its line say `--keys`,
+  which stays right when `--script` works.
 
 ## Implementation steps
 

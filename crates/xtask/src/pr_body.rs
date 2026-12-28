@@ -29,6 +29,7 @@ use std::process::Command;
 use pulldown_cmark::{Event, Options as Extensions, Parser, Tag};
 
 use crate::gates::{Fast, GATES};
+use crate::tickets::says_none;
 
 /// What the body is checked against: the diff's facts.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -654,14 +655,6 @@ fn is_checklist(raw: &str) -> bool {
         && chars.next() == Some(']')
 }
 
-/// Whether a `Breaking:` line says there is none (`Breaking: none, …`).
-fn says_none(line: &str) -> bool {
-    let rest = line.strip_prefix("Breaking:").unwrap_or(line).trim_start();
-    rest.split(|c: char| !c.is_alphanumeric())
-        .next()
-        .is_some_and(|word| word.eq_ignore_ascii_case("none"))
-}
-
 /// What a `Breaking:` line breaks, for comparing a body's line with the
 /// notes': its crates and the first five words after them. A body may
 /// shorten the line's end; a wrong crate or item still differs.
@@ -693,7 +686,7 @@ fn break_claims(lines: &[Line], facts: &Facts) -> Vec<String> {
         });
         let text = line.raw.trim_start();
         let text = text.strip_prefix("- ").unwrap_or(text);
-        let none_line = text.starts_with("Breaking:") && says_none(text);
+        let none_line = text.starts_with("Breaking:") && says_none(text, "Breaking:");
         if (claims_none || none_line) && !facts.breaking.is_empty() {
             problems.push(format!(
                 "{}: says there is no break, but ticket {tickets}'s notes have {} \
@@ -704,7 +697,7 @@ fn break_claims(lines: &[Line], facts: &Facts) -> Vec<String> {
         }
         if let Some(rest) = text.strip_prefix("Breaking:")
             && !rest.trim().is_empty()
-            && !says_none(text)
+            && !says_none(text, "Breaking:")
             && !facts.completes.is_empty()
             && !notes.contains(&breaking_key(text))
         {
@@ -772,7 +765,6 @@ pub fn facts(repo: &Path, base: &str, head: &str) -> Result<Facts, String> {
             facts.breaking.extend(
                 crate::tickets::breaking_lines(&text)
                     .into_iter()
-                    .filter(|line| !says_none(line))
                     .map(str::to_owned),
             );
         }

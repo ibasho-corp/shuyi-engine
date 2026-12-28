@@ -316,7 +316,7 @@ fn a_no_break_claim_over_a_breaking_ticket_fails() {
     assert_eq!(check("No breaking API changes.\n", &facts).len(), 1);
     // `Breaking: none` is the same claim, and `nonexistent` isn't `none`.
     assert_eq!(check("Breaking: none, only new items.\n", &facts).len(), 1);
-    assert!(!says_none("Breaking: nonexistent: `x`: gone"));
+    assert!(!says_none("Breaking: nonexistent: `x`: gone", "Breaking:"));
     // A body's `Breaking: none` names no line of the notes.
     assert_eq!(
         check("Breaking: none, only new items.\n", &clean()),

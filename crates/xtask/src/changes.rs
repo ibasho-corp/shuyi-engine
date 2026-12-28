@@ -383,14 +383,9 @@ pub fn diff(
 }
 
 /// A ticket's line, from its `mark` on: the crates before its second `:`,
-/// and the rest. `None` for a line that says there is nothing
-/// (`Breaking: none, …`).
-pub fn read_line(ticket: &str, line: &str, mark: &str) -> Option<Line> {
+/// and the rest.
+pub fn read_line(ticket: &str, line: &str, mark: &str) -> Line {
     let rest = line.strip_prefix(mark).unwrap_or(line).trim();
-    let first = rest.split([' ', ',', '.', ':']).next().unwrap_or_default();
-    if first.eq_ignore_ascii_case("none") {
-        return None;
-    }
     let (crates, text) = match rest.split_once(':') {
         Some((crates, text)) => (
             crates
@@ -403,11 +398,11 @@ pub fn read_line(ticket: &str, line: &str, mark: &str) -> Option<Line> {
         ),
         None => (Vec::new(), rest),
     };
-    Some(Line {
+    Line {
         ticket: ticket.to_owned(),
         crates,
         text: text.to_owned(),
-    })
+    }
 }
 
 /// A range's tickets' `Breaking:` lines, `Behaviour:` lines and
@@ -433,12 +428,12 @@ fn ticket_lines(commits: &[Commit], done: &[(String, String)]) -> Result<TicketL
         breaking.extend(
             breaking_lines(&content)
                 .into_iter()
-                .filter_map(|l| read_line(id, l, "Breaking:")),
+                .map(|l| read_line(id, l, "Breaking:")),
         );
         behaviour.extend(
             behaviour_lines(&content)
                 .into_iter()
-                .filter_map(|l| read_line(id, l, "Behaviour:")),
+                .map(|l| read_line(id, l, "Behaviour:")),
         );
         let path = format!("tickets/done/{file}");
         blocks.extend(

@@ -726,6 +726,25 @@ fn a_line_naming_another_crate_fails() {
 }
 
 #[test]
+fn a_line_that_says_none_never_waives_a_break() {
+    for line in [
+        "Breaking: none",
+        "Breaking: none, shuyi-core is as it was.",
+        "Breaking: none; shuyi-core: `x`: y.",
+    ] {
+        let ticket = format!("## Completion notes\n\n{line}\n");
+        let Verdict::Fail(why) = rule(&breaking_core(), &pr("t2100-a"), &|_| Some(ticket.clone()))
+        else {
+            panic!("{line} passed");
+        };
+        assert!(
+            why.contains("no `Breaking:` line naming shuyi-core"),
+            "{why}"
+        );
+    }
+}
+
+#[test]
 fn a_line_outside_the_completion_notes_fails() {
     let ticket = "## Scope\n\nBreaking: shuyi-core: `x`: y.\n\n## Completion notes\n\nDone.\n";
     let verdict = rule(&breaking_core(), &pr("t2100-a"), &|_| {

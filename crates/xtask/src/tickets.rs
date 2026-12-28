@@ -1842,25 +1842,45 @@ pub(crate) fn ticket_id_from_branch(branch: &str) -> Option<&str> {
 /// The heading of the section a ticket's `Breaking:` lines go in.
 const COMPLETION_NOTES: &str = "## Completion notes";
 
+/// Whether a line says there is nothing (`Breaking: none, why`): the first word
+/// after its `mark` is `none`, in any case. A word is letters, digits, `_` and
+/// `-`, so `nonempty` and `none_of` aren't.
+pub(crate) fn says_none(line: &str, mark: &str) -> bool {
+    line.strip_prefix(mark)
+        .unwrap_or(line)
+        .trim_start()
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-'))
+        .next()
+        .is_some_and(|word| word.eq_ignore_ascii_case("none"))
+}
+
+/// The lines of `mark` that say something.
+fn said_lines<'a>(body: &'a str, mark: &str) -> Vec<&'a str> {
+    let mut lines = notes_lines(body, mark);
+    lines.retain(|line| !says_none(line, mark));
+    lines
+}
+
 /// The `Breaking:` lines of a ticket (ADR-0038): each line under `## Completion
 /// notes` that starts with `Breaking:`, after an optional `- ` list marker,
-/// returned from `Breaking:` on. Lines in any other section don't count.
+/// returned from `Breaking:` on. Lines in any other section don't count, and
+/// neither does one that [says there is none](says_none).
 pub(crate) fn breaking_lines(body: &str) -> Vec<&str> {
-    notes_lines(body, "Breaking:")
+    said_lines(body, "Breaking:")
 }
 
 /// The `Behaviour:` lines of a ticket (ticket 2066), read as [`breaking_lines`]
 /// reads the `Breaking:` lines: a change a game sees with no break of the
 /// public API (a validation, a default, an error's text, a label, an order).
 pub(crate) fn behaviour_lines(body: &str) -> Vec<&str> {
-    notes_lines(body, "Behaviour:")
+    said_lines(body, "Behaviour:")
 }
 
 /// The `Security:` lines of a ticket (ticket 3512, ADR-0244 §6), read as
 /// [`breaking_lines`] reads the `Breaking:` lines: a hole the ticket fixed,
 /// with its crates and its advisory's id.
 pub(crate) fn security_lines(body: &str) -> Vec<&str> {
-    notes_lines(body, "Security:")
+    said_lines(body, "Security:")
 }
 
 /// Each line under `## Completion notes` that starts with `mark`, after an
@@ -3009,6 +3029,56 @@ README.md
             breaking_lines(body),
             vec!["Breaking: shuyi-core: `f`: call `g`."]
         );
+    }
+
+    #[test]
+    fn a_line_says_none_by_its_first_word_alone() {
+        for rest in [
+            "none",
+            "none.",
+            "None (why)",
+            "NONE, why",
+            "none; why",
+            "none: why",
+            "none; shuyi-core: `f`",
+        ] {
+            assert!(
+                says_none(&format!("Breaking: {rest}"), "Breaking:"),
+                "{rest}"
+            );
+        }
+        for rest in [
+            "nonempty: `f`: call `g`.",
+            "none_of: `f`: call `g`.",
+            "none-such: `f`: call `g`.",
+            "shuyi-core: none of it is left.",
+            "",
+        ] {
+            assert!(
+                !says_none(&format!("Breaking: {rest}"), "Breaking:"),
+                "{rest}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_none_line_is_no_line_of_any_of_the_three_marks() {
+        type Reader = fn(&str) -> Vec<&str>;
+        let readers: [(&str, Reader); 3] = [
+            ("Breaking:", breaking_lines),
+            ("Behaviour:", behaviour_lines),
+            ("Security:", security_lines),
+        ];
+        for (mark, lines) in readers {
+            let body = format!(
+                "## Completion notes\n\n{mark} none.\n- {mark} none: why\n\
+                 {mark} None (why)\n{mark} shuyi-core: `f`: call `g`.\n"
+            );
+            assert_eq!(lines(&body), [format!("{mark} shuyi-core: `f`: call `g`.")]);
+        }
+        // Another mark's "none" is an answer, and is read.
+        let body = "## Completion notes\n\nBook: none, a test.\n";
+        assert_eq!(notes_lines(body, "Book:"), ["Book: none, a test."]);
     }
 
     // -- clauses about other tickets --
