@@ -86,7 +86,7 @@ fa79fef809ca4800 crates/game/src/stages.rs
 cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 5345aaa7d287c113 crates/game/tests/reload.rs
 995f5a5d3b0a216a crates/game/tests/stage.rs
-251c8750b012b4e5 crates/rules/AGENTS.md
+b241dcd99afde332 crates/rules/AGENTS.md
 56577e6c7168c608 crates/rules/CLAUDE.md
 b7aa8f2f58462c41 crates/rules/Cargo.toml
 a9360fff8f48cb78 crates/rules/clippy.toml

@@ -125,3 +125,5 @@ fn attach_serve_has_its_own_usage() {
     assert!(said("attach", &["--serve", "-h"]).contains("attach --serve"));
     assert!(!said("attach", &["-h"]).starts_with("usage: shuyi attach --serve"));
 }
+
+mod named;

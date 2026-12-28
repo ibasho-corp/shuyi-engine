@@ -70,6 +70,8 @@ pub mod export;
 pub(crate) mod fake;
 #[cfg(test)]
 mod flags;
+#[cfg(test)]
+pub(crate) use flags::flags_in;
 pub mod import;
 pub mod lint;
 pub mod modules;
