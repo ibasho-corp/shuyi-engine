@@ -139,10 +139,10 @@ None.
   plugin's queue into the backend before the skip check, and runs
   `App::frame` whenever a code is waiting, due or not. The `dt` handed
   on counts from the last frame that ran, as 2321's skip does.
-  - **Either order with 4167:** if 4167 is done, `wasm_exports.frame()`
-    always runs a game frame, so this bullet needs no drain before a skip
-    check (4167's forced-frame test stands for the pacer's criterion
-    below). If not, build the check as written, and 4167 removes it.
+  - **From 4167 (done):** the web's skip is gone, and `wasm_exports.frame()`
+    always runs a game frame. So this bullet and step 2 need no drain before
+    a skip check, and 4167's forced-frame test (`crates/app/src/pacing/web.rs`)
+    stands for the pacer's criterion below.
 - **`unsafe` named where it is:** `crates/app/Cargo.toml`'s comment on
   `unsafe_code` and `lib.rs`'s crate docs, which list the JS plugins
   whose functions are imports, name `lifecycle/web.rs` and

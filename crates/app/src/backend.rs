@@ -12,8 +12,7 @@
 //! and hides the cursor while the mouse rests and in fullscreen
 //! ([`IdleCursor`]).
 //! It keeps the frame cap
-//! the last frame asked for, for [`run_app`](crate::run_app)'s pacer, and the input
-//! of the web's skipped frames for the next that runs.
+//! the last frame asked for, for [`run_app`](crate::run_app)'s pacer.
 //!
 //! The game's look, its sounds and its stick thresholds come from its data,
 //! which loads in a frame of [`App`](shuyi_platform::App)'s: the renderer
@@ -121,7 +120,7 @@ pub(crate) struct Macroquad {
     /// The frame cap the last frame presented asked for, and its serial.
     frame_cap: (FrameCap, u32),
     /// The input of frames that didn't run the game, for the next that
-    /// does ([`hold_input`](Self::hold_input)).
+    /// does (`hold_input`, on the web).
     held: Held,
     /// The live link's input for the next frame, after the devices'.
     #[cfg(feature = "link")]
@@ -210,10 +209,11 @@ impl Macroquad {
     }
 
     /// Reads the input and the system's events of a frame that doesn't run
-    /// the game (the web's, before the cap's due time) and keeps them, in
-    /// order, for the next frame that does: macroquad forgets a frame's key
+    /// the game (the web's, while the browser checks the sounds) and keeps
+    /// them, in order, for the next frame that does: macroquad forgets a frame's key
     /// presses and releases at its end. The system's events first, as
     /// `App` reads them, so the pads hear this frame's focus.
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn hold_input(&mut self) {
         let (mut input, mut system) = (Vec::new(), Vec::new());
         self.system_events(&mut system);

@@ -736,6 +736,23 @@ jobs:
             echo "::error::check.py frame didn't fail the page that takes no focus on fullscreen"
             exit 1
           fi
+      # Ticket 4167: a browser's frame the game isn't due for paints nothing
+      # and loses no input; a copy whose loop doesn't ask must fail.
+      - name: A frame that isn't due paints nothing
+        run: |
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py due target/web/hello-grid \
+            --out target/web-check/due-hello-grid
+          page="$RUNNER_TEMP/never-asks"
+          cp -r target/web/hello-grid "$page"
+          sed -i 's/wasm_exports\.shuyi_frame_due/null/' "$page/mq_js_bundle.js"
+          code=0
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py due "$page" \
+            --out target/web-check/never-asks > "$RUNNER_TEMP/never-asks.txt" || code=$?
+          cat "$RUNNER_TEMP/never-asks.txt"
+          if [ "$code" != 1 ] || ! grep -qF "60 of 60 frames ran the game at a cap of 30" "$RUNNER_TEMP/never-asks.txt"; then
+            echo "::error::check.py due didn't fail the page that never asks whether a frame is due"
+            exit 1
+          fi
       # Ticket 3300: the release export reads its files from the pack beside
       # the page, which the page fetches before the game starts. A release
       # web export needs wasm-opt (ticket 3099).
