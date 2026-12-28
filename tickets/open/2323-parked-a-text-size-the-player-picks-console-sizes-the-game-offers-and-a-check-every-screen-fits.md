@@ -60,7 +60,7 @@ None.
 ## Open questions
 
 - Q1 [fact] Are 2110, 2351, 2353 and 3001 done? | default: only 3001 | settled by doc: tickets/open and tickets/done on 2026-12-28 (3001 is done, the other three are open: the *if not* branch of each clause holds)
-- Q2 [technical] Where does the glyph scale live, as `ConsoleSpec` is exhaustive and games build it by literal? | default: on `GlyphBuffer`, with `ConsoleSpec` unchanged | settled by agent: *Progress*, *Design*
+- Q2 [technical] Where does the glyph scale live, as `ConsoleSpec` is exhaustive and games build it by literal? | default: on `GlyphBuffer`, readable from `Ctx` too, with `ConsoleSpec` unchanged | settled by agent: *Progress*, *Design*
 - Q3 [technical] Which is "the toy game", `crates/ui/src/toy.rs` or `examples/hello-grid`? | default: hello-grid offers the two sizes a player sees (row, snapshots, capture), and the toy gets a knob for unit tests | open
 - Q4 [technical] (needs Q3) How do hello-grid's screens fit scale 2, where its 48x24 console leaves 24x12 cells? | default: lay them out from the buffer (wrapped or shorter help, a narrower text box), held by the check | open
 - Q5 [technical] What does "3001's text check runs at every offered size" need? | default: every size is a whole multiple of the first, so a doc line (`text_px` is the smallest size offered) and a small test in `crates/cli/src/contract/target/tests.rs`, recorded as a deviation | open
@@ -192,7 +192,8 @@ None.
 
 - `GlyphBuffer` gets `glyph_scale: u8` (1 by default; 0 counts as 1), a
   builder and a getter, carried in its hand-written `Clone` and
-  `clone_from`. `blit` expects both buffers' cells to be the same size.
+  `clone_from`. `Ctx` gives the same scale (a getter, set by `Game` with
+  `ctx.console`), as 3230's `Widget::measure` sees no buffer. `blit` expects both buffers' cells to be the same size.
 - The scaled spec: `cols = base.cols * cell_w / (cell_w * scale)`, rows
   the same way, each at least 1, and the cell sides times the scale. The
   frame can be up to a cell smaller than the first size's: say so in the
@@ -234,9 +235,9 @@ edit. 4603 owns `crates/ui/src/input/`; this ticket has
 `docs/accessibility.md`. 4167 and 4173 edit other files of `crates/app`.
 3230 (one widget contract) owns `crates/ui/src/widgets/**` and also edits
 `crates/ui/src/ctx.rs` and `tools/exhaustive.ron`: 2323 lands after it and
-writes against its contract. It was asked whether its `measure` takes the
-`GlyphBuffer` or only `Ctx`, which decides where the glyph scale must be
-readable (Q2): look in its PR body before step 2.
+writes against its contract. Its `Widget::measure(&self, ctx: &Ctx<G>, room:
+Size) -> Size` gets only the `Ctx` and answers in the frame's units (cells
+for the glyph skin); `paint` gets the buffer.
 
 ## Completion notes
 
