@@ -94,10 +94,10 @@ sums the wheel, so step 4's sum serves native alone, and `fit()` sets step
 3's flag where it writes the canvas's size; if not, step 4 sums both, and
 4613 takes the web's part over and sets the flag.
 
-**Either order with 4173** (the wait for the browser's word on the sounds
-holds the input between frames): if 4173 is done, `hold_input`, `Held` and
-what they need stay for that wait alone, and only the skip branch goes; if
-not, all of it goes, and 4173 brings back no more than its wait needs.
+**From 4173 (done):** `vet_sounds` in `crates/app/src/lib.rs` waits for the
+browser's word on the sounds and calls `hold_input` in each frame of that
+wait. So `hold_input`, `Held` and what they need stay for that wait alone,
+and only the skip branch goes.
 
 **Either order with 2424:** if 2424 is done, its property goes with the
 code it tests, and the PR says so; if not, 2424 is closed by this PR as no
@@ -152,7 +152,7 @@ tests 280, docs 70).
 - [ ] A test in `shuyi-cli` fails when the bundle's patch is lost, and the
       page still runs with a wasm that lacks the export.
 - [ ] No name of the held-input path is left in `crates/app/src`, but for
-      what 4173's wait uses if it is done.
+      what 4173's wait uses.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
