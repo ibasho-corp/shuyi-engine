@@ -707,7 +707,7 @@ and the amendments to open tickets its PR lists:
 | 3956 | The command hooks pass the ordinary commands they refuse today |
 | 3962 | The command guard's hook answers from a prebuilt binary, with no `cargo run` per shell call |
 | 3971 | Every `cargo xtask` call in workflows, hooks and scripts passes its usage check, and the PR hooks (`pr-title`, `pr-size`) read commands with the guard's reader |
-| 3373 | No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour |
+| 3373 (done) | No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour |
 | 3374 | The headphone-unplug cell is shown red on the output from before 3365's fix, and a real-device sound check runs before each game pin bump |
 | 3957 | A PR never ticks a criterion that only a run on `main` can check |
 | 3961 | The `crew` CI job runs on a PR only when the ticket commands, the Crew profile or pin, or the job change, and `tickets ready`'s text answer is a promised one |
