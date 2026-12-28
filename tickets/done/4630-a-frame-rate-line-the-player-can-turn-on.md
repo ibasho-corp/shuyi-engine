@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 4630 — The player can turn on a line with the frame rate, in any build
@@ -82,19 +82,19 @@ toy's `en.ron`, and 2351 moves it.
 
 ## Acceptance criteria
 
-- [ ] A headless game with the setting on and a report of 60 shows `60 fps`
+- [x] A headless game with the setting on and a report of 60 shows `60 fps`
       in the top-right corner. With it off, or before a report, the frame is
       byte for byte today's.
-- [ ] Reports of 60, 58 and 61 within one second change the line once.
-- [ ] It works in a build without debug tools (a test, or a release build
+- [x] Reports of 60, 58 and 61 within one second change the line once.
+- [x] It works in a build without debug tools (a test, or a release build
       checked by hand and written in the notes).
-- [ ] The row turns it on at once, and Discard turns it off again.
-- [ ] A settings file written before the change loads with it off.
-- [ ] A console too narrow for the line shows none, and nothing panics.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The row turns it on at once, and Discard turns it off again.
+- [x] A settings file written before the change loads with it off.
+- [x] A console too narrow for the line shows none, and nothing panics.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -103,10 +103,34 @@ toy's `en.ron`, and 2351 moves it.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+- **What shipped.** `Settings::show_frame_rate` (off by default),
+  `OptionRow::show_frame_rate()` with the key `options.row.show_frame_rate`,
+  and `Game::draw_frame_rate` in `crates/ui/src/game.rs`: `60 fps` in the
+  top-right corner, `Text` on `Panel`, after the crank's hint and under the
+  debug tools' gizmos. The toy and Hello, Grid list the row, after Frame
+  rate.
+- **4161 was done first** (its pull request #1180), so the setting is one
+  field of the engine's one record (ADR-0268), and no game's form names it.
+  This branch builds on 4161's.
+- **The second** is counted on the game's clock (`Ctx::clock_ms`), so a
+  paused game keeps its number. Turning the line off forgets it.
+- **Without debug tools:**
+  `a_report_of_60_shows_in_the_top_right_corner_of_each_console` runs with
+  them off.
+- **Hello, Grid's** golden rows "asset en.ron" and "fingerprint files" moved
+  with its new English, and its golden session and Options shot were remade.
+- Not looked at in a real window: the headless tests and snapshots cover the
+  line.
+- Guides: none, this adds no direction, module or move.
+- Game: nothing to adopt, the setting is off until a game lists its row.
+- Coordinated: 4161 (it owns the settings' saved form and lands first; this
+  ticket writes against it), 3230 (keeps off its `skills/shuyi-screen`
+  bullet and `frame-and-skins.md`), 4316 (its save sections of the book's
+  chapter are left alone), 2323 (lands after and works around this line),
+  2151 and 4173 (no shared file).
+
+Follow-ups: none
+
+Breaking: hello-grid: tests/golden/hello-grid.ron "asset en.ron" and "fingerprint files": the example's English has the Show frame rate row; only the example's table moves (and `tests/sessions/stage.session.ron` with it), and a game changes nothing.
+
+Behaviour: shuyi-ui: the settings' saved text has `show_frame_rate` after `flashing`. A record written before reads it off.

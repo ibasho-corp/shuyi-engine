@@ -274,6 +274,9 @@ players keep after a patch.
   form's version 0. One that lands after raises the `VERSION` of each
   versioned form it changes and adds a fixture; the guard's failure
   says how.
+- **From 4630 (done):** `Settings::show_frame_rate` is a field of the
+  engine's one settings record (`crates/ui/src/settings/saved.rs`), so it
+  is in version 1. A record without it reads it off.
 - **Either order with 2747 and 2767** (both parked): if one is done,
   its saved form (2747's roster in `shuyi_rpg::roster`, 2767's `Meta`
   in `shuyi_core::meta`) joins the engine's own records here: it
