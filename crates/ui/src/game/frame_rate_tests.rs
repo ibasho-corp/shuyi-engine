@@ -2,6 +2,7 @@
 
 use super::*;
 
+use crate::frame::Rgb;
 use crate::frame::console::ConsoleSpec;
 use crate::frame_cap::{FrameCap, Pacing};
 use crate::screens::options::{OptionRow, OptionsScreen};
@@ -75,6 +76,10 @@ fn off_or_before_a_report_the_frame_is_the_same() {
 #[test]
 fn the_number_is_taken_once_a_second() {
     let mut game = game(true);
+    // Measured only after a while: the second starts at the number taken.
+    for _ in 0..8 {
+        frame(&mut game, 0, 0.25);
+    }
     frame(&mut game, 60, 0.125);
     let first = game.buffer().clone();
     for fps in [58, 61] {
@@ -85,6 +90,22 @@ fn the_number_is_taken_once_a_second() {
     frame(&mut game, 57, 0.25);
     frame(&mut game, 57, 0.25);
     assert!(top(&game).ends_with("57 fps"), "{:?}", top(&game));
+}
+
+#[test]
+fn a_transition_look_starts_from_the_screens_drawing_without_the_line() {
+    let mut game = game(true);
+    game.ctx_mut().idle_motion = IdleMotion::On;
+    frame(&mut game, 60, 0.1);
+    assert!(top(&game).ends_with("60 fps"));
+    // Turned off as a look starts: the look's first frame is the screens
+    // as they were, with no line left in them.
+    let ctx = game.ctx_mut();
+    ctx.preview_settings(|s| s.show_frame_rate = false);
+    ctx.transition_look(TransitionLook::fade(400, Rgb::new(0, 0, 0)));
+    game.redraw();
+    assert!(game.transition().is_some());
+    assert!(!top(&game).contains("fps"), "{:?}", top(&game));
 }
 
 #[test]

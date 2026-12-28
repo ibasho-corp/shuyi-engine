@@ -1309,8 +1309,8 @@ impl<G: GameData> Game<G> {
     /// Whether to keep a copy of the screens' drawing for a look that may
     /// start: while idle motion is on (else no look plays) and something
     /// draws over the screens, a module ([`Hook::DrawOver`]), the crank's
-    /// hint, the frame rate line or the debug tools' gizmos (else the frame itself is that
-    /// drawing). Only a saving: keeping one always shows the same frames.
+    /// hint, the frame rate line or the debug tools' gizmos (else the frame
+    /// itself is that drawing). Only a saving: keeping one always shows the same frames.
     fn keeps_stack_frame(&self) -> bool {
         let draws_over = self.ctx.debug_tools
             || self.ctx.crank_docked
