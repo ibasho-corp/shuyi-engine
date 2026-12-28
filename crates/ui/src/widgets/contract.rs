@@ -66,6 +66,7 @@ use core::fmt;
 
 use alloc::collections::BTreeMap;
 
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use shuyi_assets::keymap::{ActionSet, Chord};
 use shuyi_core::Dir;
@@ -272,18 +273,28 @@ pub trait Widget<G: GameData> {
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer);
 }
 
-/// The arguments a widget is built from, as a file wrote them: any RON
-/// value. [`widget_args`] reads them into a type of the game's.
-pub type WidgetArgs = ron::Value;
+/// The arguments a widget is built from, as a file wrote them. A
+/// [`BuildWidget`] starts by reading them into a type of the game's
+/// ([`read`](Self::read)); a file's own type holds one as a field.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(transparent)]
+pub struct WidgetArgs(ron::Value);
+
+impl WidgetArgs {
+    /// The arguments `text` writes in RON.
+    pub fn from_ron(text: &str) -> Result<Self, String> {
+        ron::from_str(text).map_err(|e| e.to_string())
+    }
+
+    /// The arguments as a `T`. The error says what is wrong, for the
+    /// file's author.
+    pub fn read<T: DeserializeOwned>(&self) -> Result<T, String> {
+        self.0.clone().into_rust().map_err(|e| e.to_string())
+    }
+}
 
 /// Builds a game's own widget from its arguments, or says why it can't.
 pub type BuildWidget<G> = fn(&WidgetArgs) -> Result<Box<dyn Widget<G>>, String>;
-
-/// `args` as a `T`: what a [`BuildWidget`] starts with. The error says
-/// what is wrong, for the file's author.
-pub fn widget_args<T: DeserializeOwned>(args: &WidgetArgs) -> Result<T, String> {
-    args.clone().into_rust().map_err(|e| e.to_string())
-}
 
 /// Why a [`WidgetKinds`] refuses.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -317,18 +328,18 @@ pub enum WidgetKindError {
 /// ```
 /// # use shuyi_assets::keymap::UiAction;
 /// # use shuyi_ui::BasicData;
-/// use shuyi_ui::widgets::{Menu, MenuItem, WidgetArgs, WidgetKinds, widget_args};
+/// use shuyi_ui::widgets::{Menu, MenuItem, WidgetArgs, WidgetKinds};
 ///
 /// let mut kinds = WidgetKinds::<BasicData<UiAction>>::new();
 /// kinds.register("crop_list", |args| {
-///     let crops: Vec<String> = widget_args(args)?;
+///     let crops: Vec<String> = args.read()?;
 ///     let items = crops.into_iter().map(MenuItem::new).collect();
 ///     Ok(Box::new(Menu::new(items)))
 /// })?;
 /// assert_eq!(kinds.kinds().collect::<Vec<_>>(), ["crop_list"]);
-/// let one = kinds.build("crop_list", &WidgetArgs::Seq(vec![]))?;
+/// let one = kinds.build("crop_list", &WidgetArgs::from_ron(r#"["turnip"]"#)?)?;
 /// assert_eq!(one.kind(), "menu");
-/// # Ok::<(), shuyi_ui::widgets::WidgetKindError>(())
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[non_exhaustive]
 pub struct WidgetKinds<G: GameData> {

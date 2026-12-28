@@ -21,7 +21,7 @@ pub mod text_label;
 pub use ask::{AnswerView, Ask, AskView};
 pub use contract::{
     BuildWidget, Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput,
-    WidgetKindError, WidgetKinds, widget_args,
+    WidgetKindError, WidgetKinds,
 };
 pub use list::{ListCursor, Scroll};
 pub use menu::{Menu, MenuEvent, MenuItem, MenuItemView, MenuView};

@@ -74,8 +74,10 @@ Godot's `Control`, Unity's `VisualElement`, Bevy's UI nodes and egui's
   (`menu.handle(action)`); the contract's is `Widget::handle(&mut menu,
   ..)`, or a call on a `dyn Widget`. `Ask::key` is its text key, and the
   contract's `key` its widget key.
-- The RON value type is in the public API, as `WidgetArgs`; `widget_args`
-  reads it, so a game needs no `ron` of its own.
+- The arguments are an engine type, `WidgetArgs`, over the RON value they
+  were written as (ADR-0119 keeps `ron` out of the public API). Its `read`
+  gives a game's own type, so a game needs no `ron` of its own, and it
+  deserializes, so a file's type (2330's node) holds one.
 - A screen that needs a menu's typed value from a `dyn Widget` maps the
   index.
 

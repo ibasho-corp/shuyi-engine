@@ -361,6 +361,10 @@ Scope's text where it said otherwise:
 - An open pop-up uses every input, and is the one widget that paints out of
   its rectangle.
 
+A widget's arguments are an engine type, `WidgetArgs` (`from_ron`, `read`),
+not the `ron::Value` of Scope part 3: ADR-0119 keeps `ron` out of the public
+API.
+
 `measure` takes the `Ctx` and never the buffer: what changes a text's size
 must be readable from the `Ctx`.
 
@@ -376,7 +380,7 @@ Not run on this machine: the build for `thumbv7em-none-eabihf`, whose
 target isn't installed here. `cargo xtask check-no-std` and the tests
 without `std` pass on the host, and CI's `no-std` job builds the target.
 
-Size: 2,088 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (a third of it is tests)
+Size: 2,250 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (more than a third of it is tests)
 
 Coordinated: told 2151, 2323, 2874, 4166, 4167, 4173 and 4603 before the
 first edit; 2323 (3230 owns `crates/ui/src/widgets/` and one `GameData`
@@ -384,7 +388,7 @@ method in `ctx.rs`; 2323 lands after and writes against the contract); 4161
 (it changes only the bodies of `saved_layout` and `load_settings` in
 `ctx.rs`, and merges `main` after this lands); 2233 (told that
 `frame-and-skins.md` is changed here; it edits nothing under
-`site/content/`).
+`site/content/`); 4630 (told of the skill's new bullet and of that page).
 
 Breaking: none
 

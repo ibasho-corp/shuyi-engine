@@ -143,6 +143,15 @@ fn pressed(actions: &[Action]) -> FrameInput<Action> {
 }
 
 #[test]
+fn each_widget_says_its_kind() {
+    let widgets = all();
+    let mut kinds: Vec<_> = widgets.iter().map(|w| w.kind()).collect();
+    kinds.dedup();
+    let expected = ["menu", "question", "name_box", "name_entry", "popup_menu"];
+    assert_eq!(kinds, expected);
+}
+
+#[test]
 fn a_menu_measures_and_paints_as_its_glyph_look() {
     let c = ctx();
     let menu = tools();
@@ -331,6 +340,12 @@ fn a_name_is_spelled_by_actions_and_clicks() {
     assert_eq!(entry.widget.name().chars().count(), 2);
     let hovered = point(&mut entry, &mut c, hover(KEY, grid_item(1, 1)));
     assert_eq!(hovered, Handled::Used);
+    // A click on its box, or on another widget's cell, is not its.
+    let beside = point(&mut entry, &mut c, click(KEY, Hit::AREA));
+    assert_eq!(beside, Handled::Unused);
+    let other = WidgetKey(KEY.0 + 1);
+    let elsewhere = point(&mut entry, &mut c, click(other, grid_item(0, 1)));
+    assert_eq!(elsewhere, Handled::Unused);
     assert_eq!(act(&mut entry, &mut c, Info), Handled::Unused);
     assert_eq!(act(&mut entry, &mut c, Cancel), Handled::Event(Changed));
     // Done is the last cell of the last row.
@@ -354,6 +369,12 @@ fn a_name_box_takes_what_is_typed_and_keeps_every_action() {
     assert_eq!(typed.widget.name(), "ab");
     assert_eq!(act(&mut typed, &mut c, Confirm), Handled::Used);
     assert_eq!(typed.update(&mut c, &pressed(&[])), Handled::Unused);
+    // A letter it refuses and a key it has no use for are its too.
+    let refused = pressed(&[]).with_typing(vec![], vec!['\n']);
+    assert_eq!(typed.update(&mut c, &refused), Handled::Used);
+    let idle = pressed(&[]).with_typing(vec![Chord::plain(Key::Up)], vec![]);
+    assert_eq!(typed.update(&mut c, &idle), Handled::Used);
+    assert_eq!(typed.widget.name(), "ab");
     let enter = pressed(&[Confirm]).with_typing(vec![Chord::plain(Key::Enter)], vec![]);
     assert_eq!(typed.update(&mut c, &enter), Handled::Event(Done));
 }
@@ -479,7 +500,7 @@ struct Rows {
 }
 
 fn build_rows(args: &WidgetArgs) -> Result<Box<dyn Widget<Toy>>, String> {
-    let Rows { rows } = widget_args(args)?;
+    let Rows { rows } = args.read()?;
     if rows.is_empty() {
         return Err("a list needs a row".to_owned());
     }
@@ -488,8 +509,21 @@ fn build_rows(args: &WidgetArgs) -> Result<Box<dyn Widget<Toy>>, String> {
 }
 
 #[test]
+fn a_files_type_holds_a_widgets_arguments() {
+    #[derive(serde::Deserialize)]
+    struct Node {
+        args: WidgetArgs,
+    }
+    let node: Node = ron::from_str(r#"(args: (rows: ["Turnip"]))"#).unwrap();
+    let alone = WidgetArgs::from_ron(r#"(rows: ["Turnip"])"#);
+    assert_eq!(alone.as_ref(), Ok(&node.args));
+    assert_eq!(node.args.read::<Rows>().unwrap().rows, ["Turnip"]);
+    assert!(WidgetArgs::from_ron("(rows: [").is_err());
+}
+
+#[test]
 fn a_games_kinds_build_from_their_arguments_or_say_why_not() {
-    let args = |text: &str| ron::from_str::<WidgetArgs>(text).unwrap();
+    let args = |text: &str| WidgetArgs::from_ron(text).unwrap();
     let mut kinds = WidgetKinds::<Toy>::default();
     kinds.register("rows", build_rows).unwrap();
     kinds.register("list", build_rows).unwrap();

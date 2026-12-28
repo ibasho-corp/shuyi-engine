@@ -11,7 +11,7 @@ use shuyi_ui::input::FrameInput;
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::widgets::{
     Ask, Handled, Menu, MenuItem, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput,
-    WidgetKinds, widget_args,
+    WidgetKinds,
 };
 use shuyi_ui::{Game, GameHooks, Screen, Transition};
 
@@ -22,7 +22,7 @@ struct Lamps {
 
 impl Lamps {
     fn build(args: &WidgetArgs) -> Result<Box<dyn Widget<Toy>>, String> {
-        let lit = widget_args(args)?;
+        let lit = args.read()?;
         Ok(Box::new(Self { lit }))
     }
 }
@@ -113,7 +113,7 @@ impl Screen<Toy> for Shelf {
 /// widget at `focus` with the focus.
 fn shelf(focus: usize) -> Harness<Toy> {
     let mut kinds = WidgetKinds::new();
-    let args = WidgetArgs::Seq(vec![WidgetArgs::Bool(false); 3]);
+    let args = WidgetArgs::from_ron("[false, false, false]").unwrap_or_else(|e| panic!("{e}"));
     let lamps = kinds
         .register("lamps", Lamps::build)
         .and_then(|()| kinds.build("lamps", &args));
