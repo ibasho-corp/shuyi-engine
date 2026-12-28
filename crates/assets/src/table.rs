@@ -57,7 +57,7 @@
 //!
 //! let load = TableSet::load(&formats, &bundle).file::<Good>("data/goods");
 //! let errors = load.finish().unwrap_err();
-//! assert_eq!(errors[0].to_string(), "base/data/goods.ron:3:36: no good \"wheat\"");
+//! assert_eq!(errors[0].to_string(), "base/data/goods.ron:3:35: no good \"wheat\"");
 //! ```
 use crate::prelude::*;
 
@@ -81,6 +81,8 @@ mod walk;
 
 pub use names::with_names;
 pub use set::{TableLoader, TableSet};
+
+use set::Found;
 
 /// One row of a [`Table`]: a type of the game's, with a text id no other
 /// row of its kind has. It is `Serialize` so that a [`TableSet`] finds the
@@ -178,12 +180,16 @@ impl<T: Row> Serialize for RowId<T> {
         if !serializer.is_human_readable() {
             return serializer.serialize_u32(self.0);
         }
-        let Some(names) = names::current() else {
+        let Some(tables) = names::current() else {
             return Err(S::Error::custom(NO_NAMES));
         };
-        match names.name(*self) {
+        match tables.name(*self) {
             Some(name) => serializer.serialize_str(name),
-            None => Err(S::Error::custom(format!("no {} number {}", T::NAME, self.0))),
+            None => Err(S::Error::custom(format!(
+                "no {} number {}",
+                T::NAME,
+                self.0
+            ))),
         }
     }
 }
@@ -201,8 +207,8 @@ impl<'de, T: Row> Deserialize<'de> for RowId<T> {
             }
 
             fn visit_str<E: de::Error>(self, id: &str) -> Result<RowId<T>, E> {
-                let names = names::current().ok_or_else(|| E::custom(NO_NAMES))?;
-                names
+                let tables = names::current().ok_or_else(|| E::custom(NO_NAMES))?;
+                tables
                     .find(id)
                     .ok_or_else(|| E::custom(no_row(T::NAME, id)))
             }
@@ -307,14 +313,18 @@ impl<T> fmt::Debug for RowRef<T> {
 
 impl<T: Row> Serialize for RowRef<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // A `TableSet` looking for its rows' references: told which this
-        // one is, and it keeps the row found.
-        if let Some(names) = names::walked() {
-            let found = names.look_up::<T>(&self.id);
-            if let names::Found::Row(row) = found {
-                self.row.store(row.index(), Relaxed);
-            }
-            return walk::tell(serializer, T::NAME, &found, &self.id);
+        // A `TableSet` looking through its rows: the row found is kept, and
+        // the walk is told of a reference to none.
+        if let Some(tables) = names::walked() {
+            return match tables.look_up::<T>(&self.id) {
+                Found::Row(row) => {
+                    self.row.store(row.index(), Relaxed);
+                    serializer.serialize_unit()
+                }
+                Found::Unsure => serializer.serialize_unit(),
+                Found::NoRow => walk::tell(serializer, T::NAME, true, &self.id),
+                Found::NoTable => walk::tell(serializer, T::NAME, false, &self.id),
+            };
         }
         serializer.serialize_str(&self.id)
     }
@@ -326,7 +336,8 @@ impl<'de, T: Row> Deserialize<'de> for RowRef<T> {
     }
 }
 
-/// Where a row was written ([`Table::place`]).
+/// Where a row was written ([`Table::place`]), shown as errors show it:
+/// `base/data/goods.ron:3`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Place<'t> {
@@ -335,6 +346,13 @@ pub struct Place<'t> {
     /// The line the row starts on: `None` for a baked file, which keeps no
     /// lines, and for a text format of the game's own.
     pub line: Option<u32>,
+}
+
+impl fmt::Display for Place<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.file)?;
+        self.line.map_or(Ok(()), |line| write!(f, ":{line}"))
+    }
 }
 
 impl Place<'_> {
@@ -432,19 +450,26 @@ impl<T: Row> Table<T> {
     /// Adds the rows of `more`, read from the file shown as `file`, each on
     /// its line of `lines` (none for a row past their end). The rows are
     /// found by id again after [`sort`](Self::sort).
-    fn append(&mut self, more: Self, file: &str, lines: &[u32]) {
+    fn append(&mut self, more: Self, file: String, lines: &[u32]) {
         let written = &mut self.written.0;
         let at = u32::try_from(written.files.len()).unwrap_or(u32::MAX);
-        written.files.push(file.to_owned());
+        written.files.push(file);
         let lines = lines.iter().copied().chain(core::iter::repeat(0));
         written
             .rows
             .extend(more.rows.iter().zip(lines).map(|(_, line)| (at, line)));
-        self.rows.extend(more.rows);
+        if self.rows.is_empty() {
+            (self.rows, self.by_id) = (more.rows, more.by_id);
+        } else {
+            self.rows.extend(more.rows);
+        }
     }
 
-    /// Sorts the rows' numbers by id again.
+    /// Sorts the rows' numbers by id again, if rows were added since.
     fn sort(&mut self) {
+        if self.by_id.len() == self.rows.len() {
+            return;
+        }
         let mut by_id: Vec<u32> = (0..).zip(&self.rows).map(|(row, _)| row).collect();
         // Stable: rows of one id stay in order.
         by_id.sort_by(|&a, &b| self.id_of(a).cmp(self.id_of(b)));

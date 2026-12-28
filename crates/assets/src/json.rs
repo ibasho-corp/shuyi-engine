@@ -33,6 +33,7 @@ use serde::de::DeserializeOwned;
 
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, Encode, TextFormat};
+use crate::lines::Rows;
 
 /// A JSON file of a kind serde reads (`json`, `.json`, unless
 /// [`Json::named`] says): a game's data table, whose own checks run after.
@@ -91,9 +92,11 @@ impl<T: AssetKind + DeserializeOwned> TextFormat for Json<T> {
         &self,
         file: &AssetPath,
         text: &str,
-        _cx: &DecodeCx<'_>,
+        cx: &DecodeCx<'_>,
     ) -> Result<T, Vec<ContentError>> {
-        serde_json::from_str(text).map_err(|e| vec![error(file.shown(), &e)])
+        let read = serde_json::from_str(text).map_err(|e| vec![error(file.shown(), &e)])?;
+        cx.note_rows(|| Rows::in_tree(text));
+        Ok(read)
     }
 }
 

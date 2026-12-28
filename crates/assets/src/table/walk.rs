@@ -3,89 +3,63 @@
 //! the way ([`tell`]).
 use crate::prelude::*;
 
+use alloc::borrow::Cow;
 use core::fmt;
 
 use serde::ser::{self, Serialize, Serializer};
-
-use super::names::Found;
 
 /// The variant's name [`tell`] calls the finder with: no name a type of
 /// Rust may have.
 const TOKEN: &str = "$shuyi::table::RowRef";
 
-/// What a [`Finder`] is told of a reference.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(u32)]
-pub(super) enum Told {
-    /// Its row was found, or may be in a file that didn't read.
-    Fine,
-    /// No row has its id.
-    NoRow,
-    /// No table of its kind was loaded.
-    NoTable,
-}
-
-/// Tells `serializer`, the finder, of a reference to `id`, a row of the
-/// kind called `kind`, and what was `found`.
-pub(super) fn tell<S: Serializer, T>(
+/// Tells `serializer`, the finder, of a reference to `id` that names no
+/// row: of the kind called `kind`, whose table was loaded or not.
+pub(super) fn tell<S: Serializer>(
     serializer: S,
     kind: &'static str,
-    found: &Found<T>,
+    loaded: bool,
     id: &str,
 ) -> Result<S::Ok, S::Error> {
-    let told = match found {
-        Found::Row(_) | Found::Unsure => Told::Fine,
-        Found::NoRow => Told::NoRow,
-        Found::NoTable => Told::NoTable,
-    };
-    serializer.serialize_newtype_variant(kind, told as u32, TOKEN, id)
+    serializer.serialize_newtype_variant(kind, u32::from(loaded), TOKEN, id)
 }
 
-/// A reference of a row.
+/// A reference that names no row.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Seen {
-    /// The row's field it is in, unless a flattened one.
-    pub(super) field: Option<&'static str>,
+pub(super) struct Wrong {
+    /// The row's field it is in; none in a row that has no field names.
+    pub(super) field: Option<Cow<'static, str>>,
     /// What messages call a row of its kind.
     pub(super) kind: &'static str,
+    /// Whether a table of that kind was loaded.
+    pub(super) loaded: bool,
     /// The id it names.
     pub(super) id: String,
-    /// What was found.
-    pub(super) told: Told,
 }
 
-/// A serializer that writes nothing and keeps a row's references.
+/// A serializer that writes nothing and keeps a row's wrong references.
 #[derive(Default)]
 struct Finder {
-    /// Whether to keep each reference, or only whether all are fine.
-    keep: bool,
-    seen: Vec<Seen>,
-    wrong: bool,
+    wrong: Vec<Wrong>,
     /// The row's field being read.
-    field: Option<&'static str>,
-    /// The reference being told, whose id comes next.
-    telling: Option<(&'static str, Told)>,
+    field: Option<Cow<'static, str>>,
+    /// Whether the next text is the name of a field: a row with a flattened
+    /// field writes itself as a map.
+    naming: bool,
+    /// The reference being told, its kind and whether its table was loaded,
+    /// whose id is the next text.
+    telling: Option<(&'static str, bool)>,
 }
 
-/// The references of `row`, in the order its fields are declared, when one
-/// of them isn't fine; none when all are.
+/// The references of `row` that name no row, in the order its fields are
+/// declared, each other one resolved on the way.
 ///
 /// # Errors
 ///
 /// What the row's own `Serialize` says when it refuses.
-pub(super) fn wrong_in(row: &impl Serialize) -> Result<Vec<Seen>, String> {
+pub(super) fn wrong_in(row: &impl Serialize) -> Result<Vec<Wrong>, String> {
     let mut finder = Finder::default();
     row.serialize(&mut finder).map_err(|e| e.0)?;
-    if !finder.wrong {
-        return Ok(Vec::new());
-    }
-    // Rows are fine but for a few: only those are read twice.
-    let mut finder = Finder {
-        keep: true,
-        ..Finder::default()
-    };
-    row.serialize(&mut finder).map_err(|e| e.0)?;
-    Ok(finder.seen)
+    Ok(finder.wrong)
 }
 
 /// A row's own `Serialize` refused, with this message.
@@ -124,14 +98,14 @@ macro_rules! containers {
     )*};
 }
 
-impl Serializer for &mut Finder {
+impl<'f> Serializer for &'f mut Finder {
     type Ok = ();
     type Error = Refused;
     type SerializeSeq = Self;
     type SerializeTuple = Self;
     type SerializeTupleStruct = Self;
     type SerializeTupleVariant = Self;
-    type SerializeMap = Self;
+    type SerializeMap = Entries<'f>;
     type SerializeStruct = Self;
     type SerializeStructVariant = Self;
 
@@ -151,22 +125,30 @@ impl Serializer for &mut Finder {
         serialize_tuple(usize);
         serialize_tuple_struct(&'static str, usize);
         serialize_tuple_variant(&'static str, u32, &'static str, usize);
-        serialize_map(Option<usize>);
         serialize_struct(&'static str, usize);
         serialize_struct_variant(&'static str, u32, &'static str, usize);
     }
 
+    /// A row that is a map is one with a flattened field: its keys are its
+    /// fields' names.
+    fn serialize_map(self, _: Option<usize>) -> Result<Entries<'f>, Refused> {
+        let names = self.field.is_none();
+        Ok(Entries {
+            finder: self,
+            names,
+        })
+    }
+
     fn serialize_str(self, text: &str) -> Result<(), Refused> {
-        if let Some((kind, told)) = self.telling.take() {
-            self.wrong |= told != Told::Fine;
-            if self.keep {
-                self.seen.push(Seen {
-                    field: self.field,
-                    kind,
-                    id: text.to_owned(),
-                    told,
-                });
-            }
+        if let Some((kind, loaded)) = self.telling.take() {
+            self.wrong.push(Wrong {
+                field: self.field.clone(),
+                kind,
+                loaded,
+                id: text.to_owned(),
+            });
+        } else if self.naming {
+            self.field = Some(Cow::Owned(text.to_owned()));
         }
         Ok(())
     }
@@ -208,10 +190,7 @@ impl Serializer for &mut Finder {
         value: &V,
     ) -> Result<(), Refused> {
         if variant == TOKEN {
-            let told = [Told::Fine, Told::NoRow, Told::NoTable]
-                .into_iter()
-                .find(|&told| told as u32 == index);
-            self.telling = told.map(|told| (name, told));
+            self.telling = Some((name, index != 0));
         }
         value.serialize(self)
     }
@@ -251,16 +230,30 @@ items! {
     SerializeTupleVariant serialize_field;
 }
 
-impl ser::SerializeMap for &mut Finder {
+/// A map's entries being walked.
+struct Entries<'f> {
+    finder: &'f mut Finder,
+    /// Whether its keys name the row's fields.
+    names: bool,
+}
+
+impl ser::SerializeMap for Entries<'_> {
     type Ok = ();
     type Error = Refused;
 
     fn serialize_key<K: Serialize + ?Sized>(&mut self, key: &K) -> Result<(), Refused> {
-        key.serialize(&mut **self)
+        self.finder.naming = self.names;
+        key.serialize(&mut *self.finder)?;
+        self.finder.naming = false;
+        Ok(())
     }
 
     fn serialize_value<V: Serialize + ?Sized>(&mut self, value: &V) -> Result<(), Refused> {
-        value.serialize(&mut **self)
+        value.serialize(&mut *self.finder)?;
+        if self.names {
+            self.finder.field = None;
+        }
+        Ok(())
     }
 
     fn end(self) -> Result<(), Refused> {
@@ -281,10 +274,14 @@ macro_rules! fields {
                 name: &'static str,
                 value: &V,
             ) -> Result<(), Refused> {
-                let outer = self.field;
-                self.field = outer.or(Some(name));
+                let outermost = self.field.is_none();
+                if outermost {
+                    self.field = Some(Cow::Borrowed(name));
+                }
                 value.serialize(&mut **self)?;
-                self.field = outer;
+                if outermost {
+                    self.field = None;
+                }
                 Ok(())
             }
 

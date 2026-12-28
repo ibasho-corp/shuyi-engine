@@ -92,6 +92,7 @@ pub mod json;
 pub mod keymap;
 pub mod lang;
 pub mod lighting;
+mod lines;
 pub mod message;
 pub mod names;
 pub mod nine_slice;
@@ -111,6 +112,7 @@ pub mod ron_text;
 pub mod sequence;
 #[cfg(feature = "sfx")]
 pub mod sfx;
+pub mod table;
 pub mod target;
 pub mod text;
 pub mod tileset;

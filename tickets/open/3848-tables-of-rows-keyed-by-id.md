@@ -176,73 +176,19 @@ into a new ticket.
 
 ## Progress
 
-**State (2026-12-28, stopped by a compaction): a draft of step 2-4's
-code, never compiled, not declared in `lib.rs`, no test run.** No gate,
-clippy or test has been run on this branch.
-
-*Written:*
-- `crates/assets/src/lines.rs`: `Lines<T>`, always equal (3836 uses it).
-- `crates/assets/src/table.rs`: `Row`, `RowId`, `RowRef`, `Place`,
-  `Table`, their serde, and a module doc whose example is the target API.
-- `crates/assets/src/table/names.rs`: every table's ids, `with_names`,
-  the scope the walk uses, and the scope kept without `std` (`OnceBox`,
-  each set's names kept for good), with one test.
-- `crates/assets/src/table/walk.rs`: the `Finder` serializer; `wrong_in`
-  gives a row's references when one is wrong.
-
-*Missing, and `table.rs` names both modules, so it can't compile yet:*
-- `table/set.rs`: `TableSet::load(&formats, &bundle)` gives a
-  `TableLoader`; `.file::<T>(path)`, a folder form, `.finish() ->
-  Result<TableSet, Vec<ContentError>>`; `get`, the table itself, and
-  `names() -> &Arc<Names>`. `finish` reports decode errors, empty ids,
-  repeated ids (both places) and unknown ids together. A table with a
-  file that didn't read is not `whole`: its unknown ids are not reported.
-- `table/places.rs`: each row's line and a wrong reference's place.
-- `table/tests.rs`, and `mod lines; pub mod table;` in `lib.rs`.
-
-*Design:*
-- **Finding references (Q7)** departs from *Settled by the cold read*,
-  which collects them in a scope during decode: a `TableSet` serializes
-  its rows into the `Finder` after every file is read, and each `RowRef`
-  looks itself up in the current names and keeps its row. So `Row` needs
-  `Serialize`. Rewrite that bullet of the Scope to match, and tell 2516's
-  ticket: there is no collecting pass here for it to lift.
-- **Id order (Q8):** the order read. Wurmvor Idle sorts by text id
-  instead; name the difference in the notes on what it can delete.
-- **Places in RON and JSON:** `ron_text::parse`, the root's item *i* is
-  row *i*. A reference: with n string literals of the row equal to the id
-  and m references to it, the k-th takes literal n-m+k; none found, the
-  row's line. Not checked: that `ron_text` reads ordinary JSON (`\u`
-  escapes included).
-- **Places in CSV:** `csv.rs` knows the row's line (`record.position()`)
-  and the header. ADR-0180 §4 names a cell as `file:line` and
-  ``column `x`:`` in the message. How the set gets them is not written;
-  `Seen::field` in `walk.rs` is meant to give the column.
-- **`shuyi check`:** `crates/cli/src/contract/check.rs` already reports a
-  game's data load's errors, so it needs a test and docs, no new line.
-
-*Learned:*
-- ADR numbers 0268 and 0269 are other branches' (4161, 4167). This ticket
-  needs an ADR and has reserved none: `cargo xtask next-id adr`.
-- `shuyi-net` has no `shuyi-assets` dev-dependency: the lockstep test's
-  home is undecided (`tools/layers.ron`). `TicTacToe` in
-  `shuyi_net::lockstep::testing` and `crates/net/tests/lockstep.rs` are
-  its models; `crates/assets/tests/it/tables.rs` is the fixture test's.
-- Bench fixtures: `crates/cli/toy/bench/`, a start option in
-  `crates/cli/src/toy.rs`, and CI's `bench` job names each one.
-- 2516, 3836, 3849, 3853 and 4339 were open when this was read, so each
-  *if not* branch of the Scope holds. Look again before archiving.
-- Not done from the skill's §0: the diff of `docs/decisions.md` since
-  `docs/standing-rules.md`, and the check of a ticket over 7 days old.
-
-*Coordinated:* told 2323, 2354, 3230, 3373, 4161, 4167, 4630 and 4740
-before the first edit. 3230: `tools/exhaustive.ron`, each adds its own
-lines; this ticket merges `main` after 3230 lands.
-
-**Next:** settle Q9, then write `set.rs` and `places.rs`, declare the
-modules, compile with and without `std`, and write the tests. Then the
-`shuyi check` test, the three-table fixture, the bench, the docs, the
-ADR, and the two follow-up tickets the **Out** list names.
+- Steps 2-4 done: `lines.rs`, `table.rs`, `table/{names,places,set,walk}.rs`
+  compile with and without `std`, clippy is clean, and
+  `table/tests.rs` passes. A format notes its rows' lines through
+  `DecodeCx::note_rows` (RON, JSON, CSV).
+- Design: references are found by a `Finder` serializer in
+  `TableLoader::finish`, not collected during decode; ids count in the
+  order read.
+- Coordinated: 2247 (it edits csv, json, ron and format too: whoever
+  lands second merges `main`); 3230 (`tools/exhaustive.ron`).
+- Next: the time of 10,000 rows (Q9), the fixture test in
+  `crates/assets/tests/it/`, the lockstep test in `crates/net`, the
+  `check` test in `crates/cli/src/basic/tests.rs`, the bench fixture, the
+  docs, the ADR, the Scope's text, two follow-up tickets.
 
 ## Completion notes
 
