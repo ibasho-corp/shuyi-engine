@@ -99,6 +99,10 @@ impl Item {
     }
 }
 
+/// What [`Outbox::waiting`] says with nothing waiting.
+#[cfg(test)]
+pub(super) const NOTHING: [&str; 0] = [];
+
 /// What goes to the audio thread, and what waits for room there, oldest first.
 pub(super) struct Outbox {
     remote: Remote,
@@ -440,7 +444,7 @@ mod tests {
         outbox.send(Command::Stop(voice));
         let added = reserve_sound(outbox);
         outbox.give(Job::Sound(added, Some(pcm())));
-        assert!(outbox.waiting().is_empty());
+        assert_eq!(outbox.waiting(), NOTHING);
         assert_eq!((outbox.away(), outbox.kept()), (1, (0, 0)));
     }
 
@@ -468,7 +472,7 @@ mod tests {
         assert_eq!(engine.outbox.waiting(), ["play"]);
         call(&mut engine, &mut side);
         engine.outbox.flush();
-        assert!(engine.outbox.waiting().is_empty());
+        assert_eq!(engine.outbox.waiting(), NOTHING);
         call(&mut engine, &mut side);
         assert!(!engine.outbox.is_playing(old));
         assert!(engine.outbox.is_playing(new) && engine.outbox.reached(new));
@@ -534,9 +538,9 @@ mod tests {
             };
             assert_eq!(outbox.waiting(), waits);
             outbox.send(Command::Stop(voice));
-            assert!(outbox.waiting().is_empty());
+            assert_eq!(outbox.waiting(), NOTHING);
             outbox.end_track(voice);
-            assert!(outbox.slots.is_empty());
+            assert_eq!(outbox.slots.len(), 0);
             call(&mut engine, &mut side);
             let remote = engine.outbox.remote();
             for _ in 0..STREAMS {
@@ -575,7 +579,7 @@ mod tests {
             call(&mut engine, &mut side);
             engine.outbox.flush();
         }
-        assert!(engine.outbox.waiting().is_empty());
+        assert_eq!(engine.outbox.waiting(), NOTHING);
         call(&mut engine, &mut side);
         assert!(engine.outbox.reached(voices[STREAMS]));
     }
@@ -694,6 +698,6 @@ mod tests {
         call(&mut engine, &mut side);
         let outbox = &mut engine.outbox;
         reserve_voice(outbox);
-        assert!(outbox.waiting().is_empty());
+        assert_eq!(outbox.waiting(), NOTHING);
     }
 }

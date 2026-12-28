@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use shuyi_platform::audio::player::RATE_ONE;
 
+use super::outbox::NOTHING;
 use super::*;
 
 const RATE: u32 = 48_000;
@@ -1333,7 +1334,7 @@ fn a_tracks_slot_whose_take_finds_no_box_comes_back_later() {
     assert_eq!(engine.outbox.waiting(), ["take"]);
     assert_eq!(free_streams(engine), STREAMS - 1, "held meanwhile");
     round(&mut backend, &mut side, 1);
-    assert!(backend.engine().outbox.waiting().is_empty(), "given");
+    assert_eq!(backend.engine().outbox.waiting(), NOTHING, "given");
     backend.tidy();
     let engine = backend.engine();
     assert_eq!(engine.outbox.away(), 0);
@@ -1358,7 +1359,7 @@ fn a_sound_removed_while_every_box_is_away_leaves_the_bank_later() {
     // a call that collects it.
     left(&mut side, 1);
     backend.tidy();
-    assert!(backend.engine().outbox.waiting().is_empty(), "given");
+    assert_eq!(backend.engine().outbox.waiting(), NOTHING, "given");
     left(&mut side, 1);
     backend.tidy();
     let engine = backend.engine();
@@ -1443,16 +1444,16 @@ fn everything_asked_while_full(jam: Jam) {
     let loaded = block_on(backend.load_sound(&steady(1024, 9).to_wav()));
     let read = |_: &str| Some(std::borrow::Cow::Owned(steady(2048, 9).to_wav()));
     let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
-    let filed = block_on(backend.load_sound_file("filed.wav", &files));
+    let from_file = block_on(backend.load_sound_file("filed.wav", &files));
     let added = backend.add_sound(&SharedSamples::new(steady(4096, 9)));
-    let (Ok(loaded), Ok(filed), Ok(added)) = (loaded, filed, added) else {
+    let (Ok(loaded), Ok(from_file), Ok(added)) = (loaded, from_file, added) else {
         panic!("{jam:?}: a load was refused");
     };
     let looped = stream(steady(8192, 20_000).to_wav());
     let once = stream(steady(32, 20_000).to_wav());
     let started = [
         backend.play(&loaded, 1.0, true),
-        backend.play(&filed, 1.0, true),
+        backend.play(&from_file, 1.0, true),
         backend.play(&added, 1.0, true),
         backend.play(&looped, 1.0, true),
         backend.play(&once, 1.0, false),
@@ -1485,7 +1486,7 @@ fn everything_asked_while_full(jam: Jam) {
     }
     backend.tidy();
     let engine = backend.engine();
-    assert!(engine.outbox.waiting().is_empty(), "{jam:?}");
+    assert_eq!(engine.outbox.waiting(), NOTHING, "{jam:?}");
     for (voice, on) in [(stopping, false), (pausing, true), (dropped, false)] {
         let voice = voice.unwrap_or_else(|| panic!("played"));
         assert_eq!(engine.outbox.is_playing(voice), on, "{jam:?}");
@@ -1600,7 +1601,7 @@ fn every_voice_busy_and_a_full_bank_are_said_whatever_else_is_full() {
     }
     let engine = backend.engine();
     engine.turn();
-    assert!(engine.outbox.waiting().is_empty());
+    assert_eq!(engine.outbox.waiting(), NOTHING);
     let all = i16::try_from(VOICES).unwrap_or(0);
     assert_eq!(left(&mut side, 1), [all], "every play came");
 }
