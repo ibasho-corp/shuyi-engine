@@ -175,7 +175,7 @@ On a copy whose loop doesn't ask, all 60 ran. On a copy without
 
 Deviations:
 
-- **The held input stays for 4173's wait.** 4173 is done and lands first,
+- **The held input stays for 4173's wait.** 4173 landed first,
   so `hold_input`, `Held`, `open_press` and `KeptPress` stay, used by
   `vet_sounds` alone. Only the skip branch and `Pacer::web_frame` go.
 - **2424 stays open**, as the code its property tests is still there. Its
@@ -188,8 +188,9 @@ Deviations:
   two pressed together give the picture they give frames apart, and another
   one in the other order.
 - The wheel's sum has a unit test, not a page check.
-- 3043's *Either order with 4167* clause is left as it is, and holds as
-  written: pull request 1173 rewrites the same lines, and waits on its merge.
+- 3043's *Either order with 4167* clause is settled here: its frame inside
+  the browser's event needs no check, as a frame that is run is never
+  skipped. 4627 says what holds now too.
 
 `pack_file::pump()` runs on due frames only. `Stream::pump` takes every
 chunk waiting, so a chunk waits one of the game's frames at most, and the
@@ -216,8 +217,8 @@ Book: none, the book's chapters name the frame cap as a setting, and what a game
 Skills: none, no schema, template, format or problem code changed.
 
 Coordinated: told 2151, 2233, 2323, 2874, 3230, 4161, 4166, 4173, 4316 and 4603.
-Coordinated: 4173 (it lands first; this ticket is based on its branch and keeps `hold_input` and `Held` for its `vet_sounds`).
-Coordinated: 4166 (each has its own places in `lib.rs`, `web.rs`, `check.py`, `WORKAROUNDS.md` and the web README; it lands first, and this one merges `main`).
+Coordinated: 4173 (it landed first; this ticket keeps `hold_input` and `Held` for its `vet_sounds`).
+Coordinated: 4166 (each has its own places in `lib.rs`, `web.rs`, `check.py`, `WORKAROUNDS.md` and the web README; it landed first, and this one merged `main`).
 Coordinated: 4161 (the saved form `check.py due` writes, `(frame_cap:Fps(30))`, stays readable).
 
 Follow-ups: none
