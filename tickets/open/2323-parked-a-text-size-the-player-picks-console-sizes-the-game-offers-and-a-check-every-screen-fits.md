@@ -232,6 +232,11 @@ edit. 4603 owns `crates/ui/src/input/`; this ticket has
 `examples/hello-grid`. 4166 shares no file. 2874 also edits
 `docs/README.md` (one row), where this ticket adds a row for
 `docs/accessibility.md`. 4167 and 4173 edit other files of `crates/app`.
+3230 (one widget contract) owns `crates/ui/src/widgets/**` and also edits
+`crates/ui/src/ctx.rs` and `tools/exhaustive.ron`: 2323 lands after it and
+writes against its contract. It was asked whether its `measure` takes the
+`GlyphBuffer` or only `Ctx`, which decides where the glyph scale must be
+readable (Q2): look in its PR body before step 2.
 
 ## Completion notes
 
