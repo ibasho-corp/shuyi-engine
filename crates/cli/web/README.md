@@ -562,9 +562,10 @@ with [`tools/web-check/check.py`](../../../tools/web-check/check.py)
 every console message, page error and failed request (a status of 400 or
 more, `/favicon.ico` aside). In order:
 
-1. `check.py fixtures`: the four pages in `tools/web-check/fixtures/`
+1. `check.py fixtures`: the six pages in `tools/web-check/fixtures/`
    must fail, naming a console error, a missing `.wasm`, a canvas of
-   one colour and a right click that opens the browser's menu.
+   one colour, a right click that opens the browser's menu, frames that go
+   black after the first picture and a sound the browser never answers about.
 2. `check.py js-tests crates/cli/web` (ticket 3598): the shell's JS tests,
    [`tools/web-check/js-tests/index.html`](../../../tools/web-check/js-tests/index.html),
    served at `/js-tests/` beside this folder's files. The page loads each
@@ -585,6 +586,14 @@ more, `/favicon.ico` aside). In order:
    forward button over the canvas that the browser acts on: `index.html`
    cancels them, as the game binds those buttons (ticket 2415,
    [ADR-0213](../../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)).
+   It fails too while the browser hasn't answered about a sound it was asked
+   to decode, 20 seconds after that: a game that waits for the answer shows
+   its last picture and steps nothing.
+   With `--no-black` it also reads the canvas after each frame that painted
+   it, and fails on one of a single colour in the three seconds after the
+   first picture, or in the first ten such frames if they take longer
+   (ticket 4173,
+   [ADR-0267](../../../docs/adr/0267-the-browser-asked-about-every-sound-at-once.md)).
 4. The same page with `var register_plugin;` taken out must fail (the
    error game ticket 0225 fixed).
 5. `check.py frame` on Hello, Grid's page (ticket 3505): a site on
@@ -659,7 +668,7 @@ python3 -m venv .venv
 <file>` the lcov file `boot` and `js-tests` merge into
 (`target/web-check/js-coverage.lcov` for `js-tests` unless given; delete
 it to start over), `--seconds N`
-how long `boot` runs, `--size WxH` the page's size (`784x784`, Hello,
+how long `boot` runs, `--no-black` as above, `--size WxH` the page's size (`784x784`, Hello,
 Grid's window, unless given). `tools/web-check/requirements.txt` is made
 from `requirements.in` by hand with `pip-compile --generate-hashes
 --strip-extras requirements.in` (pip-tools), every package pinned with its

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-shuyi="running">
+<head>
+<meta charset="utf-8">
+<title>A sound the browser never answers about</title>
+</head>
+<body>
+<!-- check.py's fixture: a game that shows its first picture again in each
+     frame while it waits for the browser to decode a sound, and waits for
+     good, which must fail `boot`. -->
+<canvas id="glcanvas" width="64" height="64"></canvas>
+<script>
+  const canvas = document.getElementById("glcanvas");
+  const context = canvas.getContext("2d");
+  for (const type of ["contextmenu", "mouseup"]) {
+    canvas.addEventListener(type, (event) => event.preventDefault());
+  }
+  function animation() {
+    context.fillStyle = "#000000";
+    context.fillRect(0, 0, 64, 64);
+    context.fillStyle = "#ffffff";
+    context.fillRect(16, 16, 32, 32);
+    requestAnimationFrame(animation);
+  }
+  requestAnimationFrame(animation);
+  BaseAudioContext.prototype.decodeAudioData = () => new Promise(() => {});
+  new OfflineAudioContext(1, 1, 44100).decodeAudioData(new ArrayBuffer(4));
+</script>
+</body>
+</html>

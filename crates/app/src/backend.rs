@@ -223,8 +223,9 @@ impl Macroquad {
     }
 
     /// Readies what plays the loaded `game`: decodes its sounds (which takes
-    /// frames on the web) and starts watching for controllers with its
-    /// stick thresholds.
+    /// frames on the web only for a file the browser wasn't asked about yet,
+    /// `ask_sounds`) and starts watching for controllers
+    /// with its stick thresholds.
     pub(crate) async fn start<G: GameData>(
         &mut self,
         game: &Game<G>,
@@ -243,6 +244,24 @@ impl Macroquad {
         self.sound.set_player(player);
         self.pads = Some(PadInput::new(data.keymap_def().stick));
         self.started = true;
+    }
+
+    /// Asks the browser about every sound file the loaded `game` names that
+    /// needs its word before a library reads it, all together. The answers
+    /// take frames: [`sounds_pending`](Self::sounds_pending) until they are in.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn ask_sounds<G: GameData>(&mut self, game: &Game<G>, sounds: &Files<'_>) {
+        let manifest = game.ctx().game.audio_manifest();
+        let names = manifest.sounds.values().flat_map(|sound| &sound.files);
+        let backend = self.sound.backend_mut();
+        backend.ask_sounds(names.map(String::as_str), sounds);
+    }
+
+    /// Whether the browser still has a sound file of
+    /// [`ask_sounds`](Self::ask_sounds) to answer about: asked once a frame.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn sounds_pending(&mut self, sounds: &Files<'_>) -> bool {
+        self.sound.backend_mut().sounds_pending(sounds)
     }
 
     /// After `run_app`'s frame at `now`: the window is seen, and its record
