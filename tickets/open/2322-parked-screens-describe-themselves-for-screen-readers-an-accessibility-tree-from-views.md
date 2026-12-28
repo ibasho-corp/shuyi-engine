@@ -99,12 +99,10 @@ None.
     item inside the widget `Focus::at()` names, and a menu with
     `MenuView::active` false has no focused item; if not, nothing to do
     here (2355 does it, its clause says so).
-- **Either order with 3230:** if 3230 is done, add `fn describe(&self,
-  ctx: &Ctx<G>) -> Option<AccessNode>` to `shuyi_ui::widgets::Widget`,
+- **From 3230 (done, ADR-0266):** add `fn describe(&self, ctx:
+  &Ctx<G>) -> Option<AccessNode>` to `shuyi_ui::widgets::Widget`,
   defaulted to `None`, and the menu, question and name entry describe
-  themselves through it, so a game's own widget joins the tree; if not,
-  nothing to do (3230 adds `describe` to `Widget` when it lands, its
-  clause says so).
+  themselves through it, so a game's own widget joins the tree.
 
   Text that a view holds as `StyledText` (2347: help lines, a question's
   keys, the text box's wait corner) gives its `plain()` as the node's

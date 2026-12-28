@@ -16,7 +16,7 @@ If one piece of code answers both, you can't change the look without risking the
 and a test of the game breaks whenever a color changes.
 {% end %}
 
-The engine keeps what's on the screen apart from how it looks. **Graphics are a skin.** A screen says *what* it shows, as plain data called its
+**Graphics are a skin.** A screen says *what* it shows, as plain data called its
 **view**, and a **skin** says *how* that looks. Glyph art, pixel art and bought sprite
 packs then swap without touching the rules, and a test of what happened never breaks
 because a color changed.
@@ -87,18 +87,18 @@ the screen.
 
 {{ snippet(file="src/frame.rs", anchor="tiles") }}
 
-The engine's own boxes (the options, key bindings, profiles and layout picker
-screens, the dialogue text box, the question and name entry widgets and the menu)
-ask the game how to look: `GameData::panel_look(kind, look)` gets which box it is (a
-`PanelKind`) and the look the engine built, and gives back the look to draw. Give back
+The engine's own boxes (the options, key bindings, profiles and layout picker screens,
+the dialogue text box, the question and name entry widgets and the menu) ask the game
+how to look: `GameData::panel_look(kind, look)` gets which box it is (a `PanelKind`) and
+the look the engine built, and gives back the look to draw. Give back
 `look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
-`PanelKind::TextBox` to put the speaker's name on a plate. By default it frames each
-box in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
+`PanelKind::TextBox` to put the speaker's name on a plate. By default it frames each box
+in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
 single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
 which wear `"panel"` when there is no `"focus"`. A game that names none keeps the
-engine's lines. A plate on the options' title keeps it on the
-screen: the options panel, rising toward the top as its rows grow, stops at the first
-row where the plate's top is still inside the buffer, and its rows scroll there. A frame drawn at one and a half times its picture is
+engine's lines. A plate on the options' title stays on the screen: the panel, rising as
+its rows grow, stops where the plate's top is still inside the buffer, and its rows
+scroll there. A frame drawn at one and a half times its picture is
 `NineSlice::with_half_step(true)`: each picture pixel is a whole number of screen pixels
 at every window scale (3 at scale 2, 4 at scale 3), and the frame still meets its
 panel's edge.
@@ -112,13 +112,12 @@ the graphics tier and the clock. By default it paints nothing, and the bar stays
 menu the game paints itself with `menu::glyph::paint_with` is not handed over: its
 skin paints its own focus.
 
-The engine's own screens use three more helpers, and a game's skin can use them too.
+Three more helpers serve your skin as they do the engine's screens.
 `Rect::centered_in(outer, w, h)` places a box `w` by `h` in the middle of another, for
 example a question in the middle of `buf.bounds()`. `buf.bar_label(x, y, label, fg, bar)`
 prints the focused row of a list as a bar, with a space on each side of the label.
 `widgets::list::window_for(heights, focus, room, scroll, 0)` gives the rows a box can
-show with the focused one in view. A painter can call it without keeping a
-`ListCursor`.
+show with the focused one in view, with no `ListCursor` to keep.
 
 {% newcomer(to="programming", topic="a hex color") %}
 A color like `#7ad07a` is three pairs of digits in base 16, for how much red, green and
@@ -212,11 +211,10 @@ Nothing else in the game knows. And a color doesn't need code at all:
 {{ try_it(name="book-sprout-blue") }}
 
 A second skin of the same view (sprites in place of glyphs, a one-bit look for a
-handheld) is a second function, picked by a setting, and nothing else in the game
-changes. The grid kit's map (`shuyi::prelude::grid`) works this way: a **scene** of the
-visible tiles, painted by a glyph skin or a sprite skin, with the game's units by a
-painter of its own. Hello, Grid shows both. Here is the same view of its stage, the same
-turn, painted by the glyph skin and by the sprite skin, which its options switch between:
+handheld) is a second function, picked by a setting. The grid kit's map
+(`shuyi::prelude::grid`) works this way: a **scene** of the visible tiles, painted by a
+glyph skin or a sprite skin, with the game's units by a painter of its own. Hello, Grid
+has both, and its options switch between them. Here is one turn of its stage in each:
 
 <div class="figure-pair">
 
@@ -298,12 +296,11 @@ which a dialogue check asks of each expression a script shows, is `name_problem`
 
 ## A picture the skin paints
 
-Pictures from the game's image files are made before the game runs. Some
-pictures can't be: a video's frames, an old console's screen in an
-emulator, a minimap of what the player has seen, a moving plasma. Their
-**pixels** (the dots a picture is made of) are made while the game runs.
-A skin paints such a picture itself, as a `Painted` picture, and places
-it in the frame like any other:
+Some pictures can't be made before the game runs: a video's frames, an
+old console's screen in an emulator, a minimap of what the player has
+seen, a moving plasma. A skin paints the **pixels** (the dots) of such a
+picture itself, as a `Painted` picture, and places it in the frame like
+any other:
 
 {{ snippet(file="src/frame.rs", anchor="plasma") }}
 
@@ -333,12 +330,11 @@ picture's revision, not its pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_plasma") }}
 
-The plasma is cheap to paint, so it's painted at every frame. A picture
-that is costly to paint gets a *tag* instead: a few bytes that say what
-it was made from. `tagged_or_insert_with` gives back the frame's picture
-when its tag is the one you ask for, and only otherwise runs your code
-to paint a new one. A minimap of the rooms the player has seen is made
-from the level and those rooms, so they are its tag:
+A picture that is costly to paint gets a *tag*: a few bytes that say
+what it was made from. `tagged_or_insert_with` gives back the frame's
+picture when its tag is the one you ask for, and only otherwise runs
+your code to paint a new one. A minimap's tag is the level and the rooms
+the player has seen:
 
 {{ snippet(file="src/frame.rs", anchor="minimap") }}
 
@@ -360,21 +356,21 @@ game runs (a player's avatar) goes in with `atlas::insert`: it finds free
 space on a page, or starts a new one, and only that page is sent to the
 graphics card again.
 
-A game with many made-up people (a town's villagers, a dungeon's monsters
-in colour variants) can make each one's picture from **parts** instead of
-drawing each: heads, eyes, hair and hats drawn once in grey, where each
-grey that matters is a *key* (this grey is skin, that one hair). It's
-something a game turns on, the `parts` feature of `shuyi-ui`, and a
-**part set** file says the slots in drawing order, the keys, the colours
-each key may take, the parts and the *kinds* (a people, a species) that
-roll them; a kind with a `base` changes only what it names. The rules
-keep a person's seed and kind, never their picture. The skin works the
-look out from them, `set.appearance(kind, seed, worn)`, and paints it
-into a `Painted` picture of the set's size with `frame::parts::paint`,
-again only when the person changes. The same seed always gives the same
-face, on every machine, and each slot rolls on its own, so a mod that
-adds earrings leaves every other face of a saved game as it was. The
-formats page has [the whole
+A game with many made-up people (a town's villagers, a dungeon's
+monsters in colour variants) can make each one's picture from **parts**
+instead of drawing each: heads, eyes, hair and hats drawn once in grey,
+where each grey that matters is a *key* (this grey is skin, that one
+hair). It needs `shuyi-ui`'s `parts` feature. A **part set** file says
+the slots in drawing order, the keys, the colours each key may take, the
+parts and the *kinds* (a people, a species) that roll them; a kind with
+a `base` changes only what it names. The rules keep a person's seed and
+kind, never their picture. The skin works the look out from them,
+`set.appearance(kind, seed, worn)`, and paints it into a `Painted`
+picture of the set's size with `frame::parts::paint`, again only when
+the person changes. The same seed always gives the same face, on every
+machine, and each slot rolls on its own, so a mod that adds earrings
+leaves every other face of a saved game as it was. The formats page has
+[the whole
 file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part-sets-the-parts-feature).
 
 ## Text off the grid
@@ -408,12 +404,31 @@ A label in a box is `widgets::TextLabel`: its `paint` draws a label in
 the player's language inside a rectangle of pixels, wrapped to its
 width, cut to the lines that fit, and clipped to its edges.
 
-A menu has a text look too, beside its glyph look: `menu::text::paint`
-draws the same `MenuView` off the cell grid, a panel rectangle with
-each item a run in the font a `TextStyle` names, the focused one on a
-bar, and the focused item's note under them. `menu::text::size` says
-how big it is, in pixels. The pointer finds its rows as it finds the
-glyph look's.
+A menu has a text look too: `menu::text::paint` draws the same
+`MenuView` off the cell grid, a panel rectangle with each item a run in
+the font a `TextStyle` names, the focused one on a bar, and the focused
+item's note under them. `menu::text::size` says how big it is, in
+pixels. The pointer finds its rows in either look.
+
+## Writing a widget
+
+The engine's menu, question, name boxes and pop-up are **widgets**. Each implements one
+trait, `Widget`, and so can yours. Here is a farming game's ring of seed bags:
+
+{{ snippet(file="src/frame.rs", anchor="widget") }}
+
+`handle` answers `Used`, `Unused` (the input is the screen's, as Up and Down are here) or
+an `Event`: `Chosen` with an item's index, `Cancelled`, `Changed` or `Done`. `keeps` names
+the directions it uses itself. A click finds it by the hit areas `paint` records under its
+`key`.
+
+A screen can hold its widgets as `Box<dyn Widget<G>>`. `update` gives one a whole frame's
+input, the pointer first, and stops at a choice. A widget registered by name is built from
+a file's arguments:
+
+{{ snippet(file="src/frame.rs", anchor="widget_kinds") }}
+
+{{ snippet(file="src/frame.rs", anchor="test_widget") }}
 
 ## Why tests read the view
 
@@ -440,13 +455,11 @@ what to print if so, with `{frame}` filled in by the value of `frame`.
 {% end %}
 
 Change bare soil's glyph from `·`, and the second test breaks, as it should, since the
-look is what it's about. The first test doesn't notice. That's the whole reason for the
-view.
+look is what it's about. The first test doesn't notice.
 
 For a picture, `cargo shuyi frame-png garden.png --keys "Enter"` paints the frame to a
-PNG with no window. Every picture in this book is made that way. Look at it, and keep
-the tests on the view. [Chapter 8](@/learn/book/testing.md#a-look) says how to keep a
-look in a test.
+PNG with no window. Every picture in this book is made that way. [Chapter
+8](@/learn/book/testing.md#a-look) says how to keep a look in a test.
 
 ## Things that move
 
@@ -500,7 +513,7 @@ A debug build can draw what your logic works with over the running game: where t
 cells are, which part of it is in view, where a box collides. This is the **debug view**.
 Each thing it can show is a **channel**, turned on and off from the debug menu's **Debug
 view**, which lists every channel the screens running offer; the choice is kept for the
-next launch. A build for players draws none of it and asks no screen for it.
+next launch. A build for players draws none of it.
 
 A screen offers a channel in `debug_draw`, a method of `Screen` that does nothing unless
 you write it. It hands in **gizmos**: rectangles, lines, crosses, circles and labels, in

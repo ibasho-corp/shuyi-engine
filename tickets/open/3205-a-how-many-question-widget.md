@@ -68,9 +68,8 @@ None.
 - Additive: no break, no `Breaking:` line. The game's PR that moves the
   pin follows this one (game#1215). It adds the two texts to its
   languages, and hands its painter the `Ctx`.
-- **Either order with 3230:** if 3230 is done, `Count` implements its
-  `Widget` over `handle`, `point` and `paint_in`; if not, nothing to do
-  (3230 does it with the other widgets).
+- **From 3230 (done, ADR-0266):** `Count` implements its `Widget` over
+  `handle`, `point` and `paint_in`.
 - The widget lists in `skills/shuyi-screen/SKILL.md` (*The engine's own
   screens and widgets*) and the book's
   `site/content/learn/book/games-and-screens.md`.
