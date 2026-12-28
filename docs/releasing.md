@@ -143,6 +143,17 @@ an archive's attestation, then delete it (`gh release delete <name>`). The
 attestations stay, in GitHub's list and Sigstore's public log: they name
 the files and their digests.
 
+## A bug a release named
+
+A bug that a release's public text names holds the next release while its
+ticket is open (ticket 4730). An introduction lists the ticket of each bug
+it speaks of in its front matter (`[extra]`, `bugs = ["NNNN"]`, or `[]`);
+a shipped page (a crate's README or docs, a skill) names one with a hidden
+`known-bug: NNNN` line. A release's ticket is titled `Release X.Y.Z: …`:
+the ticket lint wants each such open bug in its `blocked_by`, and `cargo
+xtask check-publish --bump` refuses the tag while one is open. Only Nick
+lets one go, for one version: `**Ships without:** NNNN in X.Y.Z.`
+
 ## Before a release
 
 A release is cut from a commit that is green twice over (Nick,

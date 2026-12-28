@@ -69,6 +69,9 @@ before writing it, and keep the source list for the PR body.
 - Front matter: `title`, `date` (the file's), `description` (one line),
   `tags = ["devlog"]` for an update, `[extra] author = "Nick"` (a key of
   `site/data/authors.toml`). Delete the template's comment lines.
+- A release's introduction (`site/content/news/intro/vX.Y.Z.md`), edited
+  alongside, needs `[extra] bugs`: the ticket of each bug it speaks of,
+  or `[]` (`docs/releasing.md`, *A bug a release named*).
 - **`draft = false`**: the PR is the draft. Nick reads it there and
   merges when he is happy.
 - **Pictures:** one Nick made, or one the engine makes (an example's
