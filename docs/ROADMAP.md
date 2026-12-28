@@ -1612,6 +1612,7 @@ already. In each table the tickets the audit valued most come first.
 | 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
 | 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
 | 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
+| 4626 | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
 
 **Formats, loading and asset tools:**
 
