@@ -188,6 +188,8 @@ Deviations:
   two pressed together give the picture they give frames apart, and another
   one in the other order.
 - The wheel's sum has a unit test, not a page check.
+- 3043's *Either order with 4167* clause is left as it is, and holds as
+  written: pull request 1173 rewrites the same lines, and waits on its merge.
 
 `pack_file::pump()` runs on due frames only. `Stream::pump` takes every
 chunk waiting, so a chunk waits one of the game's frames at most, and the
