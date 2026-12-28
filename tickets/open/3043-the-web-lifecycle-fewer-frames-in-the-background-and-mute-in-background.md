@@ -65,11 +65,12 @@ What Shuyi has today (checked 2026-10-21, the code again 2026-12-22):
   `gamepad_js_provides_exactly_the_functions_the_app_imports` and the
   two after it). `cargo shuyi web` writes the files listed in `SHELL`
   (`crates/cli/src/web.rs`).
-- **A frame that is run is never skipped** (4167, done; ADR-0269): the
-  page's `animation()` asks `shuyi_frame_due` before it calls
-  `wasm_exports.frame()`, and `frame()` itself always runs the game, due
-  or not. So a frame run from inside the browser's event, which is usually
-  early, reaches `App::frame`.
+- **The web skips early frames** (2321, done): when a frame comes before
+  its due time, `run` skips `App::frame` (`Pacer::web_frame` in
+  `crates/app/src/pacing.rs` gives `WebFrame::Skip`);
+  `Macroquad::hold_input` keeps that frame's input and system events, and
+  `App::present_again` shows the last frame. A frame run from inside the
+  browser's event is usually early, so it would be skipped.
 
 Why it matters:
 
@@ -132,12 +133,16 @@ None.
   exported `shuyi_lifecycle_crate_version`, under the same comment rules
   as `pads/web.rs`. `Macroquad::system_events` hands over what was
   drained, after 3042's focus events. Native has no codes.
-- **From 4167 (done): the synchronous frame is never skipped.**
-  `wasm_exports.frame()` always runs a game frame, so `run` needs no
-  check of its own for a waiting code, and `lifecycle.js` calls `frame()`
-  without asking `shuyi_frame_due`. The frame moves the pacer's deadline
-  as a due one does, and the `dt` handed on counts from the last frame
-  that ran (`crates/app/src/pacing/web.rs`, whose tests hold both).
+- **The synchronous frame is never skipped.** 2321's web path skips
+  `App::frame` when a frame comes before its due time, and a frame run
+  from inside the browser's event is usually early. So `run` drains the
+  plugin's queue into the backend before the skip check, and runs
+  `App::frame` whenever a code is waiting, due or not. The `dt` handed
+  on counts from the last frame that ran, as 2321's skip does.
+  - **From 4167 (done):** the web's skip is gone, and `wasm_exports.frame()`
+    always runs a game frame. So this bullet and step 2 need no drain before
+    a skip check, and 4167's forced-frame test (`crates/app/src/pacing/web.rs`)
+    stands for the pacer's criterion below.
 - **`unsafe` named where it is:** `crates/app/Cargo.toml`'s comment on
   `unsafe_code` and `lib.rs`'s crate docs, which list the JS plugins
   whose functions are imports, name `lifecycle/web.rs` and
@@ -270,13 +275,13 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
 ## Implementation steps
 
 0. Write the second ticket, if nobody has.
-1. Read 3042's ADR and code, 2321's pacer and its web side (4167),
+1. Read 3042's ADR and code, 2321's pacer and its web skip,
    `gamepad.js`, `pads/web.rs`,
    `crates/cli/src/web.rs` and its tests, `index.html`, the web README,
    and `crates/app/src/lib.rs`'s `run`. Check whether 3052, 3386, 3387,
    3452 and 4160 are done.
 2. Write `lifecycle.js`, `lifecycle.rs` and `lifecycle/web.rs`, wire
-   `system_events`.
+   `system_events`, and make `run` drain the queue before the web skip.
 3. The `shuyi-cli` changes and tests; `index.html`; the README.
 4. The `App` tests for both orders and the hook's write, in
    `crates/platform/src/app/tests.rs`.
@@ -291,9 +296,9 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
       it after the bundle and before `load(...)`; the package has it.
 - [ ] `lifecycle.rs` tests: codes 1 and 2 give `Suspend` and `Resume`
       in the order queued; 0 and unknown codes give nothing.
-- [ ] The frame `lifecycle.js` runs inside the browser's event reaches
-      `App::frame` before its due time. (The pacer's half is tested since
-      4167: `a_forced_frame_moves_the_deadline_as_a_due_one_does`.)
+- [ ] Pacer on the web path: a frame with a lifecycle code waiting runs
+      before its due time, and the `dt` handed on after it counts from
+      it.
 - [ ] In a browser, hello-grid's debug web build logs `Suspend` between
       the markers around a dispatched `visibilitychange` to hidden, and
       around a dispatched `pagehide`; `Resume` after visible again. The
@@ -311,7 +316,8 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
 
 ## Tests required
 
-- Unit: the cli plugin tests; the lifecycle queue.
+- Unit: the cli plugin tests; the lifecycle queue; the web path's forced
+  frame.
 - Integration: `App` order tests and the hook's write through
   `HeadlessPlatform`.
 - Browser: the lifecycle check (2019's job, as above).
