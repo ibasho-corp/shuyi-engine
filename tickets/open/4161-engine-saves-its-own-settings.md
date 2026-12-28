@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -82,6 +82,32 @@ None.
 - The key bindings and the profiles, which are saved apart.
 
 **Estimated size:** about 550 lines (code 200, tests 250, docs 100).
+
+## Open questions
+
+- Q1 (technical): how does one file hold both parts, with the engine's
+  readable without the game's type? settled by agent: ADR-0268. The
+  engine's fields stay at the top of the record, the game's own go in one
+  field, `game`, and its theme in `theme`.
+- Q2 (technical): how is a file from before told apart, and who reads it?
+  settled by agent: ADR-0268. It has no `game` field. The engine reads its
+  own fields, and `GameSettings::from_old_ron` reads the game's from the
+  same text; a game overrides it to read its own older versions.
+- Q3 (fact): is there code to find for 2110, 3043 or 4168? settled by
+  doc: all three are in `tickets/open/`, so this ticket does its own part
+  of each clause, step 3 included.
+
+## Progress
+
+- **For 4167 and 2323: the saved form after this ticket.** The key doesn't
+  change: `SETTINGS_KEY` is `settings`, in the first profile `p1-settings`.
+  The engine's fields stay at the top level, so `frame_cap:Fps(30)` stays
+  where it was, and a missing field reads as its default. Hello, Grid's
+  record gains `voices`, `layout` and `theme`, and its `look` moves into
+  `game`: `(text_speed:Normal,fullscreen:false,volumes:{},voices:true,frame_cap:Fps(30),scale:None,layout:None,language:None,motion:Full,shake_strength:100,flashing:true,theme:(),game:(look:Glyphs))`.
+  A record with only `(frame_cap:Fps(30))` reads too. A new engine setting
+  is saved in one place, the record in `crates/ui/src/settings/saved.rs`:
+  no game's code changes.
 
 ## Implementation steps
 
