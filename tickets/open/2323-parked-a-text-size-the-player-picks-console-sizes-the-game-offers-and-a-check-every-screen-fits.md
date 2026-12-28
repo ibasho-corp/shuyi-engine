@@ -238,6 +238,12 @@ edit. 4603 owns `crates/ui/src/input/`; this ticket has
 writes against its contract. Its `Widget::measure(&self, ctx: &Ctx<G>, room:
 Size) -> Size` gets only the `Ctx` and answers in the frame's units (cells
 for the glyph skin); `paint` gets the buffer.
+4161 (the engine saves its own settings) was told that it owns
+`settings.rs`, `screens/options.rs` and `toy.rs` in `crates/ui/src/`, and
+`examples/hello-grid/`, and lands first: 2323 writes against its saved
+form. It was asked where a new engine setting is saved after its change:
+read its ticket and its PR body before step 2, as the *Design* line on the
+saved forms describes the code before it.
 
 ## Completion notes
 
