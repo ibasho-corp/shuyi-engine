@@ -278,6 +278,7 @@ pub trait Widget<G: GameData> {
 /// ([`read`](Self::read)); a file's own type holds one as a field.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(transparent)]
+#[non_exhaustive]
 pub struct WidgetArgs(ron::Value);
 
 impl WidgetArgs {
