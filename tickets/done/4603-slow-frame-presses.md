@@ -195,6 +195,8 @@ Guard: `keys_and_buttons_never_stick_and_only_the_newest_cursor_input_repeats` d
 
 Book: none, the chapter says a held action comes again at the keymap's repeat rate, which still holds
 
+Playdate: none, neither page says how a press is read; they list the buttons, which are unchanged
+
 Skills: none, no schema, template, format or problem code changed
 
 Follow-ups: none
