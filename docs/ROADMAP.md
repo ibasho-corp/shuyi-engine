@@ -1087,7 +1087,7 @@ is done.
 | 3215 (done) | Key caps: a key's name in text drawn as a key, boxed, bold and with room around it |
 | 3216 (done) | A bold face in the font atlas, which key caps draw from (after 3215) |
 | 3217 (done) | The cursor's four direction keys as one picture, with key caps on (after 3215) |
-| 2354 | A grid cursor: `ListCursor` in two dimensions |
+| 2354 (done) | A grid cursor: `ListCursor` in two dimensions |
 | 2355 | `FocusMap`: the d-pad moves between the widgets of a laid-out screen (after 2329, before 2330) |
 
 **The core:**
@@ -1523,7 +1523,7 @@ already. In each table the tickets the audit valued most come first.
 | 4726 (done) | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
 | 4727 (done) | Release 0.1.1: the fixes since 0.1.0 on crates.io, with nothing that breaks a game made on 0.1.0 |
 | 4730 (done) | A release can't be planned or tagged while a bug that an earlier release named is still open, unless Nick said so |
-| 4740 | Finished tickets run their CI side by side: `shuyi-crew land` pushes each at once, and says when its pull request is ready and when it merged |
+| 4740 (done) | Finished tickets run their CI side by side: `shuyi-crew land` pushes each at once, and says when its pull request is ready and when it merged |
 
 **Rules, simulation, bots, replays, saves and scripts:**
 
