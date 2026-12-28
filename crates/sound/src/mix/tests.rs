@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 
 use proptest::prelude::*;
 
+use super::queue::Playable;
 use super::stream::{Feeder, LoopedRegion, feed};
 use super::*;
 use crate::error::Error;
@@ -1177,6 +1178,73 @@ fn a_remote_says_full_when_its_queue_is_and_takes_no_voice_for_it() {
         .play(sound, Params::new())
         .unwrap_or_else(|e| panic!("{e}"));
     assert_ne!(voice, second);
+}
+
+#[test]
+fn a_reserved_voice_is_named_and_busy_before_its_play_is_sent() {
+    let mut mixer = stereo_mixer(2);
+    let sound = mixer.add_sound(ramp(100)).unwrap_or_else(|e| panic!("{e}"));
+    let (mut remote, mut inbox) = mixer.remote(1);
+    let play = Playable::Sound(sound);
+    let first = remote.reserve_voice().unwrap_or_else(|e| panic!("{e}"));
+    let second = remote.reserve_voice().unwrap_or_else(|e| panic!("{e}"));
+    assert_ne!(first, second, "not given twice");
+    assert_eq!(remote.reserve_voice(), Err(Full));
+    assert!(remote.is_playing(first) && remote.is_playing(second));
+    assert_eq!(remote.play_reserved(second, play, Params::new()), Ok(()));
+    let refused = remote.play_reserved(first, play, Params::new());
+    assert_eq!(refused, Err(Full), "no room for a second command");
+    inbox.apply(&mut mixer);
+    assert!(remote.reached(second));
+    assert!(remote.is_playing(first), "still reserved");
+    assert!(!remote.reached(first), "its play hasn't gone");
+    assert_eq!(remote.play_reserved(first, play, Params::new()), Ok(()));
+    assert!(!remote.reached(first), "sent, not taken");
+    // Sent once: a second would find no room.
+    assert_eq!(remote.play_reserved(first, play, Params::new()), Ok(()));
+    inbox.apply(&mut mixer);
+    assert!(remote.reached(first));
+    assert_eq!(mixer.playing(), 2);
+}
+
+#[test]
+fn a_voice_released_before_its_play_is_free_again_and_one_that_plays_is_not() {
+    let mut mixer = stereo_mixer(1);
+    let sound = mixer.add_sound(ramp(1)).unwrap_or_else(|e| panic!("{e}"));
+    let (mut remote, mut inbox) = mixer.remote(1);
+    let play = Playable::Sound(sound);
+    let gone = remote.reserve_voice().unwrap_or_else(|e| panic!("{e}"));
+    remote.release_voice(gone);
+    assert!(!remote.is_playing(gone));
+    assert!(remote.reached(gone), "nothing to wait for");
+    let voice = remote.reserve_voice().unwrap_or_else(|e| panic!("{e}"));
+    assert_ne!(gone, voice, "the same place, a new id");
+    remote.release_voice(gone);
+    assert!(remote.is_playing(voice), "another's id frees nothing");
+    assert_eq!(remote.play_reserved(gone, play, Params::new()), Ok(()));
+    inbox.apply(&mut mixer);
+    assert_eq!(mixer.playing(), 0, "nothing was sent for it");
+    assert_eq!(remote.play_reserved(voice, play, Params::new()), Ok(()));
+    remote.release_voice(voice);
+    assert!(remote.is_playing(voice), "its play is on its way");
+    inbox.apply(&mut mixer);
+    render(&mut mixer, 2);
+    inbox.apply(&mut mixer);
+    assert!(!remote.is_playing(voice), "it ended");
+    // The place's last play reached the mixer; the next one's hasn't.
+    let next = remote.reserve_voice().unwrap_or_else(|e| panic!("{e}"));
+    assert!(remote.reached(voice) && !remote.reached(next));
+}
+
+#[test]
+fn a_play_the_full_queue_refuses_leaves_its_voice_free() {
+    let mut mixer = stereo_mixer(2);
+    let sound = mixer.add_sound(ramp(9)).unwrap_or_else(|e| panic!("{e}"));
+    let (mut remote, _inbox) = mixer.remote(1);
+    assert!(remote.play(sound, Params::new()).is_ok());
+    assert_eq!(remote.play(sound, Params::new()), Err(Full));
+    assert!(remote.reserve_voice().is_ok());
+    assert_eq!(remote.reserve_voice(), Err(Full));
 }
 
 #[test]
