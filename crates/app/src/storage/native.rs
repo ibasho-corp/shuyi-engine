@@ -47,6 +47,10 @@ mod fake_disk;
 ///
 /// A key written `""` or only `\0` characters keeps no backup, so it reads
 /// back as written and not as damage.
+///
+/// A `.ron` whose text is damaged is read as it is: only the game can tell.
+/// [`read_previous`](Storage::read_previous) then gives it the `.bak`, as
+/// `shuyi_ui::storage::KeptSave` does for a save.
 #[derive(Debug)]
 pub struct FileStorage(KeyFiles<Folder>);
 
@@ -191,6 +195,9 @@ pub fn data_dir(name: &str) -> Option<PathBuf> {
     }
 }
 
+// It wraps a storage: a method of the trait it doesn't forward would fall
+// back to the trait's own and hide what the storage under it does.
+#[warn(clippy::missing_trait_methods)]
 impl Storage for FileStorage {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
         self.0.read(key)
@@ -206,6 +213,14 @@ impl Storage for FileStorage {
 
     fn list(&self) -> Result<Vec<String>, StorageError> {
         self.0.list()
+    }
+
+    fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
+        self.0.read_previous(key)
+    }
+
+    fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
+        self.0.restore_previous(key)
     }
 }
 
@@ -427,6 +442,41 @@ mod tests {
             Err(StorageError::Backend(_))
         ));
         assert_eq!(warnings(), Vec::<String>::new());
+    }
+
+    /// Two good saves, then a main file whose text is cut short: the first
+    /// save is recovered, and the game goes on from it.
+    #[test]
+    fn a_save_cut_short_is_recovered_and_the_game_goes_on_from_it() {
+        // The engine's own save of a `version` and a number.
+        use shuyi_ui::screens::levels::LevelProgress;
+        use shuyi_ui::storage::{KeepError, Kept, KeptSave};
+
+        let (mut storage, tmp) = storage();
+        let mut kept = KeptSave::new("save-slot-1");
+        kept.write(&mut storage, &LevelProgress::new(1)).unwrap();
+        kept.write(&mut storage, &LevelProgress::new(2)).unwrap();
+        let main = tmp.path().join("save-slot-1.ron");
+        fs::write(&main, "(gold: ").unwrap();
+
+        assert_eq!(kept.read(&storage), Kept::Recovered(LevelProgress::new(1)));
+        assert_eq!(
+            kept.write(&mut storage, &LevelProgress::new(3)),
+            Err(KeepError::WouldOverwrite)
+        );
+        assert_eq!(fs::read_to_string(&main).unwrap(), "(gold: ");
+
+        kept.allow_overwrite();
+        kept.write(&mut storage, &LevelProgress::new(3)).unwrap();
+        assert_eq!(kept.read(&storage), Kept::Save(LevelProgress::new(3)));
+        assert_eq!(
+            storage.read_previous("save-slot-1").unwrap().as_deref(),
+            Some("(version:1,furthest:1)")
+        );
+        assert_eq!(
+            files(tmp.path()),
+            ["save-slot-1.ron", "save-slot-1.ron.bak"]
+        );
     }
 
     #[test]

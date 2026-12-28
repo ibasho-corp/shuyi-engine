@@ -6,11 +6,11 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
-touches: ["crates/ui/src/input/state.rs", "crates/ui/src/input/pointer.rs", "crates/ui/src/input/tests.rs", "crates/playdate/src/input.rs"]
+completed: 2026-12-28
+touches: ["crates/ui/src/input/state.rs", "crates/ui/src/input/pointer.rs", "crates/ui/src/input/tests.rs", "crates/ui/src/input/repeat.rs", "crates/playdate/src/input.rs", "crates/playdate/src/backend.rs", "crates/playdate/src/driver.rs"]
 ---
 
 # 4603 — A slow frame never adds or loses a press
@@ -125,25 +125,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A key, a button and a pointer press in a frame of 400 ms, still
+- [x] A key, a button and a pointer press in a frame of 400 ms, still
       down at its end, each give exactly one action or press, and no
       repeat, in that frame.
-- [ ] Held on, the first repeat comes `delay_ms` after the end of the
+- [x] Held on, the first repeat comes `delay_ms` after the end of the
       frame of the press.
-- [ ] A keymap with two repeatable actions of two groups on one key
+- [x] A keymap with two repeatable actions of two groups on one key
       repeats both.
-- [ ] The Playdate's `poll`: held then pressed again gives a release and
+- [x] The Playdate's `poll`: held then pressed again gives a release and
       a press; a tap in each of three frames gives three presses; a plain
       held button still gives one.
-- [ ] The due-count arithmetic is in one place.
-- [ ] **Guard:** the input proptest
+- [x] The due-count arithmetic is in one place.
+- [x] **Guard:** the input proptest
       (`keys_and_buttons_never_stick_and_only_the_newest_cursor_input_repeats`)
       also draws long frames and checks that no update holds a repeat of
       an input pressed since the update before.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -154,4 +154,49 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Keys, buttons and the pointer now share `HeldRepeat`
+(`crates/ui/src/input/repeat.rs`): the first advance after a press counts no
+time. `InputState` repeats every repeating action of the newest repeating
+input. `PadInput` releases and presses again a button the SDK says was
+pushed while it was held.
+
+`getButtonState`'s `pushed` covers the previous update cycle ("Inside
+Playdate with C": "pushed and released reflect which buttons were pushed or
+released over the previous update cycle"), and `Sdk::buttons` now says so.
+
+Deviations:
+
+- A low battery's frame does not read the buttons at all, where step 4 said
+  to pass `pushed = 0`. It hands the crank's poll the buttons as last held,
+  with `pushed = 0`: passing the current bits could press a button there
+  that the next update's `pushed` would press again. A lock or a pause reads
+  them as before.
+- More tests than step 3 listed needed an update of 0 after a press or a
+  hand-over: `releasing_the_old_direction_keeps_the_new_one_repeating`,
+  `non_repeatable_press_does_not_stop_cursor_repeat`,
+  `repeated_key_down_while_held_is_ignored` and
+  `a_key_and_a_button_on_one_action_are_separate_inputs`.
+
+No golden value or committed session record changed: the tests of
+`shuyi-ui`, `shuyi-platform`, `shuyi-playdate`, `hello-grid`, `snake` and
+`trails` pass as they were. The change was not looked at through the MCP
+session: it needs a long frame, which the tool's steps don't make.
+
+The game's code was searched for `hold(`, `hold_pad` and `InputState
+update`: its Harness tests hold keys and buttons for set times
+(`controller.rs`, `scene_camera.rs`, `playdate.rs`), so its pin update
+should run them.
+
+Behaviour: shuyi-ui, shuyi-platform: the first repeat of a held key or button comes up to one frame later than before, counted from the end of the frame that saw the press; a long frame no longer repeats what was pressed during it. A Harness `hold` or `hold_pad` of a set time may give one repeat fewer.
+Behaviour: shuyi-ui: every repeatable action of the newest repeating key or button repeats, not only the last one.
+Behaviour: shuyi-playdate: a button let go and pressed again between two frames gives a release and a press.
+
+Guard: `keys_and_buttons_never_stick_and_only_the_newest_cursor_input_repeats` draws long frames and fails an update that repeats an input pressed since the update before; `HeldRepeat` is the one place the due count is worked out, for keys, buttons and pointer
+
+Book: none, the chapter says a held action comes again at the keymap's repeat rate, which still holds
+
+Playdate: none, neither page says how a press is read; they list the buttons, which are unchanged
+
+Skills: none, no schema, template, format or problem code changed
+
+Follow-ups: none

@@ -133,11 +133,12 @@ uniform. If not, the frame records today's recoloured copies (128
 uploads, below), its budget says so in a comment, and 3228's PR lowers it
 and adds that frame.
 
-**Either order with 4166:** if 4166 is done, build the counter on its
-constants (a call is full at 6,138 indices or 4,092 vertices, so 1,023
-quads are one call and the 1,024th starts another). `atlas` is then 3
-draw calls (the clear rectangle, then 1,023 and 977); `text` stays at 5.
-If not, use 4,994 and 9,996, and 4166 moves them.
+**From 4166 (done):** build the counter on its constants,
+`DRAW_CALL_VERTICES` and `DRAW_CALL_INDICES` in
+`crates/app/src/window.rs` (a call is full at 6,138 indices or 4,092
+vertices, so 1,023 quads are one call and the 1,024th starts another).
+`atlas` is 3 draw calls (the clear rectangle, then 1,023 and 977);
+`text` stays at 5.
 
 **Either order with 4185:** if 4185 is done, add an `added` frame (1,000
 added sprites of one image: 3 draw calls with the clear rectangle, 2 if a

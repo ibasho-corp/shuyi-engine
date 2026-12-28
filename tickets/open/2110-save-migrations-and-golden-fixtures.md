@@ -59,8 +59,9 @@ What Shuyi has (read on 2026-10-20):
   its own format only. Nothing gives the engine one way to do it.
 - `LevelProgress` (`crates/ui/src/screens/levels.rs`, version 1) reads
   another version, or a damaged text, as no progress at all.
-- **From 4316, which comes first:** `SaveError`, `read_save` for the
-  current version, `check_saved_forms`, and a kept save over `Storage`.
+- **From 4316 (done):** `SaveError`, `read_save` and `write_save` for the
+  current version, `check_saved_forms`, and a kept save over `Storage`
+  (`KeptSave`).
   They were in this ticket until the audit of 2026-12-21 split them out.
 
 Why it matters:

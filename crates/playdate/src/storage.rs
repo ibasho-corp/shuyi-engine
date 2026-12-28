@@ -132,6 +132,9 @@ impl<S: Sdk> FileOps for DataFolder<S> {
     }
 }
 
+// It wraps a storage: a method of the trait it doesn't forward would fall
+// back to the trait's own and hide what the storage under it does.
+#[warn(clippy::missing_trait_methods)]
 impl<S: Sdk> Storage for SdkStorage<S> {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
         self.0.read(key)
@@ -147,6 +150,14 @@ impl<S: Sdk> Storage for SdkStorage<S> {
 
     fn list(&self) -> Result<Vec<String>, StorageError> {
         self.0.list()
+    }
+
+    fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
+        self.0.read_previous(key)
+    }
+
+    fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
+        self.0.restore_previous(key)
     }
 }
 
@@ -337,6 +348,23 @@ mod tests {
             SdkStorage::new(sdk).list(),
             Err(StorageError::Backend(_))
         ));
+    }
+
+    #[test]
+    fn a_damaged_file_goes_back_to_the_copy_before_it() {
+        let ok = |e: StorageError| panic!("{e}");
+        for rename in [Rename::Replaces, Rename::Refuses] {
+            let sdk = FakeSdk::default();
+            sdk.set_rename(rename);
+            let mut storage = SdkStorage::new(sdk.clone());
+            storage.write("slot", "(a)").unwrap_or_else(ok);
+            storage.write("slot", "(b)").unwrap_or_else(ok);
+            sdk.put_file("slot.ron", b"(half");
+            let copy = Ok(Some("(a)".to_string()));
+            assert_eq!(storage.read_previous("slot"), copy);
+            storage.restore_previous("slot").unwrap_or_else(ok);
+            assert_eq!(storage.read("slot"), copy);
+        }
     }
 
     #[test]

@@ -18,6 +18,7 @@
         (crate: "shuyi-platform", item: "shuyi_platform::BasicGame", file: "crates/platform/src/basic.rs"),
         (crate: "shuyi-ui", item: "shuyi_ui::Screen", file: "crates/ui/src/screen.rs"),
         (crate: "shuyi-ui", item: "shuyi_ui::Ctx", file: "crates/ui/src/ctx.rs"),
+        (crate: "shuyi-ui", item: "shuyi_ui::storage::KeptSave", file: "crates/ui/src/storage/kept.rs"),
         (crate: "shuyi-core", item: "shuyi_core::TurnRules", file: "crates/core/src/turn.rs"),
         (crate: "shuyi-core", item: "shuyi_core::tick::TickSim", file: "crates/core/src/tick.rs"),
         (crate: "shuyi-platform", item: "shuyi_platform::harness::Harness", file: "crates/platform/src/harness.rs"),

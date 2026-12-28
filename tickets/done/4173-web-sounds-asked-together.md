@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 4173 — A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made
@@ -139,26 +139,26 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Step 1's black-frame counts on `main` are in the completion notes, and
+- [x] Step 1's black-frame counts on `main` are in the completion notes, and
       the same pages show none after the change. Neither does Snake's page in
       a scratch copy whose two sounds are `.wav` files, which are asked
       about and so take the waiting path.
-- [ ] With a fake `Browser` whose answers take k polls, 40 files are all
+- [x] With a fake `Browser` whose answers take k polls, 40 files are all
       answered after 3k polls (three rounds of 16), and never more than 16
       are out.
-- [ ] A `.sfx.ron`, a `.flac` and a `.mp3` name are never asked about; a
+- [x] A `.sfx.ron`, a `.flac` and a `.mp3` name are never asked about; a
       `.wav` and an `.ogg` name are.
-- [ ] Two cues that name one file take one place in the bank. A volume, a
+- [x] Two cues that name one file take one place in the bank. A volume, a
       rate or a stop of one leaves the other as it is.
-- [ ] A file the browser refuses is still the player's warning, with its
+- [x] A file the browser refuses is still the player's warning, with its
       text unchanged, and the game goes on.
-- [ ] **Guard:** the `web-render` job fails an example's page that shows a
+- [x] **Guard:** the `web-render` job fails an example's page that shows a
       frame of one colour after its first picture, and a checker fixture
       page that does so is red (`check.py fixtures`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally, `cargo clippy -p shuyi-app --target wasm32-unknown-unknown` included.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally, `cargo clippy -p shuyi-app --target wasm32-unknown-unknown` included.
 
 ## Tests required
 
@@ -170,6 +170,78 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: the counts before and
-after, a `Guard:` line, a `Behaviour:` line for shuyi-app (a web game holds
-its first picture while its sounds are checked), `Follow-ups:`.)*
+Done 2026-12-28. Frames of one colour after the first picture, on release
+pages in headless Chromium (159, SwiftShader):
+
+| Page | `main` (5428a61ec), 3 runs | After |
+| ---- | -------------------------: | ----: |
+| Hello, Grid (4 sounds) | 4, 4, 4 | 0 (2 runs) |
+| Snake (2 sounds) | 2, 2, 2 | 0 (2 runs) |
+| Trails (2 sounds) | not measured | 0 (2 runs) |
+| Snake with two `.wav` sounds (a scratch build) | not measured | 0 (3 runs) |
+
+The number of `decodeAudioData` calls on the same pages: Hello, Grid 4 and
+Snake 2 on `main`, none after, and 2 for Snake with `.wav` sounds, 0.1 ms
+apart (on `main` Snake's two were 41 ms apart).
+
+Deviations:
+
+- `--no-black` compares every pixel of the canvas, not 64 spread ones: a
+  dark screen with a little text could miss all 64 and pass for black. Its
+  three seconds count from the first picture, not from the page's start, so
+  a slow start on a runner doesn't end the watch early. It reads only a
+  frame that drew or cleared something: a frame that does neither (4167's)
+  keeps its picture.
+- `Vets` keeps a queue, the asks out and the answers, not one entry of three
+  states per file. A file that isn't there when it is its turn is looked for
+  again at each poll and holds nothing up; `load_sound_file` says it is
+  missing if it never came.
+- `answer(name)` is `take(name)`: it gives the bytes the browser read, which
+  the bank gets with no second read of the game's hook.
+- The refusal was tested over a fake browser and the real `Player`, not with
+  a damaged file in a real page.
+- Two ADR sections are amended, in ADR-0267: ADR-0075's, and ADR-0053 §1 for
+  the new way `boot` fails.
+
+CodeRabbit's review of the pull request had four findings, and all four held:
+
+- The bytes were read again after the browser approved them. They are kept
+  now (`the_bank_gets_the_very_bytes_the_browser_read`).
+- A file that came late was asked about alone inside `Macroquad::start`, over
+  a black canvas. It is asked about in the same wait now
+  (`a_file_that_comes_while_others_are_out_is_waited_for_too`).
+- `boot` passed a page that showed its last picture while it waited for the
+  browser for good. It fails on a decode with no answer now (the `undecoded`
+  fixture, and a scratch Snake with two `.wav` sounds and a decoder that
+  never settles: the old checker passed both). No example has a `.wav` or
+  `.ogg` sound, so none of their boots waited on one.
+- The `black-frame` fixture failed at five frames a second. The watch now
+  reads ten painted frames at least, on the examples too.
+
+Guard: `check.py boot --no-black` on every example in the `web-render` job,
+and its red fixtures `tools/web-check/fixtures/black-frame` and `undecoded`;
+natively `forty_files_take_three_rounds_of_sixteen`,
+`what_the_engine_decodes_itself_is_never_asked_about` and the two tests
+named above.
+
+Behaviour: shuyi-app: a web game's canvas no longer goes black while its sounds load; a game with `.wav` or `.ogg` sounds shows its first picture, and steps nothing, for the few frames the browser takes to answer about them all, and one whose sounds are all `.sfx.ron`, `.flac` or `.mp3` files waits for nothing.
+
+Behaviour: shuyi-app: a sound file that several cues name is decoded and kept once; and a WAV that a game's own sound hook hands over under a `.sfx.ron`, `.flac` or `.mp3` name is no longer checked by the browser first.
+
+No break: `shuyi_assets::audio::decodes_to_wav` is an addition.
+
+Book: none, the book tells no game to wait for its sounds, and `decodes_to_wav` is for a backend, not a game.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Guides: none, no direction, module or move was added.
+
+The game's code was searched (`gh search code`) for `load_sound_file`,
+`decode_to_wav`, `decodeAudioData` and `sfx.ron`: it names none of the first
+three, and doesn't use `.sfx.ron` sounds.
+
+Coordinated: told 2323, 2874, 4166, 4167 and 4603 before the first edit.
+Coordinated: 4166 (each has its own places in `lib.rs` and `check.py`; whoever lands second merges `main`).
+Coordinated: 4167 (it removes `hold_input` and `Held`; if it lands second it keeps them for `vet_sounds` alone).
+
+Follow-ups: none

@@ -38,6 +38,7 @@ pub mod help_keys;
 pub mod keymap;
 pub mod pad;
 pub mod pointer;
+mod repeat;
 pub mod state;
 
 #[cfg(test)]

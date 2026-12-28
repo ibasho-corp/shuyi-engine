@@ -37,10 +37,11 @@
 
 use crate::prelude::*;
 use core::time::Duration;
-use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Key, RepeatDef};
+use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Key};
 
 use super::keymap::{ChordWait, Keymap};
 use super::pad::{ButtonSet, PadKind};
+use super::repeat::HeldRepeat;
 
 /// At most this many repeats are emitted by one [`InputState::update`], so a
 /// lag spike can't teleport the cursor across the map.
@@ -91,29 +92,6 @@ pub enum Input {
     Key(Key),
     /// A controller button.
     Pad(Button),
-}
-
-/// The repeat currently running for the most recently pressed repeatable
-/// key or button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Repeat<A> {
-    pub(super) input: Input,
-    pub(super) action: A,
-    /// Time held so far, in microseconds.
-    held_us: u64,
-    /// Repeats accounted for so far (emitted or dropped by the cap).
-    counted: u64,
-}
-
-impl<A> Repeat<A> {
-    fn start(input: Input, action: A) -> Self {
-        Self {
-            input,
-            action,
-            held_us: 0,
-            counted: 0,
-        }
-    }
 }
 
 /// A key or button that is down with an action it triggered.
@@ -178,10 +156,12 @@ pub struct HeldLayer {
 /// then call [`update`](Self::update) once per frame with the frame time.
 /// Keys and buttons follow the same rules. A press emits its action once.
 /// While a repeatable action's key or button is held, it re-emits after the
-/// repeat delay and then every interval. The most recently pressed
-/// repeatable one is the one that repeats; releasing it hands repeating
-/// back to the most recent repeatable one still held, which waits a full
-/// delay before repeating. Button chords: see the [module docs](self).
+/// repeat delay and then every interval, counted from the end of the frame
+/// that saw the press: a long frame never adds to it. The most recently
+/// pressed repeatable key or button is the one that repeats, all its
+/// repeatable actions together; releasing it hands repeating back to the
+/// most recent repeatable one still held, which waits a full delay before
+/// repeating. Button chords: see the [module docs](self).
 /// After a time it heard no keys (a resume from a suspend), it lets go of
 /// everything ([`release_all`](Self::release_all)).
 #[derive(Debug, Clone)]
@@ -198,7 +178,9 @@ pub struct InputState<A: ActionSet> {
     /// Bound keys and buttons currently down with the actions they
     /// triggered (one entry each), oldest first.
     held: Vec<Held<A>>,
-    pub(super) repeat: Option<Repeat<A>>,
+    /// The newest repeating key or button held, and its repeat: it
+    /// repeats every repeating action [`held`](Self::held) has of it.
+    pub(super) repeat: Option<(Input, HeldRepeat)>,
     /// Every controller button down since this keymap was set, bound or
     /// not.
     buttons_down: ButtonSet,
@@ -429,20 +411,17 @@ impl<A: ActionSet> InputState<A> {
             });
             self.pending.push(action);
             if repeats {
-                self.repeat = Some(Repeat::start(input, action));
+                self.repeat = Some((input, HeldRepeat::default()));
             }
         }
     }
 
     /// Lets go of the held actions that `gone` picks; an action no key or
     /// button holds any more is let go ([`released`](Self::released)). If
-    /// the repeating one is among them, repeating passes to the most recent
-    /// repeating one still held.
+    /// the repeating key or button is among them, repeating passes to the
+    /// most recent repeating one still held.
     fn release(&mut self, gone: impl Fn(&Held<A>) -> bool) {
-        let repeating = |h: &Held<A>| {
-            self.repeat
-                .is_some_and(|r| (r.input, r.action) == (h.input, h.action))
-        };
+        let repeating = |h: &Held<A>| self.repeat.is_some_and(|(input, _)| input == h.input);
         let stops = self.held.iter().any(|h| gone(h) && repeating(h));
         let mut letting_go: Vec<A> = Vec::new();
         for h in self.held.iter().filter(|h| gone(h)) {
@@ -459,7 +438,7 @@ impl<A: ActionSet> InputState<A> {
                 .iter()
                 .rev()
                 .find(|h| h.repeats)
-                .map(|h| Repeat::start(h.input, h.action));
+                .map(|h| (h.input, HeldRepeat::default()));
         }
     }
 
@@ -513,7 +492,10 @@ impl<A: ActionSet> InputState<A> {
     /// frame, in order: chord buttons whose window has just passed, presses
     /// and releases since the last update, then repeats (at most
     /// [`MAX_REPEATS_PER_UPDATE`]; repeats beyond the cap are dropped, not
-    /// deferred). Negative or non-finite `dt` counts as zero. The same
+    /// deferred). `dt` is the time before this frame's presses, so a key or
+    /// button pressed since the last update counts none of it, and nor does
+    /// one that repeating was just handed back to. Negative or non-finite
+    /// `dt` counts as zero. The same
     /// actions without the repeats are [`presses`](Self::presses) until the
     /// next update, and the actions let go since the last one
     /// [`released`](Self::released).
@@ -524,24 +506,14 @@ impl<A: ActionSet> InputState<A> {
         self.presses.clone_from(&actions);
         self.released.clear();
         self.released.append(&mut self.letting_go);
-        let RepeatDef {
-            delay_ms,
-            interval_ms,
-            ..
-        } = self.keymap.repeat();
-        if let Some(r) = &mut self.repeat {
-            r.held_us = r.held_us.saturating_add(dt_us);
-            let delay_us = u64::from(delay_ms) * 1000;
-            // A zero interval is rejected by the loader; guard anyway.
-            let interval_us = u64::from(interval_ms).max(1) * 1000;
-            let due = match r.held_us.checked_sub(delay_us) {
-                Some(past_delay) => 1 + past_delay / interval_us,
-                None => 0,
-            };
-            let new = due.saturating_sub(r.counted).min(MAX_REPEATS_PER_UPDATE);
-            r.counted = due;
-            for _ in 0..new {
-                actions.push(r.action);
+        if let Some((input, repeat)) = &mut self.repeat {
+            for _ in 0..repeat.advance(dt_us, self.keymap.repeat()) {
+                actions.extend(
+                    self.held
+                        .iter()
+                        .filter(|h| h.input == *input && h.repeats)
+                        .map(|h| h.action),
+                );
             }
         }
         actions

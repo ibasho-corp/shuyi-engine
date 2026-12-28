@@ -33,12 +33,16 @@
 //! assert_eq!(four.map(|p| p.cost), Some(8));
 //! ```
 //!
+//! Where some tiles end a move when entered (a zone of control),
+//! [`reachable_with_stops`] keeps them in the reach and walks no further,
+//! and [`walk_cost`] checks a path drawn tile by tile.
+//!
 //! # Rules
 //!
 //! - **Steps.** A [`Topology`] says which tiles are one step apart.
 //!   [`Topology::Square4`], the default, steps the four grid directions
 //!   ([`Dir`](crate::Dir)), each of weight 1. [`Topology::Square8`] steps
-//!   the eight of [`Dir8`](crate::Dir8), with its [`Diagonals`]' weights:
+//!   the eight of [`Dir8`], with its [`Diagonals`]' weights:
 //!   one for a straight step, one for a diagonal step. A step from `a` to
 //!   `b` costs its weight times the cost of the tile it enters: the cost
 //!   function's answer for `b`, or no step at all when it answers `None`.
@@ -53,7 +57,7 @@
 //!   most the budget.
 //! - **Determinism.** [`reachable`] and [`flow_field`] (and their `_on`
 //!   forms) are one Dijkstra. Its queue is ordered by `(cost, y, x)`,
-//!   neighbours are visited in [`Dir8::ALL`](crate::Dir8::ALL) order (the
+//!   neighbours are visited in [`Dir8::ALL`] order (the
 //!   straight ones alone for four-way, [`Dir::ALL`](crate::Dir::ALL)'s
 //!   order), and a tile's recorded predecessor only changes for a strictly
 //!   cheaper cost. So among equally cheap paths to a tile, the one through
@@ -85,14 +89,20 @@
 //!   nearest `to` by [`Topology::distance`], then the cheapest, then the
 //!   smallest `(y, x)`, with [`TilePath::reached`] `false`. That may be
 //!   `from` alone. A `from` off the grid has no path at all.
+//! - **Stops.** [`reachable_with_stops`] walks on from every tile but the
+//!   stopping ones, and from the start even if it stops. A stopping tile is
+//!   entered from its cheapest neighbour of that walk; among equally cheap
+//!   ones, the first in [`Dir8::ALL`] order, read from the
+//!   stopping tile towards the neighbour (not the Dijkstra's tie above).
 //! - A cost that would pass `u32::MAX` is no step.
 
 use alloc::collections::BinaryHeap;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Reverse;
+use core::fmt;
 
-use crate::grid::{Grid, Pos, TileSet};
+use crate::grid::{Dir8, Grid, Pos, TileSet};
 
 mod find;
 mod topology;
@@ -108,6 +118,8 @@ pub struct Reach {
     budget: u32,
     cost: Grid<Option<u32>>,
     prev: Grid<Option<Pos>>,
+    /// The tiles of the reach that end a move.
+    stops: TileSet,
 }
 
 impl Reach {
@@ -129,6 +141,13 @@ impl Reach {
     /// Whether `pos` is within reach.
     pub fn contains(&self, pos: Pos) -> bool {
         self.cost(pos).is_some()
+    }
+
+    /// Whether `pos` is within reach and ends a move: a walker may enter it
+    /// but not go on. Only [`reachable_with_stops`] and its `_on` form make
+    /// such tiles, and the origin is never one, since it can be left.
+    pub fn is_stop(&self, pos: Pos) -> bool {
+        self.stops.contains(pos)
     }
 
     /// Every tile within reach, the origin included (unless it lies outside
@@ -189,7 +208,229 @@ pub fn reachable_on(
         budget,
         cost: found.cost,
         prev: found.prev,
+        stops: TileSet::new(width, height),
     }
+}
+
+/// [`reachable`] where some tiles may be entered but end the move there, a
+/// zone of control: `stops(tile)` says which. The walk goes on from every
+/// other tile, and from the start even if it stops. A stopping tile costs
+/// what [`reachable`]'s tiles do, is entered from its cheapest neighbour of
+/// the walk (the first in [`Dir::ALL`](crate::Dir::ALL) order on a tie,
+/// read from the stopping tile towards the neighbour), and is kept when
+/// that is within budget. A tile `cost` answers `None` for is closed,
+/// whatever `stops` says.
+///
+/// ```
+/// use shuyi_core::{Pos, reachable_with_stops};
+///
+/// // A corridor with a guard's zone on its third tile.
+/// let reach = reachable_with_stops(
+///     5,
+///     1,
+///     Pos::new(0, 0),
+///     4,
+///     |_| Some(1),
+///     |p| p.x == 2,
+/// );
+/// assert!(reach.is_stop(Pos::new(2, 0)));
+/// assert_eq!(reach.cost(Pos::new(2, 0)), Some(2));
+/// assert!(!reach.contains(Pos::new(3, 0)));
+/// ```
+pub fn reachable_with_stops(
+    width: u16,
+    height: u16,
+    start: Pos,
+    budget: u32,
+    cost: impl Fn(Pos) -> Option<u32>,
+    stops: impl Fn(Pos) -> bool,
+) -> Reach {
+    reachable_with_stops_on(Topology::Square4, width, height, start, budget, cost, stops)
+}
+
+/// [`reachable_with_stops`] on any [`Topology`]: a step costs its weight
+/// times the cost of the tile it enters, and a stopping tile's neighbours
+/// are those a step of `topology` joins to it, its corner rule applied. The
+/// tie is broken in [`Dir8::ALL`] order, whose straight
+/// steps are in [`Dir::ALL`](crate::Dir::ALL)'s.
+pub fn reachable_with_stops_on(
+    topology: Topology,
+    width: u16,
+    height: u16,
+    start: Pos,
+    budget: u32,
+    cost: impl Fn(Pos) -> Option<u32>,
+    stops: impl Fn(Pos) -> bool,
+) -> Reach {
+    let may_leave = |pos: Pos| pos == start || !stops(pos);
+    let mut found = dijkstra(
+        topology,
+        width,
+        height,
+        [start],
+        budget,
+        |pos| may_leave(pos).then_some(0),
+        &cost,
+    );
+    let open = |q: Pos| inside(width, height, q) && cost(q).is_some();
+    let mut stopping = TileSet::new(width, height);
+    for pos in found.cost.positions() {
+        let Some(&Some(total)) = found.cost.get(pos) else {
+            continue;
+        };
+        if may_leave(pos) {
+            continue;
+        }
+        stopping.insert(pos);
+        // The Dijkstra's predecessor is the neighbour it expanded first;
+        // the stop's is the first in direction order.
+        let entry = Dir8::ALL
+            .into_iter()
+            .map(|dir| pos.step8(dir))
+            .find(|&from| {
+                let Some(&Some(so_far)) = found.cost.get(from) else {
+                    return false;
+                };
+                let step = topology
+                    .step_weight(from, pos, open)
+                    .zip(cost(pos))
+                    .and_then(|(weight, entry)| entry.checked_mul(weight))
+                    .and_then(|step| so_far.checked_add(step));
+                may_leave(from) && step == Some(total)
+            });
+        if let Some(slot) = found.prev.get_mut(pos) {
+            *slot = entry;
+        }
+    }
+    Reach {
+        origin: start,
+        budget,
+        cost: found.cost,
+        prev: found.prev,
+        stops: stopping,
+    }
+}
+
+/// Why a path is not a walk: the tile it goes wrong at, and how. Built by
+/// [`walk_cost`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepError {
+    /// The place in the path of the offending tile: the tile stepped to, or
+    /// for [`StepErrorKind::Stopped`] the stopping tile the path leaves. 0
+    /// for [`StepErrorKind::Empty`].
+    pub index: usize,
+    /// What is wrong with it.
+    pub kind: StepErrorKind,
+}
+
+/// What a [`StepError`] found wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StepErrorKind {
+    /// The path has no tiles.
+    Empty,
+    /// The tile isn't one step from the one before, or the step is a
+    /// diagonal the corner rule forbids.
+    NotAdjacent,
+    /// The tile can't be entered.
+    Closed,
+    /// The path goes on from a stopping tile it entered.
+    Stopped,
+}
+
+impl fmt::Display for StepError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let index = self.index;
+        match self.kind {
+            StepErrorKind::Empty => f.write_str("the path is empty"),
+            StepErrorKind::NotAdjacent => {
+                write!(f, "tile {index} isn't one step from the tile before it")
+            }
+            StepErrorKind::Closed => write!(f, "tile {index} can't be entered"),
+            StepErrorKind::Stopped => write!(f, "the walk must stop at tile {index}"),
+        }
+    }
+}
+
+impl core::error::Error for StepError {}
+
+/// What a walk along `path` (the start first) costs, or the first step that
+/// goes wrong: every step is to a four-way neighbour, every tile entered
+/// has a `cost` (`None`: closed), and no step leaves a stopping tile the
+/// path entered after its start. The start costs nothing. The budget is the
+/// caller's to check. `cost` is also asked about whatever tiles the path
+/// names, so it answers `None` off the map. A total past `u32::MAX` stays
+/// there.
+///
+/// ```
+/// use shuyi_core::{Pos, StepError, StepErrorKind, walk_cost};
+///
+/// let path = [Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0)];
+/// assert_eq!(walk_cost(&path, |_| Some(2), |_| false), Ok(4));
+/// assert_eq!(
+///     walk_cost(&path, |_| Some(2), |p| p.x == 1),
+///     Err(StepError {
+///         index: 1,
+///         kind: StepErrorKind::Stopped
+///     })
+/// );
+/// ```
+///
+/// # Errors
+///
+/// [`StepError`] at the first step that goes wrong, or for an empty path.
+pub fn walk_cost(
+    path: &[Pos],
+    cost: impl Fn(Pos) -> Option<u32>,
+    stops: impl Fn(Pos) -> bool,
+) -> Result<u32, StepError> {
+    walk_cost_on(Topology::Square4, path, cost, stops)
+}
+
+/// [`walk_cost`] on any [`Topology`]: every step is one
+/// [`Topology::step_weight`] allows, and costs its weight times the cost of
+/// the tile it enters.
+///
+/// # Errors
+///
+/// [`StepError`] at the first step that goes wrong, or for an empty path.
+pub fn walk_cost_on(
+    topology: Topology,
+    path: &[Pos],
+    cost: impl Fn(Pos) -> Option<u32>,
+    stops: impl Fn(Pos) -> bool,
+) -> Result<u32, StepError> {
+    if path.is_empty() {
+        return Err(StepError {
+            index: 0,
+            kind: StepErrorKind::Empty,
+        });
+    }
+    let mut total: u32 = 0;
+    for (before, pair) in path.windows(2).enumerate() {
+        let (from, to) = (pair[0], pair[1]);
+        let index = before + 1;
+        if before > 0 && stops(from) {
+            return Err(StepError {
+                index: before,
+                kind: StepErrorKind::Stopped,
+            });
+        }
+        // The tile stepped to counts as open here, so that a closed one is
+        // told apart from a tile out of step; it is never its own corner.
+        let weight = topology
+            .step_weight(from, to, |q| q == to || cost(q).is_some())
+            .ok_or(StepError {
+                index,
+                kind: StepErrorKind::NotAdjacent,
+            })?;
+        let entry = cost(to).ok_or(StepError {
+            index,
+            kind: StepErrorKind::Closed,
+        })?;
+        total = total.saturating_add(entry.saturating_mul(weight));
+    }
+    Ok(total)
 }
 
 /// How far every tile of a `width × height` grid is from the nearest of

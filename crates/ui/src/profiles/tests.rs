@@ -320,6 +320,27 @@ fn a_profile_store_reads_and_lists_only_its_profiles_keys() {
     assert_eq!(keys, ["p1-settings", "p10-slot_01", "title_backdrop"]);
 }
 
+/// The copy before a value is the profile's own, under its prefix.
+#[test]
+fn a_profile_store_gives_and_puts_back_its_profiles_copy() {
+    let mut computer = MemoryStorage::new();
+    for text in ["(first)", "(second)"] {
+        computer.write("save", text).unwrap();
+        computer.write("p2-save", &format!("(p2 {text})")).unwrap();
+    }
+    let mut store = ProfileStore::new(Box::new(computer), ProfileId(2));
+    let copy = Ok(Some("(p2 (first))".to_owned()));
+    assert_eq!(store.read_previous("save"), copy);
+    store.restore_previous("save").unwrap();
+    assert_eq!(store.read("save"), copy);
+    assert_eq!(
+        store.computer().read("save"),
+        Ok(Some("(second)".to_owned()))
+    );
+    assert!(store.read_previous("BAD").is_err());
+    assert!(store.restore_previous("BAD").is_err());
+}
+
 #[test]
 fn a_profile_store_refuses_a_key_too_long_with_its_prefix() {
     let mut store = ProfileStore::new(Box::new(MemoryStorage::new()), ProfileId::FIRST);

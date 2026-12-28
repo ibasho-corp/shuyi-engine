@@ -48,40 +48,105 @@ whose shape has changed? Reading it anyway can give nonsense without any error.
 {% end %}
 
 A save names the version of its format. A build reads only saves of its own version, and
-refuses another's with a message that says so, rather than reading it wrong:
+tells another's from its own, rather than reading it wrong. Here is a whole one, the
+player's best score:
+
+{{ snippet(file="src/saves.rs", anchor="best") }}
+
+`KeptSave` is one save under one key. Make it when the game starts, and keep it for the
+writes: it remembers what the last read found.
+
+{% newcomer(to="rust", topic="`dyn Storage` and `&mut`") %}
+`storage: &mut dyn Storage` means "lend me some type with the `Storage` trait, which
+I may change". So this same function works with whatever the platform has. `kept` is
+lent with `&mut` too, even to read, because it notes what the read found.
+{% end %}
+
+{% newcomer(to="rust", topic="`map_or`") %}
+`into_save()` gives an `Option<Best>`, a best score or nothing.
+`.map_or(0, |best| best.seeds_left)` says: 0 for nothing, or else what this small
+function takes out of it.
+{% end %}
+
+{{ snippet(file="src/saves.rs", anchor="test_save") }}
+
+### When reading fails
+
+`read` answers with a `Kept`, one of six things:
+
+| `Kept` | What it means |
+| ------ | ------------- |
+| `Nothing` | No save yet, as on a first run |
+| `Save(save)` | The save |
+| `Recovered(save)` | The save is damaged, and this is the one before it |
+| `OtherVersion(why)` | A newer or an older version of the game wrote it |
+| `Damaged(why)` | It is damaged, and there is no good copy |
+| `Failed(why)` | The storage couldn't be read, so nobody knows what is kept |
+
+`Recovered` comes from the copy a desktop and the Playdate keep of the value before the
+last write. The web keeps none.
+
+After any of the last four, a `write` through the same `KeptSave` is refused with
+`KeepError::WouldOverwrite`: a later read, or the newer build that wrote the save, may
+read it yet. When the player chooses to start over, or to go on from the recovered one,
+say so with `allow_overwrite`:
+
+{{ snippet(file="src/saves.rs", anchor="test_kept") }}
+
+A write can fail too: `KeepError::Storage` on a full disk, say, or `KeepError::Save` for a
+save whose text your own build couldn't read back, which never replaces a good one.
+
+### A whole game
+
+What a save holds, and when the game writes it, are the game's. A turn game's rules state
+is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
+is a save of the same shape, kept with a `KeptSave<Save>`:
 
 {{ snippet(file="src/saves.rs", anchor="save") }}
 
-{% newcomer(to="rust", topic="`dyn Storage` and a `Result` of an `Option`") %}
-There's a lot of error handling here, since saving is where things go wrong
-for real. A disk can be full.
-
-`storage: &mut dyn Storage` means "lend me some type with the `Storage` trait, which
-I may change". So this same function works with whatever the platform has. `save` gives
-back `Result<(), StorageError>`: fine, or what went wrong. `load` gives back
-`Result<Option<Garden>, LoadError>`, three answers in one: a garden, or `Ok(None)` for
-no save yet, which is no problem at all on a first run, or what went wrong.
-{% end %}
-
-{% newcomer(to="rust", topic="`clone`, `map_err` and `?`") %}
+{% newcomer(to="rust", topic="`clone`") %}
 `garden.clone()` makes a copy, because `garden` is only borrowed (`&Garden`) and the
-`Save` needs to own its own. `ron::to_string` writes the `Save` as text, using what
-`Serialize` derived, and `.map_err(...)` turns its kind of error into this function's
-kind. The `?` then hands an error back at once.
+`Save` needs to own its own.
 {% end %}
 
-{% newcomer(to="rust", topic="`let ... else`") %}
-`let Some(text) = ... else { return Ok(None); };` says: this must be a `Some`, and name
-what's inside `text`. Or else, do this.
+A garden's text can break its rules: `at: 99` stands the player on no plot at all, and the
+next seed planted stops the game. So `Garden` has the line
+`#[serde(try_from = "SavedGarden")]`: it is read as a `SavedGarden` first, the same fields
+with nothing promised, and becomes a `Garden` only if they fit:
+
+{{ snippet(file="src/rules.rs", anchor="saved_garden") }}
+
+Else the save is `Damaged`, as one that doesn't parse is.
+
+{% newcomer(to="rust", topic="`TryFrom`") %}
+`TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`
+gives an `Ok` with the garden, or an `Err` that says why not.
 {% end %}
 
-`SaveHeader` reads the version alone from any save, even one whose other fields no longer
-parse, so the refusal can say "another version" rather than "damaged". Raise `VERSION`
-whenever a saved type changes shape or meaning. What a save holds, and when the game
-writes it, are the game's: a turn game's rules state is plain data
-([chapter 5](@/learn/book/rules-as-commands.md)), so saving it is one line.
+### A changed save
 
-{{ snippet(file="src/saves.rs", anchor="test_save") }}
+Raise `VERSION` whenever a saved type changes shape or meaning. A test remembers it for
+you: keep a save of each version in a file named `v<version>_<what>.ron`, and give them
+to `check_saved_forms`:
+
+{{ snippet(file="src/saves.rs", anchor="test_forms") }}
+
+The file `v1_first.ron` holds `(version:1,seeds_left:3)`. Rename `seeds_left` to `seeds`,
+and leave `VERSION` as it is, and the test fails before any player's save does:
+
+```text
+v1_first.ron: the save can't be read: …
+The saved form of Best changed, and its version didn't: a player's save of version 1 no
+longer reads, or reads wrong. Undo the change, or raise `VERSION` to 2, keep the old files
+as they are, and add v2_first.ron:
+
+(version:2,seeds:3)
+```
+
+Its last line is the new file, ready to copy. Never change an old file: it stands for the
+saves players have.
+
+### What made it
 
 A record or a save may also say what made it, with `shuyi_core::Made`: the engine's
 version, the game's word for its build, and a fingerprint of the files it ships.
@@ -247,6 +312,16 @@ over it:
 
 {{ snippet(file="src/saves.rs", anchor="files") }}
 
+{% newcomer(to="rust", topic="`let ... else`") %}
+`let SystemEvent::FileChosen(...) = event else { return None; };` says: this must be a
+chosen file, and name the text inside it `text`. Or else, do this.
+{% end %}
+
+`write_save` and `read_save` are the text half of a `KeptSave`, with the same checks. A file
+the player picked is input to distrust: cut short, from another version, or edited by hand.
+So read it with `read_save`, into a type that refuses what its rules can't hold, as `Garden`
+does ([above](#a-whole-game)).
+
 The answers come back to the game's system hook (`Start::on_system`) in a later frame:
 `SystemEvent::FileOffered` says where the file went (downloaded, written at a path, or
 why not), and `SystemEvent::FileChosen` holds the file the player picked, with its name
@@ -349,15 +424,19 @@ compiler says what's wrong, and how to fix it:
 
 ```text
 error[E0308]: mismatched types
-46 |         garden,
-   |         ^^^^^^ expected `Garden`, found `&Garden`
+   |             garden,
+   |             ^^^^^^ expected `Garden`, found `&Garden`
 help: consider using clone here
-46 |         garden: garden.clone(),
+   |             garden: garden.clone(),
 ```
 
-**Forgetting to raise `VERSION`.** No tool can catch this one. Add a field to `Garden`
-without raising it, and an old save has the right version but doesn't parse, so `load`
-says `Damaged` to a player whose save was fine. Whenever a saved type changes, raise it.
+**Forgetting to raise `VERSION`.** An old save then has the right version but doesn't
+parse, so a player whose save was fine is told `Damaged`. `check_saved_forms` catches it,
+for each saved type with a test of its own ([above](#a-changed-save)).
+
+**A new `KeptSave` for each write.** Its `write` reads first, but it can't know that an
+earlier read failed and the game began afresh: then it writes over the save. Keep the one
+you read with.
 
 **A bad key.** A storage key takes only lowercase letters, digits, `_` and `-`, at most
 64 long. `storage.write` answers with an error for any other. So a player's name is no
@@ -368,8 +447,8 @@ key: name your keys in code, and keep the name inside the save.
 the placeholder `com.example.…` id share them. `cargo shuyi check --target` warns of it.
 
 **On the web.** A player who clears their browser's site data loses their saves, as
-`localStorage` belongs to the browser. So on the web, as anywhere, `load` must handle
-`Ok(None)`. A browser can also refuse storage: turned off, in some private windows, or
+`localStorage` belongs to the browser. So on the web, as anywhere, a game must handle
+`Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
 play on, as on a full disk.
 
@@ -387,9 +466,18 @@ Why does a game save through `ctx.storage` and never open a file itself?
 A field is added to `Garden`, and `VERSION` stays as it was. What does the new build do
 with a player's old save?
 
-- [ ] It refuses it as a save of another version. — The old save names the same version, so the refusal can't tell ([a save](#a-save)).
-- [x] The version matches but the save doesn't parse, so `load` says `Damaged` to a player whose save was fine. — No tool catches this, so raise `VERSION` whenever a saved type changes ([when it goes wrong](#when-it-goes-wrong)).
+- [ ] It refuses it as a save of another version. — The old save names the same version, so the refusal can't tell ([a changed save](#a-changed-save)).
+- [x] The version matches but the save doesn't parse, so it is `Damaged` to a player whose save was fine. — `check_saved_forms` fails first, if the type has its test ([a changed save](#a-changed-save)).
 - [ ] It reads the save and fills the new field with a default. — The old text lacks the new field, so it doesn't parse at all ([when it goes wrong](#when-it-goes-wrong)).
+{% end %}
+
+{% check() %}
+The storage fails to read the best score as the game starts, and the player then sets one.
+What does `write` do?
+
+- [ ] It writes the new score, as nothing was read. — A failed read isn't "no save": a better score may be there ([when reading fails](#when-reading-fails)).
+- [x] It answers `WouldOverwrite` and writes nothing, until a read works or the game calls `allow_overwrite`. — The save it couldn't read is still there ([when reading fails](#when-reading-fails)).
+- [ ] It stops the game. — It answers with an error, and the game plays on ([when reading fails](#when-reading-fails)).
 {% end %}
 
 {% check() %}
