@@ -25,6 +25,7 @@ use crate::assets::Plan;
 /// seeds left, and its luck. Everything the rules read is here, so the
 /// same state and the same command always give the same answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "SavedGarden")] // Checked as it is read (chapter 7).
 pub struct Garden {
     /// Each plot: whether something grows in it.
     plots: Vec<bool>,
@@ -82,6 +83,40 @@ pub enum Outcome {
     Lost,
 }
 // ANCHOR_END: state
+
+// ANCHOR: saved_garden
+/// A garden as its text holds it, before anything is checked: the fields
+/// of [`Garden`], which is read through it.
+#[derive(Deserialize)]
+struct SavedGarden {
+    plots: Vec<bool>,
+    at: usize,
+    seeds: u32,
+    grow_percent: u8,
+    rng: SimRng,
+    turn: u32,
+}
+
+impl TryFrom<SavedGarden> for Garden {
+    type Error = String;
+
+    fn try_from(saved: SavedGarden) -> Result<Self, String> {
+        // `Garden::new` and the commands keep the player on a plot. A text
+        // from outside may say anything.
+        if saved.at >= saved.plots.len() {
+            return Err(format!("no plot {} to stand at", saved.at));
+        }
+        Ok(Self {
+            plots: saved.plots,
+            at: saved.at,
+            seeds: saved.seeds,
+            grow_percent: saved.grow_percent,
+            rng: saved.rng,
+            turn: saved.turn,
+        })
+    }
+}
+// ANCHOR_END: saved_garden
 
 impl Garden {
     /// A garden laid out by `plan`, its luck from `seed`.

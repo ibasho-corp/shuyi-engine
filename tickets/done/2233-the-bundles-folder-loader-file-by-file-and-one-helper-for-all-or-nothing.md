@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 2233 — The bundle's folder loader file by file
@@ -86,13 +86,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `Bundle::load_each`'s existing tests and doc examples pass
+- [x] `Bundle::load_each`'s existing tests and doc examples pass
       unchanged.
-- [ ] `load_each_file` on a folder with one good file, one broken file
+- [x] `load_each_file` on a folder with one good file, one broken file
       and one non-UTF-8 file gives one `Ok` and two `Err`s.
-- [ ] `all_or_errors` on that map gives both errors in path order; on an
+- [x] `all_or_errors` on that map gives both errors in path order; on an
       all-good map, the whole map.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -100,5 +100,27 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- `Bundle::load_each_file(dir, ext, parse)` gives each file's value or
+  errors by name; a file that isn't UTF-8 has a `NotText`.
+- `bundle::all_or_errors` turns a file-by-file map, of either loader,
+  into the whole map or every error. It takes any entries in the order
+  they come.
+- `Bundle::load_each` is `all_or_errors` over the same parsed files, in
+  file order rather than through `load_each_file`'s name-keyed map: the
+  two orders differ (`a-b.ron` comes before `a.ron`, `a` before `a-b`),
+  and its results, order of errors included, stay as they were. A test
+  holds that.
+- So `all_or_errors` on a map gives errors in the order of its keys:
+  paths in path order for `Formats::load_each`, names in name order for
+  `load_each_file`.
+- Ticket 2247 (not started) edits the same file; its `all_ok` is a
+  different helper and its text already says so.
+- Docs: rustdoc on both loaders and a paragraph in `docs/formats.md`.
+
+Follow-ups: none
+
+Game: game#1186
+
+Book: none, no chapter names either folder loader
+
+Skills: none, no skill names either folder loader

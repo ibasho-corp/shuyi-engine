@@ -14,6 +14,11 @@
 //! all zero bytes or not UTF-8 beside a good `.bak` reads the `.bak`. A key
 //! written `""` or only `\0` characters keeps no backup, so it reads back as
 //! written and not as damage.
+//!
+//! A text that is all of that and still no save is for the game to tell:
+//! [`Storage::read_previous`] gives it the good `.bak`, and
+//! [`Storage::restore_previous`] puts it back as the `.ron`, through the
+//! `.tmp` and the rename, and leaves the `.bak` as it is.
 
 use super::{Storage, StorageError, check_key};
 use crate::prelude::*;
@@ -102,13 +107,26 @@ impl<F: FileOps> KeyFiles<F> {
     }
 
     /// The backup's text, if it is a good copy.
+    fn backup(&self, key: &str) -> Result<Option<String>, StorageError> {
+        let bytes = self.files.read(&bak_name(key))?;
+        Ok(bytes
+            .filter(|bytes| is_good(bytes))
+            .and_then(|bytes| String::from_utf8(bytes).ok()))
+    }
+
+    /// [`backup`](Self::backup), or `None` if it can't be read.
     fn good_backup(&self, key: &str) -> Option<String> {
-        let bytes = self.files.read(&bak_name(key)).ok()??;
-        if is_good(&bytes) {
-            String::from_utf8(bytes).ok()
-        } else {
-            None
+        self.backup(key).ok().flatten()
+    }
+
+    /// Makes the folder, and sweeps it before this storage's first write.
+    fn ready_folder(&mut self) -> Result<(), StorageError> {
+        self.files.make_folder(!self.swept)?;
+        if !self.swept {
+            self.sweep()?;
+            self.swept = true;
         }
+        Ok(())
     }
 
     /// Removes the `.tmp` files a crash left in the folder.
@@ -149,7 +167,7 @@ fn bak_name(key: &str) -> String {
 
 /// Whether a file's bytes are a good copy of a value: not empty, not all
 /// zero bytes (what a power cut can leave), and UTF-8.
-fn is_good(bytes: &[u8]) -> bool {
+pub(super) fn is_good(bytes: &[u8]) -> bool {
     !bytes.is_empty() && bytes.iter().any(|&b| b != 0) && core::str::from_utf8(bytes).is_ok()
 }
 
@@ -171,11 +189,7 @@ impl<F: FileOps> Storage for KeyFiles<F> {
 
     fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
         check_key(key)?;
-        self.files.make_folder(!self.swept)?;
-        if !self.swept {
-            self.sweep()?;
-            self.swept = true;
-        }
+        self.ready_folder()?;
         let tmp = tmp_name(key);
         self.files.write_synced(&tmp, value.as_bytes())?;
         let dest = main_name(key);
@@ -217,6 +231,23 @@ impl<F: FileOps> Storage for KeyFiles<F> {
             }
         }
         Ok(keys.into_iter().collect())
+    }
+
+    fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
+        check_key(key)?;
+        self.backup(key)
+    }
+
+    fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
+        check_key(key)?;
+        let Some(backup) = self.backup(key)? else {
+            return Ok(());
+        };
+        self.ready_folder()?;
+        let tmp = tmp_name(key);
+        self.files.write_synced(&tmp, backup.as_bytes())?;
+        self.replace(&tmp, &main_name(key))?;
+        self.files.sync_folder(false)
     }
 }
 
@@ -435,6 +466,103 @@ mod tests {
                     fallback,
                     power_cut,
                 });
+            }
+        }
+    }
+
+    #[test]
+    fn the_copy_is_given_when_good_and_put_back_through_the_tmp() {
+        for (fallback, refuses) in BOTH {
+            let fake = if refuses {
+                Fake::refusing()
+            } else {
+                Fake::default()
+            };
+            let mut files = storage(&fake, fallback);
+            assert_eq!(files.read_previous("slot"), Ok(None));
+            files.restore_previous("slot").unwrap();
+            assert_eq!(fake.take_calls(), Vec::<String>::new());
+            fake.put("slot.ron", b"(half");
+            for bad in [&b""[..], b"\0", b"\xff"] {
+                fake.put("slot.ron.bak", bad);
+                assert_eq!(files.read_previous("slot"), Ok(None));
+                files.restore_previous("slot").unwrap();
+                assert_eq!(files.read("slot").unwrap().as_deref(), Some("(half"));
+            }
+            fake.put("slot.ron.bak", b"(a)");
+            fake.put("left.ron.tmp", b"(b");
+            assert_eq!(files.read_previous("slot").unwrap().as_deref(), Some("(a)"));
+            files.restore_previous("slot").unwrap();
+            let mut calls = vec!["make folder", "remove left.ron.tmp", "write slot.ron.tmp"];
+            if refuses {
+                calls.push("remove slot.ron");
+            }
+            calls.extend(["rename slot.ron.tmp slot.ron", "sync"]);
+            assert_eq!(fake.take_calls(), calls, "{fallback:?}");
+            assert_eq!(files.read("slot").unwrap().as_deref(), Some("(a)"));
+            assert_eq!(files.read_previous("slot").unwrap().as_deref(), Some("(a)"));
+            assert!(files.read_previous("a/b").is_err());
+            assert!(files.restore_previous("a/b").is_err());
+        }
+    }
+
+    /// Two good saves, the last then damaged: the game goes on from the
+    /// one before it, and the power goes after each step of putting it back
+    /// and of the write. There is a save that reads after every one.
+    #[test]
+    fn a_crash_while_going_on_from_the_copy_leaves_a_save_that_reads() {
+        use crate::storage::{Kept, KeptSave};
+        use shuyi_core::save::SaveFormat;
+
+        #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+        struct Toy {
+            version: u32,
+            gold: u32,
+        }
+        impl SaveFormat for Toy {
+            const NAME: &'static str = "Toy";
+            const VERSION: u32 = 1;
+        }
+        let toy = |gold| Toy { version: 1, gold };
+
+        for (fallback, refuses) in BOTH {
+            for power_cut in [false, true] {
+                let mut finished = false;
+                for ops in 0..50 {
+                    let fake = if refuses {
+                        Fake::refusing()
+                    } else {
+                        Fake::default()
+                    };
+                    let mut rig = Rig {
+                        storage: storage(&fake, fallback),
+                        fake: fake.clone(),
+                        fallback,
+                        power_cut,
+                    };
+                    let mut kept = KeptSave::new("slot");
+                    kept.write(rig.storage(), &toy(1)).unwrap();
+                    kept.write(rig.storage(), &toy(2)).unwrap();
+                    fake.put("slot.ron", b"(gold: ");
+                    rig.restart();
+                    assert_eq!(kept.read(rig.storage()), Kept::Recovered(toy(1)));
+                    kept.allow_overwrite();
+
+                    rig.cut_after(ops);
+                    let written = kept.write(rig.storage(), &toy(3));
+                    rig.restart();
+
+                    let read = KeptSave::<Toy>::new("slot").read(rig.storage());
+                    let at = format!("{fallback:?}, {power_cut}, cut after {ops}: {read:?}");
+                    if written.is_ok() {
+                        assert_eq!(read, Kept::Save(toy(3)), "{at}");
+                        finished = true;
+                        break;
+                    }
+                    let save = read.into_save();
+                    assert!(save == Some(toy(1)) || save == Some(toy(3)), "{at}");
+                }
+                assert!(finished);
             }
         }
     }

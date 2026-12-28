@@ -88,6 +88,8 @@ pub struct PadInput {
     pads: Pads,
     crank: Crank,
     steps: Steps,
+    /// The buttons' bits `pads` was last given as held.
+    held: u32,
 }
 
 impl PadInput {
@@ -98,15 +100,17 @@ impl PadInput {
             pads: Pads::new(StickDef::default()),
             crank: Crank::new(crank),
             steps: Steps::default(),
+            held: 0,
         }
     }
 
     /// This frame's events: the button releases, then presses, then the
     /// crank's notches. `current` is the bits held now and `pushed` those
-    /// pressed since the last frame: a button pressed and let go between
-    /// two frames counts as held for this one, so a quick tap is never lost
-    /// while a frame takes long. `turned` is the crank's degrees since the
-    /// last frame.
+    /// pressed over the previous update cycle: a button pressed and let go
+    /// between two frames counts as held for this one, and a pushed one
+    /// that was held at the last poll is released and pressed again, so a
+    /// quick tap is never lost while a frame takes long. `turned` is the
+    /// crank's degrees since the last frame.
     pub fn poll(
         &mut self,
         current: u32,
@@ -114,9 +118,15 @@ impl PadInput {
         turned: f32,
         docked: bool,
     ) -> Vec<RawInputEvent> {
-        let held = state(current | pushed);
-        let mut events =
-            RawInputEvent::from_pads(&mut self.pads, &[(PAD, PadKind::Playdate, held)]);
+        let held = current | pushed;
+        // Held at the last poll and pushed since: let go in between.
+        let again = pushed & self.held;
+        let mut events = Vec::new();
+        if again != 0 {
+            events = self.buttons(self.held & held & !again);
+        }
+        events.extend(self.buttons(held));
+        self.held = held;
         if docked {
             self.steps = Steps::default();
         }
@@ -129,6 +139,19 @@ impl PadInput {
             PAD,
         ));
         events
+    }
+
+    /// This frame's events from the crank alone: the buttons stay as the
+    /// last poll left them, for a frame outside the update callback.
+    pub fn poll_crank(&mut self, turned: f32, docked: bool) -> Vec<RawInputEvent> {
+        self.poll(self.held, 0, turned, docked)
+    }
+
+    /// The presses and releases that make the buttons of `bits` the held
+    /// ones.
+    fn buttons(&mut self, bits: u32) -> Vec<RawInputEvent> {
+        let pads = [(PAD, PadKind::Playdate, state(bits))];
+        RawInputEvent::from_pads(&mut self.pads, &pads)
     }
 
     /// The crank's notch from now on: the game's keymap file says it.
@@ -215,10 +238,54 @@ mod tests {
     }
 
     #[test]
+    fn the_cranks_poll_leaves_the_buttons_alone() {
+        let mut p = pad();
+        assert_eq!(p.poll(A, A, 0.0, false), [down(Button::East)]);
+        assert_eq!(p.poll_crank(45.0, false), notches(Button::CrankForward, 1));
+        assert_eq!(p.poll(A, 0, 0.0, false), []);
+    }
+
+    #[test]
     fn a_tap_between_two_frames_is_not_lost() {
         let mut p = pad();
         assert_eq!(p.poll(0, B, 0.0, true), [down(Button::West)]);
         assert_eq!(p.poll(0, 0, 0.0, true), [up(Button::West)]);
+    }
+
+    /// Let go and pressed again between two frames.
+    #[test]
+    fn held_then_pressed_again_is_a_release_and_a_press() {
+        let mut p = pad();
+        assert_eq!(p.poll(A, A, 0.0, true), [down(Button::East)]);
+        assert_eq!(
+            p.poll(A, A, 0.0, true),
+            [up(Button::East), down(Button::East)]
+        );
+        assert_eq!(p.poll(A, 0, 0.0, true), []);
+    }
+
+    #[test]
+    fn a_tap_in_each_of_three_frames_is_three_presses() {
+        let mut p = pad();
+        assert_eq!(p.poll(0, A, 0.0, true), [down(Button::East)]);
+        for _ in 0..2 {
+            assert_eq!(
+                p.poll(0, A, 0.0, true),
+                [up(Button::East), down(Button::East)]
+            );
+        }
+        assert_eq!(p.poll(0, 0, 0.0, true), [up(Button::East)]);
+    }
+
+    /// Releases, then presses, though another button goes down too.
+    #[test]
+    fn a_second_button_goes_down_after_the_first_ones_release() {
+        let mut p = pad();
+        assert_eq!(p.poll(A, A, 0.0, true), [down(Button::East)]);
+        assert_eq!(
+            p.poll(A | B, A | B, 0.0, true),
+            [up(Button::East), down(Button::East), down(Button::West)]
+        );
     }
 
     /// The ticket: 90° at the default 45° a notch.

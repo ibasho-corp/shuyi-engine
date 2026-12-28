@@ -101,6 +101,9 @@ by default).
 asynchronously, or only once the game's data exists (decoding its sounds,
 reading its stick thresholds), the backend does **between** frames, once
 `app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do).
+Where that takes frames, and the device clears the picture in each (the
+web), the backend shows the last frame again in them with
+`app.present_again`, or the player sees black.
 
 A backend whose system says how long the last frame took, rather than
 what time it is, calls `App::frame_after(&mut platform, seconds)`
@@ -412,6 +415,15 @@ remove, the folder's names, make and sync the folder, a warning hook).
 3259). Its `RenameFallback` says what a failed rename does:
 `RemoveThenRename` only for files that won't move a file onto another
 (the Playdate's SDK), never on a desktop, where it is `Never`.
+
+A text can be whole for the storage and still no save (cut short by hand,
+or by another program): only the game can tell. So a storage that keeps
+the value before the last write gives it with `Storage::read_previous`,
+and puts it back with `Storage::restore_previous`, which a game's
+`KeptSave` calls (ticket 4316). `KeyFiles` does both, and a storage that
+wraps another forwards both, or the copy is hidden without a word: the
+engine's wrappers hold it with clippy's `missing_trait_methods`. Without
+them a storage keeps no copy, as the web's.
 
 The key `window` beside the game's own keys is the backend's, not the
 game's: a desktop keeps the window's record there (*The window

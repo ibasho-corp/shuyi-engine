@@ -2,9 +2,15 @@
 //! that wrote it, and a build reads only its own version. A save of another
 //! version is refused, never migrated. [`SaveHeader`] reads the version of
 //! any save, even one whose other fields no longer parse, so the refusal
-//! can say "another version" rather than "damaged". What a save holds, and
-//! where it is kept, are the game's.
+//! can say "another version" rather than "damaged" ([`SaveError`]). What a
+//! save holds, and where it is kept, are the game's.
+//!
+//! `shuyi-assets` reads and writes a save's text (`ron::read_save` and
+//! `ron::write_save`), and `shuyi-ui` keeps one in the player's storage
+//! (`storage::KeptSave`).
 
+use alloc::string::String;
+use core::cmp::Ordering;
 use core::fmt;
 use core::marker::PhantomData;
 
@@ -21,6 +27,47 @@ pub trait SaveFormat {
     const VERSION: u32;
 }
 
+/// Why a save's text isn't a save this build reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SaveError {
+    /// A newer build wrote it.
+    Newer {
+        /// The version that wrote it.
+        found: u32,
+        /// The version this build reads.
+        reads: u32,
+    },
+    /// An older build wrote it, of a version this build no longer reads.
+    TooOld {
+        /// The version that wrote it.
+        found: u32,
+        /// The version this build reads.
+        reads: u32,
+    },
+    /// It is no save of the format, or a damaged one: why, as its reader
+    /// says.
+    Unreadable(String),
+}
+
+impl fmt::Display for SaveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Newer { found, reads } => write!(
+                f,
+                "the save is of version {found}, newer than version {reads}, which this build reads"
+            ),
+            Self::TooOld { found, reads } => write!(
+                f,
+                "the save is of version {found}, older than version {reads}, which this build reads"
+            ),
+            Self::Unreadable(why) => write!(f, "the save can't be read: {why}"),
+        }
+    }
+}
+
+impl core::error::Error for SaveError {}
+
 /// Just the version of a save of format `F`: reads any such save,
 /// whatever the rest of it holds, in a format that names its fields (RON,
 /// JSON).
@@ -35,6 +82,21 @@ impl<F: SaveFormat> SaveHeader<F> {
     /// [`F::VERSION`](SaveFormat::VERSION).
     pub fn is_current(&self) -> bool {
         self.version == F::VERSION
+    }
+
+    /// Refuses a save of any version but
+    /// [`F::VERSION`](SaveFormat::VERSION), saying which it is.
+    ///
+    /// # Errors
+    ///
+    /// [`SaveError::Newer`] or [`SaveError::TooOld`].
+    pub fn check(&self) -> Result<(), SaveError> {
+        let (found, reads) = (self.version, F::VERSION);
+        match found.cmp(&reads) {
+            Ordering::Equal => Ok(()),
+            Ordering::Greater => Err(SaveError::Newer { found, reads }),
+            Ordering::Less => Err(SaveError::TooOld { found, reads }),
+        }
     }
 }
 
@@ -141,6 +203,28 @@ mod tests {
         assert_eq!(header.version, 2);
         assert!(!header.is_current());
         assert!(!read("(version:4)").unwrap().is_current());
+    }
+
+    #[test]
+    fn a_header_of_another_version_is_refused_naming_both() {
+        let check = |text| read(text).unwrap().check();
+        assert_eq!(check("(version:3)"), Ok(()));
+        let newer = check("(version:4)").unwrap_err();
+        assert_eq!(newer, SaveError::Newer { found: 4, reads: 3 });
+        assert_eq!(
+            newer.to_string(),
+            "the save is of version 4, newer than version 3, which this build reads"
+        );
+        let older = check("(version:2)").unwrap_err();
+        assert_eq!(older, SaveError::TooOld { found: 2, reads: 3 });
+        assert_eq!(
+            older.to_string(),
+            "the save is of version 2, older than version 3, which this build reads"
+        );
+        assert_eq!(
+            SaveError::Unreadable("1:2: no".into()).to_string(),
+            "the save can't be read: 1:2: no"
+        );
     }
 
     #[test]

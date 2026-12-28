@@ -91,7 +91,7 @@ None.
 
 **Out (do not do):**
 - Reading a copy as a save, or renaming or removing one: the file stays.
-- A save that reads as text but not as a save (4316).
+- A save that reads as text but not as a save (4316, done: `KeptSave`).
 - The browser's text that isn't UTF-8: `localStorage` holds strings.
 
 ## Implementation steps

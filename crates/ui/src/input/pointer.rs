@@ -29,7 +29,7 @@
 use shuyi_assets::keymap::{ActionSet, RepeatDef};
 use shuyi_assets::target::Input;
 
-use super::state::MAX_REPEATS_PER_UPDATE;
+use super::repeat::HeldRepeat;
 use crate::frame::hit::Hit;
 use crate::game::RawInputEvent;
 
@@ -150,7 +150,7 @@ pub struct PointerInput {
     /// does: once when it has been held over the hit area it began on for
     /// the keymap's repeat delay, then once every repeat interval
     /// ([`PointerTiming::repeat`]). 0 or 1 in a frame on time; a late
-    /// frame has those it missed, at most [`MAX_REPEATS_PER_UPDATE`], as
+    /// frame has those it missed, at most [`MAX_REPEATS_PER_UPDATE`](super::state::MAX_REPEATS_PER_UPDATE), as
     /// the keys do. Never on the frame of the press
     /// ([`pressed`](Self::pressed)) or of the release. Off the hit area it
     /// stops (the same widget's same item: a list that scrolls under a
@@ -311,14 +311,9 @@ struct Press {
     from: (i32, i32),
     hit: Option<Hit>,
     held: ActionBits,
-    /// Whether the last frame left the pointer over its hit area: only
-    /// then does the next frame's time count.
-    on: bool,
-    /// How long it has been held over its hit area, in microseconds,
-    /// from the frame after it began, or after it came back.
-    held_us: u64,
-    /// The repeats due in that time, those already given among them.
-    counted: u64,
+    /// Its repeat over its hit area, from the frame it began in, or came
+    /// back in.
+    repeat: HeldRepeat,
 }
 
 /// A press that may be a double click's first: where it began, the hit
@@ -382,9 +377,6 @@ impl Pointer {
         hit_at: impl Fn(i32, i32) -> Option<Hit>,
     ) -> Option<PointerInput> {
         let mut input = PointerInput::default();
-        if let Some(press) = self.press.as_mut().filter(|p| p.on) {
-            press.held_us = press.held_us.saturating_add(elapsed_us);
-        }
         if let Some(first) = &mut self.first {
             first.age_us = first.age_us.saturating_add(elapsed_us);
         }
@@ -408,9 +400,7 @@ impl Pointer {
                             from: (x, y),
                             hit,
                             held,
-                            on: hit.is_some(),
-                            held_us: 0,
-                            counted: 0,
+                            repeat: HeldRepeat::default(),
                         });
                         input.pressed = true;
                         if self.second_press((x, y), hit) {
@@ -440,7 +430,7 @@ impl Pointer {
         let over = self.at.and_then(|(x, y)| hit_at(x, y));
         // Before the frame with no pointer leaves: a press held as the
         // pointer left is off its hit area, and its repeat starts again.
-        input.repeats = self.repeats(over);
+        input.repeats = self.repeats(elapsed_us, over);
         if self.at.is_none() && !input.pressed && !input.released {
             return None;
         }
@@ -475,41 +465,24 @@ impl Pointer {
         second
     }
 
-    /// How many times the press held repeats this frame, the pointer
-    /// being over `over`: the repeats due in the time it has been held
-    /// over its own hit area, as the keys' are counted
-    /// ([`InputState::update`](super::InputState::update)), less those
-    /// given, and no more than the keys give in one update: a late
-    /// frame's others are dropped.
-    fn repeats(&mut self, over: Option<Hit>) -> u8 {
-        let RepeatDef {
-            delay_ms,
-            interval_ms,
-            ..
-        } = self.timing.repeat;
+    /// How many times the press held repeats this frame, `elapsed_us`
+    /// after the frame before, the pointer being over `over`: the repeats
+    /// due in the time it has been held over its own hit area, counted as
+    /// the keys' are ([`InputState::update`](super::InputState::update)).
+    /// Leaving the hit area starts the time again.
+    fn repeats(&mut self, elapsed_us: u64, over: Option<Hit>) -> u8 {
         let Some(press) = &mut self.press else {
             return 0;
         };
         let on = press
             .hit
             .is_some_and(|h| over.is_some_and(|o| h.same_target(&o)));
-        press.on = on;
         if !on {
-            press.held_us = 0;
-            press.counted = 0;
+            press.repeat = HeldRepeat::default();
             return 0;
         }
-        // A zero interval is rejected by the loader; guard anyway.
-        let interval_us = u64::from(interval_ms).max(1) * 1000;
-        let due = match press.held_us.checked_sub(u64::from(delay_ms) * 1000) {
-            // No time held: the frame of the press, or a zero delay's.
-            Some(_) if press.held_us == 0 => 0,
-            Some(past_delay) => 1 + past_delay / interval_us,
-            None => 0,
-        };
-        let new = due.saturating_sub(press.counted);
-        press.counted = due;
-        u8::try_from(new.min(MAX_REPEATS_PER_UPDATE)).unwrap_or(u8::MAX)
+        let new = press.repeat.advance(elapsed_us, self.timing.repeat);
+        u8::try_from(new).unwrap_or(u8::MAX)
     }
 
     /// Where the pointer is, in console pixels of the frame last shown:
