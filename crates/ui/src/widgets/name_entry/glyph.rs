@@ -12,14 +12,48 @@
 use super::{GridView, TypingView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Palette};
-use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook, TITLE_FRAME};
 use crate::frame::glyph_buffer::{BoxStyle, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, grid_item};
 use crate::prelude::*;
+use shuyi_assets::font::CellWidths;
+use shuyi_assets::lang::text_width;
 
 /// Height of the typing box: the border, the name, the hint and a blank
 /// row around each.
 pub const TYPING_HEIGHT: i32 = 7;
+
+/// The size of a name box of `h` rows: `title` whole in its top border, and
+/// room inside for the `most` cells a name may take, `typed` and its
+/// cursor, and lines of `inner` cells, a cell clear of the border.
+fn box_size(
+    (title, typed): (&str, &str),
+    (most, inner): (usize, usize),
+    h: i32,
+    widths: &CellWidths,
+) -> (i32, i32) {
+    let name = text_width(typed, widths).max(most).saturating_add(1);
+    let cells = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+    let inside = cells(name.max(inner)).saturating_add(4);
+    let titled = cells(text_width(title, widths)).saturating_add(TITLE_FRAME);
+    (inside.max(titled), h)
+}
+
+/// The smallest typing box for `typing`, whose name may take `most` cells:
+/// it doesn't grow as the name is typed.
+pub(super) fn typing_size(typing: &TypingView, most: usize, widths: &CellWidths) -> (i32, i32) {
+    let hint = text_width(&typing.hint, widths);
+    let texts = (typing.title.as_str(), typing.typed.as_str());
+    box_size(texts, (most, hint), TYPING_HEIGHT, widths)
+}
+
+/// The smallest box for `grid`, whose name may take `most` cells.
+pub(super) fn grid_size(grid: &GridView, most: usize, widths: &CellWidths) -> (i32, i32) {
+    let row = |labels: &Vec<String>| labels.iter().map(|l| text_width(l, widths) + 2).sum();
+    let widest = grid.rows.iter().map(row).max().unwrap_or(0);
+    let texts = (grid.title.as_str(), grid.spelled.as_str());
+    box_size(texts, (most, widest), grid_height(grid), widths)
+}
 
 /// The x that centres `text` in `rect` of `buf`.
 fn text_x(buf: &GlyphBuffer, rect: Rect, text: &str) -> i32 {

@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -83,6 +83,15 @@ joins the contract.
 
 None.
 
+## Open questions
+
+- Q1 [fact] Which tickets of the either-order clauses are done? | default: only 2409, 2802 and 4133 | settled by doc: tickets/done holds 2409, 2802 and 4133; 2371, 2322, 3231, 3205, 4197, 4116, 4130, 4134, 4135 and 4136 are in tickets/open, so parts 5, 7 and 8 leave nothing to do
+- Q2 [technical] A name typed on a keyboard is characters and key chords, not actions: how does `NameBox` get them through `WidgetInput`? | default: two more fields, `text` and `chords` | settled by agent: Scope part 1, `WidgetInput`
+- Q3 [technical] What does `handle` answer for a kept direction that moves nothing (Up on a menu of one item)? | default: `Used`, as a kept direction is never given away | settled by agent: Scope part 1, `keeps`
+- Q4 [technical] What does Cancel on a question give, when it stands for an answer that may not be one of those shown (a yes/no's no)? | default: `Cancelled`, and the screen reads `Ask::cancel` | settled by agent: Scope part 2, `Ask`
+- Q5 [technical] Does the whole-frame method stop at a `Changed`? | default: no, as a second letter or a key repeat in a slow frame would be lost; the events that end a widget's turn stop it | settled by agent: the clause with 4197
+- Q6 [technical] What does an open pop-up leave to the screen below it? | default: nothing, as `PopupMenu::is_open` says | settled by agent: Scope part 2, `popup`
+
 ## Scope
 
 **In:**
@@ -103,7 +112,9 @@ None.
    - `fn handle(&mut self, ctx: &mut Ctx<G>, input: &WidgetInput<'_,
      G::Action>) -> Handled`. `WidgetInput` is `#[non_exhaustive]`
      with a constructor (kind 3 of ADR-0039): this frame's `action`
-     (an `Option`) and `pointer` (`Option<&PointerInput>`). `Handled`
+     (an `Option`), `pointer` (`Option<&PointerInput>`), and the
+     characters and key chords typed (`text`, `chords`), which only a
+     box that is typed in reads. `Handled`
      is `#[non_exhaustive]`: `Used` (it did something, sounds played
      through `ctx.audio` as `handle_with_sound` does), `Unused` (the
      input is the screen's: a direction it gives away goes to focus),
@@ -114,6 +125,7 @@ None.
    - `fn keeps(&self) -> &'static [Dir]`: the directions it uses
      itself and never gives away (`shuyi_core::Dir`). Defaulted to
      none. A wrapping `Menu` keeps Up and Down; `Ask` keeps all four.
+     A kept direction is `Used` even where it moves nothing.
      This is what 2355's `FocusNode::keeps` reads.
    - `fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer)`:
      paints its view inside `paint.rect` and records its hits under
@@ -139,13 +151,15 @@ None.
      buf, rect)` paints in a given rect. Today's `paint_in(ctx, view,
      buf)`, which the engine's screens and the game call, stays and calls
      it with `rect`, so its snapshots don't change; `Chosen` carries the
-     answer's index.
+     answer's index. Cancel, on a question it answers, is `Cancelled`:
+     the screen reads the answer it stands for from `Ask::cancel`.
    - `NameBox` and `NameEntry`: over `paint_typing_in` and
      `paint_grid_in` (`widgets/name_entry/glyph.rs`), which take the rect
      already.
    - **From 4133 (done):** `popup` (`widgets/popup.rs`), the menu that
      opens beside a hit: `measure` is its box's size, and it keeps placing
-     itself.
+     itself. Open, it uses every action and the pointer, and keeps all
+     four directions; closed, it uses and paints nothing.
      Where a view needs an argument the widget doesn't hold (their
      `title`), the impl is on a small wrapper (`NameEntry::titled(self,
      title: Label)`), named in the docs.
@@ -218,7 +232,9 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   on the contract when it lands).
 - **Either order with 4197:** if 4197 is done, `Widget` gets a provided
   method that takes the whole `FrameInput`: the pointer first, then each
-  action through `handle`, stopping at the first event, and it agrees
+  action through `handle`, stopping at the first event that ends the
+  widget's turn (`Chosen`, `Cancelled`, `Done`; a `Changed` is kept and
+  the frame goes on, so a slow frame's second letter isn't lost), and it agrees
   with `Menu::update` and `PopupMenu::update` in the property test. If
   not, add that provided method here, and 4197 builds `Menu::update` in
   the same order. Why: `WidgetInput` holds one action plus the pointer,
@@ -292,8 +308,8 @@ add its id to 2330's `blocked_by`.
       `PointerInput` chooses the row, as `point_with_sound` does (unit
       test).
 - [ ] The whole-frame method, given a `FrameInput` with a click and an
-      action, takes the pointer first and stops at the first event (unit
-      test).
+      action, takes the pointer first and stops at the first event that
+      ends the widget's turn (unit test).
 - [ ] Each widget records its hits inside `PaintCtx::rect` under
       `key()` (unit test reading `GlyphBuffer::hit_at`).
 - [ ] `WidgetKinds` builds a registered test kind from RON args,
@@ -318,6 +334,11 @@ add its id to 2330's `blocked_by`.
   painting a menu, a question and a registered test widget side by
   side through `dyn Widget`, with its cells snapshot and its hits
   checked.
+
+## Progress
+
+- Steps 1 and 5 (read, either-order parts): done; nothing to do but the
+  whole-frame method. Next: step 2, `widgets/contract.rs`.
 
 ## Completion notes
 
