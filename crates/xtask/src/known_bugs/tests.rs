@@ -8,6 +8,8 @@ use crate::tickets::{Sources, run};
 
 /// 0.1.0's introduction, as this repository holds it.
 const FIRST: &str = include_str!("../../../../site/content/news/intro/v0.1.0.md");
+/// 0.1.1's, which names the same bug.
+const SECOND: &str = include_str!("../../../../site/content/news/intro/v0.1.1.md");
 const KEY: &str = "[extra]\nbugs = [\"2654\"]\n";
 /// The warning `crates/net/README.md` had at `v0.1.0`.
 const WARNING: &str = "- **A server open to the internet, yet.** A client that leaves and joins\n  \
@@ -151,6 +153,15 @@ fn a_release_with_no_introduction_hides_no_bug() {
     one(&repo.lint(), &["v0.1.0.md", "2654"]);
     repo.intro("0.1.1", "+++\n[extra]\nbugs = []\n+++\n\nBug fixes.\n");
     one(&repo.lint(), &["v0.1.0.md", "2654"]);
+}
+
+#[test]
+fn every_earlier_introduction_is_read_not_the_first_alone() {
+    let repo = Repo::new();
+    repo.intro("0.1.1", SECOND);
+    repo.open("2654", "A bug", "[]");
+    repo.open("4727", "Release 0.1.2", "[]");
+    one(&repo.lint(), &["v0.1.1.md", "2654"]);
 }
 
 #[test]
