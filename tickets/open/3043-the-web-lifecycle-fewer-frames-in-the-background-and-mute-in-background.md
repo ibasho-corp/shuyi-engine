@@ -258,9 +258,7 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
     `preview_settings` like `OptionRow::fullscreen()`, with the text key
     `options.row.mute_in_background` ("Mute in background").
   - The toy (`crates/ui/src/toy.rs`) shows the row after the sound volume.
-    Its saved form and the `()` settings' save the field with
-    `serde(default)`, so an older record loads the default. A game whose
-    form doesn't save it keeps the game's default each launch.
+    An older record loads the game's default.
 - **Its clauses with other tickets:**
   - 2110: if done, the `()` form raises its `VERSION` for the field and
     adds a fixture; if not, the field is in 2110's version 1.
