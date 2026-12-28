@@ -837,6 +837,9 @@ impl Bundle {
     /// broken file is reported, not only the first: the result is either the
     /// whole map or all the errors, in file order.
     ///
+    /// A loader that checks the files that parsed even when another broke
+    /// wants [`Bundle::load_each_file`].
+    ///
     /// ```
     /// use shuyi_assets::bundle::{Bundle, Layer};
     /// use shuyi_assets::ContentError;
@@ -859,39 +862,69 @@ impl Bundle {
         &self,
         dir: &str,
         ext: &str,
-        mut parse: impl FnMut(&LoadFile<'_>) -> Result<T, Vec<E>>,
+        parse: impl FnMut(&LoadFile<'_>) -> Result<T, Vec<E>>,
     ) -> Result<BTreeMap<String, T>, Vec<E>> {
-        let mut loaded = BTreeMap::new();
-        let mut errors = Vec::new();
-        for path in self.files_in(dir) {
+        // The files as they come, not the map of them: its errors are in
+        // file order, which differs from the names' for `a` and `a-b`.
+        all_or_errors(self.parsed(dir, ext, parse))
+    }
+
+    /// Parses every file of extension `ext` (without the dot) directly inside
+    /// `dir` with `parse`, file by file: each file's value or errors, by file
+    /// name without the extension. A file that is not valid UTF-8 has a
+    /// [`NotText`] as its error. A broken file leaves the others parsed, so
+    /// checks that run after still see every good one. A missing folder gives
+    /// an empty map.
+    ///
+    /// [`all_or_errors`] turns the map into the whole map or every error.
+    ///
+    /// ```
+    /// use shuyi_assets::bundle::{all_or_errors, Bundle, Layer};
+    /// use shuyi_assets::ContentError;
+    ///
+    /// static FILES: &[(&str, &[u8])] = &[("crops/a.txt", b"1"), ("crops/b.txt", b"x")];
+    /// let bundle = Bundle::new(vec![Layer::table("base", FILES)]);
+    /// let crops = bundle.load_each_file("crops", "txt", |file| {
+    ///     file.text
+    ///         .parse::<u32>()
+    ///         .map_err(|e| vec![ContentError::new(file.path, e.to_string())])
+    /// });
+    /// assert_eq!(crops["a"], Ok(1));
+    /// assert!(crops["b"].is_err());
+    /// // Check the good ones here, then ask for all or nothing.
+    /// assert_eq!(all_or_errors(crops).unwrap_err().len(), 1);
+    /// ```
+    pub fn load_each_file<T, E: From<NotText>>(
+        &self,
+        dir: &str,
+        ext: &str,
+        parse: impl FnMut(&LoadFile<'_>) -> Result<T, Vec<E>>,
+    ) -> BTreeMap<String, Result<T, Vec<E>>> {
+        self.parsed(dir, ext, parse).collect()
+    }
+
+    /// [`Bundle::load_each_file`]'s files in file order, each parsed as the
+    /// iterator reaches it.
+    fn parsed<T, E: From<NotText>>(
+        &self,
+        dir: &str,
+        ext: &str,
+        mut parse: impl FnMut(&LoadFile<'_>) -> Result<T, Vec<E>>,
+    ) -> impl Iterator<Item = (String, Result<T, Vec<E>>)> {
+        self.files_in(dir).into_iter().filter_map(move |path| {
             let name = path.rsplit('/').next().unwrap_or(path);
-            let Some(stem) = name
-                .strip_suffix(ext)
-                .and_then(|stem| stem.strip_suffix('.'))
-            else {
-                continue;
-            };
+            let stem = name.strip_suffix(ext)?.strip_suffix('.')?;
             let shown = self.display_path(path);
-            let Some(text) = self.file(path) else {
-                errors.push(NotText { path: shown }.into());
-                continue;
+            let value = match self.file(path) {
+                Some(text) => parse(&LoadFile {
+                    stem,
+                    path: &shown,
+                    text: &text,
+                }),
+                None => Err(vec![NotText { path: shown }.into()]),
             };
-            match parse(&LoadFile {
-                stem,
-                path: &shown,
-                text: &text,
-            }) {
-                Ok(value) => {
-                    loaded.insert(stem.to_owned(), value);
-                }
-                Err(more) => errors.extend(more),
-            }
-        }
-        if errors.is_empty() {
-            Ok(loaded)
-        } else {
-            Err(errors)
-        }
+            Some((stem.to_owned(), value))
+        })
     }
 
     /// The human-facing name of `path`: under the name of the layer it is
@@ -914,7 +947,51 @@ impl Bundle {
     }
 }
 
-/// One file of a folder, as [`Bundle::load_each`] hands it to a parser.
+/// All or nothing from a file-by-file map: the whole map when every entry
+/// is `Ok`, or else every entry's errors, in the order the entries come
+/// (a map's is its keys', so paths in path order).
+///
+/// It takes what [`Bundle::load_each_file`] and
+/// [`Formats::load_each`](crate::format::Formats::load_each) give: a loader
+/// checks the files that loaded across each other, then asks for the whole
+/// map.
+///
+/// ```
+/// use std::collections::BTreeMap;
+/// use shuyi_assets::bundle::all_or_errors;
+///
+/// let good: BTreeMap<_, Result<u32, Vec<&str>>> = BTreeMap::from([("a", Ok(1))]);
+/// assert_eq!(all_or_errors(good), Ok(BTreeMap::from([("a", 1)])));
+/// let broken: BTreeMap<_, Result<u32, Vec<&str>>> =
+///     BTreeMap::from([("c", Err(vec!["c: empty"])), ("a", Ok(1)), ("b", Err(vec!["b: empty"]))]);
+/// assert_eq!(all_or_errors(broken), Err(vec!["b: empty", "c: empty"]));
+/// ```
+///
+/// # Errors
+///
+/// Every error of every entry that is `Err`.
+pub fn all_or_errors<K: Ord, T, E>(
+    each: impl IntoIterator<Item = (K, Result<T, Vec<E>>)>,
+) -> Result<BTreeMap<K, T>, Vec<E>> {
+    let mut all = BTreeMap::new();
+    let mut errors = Vec::new();
+    for (key, value) in each {
+        match value {
+            Ok(value) => {
+                all.insert(key, value);
+            }
+            Err(more) => errors.extend(more),
+        }
+    }
+    if errors.is_empty() {
+        Ok(all)
+    } else {
+        Err(errors)
+    }
+}
+
+/// One file of a folder, as [`Bundle::load_each`] and
+/// [`Bundle::load_each_file`] hand it to a parser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LoadFile<'a> {
@@ -927,8 +1004,8 @@ pub struct LoadFile<'a> {
     pub text: &'a str,
 }
 
-/// A file that is not valid UTF-8: what [`Bundle::load_each`] turns into
-/// the loader's own error type.
+/// A file that is not valid UTF-8: what [`Bundle::load_each`] and
+/// [`Bundle::load_each_file`] turn into the loader's own error type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotText {
     /// The file's human-facing name.
@@ -1606,6 +1683,38 @@ mod tests {
         );
         let none = good.load_each("nope", "num", parse_num).unwrap();
         assert!(none.is_empty(), "{none:?}");
+    }
+
+    #[test]
+    fn load_each_file_keeps_what_parsed_beside_what_broke() {
+        let bundle = Bundle::new(vec![Layer::table("base", &FOLDER[1..])]);
+        let each = bundle.load_each_file("n", "num", parse_num);
+        assert_eq!(each.keys().collect::<Vec<_>>(), ["b", "bad", "bin"]);
+        assert_eq!(each["b"], Ok(2));
+        let bad = each["bad"].clone().unwrap_err();
+        let bin = each["bin"].clone().unwrap_err();
+        assert_eq!(all_or_errors(each), Err([bad, bin].concat()));
+        let good = Bundle::new(vec![Layer::table("base", &FOLDER[..2])]);
+        assert_eq!(
+            all_or_errors(good.load_each_file("n", "num", parse_num)),
+            Ok(BTreeMap::from([("a".to_owned(), 1), ("b".to_owned(), 2)]))
+        );
+        let none = good.load_each_file("nope", "num", parse_num);
+        assert!(none.is_empty(), "{none:?}");
+    }
+
+    /// `n/a-b.num` comes before `n/a.num` as a file and after it as a name:
+    /// [`Bundle::load_each`] keeps the files' order.
+    #[test]
+    fn load_each_reports_in_file_order_not_name_order() {
+        static FILES: &[(&str, &[u8])] = &[("n/a-b.num", b"x"), ("n/a.num", b"y")];
+        let bundle = Bundle::new(vec![Layer::table("base", FILES)]);
+        let errors = bundle.load_each("n", "num", parse_num).unwrap_err();
+        assert!(
+            errors[0].to_string().contains("base/n/a-b.num"),
+            "{errors:?}"
+        );
+        assert!(errors[1].to_string().contains("base/n/a.num"), "{errors:?}");
     }
 
     /// A file that isn't UTF-8.
