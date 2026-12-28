@@ -251,7 +251,7 @@ tests; finished work stays in one pull request.
   `pending running: web-render, skills (1/3), eval (1/3) and 6 more` of
   #1180, `not-ready it is merged already` of #1181 and `not-ready it is a
   draft` of #1182. `tickets pr-wait` held a `gh event listen` on #1180 with
-  the six events.
+  the six events, and exited 0 after 901 s, its 15 minutes run out.
 - *The watcher:* `shuyi-crew watch --once` in this worktree read the profile.
   In the scratch clone, with `origin`'s address GitHub's and pushing disabled,
   `watch --until-event` ran `pr_state` on each run and kept a `pr_wait`
