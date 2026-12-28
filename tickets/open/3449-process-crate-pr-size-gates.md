@@ -44,6 +44,8 @@ keeps its own list of gates, read from its own `ci.yml` and
 
 **Either order with 4209:** if 4209 is done, move its concurrent fast-gates pool with the gates runner; if not, 4209 puts the pool where the runner then is.
 
+Amended 2026-12-28 (game#1604): the runner may remember a gate that passed.
+
 ## Nick input
 
 None. 3448 asks Nick whether games get these tools.
@@ -60,12 +62,25 @@ None. 3448 asks Nick whether games get these tools.
   `crates/xtask/src/gates.rs`).
 - **The game's moved-marker rules** become a hook, or a config field if
   they turn out to be generic.
+- **A gate that passed needn't run again on the same files,** when a
+  repository's list turns it on (off by default, and off for the engine).
+  The runner keeps a record of passed gates outside the tree, by a key of
+  everything the gate reads: the ids of the tracked files' contents, those
+  not committed included, the private files' commit, `rustc -vV`,
+  `RUSTFLAGS`, and the gate's name and steps.
+  - The key is taken before and after the run, and nothing is recorded if
+    they differ (a file was saved meanwhile).
+  - Nothing is read or recorded when the private files have changes of
+    their own or a dependency is patched to a local folder, since the key
+    can't see those.
+  - `--fresh` runs every gate. A gate left out says so, with the time it
+    passed. A failure is never recorded.
 - **If Nick said yes in 3448:** `cargo shuyi pr-size` and `cargo shuyi
   gates` for a game, and the template's hook settings.
-- **Estimated size:** about 1,300 lines (code 450, tests 550, docs 300).
+- **Estimated size:** about 1,500 lines (code 530, tests 650, docs 320).
   Mostly moved code.
-- **Split:** past 1,500 lines, split the gates runner off into a new
-  ticket. Keep pr-size here.
+- **Split:** past 1,200 lines, split the gates runner, with its record of
+  passed gates, off into a new ticket. Keep pr-size here.
 
 **Out (do not do):**
 - Changing which gates the engine runs, or any threshold. `cargo xtask
@@ -93,6 +108,10 @@ None. 3448 asks Nick whether games get these tools.
       PRs as before the move.
 - [ ] `cargo xtask gates --fast --list` prints the same steps and
       reasons.
+- [ ] With the record on, a second run of an unchanged tree runs no gate
+      and says so; a changed file, another `RUSTFLAGS`, a changed step and
+      `--fresh` each run it again; a file saved during the run and a dirty
+      private checkout record nothing.
 - [ ] A test with the game's config gives the moved-marker warning.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
@@ -102,7 +121,7 @@ None. 3448 asks Nick whether games get these tools.
 
 - Unit: the moved tests, and the hook and config cases.
 - Integration: the runner over a two-step fixture list, `--fast` and
-  `--list`.
+  `--list`, and with its record.
 
 ## Completion notes
 

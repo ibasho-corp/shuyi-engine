@@ -87,14 +87,17 @@ None.
 public `en.ron` itself is taken for public. The check can't tell a leak
 there from a string both files share. The printed count is what shows it.
 
+**Either order with 4596** (one pass over a file): if 4596 is done, the
+strings this ticket adds go into its pass, and its lookup of words is
+already borrowed; if not, nothing to do (4596 takes them into its pass).
+
 **Out (do not do):**
 - A new default of `Leaks::text`: a game that sets its own list would
   replace it and lose `en.ron`.
 - The `csv` crate: `shuyi-cli` doesn't depend on it, and the reader stays
   about 30 lines.
-- An index over the private lines, or threads. The search is lines times
-  needles, but nobody has measured a repository where it is slow. Write
-  the time of one run on the largest game at hand in the notes.
+- An index over the private lines: 4596 does it, since a game's check with
+  the same loops takes 29 to 52 s. Threads neither.
 - The workflow half and its template test (4012 does it), and CI's log text
   (3784 does it).
 
