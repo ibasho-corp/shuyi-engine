@@ -1409,10 +1409,10 @@ impl<G: GameData> Game<G> {
             .print((width - len).max(0) / 2, y, hint, ink, paper);
     }
 
-    /// While the player has it on ([`Settings::show_frame_rate`]
-    /// (crate::settings::Settings::show_frame_rate)), prints the measured
-    /// frames a second (`60 fps`, [`Pacing::fps`]) in the top-right
-    /// corner. The number is taken once a second of the clock. There is no
+    /// While the player has it on
+    /// ([`Settings::show_frame_rate`](crate::settings::Settings)), prints
+    /// the measured frames a second (`60 fps`, [`Pacing::fps`]) in the
+    /// top-right corner. The number is taken once a second of the clock. There is no
     /// line before anything was measured, or where the console is too
     /// narrow for it.
     fn draw_frame_rate(&mut self, now_ms: u64) {

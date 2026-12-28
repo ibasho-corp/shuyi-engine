@@ -131,6 +131,8 @@ toy's `en.ron`, and 2351 moves it.
 
 Follow-ups: none
 
+Size: 1,581 counted lines, most of them 4161's, which this branch is built on and whose pull request lands first; this ticket's own are a few hundred.
+
 Breaking: hello-grid: tests/golden/hello-grid.ron "asset en.ron" and "fingerprint files": the example's English has the Show frame rate row; only the example's table moves (and `tests/sessions/stage.session.ron` with it), and a game changes nothing.
 
 Behaviour: shuyi-ui: the settings' saved text has `show_frame_rate` after `flashing`. A record written before reads it off.

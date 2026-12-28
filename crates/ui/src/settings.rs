@@ -382,6 +382,10 @@ impl GameSettings for () {
 /// Everything an options screen sets: the engine's settings and the
 /// game's. The defaults are a new player's.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting the player turns on or off by itself: no state they make up together"
+)]
 pub struct Settings<S: GameSettings> {
     /// How fast dialogue text is revealed.
     pub text_speed: TextSpeed,
