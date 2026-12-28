@@ -1282,7 +1282,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4158 | A menu opened over a stage always covers it, and a game never has to seal a buffer by hand |
 | 4159 | A game puts Options in its pause menu with one line, and the pause and the end of a run stand out from the screen under them |
 | 4160 | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
-| 4161 | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
+| 4161 (done) | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
 | 4162 | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
 | 4163 | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
 | 4083 | A new game opens on a menu that the mouse and the keys both work, with pause, options, key bindings, credits and the end of a run already wired; Snake, Trails and the box pusher too |
@@ -1556,7 +1556,7 @@ already. In each table the tickets the audit valued most come first.
 | ------ | ---- |
 | 4165 | Cells of one background are painted as one rectangle a run, and filled and copied a row at a time |
 | 4166 (done) | The window and the web canvas ask the GPU only for what a 2D frame uses |
-| 4167 | On the web, a browser frame the game isn't due for paints nothing |
+| 4167 (done) | On the web, a browser frame the game isn't due for paints nothing |
 | 4168 | A setting saved by a shortcut never saves the Options screen's unkept changes with it, and Discard goes back to what is saved |
 | 4169 | The Key bindings screen says so when the new keys couldn't be saved, and every failed save of the engine's own is in the log |
 | 4170 | A player is told once when their progress isn't being saved, with no code in the game |
