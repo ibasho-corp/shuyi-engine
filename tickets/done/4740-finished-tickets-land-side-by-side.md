@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 1
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 touches: ["tools/crew/**", "shuyi-crew.ron", "docs/crew-pins.md"]
 ---
 
@@ -181,27 +181,27 @@ land first: they alone end the queue.
 
 ## Acceptance criteria
 
-- [ ] The pinned Shuyi Crew is 0.3.1 or newer, and its `items` and `plan
+- [x] The pinned Shuyi Crew is 0.3.1 or newer, and its `items` and `plan
       --agents 4` read the new profile (CI's `crew` job).
-- [ ] `cargo xtask crew-pin --check` fails, naming the field, on a profile
+- [x] `cargo xtask crew-pin --check` fails, naming the field, on a profile
       with `host_checks` false or left out, without `pr_ready`, `pr_state`
       or `pr_wait`, or with one naming a command xtask doesn't have.
-- [ ] `tickets pr-state` answers each of its four words, and a fork's pull
+- [x] `tickets pr-state` answers each of its four words, and a fork's pull
       request from a branch of the same name is never read.
-- [ ] `tickets pr-ready` answers each row of the table. It is never
+- [x] `tickets pr-ready` answers each row of the table. It is never
       `ready` while `ci-result` is missing, running or red.
-- [ ] A pending or red CodeRabbit check changes no answer.
-- [ ] Trial, in the notes: in a scratch clone with a scratch `origin` that
+- [x] A pending or red CodeRabbit check changes no answer.
+- [x] Trial, in the notes: in a scratch clone with a scratch `origin` that
       has this profile, `land` pushes a second finished item while the
       first one's branch is still unmerged, exit 0, with no
       `refs/shuyi-crew/land` on that `origin`.
-- [ ] Trial, in the notes: the three commands' answers on one open and one
+- [x] Trial, in the notes: the three commands' answers on one open and one
       merged pull request of this repository.
-- [ ] `docs/decisions.md` has the rule with Nick's words, and
+- [x] `docs/decisions.md` has the rule with Nick's words, and
       `conducted.md` tells no worker to hold back a push.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -217,6 +217,56 @@ land first: they alone end the queue.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Finished tickets run their CI side by side, and every pull request is watched
+by Shuyi Crew: the pin is 0.3.1, `shuyi-crew.ron` lands with `host_checks`
+and names `pr_ready`, `pr_state` and `pr_wait`, xtask has the three commands,
+and `cargo xtask crew-pin --check` fails without any of them.
+
+**The user's words, 2026-12-28**, while this ticket was at work: "Update your
+project settings to enforce the crew watcher and in crew 0.4.0 it will be
+default on." They are in `docs/decisions.md` (`D-2026-12-28.1`). Shuyi Crew
+turning the watcher on by default in 0.4.0 is planned, not released.
+
+**Deviations.**
+
+- `pr-ready` was not split off: it was built and tested when the size was
+  measured.
+- `shuyi-crew.ron` loses `deadlines.network_git_secs: 300` (4088): 0.3.1
+  gives `land`'s push its own limit, `push_secs`, 1200 s.
+- `api::Ran` has a `code` field, for `gh event listen`'s exit 8.
+- `conducted.md` names `studio/skills/conduct/SKILL.md`, and keeps the one
+  case where the chat opens a pull request.
+
+Size: about 1,600 counted lines, the watch, its guard and `pr-ready` with their
+tests; finished work stays in one pull request.
+
+**Trials**, 2026-12-28, with the pinned program.
+
+- *Side by side:* a scratch clone of a scratch bare `origin` whose `main` has
+  this profile. `land` of 2806 pushed, then `land` of 2035 pushed with the
+  first branch unmerged, both exit 0; `git ls-remote origin` showed both
+  branches and no `refs/shuyi-crew/land`.
+- *Real pull requests:* `tickets pr-state` said `open` of #1180, `merged` of
+  #1181, `none` of a branch with no pull request. `tickets pr-ready` said
+  `pending running: web-render, skills (1/3), eval (1/3) and 6 more` of
+  #1180, `not-ready it is merged already` of #1181 and `not-ready it is a
+  draft` of #1182. `tickets pr-wait` held a `gh event listen` on #1180 with
+  the six events.
+- *The watcher:* `shuyi-crew watch --once` in this worktree read the profile.
+  In the scratch clone, with `origin`'s address GitHub's and pushing disabled,
+  `watch --until-event` ran `pr_state` on each run and kept a `pr_wait`
+  listening on #1180, and `shuyi-crew pr 4161` answered by `pr_ready`:
+  `4161 #1180: waiting: running: bench, coverage`. One `pr_state` met a
+  GitHub 503: the command failed with why, and the watcher said it and went on.
+- Nothing on any pull request was changed.
+
+`pr_wait` hears no commit status, started check or resolved thread: the
+watcher's timed read is for those.
+
+Guard: `cargo xtask crew-pin --check` (CI's `tickets` job), and
+`the_engines_own_profile_is_watched`.
+Book: nothing about making a game changes.
+Skills: nothing the skill pack names changes.
+No break.
+Nick input: None.
+Follow-ups: none
