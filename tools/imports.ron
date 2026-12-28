@@ -266,24 +266,25 @@
         ),
         (
             path: "shuyi::ui::settings",
-            in: ["examples/hello-grid", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
+            in: ["examples/hello-grid", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",
         ),
         (
             path: "shuyi::ui::storage",
             in: [
                 "examples/hello-grid/tests/it/options.rs",
+                "examples/hello-grid/tests/it/settings.rs",
                 "site/snippets/src/saves.rs",
                 "site/content/learn/book/box-pusher/07-save.md",
                 "site/content/learn/book/saves-and-settings.md",
                 "skills/shuyi-screen",
             ],
-            why: "the storage and its save bundle, which the saves chapter, the tutorial's save step and a test of a save name",
+            why: "the storage and its save bundle, which the saves chapter, the tutorial's save step and the tests of a save name",
         ),
         (
             path: "shuyi::ui::profiles",
-            in: ["examples/hello-grid/tests/it/profiles.rs"],
-            why: "the player profiles' ids, in the test of the profiles screen",
+            in: ["examples/hello-grid/tests/it/profiles.rs", "examples/hello-grid/tests/it/settings.rs"],
+            why: "the player profiles' ids, in the tests of the profiles screen and of a saved record",
         ),
         (
             path: "shuyi::ui::frame",

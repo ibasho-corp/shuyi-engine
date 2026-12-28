@@ -4,9 +4,9 @@
 
 use hello_grid::settings::Prefs;
 use hello_grid::{Hello, MapLook};
+use shuyi::prelude::Ctx;
 use shuyi::prelude::audio::groups::{MUSIC, SFX};
 use shuyi::prelude::text::LangCode;
-use shuyi::ui::Ctx;
 use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::frame_cap::FrameCap;
 use shuyi::ui::profiles::ProfileId;
