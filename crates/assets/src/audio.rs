@@ -1857,37 +1857,55 @@ pub(crate) mod tests {
     }
 
     /// Groups, cues and credits each have ids of their own, so one id may
-    /// be in two lists: each error is at its own entry, found by its place,
-    /// however the id is written and whatever a comment says.
+    /// be in two lists: each error is at its own entry, found by its list
+    /// and place, whatever order the lists come in, however the id is
+    /// written and whatever a comment says.
     #[test]
     fn an_error_is_at_its_own_entry_when_another_list_has_the_id() {
-        let source = r#"(music_fade_ms: 500, music: [], pools: [],
-    groups: [
+        let groups = r#"    groups: [
         (id: "rain", volume: 101),
-    ],
-    sounds: [
-        // (id: "rain") is the next one
+    ],"#;
+        let sounds = r#"    sounds: [
+        // (id: "drip") comes after this one
         (id:"rain", files: [], volume: 100, credit: Own),
         (
-            // id: "drip"
+            // id: "drip" is on the next line
             id: "drip", files: [], volume: 100, credit: Own),
-    ],
-    credits: [
-        (id: "rain", license: "GPL-3.0"),
-    ],
-)"#;
-        let lines: Vec<_> = errors(source)
-            .iter()
-            .filter_map(|e| e.split(':').nth(1).map(ToOwned::to_owned))
-            .collect();
-        assert_eq!(lines[0], "3");
-        assert_eq!(lines.last().map(String::as_str), Some("10"));
-        assert!(lines.contains(&"13".to_owned()));
-        assert!(lines.contains(&"7".to_owned()));
-        assert!(
-            lines
+    ],"#;
+        let credits = r#"    credits: [
+        (id: "rain", license: "Own"),
+        (id: "drip", license: "Own"),
+        (id: "rain", license: "Own"),
+    ],"#;
+        let lines = |lists: [&str; 3]| {
+            let source = format!(
+                "(music_fade_ms: 500, music: [], pools: [],\n{}\n)",
+                lists.join("\n")
+            );
+            let mut lines: Vec<String> = errors(&source)
                 .iter()
-                .all(|l| ["3", "7", "10", "13"].contains(&l.as_str()))
+                .map(|e| e.split(": ").take(2).collect::<Vec<_>>().join(" "))
+                .collect();
+            lines.sort();
+            lines
+        };
+        assert_eq!(
+            lines([groups, sounds, credits]),
+            [
+                "a.ron:10 sound \"drip\" has no files",
+                "a.ron:15 duplicate credit id \"rain\"",
+                "a.ron:3 \"rain\"",
+                "a.ron:7 sound \"rain\" has no files",
+            ]
+        );
+        assert_eq!(
+            lines([credits, sounds, groups]),
+            [
+                "a.ron:12 sound \"drip\" has no files",
+                "a.ron:15 \"rain\"",
+                "a.ron:5 duplicate credit id \"rain\"",
+                "a.ron:9 sound \"rain\" has no files",
+            ]
         );
     }
 

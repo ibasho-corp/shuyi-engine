@@ -1763,6 +1763,18 @@ mod tests {
         assert_eq!(binary.file("x.bin"), None);
     }
 
+    #[test]
+    fn a_source_is_its_shown_name_and_text_or_the_coded_error() {
+        let (shown, text) = merged().source("top.txt").unwrap();
+        assert_eq!((shown.as_str(), &*text), ("base/top.txt", "public top"));
+        let missing = merged().source("nope.txt").unwrap_err();
+        assert_eq!(missing, ContentError::not_found("base/nope.txt"));
+        let binary = Bundle::new(vec![Layer::table("base", BINARY)]);
+        let error = binary.source("x.bin").unwrap_err();
+        assert_eq!(error.to_string(), "base/x.bin: file is not valid UTF-8");
+        assert_eq!(error.code, Some(crate::error::codes::NOT_TEXT));
+    }
+
     /// A table layer answers every question as the directory of the same
     /// files does: the build without `std` reads the same bundle.
     #[test]

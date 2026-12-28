@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 2247 — Loader errors in one call each
@@ -152,26 +152,26 @@ the sweep; about 130 lines of tests.
 
 ## Acceptance criteria
 
-- [ ] `Bundle::source` on a missing file gives code `SH2003` and the
+- [x] `Bundle::source` on a missing file gives code `SH2003` and the
       message `NOT_FOUND`; on a non-UTF-8 file, `SH2002`; on a file, its
       shown name and text (unit tests).
-- [ ] `near` finds the first line holding the needle and leaves an error
+- [x] `near` finds the first line holding the needle and leaves an error
       alone when there is none.
-- [ ] `insert_unique` keeps the first value and gives one `SH2009` error
+- [x] `insert_unique` keeps the first value and gives one `SH2009` error
       at the second entry's `id:` line.
-- [ ] In the audio manifest, a sound and a credit of one id, and a group
+- [x] In the audio manifest, a sound and a credit of one id, and a group
       and a sound of one id, each get their error on their own line,
       whatever order the lists come in. So does an entry written
       `id:"rain"`, and one whose id a comment above it holds.
-- [ ] `audio.rs`'s duplicate group, cue and credit ids carry `SH2009`, at
+- [x] `audio.rs`'s duplicate group, cue and credit ids carry `SH2009`, at
       the second entry's line; the messages are the same.
-- [ ] **Guard:** a test in `error.rs` reads `crates/assets/src` and fails
+- [x] **Guard:** a test in `error.rs` reads `crates/assets/src` and fails
       on `Some(l) => e.at(l, None)` or a second `fn to_u32`.
-- [ ] Every existing loader message test passes unchanged, but for the
+- [x] Every existing loader message test passes unchanged, but for the
       line of a duplicate id in `audio.rs`'s and `credits.rs`'s. The
       completion notes have the `Behaviour:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -185,5 +185,40 @@ the sweep; about 130 lines of tests.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`Bundle::source`, `ContentError::near` and `error::Entries` are in, `audio.rs`,
+`credits.rs` and `ron::load_ron` report through them, and the sweep
+(`all_ok`, `messages`, `line_u32`, `third_party_problems`, `line_of_key` over
+`line_of`) is done. The book's *Assets and formats* chapter says how a game's
+own check names a line.
+
+Deviations:
+
+- `Bundle::source` returns the text as `Cow<'static, str>`, not `&'static str`:
+  a pack read file by file hands its bytes out owned, as `Bundle::file` does.
+- `credits.rs`'s "the id is used twice" stays without a code. No ticket: the
+  Scope codes the audio manifest's ids and keeps the credits file's messages.
+
+Coordinated: 3848 (writes against this branch's `line_u32` and `all_ok` in
+`csv.rs`, `format.rs`, `json.rs` and `ron.rs`, and lands second).
+Coordinated: 2354 (no shared file). Coordinated: 3230 only waits, not told.
+Coordinated: 4167 only waits, not told.
+
+Guard: `no_source_file_hand_writes_what_this_module_has` in `error.rs` reads
+`crates/assets/src`.
+
+Behaviour: shuyi-assets: a duplicate group, cue or credit id of the audio
+manifest, and a repeated id of the credits file, are reported at the second
+entry's line, not the first's. Every error of an entry there is at its own
+entry, even when another list or a comment holds its id first, or it is written
+`id:"x"`. The manifest's duplicate ids carry `SH2009`.
+
+Behaviour: shuyi-assets: `load_ron` on a file that isn't UTF-8 says "file is not
+valid UTF-8" (`SH2002`), not that the file is missing.
+
+Formats: none, `format.rs` changed only how it returns its errors (`all_ok`).
+
+Skills: none, no format, schema or problem code changed.
+
+Game: game#1223
+
+Follow-ups: none
