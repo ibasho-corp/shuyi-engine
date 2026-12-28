@@ -211,14 +211,14 @@ fn a_state_that_holds_row_ids_hashes_with_no_names() {
 #[test]
 #[ignore = "prints times: the bench's `resolves-10000-rows` counts instructions in CI"]
 fn times() {
-    let mut text = String::from("[\n");
-    for at in 0..10_000 {
+    let row = |at: u32| {
         let (a, b) = ((at * 7) % 10_000, (at * 13) % 10_000);
-        text += &format!(
-            "(id: \"town-{at}\", buys: [], roads: [\"town-{a}\", \"town-{b}\", \"town-{at}\"]),\n"
-        );
-    }
-    text += "]";
+        format!(
+            "(id: \"town-{at}\", buys: [], roads: [\"town-{a}\", \"town-{b}\", \"town-{at}\"]),"
+        )
+    };
+    let rows: Vec<_> = (0..10_000).map(row).collect();
+    let text = format!("[\n{}\n]", rows.join("\n"));
     let files = BTreeMap::from([("towns.ron".to_owned(), text.into_bytes())]);
     let layer = Layer::owned("base".to_owned(), files).unwrap_or_else(|e| panic!("{e:?}"));
     let (bundle, formats) = (Bundle::new(vec![layer]), formats());
@@ -226,7 +226,8 @@ fn times() {
         let start = std::time::Instant::now();
         let load = TableSet::load(&formats, &bundle).file::<Town>("towns");
         let read = start.elapsed();
+        let start = std::time::Instant::now();
         assert!(load.finish().is_ok());
-        println!("read {read:?}, finished {:?}", start.elapsed() - read);
+        eprintln!("read {read:?}, finished {:?}", start.elapsed());
     }
 }

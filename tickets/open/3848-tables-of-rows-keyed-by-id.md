@@ -176,20 +176,67 @@ into a new ticket.
 
 ## Progress
 
-- Steps 2-4 done: `lines.rs`, `table.rs`, `table/{names,places,set,walk}.rs`
-  compile with and without `std`, clippy is clean, and
-  `table/tests.rs` passes. A format notes its rows' lines through
-  `DecodeCx::note_rows` (RON, JSON, CSV).
-- Design: references are found by a `Finder` serializer in
-  `TableLoader::finish`, not collected during decode; ids count in the
-  order read.
-- Coordinated: 2247 (it edits csv, json, ron and format too: whoever
-  lands second merges `main`); 3230 (`tools/exhaustive.ron`).
-- Since: `rows.rs` (the fixture), `net/tests/table_rows.rs`, the `check`
-  test, the toy's `--resolve-rows` and its bench fixture, the docs, and
-  ADR-0270 are written. 2247 lands first: its branch is merged in here.
-- Next: clippy and tests of cli, net and the snippets, `api`, the fast
-  gates, the Scope's text, the follow-up tickets, the notes.
+Done, all committed:
+
+- The code: `lines.rs`, `table.rs`, `table/{names,places,set,walk}.rs`, with
+  the notes of rows' lines in RON, JSON and CSV. `shuyi-assets`' tests pass
+  with all features, 2247's branch (ca3ee45cc) merged in and its
+  `line_u32` and `all_ok` used.
+- The tests elsewhere: `assets/tests/it/rows.rs` (the three-table fixture),
+  `net/tests/table_rows.rs`, `cli/src/basic/tests/tables.rs` (`check`), and
+  the toy's `--resolve-rows` with `resolves-10000-rows.bench.ron` and its
+  line in `ci.yml`.
+- The docs: the book's *Tables of rows* and its snippets, `formats.md`,
+  SH2008, SH2009, the `shuyi-new-game` skill, `tools/{imports,book-budget,
+  exhaustive}.ron`, and ADR-0270 (reserved for this branch).
+
+With 2247 merged in, clippy (`-D warnings`, all targets and features) is
+clean for assets, net and cli, and so are the tests named above and cli's
+`basic` and `toy`. The rest of cli's and net's tests weren't run.
+
+Not run yet, so not known to pass:
+
+- the site's snippets: never compiled. The column in
+  `a_crop_names_another_and_a_misspelled_one_is_told_at_its_place` (3:32) is
+  counted by hand;
+- `cargo xtask api`, `docs-rules`, `check-links`, `check-book`,
+  `check-imports`, `gates --fast`, rustdoc. The bench needs Valgrind: CI's.
+  The no-std build for `thumbv7em` too (its target isn't installed here;
+  `cargo check -p shuyi-assets --no-default-features` passed on the host
+  before the merge).
+
+Left to do:
+
+1. Run the above and mend.
+2. This ticket's Scope: *Settled by the cold read* says references are
+   collected while files decode. What is built: `TableLoader::finish`
+   serializes each row into a `Finder` that writes nothing. Why: ADR-0270
+   §2 and its alternatives. The *Either order with 2516* clause goes with
+   it. Q9 is open in the text; its answer is ADR-0270 §6, and the wall time
+   by hand (the ignored test `times`, release, 10,000 rows of 3
+   references): 25 to 30 ms to read the RON, 5 to 9 ms to finish.
+3. Clauses naming 3848 in open tickets: 2516 (no pass to share: its
+   references name files), 3836 (`Lines<T>` is `crates/assets/src/lines.rs`),
+   3853, 3859 (its cursor for lines is written, as `LineCounter` in
+   `lines.rs`, and `read_rows` is no longer quadratic; the rest of it
+   stands), 3849, 4339 (`RowId`s read by name inside `with_names`).
+4. Two follow-up tickets (`next-id ticket 22 --count 2`): one file holding
+   rows of several kinds; an id space with no table of its own.
+5. The completion notes. Wurmvor Idle (`crates/rules/src`, 2026-12-28),
+   read by its docs and signatures and part of `cx.rs`, so check who else
+   calls `scan.rs`' `tokens` and `elements` before saying it can go: `content/scan.rs` (249 lines) is only for rows' lines, and
+   `ids.rs`' `Names` and `Table` and `cx.rs`' `AllNames`, `lookups!`,
+   `missing` and `opt` are what `TableSet` does. What stays: `InstanceId`,
+   `AnimalId`, `cx.rs`' `or`, `range`, `reqs`, `mods`, the warnings and the
+   copies of a row for each material. Its ids are `u16` sorted by text id;
+   ours are `u32` in the order read. Its tags and tool kinds are ids with
+   no table, and its files hold several kinds: the two follow-ups.
+   `Coordinated:` 2247 (lands first, merged in here), 3230 and 2152
+   (`tools/exhaustive.ron`), 3811 (`basic/tests.rs`, the assets chapter).
+   A `Size:` line if `cargo xtask pr-size` asks for one.
+6. §0's two leftovers (`docs/decisions.md` since `standing-rules.md`; this
+   ticket's age against the code), then §5 and §6. The PR is a draft with
+   `Waits on: #<2247's PR> (builds-on)` while 2247 is open.
 
 ## Completion notes
 

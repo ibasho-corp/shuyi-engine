@@ -94,7 +94,7 @@ mod tests {
         let beside: Vec<_> = stops
             .iter()
             .map(|(_, stop)| [stop.before.row(), stop.after.row()])
-            .map(|rows| rows.map(|row| row.map(|row| row.index())))
+            .map(|rows| rows.map(|row| row.map(shuyi_assets::table::RowId::index)))
             .collect();
         let row = |before, after| [Some(before), Some(after)];
         assert_eq!(beside, [row(2, 1), row(0, 2), row(1, 0)]);
