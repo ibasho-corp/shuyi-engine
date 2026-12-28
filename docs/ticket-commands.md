@@ -23,6 +23,9 @@ Run them from the engine's checkout, at the revision the tool pins.
 | `cargo xtask charter` | none | the standing rules every ticket keeps, short enough for each context pack | none: text, below |
 | `cargo xtask outline [<path>…]` | paths, or with none, one a line on stdin | each file's items or headings with their line ranges | none: text, below |
 | `cargo xtask tickets docs <NNNN>` | one ticket id, open or done; `[--limit N]` (10) | the docs search's hits for the ticket's title, as `shuyi docs` prints them | none: text, below |
+| `cargo xtask tickets pr-state <branch>` | a branch of `origin` | where its pull request stands, one word | none: text, below |
+| `cargo xtask tickets pr-wait <branch>` | a branch of `origin` | nothing: it returns when the open pull request changed, or after 15 minutes | none: text, below |
+| `cargo xtask tickets pr-ready <branch>` | a branch of `origin` | whether its pull request can be merged now | none: text, below |
 | `cargo xtask next-id ticket <block>` or `next-id adr` | `[--count <n>] [--dry-run]` | the next free ids, reserved for the checkout's branch unless `--dry-run` | none: text, below |
 
 Each command's text form, without `--json`, is for a person and promises
@@ -116,6 +119,35 @@ page's URL and an excerpt. It runs this checkout's `shuyi` (`cargo run -q
 -p shuyi-cli`), so the corpus is the checkout's
 ([ADR-0154](adr/0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md)).
 An unknown id exits 1, naming it. Shuyi Crew's `context.docs` runs it.
+
+### `tickets pr-state`, `pr-wait` and `pr-ready`
+
+What Shuyi Crew watches a pull request by (`shuyi-crew.ron`'s
+`land.pr_state`, `pr_wait` and `pr_ready`, ticket 4740). Each reads the pull
+request of a branch of `origin`, never a fork's of the same name: the open
+one, else the newest. None changes anything, and a `git` or `gh` that fails
+is an exit other than 0 with why on standard error.
+
+- `pr-state` prints `open`, `merged`, `closed` or `none`.
+- `pr-wait` prints nothing. It runs `gh event listen` (gh 2.108 or newer)
+  for the pull request's state, a push, a conflict, a finished check suite,
+  a review and a comment, and returns on the first or after 15 minutes. With
+  no open pull request, or a `gh` that can't listen, it fails, and the
+  watcher reads on time alone.
+- `pr-ready` prints a word and why on its first line, the first row that
+  holds:
+
+  | Answer | When |
+  |---|---|
+  | `not-ready <what>` | no pull request, or it is closed, merged or a draft |
+  | `not-ready failed: <checks>` | the newest run of a check on the head commit failed, was cancelled or timed out |
+  | `not-ready conflicts with main` | git finds a conflict with the base's tip on `origin` |
+  | `not-ready <n> review threads open` | a review thread is unresolved |
+  | `pending <what runs>` | a check still runs, `ci-result` hasn't passed on the head commit, or not every check and thread was read |
+  | `pending …`, with `settling` alone on the second line | all else holds, and only GitHub's answer on the merge is behind |
+  | `ready <a note, or nothing>` | the rest; the note says when `main` moved since the checks ran |
+
+  CodeRabbit's own check never counts.
 
 ### `next-id`
 

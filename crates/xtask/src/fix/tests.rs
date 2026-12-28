@@ -267,6 +267,7 @@ struct Fake {
 
 fn ok(stdout: &str) -> Ran {
     Ran {
+        code: None,
         ok: true,
         stdout: stdout.into(),
         stderr: String::new(),
