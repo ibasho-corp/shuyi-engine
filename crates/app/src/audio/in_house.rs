@@ -98,6 +98,9 @@ const QUEUE_FULL: &str = "the sound queue is full: a sound was skipped";
 /// What a file of none of the kinds is told.
 const UNREAD: &str = "not a readable OGG, WAV, FLAC or MP3 file";
 
+/// What a file that isn't there is told, as [`Backend::load_sound_file`] does by default.
+const ABSENT: &str = "not in the asset bundle";
+
 /// A file's kind, from what it starts with: an asset kind's formats, not its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -1011,20 +1014,36 @@ impl InHouse {
         Ok(Clip::effect(id))
     }
 
-    /// The sound file `file` in the bank: once, so that the cues that name one file
-    /// share its place, each with a rate and voices of its own.
-    fn load_file(&mut self, file: &str, files: &Files<'_>) -> Result<Clip, String> {
+    /// The sound file `file`, if it needn't be read: from its place in the bank, which
+    /// the cues that name one file share, each with a rate and voices of its own; or
+    /// as the browser answered about it, from the very bytes it was asked about.
+    fn load_known(&mut self, file: &str) -> Option<Result<Clip, String>> {
         if let Some(id) = self.banked.get(file) {
-            return Ok(Clip::effect(*id));
+            return Some(Ok(Clip::effect(*id)));
+        }
+        #[cfg(not(any(test, target_arch = "wasm32")))]
+        {
+            None
         }
         #[cfg(any(test, target_arch = "wasm32"))]
-        if self.vets.answer(file) == Some(false) {
-            return Err(UNREAD.to_owned());
-        }
-        let bytes = (files.sound)(file).ok_or("not in the asset bundle")?;
-        let clip = match decode_to_wav(file, &bytes) {
+        Some(match self.vets.take(file)? {
+            vets::Answer::Read(bytes) => {
+                let loaded = self.bank_file(file, &bytes);
+                if loaded.is_err() {
+                    self.vets.put_back(file, bytes);
+                }
+                loaded
+            }
+            vets::Answer::Refused => Err(UNREAD.to_owned()),
+            vets::Answer::Absent => Err(ABSENT.to_owned()),
+        })
+    }
+
+    /// Puts the sound file `file`, which holds `bytes`, in the bank.
+    fn bank_file(&mut self, file: &str, bytes: &[u8]) -> Result<Clip, String> {
+        let clip = match decode_to_wav(file, bytes) {
             Some(wav) => self.load_effect(&wav?)?,
-            None => self.load_effect(&bytes)?,
+            None => self.load_effect(bytes)?,
         };
         if let Clip::Effect { id, .. } = &clip {
             self.banked.insert(file.to_owned(), *id);
@@ -1356,23 +1375,26 @@ impl Backend for InHouse {
         file: &str,
         files: &Files<'_>,
     ) -> impl std::future::Future<Output = Result<Clip, String>> {
-        std::future::ready(self.load_file(file, files))
+        std::future::ready(self.load_known(file).unwrap_or_else(|| {
+            let bytes = (files.sound)(file).ok_or(ABSENT)?;
+            self.bank_file(file, &bytes)
+        }))
     }
 
     /// As by default, but once for a file that several cues name, and a file played
     /// from its own bytes at the browser's word: what it answered when it was asked
-    /// about them all ([`ask_sounds`](Self::ask_sounds)), or, for a file nobody asked
-    /// about, what it answers now, frames later.
+    /// about them all ([`ask_sounds`](Self::ask_sounds)), with no wait, or, for a file
+    /// nobody asked about, what it answers now, frames later.
     #[cfg(target_arch = "wasm32")]
     async fn load_sound_file(&mut self, file: &str, files: &Files<'_>) -> Result<Clip, String> {
-        let asked = self.vets.answer(file).is_some() || self.banked.contains_key(file);
-        if !asked
-            && !shuyi_assets::audio::decodes_to_wav(file)
-            && let Some(bytes) = (files.sound)(file)
-        {
+        if let Some(loaded) = self.load_known(file) {
+            return loaded;
+        }
+        let bytes = (files.sound)(file).ok_or(ABSENT)?;
+        if !shuyi_assets::audio::decodes_to_wav(file) {
             web::vetted(&bytes).await?;
         }
-        self.load_file(file, files)
+        self.bank_file(file, &bytes)
     }
 
     #[cfg(not(target_arch = "wasm32"))]

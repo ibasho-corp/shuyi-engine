@@ -459,6 +459,47 @@ fn a_file_the_browser_refuses_is_the_players_warning_and_the_others_play() {
     assert_eq!(backend.banked.keys().collect::<Vec<_>>(), ["good.wav"]);
 }
 
+/// A game's hook may hand over other bytes, or none, the next time it is asked for a
+/// file: the bank gets those the browser read, and nothing it didn't.
+#[test]
+fn the_bank_gets_the_very_bytes_the_browser_read() {
+    /// Reads every file, at once.
+    struct Reads;
+    impl vets::Browser for Reads {
+        fn ask(&mut self, _bytes: &[u8]) -> u32 {
+            0
+        }
+        fn answer(&self, _number: u32) -> Option<bool> {
+            Some(true)
+        }
+    }
+    let reads = Cell::new(0);
+    let read = |file: &str| {
+        reads.set(reads.get() + 1);
+        match (file, reads.get()) {
+            ("late.wav", 1) => None,
+            ("late.wav", _) => Some(wav(3).into()),
+            (_, 1) => Some(wav(2_000).into()),
+            _ => Some(b"RIFF, and nothing a library reads".into()),
+        }
+    };
+    let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
+    let (mut backend, mut side) = backend();
+    backend.vets.ask(["changes.wav"], &files, &mut Reads);
+    // As the browser's answer comes, with no other read of the file.
+    backend.vets.poll(&files, &mut Reads);
+    let clip = block_on(backend.load_sound_file("changes.wav", &files));
+    let clip = clip.unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(reads.get(), 1);
+    backend.play(&clip, 1.0, false);
+    assert_eq!(left(&mut side, 3), [1, 2, 3]);
+    // One that came after the last look at it isn't loaded unasked.
+    reads.set(0);
+    backend.vets.ask(["late.wav"], &files, &mut Reads);
+    let late = block_on(backend.load_sound_file("late.wav", &files));
+    assert_eq!(late.err().as_deref(), Some(ABSENT));
+}
+
 /// An output whose device wakes late calls back seconds after a track was started,
 /// and the mix plays it from its first frame then: the music's clock doesn't count
 /// the time before as played. Here the callback isn't called until 12.0

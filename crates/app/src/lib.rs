@@ -754,10 +754,11 @@ async fn start_loaded<G: GameData>(
 }
 
 /// Waits for the browser's word on the loaded game's sound files, all asked
-/// about at once (nothing before the game has loaded). Meanwhile the game
-/// steps nothing, so no sound it asks for is lost: each frame shows its last
-/// picture again, as the canvas starts black, and keeps the input for the
-/// game's next frame.
+/// about at once (nothing before the game has loaded), those the pack brings
+/// meanwhile included: [`Macroquad::start`], right after, waits for none. The
+/// game steps nothing, so no sound it asks for is lost: each frame shows its
+/// last picture again, as the canvas starts black, and keeps the input for
+/// the game's next frame.
 #[cfg(target_arch = "wasm32")]
 async fn vet_sounds<G: GameData>(
     app: &mut App<G>,

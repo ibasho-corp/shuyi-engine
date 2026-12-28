@@ -55,8 +55,11 @@ coverage, as V8 measures it, merged into that lcov file (`js-tests` writes
 its name and its text are those of a file of `crates/cli/web/`, which the
 lcov names from the repository's root (`js_coverage.py`).
 
-`boot` takes `--no-black` (ticket 4173): it then also fails on a frame of one
-colour in the three seconds after the first picture.
+`boot` also fails while the browser hasn't answered about a sound it was
+asked to decode: a game that waits for that shows its last picture and steps
+nothing. With `--no-black` (ticket 4173) it fails too on a frame of one
+colour in the three seconds after the first picture, or in the ten frames
+from it if those take longer.
 
 Each run saves the canvas (`page.png`) and the console (`console.txt`) in
 `--out` (`target/web-check/<mode>` unless given). The exit code is 0 when the
@@ -161,20 +164,50 @@ FIXTURES = {
     "one-colour": "the canvas is one colour",
     "context-menu": "a right click over the canvas opens the browser's menu",
     "black-frame": "2 frames of one colour",
+    "undecoded": "the browser never answered about 1 sound file",
 }
 
 # How long after the first picture `--no-black` looks for a frame of one
-# colour, in seconds.
+# colour, in seconds, and how many painted frames it reads at least: a slow
+# runner gives few in that time. It stops waiting for them after
+# `NO_BLACK_TIMEOUT` seconds.
 NO_BLACK_SECONDS = 3
+NO_BLACK_FRAMES = 10
+NO_BLACK_TIMEOUT = 60
+
+# How long `boot` waits, once its time is up, for the browser's word on the
+# sound files it was asked about, in seconds.
+DECODE_TIMEOUT = 20
+
+# Counts the browser's decodes with no answer yet (`shuyiDecodes.out`). A game
+# that waits for one shows its last picture again and steps nothing, which
+# passes for a game that runs. The page may put another decoder in its place
+# (the `undecoded` fixture does): that one is counted.
+WATCH_DECODES = """() => {
+    const decodes = window.shuyiDecodes = { out: 0 };
+    let decode = BaseAudioContext.prototype.decodeAudioData;
+    function counted(...given) {
+        const answered = () => { decodes.out -= 1; };
+        const answer = decode.apply(this, given);
+        decodes.out += 1;
+        answer.then(answered, answered);
+        return answer;
+    }
+    Object.defineProperty(BaseAudioContext.prototype, "decodeAudioData", {
+        configurable: true,
+        get: () => counted,
+        set: (other) => { decode = other; },
+    });
+}"""
 
 # Reads the game's canvas after each animation frame that painted it, in the
 # frame's own task, before the browser takes the picture: the frames of more
 # than one colour (`pictures`), and those of one colour after the first of
-# them (`black`). It waits for the page to make its context and never makes
+# them (`black`), until it has read enough (`done`). It waits for the page to make its context and never makes
 # one, whose attributes would win over the page's. A frame that draws and
 # clears nothing keeps the picture before it, so it isn't read.
 WATCH_FRAMES = """() => {
-    const seen = { pictures: 0, black: 0 };
+    const seen = { pictures: 0, black: 0, done: false };
     window.shuyiFrames = seen;
     let gl = null;
     let painted = false;
@@ -208,15 +241,16 @@ WATCH_FRAMES = """() => {
     window.requestAnimationFrame = (callback) => ask((now) => {
         painted = false;
         callback(now);
-        if (!painted || now > until) return;
+        if (!painted || seen.done) return;
         if (colours() > 1) {
             if (seen.pictures === 0) until = now + %MS%;
             seen.pictures += 1;
         } else if (seen.pictures > 0) {
             seen.black += 1;
         }
+        seen.done = now > until && seen.pictures + seen.black >= %FRAMES%;
     });
-}""".replace("%MS%", str(NO_BLACK_SECONDS * 1000))
+}""".replace("%MS%", str(NO_BLACK_SECONDS * 1000)).replace("%FRAMES%", str(NO_BLACK_FRAMES))
 
 # The mouse's other buttons over the canvas, as a browser sends them: a
 # right click's `contextmenu`, and the back and forward buttons' `mouseup`,
@@ -555,6 +589,8 @@ def check(
         page.on("pageerror", record.on_page_error)
         page.on("requestfailed", record.on_request_failed)
         page.on("response", record.on_response)
+        if mode == "boot":
+            page.add_init_script(f"({WATCH_DECODES})()")
         if no_black:
             page.add_init_script(f"({WATCH_FRAMES})()")
         cdp = start_coverage(context, page) if coverage else None
@@ -563,6 +599,7 @@ def check(
         failures = run(page, mode, record, seconds)
         failures = record.failures() + failures
         if no_black:
+            waited(page, "() => window.shuyiFrames.done", NO_BLACK_TIMEOUT)
             failures += black_frames(page.evaluate("() => window.shuyiFrames"))
         if cdp is not None and coverage is not None:
             js_coverage.merge_into(coverage, take_coverage(cdp, folder, f"http://{host}:{port}"))
@@ -601,7 +638,7 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     if mode == "boot":
         failures = not_running(settle(page, seconds))
         page.wait_for_timeout(seconds * 1000)
-        return failures + other_buttons(page)
+        return failures + other_buttons(page) + undecoded(page)
     deadline = time.monotonic() + CAPTURE_TIMEOUT
     while not record.has(DONE):
         if time.monotonic() > deadline:
@@ -610,13 +647,35 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     return []
 
 
+def waited(page: Page, until: str, seconds: float) -> bool:
+    """Waits up to `seconds` for `until` to hold in the page: whether it does.
+
+    By a timer, not the page's animation frames, which `WATCH_FRAMES` reads.
+    """
+    try:
+        page.wait_for_function(until, timeout=seconds * 1000, polling=50)
+    except PlaywrightTimeoutError:
+        return False
+    return True
+
+
+def undecoded(page: Page) -> list[str]:
+    """Why the page still waits for the browser to decode a sound, if it does."""
+    if waited(page, "() => window.shuyiDecodes.out === 0", DECODE_TIMEOUT):
+        return []
+    out = page.evaluate("() => window.shuyiDecodes.out")
+    return [f"the browser never answered about {out} sound file{'' if out == 1 else 's'}, which the game may wait for"]
+
+
 def black_frames(seen: dict[str, int]) -> list[str]:
     """Why the frames `WATCH_FRAMES` read fail the page, if they do."""
     print(f"frames: {seen['pictures']} pictures, {seen['black']} of one colour after the first")
     if seen["pictures"] == 0:
         return ["no frame showed a picture"]
     if seen["black"] > 0:
-        return [f"{seen['black']} frames of one colour in the {NO_BLACK_SECONDS} seconds after the first picture"]
+        return [f"{seen['black']} frames of one colour just after the first picture"]
+    if not seen["done"]:
+        return [f"{seen['pictures']} frames painted in {NO_BLACK_TIMEOUT} seconds, fewer than {NO_BLACK_FRAMES}"]
     return []
 
 
