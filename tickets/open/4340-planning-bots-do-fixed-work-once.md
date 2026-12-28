@@ -86,6 +86,11 @@ None.
   ADR-0027 §2 and its cost line (one list a seed), ADR-0029 §8 (the
   bound) and §9 (a stopped copy is no longer cloned or scored).
 
+- **Either order with 4597** (a copy's check once a game in release): if
+  4597 is done, `checked_copy` checks as it says, and a bad `determinize`
+  panics on the first decision; if not, nothing to do (4597 changes when
+  it checks).
+
 **Out (do not do):**
 - Which command a bot picks, its units and its draws: unchanged.
 - Merging equal positions in the beam: 4325. **Either order with 4325:**

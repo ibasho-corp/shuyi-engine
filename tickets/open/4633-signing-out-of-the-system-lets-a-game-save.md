@@ -1,0 +1,152 @@
+---
+id: "4633"
+title: "Signing out or shutting the computer down lets a game save, as closing its window does"
+type: bug
+milestone: After MVP
+tier: 2
+model: opus-5.6 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 4633 — Signing out or shutting the computer down lets a game save, as closing its window does
+
+## Context
+
+1. **The request:** a request from the game Tarrowby Idle
+   (https://github.com/ibasho-corp/tarrowby-idle, `engine-notes.md`, "The
+   log doesn't say how a run ended", its part on signing out). It saves
+   often, so it doesn't wait.
+2. **The job:** a player shuts the computer down with the game open and
+   loses nothing.
+3. *(No friction review: a bug.)*
+4. **The generic shape:** a game saves when it hears
+   `SystemEvent::QuitRequested` (ADR-0024 §5), which comes from the
+   window's close. When Windows ends the session it doesn't close windows:
+   it asks each with `WM_QUERYENDSESSION`, tells it with `WM_ENDSESSION`,
+   and ends the process when the window has answered. miniquad 0.4.11
+   (`src/native/windows.rs`) handles only `WM_CLOSE`, so the default answer
+   goes back at once and the game is ended in the middle of a frame. What
+   was played since its last save is gone. macOS asks the application, and
+   miniquad hands that on as the event. Linux and the Steam Deck send `SIGTERM` (a
+   closed terminal, `SIGHUP`), which ends the process at once too.
+5. **An example from another genre:** a role-playing game that saves on
+   quit, left open overnight while Windows updates.
+
+**This is read from the code.** Nobody has signed out with a game open to
+see it: step 1 does. No earlier ticket fixed it: a search of `tickets/done`
+for the messages, the signals and "sign out" finds only the room server's
+own `SIGTERM` (2616).
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- **One path for every way the system ends a game:** it comes to the game
+  as `QuitRequested`, its frames run until it has quit, and then the
+  process ends. A game that saves on a close saves here with no change.
+- **Windows.** The backend already has its own window procedure in front of
+  miniquad's (`crates/app/src/drops/windows.rs`, ADR-0104). It answers
+  `WM_QUERYENDSESSION` as today, yes. On a `WM_ENDSESSION` that says the
+  session ends, it queues the event and keeps the game's frames running
+  until the game has quit or 3 s (*Tunable*, under the 5 s Windows gives)
+  have passed. One that says the shutdown was cancelled does nothing.
+- **Linux:** `SIGTERM` and `SIGHUP` set a flag that the backend reads as
+  the same event at its next frame. A second signal ends the program at
+  once, as today. macOS gets the signals' half too, for a program started
+  from a terminal.
+- No game can hold the shutdown: `App` quits on the event whatever the game
+  does (`crates/platform/src/app.rs`, `on_system_event`), and a save or a
+  frame slower than the limit is cut off, as today.
+- Rows in `crates/app/WORKAROUNDS.md`, `docs/platform-backends.md`, and an
+  ADR (or an amendment of ADR-0104).
+- **A dependency, on Linux and macOS only:** `signal-hook` (MIT or
+  Apache-2.0; its `signal-hook-registry` is in `Cargo.lock` already), or
+  `libc`'s calls in a file of our own. The worker picks, checks the license
+  with `cargo deny`, and writes the size it adds to a game in the notes. It
+  isn't a toggle: a game that loses saves is broken.
+
+**Either order with 4160** (a screen's own method for "save now"): if 4160
+is done, a test shows it called for this event; if not, nothing to do
+(4160 calls it for every `QuitRequested`).
+
+**Either order with 4632** (the log says how a run ended): if 4632 is done,
+add "the system ended the session" as a cause of its last line; if not,
+nothing to do (4632 adds it).
+
+**Out (do not do):**
+- Holding or cancelling a shutdown, or a message on Windows' "this app is
+  preventing shutdown" screen.
+- A kill, a power cut, a crash (3046).
+- Saving by itself what the game doesn't save.
+- **macOS's logout.** The game hears the event and saves, but macroquad
+  cancels the close to let it (`quit_requested_event`), so miniquad answers
+  `NSTerminateCancel` and macOS probably stops the logout too. Nothing is
+  lost. If a Mac shows it, that is a bug ticket of its own.
+- The web's closing tab (3043), and a console's or phone's suspend.
+- The winit backend: 3327 hands its events over.
+
+**Estimated size:** about 550 lines (code 260, tests 210, docs 80).
+
+## Implementation steps
+
+1. **See it.** No example or template saves on `QuitRequested`, so write a
+   small one in `crates/app/examples` whose `on_system` writes a key to the
+   storage; the tests use it too. In a release build, send its window `WM_QUERYENDSESSION` and `WM_ENDSESSION`
+   from a small test program, and kill one with `SIGTERM` on Linux. Write
+   what happened in the notes. If the key is there today, stop and say so.
+2. Move the subclass out of `drops` into a module both uses share.
+3. **Frames from inside the message.** Messages are read between frames, so
+   no frame is running; guard against it all the same with a flag.
+   miniquad draws from its own timer during a window's move
+   (`WM_ENTERSIZEMOVE` starts it, `WM_TIMER` runs a frame). Start it the
+   same way and read the window's messages until `run` says that it left
+   its loop, after `save_at_quit` and `save_window`. If that proves wrong, `run` keeps the `App` where the handler
+   can reach it and the handler runs `App::frame` with no drawing; say
+   which in the ADR.
+4. The signals: the flag, read in `Macroquad::system_events`.
+5. The tests, the docs, the rows.
+
+## Acceptance criteria
+
+- [ ] **Guard (Windows):** a test makes a window of miniquad's class with
+      the backend's procedure, sends it the two messages, and the event is
+      there and the handler returned within its time; with the shutdown
+      cancelled there is no event.
+- [ ] **Guard (Linux):** a test in CI's `render` job, which has a display,
+      starts the example, sends `SIGTERM`, and
+      finds the save it writes on `QuitRequested`, with exit code 0. The
+      same for `SIGHUP`.
+- [ ] With frames that never finish (a test's stand-in for a hung game),
+      the handler returns within 4 s.
+- [ ] The close button, Alt+F4 and a game's own quit are as before.
+- [ ] A dropped file is still read (the subclass's old tests pass).
+- [ ] The notes say whether somebody signed out of Windows with the example
+      open and found its save, or that nobody has. An agent can't do it and
+      go on, so the PR doesn't wait for it.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: the time limit on a fake clock, one event for several messages, the
+  flag.
+- Integration: the two guards, on their own systems in CI.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
+line: what now fails if the problem comes back, or `Guard: none, <why>`.
+A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
+moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
+heading drop what it moved out.)*

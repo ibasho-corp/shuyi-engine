@@ -58,6 +58,10 @@ completed:
 Amended 2026-12-22 (audit): the effective pin is resolved before any
 check of what is already fetched.
 
+Amended 2026-12-28 (game#1605, game#1402): `--check` compares with the base the
+branch started from, and CI resolves the pin without building the game's
+tools.
+
 ## Nick input
 
 None.
@@ -72,6 +76,13 @@ None.
 - The effective pin used by the plain fetch when `pin_dir` is set.
 - The template's `private-files` action: it resolves the same way,
   through the command, so there is no shell script to keep in step.
+  **The command must run before the private files are there:** a game whose
+  tool program embeds them can't build it in that step. The action runs the
+  engine's own `shuyi` for it, never the game's program.
+- **`--check --base <ref>` reads the old base pin at the merge base** of
+  `<ref>` and `HEAD`, not at `<ref>`. A `main` that moved its pin after the
+  branch began doesn't make the branch's pin look moved back. With no
+  merge base in a shallow checkout, it says to fetch more.
 - A fold job in the template's workflows, run after a merge to `main`.
 - **The API is additive.** It adds an optional field and new flags.
 - **What changes for the game:** game#1402 deletes its own tool and
@@ -104,6 +115,10 @@ None.
       repository).
 - [ ] `--check` fails a base pin that moves back, sideways or off
       `main`, and a pin file whose branch isn't its name's.
+- [ ] On a branch begun before `main` moved its base pin, `--check --base
+      main` passes; the same branch with its own pin moved back fails.
+- [ ] The template's action resolves the effective pin in a checkout whose
+      game program can't be built.
 - [ ] `--fold` after a merge moves the base and deletes the landed pin
       files, and leaves unlanded ones.
 - [ ] A project without `pin_dir` behaves exactly as before (the

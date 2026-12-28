@@ -44,6 +44,9 @@ engine's `changes`, `compile-times`, `export`, `playtest` and
 About 250 lines go across the two repositories. Engine 2055 and the
 game's 0134 and 0155 then change one file.
 
+Amended 2026-12-28 (game#1606, game#1609): a caller's baseline, order and warm
+start.
+
 ## Nick input
 
 None.
@@ -58,9 +61,20 @@ None.
   - the proptest seed;
   - the outcome cache (on or off);
   - the gate job's command;
-  - whether to save the results.
+  - whether to save the results;
+  - a command run before the mutants (a game's own step: which mutants are
+    left, and the tests to try first, a mutant's own module's before the
+    rest).
 
   The defaults are the engine's values.
+- **Work not needed isn't done,** for a caller with the outcome cache on:
+  - the baseline tests only the packages with mutants left to try, and the
+    `gate` and `baseline` jobs are skipped when none are left;
+  - the shards start from the build the baseline made (4267, done, makes
+    one build a shard);
+  - a mutant caught before is still known when lines above it moved: the
+    cache's key holds the function's name and the mutation, and its text,
+    never a line number.
 - **The game's `gate`, `save` and outcome-cache jobs** become inputs, or
   jobs that run when their input is set.
 - **The engine's `adapters` jobs** run only when `adapters: true` (the
@@ -88,8 +102,8 @@ leaves it empty to run. The PR's check is `mutants / mutants (diff)`.
 - Changing what is mutated, or the engine's thresholds.
 - The game's own workflow file: game#1425 replaces it with a call.
 
-**Estimated size:** about 500 lines (workflow 250, tests of the inputs
-in the workflow lint 100, docs 150).
+**Estimated size:** about 750 lines (workflow and its script 400, tests
+of the inputs and the cache's key 180, docs 170).
 
 ## Implementation steps
 
@@ -106,6 +120,9 @@ in the workflow lint 100, docs 150).
 - [ ] The engine's `mutants` run on this PR has the same jobs and
       finds the same mutants as the last run on `main`.
 - [ ] zizmor passes on the changed workflow.
+- [ ] With the cache on, a run whose mutants were all caught before skips
+      its baseline and gate, and passes; adding a blank line above a caught
+      mutant doesn't bring it back, and changing its function does.
 - [ ] A test caller in the workflow lint (or a fixture repository)
       calls it with the game's inputs and passes the action lint.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -115,6 +132,7 @@ in the workflow lint 100, docs 150).
 ## Tests required
 
 - The workflow lint's checks on the inputs.
+- Unit: the cache's key, on a moved and on a changed function.
 - The engine's own run on the PR is the integration test.
 
 ## Completion notes

@@ -1521,6 +1521,7 @@ already. In each table the tickets the audit valued most come first.
 | 4721 | An engine crate's checked features are written once, in its manifest: a new feature is two edits in one file |
 | 4722 | A sound recording that ended early fails its timing, and one nobody reads repeats nothing |
 | 4726 (done) | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
+| 4727 (done) | Release 0.1.1: the fixes since 0.1.0 on crates.io, with nothing that breaks a game made on 0.1.0 |
 | 4730 (done) | A release can't be planned or tagged while a bug that an earlier release named is still open, unless Nick said so |
 
 **Rules, simulation, bots, replays, saves and scripts:**
@@ -1613,6 +1614,7 @@ already. In each table the tickets the audit valued most come first.
 | 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
 | 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
 | 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
+| 4626 | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
 
 **Formats, loading and asset tools:**
 
@@ -1957,6 +1959,23 @@ the engine's words. None changes what the game gets.
 | 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
 | 4241 (done) | `game-green` reads a list of games: those whose green holds a release, and those only reported |
+
+What the same game, now Tarrowby Idle
+(`github.com/ibasho-corp/tarrowby-idle`), asked on 2026-12-28:
+
+| Ticket | What |
+| --- | --- |
+| 2436 | The pointer reports a right click on a hit area as data, with no action bound |
+| 3885 | A game's text may be split over several files, each replaced alone |
+| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
+| 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
+| 4630 | The player can turn on a line with the frame rate, in any build |
+| 4631 | The frame-rate line shows how long the graphics chip took |
+| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
+| 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
 
 ### Requests from the game
 
