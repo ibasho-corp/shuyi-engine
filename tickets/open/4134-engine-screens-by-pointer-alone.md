@@ -110,11 +110,9 @@ None.
 - New public items follow ADR-0039: `view::BackView` is
   `#[non_exhaustive]` plain data (kind 4) with a constructor for tests;
   new view fields are additive.
-- **Either order with 3230:** if 3230 is done, the yes/no answers and
-  the Back mark come in through its widget input (`WidgetInput`'s
-  pointer) and `Ask`'s widget paint records the answers; if not, build
-  them on `Ask::point` and the screens' `point`, and 3230 moves them
-  onto the contract with `Ask`.
+- **From 3230 (done, ADR-0266):** the yes/no answers and the Back mark
+  come in through its widget input (`WidgetInput`'s pointer), and
+  `Ask`'s widget paint records the answers.
 - **Either order with 3232:** if 3232 is done, the volume box's pointer
   hits and steps go on the box its editing core gives the volume row;
   if not, build them on `NumberBox`, and 3232 keeps them when it moves

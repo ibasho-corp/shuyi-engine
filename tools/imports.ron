@@ -243,13 +243,14 @@
             path: "shuyi::ui::widgets",
             in: [
                 "examples/hello-grid/src",
+                "site/snippets/src/frame.rs",
                 "site/content/learn/book/assets-and-formats.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
                 "site/content/learn/book/games-and-screens.md",
                 "skills/shuyi-dialogue",
                 "skills/shuyi-screen",
             ],
-            why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, named by their module in the screens that show them and the pages that list them",
+            why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, and the contract a widget of the game's own implements (the book's seed ring), named by their module in the screens that show them and the pages that list them",
         ),
         (
             path: "shuyi::ui::screens",

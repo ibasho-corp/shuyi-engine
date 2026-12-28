@@ -114,8 +114,9 @@ pub struct MapLook {
     /// name of what stands on it (`props: { (19, 5): "lamp" }`). A
     /// tileset's look says what each name is drawn as
     /// ([`Look::props`](crate::tileset::Look::props)); the names are the
-    /// game's, checked against its tilesets by the game. Empty unless the
-    /// file says, and written only when it isn't.
+    /// game's, checked against its tilesets by [`check_looks`] (or
+    /// [`prop_problems`](Self::prop_problems), a look at a time). Empty
+    /// unless the file says, and written only when it isn't.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub props: BTreeMap<(i32, i32), String>,
 }
@@ -650,8 +651,10 @@ pub fn column_number(i: usize) -> u32 {
     u32::try_from(i + 1).unwrap_or(u32::MAX)
 }
 
+mod looks;
 mod write;
 
+pub use looks::check_looks;
 pub use write::WriteError;
 
 #[cfg(test)]

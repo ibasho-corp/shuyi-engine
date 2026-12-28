@@ -17,6 +17,7 @@
 //! ([`Ask::keyed`]); a game's own painter records the same (its module
 //! says how). A yes/no shows no answers and takes no pointer.
 
+mod contract;
 pub mod glyph;
 pub mod view;
 

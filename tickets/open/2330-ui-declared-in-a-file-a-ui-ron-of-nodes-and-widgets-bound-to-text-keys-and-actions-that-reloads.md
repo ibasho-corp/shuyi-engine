@@ -95,11 +95,14 @@ None.
     - **From 2006 (done):** add the folder of the moved engine
       screen's `.ui.ron` to the root `shuyi.ron`'s `check_keys`
       `assets`, unless a folder there covers it already;
-  - **From 3230:** a `Widget(kind: "name", id: ..., args: (...))` node
+  - **From 3230 (done, ADR-0266):** a `Widget(kind: "name", id: ..., args: (...))` node
     builds a game's own widget through `GameData::widget_kinds` (3230's
-    `WidgetKinds::build`), with every `Style` field and `focus` field
+    `WidgetKinds::build`; the node holds its `args` as a `WidgetArgs`), with every `Style` field and `focus` field
     like any widget. An unknown kind, or args its builder refuses, is
     an error naming the file, the node path and the builder's message.
+    A `BasicGame` can't hand its kinds over yet (`BasicData` keeps
+    `GameData::widget_kinds`' default): give it a method that does, as
+    `BasicGame::modules` does for modules, so the short path has them.
     `DocScreen` holds its widgets as `Box<dyn Widget<G>>` and lays them
     out, focuses and paints them through the contract. `Slot(id)` stays
     for a part the game paints that is not a widget;

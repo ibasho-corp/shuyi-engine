@@ -160,6 +160,12 @@ change, and the game's look stays its own choice.
     hits are tested only when the layer has none there;
   - with `separate` false there is no such event, and the layer's hits
     are copied into the frame's with its items.
+- **From 3230 (done, ADR-0266), widgets in the layer:** `Widget` gets
+  `fn paint_window(&self, paint: &PaintCtx<'_, G>, layer: &mut
+  WindowLayer)`, a default method that paints nothing. It paints the
+  widget in the layer and records its hits in the layer's `Hits`;
+  `measure`'s `Size` is then in window pixels. `Menu` implements it over
+  its text look.
 - **The snapshot:** the layer prints after the frame's lines, as
   `window <w>x<h>` and one line per item and text run, as 2334's runs
   print. A frame without a layer prints as today.
@@ -197,8 +203,7 @@ this one; CI's `api` job shows the new items.
   researches that tier too (parked);
 - a phone's safe area, notches and rounded corners: 3015 (parked) fills
   `WindowFacts::safe` from the platform. Here it is the whole window;
-- the widget contract and widgets measuring in either layer: 3230. The
-  layout of 2329 already works in `i32` pixels, so it places widgets in
+- the widget contract itself: 3230 (done). The layout of 2329 already works in `i32` pixels, so it places widgets in
   the layer unchanged;
 - a theme file restyling engine screens into the layer: 3235;
 - moving any engine screen (options, key bindings, dialogue) into the
@@ -209,8 +214,8 @@ this one; CI's `api` job shows the new items.
 - screen effects over the layer (2326, parked);
 - the IME's caret position in the layer (2346 keeps it in frame pixels).
 
-**Estimated size:** about 1,700 lines (code 800, tests 600, docs 300),
-doubled from a count of about 850 by the rule.
+**Estimated size:** about 1,800 lines (code 850, tests 650, docs 300),
+doubled from a count of about 900 by the rule.
 
 **Split:** past 900 lines, split off steps 6 and 7 (the pointer in the
 layer and `frame-png --window`) into a new ticket blocked by this one;
@@ -262,6 +267,9 @@ false, and the PR says so.
       `PointerInWindow` on it then `PointerDown` reaches the layer's
       hit; off it, the frame's hit gets the press as today. (Unless the
       split moved it out.)
+- [ ] A menu painted through `Widget::paint_window` is in the layer,
+      with its rows' hits in the layer's `Hits` under its `key` (a unit
+      test).
 - [ ] `frame-png --window 1920x1080` of hello-grid's title writes a
       1920 × 1080 picture with the frame at 2333's placement and the
       version line at the bottom right; its reference PNG is checked

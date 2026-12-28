@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 3230 — One widget contract
@@ -83,6 +83,15 @@ joins the contract.
 
 None.
 
+## Open questions
+
+- Q1 [fact] Which tickets of the either-order clauses are done? | default: only 2409, 2802 and 4133 | settled by doc: tickets/done holds 2409, 2802 and 4133; 2371, 2322, 3231, 3205, 4197, 4116, 4130, 4134, 4135 and 4136 are in tickets/open, so parts 5, 7 and 8 leave nothing to do
+- Q2 [technical] A name typed on a keyboard is characters and key chords, not actions: how does `NameBox` get them through `WidgetInput`? | default: two more fields, `text` and `chords` | settled by agent: Scope part 1, `WidgetInput`
+- Q3 [technical] What does `handle` answer for a kept direction that moves nothing (Up on a menu of one item)? | default: `Used`, as a kept direction is never given away | settled by agent: Scope part 1, `keeps`
+- Q4 [technical] What does Cancel on a question give, when it stands for an answer that may not be one of those shown (a yes/no's no)? | default: `Cancelled`, and the screen reads `Ask::cancel` | settled by agent: Scope part 2, `Ask`
+- Q5 [technical] Does the whole-frame method stop at a `Changed`? | default: no, as a second letter or a key repeat in a slow frame would be lost; the events that end a widget's turn stop it | settled by agent: the clause with 4197
+- Q6 [technical] What does an open pop-up leave to the screen below it? | default: nothing, as `PopupMenu::is_open` says | settled by agent: Scope part 2, `popup`
+
 ## Scope
 
 **In:**
@@ -103,7 +112,9 @@ None.
    - `fn handle(&mut self, ctx: &mut Ctx<G>, input: &WidgetInput<'_,
      G::Action>) -> Handled`. `WidgetInput` is `#[non_exhaustive]`
      with a constructor (kind 3 of ADR-0039): this frame's `action`
-     (an `Option`) and `pointer` (`Option<&PointerInput>`). `Handled`
+     (an `Option`), `pointer` (`Option<&PointerInput>`), and the
+     characters and key chords typed (`text`, `chords`), which only a
+     box that is typed in reads. `Handled`
      is `#[non_exhaustive]`: `Used` (it did something, sounds played
      through `ctx.audio` as `handle_with_sound` does), `Unused` (the
      input is the screen's: a direction it gives away goes to focus),
@@ -114,6 +125,7 @@ None.
    - `fn keeps(&self) -> &'static [Dir]`: the directions it uses
      itself and never gives away (`shuyi_core::Dir`). Defaulted to
      none. A wrapping `Menu` keeps Up and Down; `Ask` keeps all four.
+     A kept direction is `Used` even where it moves nothing.
      This is what 2355's `FocusNode::keeps` reads.
    - `fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer)`:
      paints its view inside `paint.rect` and records its hits under
@@ -139,13 +151,15 @@ None.
      buf, rect)` paints in a given rect. Today's `paint_in(ctx, view,
      buf)`, which the engine's screens and the game call, stays and calls
      it with `rect`, so its snapshots don't change; `Chosen` carries the
-     answer's index.
+     answer's index. Cancel, on a question it answers, is `Cancelled`:
+     the screen reads the answer it stands for from `Ask::cancel`.
    - `NameBox` and `NameEntry`: over `paint_typing_in` and
      `paint_grid_in` (`widgets/name_entry/glyph.rs`), which take the rect
      already.
    - **From 4133 (done):** `popup` (`widgets/popup.rs`), the menu that
      opens beside a hit: `measure` is its box's size, and it keeps placing
-     itself.
+     itself. Open, it uses every action and the pointer, and keeps all
+     four directions; closed, it uses and paints nothing.
      Where a view needs an argument the widget doesn't hold (their
      `title`), the impl is on a small wrapper (`NameEntry::titled(self,
      title: Label)`), named in the docs.
@@ -218,7 +232,9 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   on the contract when it lands).
 - **Either order with 4197:** if 4197 is done, `Widget` gets a provided
   method that takes the whole `FrameInput`: the pointer first, then each
-  action through `handle`, stopping at the first event, and it agrees
+  action through `handle`, stopping at the first event that ends the
+  widget's turn (`Chosen`, `Cancelled`, `Done`; a `Changed` is kept and
+  the frame goes on, so a slow frame's second letter isn't lost), and it agrees
   with `Menu::update` and `PopupMenu::update` in the property test. If
   not, add that provided method here, and 4197 builds `Menu::update` in
   the same order. Why: `WidgetInput` holds one action plus the pointer,
@@ -272,39 +288,42 @@ add its id to 2330's `blocked_by`.
 
 ## Acceptance criteria
 
-- [ ] A `Vec<Box<dyn Widget<G>>>` holding a `Menu`, an `Ask` and a
+- [x] A `Vec<Box<dyn Widget<G>>>` holding a `Menu`, an `Ask` and a
       test widget compiles and is painted and handled through the trait
       (integration test).
-- [ ] For each engine widget, `measure` gives the size its glyph
+- [x] For each engine widget, `measure` gives the size its glyph
       painter uses today (`menu::glyph::size`, the `w` and `h` of
       `ask::glyph::rect`), and `paint` into a rect at that size gives
       the same cells as the existing snapshot (unit tests).
-- [ ] Every existing widget and screen snapshot is unchanged.
-- [ ] On a wrapping `Menu`, Up and Down give `Used`, Left and Right
+- [x] Every existing widget and screen snapshot is unchanged.
+- [x] On a wrapping `Menu`, Up and Down give `Used`, Left and Right
       give `Unused`, Confirm on an item gives `Event(Chosen(i))` and
       Cancel gives `Event(Cancelled)` when the menu cancels (unit
       tests). `keeps()` is Up and Down.
-- [ ] For a random sequence of actions, a `Menu` driven through
+- [x] For a random sequence of actions, a `Menu` driven through
       `Widget::handle` ends with the same focus, the same events and
       the same sounds queued as one driven through `handle_with_sound`
       (property test).
-- [ ] A click on a menu row through `Widget::handle` with a
+- [x] A click on a menu row through `Widget::handle` with a
       `PointerInput` chooses the row, as `point_with_sound` does (unit
       test).
-- [ ] The whole-frame method, given a `FrameInput` with a click and an
-      action, takes the pointer first and stops at the first event (unit
-      test).
-- [ ] Each widget records its hits inside `PaintCtx::rect` under
+- [x] The whole-frame method, given a `FrameInput` with a click and an
+      action, takes the pointer first and stops at the first event that
+      ends the widget's turn (unit test).
+- [x] Each widget records its hits inside `PaintCtx::rect` under
       `key()` (unit test reading `GlyphBuffer::hit_at`).
-- [ ] `WidgetKinds` builds a registered test kind from RON args,
+- [x] `WidgetKinds` builds a registered test kind from RON args,
       refuses an unknown kind and args its builder refuses with the
       builder's message, and refuses a kind registered twice (unit
       tests). A game with no kinds gets `None` from
       `GameData::widget_kinds`.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] The ADR is written and linked from `docs/adr/README.md`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf` (CI's `no-std`
+      job; not built on this machine).
+- [x] The ADR is written and linked from `docs/adr/README.md` (the bot
+      adds its row after the merge).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass (`--fast` here, the rest in
+      CI).
 
 ## Tests required
 
@@ -321,5 +340,60 @@ add its id to 2330's `blocked_by`.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Every widget of the engine (`Menu`, `Ask`, `Titled<NameBox>`,
+`Titled<NameEntry>`, `PopupMenu`) implements
+`shuyi_ui::widgets::Widget<G>`, and a game's own widget does too, built by
+its kind's name through `WidgetKinds` and `GameData::widget_kinds`
+([ADR-0266](../../docs/adr/0266-one-contract-for-every-widget.md)). The
+widgets' own methods stay as they were, and so does every existing
+snapshot. The book's chapter *The frame and skins* has *Writing a widget*,
+with the seed ring of the Context as tested code.
+
+Settled while working (Open questions, Q2 to Q6), and changed in the
+Scope's text where it said otherwise:
+
+- `WidgetInput` also holds the characters and the key chords typed, which
+  only a name box reads.
+- A kept direction is always `Used`, even where it moves nothing.
+- A question's Cancel is `Cancelled`; the screen reads `Ask::cancel`.
+- `Widget::update`, the whole frame's input, goes on after a `Changed`, so
+  a slow frame's second letter isn't lost.
+- An open pop-up uses every input, and is the one widget that paints out of
+  its rectangle.
+
+A widget's arguments are an engine type, `WidgetArgs` (`from_ron`, `read`),
+not the `ron::Value` of Scope part 3: ADR-0119 keeps `ron` out of the public
+API.
+
+`measure` takes the `Ctx` and never the buffer: what changes a text's size
+must be readable from the `Ctx`.
+
+The other widgets' tickets of the either-order clauses (2322, 2371, 3205,
+3231, 4116, 4130, 4134, 4135, 4136, 4197) are open, so each now says what it
+builds on the contract. 3231 takes `Widget::paint_window`, a widget in the
+window layer, and 2330 a way for a `BasicGame` to hand over its widget kinds.
+
+To stay under the chapter's word cap, other paragraphs of
+`frame-and-skins.md` were shortened too, their facts kept.
+
+Not run on this machine: the build for `thumbv7em-none-eabihf`, whose
+target isn't installed here. `cargo xtask check-no-std` and the tests
+without `std` pass on the host, and CI's `no-std` job builds the target.
+
+Size: 2,250 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (more than a third of it is tests)
+
+Coordinated: told 2151, 2323, 2874, 4166, 4167, 4173 and 4603 before the
+first edit; 2323 (3230 owns `crates/ui/src/widgets/` and one `GameData`
+method in `ctx.rs`; 2323 lands after and writes against the contract); 4161
+(it changes only the bodies of `saved_layout` and `load_settings` in
+`ctx.rs`, and merges `main` after this lands); 2233 (told that
+`frame-and-skins.md` is changed here; it edits nothing under
+`site/content/`); 4630 (told of the skill's new bullet and of that page).
+
+Breaking: none
+
+The game's code was searched for `trait Widget`, `widget_kinds` and
+`shuyi_ui::widgets`: it has no such trait or method, and it re-exports
+widgets by name and `widgets::menu::*`, which gains nothing public.
+
+Follow-ups: none

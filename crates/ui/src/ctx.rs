@@ -54,6 +54,7 @@ use crate::settings::{FirstLanguage, GameSettings, SETTINGS_KEY, Settings};
 use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
+use crate::widgets::WidgetKinds;
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).
@@ -303,6 +304,14 @@ pub trait GameData: Debug + Sized + 'static {
     /// default: the engine's lines.
     fn nine_slice(&self, name: &str) -> Option<PanelFrame> {
         let _ = name;
+        None
+    }
+
+    /// The game's own widgets by kind, so a file of UI builds one by its
+    /// name ([`WidgetKinds::build`]). None by default.
+    ///
+    /// [`WidgetKinds::build`]: crate::widgets::WidgetKinds::build
+    fn widget_kinds(&self) -> Option<&WidgetKinds<Self>> {
         None
     }
 

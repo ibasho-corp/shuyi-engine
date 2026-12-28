@@ -29,6 +29,7 @@
 //! assert!(!menu.is_open(), "a choice closes it");
 //! ```
 
+mod contract;
 pub mod glyph;
 
 use super::menu::{Menu, MenuEvent, MenuItem, MenuView};
@@ -157,15 +158,19 @@ impl<T> PopupMenu<T> {
         if !self.is_open() {
             return None;
         }
-        let outside = pointer
-            .and_then(|p| p.clicked)
-            .is_some_and(|h| h.widget == self.widget() && h.item == Self::OUTSIDE);
-        if outside {
+        if self.clicked_outside(pointer) {
             self.close();
             return Some(Popup::Closed);
         }
         let event = self.menu.point(pointer);
         self.answer(event)
+    }
+
+    /// Whether `pointer` clicked outside the menu.
+    fn clicked_outside(&self, pointer: Option<&PointerInput>) -> bool {
+        pointer
+            .and_then(|p| p.clicked)
+            .is_some_and(|h| h.widget == self.widget() && h.item == Self::OUTSIDE)
     }
 
     /// The answer of the inner menu as the pop-up's, closing on one.

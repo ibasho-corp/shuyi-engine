@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 2290 — A map's look checked against the lights and the tilesets
@@ -87,16 +87,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A map naming an unknown light gives one error at the light's
+- [x] A map naming an unknown light gives one error at the light's
       name in the header, listing the lights (unit test).
-- [ ] A map placing `"lamp"` at `(19, 5)` on a look without `lamp`
+- [x] A map placing `"lamp"` at `(19, 5)` on a look without `lamp`
       gives one error at `(19, 5)` (and at `(19,5)` when written without
       the space), listing the look's props.
-- [ ] A tileset without the map's look gives no error for it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A tileset without the map's look gives no error for it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -106,5 +106,25 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`MapLook::light_problem`, `MapLook::prop_problems` and
+`grid_map::check_looks` are in `crates/assets/src/grid_map/looks.rs`.
+
+- `check_looks(maps, lighting, tilesets)` takes the tilesets by name
+  rather than a lookup of looks, so the engine keeps the rule for which
+  tileset is asked: one with the map's look in `looks`, or, for
+  `DEFAULT_TILES`, its own look. The game needs no copy of it.
+- A header that doesn't read is one error, not a map skipped in silence.
+- 3862 is still open, so places come from `header_position` and
+  `prop_position`; 3862 moves them.
+
+Follow-ups: none
+
+Skills: none, no schema, template, format or problem code changed.
+
+Guides: none, no direction, module or move added.
+
+Game: game#1409
+
+Coordinated: told 2151, 2323, 3230, 4161, 4173, 4316 and 4630 before the
+first edit; 2233, 4166, 4167 and 4603 only waited. 3230 also changes
+`frame-and-skins.md` (other paragraphs); both fit its word cap together.
