@@ -33,6 +33,7 @@
 //! );
 //! ```
 
+mod contract;
 pub mod glyph;
 pub mod text;
 pub mod view;

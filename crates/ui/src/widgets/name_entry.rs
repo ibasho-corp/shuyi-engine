@@ -39,11 +39,14 @@
 //! painter records the same. The typing box takes no pointer: it is
 //! typed.
 
+mod contract;
 pub mod glyph;
+
+pub use contract::Titled;
 
 use crate::prelude::*;
 
-use shuyi_assets::keymap::{ActionSet, UiAction};
+use shuyi_assets::keymap::{ActionSet, Chord, UiAction};
 use shuyi_assets::lang::{GridPage, text_width};
 
 use crate::audio::MenuSound;
@@ -171,21 +174,37 @@ impl NameBox {
         input: &FrameInput<G::Action>,
         ctx: &mut Ctx<G>,
     ) -> NameEvent {
-        let event = self.typed(input, ctx);
+        self.typed(input.text(), input.pressed_chords(), ctx)
+    }
+
+    /// [`handle`](Self::handle), of the characters `text` and the key
+    /// `chords`.
+    fn typed<G: GameData>(
+        &mut self,
+        text: &[char],
+        chords: &[Chord],
+        ctx: &mut Ctx<G>,
+    ) -> NameEvent {
+        let event = self.edited(text, chords, ctx);
         if event == NameEvent::Open {
             ctx.takes_text();
         }
         event
     }
 
-    /// [`handle`](Self::handle) without the mark.
-    fn typed<G: GameData>(&mut self, input: &FrameInput<G::Action>, ctx: &mut Ctx<G>) -> NameEvent {
-        for &c in input.text() {
+    /// [`typed`](Self::typed) without the mark.
+    fn edited<G: GameData>(
+        &mut self,
+        text: &[char],
+        chords: &[Chord],
+        ctx: &mut Ctx<G>,
+    ) -> NameEvent {
+        for &c in text {
             if !add_char(&mut self.name, c, self.rules, ctx) {
                 ctx.audio.menu(MenuSound::Denied);
             }
         }
-        for &chord in input.pressed_chords() {
+        for &chord in chords {
             match text_key(chord) {
                 Some(TextKey::Done) => match finished(&self.name) {
                     Some(name) => {

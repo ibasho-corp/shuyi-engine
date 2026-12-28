@@ -1,0 +1,50 @@
+---
+source: crates/ui/tests/it/widgets.rs
+expression: h.snapshot()
+---
+                                        
+┌─────┐ ╔═════════════════════╗ ...     
+│ Hoe │ ║                     ║         
+│ Can │ ║ Keep these changes? ║         
+└─────┘ ║  Keep     Discard   ║         
+        ║                     ║         
+        ╚═════════════════════╝         
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbacccccccccccccccccccccccaaaaaaaaa
+bdddddbacaaaaaaaaaaaaaaaaaaaaacaaaaaaaaa
+baaaaabacaaaaaaaaaaaaaaaaaaaaacaaaaaaaaa
+bbbbbbbacaddddddaaaaaaaaaaaaaacaaaaaaaaa
+aaaaaaaacaaaaaaaaaaaaaaaaaaaaacaaaaaaaaa
+aaaaaaaacccccccccccccccccccccccaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:panel
+b = fg:border bg:panel
+c = fg:focus bg:panel
+d = fg:panel bg:focus

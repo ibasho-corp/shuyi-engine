@@ -66,9 +66,8 @@ None.
   Confirm press it.
 - New public types follow ADR-0039 (`#[non_exhaustive]`, a constructor
   and `with_` methods).
-- **Either order with 3230:** if 3230 is done, `Button` and `Card`
-  implement its widget contract; if not, build them as `menu` is built,
-  and 3230 moves them onto the contract with the others.
+- **From 3230 (done, ADR-0266):** `Button` and `Card` implement its
+  widget contract.
 - **Either order with 2330:** if 2330 is done, add `Button` and `Card`
   nodes to `.ui.ron`; if not, nothing to do (2330 adds both nodes when
   it lands).
