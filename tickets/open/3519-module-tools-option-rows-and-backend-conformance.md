@@ -41,10 +41,10 @@ What the code has today:
 - **Option rows are the game's alone.** `OptionsScreen::new(rows: Rows<G>)`
   (`crates/ui/src/screens/options.rs:641`; `Rows<G> = fn(&Ctx<G>) -> Vec<OptionRow<G>>`)
   shows only the game's rows. The saved form of the settings is the
-  game's (`GameSettings::to_ron` and `from_ron`,
-  `crates/ui/src/settings.rs`), written under `SETTINGS_KEY` by
-  `Ctx::write_settings` (`crates/ui/src/ctx.rs:1369`). A module has no
-  setting it can save without the game's own record carrying it.
+  engine's since 4161 (ADR-0268, `crates/ui/src/settings/saved.rs`), with
+  the game's own in its field `game`, written under `SETTINGS_KEY` by
+  `Ctx::write_settings`. A module has no setting it can save without the
+  game's own settings carrying it.
 - **Importers and bake steps already have builders, but no rule.**
   `GameTools::importers` returns an `Importers` that `Importers::kind`
   and `kind_with_text` extend (`crates/cli/src/contract/import.rs:151`).
@@ -101,8 +101,8 @@ None.
   It also weighs and refuses two options:
   - a tool listed in MCP's `tools/list` for each module tool (that needs
     the game's tool program built before `tools/list` can answer);
-  - module settings inside the game's own `GameSettings` record (every
-    game's `to_ron` would have to carry them).
+  - module settings inside the game's own `GameSettings` type (every
+    game's would have to carry them).
 - **Contract tools from modules.** A trait `ModuleTool` in
   `shuyi_cli::game`, with:
   - `module()`, the `Module::name` it belongs to;

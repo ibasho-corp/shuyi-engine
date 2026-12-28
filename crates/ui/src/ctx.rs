@@ -1753,8 +1753,7 @@ impl<G: GameData> Ctx<G> {
         let read = |key| self.storage.read(key).ok().flatten();
         let known = |l: &Layout| self.game.keymap_def().has_layout(*l);
         let in_settings = read(SETTINGS_KEY)
-            .and_then(|text| Settings::<G::Settings>::from_ron(&text).ok())
-            .and_then(|s| s.layout())
+            .and_then(|text| Settings::<G::Settings>::read(&text).0.layout())
             .filter(known);
         in_settings.or_else(|| {
             let old = read(self.game.old_layout_key()?)?;
@@ -2007,27 +2006,28 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Loads the settings from `storage`: the defaults if none are saved,
-    /// or (with a warning) if they can't be read. A volume saved at its
+    /// and for each part that can't be read ([`Settings::read`]) its
+    /// defaults, with a warning. A volume saved at its
     /// group's default is dropped, so it is the default. A layout saved under the
     /// game's old key is taken over ([`saved_layout`](Self::saved_layout)).
     /// The language in use is set from them ([`lang`](Self::lang)).
     fn load_settings(&mut self) {
         let cap_before = self.settings.frame_cap;
-        let loaded = match self.storage.read(SETTINGS_KEY) {
-            Ok(Some(text)) => Settings::from_ron(&text),
-            Ok(None) => Ok(Settings::default()),
+        let (settings, unread) = match self.storage.read(SETTINGS_KEY) {
+            Ok(Some(text)) => Settings::read(&text),
+            Ok(None) => (Settings::default(), Vec::new()),
             // check-text: not player text (a warning for the log)
-            Err(e) => Err(format!("can't be read: {e}")),
+            Err(e) => (Settings::default(), vec![format!("can't be read: {e}")]),
         };
-        self.settings = loaded.unwrap_or_else(|why| {
+        self.settings = settings;
+        for why in unread {
             let (level, category) = (LogLevel::Warn, LogCategory::Storage);
             self.log(
                 level,
                 category,
                 format!("{SETTINGS_KEY}: {why}, using the defaults"),
             );
-            Settings::default()
-        });
+        }
         // A volume at its group's default is the default: an old save at
         // the old default reads as none set.
         let groups = &self.sound_groups;
