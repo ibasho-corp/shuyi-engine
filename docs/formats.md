@@ -54,7 +54,11 @@ The code is `shuyi_assets::format` (`crates/assets/src/format.rs`).
 - **A folder's assets** come all or nothing over a tree with
   `formats.load_under::<K>(&bundle, dir)`, or file by file in one folder
   with `formats.load_each::<K>(&bundle, dir)`, each with its asset or its
-  errors, for a loader that checks each file after reading it.
+  errors, for a loader that checks each file after reading it. A folder
+  of files a game parses itself is `bundle.load_each(dir, ext, parse)`,
+  all or nothing, or `bundle.load_each_file`, file by file by name.
+  `bundle::all_or_errors` turns either loader's file-by-file map into the
+  whole map or every error.
 - **Every layer's copy of one file** is for a loader that merges entries
   instead of replacing the whole file (mods or DLC adding rows to a data
   table): `bundle.versions(path)` gives each copy's bytes and shown name

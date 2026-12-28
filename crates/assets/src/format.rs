@@ -1301,6 +1301,8 @@ impl Formats {
     /// so checks that run after still see every good file, and folders
     /// below `dir` (which may hold another kind with the same extension)
     /// are not read. A missing folder gives an empty map.
+    /// [`all_or_errors`](crate::bundle::all_or_errors) turns the map into
+    /// the whole map or every error.
     pub fn load_each<K: AssetKind>(
         &self,
         bundle: &Bundle,
