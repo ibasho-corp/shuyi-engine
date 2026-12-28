@@ -1495,7 +1495,7 @@ already. In each table the tickets the audit valued most come first.
 | 4294 | The indexes bot's commit starts no website build, no game watcher and no Scorecard run |
 | 4295 | The website's build compiles the engine for the web once for the book's ten steps, through the script CI uses |
 | 4296 | The book's steps lock from the root's `Cargo.lock`: 13 kept copies go, and the steps are tested on the versions the engine is tested on |
-| 4297 | The changelog lists no `Breaking: none` as a break, groups tickets by today's number blocks, and counts only pull requests as pull requests |
+| 4297 | The changelog groups tickets by today's number blocks, and counts only pull requests as pull requests |
 | 4298 | `cargo xtask contract` finds an answer that can now be another type, compares what stands beside a union, and counts from where the branch left main |
 | 4299 | shuyi-cli's public API is what a game's tools name: its internal modules leave it, and a new public module needs a reason |
 | 4701 | Two PRs that change the tool contract no longer always conflict: `schemas/versions.json` goes |

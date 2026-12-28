@@ -659,8 +659,9 @@ mod tests {
         assert_eq!(class("check-contexts"), None);
     }
 
-    /// The list is held to the commands: each is one this build runs, once,
-    /// and each the allowed jobs run reads docs. That each command a reused
+    /// The list is held to the commands: each is one this build runs (or a
+    /// light build leaves to the engine's), once, and each the allowed jobs
+    /// run reads docs. That each command a reused
     /// job of ci.yml runs is classed, the test of ci.yml holds.
     #[test]
     fn the_classes_name_real_commands_and_the_split_readers() {
@@ -672,7 +673,11 @@ mod tests {
         assert_eq!(names.len(), count, "a command classed twice");
         for (name, _) in COMMANDS {
             let command = name.split_whitespace().next().unwrap_or_default();
-            assert!(crate::runs(command), "`{name}` is no command of xtask's");
+            let left_out = crate::engine_refusal(&[command.to_owned()]).is_some();
+            assert!(
+                crate::runs(command) || left_out,
+                "`{name}` is no command of xtask's"
+            );
         }
         for (job, command, why) in DOCS_ALLOWED {
             assert!(
