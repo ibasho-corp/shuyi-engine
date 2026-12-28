@@ -42,7 +42,7 @@
 //! - **Steps.** A [`Topology`] says which tiles are one step apart.
 //!   [`Topology::Square4`], the default, steps the four grid directions
 //!   ([`Dir`](crate::Dir)), each of weight 1. [`Topology::Square8`] steps
-//!   the eight of [`Dir8`](crate::Dir8), with its [`Diagonals`]' weights:
+//!   the eight of [`Dir8`], with its [`Diagonals`]' weights:
 //!   one for a straight step, one for a diagonal step. A step from `a` to
 //!   `b` costs its weight times the cost of the tile it enters: the cost
 //!   function's answer for `b`, or no step at all when it answers `None`.
@@ -57,7 +57,7 @@
 //!   most the budget.
 //! - **Determinism.** [`reachable`] and [`flow_field`] (and their `_on`
 //!   forms) are one Dijkstra. Its queue is ordered by `(cost, y, x)`,
-//!   neighbours are visited in [`Dir8::ALL`](crate::Dir8::ALL) order (the
+//!   neighbours are visited in [`Dir8::ALL`] order (the
 //!   straight ones alone for four-way, [`Dir::ALL`](crate::Dir::ALL)'s
 //!   order), and a tile's recorded predecessor only changes for a strictly
 //!   cheaper cost. So among equally cheap paths to a tile, the one through
@@ -92,7 +92,7 @@
 //! - **Stops.** [`reachable_with_stops`] walks on from every tile but the
 //!   stopping ones, and from the start even if it stops. A stopping tile is
 //!   entered from its cheapest neighbour of that walk; among equally cheap
-//!   ones, the first in [`Dir8::ALL`](crate::Dir8::ALL) order, read from the
+//!   ones, the first in [`Dir8::ALL`] order, read from the
 //!   stopping tile towards the neighbour (not the Dijkstra's tie above).
 //! - A cost that would pass `u32::MAX` is no step.
 
@@ -251,7 +251,7 @@ pub fn reachable_with_stops(
 /// [`reachable_with_stops`] on any [`Topology`]: a step costs its weight
 /// times the cost of the tile it enters, and a stopping tile's neighbours
 /// are those a step of `topology` joins to it, its corner rule applied. The
-/// tie is broken in [`Dir8::ALL`](crate::Dir8::ALL) order, whose straight
+/// tie is broken in [`Dir8::ALL`] order, whose straight
 /// steps are in [`Dir::ALL`](crate::Dir::ALL)'s.
 pub fn reachable_with_stops_on(
     topology: Topology,
