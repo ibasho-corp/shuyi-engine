@@ -3,7 +3,7 @@ name: shuyi-test
 description: Use when adding or changing rules, a screen or a stage, when a change needs a test, or to see a frame without a window. Covers unit and property tests, the headless Harness, the contract in tests, snapshots and frame pictures. Not for pre-commit checks (shuyi-gates), a bug a record shows (shuyi-debug-replay) or difficulty (shuyi-balance-bots).
 license: MIT OR Apache-2.0
 metadata:
-  version: "1.8"
+  version: "1.9"
 ---
 
 # Test a game

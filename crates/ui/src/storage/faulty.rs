@@ -324,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    fn the_copy_before_is_the_memorys_and_fails_as_reads_and_writes_do() {
+    fn the_copy_before_is_memory_storages_and_fails_as_reads_and_writes_do() {
         let mut memory = MemoryStorage::new();
         memory.write("a", "1").unwrap();
         memory.write("a", "2").unwrap();
