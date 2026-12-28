@@ -35,12 +35,10 @@ What exists now:
   focused window that shows the same picture frame after frame; 3043's
   own Out says so.
 - **The web already skips frames.** Under a cap the browser's
-  `requestAnimationFrame` sets the rate, so `run` in
-  `crates/app/src/lib.rs` skips the game on an early frame and calls
-  `App::present_again` (`crates/platform/src/app.rs`), holding its input
-  for the next frame that runs. That call paints the whole last frame
-  again (`crates/app/src/lib.rs`, lines 664-669), so at rest the page
-  saves the game's work but no painting before 4167.
+  `requestAnimationFrame` sets the rate, and the page asks
+  `shuyi_frame_due` (`crates/app/src/pacing/web.rs`) before each frame.
+  One the game isn't due for runs and paints nothing, and its input waits
+  in macroquad's queues (4167, ADR-0269).
 - **The frame hash is not the picture.** `App::frame_hash` hashes "what
   happened in it, never its picture", and only while recording
   ([ADR-0072](../../docs/adr/0072-session-records-app-notes-what-the-platform-gives-a-hash-per-frame-of-what-happened-and-ron-never-migrated.md)).
@@ -124,10 +122,10 @@ None.
 - The native pacer paces to the rest rate while at rest, and back to the
   cap at once. On the web the same rest skips the game on the browser's
   early frames, as the cap already does.
-- **Either order with 4167:** if 4167 is done, step 5 hands the pacer the
-  rest rate for `shuyi_frame_due`, holds no input, and its web test counts
-  paints (none on a browser frame that isn't due). If not, step 5 skips
-  through `Pacer::web_frame` as written, and 4167 moves the rest rate to
+- **From 4167 (done):** step 5 hands the web's pacer the rest rate, which
+  `shuyi_frame_due` then answers by, holds no input, and its web test counts
+  paints (none on a browser frame that isn't due), as `check.py due` does.
+  `Pacer::web_frame`, which step 5 names, is gone: `pacing/web.rs` has it as
   its export.
 - At rest the game still runs a frame at the rest rate: its time, its
   tick steps and its timers go on, so a session record replays the same
@@ -250,7 +248,7 @@ perf record and the summary) into a new ticket.
   vsync limiting at 60 and no rest it still never waits.
 - [ ] The web pacer at rest runs the game on one browser frame in three
   at 60 Hz with a rest of 20, and the input reaches the next frame that
-  runs (with 4167 done, the web test counts no paint on the other two).
+  runs (the web test counts no paint on the other two).
 - [ ] A session recorded across a rest replays to the same frame hashes.
 - [ ] `FrameRecord::input_us` is set on the frame after one that read
   input and `None` otherwise; a record without the field loads.

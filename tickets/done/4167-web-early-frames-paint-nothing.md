@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 4167 — On the web, a browser frame the game isn't due for paints nothing
@@ -137,25 +137,25 @@ tests 280, docs 70).
 
 ## Acceptance criteria
 
-- [ ] In the `web-render` job, on a page whose game has a cap of 30 and a
+- [x] In the `web-render` job, on a page whose game has a cap of 30 and a
       60 Hz animation loop, a count of the page's `drawElements` calls is
       above 0 in frames that run and 0 in the others. (The check that keeps
       the gain.)
-- [ ] In the same job, a key and a mouse button pressed and let go between
+- [x] In the same job, a key and a mouse button pressed and let go between
       two game frames each reach the game, in order.
-- [ ] A resize between two game frames is painted on the next animation
+- [x] A resize between two game frames is painted on the next animation
       frame.
-- [ ] Three wheel events between two frames scroll by their sum.
-- [ ] Pacer tests: 60 of 120 and of 144 browser frames a second are due at
+- [x] Three wheel events between two frames scroll by their sum.
+- [x] Pacer tests: 60 of 120 and of 144 browser frames a second are due at
       a cap of 60, all at 60 Hz, and a forced frame moves the deadline as a
       due one does.
-- [ ] A test in `shuyi-cli` fails when the bundle's patch is lost, and the
+- [x] A test in `shuyi-cli` fails when the bundle's patch is lost, and the
       page still runs with a wasm that lacks the export.
-- [ ] No name of the held-input path is left in `crates/app/src`, but for
+- [x] No name of the held-input path is left in `crates/app/src`, but for
       what 4173's wait uses.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -164,30 +164,58 @@ tests 280, docs 70).
 - Integration: the page checks above, as a mode or a step of
   `tools/web-check/check.py`.
 
-## Progress
-
-Done: the pacer, the export, the bundle's patch and the wheel (b7e5397fa);
-4173's branch (7ef7bfb46) merged in, and `hold_input` and `Held` kept for
-its wait alone; `check.py due`, its `ci.yml` step, the `shuyi-cli` guard,
-ADR-0269, the README, `WORKAROUNDS.md` and `docs/platform-backends.md`.
-`stream.pump` takes every chunk waiting, and only `resize()` and
-`sapp_set_window_size` write the canvas's size.
-
-Next: the tests, `check.py due` on a fresh page, `gates --fast`,
-`docs-rules`; close 2424, hand over to 3345, 3043, 4613; the notes; the PR,
-based on 4173's branch until that is merged. 4166 (#1171) lands before too.
-
-Local browser: PLAYWRIGHT_BROWSERS_PATH at a folder holding this machine's
-Chromium 1255 under the name `chromium_headless_shell-1259`.
-
-Coordinated: told 2151, 2233, 2323, 2874, 3230, 4161, 4166, 4173, 4316 and
-4603.
-Coordinated: 4173 (lands first; this ticket keeps `hold_input` and `Held` for
-its `vet_sounds`, and is based on its branch).
-Coordinated: 4166 (separate places in `lib.rs`, `web.rs`, `check.py`,
-`WORKAROUNDS.md` and the web README; whoever lands second merges `main`).
-Coordinated: 4161 (the saved form `check.py due` seeds stays readable).
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done 2026-12-28. The page asks `shuyi_frame_due` in each of the browser's
+animation frames and runs nothing on a 0. Counted by `check.py due` on
+Hello, Grid's release page at a cap of 30 under a 60 Hz loop: 30 of 60
+frames ran and painted, and the other 30 made no draw call and no clear.
+On a copy whose loop doesn't ask, all 60 ran. On a copy without
+`canvas_cleared`, the frame after a resize painted nothing.
+
+Deviations:
+
+- **The held input stays for 4173's wait.** 4173 is done and lands first,
+  so `hold_input`, `Held`, `open_press` and `KeptPress` stay, used by
+  `vet_sounds` alone. Only the skip branch and `Pacer::web_frame` go.
+- **2424 stays open**, as the code its property tests is still there. Its
+  text says what is left of it.
+- `check.py due` counts every draw call miniquad makes
+  (`drawElementsInstancedANGLE` too, by which macroquad draws) and every
+  clear, not `drawElements` alone.
+- It presses the arrow key and the right mouse button, bound to Confirm in
+  the saved keys, as the title's menu plays a frame's actions in order: the
+  two pressed together give the picture they give frames apart, and another
+  one in the other order.
+- The wheel's sum has a unit test, not a page check.
+
+`pack_file::pump()` runs on due frames only. `Stream::pump` takes every
+chunk waiting, so a chunk waits one of the game's frames at most, and the
+pack loads at the pace it is fetched. No time was measured.
+
+Guard: CI's `web-render` step *A frame that isn't due paints nothing*
+(`check.py due`, and a copy that never asks must fail), and
+`the_page_asks_whether_a_frame_is_due_before_it_runs_the_game` in
+`shuyi-cli`, which also fails on a new write of the canvas's size that sets
+no flag.
+
+Behaviour: shuyi-app: on the web a controller's button pressed and let go between two of the game's frames is missed, as on a desktop; a skipped frame used to poll it. Keys, mouse buttons, touches, dropped files and focus changes still reach the next frame that runs, in order.
+
+Behaviour: shuyi-app: every wheel event of a frame counts, on every platform, not the last alone, so a trackpad or a fast wheel scrolls further in a slow frame than it did.
+
+Behaviour: shuyi-app: a web frame before the cap's due time draws nothing, and the page keeps its last picture; after a resize the next frame runs the game even if it isn't due.
+
+No break: no public item changed.
+
+Game: nothing to adopt, the pin's new `shuyi web` brings the page's script with the wasm that answers it. The game's code was searched (`gh search code`) for `present_again`, `frame_cap`, `mq_js_bundle` and `Wheel`: it calls none of them, takes the script from the engine's shell, and reads no wheel itself.
+
+Book: none, the book's chapters name the frame cap as a setting, and what a game sees of it doesn't change.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Coordinated: told 2151, 2233, 2323, 2874, 3230, 4161, 4166, 4173, 4316 and 4603.
+Coordinated: 4173 (it lands first; this ticket is based on its branch and keeps `hold_input` and `Held` for its `vet_sounds`).
+Coordinated: 4166 (each has its own places in `lib.rs`, `web.rs`, `check.py`, `WORKAROUNDS.md` and the web README; it lands first, and this one merges `main`).
+Coordinated: 4161 (the saved form `check.py due` writes, `(frame_cap:Fps(30))`, stays readable).
+
+Follow-ups: none
