@@ -143,6 +143,22 @@ fn a_patch_with_a_break_is_refused_at_the_tag_and_warned_about_in_a_rehearsal() 
 }
 
 #[test]
+fn a_line_that_says_none_is_no_break_at_the_tag() {
+    let none = (
+        "4005",
+        "bug",
+        "- Breaking: none: only the text of a message.",
+    );
+    for rehearsal in [false, true] {
+        let found = checked("0.2.4", rehearsal, &[FIX, none]);
+        assert_eq!((found.errors, found.warnings), (vec![], vec![]));
+    }
+    let tag = checked("0.2.4", false, &[none, BREAK]);
+    assert_eq!(tag.errors.len(), 1);
+    assert!(!tag.errors[0].contains("[4005]"), "{}", tag.errors[0]);
+}
+
+#[test]
 fn a_patch_with_a_feature_is_a_warning_at_the_tag_and_in_a_rehearsal() {
     for rehearsal in [false, true] {
         let found = checked("0.2.4", rehearsal, &[FIX, FEATURE]);

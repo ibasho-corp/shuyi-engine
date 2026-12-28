@@ -156,8 +156,8 @@ fixes go to the latest release only (`D-2026-12-25.1`, `D-2026-12-25.2`).
     block after it, before the next `Breaking:` line or the end of the
     notes. Several blocks under one line pass. A line that says `none`
     (`Breaking: none.`, `Breaking: none (additions only).`) needs no
-    block: `breaking_lines` (`crates/xtask/src/tickets.rs`) returns those
-    too, and done tickets use them;
+    block: `breaking_lines` (`crates/xtask/src/tickets.rs`) leaves those
+    out (4737);
   - a block with an empty `what`, `old`, `new`, `before` or `after`
     (`find` may be absent or empty: a pack whose version rose is baked
     again, and has no call site). Not in `Migration::check`, which
