@@ -179,6 +179,37 @@ fn a_rule_without_an_id_or_topics_is_found() {
 }
 
 #[test]
+fn ships_without_is_read_checked_and_left_out_of_the_summary() {
+    let with = |mark: &str| {
+        parse(&FILE.replace(
+            "`D-2026-10-14.4` (parking) Tickets:",
+            &format!("`D-2026-10-14.4` (parking) Tickets: {mark}"),
+        ))
+    };
+    let d =
+        with("**Ships without:** 2654 in 0.1.1, 2700 in 0.2.0. **Narrowed by:** D-2026-10-20.1.");
+    assert_eq!(lint(&d), Vec::<String>::new());
+    let read = rule(&d, "D-2026-10-14.4");
+    let pair = |ticket: &str, version: &str| (ticket.to_string(), version.to_string());
+    assert_eq!(
+        read.ships_without,
+        [pair("2654", "0.1.1"), pair("2700", "0.2.0")]
+    );
+    assert_eq!(read.summary, "Tickets");
+
+    for wrong in [
+        "**Ships without:** 2654.",
+        "**Ships without:** 2654 in 0.1.",
+        "**Ships without:** 265 in 0.1.1.",
+        "**Ships without:** 2654 in 0.1.1",
+    ] {
+        let errors = lint(&with(wrong));
+        assert_eq!(errors.len(), 1, "{wrong}: {errors:?}");
+        assert!(errors[0].contains("`**Ships without:**`"), "{errors:?}");
+    }
+}
+
+#[test]
 fn a_duplicate_id_and_an_unknown_topic_are_found() {
     let d = parse(&FILE.replace("`D-2026-10-14.3`", "`D-2026-10-14.2`"));
     let errors = lint(&d);

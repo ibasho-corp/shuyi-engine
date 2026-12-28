@@ -107,6 +107,9 @@ Rules:
 
      In a shallow clone, `git fetch --unshallow` first, or the shallow
      boundary passes for the page's commit.
+   - **A release that may go out with a named bug open** gets
+     `**Ships without:** NNNN in X.Y.Z.` at the end of the rule: that
+     ticket, that version only (`docs/releasing.md`).
    - Leave `docs/standing-rules.md` alone: the adr-index bot writes it on
      `main` after the merge, and `check-docs` fails a PR that edits it.
 2. In the ticket's `## Open questions`, each answered line becomes
