@@ -92,11 +92,13 @@ fn it_shows_with_debug_tools_on_too_and_goes_when_turned_off() {
     let mut game = game_of(40, 12, true, true);
     frame(&mut game, 144, 0.1);
     assert!(top(&game).ends_with("144 fps"));
-    game.ctx_mut().preview_settings(|s| s.show_frame_rate = false);
+    game.ctx_mut()
+        .preview_settings(|s| s.show_frame_rate = false);
     frame(&mut game, 144, 0.1);
     assert!(!top(&game).contains("fps"));
     // Turned on again, it takes the number of the moment.
-    game.ctx_mut().preview_settings(|s| s.show_frame_rate = true);
+    game.ctx_mut()
+        .preview_settings(|s| s.show_frame_rate = true);
     frame(&mut game, 30, 0.1);
     assert!(top(&game).ends_with(" 30 fps"));
 }
@@ -113,9 +115,9 @@ fn the_row_turns_the_line_on_at_once_and_discard_turns_it_off() {
     press(&mut game, Action::Confirm);
     assert!(game.ctx().settings().show_frame_rate);
     assert!(top(&game).ends_with("60 fps"), "{:?}", top(&game));
-    // Leaving asks: Discard is the second answer.
+    // Leaving asks, on Back: Discard is one to the left.
     press(&mut game, Action::Cancel);
-    press(&mut game, Action::CursorDown);
+    press(&mut game, Action::CursorLeft);
     press(&mut game, Action::Confirm);
     assert!(!game.ctx().settings().show_frame_rate);
     assert!(!top(&game).contains("fps"));
@@ -131,7 +133,8 @@ fn the_toy_with_the_line() {
 #[test]
 fn the_toys_options_with_the_row() {
     let mut game = game_of(60, 30, false, false);
-    let options = OptionsScreen::new(crate::toy::option_rows).focused_on("options.row.show_frame_rate");
+    let options =
+        OptionsScreen::new(crate::toy::option_rows).focused_on("options.row.show_frame_rate");
     game.push(Box::new(options));
     game.redraw();
     insta::assert_snapshot!(game.buffer().to_snapshot(&game.ctx().palette));

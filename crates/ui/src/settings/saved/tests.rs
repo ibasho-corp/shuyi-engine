@@ -104,6 +104,8 @@ fn the_form_of_a_game_with_no_settings_reads_whole() {
     let expected = Settings {
         text_speed: TextSpeed::Fast,
         volumes: volumes(&[("ambience", 30), (SFX, 12)]),
+        // Written before the setting was added: it is off.
+        show_frame_rate: false,
         ..all_changed((), ())
     };
     assert_eq!(read, Ok(expected));

@@ -359,6 +359,7 @@ fn rows_show_their_values() {
             "Calm*",
             "Off*",
             "60 FPS*",
+            "Off*",
             "Day*",
             "<97/100>",
             "<97/100>",
@@ -390,6 +391,7 @@ fn rows_show_their_values() {
             "Wild*",
             "On*",
             "Unlimited*",
+            "Off*",
             "Night*",
             "<0/100>",
             "<100/100>",
@@ -415,7 +417,7 @@ fn rows_show_their_values() {
     assert_eq!(OptionsScreen::value(&c, &empty), ValueView::None);
     // Before a layout is chosen, the layout row shows nothing.
     let c = toy::first_launch();
-    assert_eq!(shown(&c)[10], "");
+    assert_eq!(shown(&c)[11], "");
 }
 
 /// The language row offers the languages by their own names, the debug

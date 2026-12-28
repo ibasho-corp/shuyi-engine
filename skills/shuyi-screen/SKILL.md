@@ -299,7 +299,9 @@ Before writing one, look for it in the engine:
   screen, its text keys `options.row.scale`, `options.value.sharp` and
   `options.value.fill` in `files/en.ron`. Until they pick, the game's own
   holds: `BasicGame::scale(ScaleMode::Fit)`, or `DEFAULT_SCALE` in its
-  `GameSettings`. That type holds only the settings the game adds (derive
+  `GameSettings`. `OptionRow::show_frame_rate()` (text key
+  `options.row.show_frame_rate`) puts `60 fps` in the top-right corner in
+  any build: draw no frame rate of your own. That type holds only the settings the game adds (derive
   `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
   its own beside them, so never write its fields by hand.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
