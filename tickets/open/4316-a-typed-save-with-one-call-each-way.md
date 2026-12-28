@@ -213,6 +213,15 @@ None.
   The coordinator asks that a finished 4316 not wait in `land`'s queue:
   after `report`, a plain push, the PR, and the end once checks are green.
 
+- **More shared files, all landing before this one** (the coordinator,
+  2026-12-28): `docs/formats.md` with 2233 (#1176); `tools/exhaustive.ron`
+  with 3230 and 2151; `tools/imports.ron` with 3230;
+  `docs/platform-backends.md` with 4173 (#1175) and 4167. Not compared with
+  their branches yet: merge `main` before the push, keep their lines, and
+  run `check-imports`, `check-links` and `check-docs` again after it.
+- **Since the checkpoint:** all 75 of book-snippets' tests pass, the
+  garden's fixture with them.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*
