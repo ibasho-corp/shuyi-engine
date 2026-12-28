@@ -142,9 +142,9 @@ None.
   `target` on `at`, so the search is handed a `Standing`, and answers
   `Moves` (Q1, Q2).
 - **Deviation, lending:** the ticket keeps an area's search only when no
-  move comes within two tiles of a piece that stops others. One tile is
-  enough: a move that comes next to no tile of the zone's own never
-  entered the zone, so nothing was ended there. The game lends more
+  move comes within two tiles of a piece that stops others. It is
+  enough that none comes next to the piece's tile or onto a tile where it
+  ends moves: then the search never tried its tile and ended nothing. The game lends more
   searches than it did, never fewer.
 - **Deviation, settling:** "never comes next to `at`" is no rule of its
   own in the code. Every kept path is then clear of `at`, so the rule
@@ -163,3 +163,35 @@ Game: game#1420 adopts it, in the game's PR that moves the pin.
 Coordinated: told 2247, 2323, 2354, 3373, 3811, 3848, 4630 and 4740 before the first edit
 Coordinated: 3848 (both add lines to `tools/exhaustive.ron`, under different crates; the second to land merges)
 Follow-ups: none
+
+## Progress
+
+Paused on 2026-12-28 at the user's wind-down. Nothing is pushed and no pull
+request is open. Delete this section before the push: the ticket lint fails
+a done ticket that keeps one.
+
+- **Done:** the code, its tests, the skill, the guide, the lines in
+  `tools/exhaustive.ron` and `tools/constructors.ron`, the completion notes
+  and the move to `tickets/done/`.
+- **Run, on ecad4bbd5** (only this ticket file changed since): `cargo xtask
+  gates --fast`, `check-links`, `docs-rules`, `check-layers`,
+  `check-imports`, `check-docs`, `check-paths` and `check-context` passed.
+- **Run before that commit:** `cargo test -p shuyi-core` (doctests too) and
+  its rustdoc with `-D warnings` passed. After it only the path in
+  `tools/constructors.ron` changed. Clippy passed (`--all-targets
+  --all-features -D warnings`) before one lending test, one assertion in
+  `path/tests/stops.rs` and the docs were added.
+- **Seen:** `cargo test -p shuyi-core --no-default-features --no-run` fails
+  to compile the tests (17 errors, E0599 among them); whether `main` does
+  too was not looked at. `cargo check` with no default features passes.
+- **Not finished:** `cargo xtask api --base origin/main --pr-branch
+  t2152-threats-to-a-piece-on-any-tile` was stopped before it answered, so
+  the two registries' paths are unproven (`shuyi_core::threat::Moves::fixed`
+  is a guess at how the listing names it). `cargo xtask changelog` ran, its
+  exit code unread.
+- **Not run:** mutation testing (CI's), the skill examples' check.
+- **Next:** merge `origin/main`, run clippy and that `api` check, delete
+  this section, run the fast gates, write the report and `shuyi-crew report`,
+  then push, open the pull request (it says game#1420 follows) and turn
+  Auto-fix on. The other runs were told of the files on 2026-12-28; the
+  `Coordinated:` lines are in the notes above.
