@@ -326,7 +326,9 @@ Before writing one, look for it in the engine:
   `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
   help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus), `Ask` (a question over the screen),
+  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  different lengths, `UiAction::dir` gives its direction; don't write
+  the wrap and clamp by hand), `Ask` (a question over the screen),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and

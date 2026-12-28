@@ -102,9 +102,7 @@ None.
     direction is held, the wanderer every 16 steps, timed with `Every`.
     It is not snake, so the eval's snake task stays a task. Its rules
     turn an action into a `Dir` with `UiAction::dir`, not a copy of
-    snake's `turns_of`. **Either order with 3206:** if 3206 is done,
-    `UiAction::dir` exists: use it; if not, add it here as 3206's Scope
-    says, and 3206 uses it.
+    snake's `turns_of`. **From 2354 (done):** `UiAction::dir` exists.
   - Its stage steps the rules through `TickDriver` once for each of
     `input.ticks()`, records a `TickRecord`, and draws through `MapScene`
     and the glyph skin as the grid part does; its tools give the scene
