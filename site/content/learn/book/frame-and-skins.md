@@ -415,6 +415,31 @@ bar, and the focused item's note under them. `menu::text::size` says
 how big it is, in pixels. The pointer finds its rows as it finds the
 glyph look's.
 
+## Writing a widget
+
+The engine's menu, its question, its name boxes and its pop-up are **widgets**, and
+each implements one trait, `Widget`: how big it is (`measure`), what it does with an
+action or a click (`handle`), the directions it uses itself (`keeps`), and how it's
+painted (`paint`). A widget of your own implements the same trait, so it goes wherever
+the engine's do. Here is a farming game's ring of seed bags:
+
+{{ snippet(file="src/frame.rs", anchor="widget") }}
+
+`handle` says what became of the input. `Used` means the widget did something with it.
+`Unused` leaves it to the screen, as the ring leaves Up and Down. An `Event` is news for
+the screen: `Chosen` with an item's index, `Cancelled`, `Changed` or `Done`. Its view is
+plain data, as a screen's is, and `paint` only paints it. The hit areas it records under
+its `key` are how a click finds it again.
+
+A screen can hold its widgets as `Box<dyn Widget<G>>`, without knowing which is which.
+`update` gives one a whole frame's input: the pointer first, then each action, stopping
+at a choice. Register your widget by a name, and it can be built from the arguments in
+a file:
+
+{{ snippet(file="src/frame.rs", anchor="widget_kinds") }}
+
+{{ snippet(file="src/frame.rs", anchor="test_widget") }}
+
 ## Why tests read the view
 
 A test of what happened reads the view, or the state behind it:

@@ -240,7 +240,7 @@ fn a_popup_measures_its_box_and_places_itself() {
     let mut closed = PopupMenu::new(tools().items().to_vec());
     assert_eq!(closed.measure(&c, ROOM), Size::default());
     same_as(&closed, (0, 0), |_, _| {});
-    assert!(Widget::<Toy>::keeps(&closed).is_empty());
+    assert_eq!(Widget::<Toy>::keeps(&closed), []);
     assert_eq!(act(&mut closed, &mut ctx(), Confirm), Handled::Unused);
 }
 

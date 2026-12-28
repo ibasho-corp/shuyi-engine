@@ -337,8 +337,51 @@ add its id to 2330's `blocked_by`.
 
 ## Progress
 
-- Steps 1 and 5 (read, either-order parts): done; nothing to do but the
-  whole-frame method. Next: step 2, `widgets/contract.rs`.
+- **Done, tested:** the trait, `WidgetKinds` and `GameData::widget_kinds`
+  (`widgets/contract.rs`), the five widgets on it (each one's
+  `contract.rs`), their tests (`widgets/contract/tests.rs`,
+  `tests/it/widgets.rs` with its snapshot). `cargo test -p shuyi-ui` was
+  run only for those two; clippy of `shuyi-ui` and `book-snippets`, all
+  targets, had one warning, fixed since and not rerun.
+- **Done, tested:** the book's seed ring (`site/snippets/src/frame.rs`,
+  71 snippet tests pass). ADR-0266 is written, its number reserved for
+  this branch; the bot writes its index row after the merge. `Size` is in
+  `tools/exhaustive.ron`; every other new public type is
+  `#[non_exhaustive]`.
+- **Failing:** `cargo xtask check-book`: `frame-and-skins.md` has 4,852
+  words, over its cap of 4,650. Shorten *Writing a widget*, or raise the
+  row in `tools/book-budget.ron` with a `//` reason (2151 may edit
+  another row there).
+- **Next, not started:**
+  1. `skills/shuyi-screen/SKILL.md` has no word on the contract yet (an
+     edit was tried and didn't apply): a line in its widget list, on
+     `Widget`, `update`, `Handled` and the book's section.
+  2. Never run: the whole `cargo test -p shuyi-ui`, its doc tests, the
+     `thumbv7em-none-eabihf` build of `shuyi-ui`, rustdoc with
+     `-D warnings`, `cargo xtask gates --fast`, `api`, `docs-rules`.
+     `check-links`, `check-docs` and `ticket-lint` passed.
+  3. `pr-size` counted 1,980 lines. All of it is finished and tested, so
+     it stays, with a `Size:` line in the notes giving the final number.
+  4. §5: the notes (deviations Q2 to Q6; `Follow-ups:`; `Breaking:` none;
+     the search of the game's code), then the open tickets that name 3230.
+     4197 must know `Widget::update` exists and goes on after `Changed`;
+     2371 and 2355 add fields to `PaintCtx`; 2322 adds a method; 2330
+     builds through `WidgetKinds`; the short-path `BasicGame` can't give
+     `widget_kinds` yet.
+  5. Report, land, the PR, one CodeRabbit request (an ADR and `crates/`).
+     The conductor's word on landing: if `shuyi-crew land` queues it,
+     don't stop there. After `report`, push with plain git (`git push
+     origin HEAD:refs/heads/<branch>`, the hook running, never forced),
+     open the PR, and end as waiting on the merge once its checks are
+     green. A push that a hook or a permission check refuses is reported,
+     not worked around.
+- **For the PR body and the notes:** `measure` takes only the `Ctx`,
+  never the buffer (promised to 2323). `Coordinated: told 2151, 2323,
+  2874, 4166, 4167, 4173 and 4603 before the first edit`. `Coordinated:
+  2323 (3230 owns crates/ui/src/widgets/** and one GameData method in
+  ctx.rs; 2323 lands after and writes against the contract)`. 2874 and
+  4603 have no overlap; 4166 and 4173 never answered; 4161 and 4167 sent
+  their files later, with no overlap.
 
 ## Completion notes
 
