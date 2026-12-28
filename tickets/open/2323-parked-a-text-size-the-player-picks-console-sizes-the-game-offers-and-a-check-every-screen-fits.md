@@ -6,7 +6,7 @@ milestone: "Engine: accessibility"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2209", "2018", "2392"]
 nick_input: none
 completed:
@@ -56,6 +56,15 @@ ticket left out: it offers no sizes.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Are 2110, 2351, 2353 and 3001 done? | default: only 3001 | settled by doc: tickets/open and tickets/done on 2026-12-28 (3001 is done, the other three are open: the *if not* branch of each clause holds)
+- Q2 [technical] Where does the glyph scale live, as `ConsoleSpec` is exhaustive and games build it by literal? | default: on `GlyphBuffer`, with `ConsoleSpec` unchanged | settled by agent: *Progress*, *Design*
+- Q3 [technical] Which is "the toy game", `crates/ui/src/toy.rs` or `examples/hello-grid`? | default: hello-grid offers the two sizes a player sees (row, snapshots, capture), and the toy gets a knob for unit tests | open
+- Q4 [technical] (needs Q3) How do hello-grid's screens fit scale 2, where its 48x24 console leaves 24x12 cells? | default: lay them out from the buffer (wrapped or shorter help, a narrower text box), held by the check | open
+- Q5 [technical] What does "3001's text check runs at every offered size" need? | default: every size is a whole multiple of the first, so a doc line (`text_px` is the smallest size offered) and a small test in `crates/cli/src/contract/target/tests.rs`, recorded as a deviation | open
+- Q6 [technical] Does the options screen leave the row out when the game offers one size? | default: yes, as on a one-bit screen | open
 
 ## Scope
 
@@ -171,6 +180,58 @@ None.
 - Snapshot / integration: the toy game's screens at both sizes; the
   check failing on a bad screen; the capture at the second size in
   2018's `render` job.
+
+## Progress
+
+- Step 1 (reading) is done; no code is written, and no build, test or gate
+  has run. The branch holds only this file's change. **Next: step 2**,
+  after settling Q3 to Q6 and writing the size estimate (this ticket is
+  in `tools/unestimated-tickets.txt`: take it off with the estimate).
+
+**Design** (from the reading, not yet tried in code):
+
+- `GlyphBuffer` gets `glyph_scale: u8` (1 by default; 0 counts as 1), a
+  builder and a getter, carried in its hand-written `Clone` and
+  `clone_from`. `blit` expects both buffers' cells to be the same size.
+- The scaled spec: `cols = base.cols * cell_w / (cell_w * scale)`, rows
+  the same way, each at least 1, and the cell sides times the scale. The
+  frame can be up to a cell smaller than the first size's: say so in the
+  docs.
+- `raster.rs` and the app's `render.rs` (`draw_layers`) already stretch a
+  glyph over its whole cell with nearest sampling, so cell glyphs grow by
+  themselves. What doesn't: `GlyphStyle`'s `dx` and `dy`, the bold
+  strikes' 1 px offset, and key caps (`frame/key_cap.rs`,
+  `glyph_buffer/caps.rs`: ink, margin, 1 px edges).
+- Text runs: `text::layout` and `measure` keep their signatures and get
+  scaled forms (advances, kerning, offsets, line height, glyph sizes, the
+  1 px outline, the shadow); `max_width` stays in pixels. Callers to
+  move: `add_text_in`, `widgets/menu/text.rs` (`width`, `line_height`)
+  and `widgets/text_label.rs` (`inside`'s 1 px outline and shadow, and
+  `line_height`).
+- `Game` keeps the console it started with (a front end may set
+  `ctx.console` first: `crates/cli/src/toy.rs`,
+  `game/onebit_flash_tests.rs`) and the size it applied. At the start and
+  in `redraw`, only when the setting differs, it makes the new buffer
+  (spec, scale, widths, key caps), sets `ctx.console`, and drops `look`
+  and `stack_frame`, which hold frames of the old size. An index past the
+  list is the first size. A frame that changes nothing must still
+  allocate nothing (4119).
+- One-bit: always the first console at scale 1; `OptionsScreen::rows`
+  drops the row beside Fullscreen.
+- `Settings` has a `pub(crate)` field, so a new field breaks no game. Its
+  `()` saved form is `EngineOnly` in `settings.rs`; the toy and
+  hello-grid each have their own (`File`).
+- The capture: one more entry in the loop of
+  `crates/app/examples/render_card.rs`, which CI's `render` job already
+  runs, so `ci.yml` needs no change.
+- The check: 2353 plans to share `Stop { screen, reach, skip }` and the
+  cut finding with it (its clause on 2323): write that shape here.
+
+**Coordinated:** told 2874, 4166, 4167, 4173 and 4603 before the first
+edit. 4603 owns `crates/ui/src/input/`; this ticket has
+`examples/hello-grid`. 4166 shares no file. 2874 also edits
+`docs/README.md` (one row), where this ticket adds a row for
+`docs/accessibility.md`. 4167 and 4173 edit other files of `crates/app`.
 
 ## Completion notes
 
