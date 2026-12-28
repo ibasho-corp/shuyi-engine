@@ -134,6 +134,23 @@ show how `own` checks a file that names pictures.
   format; an `add` that fails.
 - Integration: the probe game's bake.
 
+## Progress
+
+- Code, tests, probe game and the book paragraph are written and committed (WIP, not pushed, no PR).
+  `BasicGame::formats` and `format_set`, `BasicData::load_with`, the `Own` doctest; new tests in
+  `crates/{platform,cli}/src/basic/tests/formats.rs`.
+- Run and passing: `cargo test --lib basic` of ui, platform and cli; doctests of ui and platform;
+  `cargo doc` with `-D warnings` of both; `cargo clippy --all-targets -D warnings` of ui, platform, cli
+  (last run). cli's tests passed before the last edit of its test helper (a `&` argument), not rerun.
+- Not run (stopped): the outside module (fmt, clippy, test; CI's `modules` steps), `cargo xtask gates
+  --fast`, `check-book` (page word cap), `check-links`, `docs-rules`, the public API check, `pr-size`.
+- Next: run those; then completion notes (`Skills:` none, no schema, template, format or problem code;
+  `Follow-ups:`; `Coordinated:`), move to done, report, push, pull request.
+- Course: 2247 lands first and shares `site/content/learn/book/assets-and-formats.md` with us: merge
+  main, keep to our one paragraph, check the page's cap with 2247's text. 3848 also changes that page
+  and `crates/cli/src/basic/tests.rs` (`mod tables;`); either order. 4161 and 4167 only wait on merges;
+  4167 shares `crates/app/src/lib.rs`, which this change does not touch. Announced to the course.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*

@@ -330,7 +330,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     /// one-bit target.
     fn one_bit_skin(&self, map: &str) -> Result<OneBitSkin, String> {
         let bundle = self.game.bundle();
-        let formats = BasicData::<A, T>::formats();
+        let formats = self.game.format_set().map_err(|e| in_lines(&e))?;
         let palette = formats.load::<PaletteDef>(&bundle, PALETTE_RON);
         let patterns = formats.load::<PatternMapDef>(&bundle, map);
         Ok(OneBitSkin::new(
@@ -496,14 +496,14 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         self.one_bit.map(|map| self.one_bit_skin(map))
     }
 
-    /// Its files, baked as `BasicGame::bake` says and read back with
-    /// `BasicData::formats`, the same on every target.
+    /// Its files, baked as `BasicGame::bake` says and read back with its
+    /// formats (`BasicGame::format_set`), the same on every target.
     fn bake(&self, target: Option<&str>) -> Result<GameBake, String> {
         let _ = target;
         Ok(GameBake::new(
             self.game.bake(),
             self.game.bundle(),
-            BasicData::<A, T>::formats(),
+            self.game.format_set().map_err(|e| in_lines(&e))?,
         ))
     }
 }

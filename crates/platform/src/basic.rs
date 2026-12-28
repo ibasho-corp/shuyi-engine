@@ -15,6 +15,7 @@ use core::fmt::{self, Debug};
 
 use shuyi_assets::ContentError;
 use shuyi_assets::bundle::{Bundle, Layer};
+use shuyi_assets::format::{Formats, RegisterError};
 use shuyi_assets::keymap::ActionSet;
 use shuyi_assets::pack::Bake;
 use shuyi_core::Made;
@@ -44,6 +45,10 @@ pub type Screens<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Vec<Box<dyn Screen<Bas
 /// part (`ctx.game.own`): `|_| shuyi::enabled_modules()`, for those its
 /// features turn on.
 pub type Modules<A, T> = fn(&Ctx<BasicData<A, T>>) -> Vec<Box<dyn Module<BasicData<A, T>>>>;
+
+/// What adds a game's or its modules' formats to a set
+/// ([`BasicGame::formats`]).
+type AddFormats = fn(&mut Formats) -> Result<(), RegisterError>;
 
 /// The console of a game that doesn't say: 48 × 24 cells of 8 × 16 pixels.
 pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
@@ -125,6 +130,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     /// Its private files, read before every other layer, if it has them.
     private: Option<Layer>,
     own: Own<T>,
+    /// What adds its formats, if it has its own.
+    formats: Option<AddFormats>,
     first: First<A, T>,
     console: ConsoleSpec,
     screens: Option<Screens<A, T>>,
@@ -190,6 +197,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             over: None,
             private: None,
             own,
+            formats: None,
             first,
             console: BASIC_CONSOLE,
             screens: None,
@@ -202,6 +210,62 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             pause_over: None,
             controller: true,
         }
+    }
+
+    /// The same game, reading with the formats and import settings `add`
+    /// adds to the engine's ([`BasicData::formats`]): its own, or a
+    /// module's (`[package.metadata.shuyi]`'s `formats`). None until said,
+    /// and a second call replaces the first's; a game with several adds them
+    /// all in one function. Its data, its bake and its one-bit skin read with
+    /// [`format_set`](Self::format_set), so a file of a registered format or
+    /// section is read the same everywhere; an error `add` gives is a
+    /// problem of each.
+    ///
+    /// Its own part is read by a function that gets the bundle alone
+    /// ([`Own`]): one that reads a file of such a format asks the game for
+    /// the set.
+    ///
+    /// ```
+    /// use shuyi_platform::prelude::*;
+    /// use shuyi_assets::format::{Formats, RegisterError};
+    /// use shuyi_assets::image::PngInfo;
+    ///
+    /// /// What a module's `formats` does: here, PNG under its own id.
+    /// fn module(formats: &mut Formats) -> Result<(), RegisterError> {
+    ///     formats.replace(PngInfo).map(drop)
+    /// }
+    ///
+    /// # struct Hello;
+    /// # impl Screen<BasicData<UiAction>> for Hello {
+    /// #     fn name(&self) -> &'static str { "hello" }
+    /// #     fn update(&mut self, _: &mut Ctx<BasicData<UiAction>>, _: &FrameInput<UiAction>)
+    /// #         -> Transition<BasicData<UiAction>> { Transition::None }
+    /// #     fn draw(&self, _: &Ctx<BasicData<UiAction>>, _: &mut GlyphBuffer) {}
+    /// # }
+    /// const APP: AppInfo = AppInfo::new("Hello", "com.example.hello", "0.1.0");
+    /// static FILES: &[(&str, &[u8])] = &[];
+    /// let game: BasicGame<UiAction> =
+    ///     BasicGame::new(APP, Layer::table("files", FILES), |_| Box::new(Hello))
+    ///         .formats(module);
+    /// assert!(game.format_set().is_ok());
+    /// ```
+    #[must_use]
+    pub fn formats(mut self, add: fn(&mut Formats) -> Result<(), RegisterError>) -> Self {
+        self.formats = Some(add);
+        self
+    }
+
+    /// The formats it reads with: [`BasicData::formats`], then what
+    /// [`formats`](Self::formats) adds; or why that couldn't be added.
+    pub fn format_set(&self) -> Result<Formats, Vec<ContentError>> {
+        let mut formats = BasicData::<A, T>::formats();
+        if let Some(add) = self.formats {
+            add(&mut formats).map_err(|e| {
+                let message = format!("the game's formats (BasicGame::formats): {e}");
+                vec![ContentError::new(self.files.name, message)]
+            })?;
+        }
+        Ok(formats)
     }
 
     /// The same game, doing `policy` without focus ([`Start::background`]):
@@ -386,7 +450,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         if let Some(why) = self.unreadable {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
-        let data = BasicData::load(self.bundle(), self.console, self.own)?;
+        let formats = self.format_set()?;
+        let data = BasicData::load_with(self.bundle(), self.console, self.own, formats)?;
         let data = data.scale(self.scale_mode());
         Ok(if self.controller {
             data
@@ -458,7 +523,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// What a pack of its files bakes ([`BasicData::bake`]), stamped
     /// [`pack_stamp`](Self::pack_stamp): what `cargo shuyi bake` and a
     /// release export write, and what its data reads back
-    /// ([`BasicData::formats`]).
+    /// ([`format_set`](Self::format_set)).
     pub fn bake(&self) -> Bake {
         BasicData::<A, T>::bake(self.pack_stamp())
     }

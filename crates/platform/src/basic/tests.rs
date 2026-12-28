@@ -21,6 +21,8 @@ use crate::harness::{FRAME_DT, Harness};
 use crate::headless::{HeadlessPlatform, Presented};
 use crate::platform::Millis;
 
+/// The formats a game adds, and its own part's pictures.
+mod formats;
 /// Its pack arriving in parts, as a web page streams it.
 mod streamed;
 

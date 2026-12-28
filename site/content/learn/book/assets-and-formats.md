@@ -422,6 +422,10 @@ same bytes into the same asset on every platform. The engine's [formats
 page](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md) walks through
 one, with its tests, and lists the built-in formats.
 
+On the short path, `BasicGame`'s `.formats(add)` registers formats and
+[sections](#settings-beside-a-file) for its data, its bake and `check`. The function reading
+the game's own part asks for the set with `format_set()`.
+
 ## Settings beside a file
 
 Some choices differ from one file to the next: how a picture is made one-bit, which
