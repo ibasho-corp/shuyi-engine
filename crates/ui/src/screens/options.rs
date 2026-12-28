@@ -79,6 +79,9 @@ pub const ON_OFF: [&str; 2] = ["options.value.off", "options.value.on"];
 pub const HELP_CHANGE: &str = "options.help.change";
 /// Text key of the Fullscreen row's name ([`OptionRow::fullscreen`]).
 pub const FULLSCREEN_ROW: &str = "options.row.fullscreen";
+/// Text key of the Show frame rate row's name
+/// ([`OptionRow::show_frame_rate`]).
+pub const SHOW_FRAME_RATE_ROW: &str = "options.row.show_frame_rate";
 /// Text key of the help line on a volume.
 pub const HELP_VOLUME: &str = "options.help.volume";
 /// Text key of the help line while the volume box is open on a
@@ -454,6 +457,19 @@ impl<G: GameData> OptionRow<G> {
             RowValue::Toggle {
                 get: |ctx| ctx.settings().fullscreen,
                 set: |ctx, on| ctx.preview_settings(|s| s.fullscreen = on),
+            },
+        )
+    }
+
+    /// Whether the frame shows the frames a second in its top-right corner
+    /// (in the settings,
+    /// [`Settings::show_frame_rate`](crate::settings::Settings::show_frame_rate)).
+    pub fn show_frame_rate() -> Self {
+        Self::new(
+            SHOW_FRAME_RATE_ROW,
+            RowValue::Toggle {
+                get: |ctx| ctx.settings().show_frame_rate,
+                set: |ctx, on| ctx.preview_settings(|s| s.show_frame_rate = on),
             },
         )
     }

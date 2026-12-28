@@ -331,7 +331,13 @@ pub struct Game<G: GameData> {
     /// The frame's shake playing and flash showing ([`Ctx::shake`],
     /// [`Ctx::flash`]).
     effects: Effects,
+    /// The frame rate line's number while the player has it on: when it
+    /// was taken ([`Ctx::clock_ms`]) and the frames a second.
+    frame_rate: Option<(u64, u16)>,
 }
+
+/// How long the frame rate line keeps a number before it takes the next.
+const FRAME_RATE_MS: u64 = 1000;
 
 /// A screen transition look playing: the look, the frame shown before it
 /// (the screens' drawing alone), and the clock's milliseconds when it
@@ -411,6 +417,7 @@ impl<G: GameData> Game<G> {
             look: None,
             stack_frame: None,
             effects: Effects::default(),
+            frame_rate: None,
         };
         game.stack.own_top(&mut game.ctx);
         game.redraw();
@@ -1245,6 +1252,7 @@ impl<G: GameData> Game<G> {
             }
         }
         self.draw_crank_hint();
+        self.draw_frame_rate(now_ms);
         self.draw_gizmos();
         self.buffer.seal();
     }
@@ -1301,11 +1309,12 @@ impl<G: GameData> Game<G> {
     /// Whether to keep a copy of the screens' drawing for a look that may
     /// start: while idle motion is on (else no look plays) and something
     /// draws over the screens, a module ([`Hook::DrawOver`]), the crank's
-    /// hint or the debug tools' gizmos (else the frame itself is that
+    /// hint, the frame rate line or the debug tools' gizmos (else the frame itself is that
     /// drawing). Only a saving: keeping one always shows the same frames.
     fn keeps_stack_frame(&self) -> bool {
         let draws_over = self.ctx.debug_tools
             || self.ctx.crank_docked
+            || self.ctx.settings().show_frame_rate
             || self
                 .installed
                 .iter()
@@ -1398,6 +1407,41 @@ impl<G: GameData> Game<G> {
         let len = self.buffer.text_cells(hint);
         self.buffer
             .print((width - len).max(0) / 2, y, hint, ink, paper);
+    }
+
+    /// While the player has it on ([`Settings::show_frame_rate`]
+    /// (crate::settings::Settings::show_frame_rate)), prints the measured
+    /// frames a second (`60 fps`, [`Pacing::fps`]) in the top-right
+    /// corner. The number is taken once a second of the clock. There is no
+    /// line before anything was measured, or where the console is too
+    /// narrow for it.
+    fn draw_frame_rate(&mut self, now_ms: u64) {
+        if !self.ctx.settings().show_frame_rate {
+            self.frame_rate = None;
+            return;
+        }
+        let kept = self
+            .frame_rate
+            .filter(|&(at, _)| now_ms >= at && now_ms - at < FRAME_RATE_MS);
+        self.frame_rate = kept.or_else(|| {
+            let fps = self.ctx.pacing()?.fps;
+            (fps > 0).then_some((now_ms, fps))
+        });
+        let Some((_, fps)) = self.frame_rate else {
+            return;
+        };
+        // check-text: a number and its unit, the same in every language
+        let line = format!("{fps} fps");
+        let len = self.buffer.text_cells(&line);
+        let x = i32::from(self.buffer.width()) - len;
+        if x < 0 {
+            return;
+        }
+        let ink = self.ctx.palette.engine(EngineColor::Text);
+        let paper = self.ctx.palette.engine(EngineColor::Panel);
+        self.buffer
+            .fill_rect(Rect::new(x, 0, len, 1), Cell::new(' ', ink, paper));
+        self.buffer.print(x, 0, &line, ink, paper);
     }
 
     /// The top-most screen of type `T` on the stack, if it opts in
@@ -1591,6 +1635,8 @@ fn plays_a_loop<V>(manifest: &AudioManifest, request: &AudioRequest<V>) -> bool 
 }
 
 mod effects;
+#[cfg(test)]
+mod frame_rate_tests;
 #[cfg(test)]
 mod key_caps_tests;
 #[cfg(test)]

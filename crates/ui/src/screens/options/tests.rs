@@ -23,11 +23,12 @@ type OptionsScreen = super::OptionsScreen<Toy>;
 type FrameInput = crate::screen::FrameInput<Action>;
 
 /// The rows' keys, top to bottom (without the toy's level).
-const ROWS: [&str; 15] = [
+const ROWS: [&str; 16] = [
     "options.row.text_speed",
     "toy.speed",
     "options.row.fullscreen",
     "options.row.frame_cap",
+    "options.row.show_frame_rate",
     "options.row.theme",
     "options.row.music_volume",
     "options.row.sound_volume",
