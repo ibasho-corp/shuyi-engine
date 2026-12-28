@@ -176,6 +176,15 @@ into a new ticket.
 
 ## Progress
 
+Paused 2026-12-28, by the conductor (the course winds down for a day). The
+third worker only merged: `origin/main` at c769cf052 is merged in
+(cc73a74e4, no conflicts), and 2247's branch was already in at its tip,
+ca3ee45cc. 2247 had no pull request and its branch wasn't pushed. Nothing
+was built, linted or tested since that merge, so every pass below is from
+before it. Next step: fetch, merge again what moved on `main` and 2247's
+branch, then *Left to do*, step 1. Nothing is pushed, no pull request is
+open, and the run E1922 is still to be ended by whoever finishes it.
+
 Done, all committed:
 
 - The code: `lines.rs`, `table.rs`, `table/{names,places,set,walk}.rs`, with
