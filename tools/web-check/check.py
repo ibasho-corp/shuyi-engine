@@ -524,6 +524,8 @@ def check(
         host, port = server.server_address[:2]
         page.goto(f"http://{host}:{port}/index.html", wait_until="load")
         failures = run(page, mode, record, seconds)
+        if mode == "boot":
+            failures += undecoded(page)
         failures = record.failures() + failures
         if no_black:
             waited(page, "() => window.shuyiFrames.done", NO_BLACK_TIMEOUT)
@@ -565,7 +567,7 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     if mode == "boot":
         failures = not_running(settle(page, seconds))
         page.wait_for_timeout(seconds * 1000)
-        return failures + other_buttons(page) + undecoded(page)
+        return failures + other_buttons(page)
     deadline = time.monotonic() + CAPTURE_TIMEOUT
     while not record.has(DONE):
         if time.monotonic() > deadline:
