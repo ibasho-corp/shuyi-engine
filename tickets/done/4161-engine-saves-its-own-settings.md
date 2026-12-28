@@ -92,32 +92,6 @@ None.
 - Q2 [technical] How is a file from before told apart, and who reads it? | default: it has no `game` field; the engine reads its own fields, and `GameSettings::from_old_ron` the game's | settled by agent: ADR-0268 §4
 - Q3 [fact] Did 2110, 3043 or 4168 already do a part of this? | default: no | settled by doc: all three are in `tickets/open/`
 
-## Progress
-
-Delete this section in the last commit before the pull request.
-
-- **Done:** the code, tests, ADR-0268, the book, the skill, the completion
-  notes and the clauses of 2110, 3043, 3519, 4168 and 4630. `main` is merged
-  at 67b3c9180. At 27993a0a3 the fast gates, clippy over the workspace and
-  the tests of `shuyi-ui`, `hello-grid`, `shuyi-platform` and
-  `book-snippets` passed. The report is filed (E1782).
-- **Pushed:** 27993a0a3 is on origin, by plain git, since `shuyi-crew land`
-  queued this behind 4727's lock (E1787). No pull request is open yet.
-- **Next:** delete this section, commit, push to
-  `HEAD:refs/heads/t4161-engine-saves-its-own-settings`, and open the pull
-  request with the body in
-  `D:/shuyi-engine/.git/shuyi-crew/reports/t4161-pr-body.md` (`pr-body` and
-  `pr-title` passed; its gates block names 27993a0a3). Then the auto-fix
-  switch, one CodeRabbit request after the last push (it adds an ADR), and
-  green checks.
-- **3230 (pull request 1177) lands first:** it shares `ctx.rs`,
-  `skills/shuyi-screen/SKILL.md` and `tools/imports.ron`. A trial merge with
-  its branch had no conflict. Merge `main` after it.
-- **4316** owns the save sections of `saves-and-settings.md`, this ticket
-  *Settings*. Whichever lands second keeps both.
-- **Learned:** a merge commit holds only the resolution of its conflicts
-  (`check-merges`), so any other edit is its own commit.
-
 ## Implementation steps
 
 1. Pick the saved form: old files must read, and the engine's fields must
