@@ -58,6 +58,11 @@
                 // A perspective marker is a unit struct with no field: it names a kind of
                 // stage in a type and holds nothing, so it has nothing to grow (ADR-0009 §3).
                 "shuyi_core::perspective::TopDown", "shuyi_core::perspective::TopDownGrid",
+
+                // Where a drawn path goes wrong and how (ticket 2151): the
+                // tile's place and the kind are all of it. A new way to go
+                // wrong is a new `StepErrorKind`, which is non-exhaustive.
+                "shuyi_core::StepError", "shuyi_core::path::StepError", "shuyi_core::prelude::StepError",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
