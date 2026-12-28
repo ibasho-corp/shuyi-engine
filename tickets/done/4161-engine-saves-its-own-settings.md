@@ -160,6 +160,9 @@ None.
   for `GameSettings` and `Settings::from_ron`: one implementation, and
   calls whose signature stays. Its pull request that moves the pin follows
   the migration below.
+- The book's chapter 7 was over its word cap with the new section, so what
+  `max_copies` and `max_voices` cut is now told by a link to
+  `docs/formats.md`, which already said it, and the cap stays.
 - Guides: none, this adds no direction, module or move.
 
 Guard: `write` and `read` in `crates/ui/src/settings/saved.rs` take `Settings` apart and build it with no `..`, so a setting that isn't saved doesn't compile; `every_setting_is_saved_and_reads_back` checks each one off its default, for `()` and the toy. `discard_after_a_profile_switch_leaves_each_profile_its_own_settings` guards the second fault.
