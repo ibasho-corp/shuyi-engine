@@ -244,6 +244,8 @@ for the glyph skin); `paint` gets the buffer.
 form. It was asked where a new engine setting is saved after its change:
 read its ticket and its PR body before step 2, as the *Design* line on the
 saved forms describes the code before it.
+4630 (a frame rate line) edits `crates/ui/src/game.rs` and
+`examples/hello-grid/` and lands first: its line must fit the second size.
 
 ## Completion notes
 
