@@ -96,6 +96,9 @@ None.
 
 - **Either order with 4606:** if 4606 is done, a line reaches the sink as
   it is logged, and folds there the same; if not, nothing to do.
+- **Either order with 4632** (the log's last line says how the run ended):
+  if 4632 is done, the lines still held are written before that line; if
+  not, nothing to do (4632 writes them before it).
 
 ## Implementation steps
 

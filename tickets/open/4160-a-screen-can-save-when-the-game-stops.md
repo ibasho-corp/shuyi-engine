@@ -60,6 +60,9 @@ None.
 - **Either order with 3043:** if 3043 is done, its `Suspend` for a hidden
   tab calls the method like any other. If not, 3043 needs no call of its
   own.
+- **Either order with 4633** (the system ends the session): if 4633 is
+  done, a test shows the method called for its `QuitRequested`. If not,
+  nothing to do (4633 sends that same event).
 - **Either order with 3276:** if 3276 is done, its save on a stop moves
   into this method. If not, 3276 uses it.
 - **Either order with 3294:** if 3294 is done, `Holder` forwards the

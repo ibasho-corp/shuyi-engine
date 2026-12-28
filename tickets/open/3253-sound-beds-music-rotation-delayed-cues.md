@@ -66,6 +66,8 @@ first, its `AmbienceSound` (the looped sound of a weather preset) is
 rebuilt on this ticket's `SoundBed`. If not, nothing to do: 2370 uses
 `SoundBed` for its sound when it is unparked.
 
+Amended 2026-12-28 (game#1658): a bed goes on fading while no screen plays it.
+
 ## Nick input
 
 None.
@@ -86,6 +88,11 @@ None.
       forgotten.
   - `leave(&mut self, audio, owner)`: the bed this owner started fades
     out; another owner's bed plays on.
+  - `tick(&mut self, audio, dt)`: goes on with the fade the bed is in
+    toward its last target, for a frame in which no screen called `play`
+    (a screen with no bed on top, a loading card). A frame with both moves
+    the fade once. Without it a bed left half way through a hush stays
+    half loud until a screen plays it again.
   - `cue()` and `with_fade_s(f32)`; the default fade is 0.5 s.
   - A bad `dt` counts as 0 (`frame_seconds`).
 - `audio::Rotation` (`#[non_exhaustive]`), built by
@@ -149,6 +156,9 @@ None.
       requests).
 - [ ] `SoundBed::leave` by an owner that didn't start the bed changes
       nothing.
+- [ ] A bed hushed half way, then only `tick`ed for the rest of the fade,
+      ends at volume 0; brought back, then only `tick`ed, at full volume.
+      `play` and `tick` in one frame move it by one frame.
 - [ ] A `Rotation` of tracks 10 s and 20 s long, with a 3 s fade-out and
       a 5 s quiet gap, asks for `Stop` at 7 s and plays the second track
       at 15 s (10 s of track, then the gap).

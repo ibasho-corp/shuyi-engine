@@ -67,6 +67,8 @@ None.
 
 **Out (do not do):**
 - Reordering items to make longer runs. Items draw in key order (ADR-0196).
+  4626, which waits for this ticket, lets items that don't overlap change
+  places.
 - One page for all of a game's pictures: ADR-0136 §2 chose one texture an
   image.
 - The size of a draw call's buffers (4166).

@@ -48,16 +48,23 @@ A request from the game.
      of `widgets::Ask`, which draws over another screen.
    - `screens::language::LanguageScreen`: every language
      `Ctx::languages_offered` gives, the one in use focused, picked and
-     saved to `settings.language`, then popped. A pack whose
+     saved to `settings.language`, then popped. It takes an optional help
+     key (`.with_help(key)`), a line under the list, and a painter of the
+     game's (`.painted_by`), as `QuestionScreen` does. A pack whose
      `LangInfo::made_by` is `MadeBy::Machine` shows its own
      `language.machine_note` text after its name; `OptionRow::language()`
      shows the same note, so a game needs no row of its own.
    - `language::asks(ctx)`: no language saved yet and a pack to pick
-     besides the source, for the game's start to decide.
+     besides the source, for the game's start to decide. The debug
+     language (`GameData::debug_lang`) is no pack to pick, with the debug
+     tools on either.
 5. **An example from a game that isn't tactics:** a visual novel asks
    "Play with voices?" and "Skip text you have read?" before its first
    scene, and a farming game translated by machine into three languages
    asks for one at first launch, marked so the player knows.
+
+Amended 2026-12-28 (game#1418): the language screen takes a help line and a
+painter, and the debug language doesn't make it ask.
 
 ## Nick input
 
@@ -106,7 +113,11 @@ None.
       names, the machine-made one with its note, focused on the one in
       use; picking one saves it and pops.
 - [ ] `OptionRow::language()` shows the same note.
-- [ ] `asks` is false once a language is saved, and with no pack.
+- [ ] `LanguageScreen` with a help key shows its text under the list, and
+      with `.painted_by` the game's painter gets its view; without either it
+      shows as before.
+- [ ] `asks` is false once a language is saved, with no pack, and with the
+      debug language alone, debug tools on.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -114,7 +125,8 @@ None.
 
 ## Tests required
 
-- Unit: picks, cancel, focus, the note, `asks`.
+- Unit: picks, cancel, focus, the note, the help line, the painter,
+  `asks`.
 - Snapshot: both screens, 100 × 32.
 
 ## Completion notes

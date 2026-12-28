@@ -118,6 +118,11 @@ None.
   reload errors.
 - Changing how anything is drawn. The counts describe today's renderer.
 
+**Either order with 4628** (the clear colour costs no quad): if 4628 is
+done, no frame has the clear rectangle: take it out of each count worked
+out here, and add one quad for each black bar around the console. If not,
+the counts are as written, and 4628 lowers them.
+
 **Either order with 3228:** if 3228 is done, the `lights` frame of the
 stress example draws its images through 3228's light material: its
 uploads are 0 once the plain images are up, and the counter counts the
@@ -149,6 +154,13 @@ budget).
 **Either order with 4620:** if 4620 is done, `upload_bytes` counts the
 rectangle uploaded, not width × height × 4. If not, nothing to do (4620
 changes it).
+
+**Either order with 4626:** if 4626 is done, add a `grid` frame (48 entries
+side by side, each a back, a picture, a name and a count from four
+textures, painted entry by entry: 4 draw calls besides the clear
+rectangle's), lay the sprites of `interleaved` so that each overlaps the
+one before it, which keeps its count, and set Hello, Grid's budget from the
+counts of that day. If not, nothing to do (4626 does all three).
 
 **Either order with 3340:** if 3340 is done, time the stress example
 too. It is an example, not a game, so `cargo shuyi bench --wall` can't

@@ -174,6 +174,10 @@ None.
     screen (`TargetProfile`'s `input.pointer`, `input.touch`); its
     keyboard and buttons don't count.
 
+- **Either order with 2438** (a game that takes no pointer): if 2438 is
+  done, `check` refuses a game that says both, naming the two statements;
+  if not, nothing to do (2438 adds that refusal).
+
 **Out (do not do):**
 - Making each engine screen usable by the pointer alone: 4134 (the Back
   mark, the yes/no answers, the volume box).

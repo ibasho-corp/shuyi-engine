@@ -62,6 +62,8 @@ Amended 2026-12-22 (audit): the screen has the name the ship bar looks
 for, starts stopped under reduced motion and scrolls by the wheel, and it
 lands before the new game's title, so nobody writes a stand-in for it.
 
+Amended 2026-12-28 (game#0907): a section of plain text among the groups.
+
 ## Nick input
 
 None.
@@ -95,6 +97,14 @@ None.
   (asked for once on the first update; none by default),
   `.rolling(row_secs, rest_secs)`, and `.painted_by(paint, layout)`
   like `ProfilesScreen::painted_by`.
+- **A section of plain text:** `.with_section(CreditsPlace, heading,
+  lines)`, with `CreditsPlace` one of `First`, `Before(CreditGroup)`,
+  `After(CreditGroup)` and `Last`: a heading and lines of the game's own
+  words (who made the game, a thank-you, how something was made), by text
+  key. It scrolls with the list, its lines are wrapped as an entry's title
+  is, and it has a `CreditRowKind` of its own, so a painter can tell it
+  apart. Several at one place keep the order given. A list with a section
+  and no credits shows the section, not `credits.none`.
 - `CreditsLayout` (rows shown, wrap width per `CreditRowKind`) and
   `glyph::layout(ConsoleSpec)`: a panel 2 cells in from each side and
   3 rows shorter than the console, so 100 × 32 gives 25 rows and
@@ -166,6 +176,9 @@ one-bit painters; if not, nothing to do (2371 adds it with the others).
       Confirm then rolls the list.
 - [ ] A notch of the wheel moves the list one row and stops it rolling.
 - [ ] An empty `Credits` shows `credits.none`.
+- [ ] A section at `First` is above the first group's heading, one
+      `Before` and one `After` a group stand beside it, a long line wraps,
+      and a section alone rolls with no `credits.none`.
 - [ ] `.with_music("m")` asks for `m` once; without it, no music request.
 - [ ] Snapshots of the glyph look at 100 × 32 and 50 × 15.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -174,7 +187,7 @@ one-bit painters; if not, nothing to do (2371 adds it with the others).
 ## Tests required
 
 - Unit: rows, wrapping, scrolling, the wheel, rolling, reduced motion,
-  an empty list, actions, sounds, music,
+  an empty list, a section at each place, actions, sounds, music,
   view and help, on a toy context. Snapshot: the glyph look at two sizes.
 
 ## Completion notes

@@ -66,6 +66,11 @@ offers: it pops a bucket in `(y, x)` order as `Reach` does, and the oracle
 test compares its steps too; if not, nothing to do (4318 adds that form
 over this queue).
 
+**Either order with 4343** (a rule for each step): if 4343 is done, the
+bucket queue asks its rule with both ends of the step, and the oracle test
+runs over one-way steps too; if not, nothing to do (4343 puts its rule
+under this queue).
+
 Amended 2026-12-22 (audit): the `Square4` FIFO is dropped, since it changes paths, and `GoalDistance`'s goal scan is in scope.
 
 ## Nick input
