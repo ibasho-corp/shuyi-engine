@@ -606,7 +606,7 @@ fn join(fields: &[String]) -> String {
 }
 
 #[test]
-fn the_repositorys_own_profile_is_watched() {
+fn the_engines_own_profile_is_watched() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_eq!(check_profile(&root), Vec::<String>::new());
     assert_eq!(
