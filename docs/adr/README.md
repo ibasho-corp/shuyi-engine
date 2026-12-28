@@ -163,7 +163,7 @@ newer ADR's forward line.
 | [0131](0131-a-texts-form-learned-at-load.md) | A language text's form is learned when it loads and kept, a parse on byte ranges | Accepted; amended by ADR-0132 (a fill copies none of its values; its last consequence is done) |
 | [0132](0132-a-messages-walk-borrows-its-values.md) | A message's walk borrows its values, lent through a callback | Accepted |
 | [0133](0133-a-release-publishes-nowhere-by-default-debug-files-in-a-draft-sealed-packages.md) | A game's release publishes nowhere by default, keeps its debug files in a draft of their own, and hands a public game's packages between jobs sealed | Accepted |
-| [0134](0134-pointing-in-turn-games-and-screens.md) | Pointing in turn games and screens: UI input from hit areas the painter records, never in a command, never required | Accepted; amended by ADR-0213 (only the primary button points; the others are keys a keymap binds) |
+| [0134](0134-pointing-in-turn-games-and-screens.md) | Pointing in turn games and screens: UI input from hit areas the painter records, never in a command, never required | Accepted; amended by ADR-0213 (only the primary button points; the others are keys a keymap binds); extended by ADR-0266 §3 (a painter records its hits under the widget's `key`, inside the rectangle it is given) |
 | [0135](0135-the-bots-data-as-files.md) | The bots' data as files: personas are a planner's, every settings type refuses unknown fields and has a schema, and a try's bots draw from a seed of their own | Accepted |
 | [0136](0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md) | Replacing macroquad: shuyi-gpu, our 2D batcher over wgpu; winit in shuyi-app behind a feature; the web build on wasm-bindgen | Accepted |
 | [0137](0137-a-tracks-loop-region-is-the-cues-or-its-files-played-by-the-backend-and-the-clock-told-where-it-is.md) | A track's loop region is the cue's or its file's, played by the backend, and the clock told where it is | Accepted |
@@ -293,6 +293,7 @@ newer ADR's forward line.
 | [0263](0263-the-heap-counter-counts-in-a-lane-for-each-thread.md) | The heap counter counts in a lane for each thread, summed when read | Accepted |
 | [0264](0264-a-new-feature-is-a-minor-release.md) | Before 1.0 a new feature makes a minor release, and a patch holds bug fixes alone | Accepted |
 | [0265](0265-release-api-checked-against-crates-io.md) | Each release checked against the last version on crates.io | Accepted |
+| [0266](0266-one-contract-for-every-widget.md) | One contract for every widget: measure, input, kept directions and paint, the same for the engine's and a game's own | Accepted |
 | [0267](0267-the-browser-asked-about-every-sound-at-once.md) | The browser is asked about every sound at once, and never about a WAV the engine wrote | Accepted |
 
 <!-- /adr-index -->
