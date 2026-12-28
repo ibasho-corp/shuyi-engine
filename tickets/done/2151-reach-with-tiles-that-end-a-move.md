@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 2151 — Reach with tiles that end a move, and a drawn path's cost
@@ -121,23 +121,23 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a 5 × 5 open grid, budget 4, with the ring around (2, 2)
+- [x] On a 5 × 5 open grid, budget 4, with the ring around (2, 2)
       stopping: those tiles are in the reach and end their paths, and
       no tile past them is reached through them.
-- [ ] A stopping tile reachable from two neighbours at equal cost is
+- [x] A stopping tile reachable from two neighbours at equal cost is
       entered from the first in `Dir::ALL`, read from the side the game
       reads it, in a case where the smallest `(y, x)` would be the other.
-- [ ] A start that is itself a stopping tile can be left.
-- [ ] Eight-way with `Diagonals::OCTILE`: a stopping tile is entered by a
+- [x] A start that is itself a stopping tile can be left.
+- [x] Eight-way with `Diagonals::OCTILE`: a stopping tile is entered by a
       diagonal at 14 times its cost, and never past a closed corner.
-- [ ] `walk_cost` on a path that leaves a stopping tile fails with
+- [x] `walk_cost` on a path that leaves a stopping tile fails with
       `kind: Stopped` and the index of that tile; a diagonal step with
       `NotAdjacent`; a closed tile with `Closed`.
-- [ ] The property test passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The property test passes.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -146,4 +146,12 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `shuyi_core::path` has `reachable_with_stops` and `walk_cost`, each with
+  an `_on` form, `Reach::is_stop`, `StepError` and `StepErrorKind`.
+- **Tie order:** the game's search reads `Dir::ALL` from the stopping tile
+  towards the neighbour (`pos.step(dir)`), so the engine does too.
+- `walk_cost` takes no map size: `cost` answers `None` off the map.
+- `Breaking: none`.
+- `Book:` no chapter of the book covers the grid kit; the doctest, the
+  `shuyi-stage-grid` skill and `docs/guides/top-down-grid.md` carry it.
+- The game's PR that moves the pin (game#1419) follows.
