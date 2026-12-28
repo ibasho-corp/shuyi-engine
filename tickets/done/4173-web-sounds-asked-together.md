@@ -193,18 +193,36 @@ Deviations:
   frame that drew or cleared something: a frame that does neither (4167's)
   keeps its picture.
 - `Vets` keeps a queue, the asks out and the answers, not one entry of three
-  states per file. A file that isn't there when it is its turn is dropped
-  with no answer, so it holds nothing up, and `load_sound_file` then says so
-  or asks about it itself.
+  states per file. A file that isn't there when it is its turn is looked for
+  again at each poll and holds nothing up; `load_sound_file` says it is
+  missing if it never came.
+- `answer(name)` is `take(name)`: it gives the bytes the browser read, which
+  the bank gets with no second read of the game's hook.
 - The refusal was tested over a fake browser and the real `Player`, not with
   a damaged file in a real page.
 - Two ADR sections are amended, in ADR-0267: ADR-0075's, and ADR-0053 §1 for
   the new way `boot` fails.
 
+CodeRabbit's review of the pull request had four findings, and all four held:
+
+- The bytes were read again after the browser approved them. They are kept
+  now (`the_bank_gets_the_very_bytes_the_browser_read`).
+- A file that came late was asked about alone inside `Macroquad::start`, over
+  a black canvas. It is asked about in the same wait now
+  (`a_file_that_comes_while_others_are_out_is_waited_for_too`).
+- `boot` passed a page that showed its last picture while it waited for the
+  browser for good. It fails on a decode with no answer now (the `undecoded`
+  fixture, and a scratch Snake with two `.wav` sounds and a decoder that
+  never settles: the old checker passed both). No example has a `.wav` or
+  `.ogg` sound, so none of their boots waited on one.
+- The `black-frame` fixture failed at five frames a second. The watch now
+  reads ten painted frames at least, on the examples too.
+
 Guard: `check.py boot --no-black` on every example in the `web-render` job,
-and its red fixture `tools/web-check/fixtures/black-frame`; natively
-`forty_files_take_three_rounds_of_sixteen` and
-`what_the_engine_decodes_itself_is_never_asked_about`.
+and its red fixtures `tools/web-check/fixtures/black-frame` and `undecoded`;
+natively `forty_files_take_three_rounds_of_sixteen`,
+`what_the_engine_decodes_itself_is_never_asked_about` and the two tests
+named above.
 
 Behaviour: shuyi-app: a web game's canvas no longer goes black while its sounds load; a game with `.wav` or `.ogg` sounds shows its first picture, and steps nothing, for the few frames the browser takes to answer about them all, and one whose sounds are all `.sfx.ron`, `.flac` or `.mp3` files waits for nothing.
 

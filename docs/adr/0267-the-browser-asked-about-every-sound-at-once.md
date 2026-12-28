@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-28
 - **Related tickets:** 4173 (this); 4174, 4175, 4618, 4167
-- **Amends:** ADR-0075 (its *What the web hands the adapters*: which files are asked about, and when); ADR-0053 §1 (`boot` can fail on a black frame)
+- **Amends:** ADR-0075 (its *What the web hands the adapters*: which files are asked about, and when); ADR-0053 §1 (`boot` can fail on a black frame, and fails on a decode with no answer)
 - **Governs:** `crates/app/src/audio/in_house/vets.rs`,
   `crates/app/src/audio/in_house.rs`, `tools/web-check/check.py`
 
@@ -34,17 +34,24 @@ our own code rendered. Asking the browser about it protects nothing.
 3. **While answers are out,** `run` shows the game's last picture again each
    frame, holds the input for the game's next frame and copies the pack's
    chunks. The game steps nothing, so no sound or music it asks for in its
-   first frames is lost.
-4. **Then the sounds load in one go**, by those answers. A refused file is
-   the player's warning, as before. A file nobody asked about (its bytes
-   came after the asking) still waits for its own answer.
+   first frames is lost. A file that wasn't there when its turn came is
+   looked for again each frame, and asked about if it came. One still
+   missing when the last answer is in is not waited for.
+4. **Then the sounds load in one go**, by those answers, from the very bytes
+   the browser was asked about: a game's own hook may hand over others the
+   next time. A refused file is the player's warning, as before, and so is
+   one that wasn't there. No sound of the manifest is asked about after this
+   point; another caller's file, that nobody asked about, waits for its own
+   answer.
 5. **One place per file:** `InHouse` keeps the place in the bank of each
    sound file it loaded, and the cues that name one file share it, each with
    a rate and voices of its own.
 6. **The guard:** `check.py boot --no-black` reads the canvas after each
    frame that painted it, and fails on one of a single colour in the three
-   seconds after the first picture. The `web-render` job boots every example
-   with it.
+   seconds after the first picture (or in its first ten painted frames, on
+   a runner too slow for that). The `web-render` job boots every example
+   with it. As a game that waits for the browser now shows a picture, every
+   `boot` also fails while a decode the page asked for has no answer.
 
 ## Consequences
 

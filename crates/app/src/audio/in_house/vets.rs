@@ -7,7 +7,11 @@
 //!
 //! A file this engine turns into a WAV itself (`decodes_to_wav`) is never asked about:
 //! what reaches the mixer is our own writing, not the file.
+//!
+//! What the browser read is what the mixer gets: the bytes asked about are kept for
+//! the load, as a game's own hook may hand over others the next time it is asked.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 use shuyi_assets::audio::{Files, decodes_to_wav};
@@ -23,15 +27,31 @@ pub(super) trait Browser {
     fn answer(&self, number: u32) -> Option<bool>;
 }
 
+/// A sound file's bytes, as the game's hook handed them over.
+type Bytes = Cow<'static, [u8]>;
+
+/// What is known of a file that was asked about.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Answer {
+    /// The browser read it: the very bytes it read.
+    Read(Bytes),
+    /// The browser refused it.
+    Refused,
+    /// It wasn't there, the last time it was looked for.
+    Absent,
+}
+
 /// The files asked about, by name.
 #[derive(Default)]
 pub(super) struct Vets {
     /// Those waiting for one of the [`MOST_OUT`], in the order they came.
     queued: VecDeque<String>,
-    /// The asks out, by their number.
-    out: Vec<(u32, String)>,
-    /// Whether the browser could read each file it answered about.
-    answered: BTreeMap<String, bool>,
+    /// Those that weren't there when their turn came: looked for again at each poll.
+    absent: Vec<String>,
+    /// The asks out, by their number, with the bytes asked about.
+    out: Vec<(u32, String, Bytes)>,
+    /// The bytes of each file the browser read, and `None` for one it refused.
+    answered: BTreeMap<String, Option<Bytes>>,
 }
 
 impl Vets {
@@ -46,7 +66,8 @@ impl Vets {
         for name in names {
             let known = self.answered.contains_key(name)
                 || self.queued.iter().any(|queued| queued == name)
-                || self.out.iter().any(|(_, out)| out == name);
+                || self.absent.iter().any(|absent| absent == name)
+                || self.out.iter().any(|(_, out, _)| out == name);
             if !known && !decodes_to_wav(name) {
                 self.queued.push_back(name.to_owned());
             }
@@ -54,38 +75,53 @@ impl Vets {
         self.top_up(files, browser);
     }
 
-    /// Takes the answers that came, and asks about as many files more.
+    /// Takes the answers that came, and asks about as many files more, those that
+    /// weren't there before included.
     pub(super) fn poll(&mut self, files: &Files<'_>, browser: &mut impl Browser) {
-        let answered = &mut self.answered;
-        self.out.retain(|(number, name)| {
-            let answer = browser.answer(*number);
-            if let Some(read) = answer {
-                answered.insert(name.clone(), read);
+        for (number, name, bytes) in std::mem::take(&mut self.out) {
+            match browser.answer(number) {
+                Some(read) => {
+                    self.answered.insert(name, read.then_some(bytes));
+                }
+                None => self.out.push((number, name, bytes)),
             }
-            answer.is_none()
-        });
+        }
+        self.queued.extend(self.absent.drain(..));
         self.top_up(files, browser);
     }
 
-    /// Whether an answer is still to come.
+    /// Whether an answer is still to come. A file that isn't there holds nothing up:
+    /// it was looked for in the last poll.
     pub(super) fn pending(&self) -> bool {
         !self.out.is_empty() || !self.queued.is_empty()
     }
 
-    /// Whether the browser could read the file `name`: `None` if it wasn't asked, or
-    /// hasn't answered.
-    pub(super) fn answer(&self, name: &str) -> Option<bool> {
-        self.answered.get(name).copied()
+    /// What is known of the file `name`, its bytes given away: `None` if it wasn't
+    /// asked about, or has no answer yet.
+    pub(super) fn take(&mut self, name: &str) -> Option<Answer> {
+        if self.absent.iter().any(|absent| absent == name) {
+            return Some(Answer::Absent);
+        }
+        if self.answered.get(name)?.is_none() {
+            return Some(Answer::Refused);
+        }
+        self.answered.remove(name)?.map(Answer::Read)
     }
 
-    /// Asks about the next files while there is room. One that isn't there is dropped
-    /// with no answer: whoever loads it finds that out, or asks itself if it came since.
+    /// Keeps `bytes`, which [`take`](Self::take) gave and the bank didn't, for the next
+    /// cue of the file `name`: the browser isn't asked about them again.
+    pub(super) fn put_back(&mut self, name: &str, bytes: Bytes) {
+        self.answered.insert(name.to_owned(), Some(bytes));
+    }
+
+    /// Asks about the next files while there is room.
     fn top_up(&mut self, files: &Files<'_>, browser: &mut impl Browser) {
         while self.out.len() < MOST_OUT
             && let Some(name) = self.queued.pop_front()
         {
-            if let Some(bytes) = (files.sound)(&name) {
-                self.out.push((browser.ask(&bytes), name));
+            match (files.sound)(&name) {
+                Some(bytes) => self.out.push((browser.ask(&bytes), name, bytes)),
+                None => self.absent.push(name),
             }
         }
     }
@@ -93,7 +129,7 @@ impl Vets {
 
 #[cfg(test)]
 mod tests {
-    use std::borrow::Cow;
+    use std::cell::Cell;
 
     use super::*;
 
@@ -142,6 +178,11 @@ mod tests {
         }
     }
 
+    /// The answer about a file that reads.
+    fn read() -> Answer {
+        Answer::Read(Cow::Borrowed(b"sound"))
+    }
+
     fn files() -> Files<'static> {
         Files::new(&sound, &|name| name.to_owned(), &|_| false, "music")
     }
@@ -161,7 +202,7 @@ mod tests {
         }
         assert_eq!(polls, 3 * TAKES);
         assert_eq!(browser.asked.len(), 40);
-        assert!(names.iter().all(|name| vets.answer(name) == Some(true)));
+        assert!(names.iter().all(|name| vets.take(name) == Some(read())));
     }
 
     #[test]
@@ -181,14 +222,18 @@ mod tests {
         vets.ask(["broken.ogg", "a.wav", "a.wav"], &files(), &mut browser);
         vets.ask(["a.wav"], &files(), &mut browser);
         assert_eq!(browser.asked.len(), 2);
-        assert_eq!(vets.answer("a.wav"), None, "not in the frame that asked");
+        assert_eq!(vets.take("a.wav"), None, "not in the frame that asked");
         browser.now = 1;
         vets.poll(&files(), &mut browser);
         assert!(!vets.pending());
-        assert_eq!(vets.answer("a.wav"), Some(true));
-        assert_eq!(vets.answer("broken.ogg"), Some(false));
         vets.ask(["a.wav"], &files(), &mut browser);
         assert_eq!(browser.asked.len(), 2);
+        assert_eq!(vets.take("a.wav"), Some(read()));
+        assert_eq!(vets.take("a.wav"), None, "given away");
+        vets.put_back("a.wav", Cow::Borrowed(b"sound"));
+        assert_eq!(vets.take("a.wav"), Some(read()));
+        assert_eq!(vets.take("broken.ogg"), Some(Answer::Refused));
+        assert_eq!(vets.take("broken.ogg"), Some(Answer::Refused));
     }
 
     #[test]
@@ -196,6 +241,28 @@ mod tests {
         let (mut vets, mut browser) = (Vets::default(), Slow::new(1));
         vets.ask(["missing.wav"], &files(), &mut browser);
         assert!(!vets.pending());
-        assert_eq!(vets.answer("missing.wav"), None);
+        assert_eq!(vets.take("missing.wav"), Some(Answer::Absent));
+    }
+
+    #[test]
+    fn a_file_that_comes_while_others_are_out_is_waited_for_too() {
+        let there = Cell::new(false);
+        let sound = |name: &str| (name != "late.wav" || there.get()).then_some(b"sound".into());
+        let files = Files::new(&sound, &|name| name.to_owned(), &|_| false, "music");
+        let (mut vets, mut browser) = (Vets::default(), Slow::new(2));
+        vets.ask(["late.wav", "a.wav"], &files, &mut browser);
+        assert_eq!(browser.asked.len(), 1);
+        browser.now = 1;
+        vets.poll(&files, &mut browser);
+        there.set(true);
+        browser.now = 2;
+        vets.poll(&files, &mut browser);
+        assert_eq!(vets.take("a.wav"), Some(read()));
+        assert!(vets.pending(), "the late file's answer is out");
+        browser.now = 4;
+        vets.poll(&files, &mut browser);
+        assert!(!vets.pending());
+        assert_eq!(vets.take("late.wav"), Some(read()));
+        assert_eq!(browser.asked.len(), 2);
     }
 }
