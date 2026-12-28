@@ -86,8 +86,10 @@ None.
 - Scene data (2581): the slots screen's view is plain data the `scene`
   operation reads (slot rows, cursor), so a test reads the scene, not cells
   (AGENTS.md rule 9).
-- **Either order with 4316:** if 4316 is done, a slot's save reads through
-  its `read_save` and `SaveError`; if not, 4316 moves the slots onto them.
+- **From 4316 (done):** a slot's save reads through `read_save`
+  (`shuyi_assets::ron`) and answers with `shuyi_core::save::SaveError`:
+  the slots keep no second error type. `KeptSave` (`shuyi_ui::storage`)
+  keeps one save under one key, and holds the writes after a failed read.
 - **Either order with 2110:** if 2110 is done, `list()` reports a slot its
   chain can migrate as `Migratable(v)`, and loading it runs the chain; if
   not, nothing to do (2110 adds that when it lands, its Scope names this

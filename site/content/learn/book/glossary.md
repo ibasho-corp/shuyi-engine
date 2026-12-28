@@ -107,6 +107,7 @@ as the notes in the pages say.
 | Storage | Shuyi | Where saves go, whatever the machine | [Step 7](@/learn/book/box-pusher/07-save.md#where-saves-go), [chapter 7](@/learn/book/saves-and-settings.md#storage) |
 | Profile | Shuyi | One player's saves and settings, kept apart from another's | [Chapter 7](@/learn/book/saves-and-settings.md#profiles) |
 | `SaveFormat`, `SaveHeader` | Shuyi | A save's name and version; reading only that version | [Step 7](@/learn/book/box-pusher/07-save.md#what-is-kept), [chapter 7](@/learn/book/saves-and-settings.md#a-save) |
+| `KeptSave` | Shuyi | One save of the game's own type, read and written in one call each, never written over when it couldn't be read | [Chapter 7](@/learn/book/saves-and-settings.md#a-save) |
 | Save bundle | Shuyi | Several entries of the storage packed into one text file | [Chapter 7](@/learn/book/saves-and-settings.md#bundles) |
 | Harness | Shuyi | Plays your game with no window, for tests | [Step 1](@/learn/book/box-pusher/01-new.md#a-test), [chapter 8](@/learn/book/testing.md#the-harness) |
 | Cue | Shuyi | A sound's name in `files/audio.ron`, which says its file and how loud; the game plays a sound by it | [Step 8](@/learn/book/box-pusher/08-polish.md#sounds), [chapter 3](@/learn/book/assets-and-formats.md) |
@@ -177,7 +178,7 @@ as the notes in the pages say.
 | Ownership, `clone` | Rust | Each value has one owner; a copy | [Step 5](@/learn/book/box-pusher/05-undo.md#history) |
 | Range, `Vec`, vector, indexing | Rust | `0..n`; a list that can grow; `list[2]` | [Step 6](@/learn/book/box-pusher/06-levels.md#the-list), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
 | Match guard, guard | Rust | An arm with `if` | [Step 6](@/learn/book/box-pusher/06-levels.md#a-result), [chapter 6](@/learn/book/games-and-screens.md#asking-the-screen-below) |
-| `let ... else`, let-else | Rust | This must match, or else do this | [Step 8](@/learn/book/box-pusher/08-polish.md#sounds), [chapter 7](@/learn/book/saves-and-settings.md#a-save) |
+| `let ... else`, let-else | Rust | This must match, or else do this | [Step 8](@/learn/book/box-pusher/08-polish.md#sounds), [chapter 7](@/learn/book/saves-and-settings.md#files-the-player-keeps) |
 | Tuple | Rust | Values side by side, `("n", 1)` | [Step 8](@/learn/book/box-pusher/08-polish.md#a-moves-counter), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
 | JSON | Programming | The most common format for programs to exchange data | [Step 9](@/learn/book/box-pusher/09-test.md#the-scene-what-a-program-can-read), [chapter 10](@/learn/book/tools-for-agents.md#one-value-of-the-game) |
 | Feature, `#[cfg]` | Rust | An optional part of a crate; including code only if it's on | [Step 9](@/learn/book/box-pusher/09-test.md#the-game-s-own-tools), [chapter 6](@/learn/book/games-and-screens.md#modules) |

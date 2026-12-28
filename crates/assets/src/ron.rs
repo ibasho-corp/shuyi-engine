@@ -1,5 +1,7 @@
 //! Reading RON assets with `file:line:col` errors. As a format (ADR-0007),
-//! [`Ron`] reads any kind that serde reads: a game's own data tables.
+//! [`Ron`] reads any kind that serde reads: a game's own data tables. A
+//! game's saves are RON too: [`read_save`], [`write_save`], and
+//! [`check_saved_forms`] for its tests.
 use crate::prelude::*;
 
 use core::cell::Cell;
@@ -14,7 +16,10 @@ use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::refused::told;
 use crate::ron_text::{RepeatedKey, repeated_keys};
 
+mod saves;
 mod watch;
+
+pub use saves::{check_saved_forms, read_save, write_save};
 
 /// A RON file of a kind serde reads (`ron`, `.ron`, unless
 /// [`Ron::named`] says), read as [`parse_ron`] says: a game's data table,
