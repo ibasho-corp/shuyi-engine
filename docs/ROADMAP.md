@@ -1523,6 +1523,7 @@ already. In each table the tickets the audit valued most come first.
 | 4726 (done) | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
 | 4727 (done) | Release 0.1.1: the fixes since 0.1.0 on crates.io, with nothing that breaks a game made on 0.1.0 |
 | 4730 (done) | A release can't be planned or tagged while a bug that an earlier release named is still open, unless Nick said so |
+| 4740 | Finished tickets run their CI side by side: `shuyi-crew land` pushes each at once, and says when its pull request is ready and when it merged |
 
 **Rules, simulation, bots, replays, saves and scripts:**
 

@@ -67,6 +67,7 @@ mod tests {
                 .borrow_mut()
                 .extend(args.iter().map(|&a| a.to_owned()));
             Ok(Ran {
+                code: None,
                 ok: self.ok,
                 stdout: "1234  Play a sound  [learn]\n".to_owned(),
                 stderr: "no such crate".to_owned(),

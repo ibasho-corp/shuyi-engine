@@ -18,9 +18,13 @@ Its prompt opens with `/work-ticket <NNNN>`, then Shuyi Crew's
   sessions still hold;
 - works §0 and §2 to §5 as any session does, and the brief's lines win
   where they speak (its sub-agents, `shuyi-crew problem`, its report);
-- pushes nothing and opens no PR: it leaves its report and §6's body
-  (`<worktree>/pr-body.md`, uncommitted) for the conductor, whose
-  `shuyi-crew land` pushes the branch.
+- lands its own item as soon as it has reported, `shuyi-crew land`, and
+  opens its PR at once with §6's body. It never waits for another item's
+  PR: finished tickets run their CI side by side, and only the merge keeps
+  an order (`D-2026-12-23.4`);
+- stays until its PR's checks are green, fixing what fails. The PR is
+  watched (`D-2026-12-28.1`), and is called ready only on
+  `shuyi-crew pr <item>`'s word.
 
 ## A chat that conducts
 
@@ -30,7 +34,7 @@ Crew's repository at that tag:
 
 ```bash
 v=$(sed -n 's/^shuyi-crew = { version = "=\([^"]*\)".*/\1/p' tools/crew/Cargo.toml)
-gh api "repos/ibasho-corp/shuyi-crew/contents/.claude/skills/conduct/SKILL.md?ref=v$v" --jq .content | base64 -d
+gh api "repos/ibasho-corp/shuyi-crew/contents/studio/skills/conduct/SKILL.md?ref=v$v" --jq .content | base64 -d
 ```
 
 Its `references/` files are read the same way, each at the step that
@@ -41,8 +45,10 @@ The user's agent count, when they give one, is `--agents <n>` and a hard
 cap on the whole task, the conductor itself and every worker's
 sub-agents included; with none, the conductor's own cap holds.
 
-After a `land` that pushed a branch, the chat opens its PR as §6 says,
-with the worker's body:
+The chat calls a PR ready only on `shuyi-crew pr <item>`'s word, never on
+a check list of its own, and runs no merge: the user merges. A worker that
+ended with its branch pushed and no PR open is the one case the chat opens
+one, with the worker's body:
 
 ```bash
 gh pr create --head <branch> --title "[NNNN] <title>" --body-file <worktree>/pr-body.md

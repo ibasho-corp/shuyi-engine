@@ -354,9 +354,111 @@ pub fn check_ledger(root: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Shuyi Crew's profile of the engine, from the repository's root.
+pub const PROFILE: &str = "shuyi-crew.ron";
+
+/// The rule a broken `land` goes against.
+const WATCHED: &str = "finished tickets run their CI side by side, and every pull request is \
+                       watched (docs/decisions.md, 2026-12-23 and 2026-12-28; ticket 4740)";
+
+/// The fields of the profile's `land` that name a command, each the rule
+/// needs: without one the watcher reads on time alone, or calls no pull
+/// request ready.
+const LAND_COMMANDS: [&str; 3] = ["pr_ready", "pr_state", "pr_wait"];
+
+#[derive(serde::Deserialize)]
+struct Profile {
+    land: Land,
+}
+
+#[derive(serde::Deserialize)]
+struct Land {
+    to: To,
+    #[serde(default)]
+    host_checks: bool,
+    #[serde(default)]
+    pr_ready: Option<String>,
+    #[serde(default)]
+    pr_state: Option<String>,
+    #[serde(default)]
+    pr_wait: Option<String>,
+}
+
+#[derive(serde::Deserialize, PartialEq, Eq)]
+enum To {
+    LocalMain,
+    PullRequest,
+}
+
+/// `crew-pin --check`'s errors on the profile's `land` (ticket 4740): it
+/// lands by pull request, side by side, and names the three commands a
+/// pull request is watched by, each one the light build has.
+pub fn check_profile(root: &Path) -> Vec<String> {
+    let text = match fs::read_to_string(root.join(PROFILE)) {
+        Ok(text) => text,
+        Err(e) => return vec![format!("{PROFILE}: {e}")],
+    };
+    profile_problems(&text)
+}
+
+/// [`check_profile`]'s errors on the profile `text`.
+pub fn profile_problems(text: &str) -> Vec<String> {
+    let land = match ron::from_str::<Profile>(text) {
+        Ok(profile) => profile.land,
+        Err(e) => return vec![format!("{PROFILE}: `land` can't be read: {e}")],
+    };
+    let mut problems = Vec::new();
+    if land.to != To::PullRequest {
+        problems.push(format!(
+            "{PROFILE}: `land.to` must be `PullRequest`: {WATCHED}"
+        ));
+    }
+    if !land.host_checks {
+        problems.push(format!(
+            "{PROFILE}: `land.host_checks` must be `true`: {WATCHED}"
+        ));
+    }
+    let commands = [land.pr_ready, land.pr_state, land.pr_wait];
+    for (field, command) in LAND_COMMANDS.iter().zip(commands) {
+        match command {
+            None => problems.push(format!("{PROFILE}: `land.{field}` is missing: {WATCHED}")),
+            Some(command) => {
+                if let Some(why) = command_problem(&command) {
+                    problems.push(format!("{PROFILE}: `land.{field}` {why}: {WATCHED}"));
+                }
+            }
+        }
+    }
+    problems
+}
+
+/// What's wrong with a command of the profile: it runs the light build
+/// (`cargo xtask-process`), and names an entry of `usage.txt` that build
+/// has.
+fn command_problem(command: &str) -> Option<String> {
+    let Some(rest) = command.strip_prefix("cargo xtask-process ") else {
+        return Some(format!("runs `{command}`, not `cargo xtask-process …`"));
+    };
+    let words: Vec<&str> = rest
+        .split_whitespace()
+        .take_while(|w| !w.starts_with(['{', '-', '<']))
+        .collect();
+    let found = (1..=words.len().min(2)).rev().find_map(|n| {
+        let name = words.get(..n)?.join(" ");
+        crate::usage::ENTRIES.iter().find(|e| e.command == name)
+    });
+    match found {
+        None => Some(format!("runs `{command}`, a command xtask doesn't have")),
+        Some(entry) if entry.engine => {
+            Some(format!("runs `{command}`, which only the engine build has"))
+        }
+        Some(_) => None,
+    }
+}
+
 /// The files a Crew pin PR changes without a row naming them: the pin (the
 /// manifest and the lock), the profile and the ledger.
-const PIN_FILES: &[&str] = &[MANIFEST, LOCK, "shuyi-crew.ron", LEDGER];
+const PIN_FILES: &[&str] = &[MANIFEST, LOCK, PROFILE, LEDGER];
 
 /// Reads a file as the PR's base has it: `Ok(None)` when the base has no
 /// such file, `Err` when git couldn't say.
