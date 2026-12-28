@@ -154,4 +154,5 @@ None.
 - `Breaking: none`.
 - `Book:` no chapter of the book covers the grid kit; the doctest, the
   `shuyi-stage-grid` skill and `docs/guides/top-down-grid.md` carry it.
-- The game's PR that moves the pin (game#1419) follows.
+- `Game:` game#1419 adopts it, in the game's PR that moves the pin.
+- `Follow-ups:` none.
