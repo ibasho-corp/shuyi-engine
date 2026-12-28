@@ -296,7 +296,7 @@ impl<T: Row> Kind for Filled<T> {
         let mut found = Vec::new();
         // The first row of the id the rows are at.
         let mut first = None;
-        for &row in &table.by_id {
+        for &(_, row) in &table.by_id {
             let id = table.id_of(row);
             let message = if id.is_empty() {
                 Some((

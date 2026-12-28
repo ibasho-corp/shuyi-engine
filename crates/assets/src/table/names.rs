@@ -3,7 +3,8 @@
 //! the tables current on the thread.
 use alloc::sync::Arc;
 
-use super::set::{TableSet, Tables};
+use super::Row;
+use super::set::{Found, TableSet, Tables};
 
 /// The tables current on a thread, and what for.
 #[derive(Clone)]
@@ -71,11 +72,13 @@ pub(super) fn current() -> Option<Arc<Tables>> {
         .map(|scope| scope.tables)
 }
 
-/// The tables of [`walking`], inside it.
-pub(super) fn walked() -> Option<Arc<Tables>> {
-    now::get()
-        .filter(|scope| scope.walk)
-        .map(|scope| scope.tables)
+/// What `id` is among the rows of kind `T`, inside [`walking`]; `None`
+/// outside it.
+pub(super) fn walked<T: Row>(id: &str) -> Option<Found<T>> {
+    now::with(|scope| {
+        let scope = scope.filter(|scope| scope.walk)?;
+        Some(scope.tables.look_up(id))
+    })
 }
 
 /// The scope current on this thread.
@@ -91,6 +94,11 @@ mod now {
 
     pub(super) fn get() -> Option<Scope> {
         NOW.with_borrow(Clone::clone)
+    }
+
+    /// Runs `f` on the scope, uncopied: a load asks for each reference.
+    pub(super) fn with<R>(f: impl FnOnce(Option<&Scope>) -> R) -> R {
+        NOW.with_borrow(|scope| f(scope.as_ref()))
     }
 
     pub(super) fn set(scope: Option<Scope>) {
@@ -140,6 +148,10 @@ mod one_thread {
             tables,
             walk: now % 2 == 1,
         })
+    }
+
+    pub(super) fn with<R>(f: impl FnOnce(Option<&Scope>) -> R) -> R {
+        f(get().as_ref())
     }
 
     pub(super) fn set(scope: Option<Scope>) {

@@ -131,6 +131,30 @@ It takes two to four kinds.
 file, line and problem code. `cargo shuyi import <file>` reads one file as
 every kind whose formats know it, and says what it read.
 
+## Tables of rows
+
+A game with many crops, goods or cards keeps them as rows, and its rows name each
+other: a crop grows into another crop. Give each row an id, and name a row by writing
+its id. `RowRef<Crop>` is a field that does:
+
+{{ snippet(file="src/assets.rs", anchor="rows") }}
+
+A `TableSet` reads every table, then checks them together:
+
+{{ snippet(file="src/assets.rs", anchor="tables") }}
+
+`file` adds one file to a table and `folder` every file in a folder, so a table may be
+spread over several. In a spreadsheet's CSV file, a `RowRef` is a cell. `finish` gives
+every problem at once: an id that is empty or written twice, naming both places, and an
+id no row has (`no crop "tomatto"`, at its line and column). Return the set from
+the function `BasicGame::with_own` takes, and `cargo shuyi check` lists them too.
+
+Rules don't look rows up by text. `crop.grows_into.row()` is a `RowId<Crop>`, a small
+number to keep in the game's state, and `set.get(id)` gives its row. A number holds for
+one build of the tables, so a save writes the id instead: write and read a RON or JSON
+save inside `with_names(&set, || ...)`, and it finds the same rows after you add some or
+sort them. A replay or an online game does use the numbers, so it needs the same tables.
+
 ## When a file is wrong
 
 A broken file should never crash a game, or be half read. A format says where each

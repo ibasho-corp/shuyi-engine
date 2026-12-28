@@ -867,6 +867,20 @@ The format reads what the type says: a game's rules use integers
 into the pack like any kind ([*The pack*](#the-pack)), and `shuyi import`
 reads it once the game registers the format and the kind.
 
+### Tables of rows keyed by id
+
+A table whose rows name each other's rows is a `table::Table<T>`
+([ADR-0270](adr/0270-tables-of-rows-keyed-by-id.md)): an asset kind made
+from a list of rows of the game's type `T: Row`, so `Ron::<Table<T>>`,
+`Json::<Table<T>>` and `Csv::<Table<T>, T>` all read it. A
+`table::TableSet` loads a game's tables together, each from one file or
+several, and reports the ids that are empty or written twice and the
+references no row answers, all at once. A wrong reference is at its line
+and column in RON and JSON, and at its line with its column's header in
+CSV. A format of the game's own that reads a table gives no lines: its
+rows are named by their file. The module's docs (`shuyi_assets::table`)
+say how the rules and a save name a row.
+
 ### Formats behind a feature
 
 JPEG, WebP, QOI and JPEG XL pictures, and FLAC and MP3 sounds, are

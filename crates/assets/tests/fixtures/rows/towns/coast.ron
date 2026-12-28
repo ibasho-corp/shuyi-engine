@@ -1,0 +1,4 @@
+// Towns by the sea.
+[
+    (id: "bay", buys: ["flour", "honey"], roads: ["hill"]),
+]

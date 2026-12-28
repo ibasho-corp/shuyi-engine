@@ -168,6 +168,10 @@
                 // field and built by `new`: nothing to add, and no game
                 // builds it by literal (2178).
                 "shuyi_assets::sequence::SequenceRon",
+                // A row's number and the kind of its row, both private and
+                // built by `new`: a number is all it may ever hold, as it is
+                // `Copy` and is its number in a binary form (3848).
+                "shuyi_assets::table::RowId",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",

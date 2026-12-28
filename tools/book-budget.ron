@@ -32,7 +32,10 @@ Budget(
         // are what the pointer does on a screen, told beside the mouse and
         // taps, where a reader looks for `ctx.set_cursor`.
         (page: "actions.md", words: 2850),
-        (page: "assets-and-formats.md", words: 4400),
+        // Raised from 4,400 (ticket 3848): *Tables of rows* is how a game's own
+        // kind holds many rows that name each other, told beside the kinds and
+        // the registry it is read through.
+        (page: "assets-and-formats.md", words: 4700),
         (page: "box-pusher/01-new.md", words: 2500),
         (page: "box-pusher/02-board.md", words: 1900),
         (page: "box-pusher/03-walk.md", words: 800),

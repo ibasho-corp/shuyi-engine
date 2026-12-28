@@ -185,10 +185,11 @@ into a new ticket.
   order read.
 - Coordinated: 2247 (it edits csv, json, ron and format too: whoever
   lands second merges `main`); 3230 (`tools/exhaustive.ron`).
-- Next: the time of 10,000 rows (Q9), the fixture test in
-  `crates/assets/tests/it/`, the lockstep test in `crates/net`, the
-  `check` test in `crates/cli/src/basic/tests.rs`, the bench fixture, the
-  docs, the ADR, the Scope's text, two follow-up tickets.
+- Since: `rows.rs` (the fixture), `net/tests/table_rows.rs`, the `check`
+  test, the toy's `--resolve-rows` and its bench fixture, the docs, and
+  ADR-0270 are written. 2247 lands first: its branch is merged in here.
+- Next: clippy and tests of cli, net and the snippets, `api`, the fast
+  gates, the Scope's text, the follow-up tickets, the notes.
 
 ## Completion notes
 

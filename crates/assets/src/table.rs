@@ -71,6 +71,7 @@ use serde::de::{self, Deserialize, Deserializer, Visitor};
 use serde::ser::{Error as _, Serialize, Serializer};
 
 use crate::error::{ContentError, excerpt};
+use crate::fnv;
 use crate::format::AssetKind;
 use crate::lines::Lines;
 
@@ -234,7 +235,9 @@ const UNRESOLVED: u32 = u32::MAX;
 /// [`TableSet`] it is loaded in finds the row ([`TableLoader::finish`]).
 ///
 /// It is always written as the text id, in a pack too, and two are equal
-/// when their ids are.
+/// when their ids are. It may be a map's key: clippy's `mutable_key_type`
+/// warns there, as the row found is kept by shared access, and a game's
+/// `clippy.toml` may name it in `ignore-interior-mutability`.
 #[non_exhaustive]
 pub struct RowRef<T> {
     id: Box<str>,
@@ -261,7 +264,8 @@ impl<T> RowRef<T> {
     }
 
     /// The row it names: `None` until its [`TableSet`] is loaded, `Some`
-    /// in every row of one that is.
+    /// in every row of one that is, but in a field the row's `Serialize`
+    /// skips, where no load looks.
     #[must_use]
     pub fn row(&self) -> Option<RowId<T>> {
         let row = self.row.load(Relaxed);
@@ -315,8 +319,8 @@ impl<T: Row> Serialize for RowRef<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         // A `TableSet` looking through its rows: the row found is kept, and
         // the walk is told of a reference to none.
-        if let Some(tables) = names::walked() {
-            return match tables.look_up::<T>(&self.id) {
+        if let Some(found) = names::walked::<T>(&self.id) {
+            return match found {
                 Found::Row(row) => {
                     self.row.store(row.index(), Relaxed);
                     serializer.serialize_unit()
@@ -388,8 +392,10 @@ struct Written {
 #[non_exhaustive]
 pub struct Table<T> {
     rows: Vec<T>,
-    /// The rows' numbers, sorted by id, then by number.
-    by_id: Vec<u32>,
+    /// Each id's hash and its row's number, sorted by hash, then by id,
+    /// then by number: a search compares numbers, and reads a row's id
+    /// only at its hash.
+    by_id: Vec<(u64, u32)>,
     written: Lines<Written>,
 }
 
@@ -437,8 +443,11 @@ impl<T: Row> Table<T> {
     /// [`TableSet`] checked has several.
     #[must_use]
     pub fn find(&self, id: &str) -> Option<RowId<T>> {
-        let from = self.by_id.partition_point(|&row| self.id_of(row) < id);
-        let &row = self.by_id.get(from)?;
+        let hash = hash_of(id);
+        let before =
+            |&(other, row): &(u64, u32)| other < hash || (other == hash && self.id_of(row) < id);
+        let from = self.by_id.partition_point(before);
+        let &(_, row) = self.by_id.get(from)?;
         (self.id_of(row) == id).then(|| RowId::new(row))
     }
 
@@ -470,11 +479,22 @@ impl<T: Row> Table<T> {
         if self.by_id.len() == self.rows.len() {
             return;
         }
-        let mut by_id: Vec<u32> = (0..).zip(&self.rows).map(|(row, _)| row).collect();
+        let rows = (0..).zip(&self.rows);
+        let mut by_id: Vec<(u64, u32)> = rows.map(|(at, row)| (hash_of(row.id()), at)).collect();
         // Stable: rows of one id stay in order.
-        by_id.sort_by(|&a, &b| self.id_of(a).cmp(self.id_of(b)));
+        by_id.sort_by(|&(a, one), &(b, other)| {
+            a.cmp(&b)
+                .then_with(|| self.id_of(one).cmp(self.id_of(other)))
+        });
         self.by_id = by_id;
     }
+}
+
+/// The hash the rows are searched by.
+fn hash_of(id: &str) -> u64 {
+    let mut hasher = fnv::Hasher::new();
+    hasher.bytes(id.as_bytes());
+    hasher.finish()
 }
 
 impl<T: Row> From<Vec<T>> for Table<T> {

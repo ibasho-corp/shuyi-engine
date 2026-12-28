@@ -5,11 +5,12 @@
 
 use std::sync::Arc;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use shuyi::assets::Formats;
 use shuyi::assets::format::AssetKind;
 use shuyi::assets::hot::Hot;
 use shuyi::assets::ron::Ron;
+use shuyi::assets::table::{Row, RowRef, Table, TableSet};
 use shuyi::prelude::*;
 
 // ANCHOR: kind
@@ -63,6 +64,37 @@ pub fn read_plan(bundle: &Bundle) -> Result<Plan, Vec<ContentError>> {
     Ok(plan)
 }
 // ANCHOR_END: formats
+
+// ANCHOR: rows
+/// A crop: a row of the game's own table.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Crop {
+    /// What other rows call it.
+    pub id: String,
+    /// The crop it turns into, if it does.
+    pub grows_into: Option<RowRef<Crop>>,
+}
+
+impl Row for Crop {
+    const NAME: &'static str = "crop";
+
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+// ANCHOR_END: rows
+
+// ANCHOR: tables
+/// Reads every table of the game, or gives every problem in them.
+pub fn read_tables(bundle: &Bundle) -> Result<TableSet, Vec<ContentError>> {
+    let mut formats = Formats::new();
+    // The first format of its kind: never refused.
+    let _ = formats.register(Ron::<Table<Crop>>::new());
+    TableSet::load(&formats, bundle)
+        .file::<Crop>("crops")
+        .finish()
+}
+// ANCHOR_END: tables
 
 // ANCHOR: hot
 /// The garden's plan, reloading as its file changes. A screen reads it from
@@ -147,6 +179,28 @@ mod tests {
         running.reloaded(&changed);
         let errors = running.ctx().reload_errors();
         assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn a_crop_names_another_and_a_misspelled_one_is_told_at_its_place() {
+        let bundle = |text: &str| {
+            let files = BTreeMap::from([("crops.ron".to_owned(), text.as_bytes().to_vec())]);
+            Bundle::new(vec![Layer::owned("files".to_owned(), files).unwrap()])
+        };
+        let good = "[\n(id: \"seedling\", grows_into: Some(\"tomato\")),\n(id: \"tomato\", grows_into: None),\n]";
+        let set = read_tables(&bundle(good)).unwrap();
+        let crops = set.table::<Crop>().unwrap();
+        let seedling = crops.get(crops.find("seedling").unwrap()).unwrap();
+        let grown = seedling.grows_into.as_ref().and_then(RowRef::row).unwrap();
+        assert_eq!(set.get(grown).unwrap().id, "tomato");
+        // The message the chapter shows.
+        let bad = "[\n(id: \"tomato\", grows_into: None),\n(id: \"sprig\", grows_into: Some(\"tomatto\")),\n]";
+        let errors = read_tables(&bundle(bad)).unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(
+            errors[0].to_string(),
+            "files/crops.ron:3:32: no crop \"tomatto\""
+        );
     }
 
     // ANCHOR: layers
