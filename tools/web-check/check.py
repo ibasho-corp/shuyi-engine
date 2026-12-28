@@ -12,10 +12,7 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         console error, a page error, a failed
                                         request, a canvas of one colour, or a
                                         right click or a side button over the
-                                        canvas the browser acts on (2415);
-                                        with `--no-black`, also on a frame
-                                        of one colour in the 3 seconds after
-                                        the first picture (4173)
+                                        canvas the browser acts on (2415)
     check.py errors <dir>               the start's states and errors
                                         (ticket 3052) on copies of the build:
                                         each code, a host's wrong type for
@@ -48,6 +45,9 @@ coverage, as V8 measures it, merged into that lcov file (`js-tests` writes
 `target/web-check/js-coverage.lcov` unless given). A script counts when
 its name and its text are those of a file of `crates/cli/web/`, which the
 lcov names from the repository's root (`js_coverage.py`).
+
+`boot` takes `--no-black` (ticket 4173): it then also fails on a frame of one
+colour in the three seconds after the first picture.
 
 Each run saves the canvas (`page.png`) and the console (`console.txt`) in
 `--out` (`target/web-check/<mode>` unless given). The exit code is 0 when the
