@@ -124,6 +124,14 @@ pub fn decode_to_wav(name: &str, bytes: &[u8]) -> Option<Result<Vec<u8>, String>
     decode_within(name, bytes, MAX_DECODED_BYTES)
 }
 
+/// Whether a file named `name` is one [`decode_to_wav`] makes a WAV of, by
+/// its name alone: it ends in `.flac`, `.mp3` or `.sfx.ron`. What a backend
+/// then plays is a WAV this crate wrote, or one the game's hook handed in
+/// its place, whatever the file holds.
+pub fn decodes_to_wav(name: &str) -> bool {
+    is_sfx(name) || is_coded(name)
+}
+
 /// [`decode_to_wav`], with a WAV of at most `limit` bytes.
 fn decode_within(name: &str, bytes: &[u8], limit: usize) -> Option<Result<Vec<u8>, String>> {
     if is_sfx(name) {

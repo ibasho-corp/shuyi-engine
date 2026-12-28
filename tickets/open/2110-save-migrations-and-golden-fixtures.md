@@ -59,8 +59,9 @@ What Shuyi has (read on 2026-10-20):
   its own format only. Nothing gives the engine one way to do it.
 - `LevelProgress` (`crates/ui/src/screens/levels.rs`, version 1) reads
   another version, or a damaged text, as no progress at all.
-- **From 4316, which comes first:** `SaveError`, `read_save` for the
-  current version, `check_saved_forms`, and a kept save over `Storage`.
+- **From 4316 (done):** `SaveError`, `read_save` and `write_save` for the
+  current version, `check_saved_forms`, and a kept save over `Storage`
+  (`KeptSave`).
   They were in this ticket until the audit of 2026-12-21 split them out.
 
 Why it matters:
@@ -265,7 +266,7 @@ players keep after a patch.
   form), written from `LangCode::as_str` and read with
   `language_from_text`: it is in version 1 of each form here, and in
   the `()` form's version 0. A missing `language` reads as `None`.
-- **Either order with the settings fields of 3240, 2340 and 3043,
+- **Either order with the settings fields of 3240, 2340, 3043 and 4630,
   and of the parked 2323, 2404 and 2408:** one that
   lands first is in version 1 of each form here, and in the `()`
   form's version 0. One that lands after raises the `VERSION` of each

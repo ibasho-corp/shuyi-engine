@@ -130,12 +130,13 @@ pub use hash::{HashError, StateHash, state_hash};
 pub use history::{History, NoSuchPoint, Replayed};
 pub use made::{ContentHash, Made};
 pub use path::{
-    Corners, Diagonals, PathOptions, Reach, TilePath, Topology, find_path, flow_field,
-    flow_field_on, reachable, reachable_on,
+    Corners, Diagonals, PathOptions, Reach, StepError, StepErrorKind, TilePath, Topology,
+    find_path, flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
+    reachable_with_stops_on, walk_cost, walk_cost_on,
 };
 pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
-pub use save::{SaveFormat, SaveHeader};
+pub use save::{SaveError, SaveFormat, SaveHeader};
 pub use search::{
     Limits, Liveness, SearchKey, Solve, SolveError, Solver, check_no_dead_ends,
     check_no_dead_ends_keyed, solve, solve_keyed,
@@ -159,7 +160,7 @@ pub use turn::TurnRules;
 /// the timers, the grid's positions and paths, the arena a tick stage
 /// keeps its things in and its ids ([`arena`]), fixed-point numbers,
 /// vectors, rectangles and angles ([`fx`], [`angle`]), the ease and tween types, a
-/// state's hash and a save's header, a story's variables, the runner of
+/// state's hash, a save's header and its error, a story's variables, the runner of
 /// its event sequences and its quest log, the bots that
 /// play a turn game and the pilots that play a tick game (with the `bots`
 /// feature) and the level solver that proves a level winnable
@@ -170,16 +171,18 @@ pub use turn::TurnRules;
 pub mod prelude {
     #[cfg(feature = "bots")]
     pub use crate::bots::tick::{LookaheadPilot, Pilot, RandomPilot};
+    pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
         ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
         Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness, Made, Move,
         PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader,
         ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError, Solver,
-        StateHash, StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim,
-        TilePath, Topology, TurnRules, Tween, check_no_dead_ends, check_no_dead_ends_keyed,
-        find_path, flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed,
-        state_hash,
+        StateHash, StepError, StepErrorKind, StoryDecls, StoryState, TerrainId, TerrainNames,
+        TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween, check_no_dead_ends,
+        check_no_dead_ends_keyed, find_path, flow_field, flow_field_on, reachable, reachable_on,
+        reachable_with_stops, reachable_with_stops_on, solve, solve_keyed, state_hash, walk_cost,
+        walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

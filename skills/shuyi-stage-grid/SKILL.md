@@ -116,6 +116,8 @@ All in `shuyi_core` (the game crate names it through `shuyi`):
 | `TerrainNames` | the game's names of its terrains, by `TerrainId`: `TerrainNames::new(&["floor", "wall"])` in a `const`, `named(word)` and `name(id)` |
 | `TileSet` | a set of tiles of one grid |
 | `reachable(w, h, start, budget, cost)` | where a walker can go on a budget, as a `Reach`: `cost`, `contains`, `tiles`, `path_to` |
+| `reachable_with_stops(w, h, start, budget, cost, stops)` | `reachable` with a zone of control: a tile `stops` answers `true` for is entered and ends the move (`reach.is_stop`); a tie enters it from the first neighbour in `Dir::ALL` order; `_on` takes a topology |
+| `walk_cost(path, cost, stops)` | a drawn path's cost, or a `StepError` (`index`, `kind`: `Empty`, `NotAdjacent`, `Closed`, `Stopped`); the budget check is yours; `cost` answers `None` off the map; `walk_cost_on` takes a topology |
 | `flow_field(w, h, goals, cost)` | how far every tile is from the nearest goal |
 | `find_path(w, h, from, to, options, cost)` | the cheapest path from one tile to another, an A\* that stops at the goal, as a `TilePath` (`tiles`, `cost`, `reached`); `PathOptions::default()` is four-way, `.with_partial(true)` gives the path to the nearest tile when the goal is out of reach |
 | `Dir8`, `Topology`, `Diagonals`, `Corners` | eight-way moves: `Pos::step8`, `Grid::neighbors8`; `Topology::Square8(Diagonals::OCTILE)` (10 and 14) or `Diagonals::KING` (1 and 1), no cutting corners by default; pass it to `reachable_on`, `flow_field_on` or `PathOptions::with_topology`, and check one move with `topology.step_weight(from, to, open)`. Four-way (`Topology::Square4`) is the default |

@@ -96,6 +96,39 @@ impl Record {
     }
 }
 
+/// The vertices macroquad's buffer of one draw call holds. Everything drawn
+/// here is quads of 4 vertices and 6 indices, so this and
+/// [`DRAW_CALL_INDICES`] fill up together, at 1,023 quads (macroquad 0.4.16,
+/// whose defaults of 10,000 and 5,000 end a call at 833 quads and never use
+/// two thirds of its vertex buffer).
+pub(crate) const DRAW_CALL_VERTICES: usize = 4_096;
+
+/// The indices macroquad's buffer of one draw call holds
+/// ([`DRAW_CALL_VERTICES`]).
+pub(crate) const DRAW_CALL_INDICES: usize = 6_144;
+
+/// `conf` as macroquad opens a window with it: its own defaults, as
+/// `From<miniquad::conf::Conf>` fills them, but for the draw calls'
+/// capacities. Every window of the backend opens through this.
+pub(crate) fn macroquad_conf(conf: Conf) -> macroquad::conf::Conf {
+    macroquad::conf::Conf {
+        miniquad_conf: conf,
+        update_on: None,
+        default_filter_mode: macroquad::texture::FilterMode::Linear,
+        draw_call_vertex_capacity: DRAW_CALL_VERTICES,
+        draw_call_index_capacity: DRAW_CALL_INDICES,
+    }
+}
+
+/// The samples a pixel of the window asks for: none, since the renderer draws
+/// rectangles on whole physical pixels. miniquad's default is 1, and on
+/// Windows its `gl_choose_fbconfig` counts a format of 0 samples as lacking
+/// something once more than 0 are asked for, so any multisampled format won.
+/// macOS hands the number to `setSampleCount`, where 1 is none.
+const fn sample_count(macos: bool) -> i32 {
+    if macos { 1 } else { 0 }
+}
+
 /// The settings macroquad opens `window` with, as the record `record` (its
 /// text, if there is one) left it, and the warning if it is ignored: at the
 /// record's size and in its mode, else at `window`'s size, windowed.
@@ -117,13 +150,13 @@ pub(crate) fn conf_from(window: &Window, record: Option<&str>) -> (Conf, Option<
         // Full-resolution framebuffer on scaled displays, so the console's
         // integer scale is in real pixels (see render.rs).
         high_dpi: true,
+        sample_count: sample_count(cfg!(target_os = "macos")),
         icon: window.icon.and_then(|icon| crate::window_icon(&icon)),
         platform: macroquad::miniquad::conf::Platform {
             // A hint the driver may ignore; miniquad reads it only here.
             swap_interval: Some(i32::from(window.vsync)),
             ..Default::default()
         },
-        ..Default::default()
     };
     (conf, warning)
 }
@@ -461,6 +494,35 @@ mod tests {
         let (conf, _) = conf_from(&WINDOW, None);
         assert_eq!(conf.window_title, "A game");
         assert!(conf.window_resizable && conf.high_dpi);
+    }
+
+    #[test]
+    fn a_window_asks_for_no_samples_on_each_system() {
+        // macOS hands the number to `setSampleCount`, where 1 is none; every
+        // other system is asked for 0 (ticket 4166).
+        assert_eq!(sample_count(true), 1);
+        assert_eq!(sample_count(false), 0);
+        let (conf, _) = conf_from(&WINDOW, None);
+        assert_eq!(conf.sample_count, sample_count(cfg!(target_os = "macos")));
+    }
+
+    #[test]
+    fn a_draw_calls_two_buffers_are_full_at_the_same_1023_quads() {
+        // macroquad 0.4.16 (`QuadGl::geometry`) starts a new call before a
+        // quad of 4 vertices and 6 indices once the call holds `capacity - 4`
+        // vertices or `capacity - 6` indices. A bump checks that rule again,
+        // so it fails here.
+        assert!(
+            include_str!("../../../Cargo.toml").contains("\nmacroquad = \"=0.4.16\""),
+            "macroquad moved: read `geometry` again for the draw calls' capacities"
+        );
+        assert_eq!((DRAW_CALL_VERTICES - 4).div_ceil(4), 1023);
+        assert_eq!((DRAW_CALL_INDICES - 6).div_ceil(6), 1023);
+        let (conf, _) = conf_from(&WINDOW, None);
+        let wrapped = macroquad_conf(conf);
+        assert_eq!(wrapped.draw_call_vertex_capacity, DRAW_CALL_VERTICES);
+        assert_eq!(wrapped.draw_call_index_capacity, DRAW_CALL_INDICES);
+        assert!(wrapped.update_on.is_none());
     }
 
     #[test]

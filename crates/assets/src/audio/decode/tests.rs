@@ -92,6 +92,18 @@ fn an_mp3_file_becomes_a_wav_of_its_header_gapless() {
 }
 
 #[test]
+fn a_name_says_whether_its_file_is_decoded_to_a_wav() {
+    for name in ["a.flac", "sfx/a.mp3", "sfx/a.sfx.ron"] {
+        assert!(decodes_to_wav(name), "{name}");
+        assert!(decode_to_wav(name, b"junk").is_some(), "{name}");
+    }
+    for name in ["a.wav", "a.ogg", "a.ron", "flac", ".flac", ".sfx.ron"] {
+        assert!(!decodes_to_wav(name), "{name}");
+        assert_eq!(decode_to_wav(name, b"junk"), None, "{name}");
+    }
+}
+
+#[test]
 fn only_a_flac_or_mp3_file_not_already_a_wav_is_decoded() {
     let a_wav = pcm16_wav(2, 44_100, &[1, 2]);
     assert_eq!(decode_to_wav("a.wav", &a_wav), None);

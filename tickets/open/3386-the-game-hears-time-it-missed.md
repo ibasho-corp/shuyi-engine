@@ -197,6 +197,7 @@ plans and the live link's refusal) into a new ticket.
       what arrived while it was covered.
 - [ ] A session replay hands the game the same `Away` values and ends on the same hash.
 - [ ] `shuyi run --plan` with `{ "away": 3600 }` gives the game one `Away`; the live link refuses the step with its code.
+- [ ] A scenario in `play.ron` with an `away` step of an hour passes `shuyi verify`, and the game gets one `Away` there, so a game needs no debug switch of its own to test time away (the same game, now Tarrowby Idle, https://github.com/ibasho-corp/tarrowby-idle, keeps one for it, `docs/architecture.md`).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

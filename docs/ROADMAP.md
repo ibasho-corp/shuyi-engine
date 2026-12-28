@@ -1292,7 +1292,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4319 | Three core helpers answer unusual values sensibly: a state hash that fails says so, odds above 100% always succeed, and a timer of 0 fires on the next step |
 | 4320 | Maps made from noise share no fixed dots between seeds, and more octaves no longer flatten a short period |
 | 4315 | An engine update can't quietly stop a player's save from loading: the saved text of the random generator, timers, quests, story and records is pinned by tests |
-| 4316 | A game reads and writes a typed save with one call each, never writes over a save it couldn't read, and has a test that catches a changed form |
+| 4316 (done) | A game reads and writes a typed save with one call each, never writes over a save it couldn't read, and has a test that catches a changed form |
 | 3855 | A damaged or missing file is an error that names it, never an empty file, and animations, fonts and atlases read every picture format the game turned on |
 | 3856 | A game's own rules for its data tables run whenever the file is read, so a bad value is shown at its line and a reload keeps the last good one |
 | 2653 | An online game joins a server's room with one type from shuyi-net, which handles the hello, the wait when rooms are full, the resync and the leaving |
@@ -1521,6 +1521,7 @@ already. In each table the tickets the audit valued most come first.
 | 4721 | An engine crate's checked features are written once, in its manifest: a new feature is two edits in one file |
 | 4722 | A sound recording that ended early fails its timing, and one nobody reads repeats nothing |
 | 4726 (done) | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
+| 4727 (done) | Release 0.1.1: the fixes since 0.1.0 on crates.io, with nothing that breaks a game made on 0.1.0 |
 | 4730 (done) | A release can't be planned or tagged while a bug that an earlier release named is still open, unless Nick said so |
 | 4740 | Finished tickets run their CI side by side: `shuyi-crew land` pushes each at once, and says when its pull request is ready and when it merged |
 
@@ -1555,14 +1556,14 @@ already. In each table the tickets the audit valued most come first.
 | Ticket | What |
 | ------ | ---- |
 | 4165 | Cells of one background are painted as one rectangle a run, and filled and copied a row at a time |
-| 4166 | The window and the web canvas ask the GPU only for what a 2D frame uses |
+| 4166 (done) | The window and the web canvas ask the GPU only for what a 2D frame uses |
 | 4167 | On the web, a browser frame the game isn't due for paints nothing |
 | 4168 | A setting saved by a shortcut never saves the Options screen's unkept changes with it, and Discard goes back to what is saved |
 | 4169 | The Key bindings screen says so when the new keys couldn't be saved, and every failed save of the engine's own is in the log |
 | 4170 | A player is told once when their progress isn't being saved, with no code in the game |
 | 4171 | A game paused without focus still takes the files changed on disk, so a hot reload shows beside the editor |
 | 4172 | run --watch reloads a short-path game's sounds: a saved .sfx.ron, sound file or audio.ron is heard at its next play |
-| 4173 | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
+| 4173 (done) | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
 | 4174 | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
 | 4175 | A web game's music starts without the browser decoding the whole track first: the release build proves each track and voice clip, and the page compares a checksum |
 | 4176 | A voice clip a screen keeps is loaded once: one that fails isn't loaded again each frame, and one that is stopped or said again stays loaded |
@@ -1591,7 +1592,7 @@ already. In each table the tickets the audit valued most come first.
 | 4199 | The pause menu and the end of a run wear the game's panel frame, and the menu's text look its colours, as every other engine box does |
 | 4601 | The dialogue preview shows the line on screen after any reply, keeps its place when the file is saved, and its line box can be corrected with Backspace |
 | 4602 | A game ships the FLAC or MP3 decoder only when it turns the format on, with one feature of shuyi for the check and the player |
-| 4603 | A slow frame never turns one key press into several moves, and never loses a second tap on the Playdate |
+| 4603 (done) | A slow frame never turns one key press into several moves, and never loses a second tap on the Playdate |
 | 4604 | A game update that adds a required action keeps every key and button the player chose, and gives the new action a free one |
 | 4605 | A log line repeated every frame is written once with a count, in the crash report, the log file and a tool's answer |
 | 4606 | The lines a game logs in the frame that panics reach the crash report, the log file and the console |
@@ -1614,6 +1615,7 @@ already. In each table the tickets the audit valued most come first.
 | 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
 | 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
 | 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
+| 4626 | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
 
 **Formats, loading and asset tools:**
 
@@ -1959,6 +1961,23 @@ the engine's words. None changes what the game gets.
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
 | 4241 (done) | `game-green` reads a list of games: those whose green holds a release, and those only reported |
 
+What the same game, now Tarrowby Idle
+(`github.com/ibasho-corp/tarrowby-idle`), asked on 2026-12-28:
+
+| Ticket | What |
+| --- | --- |
+| 2436 | The pointer reports a right click on a hit area as data, with no action bound |
+| 3885 | A game's text may be split over several files, each replaced alone |
+| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
+| 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
+| 4630 | The player can turn on a line with the frame rate, in any build |
+| 4631 | The frame-rate line shows how long the graphics chip took |
+| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
+| 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
 ### Requests from the game
 
 The engine parts of the game's open tickets, split off by game ticket
@@ -2061,7 +2080,7 @@ notes to 2021 (a push's changed files and a lever script) and 3010
 
 | Ticket | What | For |
 | ------ | ---- | --- |
-| 2233 | The bundle's folder loader file by file, as the registry's is, and one all-or-nothing helper | game#1186 |
+| 2233 (done) | The bundle's folder loader file by file, as the registry's is, and one all-or-nothing helper | game#1186 |
 | 2371 | A one-bit look for the engine's screens and widgets | game#1184 |
 
 The game's boundary audit (2026-11-03) looked for game code that

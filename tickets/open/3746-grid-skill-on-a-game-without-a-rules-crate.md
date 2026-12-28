@@ -41,6 +41,10 @@ of files in the grid skill would not have reached it: it never read that
 skill. `shuyi-stage-field` and `shuyi-test` also start with
 `crates/rules` and don't say how to get one.
 
+**Seen again** in 0.1.1's smoke test (2026-12-27, `evals/smoke/0.1.1.md`,
+miss 4): the agent copied the grid template's rules crate files from the
+engine's source.
+
 ## Nick input
 
 `None.`

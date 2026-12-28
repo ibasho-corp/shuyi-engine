@@ -86,8 +86,8 @@ You can read it yourself, for a title that says how far the player got:
 `LevelProgress::furthest(&ctx.storage, PROGRESS_KEY)`. `PROGRESS_KEY` is `"progress"`, and a game
 with a second list of levels keeps that one apart with `.kept_as("bonus")`.
 
-A save of your own, a game's whole state say, is the same few lines the engine wrote:
-a type with `SaveFormat`, written with `ron`.
+A save of your own, a game's whole state say, is a type with `SaveFormat`, kept with the
+engine's `KeptSave`, which takes the same care: it writes nothing over a save it couldn't read.
 [Chapter 7](@/learn/book/saves-and-settings.md#a-save) shows one, piece by piece.
 
 ## The test

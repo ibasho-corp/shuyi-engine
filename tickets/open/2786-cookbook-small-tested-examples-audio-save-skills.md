@@ -203,10 +203,11 @@ None.
   and change the two tests in `crates/cli/src/contract/docs/tests.rs`
   that name the old target; if not, point the rows there all the same,
   and 4071 keeps them.
-- **Either order with 4316:** if 4316 is done, `shuyi-save` and the save
-  recipe keep a typed save with its calls and check it with
-  `check_saved_forms`; if not, they use `SaveFormat` and `SaveHeader` as
-  the book does, and 4316 moves them.
+- **From 4316 (done):** `shuyi-save` and the save recipe keep a typed save
+  with `shuyi::ui::storage::KeptSave` (`read`, `write`, and
+  `allow_overwrite` when the player starts over) and check it with
+  `shuyi::assets::ron::check_saved_forms`, as the book's saves chapter
+  does. The `shuyi-test` skill already shows the test: link it.
 - **Either order with 2110:** if 2110 is done, `shuyi-save` teaches its
   migration chain and golden fixtures, and a `save_migrate` recipe
   shows one step; if not, `shuyi-save` says a save of another version is

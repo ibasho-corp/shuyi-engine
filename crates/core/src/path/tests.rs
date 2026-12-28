@@ -12,6 +12,7 @@ use crate::grid::{Dir, Dir8};
 
 mod eight;
 mod find;
+mod stops;
 
 /// What entering each tile of a grid costs (`None`: it can't be entered).
 #[derive(Debug, Clone)]

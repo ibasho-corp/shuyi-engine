@@ -10,6 +10,7 @@
 - **Amended by [ADR-0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md):** (its held `alsa-sys`: quad-snd's bindings are `alsa-sys`'s instead)
 - **Extended by [ADR-0179](0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md):** (macOS's evidence, as Windows' is)
 - **Amended by [ADR-0202](0202-a-backend-is-read-against-the-systems-documentation-of-what-its-library-calls.md):** (its device watch: on Windows the endpoint itself opens where the default device refuses, and endpoints are compared by id)
+- **Amended by [ADR-0267](0267-the-browser-asked-about-every-sound-at-once.md):** (its *What the web hands the adapters*: which files are asked about, and when)
 <!-- /changed-by -->
 
 ## Context

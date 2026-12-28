@@ -692,6 +692,15 @@ fn each_asset_of_a_kind_directly_in_a_folder_loads_on_its_own() {
             ),
         ]
     );
+    // All or nothing over the same map.
+    let all = crate::bundle::all_or_errors(formats.load_each::<Word>(&bundle, "crops"));
+    let errors: Vec<String> = all
+        .err()
+        .into_iter()
+        .flatten()
+        .map(|e| e.to_string())
+        .collect();
+    assert_eq!(errors, ["base/crops/turnip.low: lower can't read it"]);
     // An empty or missing folder gives an empty map.
     let seen = formats.load_each::<Word>(&bundle, "seasons");
     assert!(seen.is_empty(), "{seen:?}");
