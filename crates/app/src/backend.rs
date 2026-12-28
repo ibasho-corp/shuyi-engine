@@ -48,6 +48,7 @@ use crate::focus::WindowFocus;
 use crate::ime::{Ime, ImeCall, caret_px};
 use crate::keys::InputStream;
 use crate::languages;
+use crate::pacing::Held;
 use crate::pads::PadInput;
 use crate::pictures::{self, PictureErrors, decode_each, remakes};
 use crate::player_files::{self, PlayerFiles};
@@ -118,6 +119,9 @@ pub(crate) struct Macroquad {
     facts: PlatformFacts,
     /// The frame cap the last frame presented asked for, and its serial.
     frame_cap: (FrameCap, u32),
+    /// The input of frames that didn't run the game, for the next that
+    /// does (`hold_input`, on the web).
+    held: Held,
     /// The live link's input for the next frame, after the devices'.
     #[cfg(feature = "link")]
     link_input: Vec<RawInputEvent>,
@@ -177,6 +181,7 @@ impl Macroquad {
             text_input: config.text_input.take(),
             started: false,
             frame_cap: (FrameCap::DEFAULT, 0),
+            held: Held::default(),
             #[cfg(feature = "link")]
             link_input: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -201,6 +206,20 @@ impl Macroquad {
     /// The frame cap the last frame presented asked for, and its serial.
     pub(crate) fn frame_cap(&self) -> (FrameCap, u32) {
         self.frame_cap
+    }
+
+    /// Reads the input and the system's events of a frame that doesn't run
+    /// the game (the web's, while the browser checks the sounds) and keeps
+    /// them, in order, for the next frame that does: macroquad forgets a frame's key
+    /// presses and releases at its end. The system's events first, as
+    /// `App` reads them, so the pads hear this frame's focus.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn hold_input(&mut self) {
+        let (mut input, mut system) = (Vec::new(), Vec::new());
+        self.system_events(&mut system);
+        self.poll_input(&mut input);
+        self.held.keep(input, system);
+        self.held.keep_press(mouse_pressed());
     }
 
     /// Readies what plays the loaded `game`: decodes its sounds (which takes
@@ -262,7 +281,7 @@ impl Macroquad {
             now,
             mouse: Mouse {
                 at: mouse_at(),
-                pressed: mouse_pressed(),
+                pressed: self.held.take_press() || mouse_pressed(),
             },
             fullscreen: self.fullscreen,
             focused: self.focus.is_focused(),
@@ -662,18 +681,21 @@ impl Platform for Macroquad {
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
         let (reader, drawn) = &mut self.pointer;
         let (stream, pads, focused) = (&mut self.stream, &mut self.pads, self.focus.is_focused());
-        let reading = reader.read(focused);
-        let mut events = stream.poll(reader, *drawn, &reading);
-        if let Some(pads) = pads {
-            let at = keys::before_the_first_press(&events);
-            events.splice(at..at, pads.poll(focused));
-        }
-        out.append(&mut events);
+        self.held.take_input(out, reader, |reader| {
+            let reading = reader.read(focused);
+            let mut events = stream.poll(reader, *drawn, &reading);
+            if let Some(pads) = pads {
+                let at = keys::before_the_first_press(&events);
+                events.splice(at..at, pads.poll(focused));
+            }
+            events
+        });
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
 
     fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
+        self.held.take_system(out);
         let start = out.len();
         self.focus.events(out);
         if keys::fullscreen_shortcut() {

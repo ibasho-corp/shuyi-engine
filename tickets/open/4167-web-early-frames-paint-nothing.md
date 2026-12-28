@@ -166,68 +166,27 @@ tests 280, docs 70).
 
 ## Progress
 
-Done, in the checkpoint commit (clippy of `shuyi-app` native and wasm32,
-and its 424 unit tests, pass; nothing has run in a browser yet):
+Done: the pacer, the export, the bundle's patch and the wheel (b7e5397fa);
+4173's branch (7ef7bfb46) merged in, and `hold_input` and `Held` kept for
+its wait alone; `check.py due`, its `ci.yml` step, the `shuyi-cli` guard,
+ADR-0269, the README, `WORKAROUNDS.md` and `docs/platform-backends.md`.
+`stream.pump` takes every chunk waiting, and only `resize()` and
+`sapp_set_window_size` write the canvas's size.
 
-- Pacer: `crates/app/src/pacing/web.rs` holds the page's pacer in a
-  thread-local (`start`, `due`, `ran`, `set_cap`) and exports
-  `shuyi_frame_due`. It answers 1 until the loop starts, so in a capture
-  run and while `run` awaits `platform.start` too. `run` in `lib.rs`
-  always runs the frame it is given. The pacer's tests moved there, with
-  the forced frame's.
-- Held input: `hold_input`, `Held`, `KeptPress`, `open_press`,
-  `web_frame` and their tests are gone from `crates/app/src`.
-- Wheel: `Replay` in `keys.rs` adds up `mouse_wheel_event`, and
-  `Reading::turned` puts the sum in, on every platform; one test.
-- `mq_js_bundle.js`: `animation()` asks the export, and `canvas_cleared`
-  is set in `resize()` and `sapp_set_window_size`. Checked with
-  `node --check` alone.
+Next: the tests, `check.py due` on a fresh page, `gates --fast`,
+`docs-rules`; close 2424, hand over to 3345, 3043, 4613; the notes; the PR,
+based on 4173's branch until that is merged. 4166 (#1171) lands before too.
 
-Next, in this order:
+Local browser: PLAYWRIGHT_BROWSERS_PATH at a folder holding this machine's
+Chromium 1255 under the name `chromium_headless_shell-1259`.
 
-1. Build Hello, Grid's release page (`cargo shuyi web --release` in
-   `examples/hello-grid`). The first build passed 3 minutes and was
-   stopped unfinished at the hand-off, so its result isn't known.
-2. The page check: a new mode of `tools/web-check/check.py`, a step in
-   `ci.yml`'s `web-render` job, and its line in `crates/cli/web/README.md`.
-   Plan: an init script replaces `requestAnimationFrame` and `Date.now`
-   (the pacer's clock, `pacing::seconds`), steps 1/60 s, and counts draws.
-   macroquad draws through miniquad's `glDrawElementsInstanced`, so count
-   `drawElementsInstanced` (and `drawElements`), not `drawElements` alone
-   as the criterion words it. The game: Hello, Grid's release page, its
-   saved settings (`frame_cap:Fps(30)`) seeded in `localStorage` under
-   `shuyi-hello-grid/`. Its title menu plays a frame's actions in order,
-   so an order shows there. An example of `shuyi-app` can't serve: its
-   dev-dependencies turn `capture` on. For a wasm without the export, an
-   init script hides it from a copy of the instance's exports.
-3. A `shuyi-cli` test that fails when the bundle's patch is lost
-   (beside `a_dropped_files_name_is_sized_in_utf8_bytes` in
-   `crates/cli/src/web.rs`), the README's **Local patch** note, and a row
-   in `crates/app/WORKAROUNDS.md`.
-4. A new ADR amending ADR-0050 §5 (ADR-0076 and ADR-0136 name the old
-   path too), and `docs/platform-backends.md`: *The frame cap*, and the
-   sentence on drops that says "the web's skipped frames too".
-5. Confirm that nothing else in the bundle writes `canvas.width`, and
-   that `pack_file.rs`'s `pump` takes every chunk waiting, as it now runs
-   on due frames only.
-6. Close 2424 as no longer needed; hand over to 3345, 3043, 4613, 4173.
-7. `gates --fast`, `docs-rules`, the notes (`Behaviour:`, `Book:`,
-   `Skills:`, the search of the game's code), then the PR.
-
-Local browser: Playwright 1.66.0 of `requirements.txt` wants Chromium
-build 1259, and this machine has 1255, so `launch` fails with
-"Executable doesn't exist". The download wasn't made. CI has its own.
-
-Coordinated: told 2323 (`a460ac539d6b4c92f`), 2874 (`a7e92ed867340ce64`),
-4166 (`a5f426f75691ce135`), 4173 (`a586916aef2802047`) and 4603
-(`a4630ae4a186e1068`) before the first edit.
-Coordinated: 4173 (it adds a wait for sounds in `run` with `hold_input`
-and `Held`; whoever lands second follows both tickets' *Either order*
-lines, and as this ticket removes both, 4173 brings back only what it
-needs if it lands second).
-Coordinated: 4166 (separate places: `index.html`, two
-`Window::from_config` calls, a `WORKAROUNDS.md` row, `check.py`'s boot
-path; whoever lands second merges `main`).
+Coordinated: told 2151, 2233, 2323, 2874, 3230, 4161, 4166, 4173, 4316 and
+4603.
+Coordinated: 4173 (lands first; this ticket keeps `hold_input` and `Held` for
+its `vet_sounds`, and is based on its branch).
+Coordinated: 4166 (separate places in `lib.rs`, `web.rs`, `check.py`,
+`WORKAROUNDS.md` and the web README; whoever lands second merges `main`).
+Coordinated: 4161 (the saved form `check.py due` seeds stays readable).
 
 ## Completion notes
 

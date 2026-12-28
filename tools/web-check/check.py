@@ -835,8 +835,9 @@ def framed(browser: Browser, folder: Path, seconds: float) -> list[str]:
 def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
     """Why `folder`'s page (Hello, Grid's) runs or paints the wrong frames, if it does.
 
-    The game is due in every other of the browser's frames. Each case opens
-    the page afresh and takes up to `seconds` to start.
+    The game is due in every other of the browser's frames; when it isn't,
+    the other cases mean nothing and aren't run. Each case opens the page
+    afresh and takes up to `seconds` to start.
     """
     server = serve(folder)
     host, port = server.server_address[:2]
@@ -899,6 +900,8 @@ def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
 
     try:
         opened("cadence", cadence)
+        if failures:
+            return failures
         opened("resize", resized)
         opened("no-export", every_frame, exported=False)
         # Between two of the game's frames come two of the browser's: the

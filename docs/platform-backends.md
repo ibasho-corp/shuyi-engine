@@ -134,10 +134,15 @@ report has that serial, the game's request for the cap is pending.
   waits nothing;
 - it sleeps until half a millisecond before the due time and yields
   until it;
-- on the web, where a page can't sleep and the browser sets the rate, a
-  frame that comes too early calls `app.present_again(&mut platform)`
-  (the last frame shown again, nothing run) and keeps that frame's input
-  and system events for the next frame that runs, ahead of its own.
+- on the web, where a page can't sleep and the browser sets the rate, the
+  page asks before each of the browser's animation frames whether the
+  game's is due (`shuyi_frame_due`, in `pacing/web.rs`), and runs nothing
+  when it isn't: the canvas keeps its last picture, and the input and
+  system events wait in macroquad's queues for the next frame that runs,
+  as they do through a slow frame elsewhere
+  ([ADR-0269](adr/0269-a-web-frame-not-due-runs-nothing.md)). A frame that
+  runs is never refused: one the page forces (the canvas was resized, and
+  so cleared) runs the game early and moves the deadline.
 
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
@@ -365,7 +370,7 @@ unfocused hands `poll_input` no pad presses, only the releases of what
 pads held; a button held across the change counts once pressed again.
 In debug builds it logs each system event it sends (a dropped file by
 its name and size, never its bytes). It reads drops from macroquad's
-`get_dropped_files` in every frame, the web's skipped frames too
+`get_dropped_files` in every frame, the web's that don't run the game too
 (`crates/app/src/drops.rs`), leaving out a file the system gave no path
 or no bytes for. On Windows it answers `WM_DROPFILES` itself, through a
 subclass of miniquad's window, and leaves out a folder or a file it
