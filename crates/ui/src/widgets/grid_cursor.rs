@@ -34,6 +34,7 @@ pub enum GoalColumn {
 
 /// A focus over rows of cells and the window of rows shown around it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GridCursor {
     /// The cells of each row.
     widths: Vec<usize>,

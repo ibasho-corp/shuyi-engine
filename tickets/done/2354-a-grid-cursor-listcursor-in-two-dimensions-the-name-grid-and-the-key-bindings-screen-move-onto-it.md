@@ -254,10 +254,6 @@ lands.
 
 Follow-ups: none
 
-Size: 2,983 counted lines, most of them 3230's, which this builds on and
-which leave the count when pull request #1177 merges; this ticket's own
-are under 700.
-
 Skills: `shuyi-screen` names `GridCursor` and `UiAction::dir`.
 
 Book: none, the book teaches menus and screens with no list or grid
