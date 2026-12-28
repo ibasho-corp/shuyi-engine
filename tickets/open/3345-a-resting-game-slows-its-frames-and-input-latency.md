@@ -85,6 +85,9 @@ nothing to do here (3013 measures the idle draw with the rest on and off).
 
 Amended 2026-12-22 (audit): a game whose picture changes only a few times a second rests too, steady motion wakes it, and the web's painting at rest depends on 4167.
 
+Amended 2026-12-28 (game#1619): a second, slower rate for a game nobody touches,
+off unless a game sets it.
+
 ## Nick input
 
 None.
@@ -99,6 +102,15 @@ None.
 - A screen keeps the game awake for a frame
   (`Ctx::keep_awake`): for a timer that must fire on time, or a
   real-time game whose picture holds still while its world moves.
+- **A second rate for a game left alone:** `Rest::with_idle(after_s,
+  fps)`, none by default. When no input and no system event came for
+  `after_s` seconds and nothing called `keep_awake`, the game shows `fps`
+  frames a second though its picture still changes. Any input or
+  `keep_awake` ends it on that frame, as it ends a rest. The lower of the
+  two rates holds. The doc comment says what it costs: motion worked out
+  from the clock (a slow pan, drifting leaves) is less smooth until the
+  player touches something. A cutscene that plays by itself calls
+  `keep_awake`.
 - `App` decides each frame whether it is at rest, and says so on the
   `Frame` it presents:
   - A frame is *quiet* when it read no input and no system event, nothing
@@ -171,7 +183,7 @@ None.
   event waited before that is at most the interval before the frame,
   which `frame_us` already holds; the docs say so.
 
-**Estimated size:** about 1,450 lines (code 620, tests 620, docs 210;
+**Estimated size:** about 1,600 lines (code 680, tests 690, docs 230;
 estimated).
 
 **Split:** past 900 lines, split off steps 6–7 (the input latency in the
@@ -181,7 +193,7 @@ perf record and the summary) into a new ticket.
 
 1. **`Rest` in `shuyi-ui`.** In `crates/ui/src/frame_cap.rs` add `Rest`
    (`after_frames: u16`, `fps: u16`, held to `MIN_FPS` to the cap),
-   `Rest::DEFAULT`, `Rest::NEVER` and `Rest::new`. Add
+   `Rest::DEFAULT`, `Rest::NEVER`, `Rest::new` and `Rest::with_idle`. Add
    `const REST: Rest = Rest::DEFAULT;` to `GameSettings`
    (`crates/ui/src/settings.rs`) with a doc comment like `BACKGROUND`'s.
    Add `resting: bool` to `Pacing`.
@@ -242,6 +254,10 @@ perf record and the summary) into a new ticket.
   during a rest wakes the game by its third shown frame.
 - [ ] A clip that changes the picture 20 times a second never rests, so
   the rate doesn't go up and down.
+- [ ] With `with_idle(30, 30)`, a scene that changes on every frame runs at
+  the cap for 30 s without input, at 30 frames a second after that, and at
+  the cap again on the frame of the next input. With `keep_awake` called
+  each frame, and without `with_idle`, it never slows.
 - [ ] `Rest::NEVER` never rests; `Rest::new` with a rate over the cap
   is held to the cap, and one under `MIN_FPS` to `MIN_FPS`.
 - [ ] Pacer tests on the clock-free `Pacer`: at rest with a cap of 60

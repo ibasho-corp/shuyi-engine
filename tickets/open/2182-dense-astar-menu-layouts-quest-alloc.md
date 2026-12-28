@@ -73,6 +73,8 @@ The game is not touched: its pin (`shuyi-engine.rev`, `670e4f93`, of
 
 **Either order with 2198:** if 2198 is done, `dijkstra` runs on its bucket queue, beside the dense A* here; if not, 2198 leaves A* alone.
 
+**Either order with 4343** (a rule for each step): if 4343 is done, the dense A* asks its rule with both ends of the step, the corners' four answers belong to the tile expanded, and "a goal nobody can enter" is asked of no single tile, so only `find_path`'s own form ends early; if not, nothing to do (4343 gives the dense A* the rule).
+
 Amended 2026-12-22 (audit): a goal nobody can enter is answered at once,
 corners are asked once, a short path on a big map must not get slower, and a
 text run searches its font once a glyph.

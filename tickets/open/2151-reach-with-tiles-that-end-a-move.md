@@ -72,6 +72,10 @@ put the stopping tiles in them, each one's entry as the direction it was
 entered by; if not, nothing to do (2199 moves the stopping tiles into its
 arrays).
 
+**Either order with 4343** (a rule for each step): if 4343 is done, give
+the search with stops and `walk_cost` a form that takes its `(from, to)`
+rule; if not, nothing to do (4343 adds those forms).
+
 Amended 2026-12-22 (audit): built on the Dijkstra's own `leave` hook, on
 any topology, with the tie rule spelled out.
 
