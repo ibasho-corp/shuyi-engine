@@ -75,6 +75,10 @@ None.
 - The CSV reader takes the whole text, and quoted cells keep their breaks.
 - The output says how many scripts, maps, packs and tables were read, and
   how many strings were left out as public.
+- **Either order with 3885** (a game's text in several files): if 3885 is
+  done, the private `.ron` files of `files/en/` are read as the private
+  `en.ron` is, and the tracked ones count as public text; if not, nothing
+  to do (3885 adds the folder here).
 - Two cheap losses in the code this touches: `run` calls `tracked` (`git
   ls-files`) once, not twice, and `find` looks up each run of words as a
   borrowed slice instead of 7 cloned strings.

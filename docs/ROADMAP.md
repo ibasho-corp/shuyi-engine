@@ -1960,6 +1960,23 @@ the engine's words. None changes what the game gets.
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
 | 4241 (done) | `game-green` reads a list of games: those whose green holds a release, and those only reported |
 
+What the same game, now Tarrowby Idle
+(`github.com/ibasho-corp/tarrowby-idle`), asked on 2026-12-28:
+
+| Ticket | What |
+| --- | --- |
+| 2436 | The pointer reports a right click on a hit area as data, with no action bound |
+| 3885 | A game's text may be split over several files, each replaced alone |
+| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
+| 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
+| 4630 | The player can turn on a line with the frame rate, in any build |
+| 4631 | The frame-rate line shows how long the graphics chip took |
+| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
+| 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
 ### Requests from the game
 
 The engine parts of the game's open tickets, split off by game ticket
