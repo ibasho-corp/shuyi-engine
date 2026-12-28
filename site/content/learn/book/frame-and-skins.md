@@ -281,13 +281,13 @@ tiles, each picture joined from four the RPG Maker way: `make: Quarters(image:
 Cells(...)` for a kit laid out otherwise. A terrain, a mix or a tile the kit doesn't have
 fails naming the recipe's line and the file.
 
-A few things no terrain says, a lamp at a gate or a signpost at a crossing, a map
-places by hand in its file's `look`:
+What no terrain says, a lamp at a gate, a map places by hand in its file's `look`:
 `look: (props: { (19, 5): "lamp" })`. The tileset's look says what each name is drawn as
 (`Look::props`); a `terrain-tiles` file writes it in the look's own `props`, a cell of the
 image and a size in pixels: `props: { "lamp": (at: (4, 0), size: (16, 32)) }`. The sprite
-skin stands it on its tile, so a picture taller than a tile reaches up over the one
-above. They are only a look: the rules never see them, and the glyph skin draws none.
+skin stands it on its tile, a taller one reaching up. The rules never see it, and the glyph
+skin draws none. `grid_map::check_looks` reports a light or prop name the game lacks, at
+its place in the map's header.
 
 A person's faces in a talk, or a card's front and back, are a **picture set**: a file for
 each id that names its pictures, `( id: "ana", pictures: { "happy": "ana/smile.png" } )`,
