@@ -228,6 +228,28 @@ fn a_click_on_the_controller_side_of_the_switch_shows_it() {
     assert_eq!(key_bindings(&h).side(), Side::Keyboard);
 }
 
+#[test]
+fn a_pointer_on_a_row_without_slots_keeps_the_slot_chosen() {
+    let mut h = key_bindings_clicked();
+    h.keys("Right");
+    let (first, _) = key_bindings(&h).focus().expect("the first action");
+    let rows = key_bindings(&h).view(h.ctx()).rows().count();
+    // Up to the switch and on to Restore defaults, which brings it into
+    // view; a click on it, its question answered no, then up to the last
+    // action.
+    h.keys("Up Up");
+    click(&mut h, WidgetKey::default(), grid_item(rows, 0));
+    h.keys("Escape");
+    assert!(!key_bindings(&h).is_asking_restore());
+    h.keys("Up");
+    assert_eq!(key_bindings(&h).focus().map(|(_, slot)| slot), Some(1));
+    // Over the switch, then down to the first action.
+    point(&mut h, WidgetKey::default(), grid_item(rows + 1, 0));
+    assert!(key_bindings(&h).is_on_switch());
+    h.keys("Down");
+    assert_eq!(key_bindings(&h).focus(), Some((first, 1)));
+}
+
 /// A Harness started on the profiles screen: `Player 1` (in use), then
 /// `names`.
 fn profiles(names: &[&str]) -> Harness<Toy> {

@@ -1,5 +1,6 @@
 //! Reusable pieces screens are built from: a [`menu`], the [`ListCursor`]
-//! that moves its focus (and any other list's), a question over the screen
+//! that moves its focus (and any other list's), the [`GridCursor`] that
+//! does the same over rows of cells, a question over the screen
 //! ([`Ask`]), a name typed or spelled on a letter grid
 //! ([`name_entry`]), a pop-up menu beside an anchor ([`popup`]), a label
 //! drawn as a text run in a rectangle of pixels
@@ -12,6 +13,7 @@
 
 pub mod ask;
 pub mod contract;
+pub mod grid_cursor;
 pub mod list;
 pub mod menu;
 pub mod name_entry;
@@ -23,6 +25,7 @@ pub use contract::{
     BuildWidget, Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput,
     WidgetKindError, WidgetKinds,
 };
+pub use grid_cursor::{GoalColumn, GridCursor};
 pub use list::{ListCursor, Scroll};
 pub use menu::{Menu, MenuEvent, MenuItem, MenuItemView, MenuView};
 pub use name_entry::{NameBox, NameEntry, NameEvent, NameRules, Titled};
