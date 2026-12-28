@@ -12,7 +12,9 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         console error, a page error, a failed
                                         request, a canvas of one colour, or a
                                         right click or a side button over the
-                                        canvas the browser acts on (2415)
+                                        canvas the browser acts on (2415), or
+                                        a WebGL context with antialiasing,
+                                        alpha or depth (4166)
     check.py errors <dir>               the start's states and errors
                                         (ticket 3052) on copies of the build:
                                         each code, a host's wrong type for
@@ -108,6 +110,18 @@ CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 
 # The page's state has stopped changing (`shell.js`).
 SETTLED = """() => ["running", "error"].includes(document.documentElement.dataset.shuyi)"""
+
+# The attributes of the page's WebGL context, or null where the canvas has
+# none (the fixtures' pages draw in 2D, and a canvas keeps its first kind).
+CONTEXT_ATTRIBUTES = """() => {
+    const canvas = document.querySelector("canvas");
+    const gl = canvas && canvas.getContext("webgl");
+    return gl ? gl.getContextAttributes() : null;
+}"""
+
+# The attributes a running game's context must have false: each is a buffer
+# the 2D renderer never uses (ticket 4166).
+UNUSED_BUFFERS = ("antialias", "alpha", "depth")
 
 # What the panel shows: the state, the error's code, the line and the
 # error's text, and whether the Reload button shows.
@@ -463,7 +477,7 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     if mode == "boot":
         failures = not_running(settle(page, seconds))
         page.wait_for_timeout(seconds * 1000)
-        return failures + other_buttons(page)
+        return failures + other_buttons(page) + unused_buffers(page)
     deadline = time.monotonic() + CAPTURE_TIMEOUT
     while not record.has(DONE):
         if time.monotonic() > deadline:
@@ -483,6 +497,14 @@ def other_buttons(page: Page) -> list[str]:
     if not (back and forward):
         failures.append("the back or forward button over the canvas leaves the page")
     return failures
+
+
+def unused_buffers(page: Page) -> list[str]:
+    """Why the canvas's context has a buffer the 2D renderer never uses, if it has."""
+    attributes = page.evaluate(CONTEXT_ATTRIBUTES)
+    if attributes is None:
+        return []
+    return [f"the canvas's context has {name}" for name in UNUSED_BUFFERS if attributes[name]]
 
 
 def save(page: Page, record: Record, out: Path) -> bytes | None:

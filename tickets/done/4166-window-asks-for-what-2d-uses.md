@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 4166 — The window and the web canvas ask the GPU only for what a 2D frame uses
@@ -113,21 +113,21 @@ builds its counter on these constants.
 
 ## Acceptance criteria
 
-- [ ] A unit test holds `conf_from`'s `sample_count` for each system.
-- [ ] A unit test ties the two capacities: both are full at the same
+- [x] A unit test holds `conf_from`'s `sample_count` for each system.
+- [x] A unit test ties the two capacities: both are full at the same
       number of quads (1,023), and names macroquad 0.4.16, so a bump checks
       it again.
-- [ ] A test in `crates/cli/src/web.rs` fails when the page doesn't make
+- [x] A test in `crates/cli/src/web.rs` fails when the page doesn't make
       the context, with those attributes, before `load(...)`.
-- [ ] The `web-render` job checks that `getContextAttributes()` has
+- [x] The `web-render` job checks that `getContextAttributes()` has
       `antialias`, `alpha` and `depth` false on a page it boots.
-- [ ] The render card matches the raster in the `render` and `web-render`
+- [x] The render card matches the raster in the `render` and `web-render`
       jobs.
-- [ ] The notes give the sample count before and after on Windows and in
+- [x] The notes give the sample count before and after on Windows and in
       Chromium, and the memory figures marked as arithmetic.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -137,4 +137,46 @@ builds its counter on these constants.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**Done.** `conf_from` asks for 0 samples (1 on macOS); both places the
+backend opens a window go through `macroquad_conf`, with 4,096 vertices
+and 6,144 indices a draw call; `index.html` makes the canvas's context
+without antialiasing, alpha, depth or stencil.
+
+**Deviation.** With `alpha: false` alone, the web's window could not be
+read back: macroquad copies it into an RGBA texture, which WebGL refuses
+from a canvas with no alpha, so the render card failed (every pixel over)
+and the live link's picture would have been empty. `index.html` also
+makes that one copy, from the canvas, RGB. The vendored bundle is
+unchanged; the row is in `crates/app/WORKAROUNDS.md`.
+
+**Sample counts.**
+
+| Where | Before | After |
+|---|---|---|
+| Windows (this machine's GPU), `GL_SAMPLES` | 2 (1 sample buffer) | 0 (no sample buffer) |
+| Chrome 156, `gl.SAMPLES` | 4, with `antialias`, `alpha`, `depth` true | 0, all three false |
+
+So Windows was multisampled by accident, as the ticket suspected.
+
+**Memory, by arithmetic** (not measured), at 2560 × 1600: colour and
+depth-stencil at 8 bytes a pixel a sample are 33 MB plain, 66 MB at 2
+samples and 131 MB at 4. Windows goes from about 66 MB to 33 MB; the web,
+with no depth, from about 131 MB to 16 MB of colour. A draw call's
+buffers go from 410 KB to 176 KB: 24 MB to 10 MB for a frame of 58 calls.
+
+**Checked by hand.** The render card on Windows: 3 of 3 captures passed, 0
+pixels over. In Chrome, the card and the half card passed with 0 pixels
+over; the third capture needs CI's window size, so `web-render` runs it.
+No step hands `geometry` more than 4,096 vertices: the backend draws
+quads, glyph by glyph, and `draw_rectangle_lines` (16 vertices).
+`web-render`'s new check runs in CI: Playwright isn't installed here.
+
+Follow-ups: none
+
+Behaviour: shuyi-app, shuyi-cli: a window is asked for no multisampling and a draw call holds 1,023 quads instead of 833; a web page's canvas has no antialiasing, alpha or depth. The picture is the same.
+
+Book: none, no page names the window's samples or the draw calls' buffers, and nothing a game uses changes.
+
+Skills: none, no schema, template, format or problem code changes.
+
+Coordinated: told 2323, 2874, 4167, 4173 and 4603 before the first edit. 4167 also edits `WORKAROUNDS.md`, `lib.rs`, `web.rs` and `check.py`, 4173 `check.py`, in separate places: whoever lands second merges `main`.
