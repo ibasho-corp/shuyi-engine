@@ -275,7 +275,7 @@ pub use crate::folder::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::folder::{Watched, watched_file, watched_layers};
-use crate::pacing::{Pacer, WebFrame};
+use crate::pacing::Pacer;
 pub use crate::pack_file::{
     OpenedPack, PACK_EXTENSION, PackFileError, pack_beside_program, pack_file_name,
 };
@@ -583,9 +583,9 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// 60 a second unless the game or the player says): after each frame is
 /// drawn, the loop waits until the next is due, unless vsync or the
 /// machine already keeps them that far apart, and reports how it paces to
-/// the game before the next. On the web the browser sets the rate: a frame
-/// before the due time shows the last one again, and its input waits for
-/// the next frame that runs.
+/// the game before the next. On the web the browser sets the rate: in one
+/// of its frames before the due time nothing runs, the page keeps the last
+/// picture, and the input waits for the next frame that runs.
 ///
 /// On a desktop the window opens as the player left it on this computer:
 /// at its last windowed size and in its mode, kept beside the game's
@@ -672,6 +672,9 @@ async fn run<G: GameData>(
     app.set_log_filter(log_filter);
     let kept = sessions::Kept::start(&mut app, &storage_at, recorded_manifest);
     let mut pacer = Pacer::new(config.window.vsync);
+    // From here on the page asks which of the browser's frames are due.
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::start(config.window.vsync);
     #[cfg(feature = "link")]
     let mut link = link::start(config.window.title);
     #[cfg(not(target_arch = "wasm32"))]
@@ -680,15 +683,13 @@ async fn run<G: GameData>(
         // The chunks of the pack the page received since (the web).
         pack_file::pump();
         let start = pacing::seconds();
-        if cfg!(target_arch = "wasm32") {
-            if pacer.web_frame(start) == WebFrame::Skip {
-                platform.hold_input();
-                app.present_again(&mut platform);
-                next_frame().await;
-                continue;
-            }
-            app.set_pacing(pacer.pacing());
-        } else {
+        // On the web every frame that comes here runs the game: the page
+        // asked first whether it is due, or forces it.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(pacing) = pacing::web::ran(start) {
+            app.set_pacing(pacing);
+        }
+        if !cfg!(target_arch = "wasm32") {
             pacer.start(start);
         }
         // The pacer's reading: one clock for the frame (it never goes back).
@@ -841,6 +842,8 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
 /// paces to `app` (on the web the report goes before each frame that runs).
 fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) {
     let (cap, serial) = platform.frame_cap();
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::set_cap(cap, serial);
     pacer.set_cap(cap, serial);
     if cfg!(target_arch = "wasm32") {
         return;

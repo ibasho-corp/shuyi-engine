@@ -19,15 +19,13 @@
 //!   swap takes (vsync's wait for the vblank) out of its own wait.
 //! - **Off** never waits.
 //! - **The web** can't sleep, and the browser's `requestAnimationFrame`
-//!   sets the rate: a frame that comes before the due time skips the game
-//!   ([`Pacer::web_frame`]), and the input it read is kept for the next
-//!   frame that runs ([`Held`]).
+//!   sets the rate: the page asks before each of the browser's frames
+//!   whether the game's is due, and runs nothing when it isn't (`web`).
 
-use shuyi_platform::SystemEvent;
-use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame_cap::{FrameCap, Pacing};
 
-use crate::pointer::PointerReader;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod web;
 
 /// How far under the period the frame interval without the pacer's waits
 /// may be and still count as limited already (by vsync, the display or the
@@ -85,8 +83,6 @@ pub(crate) struct Pacer {
     waited: f64,
     /// When its wait ended, while the swap hasn't returned.
     wait_end: Option<f64>,
-    /// When the browser's last frame came (the web).
-    tick: Option<f64>,
     /// The frame interval without the pacer's waits.
     unpaced: Average,
     /// The time from the end of a wait to the next frame's start: what
@@ -109,7 +105,6 @@ impl Pacer {
             work_end: None,
             waited: 0.0,
             wait_end: None,
-            tick: None,
             unpaced: Average::default(),
             swap: Average::default(),
             interval: Average::default(),
@@ -200,32 +195,6 @@ impl Pacer {
         self.wait_end = Some(now);
     }
 
-    /// On the web, the browser's frame comes at `now`: whether the game's
-    /// frame runs in it. With a cap, it runs once its due time is near
-    /// (within half the browser's interval), so the deadlines keep the
-    /// rate on average; it always runs when the browser's own rate is no
-    /// faster than the cap. The game's time is the time since the last
-    /// frame that ran, skipped frames and all: `App` counts it from its
-    /// clock.
-    pub(crate) fn web_frame(&mut self, now: f64) -> WebFrame {
-        if let Some(last) = self.tick {
-            self.unpaced.add((now - last).max(0.0));
-        }
-        self.tick = Some(now);
-        let run = match (self.period(), self.due, self.unpaced.get()) {
-            (Some(period), Some(due), Some(tick)) => {
-                self.limited(period) || now >= due - tick / 2.0
-            }
-            _ => true,
-        };
-        if run {
-            self.ran(now);
-            WebFrame::Run
-        } else {
-            WebFrame::Skip
-        }
-    }
-
     /// The report for the game ([`Pacing`]): the cap applied, its serial,
     /// vsync and the frames a second measured.
     pub(crate) fn pacing(&self) -> Pacing {
@@ -247,90 +216,6 @@ fn fps(interval: f64) -> u16 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let fps = fps as u16;
     fps
-}
-
-/// Whether the browser's frame runs the game ([`Pacer::web_frame`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WebFrame {
-    /// The game's frame runs.
-    Run,
-    /// It isn't due: the last frame is shown again, and the input kept.
-    Skip,
-}
-
-/// The input of the web's skipped frames, kept in order for the next frame
-/// that runs: macroquad forgets a frame's key presses and releases at its
-/// end, so a frame that doesn't run the game must still read them.
-#[derive(Debug, Default)]
-pub(crate) struct Held {
-    input: Vec<RawInputEvent>,
-    system: Vec<SystemEvent>,
-    /// Whether a mouse button was pressed, for the cursor (3314).
-    press: bool,
-}
-
-impl Held {
-    /// Keeps a skipped frame's input and system events, after those kept
-    /// before.
-    pub(crate) fn keep(
-        &mut self,
-        input: impl IntoIterator<Item = RawInputEvent>,
-        system: impl IntoIterator<Item = SystemEvent>,
-    ) {
-        self.input.extend(input);
-        self.system.extend(system);
-    }
-
-    /// Moves the kept input into `out`, then the poll's own (`poll`, which
-    /// reads the window through the `pointer` reader).
-    ///
-    /// A primary press kept, whose release hasn't come, is the press the
-    /// reader holds: a focus loss in the poll takes it back, as one cut
-    /// short in the same poll is ([`PointerFrame::release_all`]). The
-    /// player never finished it, so it is no click: its `PointerDown` is
-    /// taken out of the kept input, and no `PointerUp` closes it.
-    ///
-    /// [`PointerFrame::release_all`]: crate::pointer::PointerFrame::release_all
-    pub(crate) fn take_input(
-        &mut self,
-        out: &mut Vec<RawInputEvent>,
-        pointer: &mut PointerReader,
-        poll: impl FnOnce(&mut PointerReader) -> Vec<RawInputEvent>,
-    ) {
-        let open = open_press(&self.input).map(|at| out.len() + at);
-        out.append(&mut self.input);
-        pointer.set_press_kept(open.is_some());
-        let mut events = poll(pointer);
-        if let Some(at) = open.filter(|_| pointer.kept_taken_back()) {
-            out.remove(at);
-        }
-        pointer.set_press_kept(false);
-        out.append(&mut events);
-    }
-
-    /// Moves the kept system events into `out`, ahead of what comes after.
-    pub(crate) fn take_system(&mut self, out: &mut Vec<SystemEvent>) {
-        out.append(&mut self.system);
-    }
-
-    /// Keeps whether a skipped frame had a mouse button pressed.
-    pub(crate) fn keep_press(&mut self, pressed: bool) {
-        self.press |= pressed;
-    }
-
-    /// Whether a skipped frame since the last call had a mouse button
-    /// pressed.
-    pub(crate) fn take_press(&mut self) -> bool {
-        std::mem::take(&mut self.press)
-    }
-}
-
-/// Where in `input` the last primary press is, if no release follows it.
-fn open_press(input: &[RawInputEvent]) -> Option<usize> {
-    let at = input
-        .iter()
-        .rposition(|e| matches!(e, RawInputEvent::PointerDown | RawInputEvent::PointerUp))?;
-    (input[at] == RawInputEvent::PointerDown).then_some(at)
 }
 
 /// Seconds on the loop's one clock, which the pacer, `App::frame`'s time
@@ -373,12 +258,7 @@ pub(crate) fn sleep(secs: f64, now: impl Fn() -> f64) {
 
 #[cfg(test)]
 mod tests {
-    use macroquad::miniquad::MouseButton;
-    use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode};
-
     use super::*;
-    use crate::keys::{KeySets, Replayed, merge};
-    use crate::pointer::Reading;
 
     /// A machine and its display on a fake clock: each frame's work takes
     /// `work` seconds (`slow` for the frames it names), and the swap
@@ -556,298 +436,6 @@ mod tests {
         assert_eq!(report.fps, 30);
         assert_eq!(Pacer::new(true).pacing().fps, 0);
         assert!(Pacer::new(true).pacing().vsync);
-    }
-
-    /// The browser's frames at `hz` for `secs` seconds: which ran the game.
-    fn web(pacer: &mut Pacer, hz: f64, secs: f64) -> Vec<(f64, WebFrame)> {
-        let mut ticks = 0;
-        while f64::from(ticks) < secs * hz {
-            ticks += 1;
-        }
-        (0..ticks)
-            .map(|i| {
-                let now = f64::from(i) / hz;
-                (now, pacer.web_frame(now))
-            })
-            .collect()
-    }
-
-    fn runs(frames: &[(f64, WebFrame)]) -> Vec<f64> {
-        let ran = frames.iter().filter(|(_, f)| *f == WebFrame::Run);
-        ran.map(|&(now, _)| now).collect()
-    }
-
-    #[test]
-    fn on_the_web_a_frame_before_its_time_is_skipped() {
-        // A 144 Hz display at a 60 cap: 60 frames a second run, on
-        // average, each a whole number of the browser's frames apart.
-        let mut pacer = pacer(FrameCap::Fps(60));
-        let frames = web(&mut pacer, 144.0, 10.0);
-        let ran = runs(&frames);
-        assert!(ran.len().abs_diff(600) <= 2, "{}", ran.len());
-        assert!(frames.iter().any(|(_, f)| *f == WebFrame::Skip));
-        for w in ran.windows(2) {
-            let gap = (w[1] - w[0]) * 144.0;
-            assert!(near(gap, gap.round(), 1e-6) && gap.round() >= 2.0, "{gap}");
-        }
-        // A rolling average of 13.9 ms and 20.8 ms in turn.
-        assert!(pacer.pacing().fps.abs_diff(60) <= 1, "{:?}", pacer.pacing());
-        // At 120 Hz, every other frame.
-        let mut pacer = self::pacer(FrameCap::Fps(60));
-        let frames = web(&mut pacer, 120.0, 1.0);
-        let kinds: Vec<_> = frames.iter().map(|(_, f)| *f).collect();
-        for pair in kinds[2..].chunks(2) {
-            assert_eq!(pair, [WebFrame::Run, WebFrame::Skip], "{kinds:?}");
-        }
-    }
-
-    #[test]
-    fn on_the_web_a_browser_no_faster_than_the_cap_runs_every_frame() {
-        let mut pacer = pacer(FrameCap::Fps(60));
-        let frames = web(&mut pacer, 60.0, 2.0);
-        assert!(frames.iter().all(|(_, f)| *f == WebFrame::Run));
-        let mut pacer = self::pacer(FrameCap::Off);
-        let frames = web(&mut pacer, 144.0, 1.0);
-        assert!(frames.iter().all(|(_, f)| *f == WebFrame::Run));
-    }
-
-    /// The game's time on the web adds up the skipped frames: `App` counts
-    /// it from its clock, from the last frame that ran.
-    #[test]
-    fn on_the_web_the_games_time_adds_up_the_skipped_frames() {
-        use shuyi_platform::headless::HeadlessPlatform;
-        use shuyi_platform::{App, FrameOutcome, Millis};
-        let mut app = App::running(shuyi_ui::toy::game());
-        let mut platform = HeadlessPlatform::new();
-        let mut pacer = pacer(FrameCap::Fps(30));
-        let mut last_run = None;
-        for i in 0..60 {
-            let now = f64::from(i) * 0.008;
-            if pacer.web_frame(now) == WebFrame::Skip {
-                continue;
-            }
-            let before = app.game().map_or(0.0, |g| g.ctx().clock_s);
-            let outcome = app.frame(&mut platform, Millis::from_secs_f64(now));
-            assert_eq!(outcome, FrameOutcome::Continue);
-            let dt = app.game().map_or(0.0, |g| g.ctx().clock_s) - before;
-            if let Some(last) = last_run {
-                let since: f64 = now - last;
-                assert!(near(dt, since, 0.002), "{dt} {since}");
-                assert!(since > 0.02, "{since}");
-            }
-            last_run = Some(now);
-        }
-    }
-
-    /// A key pressed and released on skipped frames reaches the next frame
-    /// that runs, once and in order, before that frame's own.
-    #[test]
-    fn the_input_of_skipped_frames_reaches_the_next_that_runs_in_order() {
-        use shuyi_ui::input::{Chord, Key};
-        let down = |key| RawInputEvent::Down(Chord::plain(key));
-        let mut held = Held::default();
-        held.keep([down(Key::F)], []);
-        held.keep(
-            [RawInputEvent::Up(Key::F), down(Key::D)],
-            [SystemEvent::ToggleFullscreen],
-        );
-        let mut out = Vec::new();
-        held.take_input(&mut out, &mut PointerReader::default(), |_| {
-            vec![RawInputEvent::Up(Key::D)]
-        });
-        assert_eq!(
-            out,
-            [
-                down(Key::F),
-                RawInputEvent::Up(Key::F),
-                down(Key::D),
-                RawInputEvent::Up(Key::D)
-            ]
-        );
-        let mut system = Vec::new();
-        held.take_system(&mut system);
-        assert_eq!(system, [SystemEvent::ToggleFullscreen]);
-        // Once: the next frame gets only its own.
-        let (mut out, mut system) = (Vec::new(), Vec::new());
-        held.take_input(&mut out, &mut PointerReader::default(), |_| Vec::new());
-        held.take_system(&mut system);
-        assert!(out.is_empty() && system.is_empty());
-    }
-
-    /// 100 × 32 text cells, drawn at a whole scale in a 1920 × 1080 window.
-    const DRAWN: Option<(ConsoleSpec, ScaleMode)> =
-        Some((ConsoleSpec::text(100, 32), ScaleMode::Integer));
-
-    /// The mouse at console pixel (400, 256), inside the frame.
-    fn inside() -> Reading {
-        Reading {
-            at: (961.0, 541.0),
-            window: (1920.0, 1080.0),
-            dpi: 1.0,
-            ..Reading::default()
-        }
-    }
-
-    fn moved() -> RawInputEvent {
-        RawInputEvent::PointerMoved { x: 400, y: 256 }
-    }
-
-    /// One poll of the window through the pacer: what it `replayed`, with
-    /// the pointer's `reading`, after the input `held` keeps.
-    fn poll(
-        held: &mut Held,
-        pointer: &mut PointerReader,
-        replayed: &[Replayed],
-        reading: &Reading,
-    ) -> Vec<RawInputEvent> {
-        let mut out = Vec::new();
-        held.take_input(&mut out, pointer, |pointer| {
-            merge(replayed, &KeySets::default(), pointer, DRAWN, reading)
-        });
-        out
-    }
-
-    /// A skipped frame's poll: its input is kept, and none played.
-    fn skip(
-        held: &mut Held,
-        pointer: &mut PointerReader,
-        replayed: &[Replayed],
-        reading: &Reading,
-    ) {
-        let input = poll(held, pointer, replayed, reading);
-        held.keep(input, []);
-    }
-
-    fn pressed() -> Reading {
-        Reading {
-            pressed: true,
-            down: true,
-            ..inside()
-        }
-    }
-
-    /// A press kept by a skipped frame and cut short by a focus loss in a
-    /// later poll is no click, whether that poll runs the game or is
-    /// skipped too; a press after it is a click again.
-    #[test]
-    fn a_kept_press_a_later_focus_loss_cuts_short_is_no_click() {
-        let lost = [Replayed::FocusLost];
-        let mut held = Held::default();
-        let mut pointer = PointerReader::new(120.0);
-        skip(
-            &mut held,
-            &mut pointer,
-            &[Replayed::ButtonDown(MouseButton::Left)],
-            &pressed(),
-        );
-        assert_eq!(poll(&mut held, &mut pointer, &lost, &inside()), [moved()]);
-
-        let mut held = Held::default();
-        let mut pointer = PointerReader::new(120.0);
-        skip(
-            &mut held,
-            &mut pointer,
-            &[Replayed::ButtonDown(MouseButton::Left)],
-            &pressed(),
-        );
-        skip(&mut held, &mut pointer, &lost, &inside());
-        assert_eq!(poll(&mut held, &mut pointer, &[], &inside()), [moved()]);
-
-        let click = [
-            Replayed::ButtonDown(MouseButton::Left),
-            Replayed::ButtonUp(MouseButton::Left),
-        ];
-        let frame = Reading {
-            pressed: true,
-            released: true,
-            ..inside()
-        };
-        assert_eq!(
-            poll(&mut held, &mut pointer, &click, &frame),
-            [RawInputEvent::PointerDown, RawInputEvent::PointerUp]
-        );
-    }
-
-    /// A finger's press kept and cut short by a later focus loss leaves,
-    /// with no click.
-    #[test]
-    fn a_kept_finger_a_later_focus_loss_cuts_short_leaves() {
-        let mut held = Held::default();
-        let mut pointer = PointerReader::new(120.0);
-        let touched = Reading {
-            touches: 1,
-            ..pressed()
-        };
-        skip(
-            &mut held,
-            &mut pointer,
-            &[Replayed::ButtonDown(MouseButton::Left)],
-            &touched,
-        );
-        assert_eq!(
-            poll(&mut held, &mut pointer, &[Replayed::FocusLost], &inside()),
-            [moved(), RawInputEvent::PointerLeft]
-        );
-    }
-
-    /// A press kept by a skipped frame and let go in a later poll is a
-    /// click, as is one let go before a focus loss; a press the game has
-    /// already played is let go at a focus loss, not taken back.
-    #[test]
-    fn a_kept_press_let_go_is_still_a_click() {
-        let (down, up) = (
-            Replayed::ButtonDown(MouseButton::Left),
-            Replayed::ButtonUp(MouseButton::Left),
-        );
-        let released = Reading {
-            released: true,
-            ..inside()
-        };
-        let click = [
-            moved(),
-            RawInputEvent::PointerDown,
-            RawInputEvent::PointerUp,
-        ];
-        let mut held = Held::default();
-        let mut pointer = PointerReader::new(120.0);
-        skip(&mut held, &mut pointer, &[down], &pressed());
-        assert_eq!(poll(&mut held, &mut pointer, &[up], &released), click);
-
-        let mut held = Held::default();
-        let mut pointer = PointerReader::new(120.0);
-        skip(&mut held, &mut pointer, &[down], &pressed());
-        assert_eq!(
-            poll(
-                &mut held,
-                &mut pointer,
-                &[up, Replayed::FocusLost],
-                &released
-            ),
-            click
-        );
-
-        let mut held = Held::default();
-        let mut pointer = PointerReader::new(120.0);
-        assert_eq!(
-            poll(&mut held, &mut pointer, &[down], &pressed()),
-            [moved(), RawInputEvent::PointerDown]
-        );
-        skip(&mut held, &mut pointer, &[Replayed::FocusLost], &inside());
-        assert_eq!(
-            poll(&mut held, &mut pointer, &[], &inside()),
-            [RawInputEvent::PointerUp]
-        );
-    }
-
-    /// A mouse press on a skipped frame reaches the next that runs, once.
-    #[test]
-    fn a_press_on_a_skipped_frame_reaches_the_next_that_runs_once() {
-        let mut held = Held::default();
-        assert!(!held.take_press());
-        held.keep_press(true);
-        held.keep_press(false);
-        assert!(held.take_press());
-        assert!(!held.take_press());
     }
 
     #[test]

@@ -277,10 +277,12 @@ pub(crate) enum Replayed {
     FocusLost,
 }
 
-/// What macroquad's input queue replays into for the frame's keys and
-/// mouse buttons in the order they happened ([`merge`]).
+/// What macroquad's input queue replays into: the frame's keys and mouse
+/// buttons in the order they happened ([`merge`]), and the wheel's raw
+/// deltas (sideways, then vertical) added up. macroquad itself keeps only
+/// the frame's last wheel event, so a frame with several lost the others.
 #[derive(Debug, Default)]
-pub(crate) struct Replay(pub(crate) Vec<Replayed>);
+pub(crate) struct Replay(pub(crate) Vec<Replayed>, pub(crate) (f32, f32));
 
 impl EventHandler for Replay {
     fn update(&mut self) {}
@@ -306,6 +308,11 @@ impl EventHandler for Replay {
 
     fn mouse_button_up_event(&mut self, button: MouseButton, _: f32, _: f32) {
         self.0.push(Replayed::ButtonUp(button));
+    }
+
+    fn mouse_wheel_event(&mut self, x: f32, y: f32) {
+        self.1.0 += x;
+        self.1.1 += y;
     }
 
     /// Nothing: macroquad has already queued a finger as the left button
@@ -525,7 +532,7 @@ pub(crate) struct InputStream {
 impl InputStream {
     /// This frame's key and pointer events in the order they happened
     /// ([`merge`]), then the characters typed. `reading` is the pointer's
-    /// frame, over `drawn`.
+    /// frame, over `drawn`; its wheel is the replay's.
     pub(crate) fn poll(
         &mut self,
         pointer: &mut PointerReader,
@@ -543,8 +550,10 @@ impl InputStream {
             before: std::mem::replace(&mut self.down, down.clone()),
             down,
         };
-        let mut events = merge(&self.replay.0, &sets, pointer, drawn, reading);
-        self.replay.0.clear();
+        let Replay(replayed, wheel) = &mut self.replay;
+        let reading = reading.turned(std::mem::take(wheel));
+        let mut events = merge(replayed, &sets, pointer, drawn, &reading);
+        replayed.clear();
         events.extend(typed());
         events
     }
@@ -597,6 +606,34 @@ mod tests {
                 Replayed::KeyUp(KeyCode::LeftShift),
                 Replayed::ButtonUp(MouseButton::Left),
                 Replayed::FocusLost,
+            ]
+        );
+    }
+
+    /// A frame's wheel is every event's, not the last's alone, which is all
+    /// macroquad keeps.
+    #[test]
+    fn three_wheel_events_in_one_frame_turn_by_their_sum() {
+        let drawn = Some((ConsoleSpec::text(100, 32), ScaleMode::Integer));
+        let inside = Reading {
+            at: (961.0, 541.0),
+            window: (1920.0, 1080.0),
+            dpi: 1.0,
+            ..Reading::default()
+        };
+        let mut replay = Replay::default();
+        for y in [50.0, 100.0, 150.0] {
+            replay.mouse_wheel_event(0.0, y);
+        }
+        assert_eq!(replay.1, (0.0, 300.0));
+        let mut pointer = PointerReader::new(100.0);
+        let reading = inside.turned(replay.1);
+        let keys = KeySets::default();
+        assert_eq!(
+            merge(&replay.0, &keys, &mut pointer, drawn, &reading),
+            [
+                RawInputEvent::PointerMoved { x: 400, y: 256 },
+                RawInputEvent::Wheel(3)
             ]
         );
     }
