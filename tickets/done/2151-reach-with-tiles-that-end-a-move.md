@@ -151,8 +151,9 @@ None.
 - **Tie order:** the game's search reads `Dir::ALL` from the stopping tile
   towards the neighbour (`pos.step(dir)`), so the engine does too.
 - `walk_cost` takes no map size: `cost` answers `None` off the map.
-- `Breaking: none`.
-- `Book:` no chapter of the book covers the grid kit; the doctest, the
+
+Breaking: none
+Book: no chapter of the book covers the grid kit; the doctest, the
   `shuyi-stage-grid` skill and `docs/guides/top-down-grid.md` carry it.
-- `Game:` game#1419 adopts it, in the game's PR that moves the pin.
-- `Follow-ups:` none.
+Game: game#1419 adopts it, in the game's PR that moves the pin.
+Follow-ups: none
