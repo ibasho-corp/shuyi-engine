@@ -7,7 +7,7 @@ tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2151"]
 nick_input: none
 completed:
 ---
@@ -60,9 +60,11 @@ None.
 - `Topology::step_weight` stays: it knows weights, not rules.
 - `GoalDistance::distance_by` keeps entering a goal free, but only by a
   step the rule allows.
-- **Either order with 2151:** if 2151 is done, its search with stopping
-  tiles and its `walk_cost` get the same form, so stops and one-way steps
-  work together; if not, 2151 gives them the form when it adds them.
+- **On top of 2151:** its `reachable_with_stops_on` and `walk_cost_on` get
+  the same form, so tiles that end a move and one-way steps work together.
+  A stopping tile is entered only from a neighbour the rule lets step onto
+  it, in 2151's tie order. A drawn path with a step the rule forbids fails
+  there as `Closed`.
 - **Either order with 2198:** if 2198 is done, the rule is asked under its
   bucket queue; if not, nothing to do (2198 keeps the rule's arguments).
 - **Either order with 2182:** if 2182 is done, its dense `find_path` takes
@@ -85,7 +87,7 @@ None.
    of a small map, by the rule.
 2. Give `dijkstra` the step's two ends in place of `leave` and `enter`
    apart, keeping its order of expansion.
-3. Add the four forms, and make today's call them.
+3. Add the forms, 2151's two among them, and make today's call them.
 4. Time `reachable` and `flow_field` before and after on a 64 × 64 map:
    the forms of today may not get slower.
 5. Docs: the module's rules, `skills/shuyi-stage-grid/SKILL.md`, the
@@ -96,6 +98,7 @@ None.
 - [ ] On a corridor with a one-way step, `reachable_by` reaches past it from one side and not from the other.
 - [ ] `flow_field_by` gives a distance on the open side and `None` on the closed side of the same step.
 - [ ] `find_path_by` goes round a door that only opens from the other side.
+- [ ] A stopping tile beside two neighbours, one of them behind a one-way step, is entered from the other, and `walk_cost`'s form refuses the closed step with its index.
 - [ ] Every existing path test passes unchanged, and a property test holds the old and new forms equal for a rule that ignores `from`.
 - [ ] `reachable` and `flow_field` take no more instructions than before, within 3 %.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
