@@ -74,8 +74,8 @@ The rules this keeps (`AGENTS.md`):
   gizmos on 2325's channel; tests of what the channel shows read the
   gizmo list.
 - **Debug tools only.** A build without debug tools never asks the
-  device for timestamp queries and writes none. The one exception is
-  3141's dynamic resolution, below.
+  device for timestamp queries and writes none. The exceptions are 3141's
+  dynamic resolution and 4631's line, below.
 
 Amended 2026-12-22 (audit): the timer writes a pair of timestamps per
 pass through `Wants::timestamps`, as ADR-0136 §9 planned, so that 4143
@@ -188,6 +188,11 @@ None.
   `Wants::timestamps`, in any build, for a game with a 3D view whose
   `render_scale` is `Dynamic`, and hands the time to 3141's controller
   only; if not, nothing to do (3141 adds it).
+- **Either order with 4631** (the GPU's time on the player's frame-rate
+  line, in any build): if 4631 is done, the backend also sets
+  `Wants::timestamps` while that line is on, and `Pacing`'s number comes
+  from `gpu_time` in place of 4631's OpenGL timer; if not, nothing to do
+  (4631 reads this timer).
 - **The backend** that runs the renderer sets `FrameTimes::gpu` from
   `gpu_time` where it fills the rest of `FrameTimes`. If that backend
   doesn't fill `FrameTimes` yet (2325 measured only in `shuyi-app`),

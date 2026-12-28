@@ -31,9 +31,8 @@ What exists now:
   waits to it. Nothing lowers the rate when the game is at rest.
 - **The background** ([ADR-0077](../../docs/adr/0077-a-background-policy-in-the-games-settings-paused-or-muted-without-focus-applied-by-app.md), `GameSettings::BACKGROUND`,
   `crates/ui/src/settings.rs`) says what a game does without the focus.
-  3043 adds fewer frames in a background web tab. Neither covers a
-  focused window that shows the same picture frame after frame; 3043's
-  own Out says so.
+  4627 adds fewer frames without the focus. Neither covers a focused
+  window that shows the same picture frame after frame.
 - **The web already skips frames.** Under a cap the browser's
   `requestAnimationFrame` sets the rate, so `run` in
   `crates/app/src/lib.rs` skips the game on an early frame and calls
@@ -129,6 +128,10 @@ None.
   paints (none on a browser frame that isn't due). If not, step 5 skips
   through `Pacer::web_frame` as written, and 4167 moves the rest rate to
   its export.
+- **Either order with 4627** (a lower rate without the focus): if 4627 is
+  done, the lowest of the player's cap, the background's and the rest rate
+  holds, with a test of the three; if not, nothing to do (4627 takes the
+  lowest too).
 - At rest the game still runs a frame at the rest rate: its time, its
   tick steps and its timers go on, so a session record replays the same
   (only `dt` differs, which the record already holds).
@@ -157,12 +160,11 @@ None.
   (`GameSettings::DEFAULT_SCALE`), it would have to be painted there
   first. Three places repeat a frame: the rest here, a game paused without
   focus, and the web's skipped frames (`App::present_again`); with 4167
-  done the last no longer paint, so the follow-up is for native rest and a
-  paused window. This ticket's PR writes the follow-up ticket, with this one in its
-  `blocked_by`.
+  done the last no longer paint, so it is for native rest and a paused
+  window. 4629 does it, after this one.
 - An options row for the player to turn the rest off: a follow-up if a
   game asks.
-- The background frame rate of a web tab without the focus (3043).
+- The frame rate of a window or a web page without the focus (4627).
 - Measuring the Deck's power draw (3013).
 - The Playdate's fixed 30 frames a second: its backend
   (`crates/playdate`) ignores the rest field, as it ignores the cap.

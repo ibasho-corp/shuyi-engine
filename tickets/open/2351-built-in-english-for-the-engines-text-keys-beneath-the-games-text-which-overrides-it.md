@@ -65,7 +65,7 @@ Shuyi today (checked 2026-10-21):
   them their words.
 - Each engine ticket that adds a row puts its English in two files
   (2321, 3240). The tickets that add engine keys have an either-order
-  clause with this ticket: 2340 and 3043, and the parked
+  clause with this ticket: 2340, 3043 and 4630, and the parked
   2366, 2404, 2408 and 3054. So do 2226, 2353 and 2511. 2342 and 2349
   (done) added four, below.
 
@@ -241,7 +241,7 @@ None.
     `options.value.sharp` ("Sharp pixels") and `options.value.fill`
     ("Fill the screen") are in the toy's `en.ron` and hello-grid's. This
     PR moves them into the engine's file with the rest.
-  - **2340 and 3043, and the parked
+  - **2340, 3043 and 4630, and the parked
     2323** (each adds engine keys): any done first put its English in
     the toy's `en.ron`, and some in hello-grid's too. This PR moves
     those keys into the engine's file with the rest, and hello-grid
