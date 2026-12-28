@@ -183,7 +183,7 @@ ca3ee45cc. 2247 had no pull request and its branch wasn't pushed. Nothing
 was built, linted or tested since that merge, so every pass below is from
 before it. Next step: fetch, merge again what moved on `main` and 2247's
 branch, then *Left to do*, step 1. Nothing is pushed, no pull request is
-open, and the run E1922 is still to be ended by whoever finishes it.
+open. The run E1922 was journaled as ended unfinished (E2014).
 
 Done, all committed:
 
