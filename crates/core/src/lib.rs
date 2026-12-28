@@ -130,8 +130,9 @@ pub use hash::{HashError, StateHash, state_hash};
 pub use history::{History, NoSuchPoint, Replayed};
 pub use made::{ContentHash, Made};
 pub use path::{
-    Corners, Diagonals, PathOptions, Reach, TilePath, Topology, find_path, flow_field,
-    flow_field_on, reachable, reachable_on,
+    Corners, Diagonals, PathOptions, Reach, StepError, StepErrorKind, TilePath, Topology,
+    find_path, flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
+    reachable_with_stops_on, walk_cost, walk_cost_on,
 };
 pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
@@ -176,10 +177,11 @@ pub mod prelude {
         Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness, Made, Move,
         PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader,
         ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError, Solver,
-        StateHash, StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim,
-        TilePath, Topology, TurnRules, Tween, check_no_dead_ends, check_no_dead_ends_keyed,
-        find_path, flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed,
-        state_hash,
+        StateHash, StepError, StepErrorKind, StoryDecls, StoryState, TerrainId, TerrainNames,
+        TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween, check_no_dead_ends,
+        check_no_dead_ends_keyed, find_path, flow_field, flow_field_on, reachable, reachable_on,
+        reachable_with_stops, reachable_with_stops_on, solve, solve_keyed, state_hash, walk_cost,
+        walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{
