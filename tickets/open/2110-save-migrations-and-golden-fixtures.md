@@ -215,10 +215,13 @@ players keep after a patch.
   saved form of the game's own gets a `VERSION`, fixtures and a test that
   runs `check_saved_forms`. No part of the template has a settings file,
   so nothing else there changes.
-- **Either order with 4161:** if 4161 is done, the engine writes its own
-  settings for every game: the version, the fixtures and `Migrate` are on
-  that one form, and a game's own part keeps its own version. If not, 4161
-  moves the version there with the fields.
+- **From 4161 (done):** the engine writes its own settings for every game
+  (ADR-0268, `crates/ui/src/settings/saved.rs`): the version, the fixtures
+  and `Migrate` are on that one form, and a game's own part (`game`) keeps
+  its own version. A record with no `game` field is from before, and
+  `GameSettings::from_old_ron` reads the game's part of it: keep that for
+  the unversioned form. Its fixtures are in
+  `crates/ui/tests/fixtures/settings/`.
 - **A limit to write in the docs:** a story sequence saved in the middle
   (`SequenceRunner`'s frame) holds indexes, so a cutscene that changed
   under a save goes on at the wrong place. Nothing here can see that. A

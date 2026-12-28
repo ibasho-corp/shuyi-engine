@@ -3,7 +3,7 @@
 //! `TurnRules`, a playtest of them and an autobalance of its stage, the
 //! tool contract's operations,
 //! the same seed and commands giving the same game, its options and key
-//! rebinding, its profiles, its files, its look on a one-bit screen, its pack, pictures
+//! rebinding, its settings kept, its profiles, its files, its look on a one-bit screen, its pack, pictures
 //! of its frames, a sleep and a wake, a key held as the window loses focus,
 //! its palette reloading, its stage's layout in the debug view, the
 //! files a web page lays over its own, its writer's dialogue preview, and
@@ -30,6 +30,7 @@ mod pointer;
 mod preview;
 mod profiles;
 mod reload;
+mod settings;
 mod snapshot;
 mod suspend;
 

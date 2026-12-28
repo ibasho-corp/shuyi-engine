@@ -299,7 +299,9 @@ Before writing one, look for it in the engine:
   screen, its text keys `options.row.scale`, `options.value.sharp` and
   `options.value.fill` in `files/en.ron`. Until they pick, the game's own
   holds: `BasicGame::scale(ScaleMode::Fit)`, or `DEFAULT_SCALE` in its
-  `GameSettings`.
+  `GameSettings`. That type holds only the settings the game adds (derive
+  `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
+  its own beside them, so never write its fields by hand.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's

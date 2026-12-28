@@ -179,9 +179,33 @@ forget the save. `.unwrap()` stops the test if the save failed.
 `ctx.preview_settings` changes them without saving, for an options screen that shows a
 change before the player keeps it. The engine's options screen
 (`shuyi::ui::screens::options`) takes the game's rows, and the key bindings are saved
-apart, by the Key bindings screen. A game with settings of its own writes a
-`GameSettings` type and its own `GameData`
+apart, by the Key bindings screen.
+
+### Settings of the game's own
+
+A game adds its own settings as a type with `GameSettings`, naming only what it adds:
+
+{{ snippet(file="src/prefs.rs", anchor="prefs") }}
+
+{% newcomer(to="rust", topic="`#[serde(default)]`") %}
+`Serialize` and `Deserialize` write the type as text and read it back.
+`#[serde(default)]` says a field missing from the text gets its default, so the day you
+add a second setting, a player's old file still reads.
+{% end %}
+
+They are `ctx.settings().game`, and `ctx.change_settings` changes them as it does the
+engine's. The engine saves both in one record, its own settings first and the game's in
+`game`, so a game can't forget the player's volume or language:
+
+{{ snippet(file="src/prefs.rs", anchor="test_prefs") }}
+
+If the game's part can't be read, it goes back to its defaults with a warning in the
+log, and the engine's settings are kept. A game that wrote the whole record itself, on
+an older engine, reads its old files as they are if its fields kept their names. If not,
+it reads them in `GameSettings::from_old_ron`. Such a game also writes its own `GameData`
 ([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
+
+### The language, motion and the window
 
 The language the player reads is a setting of the profile too: `settings.language`,
 which is `None` until they pick one. Until then, each start shows the game's language

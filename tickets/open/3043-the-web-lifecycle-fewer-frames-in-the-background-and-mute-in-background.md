@@ -247,7 +247,7 @@ them into a row.
 Its plan, kept here so that nothing is lost. If no ticket has taken it when
 this one starts, write it first (the `write-ticket` skill: After MVP, a
 feature, `blocked_by: []`, since neither half needs `lifecycle.js`), and
-delete this section. The clauses of 2110, 2351, 3358 and 4161 that name
+delete this section. The clauses of 2110, 2351 and 3358 that name
 3043, and 3345's lines on the background's rate, then name it instead.
 
 - **Fewer frames in the background**, on 2321's pacer
@@ -292,8 +292,9 @@ delete this section. The clauses of 2110, 2351, 3358 and 4161 that name
   - 3358: if done, a game paused and muted while unfocused holds its audio
     with `Audio::suspend`, so the player's field decides that too, and
     3358's tests keep holding; if not, 3358 checks the row.
-  - 4161: if done, the setting is one field in the engine's own form; if
-    not, it is added to each form, and 4161 moves it.
+  - From 4161 (done): the setting is one field of `Settings` and one of
+    the engine's saved record (`crates/ui/src/settings/saved.rs`). No game
+    writes it.
   - 3345 lowers the same pacer's rate for a game at rest: the lowest of the
     three caps wins. Neither says so yet; write the clause in both.
 

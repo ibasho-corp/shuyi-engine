@@ -1,0 +1,1 @@
+(look:Tiles,text_speed:Fast,fullscreen:true,volumes:{"music":3,"sfx":7},frame_cap:Off,scale:Some(fit),language:Some("ja"),motion:Reduced,shake_strength:40,flashing:false)
