@@ -96,9 +96,11 @@ None.
   version 1 through `Migrate`, gets fixtures of both versions, and uses
   its code for the copy. If not, read version 1 by hand and write the copy
   here, and 2110 moves both onto its own.
-- **Either order with 4316:** if 4316 is done, read and write the progress
-  through its kept save, and call "start over" only after the copy. If
-  not, 4316 moves it there.
+- **From 4316 (done):** read and write the progress through a
+  `KeptSave<LevelProgress>` (`crates/ui/src/storage/kept.rs`), kept in the
+  screen from the read to the writes, and call its `allow_overwrite` only
+  after the copy of a refused text. 4316 left `LevelProgress::read` as it
+  was: another version and a damaged text are still "none" there.
 - **Either order with 4107:** if 4107 is done, its scan of every
   `storage.read(` lists this file: keep its entry true. If not, nothing to
   do.

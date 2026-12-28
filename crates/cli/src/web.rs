@@ -2064,6 +2064,26 @@ mod tests {
     }
 
     #[test]
+    fn index_html_makes_the_canvas_context_before_the_game_loads() {
+        // The bundle's `getContext("webgl")` names no attributes, so WebGL
+        // would give antialiasing, alpha and depth (ticket 4166): the page's
+        // earlier call decides them.
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let context = at(
+            r#"glcanvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false });"#,
+        );
+        // Without this, a canvas with no alpha can't be read back.
+        let read_back =
+            at("from_canvas && format === shuyi_gl.RGBA ? shuyi_gl.RGB : format, ...rest);");
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
+        assert!(context < read_back && read_back < load);
+    }
+
+    #[test]
     fn index_html_keeps_the_mouses_other_buttons_over_the_canvas_for_the_game() {
         // A right click opens no menu, and the side buttons leave no page
         // (ADR-0213).

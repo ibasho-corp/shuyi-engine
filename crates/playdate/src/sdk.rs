@@ -66,8 +66,9 @@ pub trait Sdk: Clone + fmt::Debug + 'static {
     fn clock_us() -> u64;
     /// The debug build's heap counter, read: `None` in a release build.
     fn heap() -> Option<HeapCounts>;
-    /// `getButtonState`: the bits held now, and those pressed since the
-    /// last call.
+    /// `getButtonState`: the bits held now, and those pushed over the
+    /// previous update cycle (the SDK's words): not since the last call, so
+    /// a second read in the same cycle gives them again.
     fn buttons(&self) -> (u32, u32);
     /// `getCrankChange`: degrees turned since the last call, clockwise
     /// positive.

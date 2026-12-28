@@ -1,0 +1,116 @@
+---
+id: "4635"
+title: "A looped sound cue may stream: opened at its first start, fed like a track, let go when stopped"
+type: feature
+milestone: After MVP
+tier: 0
+model: opus-5.6 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 4635 — A looped sound cue may stream: opened at its first start, fed like a track, let go when stopped
+
+## Context
+
+A request from a game on the engine.
+
+1. **The game ticket:** game#1616. It is not a blocker of this one.
+2. **The job in one sentence:** long background loops (rain, a river, a
+   crowd) cost no memory and no download until they are heard.
+3. **The numbers** (no friction review): in the game that asks, six loops
+   of 40 s are 3.18 MB of a 4.37 MB web pack, and about 21 of the 23 MB of
+   decoded sound it holds for the whole session. At most two sound at once.
+4. **The generic shape:** a looped `SoundCue` (`crates/assets/src/audio.rs`)
+   is decoded whole at start, as every sound effect is (ADR-0128 §2).
+   Music isn't: a track's file ships beside the game, is opened when it is
+   played and is fed in pieces. A looped cue should be able to say it wants
+   the same, and keep everything a looped cue has.
+5. **An example from another genre:** a farming game's four seasons of
+   birdsong, a racing game's crowd.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- `SoundCue` gains `streams: bool`, `false` by default, written in the
+  manifest. Only a looped cue may set it, with exactly one file: the check
+  refuses the rest, at its line.
+- **Its file lives where the music does,** in the folder shipped beside
+  the game, not in the pack. The bake, the exports, the web build, the
+  disclosure check and the package budgets treat it as a track's file.
+- **It keeps what a looped cue has:** its handle, group, volume, ducking,
+  pause, a stop with a fade, a volume changed while it plays, and a loop
+  with no gap. 3253's `SoundBed`, which works through the handle, needs no
+  change.
+- **Opened at the first start, let go when stopped.** A start while it is
+  still on its way is kept; a stop before it arrives cancels it.
+- **A late arrival doesn't cut in:** when the file comes after its start
+  was asked for, it begins with a ramp of 200 ms (*Tunable*) up to the
+  volume that holds then.
+- A missing file: one warning, then silence. `sound_is_live` is false for
+  it.
+- **Room for it:** the in-house backend mixes `STREAMS` (6) streams at
+  most. The worst case, a crossfade of two tracks, a crossfade of two beds
+  and a voice, is five. A test holds that sum. A start with no free stream
+  is a warning and silence, never a track cut off.
+- The Playdate bakes it as it does today, as a sound.
+- `docs/formats.md`, `docs/platform-backends.md` and the audio skill and
+  chapter. An amendment of ADR-0128 §2.
+- **Either order with 4634:** if 4634 is done, a streamed cue isn't in the
+  bank it loads; if not, `Player::load` leaves it out, and 4634 keeps
+  it out.
+- **Either order with 4177:** if 4177 is done, a streamed cue takes one of
+  its voices for streams; if not, nothing to do (4177 counts streamed cues
+  among those voices).
+- Additive: a field with a default on a `#[non_exhaustive]` type. No
+  dependency. The game's PR that moves the pin follows this one.
+
+**Out (do not do):**
+- One-shot sounds that stream.
+- A loop region inside a file: 3806.
+- Choosing by length by itself: the game says which cue streams.
+- Fetching a stream ahead of its first start. A game that needs it at once
+  leaves the cue as it is.
+
+**Estimated size:** about 900 lines (code 380, tests 400, docs 120).
+
+## Implementation steps
+
+1. The field, its check and the manifest's docs.
+2. The files: bake, export, web build and the disclosure check, each with
+   a test beside the one for a track.
+3. The player: a handled sound over a stream, with the group, ducking and
+   volume path of a handled sound.
+4. The late arrival and the cancelled start.
+5. The sound gate gets a scenario: a streamed loop over its seam.
+
+## Acceptance criteria
+
+- [ ] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam.
+- [ ] Stopping it with a fade frees its stream; starting it again opens it again.
+- [ ] With a file that arrives 1 s late, the first 200 ms rise from silence, and a stop at 0.5 s leaves it unheard.
+- [ ] `streams: true` on a cue that isn't looped, or with two files, is refused at its line.
+- [ ] An exported web build holds the file beside the page and not in the pack.
+- [ ] 3253's bed tests, if they are there, pass with a streamed cue.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: the check, the ramp, the cancelled start, the count of streams.
+- Integration: the exports' file lists; the sound gate's scenario.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*

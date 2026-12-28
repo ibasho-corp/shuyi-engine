@@ -166,6 +166,24 @@
   // in strict mode), so re-declaring it here — even as a plain `var` — would
   // throw and skip this whole script block. Use a different name.
   const glcanvas = document.getElementById("glcanvas");
+  // The canvas's context, made here so it is made with these attributes
+  // (ticket 4166): the bundle's `getContext("webgl")` names none, and WebGL
+  // then gives antialiasing, alpha and depth, buffers the 2D renderer never
+  // uses. A canvas keeps its first context, so the bundle gets this one.
+  // The bundle asks for WebGL 1; if it is ever asked for WebGL 2, its
+  // `getContext("webgl2")` gets null here, and this line must change with it.
+  const shuyi_gl = glcanvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false });
+  // macroquad reads the window back (the live link's picture, the capture
+  // mode) by copying it into an RGBA texture, which WebGL refuses from a
+  // canvas with no alpha: copied from the canvas, the texture is RGB, whose
+  // alpha reads as opaque. A copy from a render target is left as it is.
+  if (shuyi_gl) {
+    const copy = shuyi_gl.copyTexImage2D.bind(shuyi_gl);
+    shuyi_gl.copyTexImage2D = (target, level, format, ...rest) => {
+      const from_canvas = shuyi_gl.getParameter(shuyi_gl.FRAMEBUFFER_BINDING) === null;
+      copy(target, level, from_canvas && format === shuyi_gl.RGBA ? shuyi_gl.RGB : format, ...rest);
+    };
+  }
   // The keys go to the frame that has focus. A site that frames the game
   // (itch.io) keeps it on its own page: after its Run button, when it shows
   // the frame only once the game has loaded, and after its Fullscreen

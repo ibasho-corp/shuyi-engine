@@ -31,9 +31,8 @@ What exists now:
   waits to it. Nothing lowers the rate when the game is at rest.
 - **The background** ([ADR-0077](../../docs/adr/0077-a-background-policy-in-the-games-settings-paused-or-muted-without-focus-applied-by-app.md), `GameSettings::BACKGROUND`,
   `crates/ui/src/settings.rs`) says what a game does without the focus.
-  3043 adds fewer frames in a background web tab. Neither covers a
-  focused window that shows the same picture frame after frame; 3043's
-  own Out says so.
+  4627 adds fewer frames without the focus. Neither covers a focused
+  window that shows the same picture frame after frame.
 - **The web already skips frames.** Under a cap the browser's
   `requestAnimationFrame` sets the rate, and the page asks
   `shuyi_frame_due` (`crates/app/src/pacing/web.rs`) before each frame.
@@ -83,6 +82,9 @@ nothing to do here (3013 measures the idle draw with the rest on and off).
 
 Amended 2026-12-22 (audit): a game whose picture changes only a few times a second rests too, steady motion wakes it, and the web's painting at rest depends on 4167.
 
+Amended 2026-12-28 (game#1619): a second, slower rate for a game nobody touches,
+off unless a game sets it.
+
 ## Nick input
 
 None.
@@ -97,6 +99,15 @@ None.
 - A screen keeps the game awake for a frame
   (`Ctx::keep_awake`): for a timer that must fire on time, or a
   real-time game whose picture holds still while its world moves.
+- **A second rate for a game left alone:** `Rest::with_idle(after_s,
+  fps)`, none by default. When no input and no system event came for
+  `after_s` seconds and nothing called `keep_awake`, the game shows `fps`
+  frames a second though its picture still changes. Any input or
+  `keep_awake` ends it on that frame, as it ends a rest. The lower of the
+  two rates holds. The doc comment says what it costs: motion worked out
+  from the clock (a slow pan, drifting leaves) is less smooth until the
+  player touches something. A cutscene that plays by itself calls
+  `keep_awake`.
 - `App` decides each frame whether it is at rest, and says so on the
   `Frame` it presents:
   - A frame is *quiet* when it read no input and no system event, nothing
@@ -127,6 +138,10 @@ None.
   paints (none on a browser frame that isn't due), as `check.py due` does.
   `Pacer::web_frame`, which step 5 names, is gone: `pacing/web.rs` has it as
   its export.
+- **Either order with 4627** (a lower rate without the focus): if 4627 is
+  done, the lowest of the player's cap, the background's and the rest rate
+  holds, with a test of the three; if not, nothing to do (4627 takes the
+  lowest too).
 - At rest the game still runs a frame at the rest rate: its time, its
   tick steps and its timers go on, so a session record replays the same
   (only `dt` differs, which the record already holds).
@@ -155,12 +170,11 @@ None.
   (`GameSettings::DEFAULT_SCALE`), it would have to be painted there
   first. Three places repeat a frame: the rest here, a game paused without
   focus, and the web's skipped frames (`App::present_again`); with 4167
-  done the last no longer paint, so the follow-up is for native rest and a
-  paused window. This ticket's PR writes the follow-up ticket, with this one in its
-  `blocked_by`.
+  done the last no longer paint, so it is for native rest and a paused
+  window. 4629 does it, after this one.
 - An options row for the player to turn the rest off: a follow-up if a
   game asks.
-- The background frame rate of a web tab without the focus (3043).
+- The frame rate of a window or a web page without the focus (4627).
 - Measuring the Deck's power draw (3013).
 - The Playdate's fixed 30 frames a second: its backend
   (`crates/playdate`) ignores the rest field, as it ignores the cap.
@@ -169,7 +183,7 @@ None.
   event waited before that is at most the interval before the frame,
   which `frame_us` already holds; the docs say so.
 
-**Estimated size:** about 1,450 lines (code 620, tests 620, docs 210;
+**Estimated size:** about 1,600 lines (code 680, tests 690, docs 230;
 estimated).
 
 **Split:** past 900 lines, split off steps 6–7 (the input latency in the
@@ -179,7 +193,7 @@ perf record and the summary) into a new ticket.
 
 1. **`Rest` in `shuyi-ui`.** In `crates/ui/src/frame_cap.rs` add `Rest`
    (`after_frames: u16`, `fps: u16`, held to `MIN_FPS` to the cap),
-   `Rest::DEFAULT`, `Rest::NEVER` and `Rest::new`. Add
+   `Rest::DEFAULT`, `Rest::NEVER`, `Rest::new` and `Rest::with_idle`. Add
    `const REST: Rest = Rest::DEFAULT;` to `GameSettings`
    (`crates/ui/src/settings.rs`) with a doc comment like `BACKGROUND`'s.
    Add `resting: bool` to `Pacing`.
@@ -240,6 +254,10 @@ perf record and the summary) into a new ticket.
   during a rest wakes the game by its third shown frame.
 - [ ] A clip that changes the picture 20 times a second never rests, so
   the rate doesn't go up and down.
+- [ ] With `with_idle(30, 30)`, a scene that changes on every frame runs at
+  the cap for 30 s without input, at 30 frames a second after that, and at
+  the cap again on the frame of the next input. With `keep_awake` called
+  each frame, and without `with_idle`, it never slows.
 - [ ] `Rest::NEVER` never rests; `Rest::new` with a rate over the cap
   is held to the cap, and one under `MIN_FPS` to `MIN_FPS`.
 - [ ] Pacer tests on the clock-free `Pacer`: at rest with a cap of 60

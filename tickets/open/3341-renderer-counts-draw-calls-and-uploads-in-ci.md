@@ -118,6 +118,11 @@ None.
   reload errors.
 - Changing how anything is drawn. The counts describe today's renderer.
 
+**Either order with 4628** (the clear colour costs no quad): if 4628 is
+done, no frame has the clear rectangle: take it out of each count worked
+out here, and add one quad for each black bar around the console. If not,
+the counts are as written, and 4628 lowers them.
+
 **Either order with 3228:** if 3228 is done, the `lights` frame of the
 stress example draws its images through 3228's light material: its
 uploads are 0 once the plain images are up, and the counter counts the
@@ -128,11 +133,12 @@ uniform. If not, the frame records today's recoloured copies (128
 uploads, below), its budget says so in a comment, and 3228's PR lowers it
 and adds that frame.
 
-**Either order with 4166:** if 4166 is done, build the counter on its
-constants (a call is full at 6,138 indices or 4,092 vertices, so 1,023
-quads are one call and the 1,024th starts another). `atlas` is then 3
-draw calls (the clear rectangle, then 1,023 and 977); `text` stays at 5.
-If not, use 4,994 and 9,996, and 4166 moves them.
+**From 4166 (done):** build the counter on its constants,
+`DRAW_CALL_VERTICES` and `DRAW_CALL_INDICES` in
+`crates/app/src/window.rs` (a call is full at 6,138 indices or 4,092
+vertices, so 1,023 quads are one call and the 1,024th starts another).
+`atlas` is 3 draw calls (the clear rectangle, then 1,023 and 977);
+`text` stays at 5.
 
 **Either order with 4185:** if 4185 is done, add an `added` frame (1,000
 added sprites of one image: 3 draw calls with the clear rectangle, 2 if a
@@ -149,6 +155,13 @@ budget).
 **Either order with 4620:** if 4620 is done, `upload_bytes` counts the
 rectangle uploaded, not width × height × 4. If not, nothing to do (4620
 changes it).
+
+**Either order with 4626:** if 4626 is done, add a `grid` frame (48 entries
+side by side, each a back, a picture, a name and a count from four
+textures, painted entry by entry: 4 draw calls besides the clear
+rectangle's), lay the sprites of `interleaved` so that each overlaps the
+one before it, which keeps its count, and set Hello, Grid's budget from the
+counts of that day. If not, nothing to do (4626 does all three).
 
 **Either order with 3340:** if 3340 is done, time the stress example
 too. It is an example, not a game, so `cargo shuyi bench --wall` can't

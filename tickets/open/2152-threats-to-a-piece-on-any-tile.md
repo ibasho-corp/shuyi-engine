@@ -47,6 +47,8 @@ A request from the game.
    - `ThreatAreas<P>`: every piece's moves searched once with everything
      in place, answering for pieces on their own tiles, and lending its
      searches to a planner whose result would be the same.
+   - `ThreatAreas::union()`: every tile that any of its areas holds, as one
+     `TileSet`, for a map that shades all danger at once.
    - Pieces that never move: their area from their tile only.
    - The searches are the caller's closure
      (`search(piece, absent: Option<P>) -> Reach`, from 2151's
@@ -55,6 +57,8 @@ A request from the game.
 5. **An example from a game that isn't tactics:** none outside the grid;
    any grid-tactics game that shows "who can hit me if I stand here"
    while the cursor moves wants it unchanged. It is the tactics kit's.
+
+Amended 2026-12-28 (game#1420): the union of all the kept areas.
 
 ## Nick input
 
@@ -65,6 +69,7 @@ None.
 **In:**
 - `crates/core/src/threat/planner.rs`: `ThreatPlanner`, `ThreatAreas`,
   generic over the piece key `P: Copy + Ord`; additive.
+- `ThreatAreas::union`, from the kept areas alone: it searches nothing.
 - The answers are exactly those of searching every piece again with
   `target` on `at` (the slow path), which a property test checks.
 
@@ -96,6 +101,9 @@ None.
 - [ ] The property test passes over at least 500 random cases (seeded).
 - [ ] On the 20 × 20 board, asking every tile once makes at most a fifth
       of the slow answer's searches.
+- [ ] `ThreatAreas::union` equals the tiles of each piece's area put
+      together, on the property test's boards, and calls the search closure
+      no more times.
 - [ ] A piece that stops pieces next to it, and a piece that never
       moves, each have a unit test.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -106,7 +114,7 @@ None.
 ## Tests required
 
 - Unit: the settling rules one by one.
-- Property: planner equals slow answer.
+- Property: planner equals slow answer; the union equals the areas.
 - Unit: the search count on the 20 × 20 board.
 
 ## Completion notes

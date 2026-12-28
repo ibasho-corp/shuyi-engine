@@ -73,6 +73,9 @@ None.
   argument, so cargo links again; equal ones keep it, so a repeated
   export compiles nothing. The hash is of the inputs, not of the object,
   so it doesn't matter whether `windres` writes the same bytes twice.
+- **Either order with 4812** (an export that asks for the fast graphics
+  chip links an object too): if 4812 is done, its object is named the same
+  way; if not, nothing to do (4812 names its own by this rule).
 - `stale` decodes the PNG on disk and compares its size and pixels with
   those meant for it. A file that doesn't decode is stale.
 - `app-info` writes only the files that differ, and says so when none

@@ -30,7 +30,11 @@ itself, so a game needs no copy of its own.
   on every load. It also keeps resuming the page's audio on every key
   press, click or touch until it runs: browsers keep audio off until the
   player's gesture, and the bundle's own unlock gives up after the first
-  key.
+  key. And it makes the canvas's WebGL context itself, without
+  antialiasing, alpha, depth or stencil, which the bundle's later
+  `getContext("webgl")` then gets: the 2D renderer uses none of them
+  (ticket 4166). On that context `copyTexImage2D` from the canvas copies
+  RGB, so that the window can still be read back.
 - `shell.js`: the engine's own. What the page shows while the game
   downloads and starts, and what it says when it can't (*Loading and
   errors*). It loads first.
@@ -145,7 +149,7 @@ home and the game's folders, and refused with `SH3009` if one is there.
 
 Every workaround of the bundle and of the plugins' loader (the local
 patch below, `index.html`'s `register_plugin`, its audio, focus and key
-backstops, the wheel's sign in `pointer.rs`, `--allow-undefined`) and
+backstops, its canvas context, the wheel's sign in `pointer.rs`, `--allow-undefined`) and
 every miniquad plugin here has its row in
 [`crates/app/WORKAROUNDS.md`](../../app/WORKAROUNDS.md), with what removes
 it; `cargo xtask check-pins` rule 6 keeps that register whole.
@@ -588,7 +592,8 @@ more, `/favicon.ico` aside). In order:
 3. `check.py boot` on every example `pages.yml` publishes (each one whose
    `shuyi.ron` has a `web` part), built with `cargo shuyi web --release`:
    the page must reach `data-shuyi="running"`, then five seconds of frames, then it fails on a console error, a page error,
-   a failed request, a canvas of one colour, or a right click or a back or
+   a failed request, a canvas of one colour, a WebGL context with
+   antialiasing, alpha or depth (ticket 4166), or a right click or a back or
    forward button over the canvas that the browser acts on: `index.html`
    cancels them, as the game binds those buttons (ticket 2415,
    [ADR-0213](../../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)).

@@ -67,6 +67,8 @@ pub struct Playdate<S: Sdk> {
     holds: u8,
     /// The frame cap's serial on the last frame presented.
     serial: u32,
+    /// Whether the next polls leave the buttons unread.
+    buttons_unread: bool,
 }
 
 impl<S: Sdk> Playdate<S> {
@@ -95,6 +97,7 @@ impl<S: Sdk> Playdate<S> {
             events: Vec::new(),
             holds: 0,
             serial: 0,
+            buttons_unread: false,
         }
     }
 
@@ -139,6 +142,14 @@ impl<S: Sdk> Playdate<S> {
         if slot < self.menu_slots {
             self.chosen.push(slot);
         }
+    }
+
+    /// Whether the next polls read the crank and the menu but not the
+    /// buttons, which stay as the last poll left them: for a frame outside
+    /// the update callback. The SDK's `pushed` bits cover an update cycle,
+    /// so such a frame and the update after it would each read one press.
+    pub(crate) fn leave_buttons(&mut self, unread: bool) {
+        self.buttons_unread = unread;
     }
 
     /// The SDK's event, as the [`SystemEvent`]s the next frame reads. True
@@ -224,10 +235,13 @@ impl<S: Sdk> Platform for Playdate<S> {
     }
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
-        let (current, pushed) = self.sdk.buttons();
+        let buttons = (!self.buttons_unread).then(|| self.sdk.buttons());
         let turned = self.sdk.crank_change();
         let docked = self.sdk.crank_docked();
-        out.extend(self.pad.poll(current, pushed, turned, docked));
+        out.extend(match buttons {
+            Some((current, pushed)) => self.pad.poll(current, pushed, turned, docked),
+            None => self.pad.poll_crank(turned, docked),
+        });
         for slot in self.chosen.drain(..) {
             out.extend(menu_press(slot).into_iter().flatten());
         }

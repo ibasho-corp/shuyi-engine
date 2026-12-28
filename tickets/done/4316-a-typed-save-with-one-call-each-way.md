@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 touches: ["crates/core/src/save.rs", "crates/assets/src", "crates/ui/src/storage.rs", "crates/ui/src/storage/key_files.rs", "site/snippets/src/saves.rs", "site/snippets/src/rules.rs", "site/content/learn/book/saves-and-settings.md"]
 ---
 
@@ -141,28 +141,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The book's best score reads and writes in one call each, with no
+- [x] The book's best score reads and writes in one call each, with no
       error enum of its own.
-- [ ] A field renamed in the toy save without a new `VERSION` fails
+- [x] A field renamed in the toy save without a new `VERSION` fails
       `check_saved_forms`, and the message holds the text to add.
-- [ ] A save of a newer version, of an older one, a damaged one with no
+- [x] A save of a newer version, of an older one, a damaged one with no
       good copy and a failed read each give their own answer.
-- [ ] After each of those four, and after a recovered save, a plain write
+- [x] After each of those four, and after a recovered save, a plain write
       leaves the stored text as it was.
-- [ ] With `FileStorage` over a temporary folder: two good saves, then a
+- [x] With `FileStorage` over a temporary folder: two good saves, then a
       main file of `(gold: `, reads as the first save, recovered, and the
       game goes on from it and writes. Over `KeyFiles`' fake folder, a
       crash between any two of those file steps leaves a save that reads.
-- [ ] A type whose text doesn't read back is refused at the write, and the
+- [x] A type whose text doesn't read back is refused at the write, and the
       stored text stays.
-- [ ] `read_previous` gives the copy through each of the four wrappers.
-- [ ] The book's `restore` of a file with `at: 99` is an `Err`, and a
+- [x] `read_previous` gives the copy through each of the four wrappers.
+- [x] The book's `restore` of a file with `at: 99` is an `Err`, and a
       bundle that holds it is `Unreadable`.
-- [ ] `shuyi-core` gains no dependency and still builds without `std`
+- [x] `shuyi-core` gains no dependency and still builds without `std`
       (`cargo xtask check-no-std`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -177,4 +177,51 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done as the Scope says: `SaveError` and `SaveHeader::check` in
+`shuyi-core`; `read_save`, `write_save` and `check_saved_forms` in
+`crates/assets/src/ron/saves.rs`; `Storage::read_previous` and
+`restore_previous`, forwarded by `FileStorage`, `SdkStorage`,
+`ProfileStore` and `FaultyStorage`; `KeptSave` with `Kept` and `KeepError`
+in `crates/ui/src/storage/kept.rs`; the book's best score, garden and
+fixture tests; the glossary and the box pusher's step 7; the `shuyi-test`
+skill (1.9).
+
+A wrapper that forgets one of the two new methods fails clippy: each
+wrapper's `impl Storage` turns on `clippy::missing_trait_methods`. Seen
+failing with `ProfileStore`'s `restore_previous` taken out.
+
+Deviations:
+- `check_saved_forms` takes a sample save as a third argument: after a
+  renamed field no kept file reads, so there would be no text to print.
+- It compares a file and the text written back line by line, not byte by
+  byte: an editor's or git's line ends would fail a form that holds.
+- `write_save`, the writing half of `read_save`, is public too: the book's
+  file to keep, and the check, need it.
+- A copy that couldn't be read makes the read `Failed`, not `Damaged`: it
+  may be a good one, for a later read.
+- `MemoryStorage` keeps the value before the last write as well, so a
+  game's test in the Harness can damage a save and see it recovered.
+- The book's chapter grew past its word cap: `tools/book-budget.ron` raises
+  it from 2,300 to 2,850, with why on its row.
+- 2786, 2878, 3276 and 4107 were open: their *Either order* clauses now say
+  what they take from here, and 2110's and 4330's lines that it is done.
+
+Searched the game's code (`gh search code`, and its `main` of 2026-12-25)
+for `impl Storage for`, `SaveFormat`, `SaveHeader`, `SaveError`,
+`MemoryStorage`, `FaultyStorage` and `ProfileStore`. It has one storage of
+its own, over the retired Playdate SDK, which the two provided methods
+leave as it is; its own `SaveError` is imported by name, so the prelude's
+new one doesn't clash; and no test of it reads the copy `MemoryStorage`
+now keeps.
+
+Behaviour: shuyi-ui: `MemoryStorage`, which tests and the Harness use, keeps the value before the last write of each key, as storage on files does, and gives it by `Storage::read_previous`; `read`, `write`, `delete` and `list` answer as before
+
+Playdate: none, `SdkStorage` forwards two more calls to the storage on files under it, which `docs/platform-backends.md` tells for every backend
+
+Size: 1,913 counted lines, the parts can't land apart: the kept save needs `read_save`, the copy on `Storage` and each wrapper, and the book's page shows them together; finished and tested as one, about half of it tests and docs.
+
+Follow-ups: 4741 (three local checks that fail where CI passes, found on the way)
+
+Coordinated: 2151 (it edits the same lists of `crates/core/src/lib.rs` and lands first; `SaveError` has a `use` line of its own in the prelude so the two merge)
+Coordinated: 4161 (it owns *Settings* in the saves chapter, this ticket the sections on saves; whoever lands second merges main)
+Coordinated: 2233, 3230, 4167, 4173 (`docs/formats.md`, `tools/exhaustive.ron`, `tools/imports.ron`, `docs/platform-backends.md`: lines apart; whoever lands second merges main and keeps both)

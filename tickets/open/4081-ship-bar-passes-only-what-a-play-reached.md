@@ -77,6 +77,10 @@ None.
   track's file is there and decodes; if not, nothing to do (2384 adds that
   check).
 
+- **Either order with 4594** (`ship.audio_file`): if 4594 is done, `audio`
+  reads the cues from the file it names; if not, nothing to do (4594 makes
+  the check read that file).
+
 **Out (do not do):**
 - Judging whether the HUD's values can be seen or the sound is loud
   enough.

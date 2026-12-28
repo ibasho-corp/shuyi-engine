@@ -69,6 +69,10 @@ Amended 2026-12-22 (audit): it moves the `docs` line to the top of the
 file 3792 rewrote, in place of adding a second one above a table that is
 gone, and moves the skill's making-a-game steps to a reference file.
 
+**Seen again** in 0.1.1's smoke test (2026-12-27, `evals/smoke/0.1.1.md`,
+misses 3 and 5), after 3792's shorter `AGENTS.md`: 0 web fetches, 0 MCP calls
+and 0 `docs` runs, against 17 calls that read the source.
+
 ## Nick input
 
 `None.`

@@ -560,7 +560,8 @@ fn window_icon(icon: &Icon) -> Option<miniquad::conf::Icon> {
 #[doc(hidden)]
 pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    macroquad::Window::from_config(window::conf_from(window, None).0, main);
+    let (conf, _) = window::conf_from(window, None);
+    macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
 /// Runs a game of its own shape until it quits, from a plain `fn main`: it
@@ -614,7 +615,8 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     let storage_at = storage::StorageAt::find(config.storage_name, config.desktop_folder);
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    macroquad::Window::from_config(conf, run(config, start, storage_at, opened));
+    let main = run(config, start, storage_at, opened);
+    macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
 /// The loop of [`run_app`], in the window it opened as `opened` says, with

@@ -171,6 +171,11 @@ None.
   for a moment, then counted as ended); if not, nothing to do (3252
   builds it for this ticket to use).
 
+- **Either order with 4637** (the voice files' language while the game
+  runs): if 4637 is done, a line's clip is found in the folder and manifest
+  it read, and this ticket reads no folder of its own; if not, nothing to
+  do (4637 leaves this story player alone).
+
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out
   (`docs/ROADMAP.md`, *A game-vocabulary list*): 3166 (phoneme lip sync,
