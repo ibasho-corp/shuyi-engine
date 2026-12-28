@@ -497,6 +497,21 @@ fn a_suspend_is_heard_at_once_and_the_game_stops() {
     assert!(!driver.app().is_suspended());
 }
 
+/// The frame a low battery runs, outside the update callback, plays the
+/// game, so it leaves the buttons to the update, which reads the same
+/// `pushed` bits: one press is read once.
+#[test]
+fn a_low_batterys_frame_leaves_the_buttons_to_the_next_update() {
+    let (sdk, mut driver) = running();
+    sdk.queue_buttons(0x20, 0x20);
+    driver.event(SdkEvent::LowPower);
+    assert!(!driver.app().has_quit(), "the press is still unread");
+    sdk.queue_buttons(0, 0);
+    driver.update();
+    driver.update();
+    assert!(driver.app().has_quit());
+}
+
 #[test]
 fn the_system_closing_the_game_quits_it_at_once() {
     let (_sdk, mut driver) = running();

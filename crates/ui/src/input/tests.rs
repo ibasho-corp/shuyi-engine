@@ -583,7 +583,8 @@ fn unbound_buttons_are_ignored() {
 fn a_held_button_repeats_with_the_key_timings() {
     let mut s = pad_state();
     s.pad_down(Button::DpadRight, PAD);
-    assert_eq!(s.update(ms(169)), vec![CursorRight]);
+    assert_eq!(s.update(0.0), vec![CursorRight]);
+    assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorRight]); // 170: first repeat
     assert_eq!(s.update(ms(54)), vec![]); // 224
     assert_eq!(s.update(ms(1)), vec![CursorRight]); // 225
@@ -609,8 +610,10 @@ fn a_key_and_a_button_on_one_action_are_separate_inputs() {
     // the D-pad, and the D-pad resumes after a full delay.
     s.pad_down(Button::DpadDown, PAD);
     s.pad_down(Button::LeftStickDown, PAD);
-    assert_eq!(s.update(ms(170)), vec![CursorDown, CursorDown, CursorDown]);
+    assert_eq!(s.update(0.0), vec![CursorDown, CursorDown]);
+    assert_eq!(s.update(ms(170)), vec![CursorDown]);
     s.pad_up(Button::LeftStickDown);
+    assert_eq!(s.update(0.0), vec![]);
     assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorDown]);
 }
@@ -619,21 +622,25 @@ fn a_key_and_a_button_on_one_action_are_separate_inputs() {
 fn the_newest_of_keys_and_buttons_repeats() {
     let mut s = pad_state();
     s.key_down(chord("l"));
-    assert_eq!(s.update(ms(100)), vec![CursorRight]);
+    assert_eq!(s.update(0.0), vec![CursorRight]);
+    assert_eq!(s.update(ms(100)), vec![]);
     // A button pressed later takes over the repeat from the key...
     s.pad_down(Button::DpadDown, PAD);
-    assert_eq!(s.update(ms(169)), vec![CursorDown]);
+    assert_eq!(s.update(0.0), vec![CursorDown]);
+    assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorDown]);
     assert!(s.is_held(CursorRight) && s.is_held(CursorDown));
     // ...and hands it back when released, after a full delay.
     s.pad_up(Button::DpadDown);
+    assert_eq!(s.update(0.0), vec![]);
     assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorRight]);
     // And the other way round: a key takes over from a button.
     let mut s = pad_state();
     s.pad_down(Button::DpadLeft, PAD);
     s.key_down(chord("j"));
-    assert_eq!(s.update(ms(170)), vec![CursorLeft, CursorDown, CursorDown]);
+    assert_eq!(s.update(0.0), vec![CursorLeft, CursorDown]);
+    assert_eq!(s.update(ms(170)), vec![CursorDown]);
     // Releasing the older, non-repeating one changes nothing.
     s.pad_up(Button::DpadLeft);
     assert_eq!(s.update(ms(55)), vec![CursorDown]);
@@ -678,6 +685,68 @@ fn one_key_gives_an_action_of_each_group() {
     assert_eq!(s.update(0.0), [Action::DangerZone, log]);
 }
 
+/// Two actions that repeat and may share a key, one of each group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Pair {
+    Scroll,
+    Zoom,
+}
+
+impl ActionSet for Pair {
+    type Group = bool;
+
+    const ALL: &[Self] = &[Self::Scroll, Self::Zoom];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Scroll => "Scroll",
+            Self::Zoom => "Zoom",
+        }
+    }
+
+    fn is_repeatable(self) -> bool {
+        true
+    }
+
+    fn is_required(self) -> bool {
+        false
+    }
+
+    fn is_rebindable(self) -> bool {
+        true
+    }
+
+    fn group(self) -> bool {
+        self == Self::Zoom
+    }
+
+    fn ui(self) -> Option<UiAction> {
+        None
+    }
+
+    fn fixed_keys() -> &'static [(Chord, Self)] {
+        &[]
+    }
+}
+
+#[test]
+fn every_repeating_action_of_a_key_repeats_together() {
+    use Pair::{Scroll, Zoom};
+    let keys = [("l", Scroll), ("l", Zoom), ("j", Zoom)].map(|(c, a)| (chord(c), a));
+    let repeat = RepeatDef::DEFAULT.with_delay_ms(170).with_interval_ms(55);
+    let mut s = super::state::InputState::new(super::keymap::Keymap::new(keys, repeat));
+    s.key_down(chord("l"));
+    assert_eq!(s.update(0.0), [Scroll, Zoom]);
+    assert_eq!(s.update(ms(170)), [Scroll, Zoom]);
+    assert_eq!(s.update(ms(110)), [Scroll, Zoom, Scroll, Zoom]);
+    // Handed back with all of them.
+    s.key_down(chord("j"));
+    assert_eq!(s.update(0.0), [Zoom]);
+    s.key_up(Key::J);
+    assert_eq!(s.update(0.0), []);
+    assert_eq!(s.update(ms(170)), [Scroll, Zoom]);
+}
+
 #[test]
 fn press_emits_once_immediately() {
     let mut s = default_state();
@@ -702,7 +771,8 @@ fn unbound_keys_are_ignored() {
 fn repeat_exact_timing() {
     let mut s = default_state();
     s.key_down(chord("l"));
-    assert_eq!(s.update(ms(169)), vec![CursorRight]);
+    assert_eq!(s.update(0.0), vec![CursorRight]);
+    assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorRight]); // 170: first repeat
     assert_eq!(s.update(ms(54)), vec![]); // 224
     assert_eq!(s.update(ms(1)), vec![CursorRight]); // 225
@@ -711,10 +781,30 @@ fn repeat_exact_timing() {
 }
 
 #[test]
+fn a_press_in_a_long_frame_gives_one_action() {
+    let mut s = state_with(300, 55);
+    s.key_down(chord("l"));
+    assert_eq!(s.update(ms(400)), vec![CursorRight]);
+    let mut s = InputState::new(test_keymap(300, 55).with_pad(TEST_PAD));
+    s.pad_down(Button::DpadRight, PAD);
+    assert_eq!(s.update(ms(400)), vec![CursorRight]);
+}
+
+#[test]
+fn held_on_the_first_repeat_comes_a_delay_after_the_presss_frame() {
+    let mut s = state_with(300, 55);
+    s.key_down(chord("l"));
+    assert_eq!(s.update(ms(400)), vec![CursorRight]);
+    assert_eq!(s.update(ms(299)), vec![]);
+    assert_eq!(s.update(ms(1)), vec![CursorRight]);
+}
+
+#[test]
 fn release_stops_repeat() {
     let mut s = default_state();
     s.key_down(chord("j"));
-    assert_eq!(s.update(ms(200)), vec![CursorDown, CursorDown]);
+    assert_eq!(s.update(0.0), vec![CursorDown]);
+    assert_eq!(s.update(ms(200)), vec![CursorDown]);
     s.key_up(Key::J);
     assert_eq!(s.update(ms(1000)), vec![]);
     assert!(!s.is_held(CursorDown));
@@ -736,7 +826,8 @@ fn new_direction_takes_over_repeat() {
     assert_eq!(s.update(ms(100)), vec![CursorRight]);
     s.key_down(chord("j"));
     // The new key starts its own delay; the old one no longer repeats.
-    assert_eq!(s.update(ms(169)), vec![CursorDown]);
+    assert_eq!(s.update(0.0), vec![CursorDown]);
+    assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorDown]);
     assert!(s.is_held(CursorRight));
     assert!(s.is_held(CursorDown));
@@ -747,7 +838,8 @@ fn releasing_the_old_direction_keeps_the_new_one_repeating() {
     let mut s = default_state();
     s.key_down(chord("l"));
     s.key_down(chord("j"));
-    assert_eq!(s.update(ms(100)), vec![CursorRight, CursorDown]);
+    assert_eq!(s.update(0.0), vec![CursorRight, CursorDown]);
+    assert_eq!(s.update(ms(100)), vec![]);
     s.key_up(Key::L);
     assert_eq!(s.update(ms(70)), vec![CursorDown]);
 }
@@ -757,11 +849,10 @@ fn releasing_the_new_direction_resumes_the_old_after_a_delay() {
     let mut s = default_state();
     s.key_down(chord("l"));
     s.key_down(chord("j"));
-    assert_eq!(
-        s.update(ms(300)),
-        vec![CursorRight, CursorDown, CursorDown, CursorDown, CursorDown]
-    );
+    assert_eq!(s.update(0.0), vec![CursorRight, CursorDown]);
+    assert_eq!(s.update(ms(300)), vec![CursorDown, CursorDown, CursorDown]);
     s.key_up(Key::J);
+    assert_eq!(s.update(0.0), vec![]);
     assert_eq!(s.update(ms(169)), vec![]);
     assert_eq!(s.update(ms(1)), vec![CursorRight]);
 }
@@ -770,7 +861,8 @@ fn releasing_the_new_direction_resumes_the_old_after_a_delay() {
 fn non_repeatable_press_does_not_stop_cursor_repeat() {
     let mut s = default_state();
     s.key_down(chord("l"));
-    assert_eq!(s.update(ms(100)), vec![CursorRight]);
+    assert_eq!(s.update(0.0), vec![CursorRight]);
+    assert_eq!(s.update(ms(100)), vec![]);
     s.key_down(chord("f"));
     s.key_up(Key::F);
     assert_eq!(s.update(ms(70)), vec![Confirm, CursorRight]);
@@ -780,7 +872,8 @@ fn non_repeatable_press_does_not_stop_cursor_repeat() {
 fn repeated_key_down_while_held_is_ignored() {
     let mut s = default_state();
     s.key_down(chord("l"));
-    assert_eq!(s.update(ms(100)), vec![CursorRight]);
+    assert_eq!(s.update(0.0), vec![CursorRight]);
+    assert_eq!(s.update(ms(100)), vec![]);
     s.key_down(chord("l"));
     s.key_down(chord("Shift+l"));
     assert_eq!(s.update(ms(70)), vec![CursorRight]);
@@ -790,8 +883,9 @@ fn repeated_key_down_while_held_is_ignored() {
 fn huge_dt_is_capped() {
     let mut s = default_state();
     s.key_down(chord("h"));
+    assert_eq!(s.update(0.0), vec![CursorLeft]);
     let out = s.update(ms(10_000));
-    assert_eq!(out.len(), 1 + 5);
+    assert_eq!(out.len(), 5);
     assert!(out.iter().all(|&a| a == CursorLeft));
     // Dropped repeats are not carried over into the next frame.
     assert_eq!(s.update(ms(55)), vec![CursorLeft]);
@@ -802,7 +896,8 @@ fn cap_counts_only_repeats() {
     // Exactly 5 repeats due: all emitted.
     let mut s = default_state();
     s.key_down(chord("h"));
-    assert_eq!(s.update(ms(170 + 4 * 55)).len(), 1 + 5);
+    assert_eq!(s.update(0.0).len(), 1);
+    assert_eq!(s.update(ms(170 + 4 * 55)).len(), 5);
     // 6 due in one frame after the press frame: capped to 5.
     let mut s = default_state();
     s.key_down(chord("h"));
@@ -833,7 +928,8 @@ fn seconds_to_micros_rounds_to_nearest() {
 fn zero_interval_does_not_hang() {
     let mut s = state_with(0, 0);
     s.key_down(chord("h"));
-    assert_eq!(s.update(ms(10)).len(), 1 + 5);
+    assert_eq!(s.update(0.0).len(), 1);
+    assert_eq!(s.update(ms(10)).len(), 5);
 }
 
 /// One step of a random input script.
@@ -864,6 +960,8 @@ fn arb_step() -> impl Strategy<Value = Step> {
         button().prop_map(Step::PadDown),
         button().prop_map(Step::PadUp),
         (0u32..400).prop_map(Step::Wait),
+        // A long frame: an AI turn, a load.
+        (400u32..3000).prop_map(Step::Wait),
     ]
 }
 
@@ -871,7 +969,8 @@ proptest! {
     /// Any mix of key and button presses and releases: nothing stays
     /// held after its release, only bound inputs are held (each once,
     /// oldest first), and the one repeating is always the newest held
-    /// cursor input.
+    /// cursor input. No update, however long, repeats an input pressed
+    /// since the update before.
     #[test]
     fn keys_and_buttons_never_stick_and_only_the_newest_cursor_input_repeats(
         steps in prop::collection::vec(arb_step(), 0..60),
@@ -882,6 +981,8 @@ proptest! {
         // handed out.
         let mut held: Vec<(Input, Action)> = Vec::new();
         let mut pending = Vec::new();
+        // The inputs pressed since the last update.
+        let mut fresh: Vec<Input> = Vec::new();
         for &step in &steps {
             let press = match step {
                 Step::KeyDown(chord) => {
@@ -899,6 +1000,7 @@ proptest! {
             {
                 held.push((input, action));
                 pending.push(action);
+                fresh.push(input);
             }
             let release = match step {
                 Step::KeyUp(key) => {
@@ -917,7 +1019,10 @@ proptest! {
             }
             prop_assert_eq!(&s.held_pairs(), &held);
             let newest = held.iter().rev().find(|(_, a)| a.is_repeatable());
-            prop_assert_eq!(s.repeat.map(|r| (r.input, r.action)), newest.copied());
+            prop_assert_eq!(
+                s.repeat.map(|(input, _)| input),
+                newest.map(|&(input, _)| input)
+            );
             for action in Action::ALL {
                 prop_assert_eq!(s.is_held(action), held.iter().any(|&(_, a)| a == action));
             }
@@ -932,7 +1037,11 @@ proptest! {
                     Some(&(_, action)) => prop_assert!(repeats.iter().all(|&a| a == action)),
                     None => prop_assert!(repeats.is_empty()),
                 }
+                if newest.is_some_and(|(input, _)| fresh.contains(input)) {
+                    prop_assert!(repeats.is_empty());
+                }
                 pending.clear();
+                fresh.clear();
             }
         }
     }
@@ -945,14 +1054,11 @@ proptest! {
     ) {
         let mut s = state_with(delay, interval);
         s.key_down(chord("l"));
-        let mut total = 0;
+        let mut total = s.update(0.0).len();
         for &slice in &slices {
             let out = s.update(ms(slice));
             prop_assert!(out.iter().all(|&a| a == CursorRight));
             total += out.len();
-        }
-        if slices.is_empty() {
-            total += s.update(0.0).len();
         }
         let t: u32 = slices.iter().sum();
         let expected = if t < delay { 1 } else { 2 + (t - delay) / interval };

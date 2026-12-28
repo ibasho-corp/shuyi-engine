@@ -304,10 +304,14 @@ impl<G: GameData, S: Sdk> Driver<G, S> {
 
     /// The SDK's event. What must be heard before the system stops the
     /// updates runs a frame now: `App` lets the game save and steps nothing.
+    /// A low battery's frame plays the game, so it leaves the buttons to the
+    /// next update, which reads the same presses.
     pub fn event(&mut self, event: SdkEvent) {
         if self.platform.event(event) {
             let now = self.clock.at(self.platform.sdk().millis());
+            self.platform.leave_buttons(event == SdkEvent::LowPower);
             let _ = self.app.frame(&mut self.platform, now);
+            self.platform.leave_buttons(false);
             self.after_frame();
         }
     }
