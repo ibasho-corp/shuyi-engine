@@ -204,11 +204,11 @@ ducks: [
 ],
 ```
 
-A sound of several files plays one of them. Its entry can say how: `pick` is
+A sound of several files plays one of them each time. Its entry can say how: `pick` is
 `Random` (the default), `NoRepeat` (never the last one again), `Shuffle` (each once, in a
 new order each round) or `InOrder`; `volume_min` makes each play pick a volume from it
 up to `volume`; and `min_gap_ms` drops a play that comes sooner than that after the last
-one, so a cursor moving several cells in a frame ticks once. A test sees the drops
+one, so a cursor that moves several cells in a frame ticks once. A test sees the drops
 with `h.dropped_sounds()`:
 
 ```ron
@@ -230,7 +230,8 @@ the profile:
 
 {% newcomer(to="rust", topic="a closure and `.unwrap()`") %}
 `|settings| settings.volumes.set(MUSIC, 40)` is a small nameless function:
-`change_settings` hands it the settings to change, then saves them. `.unwrap()` stops the test if the save failed.
+`change_settings` hands it the settings to change, and then saves them. So you can't
+forget the save. `.unwrap()` stops the test if the save failed.
 {% end %}
 
 `ctx.preview_settings` changes them without saving, for an options screen that shows a
@@ -250,13 +251,13 @@ A game adds its own settings as a type with `GameSettings`, naming only those:
 add a second setting, a player's old file still reads.
 {% end %}
 
-They are `ctx.settings().game`, changed by `ctx.change_settings` too. The engine
+They are `ctx.settings().game`, and `ctx.change_settings` changes them too. The engine
 saves both in one record, so a game can't forget the player's volume or language:
 
 {{ snippet(file="src/prefs.rs", anchor="test_prefs") }}
 
-A game's part that can't be read is at its defaults, with a warning in the log, and the
-engine's settings are kept. A game whose old files have another form reads
+If the game's part can't be read, it goes back to its defaults with a warning in the
+log, and the engine's settings are kept. A game whose old files have another form reads
 them in `GameSettings::from_old_ron`. A game with its own settings also writes a
 `GameData` ([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
 
@@ -269,9 +270,9 @@ answer of `GameData::first_language`, `FirstLanguage::System`; `FirstLanguage::S
 always starts in the game's own language, and `FirstLanguage::Fixed(tag)` in one
 language (a build that ships one). `OptionRow::language()` is its row, each language
 shown by its own name ("Português"), and every screen changes at once. Restore defaults
-keeps it, so nobody gets a language they can't read.
+keeps it, so nobody is switched to a language they can't read.
 
-Three settings are for players who need less motion or flashing:
+Three settings are for players who need the screen to move or flash less:
 `settings.motion` (`Motion::Full` or `Reduced`), `settings.shake_strength` (0 to 100)
 and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` and
 `OptionRow::flashing()` are their rows. A screen's idle decoration asks
@@ -281,7 +282,7 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 `OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
-`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner.
+`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
 
 What the game does while its window has no focus is the game's choice, not the player's:
 a constant of its `GameSettings`. By default it runs on, with sound. A game that
