@@ -28,9 +28,9 @@ use serde::Deserialize;
 use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 
 use crate::bundle::Bundle;
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes, line_u32};
 use crate::format::join;
-use crate::ron::{TextPlace, read, repeat_error_at, to_u32};
+use crate::ron::{TextPlace, read, repeat_error_at};
 use crate::ron_text::RepeatedKey;
 
 /// A section of a settings file: a struct the step named [`SECTION`]
@@ -129,8 +129,8 @@ impl Section<'_> {
         // `span.end` is the offending token, as `ron::parse_ron` reports it.
         let pos = e.span.end;
         let place = self.in_file(TextPlace {
-            line: to_u32(pos.line),
-            column: to_u32(pos.col),
+            line: line_u32(pos.line),
+            column: line_u32(pos.col),
         });
         ContentError::new(shown, e.code.to_string())
             .at(place.line, Some(place.column))
@@ -256,11 +256,7 @@ pub(crate) fn sections<'a>(
             section.error(shown, message).with_code(codes::DUPLICATE)
         })
         .collect();
-    if twice.is_empty() {
-        Ok(sections)
-    } else {
-        Err(twice)
-    }
+    all_ok(sections, twice)
 }
 
 /// The offset in `source` of the section name `name`, which ends before

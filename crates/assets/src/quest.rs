@@ -56,7 +56,7 @@ use shuyi_core::character::CharacterId;
 use shuyi_core::quest::{ObjectiveDef, QuestDef};
 use shuyi_core::story::{Kind, StoryDecls, StoryError, Test, VarName};
 
-use crate::error::{ContentError, excerpt};
+use crate::error::{ContentError, all_ok, excerpt};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::lang::English;
 use crate::ron::parse_ron_implicit_some;
@@ -406,11 +406,7 @@ pub fn check(
             }
         }
     }
-    if checker.problems.is_empty() {
-        Ok(built.into_values().collect())
-    } else {
-        Err(checker.problems)
-    }
+    all_ok(built.into_values().collect(), checker.problems)
 }
 
 /// Where a quest was read: its file, and its lines if read from one.

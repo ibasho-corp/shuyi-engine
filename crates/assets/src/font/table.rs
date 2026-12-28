@@ -7,7 +7,7 @@ use alloc::collections::BTreeMap;
 
 use super::{FontAtlasDef, ProportionalFont};
 use crate::bundle::Bundle;
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok};
 use crate::format::{AssetPath, Formats};
 use crate::image::{ImageId, ImageTable};
 
@@ -150,11 +150,7 @@ impl FontTable {
                 Err(e) => errors.extend(e),
             }
         }
-        if errors.is_empty() {
-            Ok(table)
-        } else {
-            Err(errors)
-        }
+        all_ok(table, errors)
     }
 
     /// Adds the cell font `atlas`, whose picture is `page`, as a text font
