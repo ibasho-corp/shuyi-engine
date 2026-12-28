@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -174,6 +174,44 @@ None.
   `restore_previous` (`crates/ui/src/storage/power_cut.rs`).
 - The book's snippet with its fixture test, run as the other snippets
   are, and its two tests of a save with `at: 99`.
+
+## Progress
+
+- **Written:** `SaveError` and `SaveHeader::check` (core); `read_save`,
+  `write_save`, `check_saved_forms` (`crates/assets/src/ron/saves.rs`);
+  `Storage::read_previous` and `restore_previous` with the four wrappers;
+  `KeptSave`, `Kept`, `KeepError` (`crates/ui/src/storage/kept.rs`); the
+  book's snippets, fixtures and chapter; the glossary, box-pusher step 7,
+  `docs/platform-backends.md`, `docs/formats.md`, the `shuyi-test` skill;
+  `tools/exhaustive.ron`, `imports.ron`, `doc-entry-points.ron`.
+- **Passed:** clippy `--all-targets` of the six touched crates; the storage
+  and save tests of core, assets, ui and app; `check-links`, `check-docs`,
+  `check-imports`, `check-doc-examples`, `check-no-std`, `check-layers`.
+- **Not seen yet:** the whole test run of core, assets, ui and
+  book-snippets, with the garden's fixture (`saves/garden/v1_start.ron`)
+  as filled in after its test failed on a placeholder; Playdate's tests;
+  the box-pusher step against its project; the site's build; rustdoc (a
+  run with default features failed in shuyi-assets on links to items
+  behind features, `sfx` and `Dithered`, in files this ticket leaves
+  alone: run it with the features the `docs` gate uses).
+- **Next:** those; the `shuyi-test` skill's version and its byte cap
+  (`check-context`), and its `files` tip (`[("", ""); 0]`) compiled; the
+  error text the chapter quotes for `check_saved_forms`, compared with a
+  real failure; `pr-size`, `docs-rules`, `gates --fast`; the search of the
+  game's code for `impl Storage for`, `SaveFormat` and `MemoryStorage`;
+  then archive (settle 2110, 2786, 2878, 3276, 4107, 4315, 4330) and the PR.
+- **Decided:** `check_saved_forms` takes a sample save as a third argument,
+  as a renamed field leaves no readable text to print from. `write_save`
+  is the writing half of `read_save`. A copy that can't be read makes the
+  read `Failed`, not `Damaged`. `MemoryStorage` keeps the value before the
+  last write (a `Behaviour:` line). The guard is clippy's
+  `missing_trait_methods` on each wrapper's impl: seen failing with
+  `ProfileStore`'s `restore_previous` taken out.
+- **Lands second to 2151** (#1170), which edits the same `path` and prelude
+  lists of `crates/core/src/lib.rs`: `SaveError` has its own `use` line in
+  the prelude so the two merge. 4161 edits the chapter's *Settings* only.
+  The coordinator asks that a finished 4316 not wait in `land`'s queue:
+  after `report`, a plain push, the PR, and the end once checks are green.
 
 ## Completion notes
 

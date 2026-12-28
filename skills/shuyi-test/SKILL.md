@@ -106,6 +106,31 @@ colours or the frame's text.
    `ok`, `result` and `limits`. `crates/game/tests/` in a new game shows
    them.
 
+   **What the game saves.** A field added to or renamed in a saved type,
+   with its `VERSION` as it was, breaks every player's save. For each type
+   with a `SaveFormat`, keep a save of each version in `saves/<type>/`,
+   named `v<version>_<what>.ron`, and check them in a test:
+
+   ```rust
+   use shuyi::assets::ron::{check_saved_forms, write_save};
+
+   #[test]
+   fn the_saved_form_of_the_best_score_holds() {
+       let files = [("v1_first.ron", include_str!("../saves/best/v1_first.ron"))];
+       let sample = Best { version: Best::VERSION, score: 90 };
+       check_saved_forms(files, &sample, write_save);
+   }
+   ```
+
+   It fails with what to do and the text of the file to add: start with
+   `files` empty (`[("", ""); 0]`) and copy that. When it fails on a change
+   you meant, raise `VERSION`, add the new file and leave the old ones as
+   they are; never edit an old file to pass. The game itself reads and
+   writes the save with `shuyi::ui::storage::KeptSave`, which writes nothing
+   over a save it couldn't read. A test damages one with
+   `ctx.storage.write(key, "(")` and checks that. The book's chapter on
+   saves shows both.
+
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify
    --guide` first: what the game is, its controls by screen from its
    keymap, how it is won and lost, and its scenarios. Then add a scenario

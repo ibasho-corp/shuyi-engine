@@ -494,6 +494,9 @@ impl ProfileStore {
     }
 }
 
+// It wraps a storage: a method of the trait it doesn't forward would fall
+// back to the trait's own and hide what the storage under it does.
+#[warn(clippy::missing_trait_methods)]
 impl Storage for ProfileStore {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
         self.computer.read(&self.full_key(key)?)
@@ -516,6 +519,15 @@ impl Storage for ProfileStore {
             .iter()
             .filter_map(|key| key.strip_prefix(&prefix).map(str::to_owned))
             .collect())
+    }
+
+    fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
+        self.computer.read_previous(&self.full_key(key)?)
+    }
+
+    fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
+        let full = self.full_key(key)?;
+        self.computer.restore_previous(&full)
     }
 }
 

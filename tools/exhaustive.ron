@@ -228,6 +228,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // 4316: what the last read found is private, so a game builds
+                // one only by `KeptSave::new`.
+                "shuyi_ui::storage::KeptSave",
                 // Its fields are private, set by `LevelSelect::new`, `with_options`
                 // and `kept_as`: no game builds one by literal (4123).
                 "shuyi_ui::screens::levels::LevelSelect",

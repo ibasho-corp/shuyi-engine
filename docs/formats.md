@@ -176,8 +176,9 @@ than `MAX_TURN`.
   is an error;
 - the files `shuyi-ui` and `shuyi-core` read from storage:
   `Profiles::from_ron` (`crates/ui/src/profiles.rs`), the key bindings
-  (`crates/ui/src/input/bindings.rs`) and `SaveHeader`
-  (`crates/core/src/save.rs`), each with its own tests;
+  (`crates/ui/src/input/bindings.rs`), `SaveHeader`
+  (`crates/core/src/save.rs`) and a game's save, `read_save`
+  (`crates/assets/src/ron/saves.rs`), each with its own tests;
 - session records and replays (`crates/cli/src/contract/replay.rs`).
 - an ECS world's dump, read back by `shuyi_ecs::World::load`
   (`crates/ecs/src/dump.rs`, ticket 2179): a text that isn't a dump, a

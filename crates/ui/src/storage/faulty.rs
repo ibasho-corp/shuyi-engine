@@ -161,6 +161,21 @@ impl FaultyStorage {
         self.memory.borrow().clone()
     }
 
+    /// Counts a write of `key`, and fails if it is one that must.
+    fn try_write(&mut self, key: &str) -> Result<(), StorageError> {
+        self.tried += 1;
+        if self.fails(WRITE) || self.fails_key(key) || self.fail_at == Some(self.tried) {
+            return Err(self.fail());
+        }
+        if let Some(left) = &mut self.budget {
+            if *left == 0 {
+                return Err(self.fail());
+            }
+            *left -= 1;
+        }
+        Ok(())
+    }
+
     /// The failure.
     fn fail(&self) -> StorageError {
         StorageError::Backend(self.error.clone())
@@ -172,6 +187,9 @@ impl FaultyStorage {
     }
 }
 
+// It wraps a storage: a method of the trait it doesn't forward would fall
+// back to the trait's own and hide what the storage under it does.
+#[warn(clippy::missing_trait_methods)]
 impl Storage for FaultyStorage {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
         if self.fails(READ) || self.fails_key(key) {
@@ -181,16 +199,7 @@ impl Storage for FaultyStorage {
     }
 
     fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
-        self.tried += 1;
-        if self.fails(WRITE) || self.fails_key(key) || self.fail_at == Some(self.tried) {
-            return Err(self.fail());
-        }
-        if let Some(left) = &mut self.budget {
-            if *left == 0 {
-                return Err(self.fail());
-            }
-            *left -= 1;
-        }
+        self.try_write(key)?;
         if self.drop_writes {
             return Ok(());
         }
@@ -209,6 +218,23 @@ impl Storage for FaultyStorage {
             return Err(self.fail());
         }
         self.memory.borrow().list()
+    }
+
+    /// Fails as a read does.
+    fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
+        if self.fails(READ) || self.fails_key(key) {
+            return Err(self.fail());
+        }
+        self.memory.borrow().read_previous(key)
+    }
+
+    /// Fails as a write does, and counts as one.
+    fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
+        self.try_write(key)?;
+        if self.drop_writes {
+            return Ok(());
+        }
+        self.memory.borrow_mut().restore_previous(key)
     }
 }
 
@@ -295,6 +321,29 @@ mod tests {
         s.write("a", "1").unwrap();
         assert_eq!(s.read("a"), Ok(None));
         assert_eq!(s.list(), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_copy_before_is_the_memorys_and_fails_as_reads_and_writes_do() {
+        let mut memory = MemoryStorage::new();
+        memory.write("a", "1").unwrap();
+        memory.write("a", "2").unwrap();
+        let one = Ok(Some("1".to_owned()));
+        let s = FaultyStorage::over(memory.clone());
+        assert_eq!(s.read_previous("a"), one);
+        assert_eq!(s.clone().failing_reads().read_previous("a"), Err(down()));
+        assert_eq!(s.clone().failing_key("a").read_previous("a"), Err(down()));
+        assert_eq!(
+            s.clone().failing_writes().restore_previous("a"),
+            Err(down())
+        );
+        s.clone().dropping_writes().restore_previous("a").unwrap();
+        assert_eq!(s.read("a"), Ok(Some("2".to_owned())));
+        // It counts as a write.
+        let mut s = s.failing_write(2);
+        s.restore_previous("a").unwrap();
+        assert_eq!(s.read("a"), one);
+        assert_eq!(s.write("a", "3"), Err(down()));
     }
 
     #[test]

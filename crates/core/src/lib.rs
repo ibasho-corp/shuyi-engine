@@ -135,7 +135,7 @@ pub use path::{
 };
 pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
-pub use save::{SaveFormat, SaveHeader};
+pub use save::{SaveError, SaveFormat, SaveHeader};
 pub use search::{
     Limits, Liveness, SearchKey, Solve, SolveError, Solver, check_no_dead_ends,
     check_no_dead_ends_keyed, solve, solve_keyed,
@@ -159,7 +159,7 @@ pub use turn::TurnRules;
 /// the timers, the grid's positions and paths, the arena a tick stage
 /// keeps its things in and its ids ([`arena`]), fixed-point numbers,
 /// vectors, rectangles and angles ([`fx`], [`angle`]), the ease and tween types, a
-/// state's hash and a save's header, a story's variables, the runner of
+/// state's hash, a save's header and its error, a story's variables, the runner of
 /// its event sequences and its quest log, the bots that
 /// play a turn game and the pilots that play a tick game (with the `bots`
 /// feature) and the level solver that proves a level winnable
@@ -170,6 +170,7 @@ pub use turn::TurnRules;
 pub mod prelude {
     #[cfg(feature = "bots")]
     pub use crate::bots::tick::{LookaheadPilot, Pilot, RandomPilot};
+    pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
         ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
