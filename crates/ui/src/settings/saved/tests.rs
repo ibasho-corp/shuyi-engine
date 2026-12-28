@@ -260,6 +260,19 @@ fn a_part_that_cant_be_read_leaves_the_others() {
     );
 }
 
+/// A part RON can't write is `None` in the record, in a release build.
+/// Written as `game:None`, it would read as a part that can't be read.
+#[test]
+fn a_part_that_cant_be_written_is_left_out() {
+    let text = ron::to_string(&Record::default()).unwrap();
+    assert!(
+        !text.contains("theme:") && !text.contains("game:"),
+        "{text}"
+    );
+    let read = Settings::<Prefs>::read(&text);
+    assert_eq!(read, (Settings::default(), Vec::new()), "{text}");
+}
+
 #[test]
 fn an_engine_field_reads_bare_or_as_an_option() {
     let read = |text| Settings::<()>::from_ron(text).map(|s| (s.voices, s.shake_strength));
