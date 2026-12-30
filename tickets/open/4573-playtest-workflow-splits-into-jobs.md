@@ -35,7 +35,7 @@ Found by the audit of 2026-12-22.
 4. **The generic shape:** the engine's `playtest.yml` has one `playtest` job
    (lines 167-316). It runs `cargo shuyi playtest --every-stage --brief` under
    one timeout, and `playtest()` plays the stages in turn
-   (`crates/cli/src/contract/playtest.rs:273`). Nothing splits it. 3447 adds
+   (`crates/cli/src/contract/playtest.rs`). Nothing splits it. 3447 added
    `--merge` for one stage's seed ranges, and leaves the jobs to the game.
 5. **Another genre:** a roguelike with 40 seeded floors and 200 tries each.
 
@@ -69,6 +69,9 @@ None.
   the tries. It keeps no history, and its answer is `ok` when it played what
   it was given: a share of the tries judges no floor. The report says it is
   a part, in 3447's `asked`. A part's report leaves out each try's `record`.
+- **From 3447 (done):** `--merge` refuses a report whose tries aren't the
+  seeds `asked.seed` to `asked.seed + tries_played`, so a part's `asked`
+  holds its own first seed and tries.
 - **`--merge` takes parts of `--every-stage`.** 3447 refuses them. Lift that:
   the parts must have the same stages, and each stage is joined and judged
   by 3447's rules. A stage missing from a part is named as not played.

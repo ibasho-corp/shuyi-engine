@@ -10,6 +10,58 @@ on:
         description: "`changes.yml`'s `code` output; 'false' skips the run"
         type: string
         default: ""
+      adapters:
+        description: The engine's own sound adapters' jobs, tested with their features.
+        type: boolean
+        default: false
+      packages:
+        description: The packages to mutate and test, space-separated; the workspace's (as .cargo/mutants.toml says) if empty.
+        type: string
+        default: ""
+      features:
+        description: The features to build them with, comma- or space-separated.
+        type: string
+        default: ""
+      test-exclude:
+        description: The crates the unmutated run leaves out, space-separated.
+        type: string
+        default: shuyi-app
+      system-packages:
+        description: The apt packages to install, space-separated; scripts/setup-linux.sh if empty and the caller has it.
+        type: string
+        default: ""
+      proptest-seed:
+        description: PROPTEST_RNG_SEED for every test run; unset if empty.
+        type: string
+        default: ""
+      outcome-cache:
+        description: Leave out the mutants an earlier push of the pull request caught, or found unviable.
+        type: boolean
+        default: false
+      save-outcomes:
+        description: With `outcome-cache`, save what this run caught for the next push.
+        type: boolean
+        default: false
+      gate:
+        description: A command a `gate` job runs, which the shards wait for; no job if empty.
+        type: string
+        default: ""
+      before-mutants:
+        description: >-
+          A command each shard runs before its mutants. `MUTANTS_LEFT` names
+          a file of the mutants left to try.
+        type: string
+        default: ""
+      timeout-minutes:
+        description: A shard's timeout.
+        type: number
+        default: 90
+    secrets:
+      PRIVATE_ASSETS_KEY:
+        description: >-
+          The game's private repository's read-only deploy key (ADR-0111
+          §5), passed by name; never `secrets: inherit`.
+        required: false
   schedule:
     - cron: "0 6 * * 1" # Monday 06:00 UTC
   workflow_dispatch:
@@ -33,6 +85,10 @@ env:
   CARGO_NET_RETRY: 40
   RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
+  # A caller's scope (ticket 3547), read by .github/mutants-args.sh.
+  MUTANTS_PACKAGES: ${{ inputs.packages }}
+  MUTANTS_FEATURES: ${{ inputs.features }}
+  MUTANTS_TEST_EXCLUDE: ${{ inputs.test-exclude }}
   # Every test binary of every job here runs capped (ticket 3587). A mutant
   # that stops a loop while it pushes to a `Vec` or a `String` grows its
   # test without end: the 720-second timeout below turns a loop that only
@@ -56,7 +112,7 @@ env:
   # therefore also in a cgroup whose processes together are capped at
   # 12 GiB (`.github/mutants-total-memory.sh`): past it the kernel ends the
   # largest of them, a growing test, and its mutant is caught too.
-  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/.github/mutants-memory-cap.sh
+  # Each job points cargo's runner at the workflow's own copy of the script.
   MUTANTS_TEST_MEMORY_KIB: "4194304" # 4 GiB
   MUTANTS_TOTAL_MEMORY: 12G
 
@@ -73,13 +129,40 @@ jobs:
       shards: ${{ steps.count.outputs.shards }}
       of: ${{ steps.count.outputs.of }}
       adapters: ${{ steps.count.outputs.adapters }}
+      packages: ${{ steps.count.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: bash scripts/install-rust.sh
-      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      # A game with private files (ADR-0111 §5) checks them out over its
+      # own before it builds, as playtest.yml does.
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-mutants@27.1.0
       # The code came from the game's repository with its history (the
       # game's ticket 1131), where each line passed this gate PR by PR. So
       # while the base branch doesn't hold that history yet, the diff is
@@ -90,7 +173,18 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           CARVED: 986e0342d4cd7c249871162baad07bff096a93e2
-        run: bash .github/mutants-diff.sh > git.diff
+        run: bash "$SHUYI_CI/.github/mutants-diff.sh" > git.diff
+      # What earlier pushes caught (ticket 3547): one Actions cache per run,
+      # holding only the keys (`.github/mutants-outcomes.py`), never a log.
+      # The key itself never exists yet: only the prefix can match, and
+      # `-run` ends the pull request's number.
+      - name: Restore what earlier pushes caught
+        if: inputs.outcome-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mutants-outcomes
+          key: mutants-outcomes-pr${{ github.event.pull_request.number }}-run${{ github.run_id }}
+          restore-keys: mutants-outcomes-pr${{ github.event.pull_request.number }}-run
       # 1 shard up to 40 mutants, 4 up to 160, otherwise 8: every shard pays
       # for its own setup and first full build, so a small diff gets one.
       #
@@ -100,17 +194,40 @@ jobs:
       # with them on in the `adapters` job (tickets 2043 and 2275).
       - name: Count mutants and pick shards
         id: count
+        env:
+          ADAPTERS: ${{ inputs.adapters }}
+          OUTCOME_CACHE: ${{ inputs.outcome-cache }}
         run: |
           set -euo pipefail
+          . "$SHUYI_CI/.github/mutants-args.sh"
           mutants=0
           adapters=0
+          packages=""
+          mkdir -p mutants-plan
           if [ -s git.diff ]; then
-            cargo mutants --in-diff git.diff --list \
+            cargo mutants --in-diff git.diff --list "${mutants_args[@]}" \
               -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs > mutants.txt
             mutants=$(wc -l < mutants.txt)
-            cargo mutants --in-diff git.diff --list \
-              -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs > adapters.txt
-            adapters=$(wc -l < adapters.txt)
+            cp mutants.txt mutants-plan/left.txt
+            if [ "$OUTCOME_CACHE" = true ] && [ "$mutants" -gt 0 ]; then
+              cargo mutants --in-diff git.diff --list --json "${mutants_args[@]}" \
+                -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs > mutants.json
+              python3 "$SHUYI_CI/.github/mutants-outcomes.py" plan --mutants mutants.json \
+                --cache mutants-outcomes --out mutants-plan | tee plan.txt
+              echo "$(wc -l < mutants-plan/previously_caught.txt) of $mutants mutants caught by earlier pushes" >> "$GITHUB_STEP_SUMMARY"
+              mutants=$(sed -n 's/^left=//p' plan.txt)
+              packages=$(sed -n 's/^packages=//p' plan.txt)
+              # The save job adds to what this run restored.
+              if [ -f mutants-outcomes/caught.txt ]; then
+                mkdir -p mutants-plan/cache
+                cp mutants-outcomes/caught.txt mutants-plan/cache/
+              fi
+            fi
+            if [ "$ADAPTERS" = true ]; then
+              cargo mutants --in-diff git.diff --list \
+                -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs > adapters.txt
+              adapters=$(wc -l < adapters.txt)
+            fi
           fi
           if [ "$mutants" -le 40 ]; then
             of=1
@@ -127,7 +244,18 @@ jobs:
             echo "mutants=$mutants"
             echo "of=$of"
             echo "shards=[$shards]"
+            echo "packages=$packages"
           } >> "$GITHUB_OUTPUT"
+      # The same list for every shard and the save job.
+      - name: Hand the plan to the shards and the save job
+        if: inputs.outcome-cache || inputs.before-mutants != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-plan-${{ github.run_id }}
+          path: mutants-plan
+          if-no-files-found: ignore
+          retention-days: 1
+          overwrite: true
 
   # The unmutated tree must pass under nextest, once for the whole run,
   # beside the shards instead of before each of them (game ticket 0127). It
@@ -142,22 +270,128 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash scripts/install-rust.sh
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      # A game with private files (ADR-0111 §5) checks them out over its
+      # own before it builds, as playtest.yml does.
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
       - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: bash scripts/install-tool.sh cargo-nextest@0.9.152
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-nextest@0.9.152
       - name: Run the tests unmutated
-        run: cargo nextest run --workspace --exclude shuyi-app --profile mutants
+        env:
+          MUTANTS_LEFT_PACKAGES: ${{ needs.plan.outputs.packages }}
+        run: |
+          set -euo pipefail
+          . "$SHUYI_CI/.github/mutants-args.sh"
+          cargo nextest run "${nextest_args[@]}" --profile mutants
+
+  # A caller's own gate (ticket 3547), a game's fmt and clippy say, which
+  # the shards wait for with `baseline`. None of the engine's runs it.
+  gate:
+    needs: plan
+    if: inputs.gate != '' && needs.plan.outputs.mutants != '0'
+    name: mutants (diff, gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      # A game with private files (ADR-0111 §5) checks them out over its
+      # own before it builds, as playtest.yml does.
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
+      - name: Set up Linux
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - name: Run the caller's gate
+        env:
+          GATE: ${{ inputs.gate }}
+        run: eval "$GATE"
 
   pr:
-    needs: plan
-    if: needs.plan.outputs.mutants != '0'
+    needs: [plan, gate, baseline]
+    # `gate` is skipped unless the caller gives one.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.mutants != '0'
+      && needs.baseline.result == 'success'
+      && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
     name: mutants (diff, shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     strategy:
       fail-fast: false
       matrix:
@@ -167,19 +401,56 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: bash scripts/install-rust.sh
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      # A game with private files (ADR-0111 §5) checks them out over its
+      # own before it builds, as playtest.yml does.
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           shared-key: mutants
+          cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
       - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.152
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-mutants@27.1.0 cargo-nextest@0.9.152
       - name: Compute diff against base
         env:
           BASE_REF: ${{ github.base_ref }}
           CARVED: 986e0342d4cd7c249871162baad07bff096a93e2
-        run: bash .github/mutants-diff.sh > git.diff
+        run: bash "$SHUYI_CI/.github/mutants-diff.sh" > git.diff
       # Round-robin: mutant i runs on shard i % n, so one slow crate is
       # spread over every shard. nextest stops at the first failing test, so
       # a caught mutant does not pay for the whole suite. Two mutants at a
@@ -193,25 +464,63 @@ jobs:
       # The unmutated run is the `baseline` job, so the timeout is fixed:
       # 720 s is the game's (game ticket 0127), which covers a crate whose
       # tests run for 240 s unmutated; the engine's run for far less.
+      - name: Fetch the plan
+        if: inputs.outcome-cache || inputs.before-mutants != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-plan-${{ github.run_id }}
+          path: mutants-plan
+      - name: The caller's step before the mutants
+        if: inputs.before-mutants != ''
+        env:
+          BEFORE: ${{ inputs.before-mutants }}
+        run: |
+          export MUTANTS_LEFT="$PWD/mutants-plan/left.txt"
+          eval "$BEFORE"
       - name: Run cargo mutants on this shard of the diff
         env:
           SHARD: ${{ matrix.shard }}
           OF: ${{ needs.plan.outputs.of }}
           NEXTEST_PROFILE: mutants
-        run: >
-          CARGO_INCREMENTAL=1
-          bash .github/mutants-total-memory.sh
-          cargo mutants --in-diff git.diff --jobs 2
-          -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs
-          --shard "$SHARD/$OF" --sharding round-robin
-          --test-tool=nextest --baseline=skip --timeout 720 -vV
+        run: |
+          set -euo pipefail
+          . "$SHUYI_CI/.github/mutants-args.sh"
+          # `--iterate` leaves out the mutants an earlier push caught.
+          if [ -s mutants-plan/previously_caught.txt ]; then
+            mkdir -p mutants.out
+            cp mutants-plan/previously_caught.txt mutants.out/
+            mutants_args+=(--iterate)
+          fi
+          CARGO_INCREMENTAL=1 bash "$SHUYI_CI/.github/mutants-total-memory.sh" \
+            cargo mutants --in-diff git.diff --jobs 2 "${mutants_args[@]}" \
+            -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs \
+            --shard "$SHARD/$OF" --sharding round-robin \
+            --test-tool=nextest --baseline=skip --timeout 720 -vV
+      # A log can quote a private file, so a game with one uploads none.
       - name: Upload mutants.out
-        if: always()
+        if: always() && hashFiles('.github/actions/private-files/action.yml') == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutants-pr-${{ matrix.shard }}-${{ github.run_id }}
           path: mutants.out
           if-no-files-found: ignore
+      # The outcome lists alone, for the save job: mutant names, no logs.
+      - name: Keep the outcome lists
+        if: always() && inputs.outcome-cache && inputs.save-outcomes
+        run: |
+          mkdir -p outcomes
+          for list in caught unviable previously_caught; do
+            if [ -f "mutants.out/$list.txt" ]; then cp "mutants.out/$list.txt" outcomes/; fi
+          done
+      - name: Upload the outcome lists
+        if: always() && inputs.outcome-cache && inputs.save-outcomes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-outcomes-${{ matrix.shard }}-${{ github.run_id }}
+          path: outcomes
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
 
   # `shuyi-sound`'s adapters with the features they are built with, on their
   # own: in the shards `--features` would be every package's, and other
@@ -229,25 +538,54 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: bash scripts/install-rust.sh
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           shared-key: mutants-adapters
       - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.152
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-mutants@27.1.0 cargo-nextest@0.9.152
       - name: Compute diff against base
         env:
           BASE_REF: ${{ github.base_ref }}
           CARVED: 986e0342d4cd7c249871162baad07bff096a93e2
-        run: bash .github/mutants-diff.sh > git.diff
+        run: bash "$SHUYI_CI/.github/mutants-diff.sh" > git.diff
       - name: Run cargo mutants on the sound adapters
         env:
           NEXTEST_PROFILE: mutants
         run: >
           CARGO_INCREMENTAL=1
-          bash .github/mutants-total-memory.sh
+          bash "$SHUYI_CI/.github/mutants-total-memory.sh"
           cargo mutants --in-diff git.diff --jobs 2
           -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs
           --features wav,vorbis,flac,mp3
@@ -260,12 +598,68 @@ jobs:
           path: mutants.out
           if-no-files-found: ignore
 
+  # Saves what this run's shards caught, with what earlier pushes did, for
+  # the next push (ticket 3547). It runs on a cancelled run too: that is the
+  # push a newer one replaced, the case it is for.
+  save:
+    needs: [plan, pr]
+    if: >-
+      always() && inputs.outcome-cache && inputs.save-outcomes
+      && needs.plan.result == 'success' && needs.plan.outputs.mutants != '0'
+    name: mutants (diff, save)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-plan-${{ github.run_id }}
+          path: mutants-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-outcomes-*-${{ github.run_id }}
+          path: outcomes
+      - name: Add this run's mutants to the list
+        id: join
+        run: |
+          set -euo pipefail
+          mkdir -p outcomes mutants-outcomes mutants-plan/cache
+          python3 "$SHUYI_CI/.github/mutants-outcomes.py" save --cache mutants-plan/cache \
+            --keys mutants-plan/keys.tsv --outcomes outcomes >> "$GITHUB_OUTPUT"
+          cp mutants-plan/cache/caught.txt mutants-outcomes/
+      # A list of keys, a few KB, of this pull request: the one cache a run
+      # saves off the default branch (ADR-0281).
+      - name: Save it for the next push
+        if: steps.join.outputs.count != '0'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mutants-outcomes
+          key: mutants-outcomes-pr${{ github.event.pull_request.number }}-run${{ github.run_id }}-${{ github.run_attempt }}
+
   # Single required check for the PR run (game ADR-0014): the shards are
   # matrix legs, so branch protection requires this job.
   mutants-result:
     name: mutants (diff)
     if: always() && github.event_name == 'pull_request'
-    needs: [plan, baseline, pr, adapters]
+    needs: [plan, gate, baseline, pr, adapters]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any needed job failed or was cancelled
@@ -286,15 +680,55 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash scripts/install-rust.sh
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      # A game with private files (ADR-0111 §5) checks them out over its
+      # own before it builds, as playtest.yml does.
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
       - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-mutants@27.1.0
       - name: Run baseline once
-        run: cargo mutants --baseline=run --list
+        run: |
+          set -euo pipefail
+          . "$SHUYI_CI/.github/mutants-args.sh"
+          cargo mutants --baseline=run --list "${mutants_args[@]}"
 
   weekly:
     needs: weekly-baseline
@@ -308,24 +742,65 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash scripts/install-rust.sh
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      # A game with private files (ADR-0111 §5) checks them out over its
+      # own before it builds, as playtest.yml does.
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           shared-key: mutants
+          cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
       - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-mutants@27.1.0
       # Its own step, without `continue-on-error`: a cgroup that can't be set
       # up fails the job instead of passing as a run that tested nothing.
       - name: Check the total-memory cgroup
-        run: bash .github/mutants-total-memory.sh true
+        run: bash "$SHUYI_CI/.github/mutants-total-memory.sh" true
       - name: Run cargo mutants shard
         continue-on-error: true
-        run: >
-          bash .github/mutants-total-memory.sh
-          cargo mutants --shard ${{ matrix.shard }}/4 --baseline=skip
-          -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          . "$SHUYI_CI/.github/mutants-args.sh"
+          bash "$SHUYI_CI/.github/mutants-total-memory.sh" \
+            cargo mutants --shard "$SHARD/4" --baseline=skip "${mutants_args[@]}" \
+            -e crates/sound/src/wav.rs -e crates/sound/src/vorbis.rs -e crates/sound/src/flac.rs -e crates/sound/src/mp3.rs
       - name: Upload mutants.out
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -339,32 +814,65 @@ jobs:
   # never end, which a test that checks one read catches at once, but under
   # `cargo test` the run waits on the tests that keep reading and calls the
   # mutant a timeout.
+  # The engine's own schedule and dispatch give no inputs, which reads as
+  # empty here; a call's `adapters` is `false` unless it says.
   weekly-adapters:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && format('{0}', inputs.adapters) != 'false'
     name: mutants (full, sound adapters)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash scripts/install-rust.sh
+      - name: Fetch the workflow's own scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shuyi-ci
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            scripts
+      - name: Set up the workflow's scripts
+        env:
+          SEED: ${{ inputs.proptest-seed }}
+        run: |
+          set -euo pipefail
+          mv .shuyi-ci "$RUNNER_TEMP/shuyi-ci"
+          echo "SHUYI_CI=$RUNNER_TEMP/shuyi-ci" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$RUNNER_TEMP/shuyi-ci/.github/mutants-memory-cap.sh" >> "$GITHUB_ENV"
+          if [ -n "$SEED" ]; then echo "PROPTEST_RNG_SEED=$SEED" >> "$GITHUB_ENV"; fi
+      - run: bash "$SHUYI_CI/scripts/install-rust.sh"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           shared-key: mutants-adapters
       - name: Set up Linux
-        run: bash scripts/setup-linux.sh
-      - run: bash scripts/install-tool.sh cargo-mutants@27.1.0 cargo-nextest@0.9.152
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PACKAGES" ]; then
+            sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+            # shellcheck disable=SC2086 # one word a package
+            sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+          elif [ -f scripts/setup-linux.sh ]; then
+            bash scripts/setup-linux.sh
+          fi
+      - run: bash "$SHUYI_CI/scripts/install-tool.sh" cargo-mutants@27.1.0 cargo-nextest@0.9.152
       # Its own step, without `continue-on-error`: a cgroup that can't be set
       # up fails the job instead of passing as a run that tested nothing.
       - name: Check the total-memory cgroup
-        run: bash .github/mutants-total-memory.sh true
+        run: bash "$SHUYI_CI/.github/mutants-total-memory.sh" true
       - name: Run cargo mutants on the sound adapters
         continue-on-error: true
         env:
           NEXTEST_PROFILE: mutants
         run: >
-          bash .github/mutants-total-memory.sh
+          bash "$SHUYI_CI/.github/mutants-total-memory.sh"
           cargo mutants --features wav,vorbis,flac,mp3
           -f crates/sound/src/wav.rs -f crates/sound/src/vorbis.rs -f crates/sound/src/flac.rs -f crates/sound/src/mp3.rs
           --test-tool=nextest -vV

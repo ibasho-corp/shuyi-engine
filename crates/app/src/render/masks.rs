@@ -21,6 +21,10 @@
 //! and the web's WebGL 1 both take; a Metal build would need them in MSL.
 //! Each is made the first time a sprite needs it. One the driver refuses
 //! is logged once, and its sprites draw as `Alpha` and `Free`.
+//!
+//! A run of items drawn alike shares a draw call: a masked material is
+//! given its mask and its uniforms only when one changes ([`Told`]), as
+//! macroquad starts a new call after each uniform set.
 
 use macroquad::miniquad::window::{dpi_scale, screen_size};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
@@ -192,6 +196,50 @@ pub(super) enum Way {
     Nothing,
 }
 
+impl Way {
+    /// How many materials draw what the default one doesn't.
+    const MATERIALS: usize = 5;
+
+    /// Which of [`Masks::materials`] draws it: added, multiplied, then the
+    /// masked ones by [`Meet::index`]. `None`: the default one, or nothing.
+    const fn material(self) -> Option<usize> {
+        match self {
+            Way::Plain | Way::Nothing => None,
+            Way::Blended(meet) => Some(meet.index().saturating_sub(1)),
+            Way::Masked(_, meet) => Some(2 + meet.index()),
+        }
+    }
+}
+
+/// What a masked material reads: the mask, the surface's size and area in
+/// pixels ([`Pass::size`], [`Pass::area`]), and how far an edge reaches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Inputs {
+    mask: u8,
+    size: (f32, f32),
+    area: [f32; 4],
+    reach: f32,
+}
+
+/// What each material was last given in this buffer. A uniform set starts
+/// a new draw call even to the value it had, so a material is told again
+/// only what changed.
+#[derive(Default)]
+struct Told([Option<Inputs>; Way::MATERIALS]);
+
+impl Told {
+    /// Whether `material` must be given `inputs` before it draws: they
+    /// aren't what it was given last. They are now.
+    fn anew(&mut self, material: usize, inputs: Inputs) -> bool {
+        self.0[material].replace(inputs) != Some(inputs)
+    }
+
+    /// Forgets it all: the next buffer's masks may be other textures.
+    fn forget(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// The way `masking` and `blend` draw a sprite (a rectangle's masking is
 /// `Free`).
 pub(super) const fn material_for(blend: Blend, masking: Masking) -> Way {
@@ -269,6 +317,19 @@ pub(super) enum Ready<'a> {
     With(&'a Material),
 }
 
+impl Ready<'_> {
+    /// Binds the material that draws the item, which macroquad ignores if
+    /// it is in use already; `false` if the item isn't drawn.
+    pub(super) fn bind(&self) -> bool {
+        match self {
+            Ready::Skip => return false,
+            Ready::Default => gl_use_default_material(),
+            Ready::With(material) => gl_use_material(material),
+        }
+        true
+    }
+}
+
 /// The masks of the buffer being drawn, and the materials that draw them.
 pub(super) struct Masks {
     targets: MaskTargets,
@@ -278,11 +339,11 @@ pub(super) struct Masks {
     /// The mask the masked materials last read: another one waits for a
     /// flush, as a material's textures are shared by its queued draws.
     reading: Option<u8>,
+    told: Told,
     mark: Slot,
-    /// Added and multiplied, unmasked ([`Meet::index`] less 1).
-    blended: [Slot; 2],
-    /// Masked, by [`Meet::index`].
-    masked: [Slot; 3],
+    /// What draws the ways the default material doesn't
+    /// ([`Way::material`]).
+    materials: [Slot; Way::MATERIALS],
 }
 
 impl Default for Masks {
@@ -292,9 +353,9 @@ impl Default for Masks {
             marked: [false; MaskId::COUNT as usize],
             queue: Vec::new(),
             reading: None,
+            told: Told::default(),
             mark: Slot::NotYet,
-            blended: [Slot::NotYet, Slot::NotYet],
-            masked: [Slot::NotYet, Slot::NotYet, Slot::NotYet],
+            materials: [const { Slot::NotYet }; Way::MATERIALS],
         }
     }
 }
@@ -305,6 +366,7 @@ impl Masks {
         self.marked = [false; MaskId::COUNT as usize];
         self.queue.clear();
         self.reading = None;
+        self.told.forget();
     }
 
     /// The frame is drawn: forget the masks' textures it didn't use.
@@ -335,36 +397,45 @@ impl Masks {
     /// `reach` pixels: marks waiting for its mask go in first. A material
     /// the driver refused leaves the sprite to the default one.
     pub(super) fn ready(&mut self, way: Way, pass: &Pass, reach: f32) -> Ready<'_> {
-        match way {
-            Way::Plain => Ready::Default,
-            Way::Nothing => Ready::Skip,
-            Way::Blended(meet) => {
-                let slot = &mut self.blended[meet.index().saturating_sub(1)];
+        match (way, way.material()) {
+            (Way::Nothing, _) => Ready::Skip,
+            (Way::Blended(meet), Some(at)) => {
+                let slot = &mut self.materials[at];
                 made(slot, meet.name(), || blended_material(meet))
                     .map_or(Ready::Default, Ready::With)
             }
-            Way::Masked(mask, meet) => {
-                let index = mask.index();
-                self.flush(index, pass);
-                if !self.marked[usize::from(index)] {
+            (Way::Masked(mask, meet), Some(at)) => {
+                let mask = mask.index();
+                self.flush(mask, pass);
+                if !self.marked[usize::from(mask)] {
                     return Ready::Skip;
                 }
-                if self.reading.is_some_and(|last| last != index) {
+                if self.reading.is_some_and(|last| last != mask) {
                     // Draw what read the last mask before the textures change.
                     pass.set();
                 }
-                self.reading = Some(index);
-                let texture = self.targets.get(index, pass.pixels()).texture();
-                let slot = &mut self.masked[meet.index()];
+                self.reading = Some(mask);
+                let slot = &mut self.materials[at];
                 let Some(material) = made(slot, "masked", || masked_material(meet)) else {
                     return Ready::Default;
                 };
-                material.set_texture("Mask", texture);
-                material.set_uniform("Size", pass.size());
-                material.set_uniform("Area", pass.area());
-                material.set_uniform("Reach", reach);
+                let inputs = Inputs {
+                    mask,
+                    size: pass.size(),
+                    area: pass.area(),
+                    reach,
+                };
+                if self.told.anew(at, inputs) {
+                    let texture = self.targets.get(mask, pass.pixels()).texture();
+                    material.set_texture("Mask", texture);
+                    material.set_uniform("Size", inputs.size);
+                    material.set_uniform("Area", inputs.area);
+                    material.set_uniform("Reach", inputs.reach);
+                }
                 Ready::With(material)
             }
+            // `Way::Plain`.
+            _ => Ready::Default,
         }
     }
 
@@ -620,5 +691,99 @@ mod tests {
                 blend == Blend::Multiply
             );
         }
+    }
+
+    /// A console 100 pixels wide and high, an item inside mask `n`.
+    fn inputs(n: u8) -> Inputs {
+        Inputs {
+            mask: n,
+            size: (100.0, 100.0),
+            area: [0.0, 0.0, 100.0, 100.0],
+            reach: 0.0,
+        }
+    }
+
+    /// The draw calls macroquad makes of `items` of one picture, each with
+    /// what it reads if masked: how often the material changes, and how
+    /// often uniforms are set. Either starts a call (`QuadGl::pipeline` and
+    /// `set_uniform`, macroquad 0.4.16).
+    fn binds_and_sets(told: &mut Told, items: &[(Way, Inputs)]) -> (u32, u32) {
+        let (mut bound, mut binds, mut sets) = (None, 0, 0);
+        for (way, inputs) in items {
+            let material = way.material();
+            if matches!(way, Way::Masked(..)) {
+                sets += u32::from(told.anew(material.unwrap(), *inputs));
+            }
+            binds += u32::from(bound != material);
+            bound = material;
+        }
+        (binds, sets)
+    }
+
+    #[test]
+    fn a_run_of_items_alike_binds_once_and_sets_its_uniforms_once() {
+        let mut told = Told::default();
+        let added = vec![(Way::Blended(Meet::Added), inputs(0)); 1000];
+        assert_eq!(binds_and_sets(&mut told, &added), (1, 0));
+        let inside = vec![(Way::Masked(mask(0), Meet::Over), inputs(0)); 1000];
+        assert_eq!(binds_and_sets(&mut told, &inside), (1, 1));
+        // Still told, until the buffer ends.
+        assert_eq!(binds_and_sets(&mut told, &inside), (1, 0));
+        told.forget();
+        assert_eq!(binds_and_sets(&mut told, &inside), (1, 1));
+        // The default material needs no bind of its own.
+        let plain = vec![(Way::Plain, inputs(0)); 1000];
+        assert_eq!(binds_and_sets(&mut told, &plain), (0, 0));
+    }
+
+    #[test]
+    fn each_change_of_what_a_masked_material_reads_sets_its_uniforms_again() {
+        let first = inputs(0);
+        let changes = [
+            inputs(1),
+            Inputs {
+                size: (100.0, 101.0),
+                ..first
+            },
+            Inputs {
+                area: [0.0, 1.0, 100.0, 100.0],
+                ..first
+            },
+            Inputs {
+                reach: 1.0,
+                ..first
+            },
+        ];
+        for changed in changes {
+            let mut told = Told::default();
+            let way = Way::Masked(mask(changed.mask), Meet::Over);
+            let items = [first, first, changed, changed, first].map(|inputs| (way, inputs));
+            assert_eq!(binds_and_sets(&mut told, &items), (1, 3), "{changed:?}");
+        }
+    }
+
+    #[test]
+    fn a_change_of_blend_binds_another_material_told_apart() {
+        let mut told = Told::default();
+        let masked = |meet| (Way::Masked(mask(0), meet), inputs(0));
+        let (over, added) = (masked(Meet::Over), masked(Meet::Added));
+        // Each material is told once: going back to one costs a bind alone.
+        assert_eq!(
+            binds_and_sets(&mut told, &[over, added, over, added]),
+            (4, 2)
+        );
+        let ways = [
+            Way::Blended(Meet::Added),
+            Way::Blended(Meet::Multiplied),
+            Way::Masked(mask(0), Meet::Over),
+            Way::Masked(mask(0), Meet::Added),
+            Way::Masked(mask(0), Meet::Multiplied),
+        ];
+        assert_eq!(
+            ways.map(Way::material),
+            [Some(0), Some(1), Some(2), Some(3), Some(4)]
+        );
+        assert_eq!(ways.len(), Way::MATERIALS);
+        assert_eq!(Way::Nothing.material(), None);
     }
 }
