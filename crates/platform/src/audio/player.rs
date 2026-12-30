@@ -155,8 +155,7 @@ pub trait Backend {
     /// to load, and then before each new try ([`Player::load_waiting`]):
     /// `false` means that loading it now gives the sound or its error. By
     /// default `false`: every file is there from the start.
-    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
-        let _ = (file, files);
+    fn still_arriving(&mut self, _file: &str, _files: &Files<'_>) -> bool {
         false
     }
 
@@ -2879,6 +2878,18 @@ mod tests {
             audio.take_warnings(),
             [format!("sound \"chime\": bundle/sfx/broken.flac: {why}")]
         );
+    }
+
+    #[test]
+    fn a_backend_that_says_nothing_of_late_files_waits_for_none() {
+        let mut backend = Required::default();
+        let (music, voice) = ("music".into(), "voice".into());
+        let none = |_: &str| None;
+        let files = Files::new(&none, &shown, &|_: &str| false, "music");
+        let load = Audio::load(&mut backend, manifest(), &files, music, voice);
+        let mut audio = block_on(load);
+        assert_eq!(audio.take_warnings().len(), 6, "each file, at the load");
+        assert_eq!(block_on(audio.load_waiting(&mut backend, &files, 0)), 0);
     }
 
     #[test]
