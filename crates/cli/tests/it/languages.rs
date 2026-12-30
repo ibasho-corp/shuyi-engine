@@ -92,6 +92,22 @@ fn with_japanese(mut files: Files) -> Files {
     files
 }
 
+/// `files` with the words of an options screen in its English, the toy
+/// game's, which a game with one writes.
+fn with_options(mut files: Files) -> Files {
+    let options: String = include_str!("../../../ui/src/toy/en.ron")
+        .lines()
+        .filter(|line| line.trim_start().starts_with("\"options."))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    let english = files.get("en.ron").cloned().unwrap_or_default();
+    let english = String::from_utf8(english).unwrap_or_else(|e| panic!("{e}"));
+    let english = english.replacen("\n{\n", &format!("\n{{\n{options}"), 1);
+    assert!(english.contains("options.title"), "{english}");
+    files.insert("en.ron".to_owned(), english.into());
+    files
+}
+
 /// `files` as the game's layer.
 fn layer(files: Files) -> Layer {
     Layer::owned("files".to_owned(), files).unwrap_or_else(|e| panic!("{e:?}"))
@@ -129,7 +145,7 @@ fn language_shown(h: &Harness<Data>) -> Option<String> {
 fn a_new_games_title_is_in_the_language_its_folder_adds() {
     let files = layer(with_japanese(new_game("languages-title")));
     let mut h = started(files, "ja");
-    assert_eq!(h.ctx().lang(), &code("ja"));
+    assert_eq!(h.ctx().lang, code("ja"));
     assert!(h.snapshot().contains('月'), "{}", h.snapshot());
     // What it doesn't translate stays in English.
     assert!(h.snapshot().contains("made with Shuyi Engine"));
@@ -147,7 +163,7 @@ fn a_new_games_title_is_in_the_language_its_folder_adds() {
 
 #[test]
 fn the_language_row_lists_both_languages_and_the_pick_is_kept() {
-    let files = layer(with_japanese(new_game("languages-row")));
+    let files = layer(with_options(with_japanese(new_game("languages-row"))));
     let mut h = started(files, "en");
     let offered = h.ctx().languages_offered();
     let offered: Vec<(&str, &str)> = offered
@@ -159,8 +175,10 @@ fn the_language_row_lists_both_languages_and_the_pick_is_kept() {
     assert_eq!(language_shown(&h).as_deref(), Some("English"));
     h.act(UiAction::Right);
     assert_eq!(language_shown(&h).as_deref(), Some("日本語"));
-    // Left with the change saved.
-    h.act(UiAction::Cancel).act(UiAction::Confirm);
+    // Left through the question's first answer, Keep.
+    h.act(UiAction::Cancel);
+    h.act(UiAction::Left).act(UiAction::Left);
+    h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title"]);
 
     let next = game(files);
@@ -202,21 +220,34 @@ fn its_baked_pack_shows_the_same_text_and_reads_no_text_of_a_language() {
     assert!(from_files.snapshot().contains('月'));
 }
 
-/// The one error of `check` on `files`: its file, line and message.
-fn error_of(files: Files) -> (String, Option<u32>, String) {
+/// The errors of `check` on `files`: each one's file, line and message.
+fn errors_of(files: Files) -> Vec<(String, Option<u32>, String)> {
     let answer = check(&BasicTools::new(game(layer(files))), &CheckInput::default());
-    assert!(!answer.ok);
     let errors = answer.result.map(|r| r.errors).unwrap_or_default();
+    assert_eq!(answer.ok, errors.is_empty(), "{errors:?}");
+    let error = |e: &shuyi_cli::contract::Problem| (e.file.clone(), e.line, e.message.clone());
+    errors.iter().map(error).collect()
+}
+
+/// The one error of `check` on `files`.
+fn error_of(files: Files) -> (String, Option<u32>, String) {
+    let mut errors = errors_of(files);
     assert_eq!(errors.len(), 1, "{errors:?}");
-    let error = &errors[0];
-    (error.file.clone(), error.line, error.message.clone())
+    errors.remove(0)
 }
 
 #[test]
 fn check_names_the_file_and_line_of_a_broken_pack_and_of_a_broken_plural() {
+    // The template's font has no Japanese character: `check` names each.
     let good = with_japanese(new_game("languages-check"));
-    let tools = BasicTools::new(game(layer(good.clone())));
-    assert!(check(&tools, &CheckInput::default()).ok);
+    let undrawn = errors_of(good.clone());
+    assert!(undrawn.iter().any(|e| e.2.contains('月')), "{undrawn:?}");
+    let mut latin = good.clone();
+    let info = "(name: \"Nihongo\", made_by: Machine)";
+    let ui = "[(key: \"title.name\", source: \"Moon\", text: \"Tsuki\")]";
+    latin.insert(INFO.to_owned(), info.into());
+    latin.insert(UI.to_owned(), ui.into());
+    assert_eq!(errors_of(latin), []);
 
     let mut broken = good.clone();
     let ui = "[\n    (key: \"title.nope\", source: \"Moon\", text: \"月\"),\n]\n";

@@ -2,6 +2,7 @@
 //! on those files broken.
 
 use shuyi_assets::bundle::Layer;
+use shuyi_assets::font::CellWidths;
 use shuyi_assets::keymap::{Layout, UiAction};
 use shuyi_assets::lang::LangCode;
 
@@ -623,7 +624,7 @@ fn a_game_written_in_another_language_names_it_and_may_have_english() {
     files.extend([
         (
             "lang/en/lang.ron",
-            &b"(name: \"English\", made_by: Human)"[..],
+            &b"(name: \"English\", made_by: Machine)"[..],
         ),
         ("lang/en/ui.ron", b"[]"),
     ]);
@@ -692,28 +693,29 @@ fn a_changed_pack_and_a_new_one_reload_the_languages() {
 fn a_language_new_as_the_game_runs_is_the_systems_at_once() {
     let mut game = reloading();
     game.ctx_mut().set_system_languages(vec![code("ja")]);
-    assert_eq!(game.ctx().lang(), &code("en"));
+    assert_eq!(game.ctx().lang, code("en"));
     let bundle = &game.ctx().game.bundle;
     assert!(bundle.replace(JA_UI_RON, JA_UI.to_vec()));
     save(&mut game, JA_INFO_RON, JA_INFO.to_vec());
-    assert_eq!(game.ctx().lang(), &code("ja"));
+    assert_eq!(game.ctx().lang, code("ja"));
     assert_eq!(game.ctx().text("title.subtitle"), "Shuyi Engine製");
 }
 
 #[test]
-fn a_reloaded_packs_wide_font_is_the_contexts() {
+fn a_reloaded_packs_wide_punctuation_is_the_contexts() {
     // The template's atlas has no wide characters: one is added by name.
     let mut game = reloading();
-    let set = [('製', 0)].into();
+    let set = [('製', 0), ('…', 2)].into();
     game.ctx_mut().game.font.wide_sets = [("ja".to_owned(), set)].into();
     let widths = CellWidths::of(&game.ctx().game.font);
     game.ctx_mut().set_widths(widths);
     game.ctx_mut().set_system_languages(vec![code("ja")]);
     let bundle = &game.ctx().game.bundle;
     assert!(bundle.replace(JA_UI_RON, JA_UI.to_vec()));
-    let info = "(name: \"日本語\", made_by: Machine, wide_font: \"ja\")";
-    assert!(!game.ctx().widths().is_wide('製'));
+    let info =
+        "(name: \"日本語\", made_by: Machine, wide_font: Some(\"ja\"), wide_punctuation: true)";
+    assert!(!game.ctx().widths().is_wide('…'));
     save(&mut game, JA_INFO_RON, info.as_bytes().to_vec());
-    assert_eq!(game.ctx().lang(), &code("ja"));
-    assert!(game.ctx().widths().is_wide('製'));
+    assert_eq!(game.ctx().lang, code("ja"));
+    assert!(game.ctx().widths().is_wide('…'));
 }
