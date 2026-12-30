@@ -104,6 +104,13 @@ pub trait GameData: Debug + Sized + 'static {
     /// The settings the game adds to the engine's, and their saved form.
     type Settings: GameSettings;
 
+    /// Whether a web build asks the browser to keep the game's storage: by
+    /// default it does, once, at the first write. A browser may otherwise
+    /// clear a site's saves when the disk runs low. Most answer on their own;
+    /// Firefox asks the player. A game that wants no such question says
+    /// `false`. Nothing off the web. A game on the short path always asks.
+    const PERSIST_STORAGE: bool = true;
+
     /// The screen text by key, in every language.
     fn lang(&self) -> &Lang;
 

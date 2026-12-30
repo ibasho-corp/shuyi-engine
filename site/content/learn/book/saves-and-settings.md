@@ -477,6 +477,13 @@ the placeholder `com.example.…` id share them. `cargo shuyi check --target` wa
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
 play on.
 
+**Web saves that last.** You do nothing for these. At its first save, a web build asks
+the browser once never to clear the site's storage when the disk runs low. Firefox puts
+that to the player: `const PERSIST_STORAGE: bool = false;` in your `GameData` turns it
+off. And a save over 1 MB, or a full `localStorage`, moves the game's saves to the
+browser's larger IndexedDB, once. `ctx.platform.storage_used` and `storage_quota` say how
+many bytes the site held at the start, and may hold.
+
 ## Check yourself
 
 {% check() %}
