@@ -79,11 +79,17 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     git_with(dir, args, &[])
 }
 
-/// [`git`], with these environment variables.
+/// [`git`], with these environment variables. It runs on the repository in
+/// `dir`, whatever one the environment names, as a git hook's does.
 fn git_with(dir: &Path, args: &[&str], vars: &[(&str, &str)]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_COMMON_DIR")
+        .env_remove("GIT_OBJECT_DIRECTORY")
         .envs(vars.iter().copied())
         .env("GIT_TERMINAL_PROMPT", "0")
         .output()

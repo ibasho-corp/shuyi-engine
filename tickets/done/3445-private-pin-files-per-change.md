@@ -180,7 +180,7 @@ For Nick: with a change to a game's private files in flight, each CI job
 that reads them takes some minutes more, to build `shuyi`.
 
 Follow-ups: 4744
-Size: 1,898 counted lines, all finished and tested before the count, and the template's action can't land without the command it runs
+Size: 2,023 counted lines, all finished and tested before the count, and the template's action can't land without the command it runs
 Game: game#1402
 Coordinated: 2766, 3254, 3387 (told before the first edit)
 Coordinated: 3444 (it lands first in `targets-and-export.md`, this ticket second)

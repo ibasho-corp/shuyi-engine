@@ -27,13 +27,14 @@ Nothing in them is about that game.
 2. **The base** (`pin_file`) names a commit on the private `main`, and only
    moves forward. **A change in flight** adds `<pin_dir>/<branch>.rev`,
    naming the head of its private branch, which has no `/` in its name.
-   `--add` writes it, after the checks `--pin` makes and once the head is
-   pushed.
+   `--add` writes it once everything is committed, each file of a credited
+   folder has its credit (as for `--pin`), and the head is pushed. It need
+   not be on the private `main`, as `--pin`'s must.
 3. **The effective pin** is the base merged with each pin file in file-name
    (byte) order. A pin the result holds is skipped, one that comes after it
    is taken as it is, and any other is merged with a fixed author and date,
    so every machine makes the same commit. Its message lists the pins
-   (`Shuyi-Pins:`), so a second run finds the checkout there and touches no
+   (`Shuyi-Pins:`, each branch and commit), so a second run finds the checkout there and touches no
    file. A plain fetch and `--resolve` (the checkout that is there, no
    folder added, nothing copied out) both use it. A conflict names the
    files, and leaves the checkout where it was.
@@ -44,7 +45,9 @@ Nothing in them is about that game.
 5. **`--fold`** moves the base along the private `main`'s own line as long
    as each commit came with a pin file of this project, and deletes the pin
    files the new base holds. It stops before any other commit: the
-   project's `main` may not have the code for it.
+   project's `main` may not have the code for it. A merge counts as such a
+   commit when its files aren't what git's own merge of its two parents
+   gives (`git show --remerge-diff`, git 2.35).
 6. **The template's action** checks the base out as before. When there are
    pin files it fetches every branch's history, installs `shuyi-cli` with
    `cargo install` from the source and version `Cargo.lock` pins, and runs

@@ -73,12 +73,12 @@ the command: `cargo clean -p <the game's crate>`.
 ## 3. A branch there
 
 ```bash
-git -C private fetch origin
-git -C private switch --no-track -c <branch> origin/main
+git -C private switch -c <branch> "$(cat private.rev)"
 ```
 
-`--no-track` matters: a branch made from `origin/main` that tracks it
-pushes to `main` on a plain `git push`. Name the branch after the
+From the base pin, never `origin/main`: the private `main` may hold a
+change whose game pull request isn't merged, and your pin would bring it
+into the game. Name the branch after the
 change (the game's ticket, if it has tickets).
 
 **Never push the private repository's `main`**, even where its ruleset
@@ -106,7 +106,11 @@ gh pr create --repo <owner>/<private repository> --base main --head <branch> --t
 Push by the branch's full name, never `HEAD` alone. The `--repo` is
 the private repository's `<owner>/<name>`, from `private_assets.url`.
 
-Then pin that branch in the game, on the game's own branch:
+**If `shuyi.ron` has no `private_assets.pin_dir`**, the game has no pin
+files, and `--add`, `--check` and `--fold` don't exist: once the private
+pull request is merged, move the base by hand (step 5) in the game's.
+
+Else pin that branch in the game, on the game's own branch:
 
 ```bash
 cargo shuyi private-assets --add
@@ -141,26 +145,28 @@ it moves `private.rev` past the pin files that are on the private `main`,
 and deletes them. A pin file not there yet stays, and builds merge it.
 
 - **"conflicts with the base pin or a pin file before it"**: two changes
-  edit the same lines. On the private branch it names, merge the branch it
-  conflicts with (`origin/main` once that one is merged), resolve, push,
+  edit the same lines. On the private branch it names, merge the commit it
+  conflicts with (the other pin file's, or `private.rev`'s), resolve, push,
   and `--add` again.
 - **"the base stops before <commit>"**: the private `main` has a commit no
-  pin file holds: a squashed change, or one with no pull request here. If
-  the game's `main` is ready for it, move the base by hand in a pull
-  request, and delete the pin file of a squashed one:
+  pin file holds: a squashed change, a merge that changed files itself, or
+  one with no pull request here. Move the base by hand, in a pull request:
 
   ```bash
   git -C private fetch origin
-  git -C private switch --detach origin/main
+  git -C private log --oneline "$(cat private.rev)..origin/main"
+  git -C private switch --detach <commit>
   cargo shuyi private-assets --pin
   ```
+
+  `<commit>` is the newest on the private `main` with **every** listed
+  commit up to it ready: its game change is merged, or is this one. Then
+  run `--fold`, which deletes the pin files the new base holds, and delete
+  a squashed change's yourself.
 - **The fold's push is refused**: the game's `main` takes pull requests
   only. Run `cargo shuyi private-assets --fold` in a branch and merge it.
 
-A game whose `shuyi.ron` has no `private_assets.pin_dir` has no pin files:
-once its private pull request is merged, `--pin` as above moves
-`private.rev` in the game's. To have them, set `pin_dir: "private.d"` and
-take `private-files/action.yml` and `private-fold.yml` from a new game.
+To give a game pin files, set `pin_dir: "private.d"` and take `private-files/action.yml` and `private-fold.yml` from a new game.
 
 ## 6. Never in public
 

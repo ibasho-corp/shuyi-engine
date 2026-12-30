@@ -2,6 +2,7 @@
 //! engine's own `shuyi`, whatever state the game's program is in: its two
 //! steps, run as CI runs them.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -21,11 +22,27 @@ fn bash() -> PathBuf {
     PathBuf::from("bash")
 }
 
+/// `program`, in `dir`: the git it runs works on the repository there,
+/// whatever one the environment names, as the pre-push hook's does.
+fn command(program: impl AsRef<OsStr>, dir: &Path) -> Command {
+    let mut command = Command::new(program);
+    command.current_dir(dir);
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+    ] {
+        command.env_remove(name);
+    }
+    command
+}
+
 /// `git <args>` in `dir`, which must work.
 fn git(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = command("git", dir)
         .args(args)
-        .current_dir(dir)
         .envs([
             ("GIT_AUTHOR_NAME", "tester"),
             ("GIT_AUTHOR_EMAIL", "tester@localhost"),
@@ -65,9 +82,8 @@ fn run(dir: &Path, name: &str) -> (bool, String) {
     write_executable(&bin.join("rustup"), b"#!/bin/sh\n", 0o755);
     let cargo = b"#!/bin/sh\necho \"$@\" > cargo.txt\n";
     write_executable(&bin.join("cargo"), cargo, 0o755);
-    let output = Command::new(bash())
+    let output = command(bash(), dir)
         .args(["-c", &script])
-        .current_dir(dir)
         .env("RUNNER_TEMP", dir)
         .env("GITHUB_OUTPUT", dir.join("output.txt"))
         .env("KEY", "no key")

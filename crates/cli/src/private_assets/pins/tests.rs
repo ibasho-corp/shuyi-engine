@@ -348,6 +348,52 @@ fn a_fetch_builds_with_every_pin_file_merged_in_file_name_order() {
     fs::remove_dir_all(scratch.private()).unwrap();
     scratch.fetch().unwrap();
     assert_eq!(scratch.head(), here);
+
+    // The same commits, a branch by another name: the checkout that is there
+    // and a new one agree still.
+    g(&scratch.src(), &["push", "-q", "origin", "writer:zebra"]);
+    fs::remove_file(scratch.public().join("private.d/writer.rev")).unwrap();
+    scratch.write("private.d/zebra.rev", &writer);
+    scratch.fetch().unwrap();
+    let renamed = scratch.head();
+    fs::remove_dir_all(scratch.private()).unwrap();
+    scratch.fetch().unwrap();
+    assert_eq!(scratch.head(), renamed);
+}
+
+/// The writer's branch takes the private `main` in after its pin, then
+/// lands. A clean merge is nobody's change; one with a file of its own is.
+#[test]
+fn a_fold_stops_before_a_merge_with_changes_of_its_own() {
+    for own_change in [false, true] {
+        let scratch = Scratch::new(&format!("merge-{own_change}"));
+        let writer = scratch.commit("writer", "letter.txt", "dear");
+        let artist = scratch.commit("artist", "portrait.txt", "a face");
+        scratch.write("private.d/writer.rev", &writer);
+        scratch.write("private.d/artist.rev", &artist);
+        scratch.fetch().unwrap();
+        let first = scratch.land("artist");
+        let src = scratch.src();
+        g(&src, &["switch", "-q", "writer"]);
+        g(&src, &["merge", "-q", "--no-commit", "main"]);
+        if own_change {
+            fs::write(src.join("files/slipped-in.txt"), "unpinned").unwrap();
+            g(&src, &["add", "--all"]);
+        }
+        g(&src, &["commit", "-q", "-m", "take main in"]);
+        let merge = scratch.push("writer");
+        let last = scratch.land("writer");
+
+        let said = scratch.run(&Step::Fold).unwrap();
+        if own_change {
+            assert_eq!(scratch.base(), first, "{said}");
+            assert_eq!(scratch.pin_files(), ["private.d/writer.rev"]);
+            assert!(said.contains(&format!("stops before {merge}")), "{said}");
+        } else {
+            assert_eq!(scratch.base(), last, "{said}");
+            assert_eq!(scratch.pin_files(), [""; 0]);
+        }
+    }
 }
 
 #[test]
@@ -450,6 +496,19 @@ fn add_pins_the_branch_once_it_is_pushed() {
     scratch.fetch().unwrap();
     assert_eq!(g(&private, &["symbolic-ref", "--short", "HEAD"]), "writer");
     assert!(scratch.check("main").is_ok());
+
+    // Its branch is deleted there, unmerged. The checkout saw it before.
+    let delete = ["push", "-q", "origin", ":writer"];
+    g(&scratch.src(), &delete);
+    let error = scratch.check("main").unwrap_err();
+    assert!(error.contains("has no branch writer"), "{error}");
+    g(
+        &private,
+        &["push", "-q", "origin", "HEAD:refs/heads/writer"],
+    );
+    g(&scratch.src(), &delete);
+    let error = scratch.run(&Step::Add).unwrap_err();
+    assert!(error.contains("isn't pushed"), "{error}");
 }
 
 /// The old base pin is the one the branch began from, not `main`'s today.

@@ -156,7 +156,8 @@ pub(super) fn read(rules: &PrivateAssets, root: &Path) -> Result<Vec<Pin>, Strin
 struct Landing {
     /// The commit.
     commit: String,
-    /// The commits, merges left out, that `main` holds since it.
+    /// The commits that `main` holds since it, clean merges left out: they
+    /// change nothing of their own.
     brought: Vec<String>,
 }
 
@@ -183,6 +184,27 @@ impl Git<'_> {
     fn has(&self, commit: &str) -> bool {
         git(self.0, &["cat-file", "-e", &format!("{commit}^{{commit}}")]).is_ok()
     }
+
+    /// The commits of `rows` (`rev-list --parents`) but the clean merges of
+    /// two parents. A merge whose files aren't what git's own merge gives,
+    /// by a conflict resolved or a change added, holds something of its own.
+    fn changing(&self, rows: &str) -> Result<Vec<String>, String> {
+        let mut changing = Vec::new();
+        for row in rows.lines() {
+            let commits: Vec<&str> = row.split_whitespace().collect();
+            let Some(commit) = commits.first() else {
+                continue;
+            };
+            let clean = commits.len() == 3 && {
+                let show = ["show", "--remerge-diff", "--name-only", "--format=", commit];
+                git(self.0, &show)?.is_empty()
+            };
+            if !clean {
+                changing.push((*commit).to_owned());
+            }
+        }
+        Ok(changing)
+    }
 }
 
 impl History for Git<'_> {
@@ -207,9 +229,9 @@ impl History for Git<'_> {
             let (commit, brought) = match commits[..] {
                 [commit, before, _, ..] => {
                     let not_before = format!("^{before}");
-                    let new = ["rev-list", "--no-merges", commit, &not_before, &not_base];
+                    let new = ["rev-list", "--parents", commit, &not_before, &not_base];
                     let new = git(self.0, &new)?;
-                    (commit, new.lines().map(str::to_owned).collect())
+                    (commit, self.changing(&new)?)
                 }
                 [commit, ..] => (commit, vec![commit.to_owned()]),
                 [] => continue,
@@ -273,15 +295,16 @@ pub(super) fn resolve(
     }
 
     // Each merge made here names all the pins, so a second run knows the
-    // checkout is there already and rebuilds nothing.
-    let commits: Vec<&str> = pins.iter().map(|pin| pin.commit.as_str()).collect();
-    let mark = format!("Shuyi-Pins: {base} {}", commits.join(" "));
+    // checkout is there already and rebuilds nothing. A merge's message
+    // names its branch, so the mark does too.
+    let named = pins.iter().map(|p| format!("{}={}", p.branch, p.commit));
+    let mark = format!("Shuyi-Pins: {base} {}", named.collect::<Vec<_>>().join(" "));
     let fresh = git(checkout, &["ls-files"])?.is_empty();
     if !fresh {
         let head = git(checkout, &["rev-parse", "HEAD"])?;
         let said = git(checkout, &["log", "-1", "--format=%B"])?;
-        let holds = |commit: &&str| history.is_ancestor(commit, &head) == Some(true);
-        if said.lines().any(|line| line == mark) && commits.iter().all(holds) {
+        let holds = |pin: &Pin| history.is_ancestor(&pin.commit, &head) == Some(true);
+        if said.lines().any(|line| line == mark) && pins.iter().all(holds) {
             return Ok(head);
         }
     }
@@ -321,12 +344,13 @@ pub(super) fn resolve(
             }
             return Err(format!(
                 "{} conflicts with the base pin or a pin file before it, in:\n  {}\n\
-                 on the private branch {}, merge the branch it conflicts with (`{MAIN}`, once \
-                 that change is there), commit and push, then run `{command} private-assets \
-                 --add` and commit the pin file",
+                 on the private branch {}, merge the commit it conflicts with (that pin \
+                 file's, or {}'s), commit and push, then run `{command} private-assets --add` \
+                 and commit the pin file",
                 pin.file,
                 files.replace('\n', "\n  "),
-                pin.branch
+                pin.branch,
+                rules.pin_file
             ));
         }
         git(checkout, &["rev-parse", "HEAD"])
@@ -366,7 +390,8 @@ fn add(rules: &PrivateAssets, command: &str, root: &Path) -> Result<String, Stri
              branch, not main and with no `/`"
         ));
     }
-    git(&checkout, &["fetch", "--quiet", "origin"])
+    // Pruned: a branch deleted there pins nothing.
+    git(&checkout, &["fetch", "--quiet", "--prune", "origin"])
         .map_err(|e| no_access(rules, &rules.url, &e))?;
     let history = Git(&checkout);
     let head = git(&checkout, &["rev-parse", "HEAD"])?;
@@ -516,8 +541,9 @@ fn check(rules: &PrivateAssets, command: &str, root: &Path, base: &str) -> Resul
     let mut said = Vec::new();
     if old.as_ref() != Some(&new) || !pins.is_empty() {
         let checkout = checkout(rules, command, root)?;
-        // Branches move; CI has no key left here, and its checkout is new.
-        let _ = git(&checkout, &["fetch", "--quiet", "origin"]);
+        // Branches move and go; CI has no key left here, and its checkout is
+        // new.
+        let _ = git(&checkout, &["fetch", "--quiet", "--prune", "origin"]);
         let history = Git(&checkout);
         said.extend(judge_base(rules, old.as_deref(), &new, &history)?);
         for pin in &pins {
@@ -609,7 +635,8 @@ fn fold(rules: &PrivateAssets, command: &str, root: &Path) -> Result<String, Str
     if let Some(stranger) = to.stops_at {
         said.push(format!(
             "the base stops before {stranger} on the private main, which no pin file here \
-             holds: a change whose pull request here isn't merged, or one squashed there. \
+             holds: a change whose pull request here isn't merged, one squashed there, or a \
+             merge with changes of its own. \
              Once this project's code is ready for it, `{command} private-assets --pin` moves \
              the base over it; then delete the pin file of a squashed one"
         ));
