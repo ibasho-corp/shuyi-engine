@@ -344,3 +344,23 @@ fn the_games_hook_frames_the_box_as_a_question() {
     let kind = crate::toy::kind_tile(crate::frame::draw::PanelKind::Question);
     assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
 }
+
+#[test]
+fn the_box_measures_its_widest_line_and_a_row_for_each_line() {
+    let ask = count(5);
+    let measured = |c: &ToyCtx| Widget::<crate::toy::Toy>::measure(&ask, c, Size { w: 30, h: 14 });
+    // "Keep these changes?" and two cells either side; the four lines, the
+    // marks, a blank row above and below, and the border.
+    assert_eq!(measured(&ctx()), Size { w: 23, h: 9 });
+    assert_eq!(measured(&keys_only()), Size { w: 23, h: 8 });
+    let black = ctx().palette.engine(EngineColor::Background);
+    let spec = ConsoleSpec::text(60, 14);
+    let buf = GlyphBuffer::with_spec(spec, Cell::new('x', black, black));
+    let noted = |note: &str| {
+        let rect = glyph::rect(&ask.view(&ctx()).noted(note), &buf);
+        (rect.w, rect.h)
+    };
+    // A note adds a row, and widens the box when it is the widest line.
+    assert_eq!(noted("Costs 40"), (23, 10));
+    assert_eq!(noted("Costs 40 of your 100 coins"), (30, 10));
+}
