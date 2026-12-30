@@ -144,6 +144,9 @@ rewrites.
 
 Game: game#1168
 
+Coordinated: told 2152, 2247, 2329, 2436, 2437, 3393, 4174 and 4630 before the first edit; 2323, 3811 and 3848 have no live worker and were not told. 4630 (lands first; this is built on its branch), 2329 (adds a bullet to the `shuyi-screen` skill and changes the painters, none of `options.rs` or `levels.rs`; the second to land merges)
+Coordinated: shared with 2323's run: this PR rewrites two sentences of its ticket, on `OptionRow::choice`
+
 Follow-ups: none
 
 Breaking: shuyi-ui: `RowValue`, `Question::yes`, `Rows`: they hold `Rc<dyn Fn…>`, so a variant or a `Question` built from a function pointer no longer compiles; call the constructor
