@@ -915,8 +915,6 @@ pub fn compose(
         .0
         .get(EXAMPLES)
         .is_none_or(|picked| !picked.iter().any(|answer| answer == "no"));
-    let skills = with_skills(catalog, examples, &mut files);
-
     let mut modules = Vec::new();
     let mut features = Vec::new();
     // The parts' modules, then each module a concern's answer picked names
@@ -952,6 +950,8 @@ pub fn compose(
             files.insert(root.clone(), edited.into_bytes());
         }
     }
+
+    let skills = with_skills(catalog, examples, &modules, &mut files);
 
     let mut targets: Vec<String> = Vec::new();
     for target in parts.iter().flat_map(|p| &p.targets) {
@@ -1119,18 +1119,21 @@ fn answered_modules(concerns: &Concerns, answers: &Answers) -> Vec<(String, Stri
 /// The skills of `catalog`'s pack added to `files` under `.claude/skills/`,
 /// each with every file of its folder (its worked examples only if
 /// `examples`, [`crate::skills::Skill::without_examples`]), and their
-/// names: all but a module's skill, and a skill whose folder a part
-/// already writes.
+/// names: all but the skill of a module not among `modules` (those turned
+/// on, which `shuyi skills --check` wants, ticket 2578), and a skill whose
+/// folder a part already writes.
 fn with_skills(
     catalog: &Catalog,
     examples: bool,
+    modules: &[String],
     files: &mut BTreeMap<PathBuf, Vec<u8>>,
 ) -> Vec<String> {
     let mut added = Vec::new();
     for skill in &catalog.skills.skills {
         let folder = format!("{}/{}/", catalog::SKILLS, skill.name);
         let written = files.keys().any(|p| shown(p).starts_with(&folder));
-        if catalog.is_module(&skill.name) || written {
+        let off = catalog.is_module(&skill.name) && !modules.contains(&skill.name);
+        if off || written {
             continue;
         }
         let copied = if examples {

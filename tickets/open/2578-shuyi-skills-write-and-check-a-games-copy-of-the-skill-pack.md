@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -163,6 +163,12 @@ None.
   examples.
 - Integration (`crates/cli/tests/it/skills.rs`): the binary's `skills
   --check` exit codes 0, 1 and 2.
+
+## Progress
+
+- Steps 1-4: `skills/install.rs`, the command, help, the README and the book done; next: tests pass.
+- Step 5: the template's step and line, `new` copying the skills of the modules it turns on, the gates' and CI's demo games running `skills --check`; next: bless `plans.golden`.
+- Coordinated: told 2110, 2119, 2245, 2287, 2371, 2438 and 3345; 2110 lands first (template `AGENTS.md`, `plans.golden`).
 
 ## Completion notes
 

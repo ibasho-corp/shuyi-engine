@@ -359,6 +359,9 @@ a skill that has gone wrong fails there first.
 
 - `shuyi new` copies the skills into the game's `.claude/skills/`, and `shuyi add <module>` copies a
   module's when it turns the module on.
+- When the game's engine moves, `cargo shuyi skills` writes those copies again from the new engine's
+  pack, and `cargo shuyi skills --check`, which a new game's CI runs, fails on a copy left behind. Skills
+  you write yourself, under names not starting `shuyi-`, are left alone.
 - As a Claude Code plugin: the engine's repository is a plugin marketplace
   (`.claude-plugin/marketplace.json`), whose plugin is its `skills/` folder:
 
