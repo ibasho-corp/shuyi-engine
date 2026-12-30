@@ -6,7 +6,7 @@ milestone: "Engine: roguelikes"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -45,6 +45,14 @@ widget and the history screen paint with `GlyphBuffer::print_styled`.
 
 None.
 
+## Open questions
+
+- Q1 [technical] Is "a cap (a setting)" a player's option or the game's? | default: the game's, `MessageLog::with_cap`, 200 | settled by agent: Scope, *Settled*
+- Q2 [technical] What is a colour role for a line? | default: `LogColor`, an engine colour or a palette name, saveable | settled by agent: Scope, *Settled*
+- Q3 [technical] How does a creature's name in a line stay translatable? | default: an argument may be a text key | settled by agent: Scope, *Settled*
+- Q4 [technical] Do repeats on different turns fold? | default: yes, when they are the newest line; the entry takes the newer turn | settled by agent: Scope, *Settled*
+- Q5 [technical] Who says what turn it is now? | default: the log, `set_turn` | settled by agent: Scope, *Settled*
+
 ## Scope
 
 **In:**
@@ -60,6 +68,14 @@ None.
 - **The history screen**: every kept line, with the list cursor's
   scroll window, pops back (ADR-0018). Actions only.
 - Harness test and `frame-png` snapshots.
+
+**Settled** (the question pass): the cap is the game's
+(`MessageLog::with_cap`, 200 by default), not a player's option; a line's
+colour is a `LogColor` (an engine colour or a palette name), its bright
+colour without one; a placeholder's value is a number, text shown as
+typed, or a text key; a line equal to the newest (key, values, colour)
+folds into it, whatever its turn, and takes the new turn; the log holds
+the current turn (`set_turn`).
 
 **Out (do not do):**
 - 2749's paced battle log (it may later push its lines here too);
@@ -86,6 +102,19 @@ None.
 - Unit: folding, the cap, formatting by key.
 - Integration: the Harness test.
 - Snapshot: widget and screen.
+
+## Progress
+
+- Code and tests of steps 1-3 are in `shuyi-ui` (`message_log`,
+  `widgets::LogBox`, `screens::log_history`, `text/wrap.rs`); next: the
+  `frame-png` pictures, the book and skill, the gates.
+- Shared files, for the runs with no live worker or waiting on a merge
+  (2323, 3811, 3848; 4630, 2247, 2152, 2314, 2437):
+  `crates/ui/src/{lib,widgets,screens,text}.rs`,
+  `crates/ui/src/toy/en.ron` (new `log.*` and `toy.log.*` keys),
+  `crates/ui/src/frame/color.rs` (serde derives on `EngineColor`),
+  `crates/ui/tests/it/main.rs` (one `mod` line), `skills/shuyi-screen`,
+  `site/content/learn/book/games-and-screens.md`.
 
 ## Completion notes
 
