@@ -454,3 +454,20 @@ fn another_profiles_previous_save_is_read_and_no_other_ones() {
     );
     assert_eq!(keys.read_previous("other"), Ok(None));
 }
+
+#[test]
+fn another_profiles_previous_save_is_restored_under_its_own_key() {
+    let mut computer = MemoryStorage::new();
+    for (key, value) in [
+        ("p2-slot", "two before"),
+        ("p2-slot", "two now"),
+        ("p3-slot", "three before"),
+        ("p3-slot", "three now"),
+    ] {
+        computer.write(key, value).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let mut keys = ProfileStore::of(&mut computer, ProfileId(2));
+    assert_eq!(keys.restore_previous("slot"), Ok(()));
+    assert_eq!(keys.read("slot"), Ok(Some("two before".to_owned())));
+    assert_eq!(computer.read("p3-slot"), Ok(Some("three now".to_owned())));
+}

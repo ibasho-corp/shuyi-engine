@@ -231,3 +231,17 @@ fn place_line_snapshot() {
     assert_eq!(view.place, Some(PlaceView::new("Saves:", FOLDER)));
     insta::assert_snapshot!(painted(&s, &c));
 }
+
+#[test]
+fn a_system_hook_reaches_the_screen_to_tell_it_where_the_file_went() {
+    let mut c = desktop();
+    let mut s = everything(&c);
+    press(&mut s, &mut c, &[Info]);
+    let screen: &mut dyn Screen<Toy> = &mut s;
+    let reached = screen
+        .as_any_mut()
+        .and_then(|any| any.downcast_mut::<ProfilesScreen>());
+    let reached = reached.unwrap_or_else(|| panic!("the screen itself"));
+    reached.heard(&Offered::Downloaded);
+    assert!(matches!(s.exported(), Some(Exported::Downloaded(_))));
+}
