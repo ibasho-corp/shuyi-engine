@@ -140,7 +140,11 @@ same report on every machine and every thread count.
    play on, and `--time <seconds>` stops with the seeds every entrant
    finished (the report that many `--tries` give; `tries_played` says
    how many). The tries run on every core, and the report never depends
-   on how many. The answer's `result` holds one report per stage: each
+   on how many. A run too slow for one job splits by seed (`--seed 0
+   --tries 50`, `--seed 50 --tries 50`, a `--report` each), and
+   `playtest --merge a.json b.json` judges the files as one run; it
+   refuses parts of another stage, build, checks or options, and a seed
+   given twice or missing. The answer's `result` holds one report per stage: each
    entrant's tries with their measures, each check with what it found
    (`found.Rate.verdict` is `Within`, `Below`, `Above`, `MaybeBelow` or
    `MaybeAbove`, and `found.Rate.interval` its 95% interval, `[lo, hi]`;

@@ -596,7 +596,9 @@ the window reaches the game (`file_drops`: the backend's to say with
 `with_file_drops`, since a profile doesn't; `shuyi-app` says `Heard` on
 `desktop` and `web`), where the game's storage is (`storage_place`, with
 `with_storage_place`: its folder, or the browser's site storage under its
-prefix) and whether a file picker opens (`file_picker`, with
+prefix), how many bytes the storage held at the start and may hold
+(`storage_used` and `storage_quota`, with `with_storage_usage`: `shuyi-app`
+says them on the web, from `navigator.storage.estimate()`) and whether a file picker opens (`file_picker`, with
 `with_file_picker`: `Opens` on the web alone), and how much motion it shows
 (`graphics`, the profile's `GraphicsTier`; `shuyi-app` shows another in a
 debug build when `SHUYI_GRAPHICS` names one, with `with_graphics`), and the

@@ -137,7 +137,8 @@
 <script src="mq_js_bundle.js?v=%BUILD%"></script>
 <!-- The JS objects some of our plugins hand strings and bytes across with. -->
 <script src="sapp_jsutils.js?v=%BUILD%"></script>
-<!-- Saves (3033): our own plugin over the browser's localStorage. -->
+<!-- Saves (3033, 3387): our own plugin over the browser's localStorage and
+     IndexedDB. -->
 <script src="storage.js?v=%BUILD%"></script>
 <!-- Controllers (0219): our own plugin over the browser's Gamepad API. -->
 <script src="gamepad.js?v=%BUILD%"></script>
@@ -236,8 +237,9 @@
   // the pack's index has arrived, its .wasm fetched meanwhile (the preload
   // above); a build that embeds its files names none, and the game starts
   // at once.
+  // Either way it starts once the saves in IndexedDB are read (storage.js).
   // `shuyiShell.start` says whether the game may load, and shows why if not.
-  if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });
+  if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); });
 </script>
 </body>
 </html>

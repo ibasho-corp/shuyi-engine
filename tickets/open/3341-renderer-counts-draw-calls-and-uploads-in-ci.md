@@ -118,10 +118,9 @@ None.
   reload errors.
 - Changing how anything is drawn. The counts describe today's renderer.
 
-**Either order with 4628** (the clear colour costs no quad): if 4628 is
-done, no frame has the clear rectangle: take it out of each count worked
-out here, and add one quad for each black bar around the console. If not,
-the counts are as written, and 4628 lowers them.
+**From 4628 (done):** no frame has the clear rectangle: take it out of each
+count worked out here, and add one quad for each black bar around the
+console (none at a fraction of a pixel).
 
 **Either order with 3228:** if 3228 is done, the `lights` frame of the
 stress example draws its images through 3228's light material: its
@@ -140,12 +139,13 @@ vertices, so 1,023 quads are one call and the 1,024th starts another).
 `atlas` is 3 draw calls (the clear rectangle, then 1,023 and 977);
 `text` stays at 5.
 
-**Either order with 4185:** if 4185 is done, add an `added` frame (1,000
-added sprites of one image: 3 draw calls with the clear rectangle, 2 if a
-call holds 1,000 quads or more), make the `masked` frame 1,000 sprites
-inside one mask, with its counts worked out again, and count only a
-changed uniform as a reason a call starts. If not, nothing to do (4185
-adds both frames).
+**From 4185 (done):** a run of sprites of one image, blend and mask is one
+draw call, up to the 1,023 quads a call holds. So add an `added` frame
+(1,000 added sprites of one image: 2 draw calls with the clear rectangle),
+and the `masked` frame draws 1,000 sprites inside its mask. A masked
+material's uniforms are set only when one changes
+(`crates/app/src/render/masks.rs`, `Told`): count only that as a reason a
+call starts.
 
 **Either order with 4165:** if 4165 is done, add a `fills` frame: every
 cell filled, each row in 4 colours, so 40 × 4 rectangles and the clear
@@ -236,8 +236,9 @@ field and Hello, Grid's budget) into a new ticket.
    - `text`: every cell a non-space, non-bold glyph, no sprites;
    - `stretched`: `text` again, shown at a fractional scale
      (`ScaleMode::Fit`);
-   - `masked`: one sprite that marks a mask, then 100 of the same image
+   - `masked`: one sprite that marks a mask, then 1,000 of the same image
      drawn inside it;
+   - `added`: 1,000 sprites of one image, added;
    - `lights`: the 16 images each drawn in 8 different `Paint::Shaded`
      lights, then the same frame again;
    - `painted`: one 64 × 64 painted picture whose revision moves every
@@ -290,9 +291,10 @@ field and Hello, Grid's budget) into a new ticket.
     3,200 glyphs at 833 a call: 833, 833, 833, 701), switches 1;
   - `stretched`: quads 3,202, draw calls 6, switches 2 (`text`'s, then
     the target's texture shown in the window);
-  - `masked`: quads 103, draw calls 103, switches 1 (the clear rectangle,
-    the marking sprite, its mark in the mask, and 100 masked sprites that
-    each set the mask's uniforms);
+  - `masked`: quads 1,003, draw calls 4, switches 1 (the clear rectangle,
+    the marking sprite, its mark in the mask, and 1,000 masked sprites that
+    set the mask's uniforms once);
+  - `added`: quads 1,001, draw calls 2, switches 1;
   - `lights`, first frame (the plain images already up from `sorted`):
     uploads 128 (16 images × 8 lights), upload bytes 131,072
     (128 × 1,024); the same frame again: uploads 0. If 3228 is done:

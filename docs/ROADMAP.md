@@ -1575,7 +1575,7 @@ already. In each table the tickets the audit valued most come first.
 | 4182 | A looped sound has a place: a waterfall or an engine's hum fades and pans as it or the listener moves |
 | 4183 | A painted picture keeps the pixels its screen painted, through a fade and when it is removed and put in again |
 | 4184 | A picture or a scene many sprites share is compared, hashed and copied once a call, not once a sprite |
-| 4185 | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
+| 4185 (done) | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
 | 4186 | The software raster visits only the pixels that land in the picture, fills by rows, and reads an atlas sprite from its page in place |
 | 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
 | 4188 | A picture of a whole map has every tile under any skin, and point_px lands on the tile it names |
@@ -1932,7 +1932,7 @@ the engine's words. None changes what the game gets.
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
 | 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
-| 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
+| 3387 (done) | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
 | 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame, with hours at once spread over frames |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
@@ -1969,7 +1969,7 @@ What the same game, now Tarrowby Idle
 | 2436 (done) | The pointer reports a right click on a hit area as data, with no action bound |
 | 3885 | A game's text may be split over several files, each replaced alone |
 | 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
-| 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
+| 4628 (done) | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
@@ -2098,7 +2098,7 @@ notes to 2021 (a push's changed files and a lever script) and 3010
 | Ticket | What | For |
 | ------ | ---- | --- |
 | 2233 (done) | The bundle's folder loader file by file, as the registry's is, and one all-or-nothing helper | game#1186 |
-| 2371 | A one-bit look for the engine's screens and widgets | game#1184 |
+| 2371 (done) | A one-bit look for the engine's screens and widgets | game#1184 |
 
 The game's boundary audit (2026-11-03) looked for game code that
 belongs here, copies what is here, or was left behind by the carve.

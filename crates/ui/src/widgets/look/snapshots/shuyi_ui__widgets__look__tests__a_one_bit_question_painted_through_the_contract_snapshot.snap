@@ -1,0 +1,21 @@
+---
+source: crates/ui/src/widgets/look/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+╔═════════════════════╗
+║                     ║
+║ Keep these changes? ║
+║  Keep     Discard   ║
+║                     ║
+╚═════════════════════╝
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbba
+abccccccbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:panel bg:focus

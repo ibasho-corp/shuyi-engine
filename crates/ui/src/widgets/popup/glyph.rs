@@ -8,6 +8,7 @@
 use super::{PopupMenu, PopupView, place_beside};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
+use crate::widgets::look::WidgetLook;
 use crate::widgets::menu::glyph as menu;
 
 /// The anchor `px` in whole cells of `cell` pixels: the cells it touches.
@@ -33,8 +34,18 @@ pub fn position<G: GameData>(ctx: &Ctx<G>, view: &PopupView, buf: &GlyphBuffer) 
 /// [`PanelKind::Menu`](crate::frame::draw::PanelKind::Menu)). Call it
 /// after the screen's own paint.
 pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &PopupView, buf: &mut GlyphBuffer) {
-    let (x, y) = position(ctx, view, buf);
+    paint_in_look(ctx, view, buf, &ctx.widget_look());
+}
+
+/// [`paint`] in `look`.
+pub fn paint_in_look<G: GameData>(
+    ctx: &Ctx<G>,
+    view: &PopupView,
+    buf: &mut GlyphBuffer,
+    look: &WidgetLook,
+) {
+    let at = position(ctx, view, buf);
     let frame = buf.pixel_bounds();
     buf.hit(frame, view.menu.widget, PopupMenu::<()>::OUTSIDE);
-    menu::paint(ctx, &view.menu, buf, x, y);
+    menu::paint_in(ctx, &view.menu, buf, at, look, &menu::MenuFrame::new());
 }

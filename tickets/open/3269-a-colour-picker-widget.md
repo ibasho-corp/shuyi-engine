@@ -47,8 +47,8 @@ None.
 - The `.ui.ron` nodes. **Either order with 2330:** if 2330 is done, add
   `swatches` and `colour` nodes and their schema; if not, nothing to do
   (2330 lists the widgets that exist when it lands).
-- **Either order with 2287:** if 2287 is done, use its HSV conversion;
-  if not, write the conversion here, and 2287 reuses it.
+- **From 2287 (done):** use `to_hsv` and `from_hsv` of
+  `shuyi_assets::image::edit` (a hue in hundredths of a degree).
 
 **Out (do not do):**
 - a colour wheel and a 2D colour plane (sliders do the job in integers);
