@@ -1684,6 +1684,7 @@ already. In each table the tickets the audit valued most come first.
 | 2660 | A lockstep match goes on from its saved record after every player has closed the game |
 | 2661 | shuyi-server's connection deadlines are tested on a paused clock, and a player cut for a text message gives its seat back at once |
 | 2662 | A desktop game connects and hears a close as the web's does: the same URLs, the same close codes, and the server's next address when the first hangs |
+| 2665 | A desktop game hears a server's close as a close, not as the error of a write or a socket that failed around it |
 | 2663 | shuyi-server has a testing feature: a server on a free port and a WebSocket client that every server test uses |
 
 **The book and the website:**

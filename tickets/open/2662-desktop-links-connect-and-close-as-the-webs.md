@@ -62,6 +62,9 @@ None.
   IPv4, the system's first one first, and each but the last gets half of
   the time that is left. With one of each and the default 5 seconds, the
   second is tried after 2.5 seconds at the latest.
+- **Either order with 2665:** if 2665 is done, a close that a failed write
+  or read follows is read by `close_of` too; if not, nothing to do (2665
+  ends it as every close ends then).
 
 **Out (do not do):**
 - Racing the addresses on several threads (RFC 8305). It connects sooner
