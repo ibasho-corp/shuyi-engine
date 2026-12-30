@@ -754,7 +754,11 @@ fn the_engines_keys_read_as_this_build_writes_them() {
     let checks = engine_checks(c.game.keymap_def());
     let settings = c.settings().to_ron();
     let keys = crate::input::PlayerKeys::<crate::toy::Action>::default().to_ron();
-    let layout = c.game.keymap_def().first_layout().unwrap_or_else(|| panic!("a layout"));
+    let layout = c
+        .game
+        .keymap_def()
+        .first_layout()
+        .unwrap_or_else(|| panic!("a layout"));
     for (key, text) in [
         ("settings", settings.as_str()),
         // A record with the game's name before it, as an older one.

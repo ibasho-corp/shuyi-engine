@@ -412,7 +412,9 @@ fn another_profiles_keys_are_read_and_written_without_the_one_in_use_seeing_them
     let entries = keys.entries(|_| true).unwrap_or_else(|e| panic!("{e}"));
     let held: Vec<&str> = entries.keys().map(String::as_str).collect();
     assert_eq!(held, ["settings", "slot_01"]);
-    let kept = keys.entries(|k| k == "slot_01").unwrap_or_else(|e| panic!("{e}"));
+    let kept = keys
+        .entries(|k| k == "slot_01")
+        .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(kept.len(), 1);
     assert!(keys.write("new", "n").is_ok() && keys.delete("slot_01").is_ok());
     assert!(matches!(

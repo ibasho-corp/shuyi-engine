@@ -73,9 +73,12 @@ fn the_actions_are_declared_only_when_set_and_where_the_platform_has_files() {
     assert_eq!(declared(&everything(&c)), [Info, EndTurn, ZoomMap]);
     // The browser has files but no folder; a console has neither.
     let mut web = ctx();
-    web.platform = web.platform.clone().with_storage_place(StoragePlace::Browser {
-        prefix: "g/".to_owned(),
-    });
+    web.platform = web
+        .platform
+        .clone()
+        .with_storage_place(StoragePlace::Browser {
+            prefix: "g/".to_owned(),
+        });
     assert_eq!(declared(&everything(&web)), [Info, EndTurn]);
     assert_eq!(everything(&web).view(&web).place, None);
     let none = ctx();
@@ -100,8 +103,16 @@ fn export_offers_the_focused_profiles_entries_and_no_others() {
     let (name, text) = offered(&mut c).unwrap_or_else(|| panic!("a file"));
     assert_eq!(name, format!("my-game-odo-kai-{}.ron", odo.get()));
     let bundle = read_bundle(&text).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(bundle.entries.get("garden").map(String::as_str), Some("theirs"));
-    assert!(bundle.entries.keys().all(|k| !k.starts_with('p') || k == "profiles"));
+    assert_eq!(
+        bundle.entries.get("garden").map(String::as_str),
+        Some("theirs")
+    );
+    assert!(
+        bundle
+            .entries
+            .keys()
+            .all(|k| !k.starts_with('p') || k == "profiles")
+    );
     assert_eq!(bundle.made, Made::new("farm 1.0", ContentHash(7)));
     // The add row has nothing to export.
     press(&mut s, &mut c, &[CursorDown, Info]);
@@ -143,10 +154,7 @@ fn the_screen_says_where_the_file_went_until_the_cursor_moves() {
     press(&mut s, &mut c, &[CursorUp, Info]);
     let (name, _) = offered(&mut c).unwrap_or_else(|| panic!("a file"));
     s.heard(&Offered::Downloaded);
-    assert_eq!(
-        s.view(&c).message,
-        Some(format!("Downloaded {name}."))
-    );
+    assert_eq!(s.view(&c).message, Some(format!("Downloaded {name}.")));
     s.heard(&Offered::Failed("late".to_owned()));
     assert_eq!(s.exported(), Some(&Exported::Downloaded(name)));
     press(&mut s, &mut c, &[Info]);

@@ -1,8 +1,8 @@
 //! The checks of the engine's own keys in a file of saves
 //! ([`engine_checks`]).
 
-use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 use serde::Deserialize;
+use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 
 use super::{Checks, Verdict};
 use crate::ctx::KEYBINDINGS_KEY;

@@ -15,7 +15,10 @@ fn id(n: u32) -> ProfileId {
 #[test]
 fn a_files_name_holds_the_profiles_name_made_safe_and_its_number() {
     assert_eq!(export_name("g", "Odo Kai", id(2), ""), "g-odo-kai-2.ron");
-    assert_eq!(export_name("g", "  Mei   Ling! ", id(3), ""), "g-mei-ling-3.ron");
+    assert_eq!(
+        export_name("g", "  Mei   Ling! ", id(3), ""),
+        "g-mei-ling-3.ron"
+    );
     assert_eq!(export_name("g", "Zoë", id(1), ""), "g-zo-1.ron");
     assert_eq!(export_name("g", "Ωμέγα", id(1), ""), "g-1.ron");
     assert_eq!(
@@ -75,12 +78,18 @@ fn the_notice_says_where_the_file_went_and_clears() {
     assert_eq!(notice.shown(), None);
     notice.offered("a.ron");
     notice.heard(&Offered::Written("C:/x/a (2).ron".to_owned()));
-    assert_eq!(notice.shown(), Some(&Exported::Written("a (2).ron".to_owned())));
+    assert_eq!(
+        notice.shown(),
+        Some(&Exported::Written("a (2).ron".to_owned()))
+    );
     notice.offered("b.ron");
     assert_eq!(notice.shown(), None);
     notice.clear();
     notice.heard(&Offered::Downloaded);
-    assert_eq!(notice.shown(), Some(&Exported::Downloaded("b.ron".to_owned())));
+    assert_eq!(
+        notice.shown(),
+        Some(&Exported::Downloaded("b.ron".to_owned()))
+    );
     notice.clear();
     assert_eq!(notice.shown(), None);
     notice.offered("c.ron");

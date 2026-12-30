@@ -61,10 +61,10 @@ use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::{Hit, WidgetKey};
-use crate::input::pointer::PointerInput;
 use crate::input::help_keys::{SEPARATOR, help_line_styled, key_name};
-use crate::player_files::{Folder, Offered};
+use crate::input::pointer::PointerInput;
 use crate::platform_facts::StoragePlace;
+use crate::player_files::{Folder, Offered};
 use crate::profiles::{MAX_NAME_CHARS, MAX_PROFILES, ProfileError, ProfileId, ProfileStore};
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::storage::bundle::SaveBundle;
@@ -641,7 +641,12 @@ impl<G: GameData> ProfilesScreen<G> {
         let Some(id) = self.focused_profile(ctx) else {
             return;
         };
-        let Some(prefix) = self.files.prefix.as_deref().filter(|_| self.files.exports()) else {
+        let Some(prefix) = self
+            .files
+            .prefix
+            .as_deref()
+            .filter(|_| self.files.exports())
+        else {
             return;
         };
         let file = export_name(prefix, &profile_name(ctx, id), id, "");

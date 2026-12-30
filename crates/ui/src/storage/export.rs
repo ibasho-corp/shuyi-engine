@@ -129,8 +129,7 @@ pub fn unique_name<G: GameData>(ctx: &Ctx<G>, base: &str) -> Option<String> {
     // has: one of each is free.
     let numbered_base = (2..=MAX_PROFILES).filter(|_| !base.is_empty());
     let numbered_base = numbered_base.map(|n| with_number(base, n));
-    let numbered =
-        (1..=MAX_PROFILES).map(|n| ctx.text_with(PROFILE_NUMBERED_TEXT, &[("n", &n)]));
+    let numbered = (1..=MAX_PROFILES).map(|n| ctx.text_with(PROFILE_NUMBERED_TEXT, &[("n", &n)]));
     named
         .into_iter()
         .chain(numbered_base)
