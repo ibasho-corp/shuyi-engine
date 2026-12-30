@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 4632 — The log of every build says how the run ended, and the next start says when one didn't
@@ -82,23 +82,30 @@ the last line has that as a cause of its own; if not, 4633 adds the cause.
    work counts; the wait for the pacer doesn't.
 5. The docs.
 
+## Open questions
+
+- Q1 [fact] Does the wait for the pacer ever make a gap over 2 s? | default: no | settled by doc: `crates/ui/src/frame_cap.rs` (`MIN_FPS`, 15 frames a second)
+- Q2 [technical] How is a file from before this change told apart, when the engine's version is the same until a release? | default: by its first line's words | settled by agent: Completion notes, *Deviations*
+- Q3 [technical] What does a capture run, which installs the same log, write? | default: no last line, and no look | settled by agent: Completion notes, *Deviations*
+- Q4 [technical] Is a slow load a stop? | default: no, only the running game's | settled by agent: Completion notes, *Deviations*
+
 ## Acceptance criteria
 
-- [ ] A log of a game that quits itself, of one whose window was closed and
+- [x] A log of a game that quits itself, of one whose window was closed and
       of one that panicked each end in a line that says which, in a build
       without debug tools too.
-- [ ] A log filled to its cap still ends in the line.
-- [ ] After a run whose file was cut off by hand, the next start warns
+- [x] A log filled to its cap still ends in the line.
+- [x] After a run whose file was cut off by hand, the next start warns
       once; after a clean one it doesn't; nor on the first start.
-- [ ] A frame that starts 3 s late logs one warning with the time; ten of
+- [x] A frame that starts 3 s late logs one warning with the time; ten of
       them in a minute log one; one just after the focus came back logs
       none.
-- [ ] A capture run, `shuyi run` and a start check write what they write
+- [x] A capture run, `shuyi run` and a start check write what they write
       today.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -108,10 +115,33 @@ the last line has that as a cause of its own; if not, 4633 adds the cause.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`log_sink` writes the last line past the filter and the caps, then closes
+the file; `run` writes it from a guard dropped after everything it uses, so a
+panic that unwinds out of the loop says so too, and the frame's panic path
+writes it before `exit(101)`. `App::quit_cause` (`QuitCause::Game` or
+`Window`) is the public item. The next start reads the end of
+`previous-1.log`. `App::frame` logs the long stop (`frame_after` drivers,
+the Harness, captures and start checks measure none).
+
+**Seen for real** on `examples/hello-grid` (Windows, a debug build, the
+branch before this ticket was archived): a panic (`SHUYI_PANIC_AT_FRAME=3`,
+exit 101), a closed window and a killed process; only the start after the
+kill warned.
+
+**Deviations:** a file from before the change is told by its first line's
+words, not the engine's version; a stop counts only while the game runs, not
+while it loads; a capture run promises no last line.
+
+Behaviour: shuyi-app: each log file of a run of `run_app` ends in a line of
+the target `platform`, `the run ended: …`, its first line ends with
+`, says how it ends`, and a start after a run without the line logs a warning.
+Behaviour: shuyi-platform: `App::frame` logs a warning when a frame of the
+running game, with focus, starts more than 2 s after the one before it, at
+most once a minute.
+
+No break.
+Book: updated, `targets-and-export.md`.
+Skills: none, no schema, template, format or problem code changed.
+Guides: none, no direction, module or move.
+Game: nothing to adopt, the game gets the lines at its next pin bump.
+Follow-ups: none

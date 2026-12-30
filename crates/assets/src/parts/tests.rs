@@ -1,4 +1,5 @@
 use super::*;
+use crate::error::messages;
 
 use proptest::prelude::*;
 use shuyi_core::state_hash;
@@ -88,11 +89,7 @@ fn faces() -> PartSet {
 
 /// Each error of `result` as `file:line: message`.
 fn shown<T: core::fmt::Debug>(result: Result<T, Vec<ContentError>>) -> Vec<String> {
-    result
-        .unwrap_err()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(&result.unwrap_err())
 }
 
 /// The 1-based line of `source` that first holds `needle`.

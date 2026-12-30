@@ -48,7 +48,7 @@ use core::marker::PhantomData;
 
 use serde::de::{self, DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, Visitor};
 
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 
 /// What a nested field is told.
@@ -175,11 +175,7 @@ fn read_rows<R: DeserializeOwned>(
             Err(e) => errors.push(e.at(file, line)),
         }
     }
-    if errors.is_empty() {
-        Ok(rows)
-    } else {
-        Err(errors)
-    }
+    all_ok(rows, errors)
 }
 
 /// The error of a header row that names a column twice.
@@ -239,11 +235,7 @@ fn line(text: &str, at: &::csv::Position) -> u32 {
         .count();
     let start = byte + ends;
     // The lines before it and its own: one piece more than line ends.
-    to_u32(bytes[..start].split(|&b| b == b'\n').count())
-}
-
-fn to_u32(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
+    line_u32(bytes[..start].split(|&b| b == b'\n').count())
 }
 
 /// What reading a row found wrong: the message, and the column's header if

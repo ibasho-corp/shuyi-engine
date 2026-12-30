@@ -50,7 +50,7 @@ use core::fmt;
 use once_cell::race::OnceBox;
 
 use crate::bundle::{Bundle, LayerCopy};
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes};
 use crate::import_settings::{
     self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
 };
@@ -1251,11 +1251,7 @@ impl Formats {
                 Err(e) => errors.extend(e),
             }
         }
-        if errors.is_empty() {
-            Ok(assets)
-        } else {
-            Err(errors)
-        }
+        all_ok(assets, errors)
     }
 
     /// The file at `path` of `bundle`, decoded as kind `K`.
@@ -1290,11 +1286,7 @@ impl Formats {
                 Err(e) => errors.extend(e),
             }
         }
-        if errors.is_empty() {
-            Ok(assets)
-        } else {
-            Err(errors)
-        }
+        all_ok(assets, errors)
     }
 
     /// Each asset of kind `K` directly inside directory `dir` of `bundle`

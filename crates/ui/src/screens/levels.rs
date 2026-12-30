@@ -45,9 +45,10 @@ use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::log::{LogCategory, LogLevel};
 use crate::screen::{FrameInput, Screen, ScreenResult, Transition};
-use crate::screens::options::{OptionsScreen, Rows};
+use crate::screens::options::{OptionRow, OptionsScreen, Rows};
 use crate::storage::{Storage, StorageError};
 use crate::widgets::{Menu, MenuEvent, MenuItem};
+use alloc::rc::Rc;
 
 /// The text key of the select's title.
 pub const LEVELS_TITLE: &str = "levels.title";
@@ -212,8 +213,8 @@ impl<G: GameData> LevelSelect<G> {
     /// The same select with an Options row under the levels, which opens
     /// the engine's [`OptionsScreen`] with the rows `rows` gives.
     #[must_use]
-    pub fn with_options(mut self, rows: Rows<G>) -> Self {
-        self.options = Some(rows);
+    pub fn with_options(mut self, rows: impl Fn(&Ctx<G>) -> Vec<OptionRow<G>> + 'static) -> Self {
+        self.options = Some(Rc::new(rows));
         self
     }
 
@@ -266,6 +267,7 @@ impl<G: GameData> LevelSelect<G> {
         });
         let options = self
             .options
+            .as_ref()
             .map(|_| MenuItem::keyed(LEVELS_OPTIONS).with_value(Choice::Options));
         Menu::new(levels.chain(options).collect()).focused(place.focus)
     }
@@ -285,8 +287,12 @@ impl<G: GameData> LevelSelect<G> {
     fn chosen(&self, ctx: &mut Ctx<G>, event: MenuEvent<Choice>) -> Transition<G> {
         match event {
             MenuEvent::Chosen(Choice::Level(n)) => Transition::Push((self.open)(ctx, n)),
-            MenuEvent::Chosen(Choice::Options) => match self.options {
-                Some(rows) => Transition::Push(Box::new(OptionsScreen::new(rows))),
+            MenuEvent::Chosen(Choice::Options) => match &self.options {
+                Some(rows) => {
+                    let rows = Rc::clone(rows);
+                    let screen = OptionsScreen::new(move |ctx| rows(ctx));
+                    Transition::Push(Box::new(screen))
+                }
                 None => Transition::None,
             },
             MenuEvent::Cancelled => Transition::Pop,

@@ -1,14 +1,16 @@
 //! Screens any game can use, each with rows, entries or a legend the game
 //! gives: the [`layout_picker`], the [`key_bindings`] screen, the
 //! [`options`] screen, the player [`profiles`] screen, the pause menu
-//! and end of a run over a game's stage ([`run`]), and the level select
-//! of a game with levels ([`levels`]). Each
+//! and end of a run over a game's stage ([`run`]), the level select
+//! of a game with levels ([`levels`]), and every line of a message log
+//! ([`log_history`]). Each
 //! says what it shows as plain data (a view) and a skin paints it
 //! (`glyph` for glyphs).
 
 pub mod key_bindings;
 pub mod layout_picker;
 pub mod levels;
+pub mod log_history;
 pub mod options;
 pub mod profiles;
 pub mod run;

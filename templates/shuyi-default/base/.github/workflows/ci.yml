@@ -67,22 +67,28 @@ jobs:
           cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
+      # A gate that fails prints what it found, and this log is public: each
+      # gate that reads the game's files runs through scripts/gate.sh, which
+      # with the private files checked out names what failed and prints
+      # nothing else (the engine's ADR-0282). A step added below runs through
+      # it too.
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: bash scripts/gate.sh cargo test --workspace --locked
       - name: Every scenario of play.ron plays as it says
-        run: cargo shuyi verify
+        run: bash scripts/gate.sh cargo shuyi verify
       - name: Every error in the game's files
-        run: cargo shuyi check
-      # The skills in .claude/skills/ are the pinned engine's.
+        run: bash scripts/gate.sh cargo shuyi check
+      # The skills in .claude/skills/ are the pinned engine's. It names only
+      # their files, never the game's, so it needs no scripts/gate.sh.
       - name: The skills are this engine's
         run: cargo shuyi skills --check
       - name: The game fits every target it ships on
-        run: cargo shuyi check --target all
+        run: bash scripts/gate.sh cargo shuyi check --target all
       - name: No key hard-coded in code or text
-        run: cargo shuyi check-keys
+        run: bash scripts/gate.sh cargo shuyi check-keys
       - name: No key, no screen text in the code, and the rules kept pure
-        run: cargo shuyi lint
+        run: bash scripts/gate.sh cargo shuyi lint
       # A game with private files: no tracked file quotes a line of their
       # scripts or a row of their maps, and no job that checks them out
       # caches target/ or uploads an artifact `shuyi.ron` doesn't allow.

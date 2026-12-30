@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["3774"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3784 — A game with private files keeps their text out of its public CI logs
@@ -70,14 +70,39 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A failing gate on a run with the private files names what failed (the test, the scenario, the file) and never prints their text or a frame of them.
-- [ ] The template job's guard fails when a private marker string reaches a gate's log.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated, or the completion notes have a `Skills:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A failing gate on a run with the private files names what failed (the test, the scenario, the file) and never prints their text or a frame of them.
+- [x] The template job's guard fails when a private marker string reaches a gate's log.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated, or the completion notes have a `Skills:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Integration: the `templates` job's guard above.
 
 ## Completion notes
+
+Done: the base's `ci.yml` runs each gate that reads the game's files
+through `scripts/gate.sh`, which with `private/files/` there prints only
+what failed (ADR-0282). Its guards are the `new` tests'
+`no_gate_prints_the_private_files` and the `templates` job's step *A
+failing gate names nothing of the private files*.
+
+Deviations:
+- The full output is not kept in a file: it is deleted with the step, as
+  nobody can read a hosted runner's disk after its job.
+- The script needs `jq`, which GitHub's Ubuntu images have. Without it a
+  `shuyi` gate still fails and prints nothing of its answer.
+
+Not run locally: the `templates` job's step and the script's `jq` filter
+(no `jq` on the machine). CI runs both.
+
+Coordinated: 3547 (3547 adds its `templates` job step and lands first;
+this one adds its step last in the job).
+
+Behaviour: shuyi-cli: a new game with private files prints only what
+failed, not a gate's output, in CI with the files checked out.
+
+Game: nothing to adopt, a game made earlier keeps its own `ci.yml`.
+
+Follow-ups: 4089

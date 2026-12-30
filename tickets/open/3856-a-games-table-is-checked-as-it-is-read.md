@@ -50,8 +50,8 @@ None.
   finds as `ContentError`s. It runs wherever the format reads: load,
   import, `shuyi check` and hot reload. A file with a problem doesn't
   load, and a reload keeps the old value, as a parse error does today.
-- **Lines from 2247.** A problem is placed with 2247's `near()`, which
-  finds the entry in the text. A problem that can't be placed still names
+- **Lines from 2247.** A problem is placed with 2247's `ContentError::near`,
+  or `error::Entries` for an entry of a list keyed by `id:`. A problem that can't be placed still names
   the file.
 - **A format from a function:** a public type built from
   `fn(file, source) -> Result<T, Vec<ContentError>>`, for a table with a

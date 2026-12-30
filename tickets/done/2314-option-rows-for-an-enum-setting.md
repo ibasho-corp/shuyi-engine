@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2314 — Option rows for an enum setting
@@ -99,15 +99,15 @@ that moves its pin follows this one (game#1168).
 
 ## Acceptance criteria
 
-- [ ] A test builds a row from a three-value enum whose closures reach a
+- [x] A test builds a row from a three-value enum whose closures reach a
       field of the test game, steps it both ways and reads it back.
-- [ ] A test builds three rows in a loop, each capturing its own key, and
+- [x] A test builds three rows in a loop, each capturing its own key, and
       each reads and writes its own value.
-- [ ] `text_speed`, `motion` and `scale` are each one `OptionRow::choice`
+- [x] `text_speed`, `motion` and `scale` are each one `OptionRow::choice`
       call.
-- [ ] The options screen's tests and snapshots are unchanged.
-- [ ] The completion notes have the `Breaking:` line.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The options screen's tests and snapshots are unchanged.
+- [x] The completion notes have the `Breaking:` line.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -115,5 +115,77 @@ that moves its pin follows this one (game#1168).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`RowValue`'s variants, `Question::yes` and `Rows` hold `Rc<dyn Fn…>`,
+their constructors take closures, and `OptionRow::choice` is the one call
+for a setting of a few values. `text_speed`, `motion` and `scale` are each
+one call of it; hello-grid's map look row is too.
+
+Deviations:
+
+- "Compiles unchanged" (Scope, *For the game*) holds for functions and for
+  closures that read only what every game has. A closure that reads the
+  game's own type (`ctx.settings().game…`, `ctx.game…`) inside a `vec!`
+  of rows no longer infers the game, as a generic bound gives it no type
+  where a `fn` pointer did. The call names it:
+  `RowValue::<MyGame>::choice`. It has its own `Breaking:` line.
+- The options tests that built variants or a `Question` by hand now call
+  the constructors, and `copy = q` is `q.clone()`; what they assert and
+  every snapshot are unchanged.
+- Built on 4630's branch (`OptionRow::show_frame_rate`), which lands
+  first; its row calls `RowValue::toggle`.
+- `LevelSelect::with_options` takes a closure too, as `Rows` does.
+
+Docs: the book's saves and settings chapter and the `shuyi-screen` skill
+name `OptionRow::choice`. No ADR: `DebugEntry` already holds closures.
+
+The game: `gh search code --repo ibasho-corp/visions-of-shuyi` for
+`RowValue` finds its `crates/ui/src/screens/options.rs`, which game#1168
+rewrites.
+
+Game: game#1168
+
+Coordinated: told 2152, 2247, 2329, 2436, 2437, 3393, 4174 and 4630 before the first edit; 2323, 3811 and 3848 have no live worker and were not told. 4630 (lands first; this is built on its branch), 2329 (adds a bullet to the `shuyi-screen` skill and changes the painters, none of `options.rs` or `levels.rs`; the second to land merges)
+Coordinated: shared with 2323's run: this PR rewrites two sentences of its ticket, on `OptionRow::choice`
+
+Follow-ups: none
+
+Breaking: shuyi-ui: `RowValue`, `Question::yes`, `Rows`: they hold `Rc<dyn Fn…>`, so a variant or a `Question` built from a function pointer no longer compiles; call the constructor
+
+```migration
+since: 0.1.1
+what: Option rows hold closures, and their constructors are no longer const.
+old: "Question::yes: fn(&mut Ctx<G>) -> &'static str, Rows<G> = fn(&Ctx<G>) -> Vec<OptionRow<G>>"
+new: "Question::yes: Rc<dyn Fn(&mut Ctx<G>) -> &'static str>, Rows<G> = Rc<dyn Fn(&Ctx<G>) -> Vec<OptionRow<G>>>"
+before: |
+  const ROW: RowValue<MyGame> = RowValue::toggle(is_on, set_on);
+after: |
+  let row = RowValue::toggle(is_on, set_on);
+```
+
+Breaking: shuyi-ui: `Question`: it is `Clone` and no longer `Copy`
+
+```migration
+since: 0.1.1
+what: A Question is cloned, not copied.
+old: "Question<G>: Copy"
+new: "Question<G>: Clone"
+before: |
+  let again = question;
+  ask(question);
+after: |
+  let again = question.clone();
+  ask(question);
+```
+
+Breaking: shuyi-ui: `RowValue`'s constructors: a closure that reads the game's own settings or data may need the game named
+
+```migration
+since: 0.1.1
+what: A row constructor no longer infers the game for a closure that reads the game's own types.
+old: "RowValue::choice(values: fn, get: fn, set: fn)"
+new: "RowValue::choice(values: impl Fn, get: impl Fn, set: impl Fn)"
+before: |
+  RowValue::choice(values, |ctx| ctx.settings().game.look.index(), set)
+after: |
+  RowValue::<MyGame>::choice(values, |ctx| ctx.settings().game.look.index(), set)
+```
