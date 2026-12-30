@@ -379,6 +379,30 @@ fn pins_that_conflict_name_the_files_and_leave_the_checkout_where_it_was() {
     fs::write(scratch.public().join("private.d/notes.md"), "").unwrap();
     let error = scratch.fetch().unwrap_err();
     assert!(error.contains("holds only <branch>.rev"), "{error}");
+    // A file in the folder's place is no project without pin files.
+    fs::remove_dir_all(scratch.public().join("private.d")).unwrap();
+    fs::write(scratch.public().join("private.d"), "").unwrap();
+    let error = scratch.fetch().unwrap_err();
+    assert!(error.starts_with("private.d: "), "{error}");
+}
+
+#[test]
+fn the_checkout_goes_to_its_pin_from_past_it_and_from_a_deleted_branch() {
+    let scratch = Scratch::new("past");
+    let writer = scratch.commit("writer", "letter.txt", "dear");
+    let later = scratch.commit("writer", "letter.txt", "dearest");
+    scratch.write("private.d/writer.rev", &writer);
+    scratch.fetch().unwrap();
+    // It holds the pin, and more than the pin.
+    g(&scratch.private(), &["checkout", "-q", "--detach", &later]);
+    scratch.run(&Step::Resolve).unwrap();
+    assert_eq!(scratch.head(), writer);
+
+    // A new clone gets the commit though no branch has it any more.
+    g(&scratch.src(), &["push", "-q", "origin", ":writer"]);
+    fs::remove_dir_all(scratch.private()).unwrap();
+    scratch.fetch().unwrap();
+    assert_eq!(scratch.head(), writer);
 }
 
 #[test]
@@ -470,6 +494,10 @@ fn a_check_compares_with_the_base_pin_the_branch_began_from() {
         error.contains("isn't on the private branch artist"),
         "{error}"
     );
+    scratch.write("private.d/artist.rev", &"0".repeat(40));
+    let error = scratch.check("main").unwrap_err();
+    assert!(error.contains("checkout's history: push"), "{error}");
+    scratch.write("private.d/artist.rev", &side);
     assert!(scratch.check("nowhere").unwrap_err().contains("git said"));
 
     // A checkout of the last commit alone, as CI makes by default.
