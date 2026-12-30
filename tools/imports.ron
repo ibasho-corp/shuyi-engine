@@ -252,6 +252,7 @@
             path: "shuyi::ui::widgets",
             in: [
                 "examples/hello-grid/src",
+                "examples/hello-grid/tests/it/onebit.rs",
                 "site/snippets/src/frame.rs",
                 "site/content/learn/book/assets-and-formats.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
@@ -572,6 +573,11 @@
             path: "shuyi_core::rng::mix_at",
             in: ["skills/shuyi-procgen"],
             why: "the seed mixer a level generator draws a floor's seed with: no rule of play names it",
+        ),
+        (
+            path: "shuyi::ui::platform_facts::ScreenColor",
+            in: ["examples/hello-grid/src/tools.rs"],
+            why: "whether a screen has colours, which the example's Harness on a black and white target sets as that target's backend does: a game's screens ask `ctx.widget_look()`",
         ),
         (
             path: "shuyi::ui::PlatformFacts",

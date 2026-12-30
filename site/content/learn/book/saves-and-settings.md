@@ -48,7 +48,7 @@ whose shape has changed? Reading it anyway can give nonsense without any error.
 {% end %}
 
 A save names the version of its format. A build reads only saves of its own version, and
-tells another's from its own, rather than reading it wrong. Here is a whole one, the
+tells another's apart, rather than reading it wrong. Here is a whole one, the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}
