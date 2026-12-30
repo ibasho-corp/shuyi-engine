@@ -157,7 +157,7 @@ struct Sheet {
 
 type Values = BTreeMap<(u32, u32), Value>;
 
-/// A cell: its text, or why it isn't read.
+/// A cell: its text, never empty, or why it isn't read.
 type Value = Result<String, &'static str>;
 
 /// A column of the table: where it is, and its header's text.
@@ -181,7 +181,7 @@ fn rows<R: DeserializeOwned>(
         let Ok(at) = columns.binary_search_by_key(&column, |c| c.at) else {
             continue;
         };
-        if row > header_row && !value.as_ref().is_ok_and(String::is_empty) {
+        if row > header_row {
             let cells = below
                 .entry(row)
                 .or_insert_with(|| vec![&empty; columns.len()]);
@@ -231,7 +231,6 @@ fn columns<'s>(
     let header = sheet.cells.range((header_row, 0)..=(header_row, u32::MAX));
     for (&(_, at), value) in header {
         match value {
-            Ok(text) if text.is_empty() => {}
             Ok(name) => {
                 if columns.iter().any(|c| c.name == name) {
                     let why = "the header names this column twice";
