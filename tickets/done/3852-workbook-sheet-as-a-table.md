@@ -149,6 +149,8 @@ feature brings `wasm-bindgen` into a web build.
   element left open, a cell within a cell) and says where the ODS error
   cells are, which `calamine` reads as their text.
 
+Size: 2,050 counted lines, over 1,500: the code (about 880) needs its tests, which are half, and neither format is of use without the other.
+
 Behaviour: none. A new format behind a new feature.
 Skills: none, no skill lists the formats a game's table may be in but the
 private files' leak check, which reads text files only.

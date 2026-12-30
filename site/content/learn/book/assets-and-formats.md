@@ -96,10 +96,11 @@ for the plan by its id, the file's path with or without its extension:
 `Ron::<Plan>::new()` makes the format that reads a `Plan` from RON.
 
 The same kind can come from JSON, CSV or a workbook's sheet: turn on the `json`, `csv`
-or `workbook` feature of `shuyi-assets`, and register `Json::<Plan>::new()`, or, for
-rows (`From<Vec<Row>>`), `Csv::<Plan, Row>::new()` or `Workbook::<Plan, Row>::new()`
-(modules `json`, `csv`, `sheet` of `shuyi::assets`) beside the RON one. The engine's
-own files stay RON, and the formats page says [how a sheet is
+or `workbook` feature of `shuyi-assets`, and register `Json::<Plan>::new()`
+(`shuyi::assets::json::Json`) or, for rows (`From<Vec<Row>>`), `Csv::<Plan, Row>::new()`
+(`shuyi::assets::csv::Csv`) or `Workbook::<Plan, Row>::new()`
+(`shuyi::assets::sheet::Workbook`) beside the RON one. The engine's own files stay RON;
+see [how a sheet is
 chosen](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#a-sheet-of-a-workbook).
 
 {% newcomer(to="rust", topic="`let mut`") %}

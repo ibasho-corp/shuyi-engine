@@ -104,6 +104,10 @@
             why: "a table of the game's own kind read from CSV or TSV rows (`Csv<T, R>`), behind the assets' `csv` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
+            path: "shuyi::assets::sheet",
+            why: "a table of the game's own kind read from a sheet of an XLSX or ODS workbook (`Workbook<T, R>`), behind the assets' `workbook` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
+        ),
+        (
             path: "shuyi::assets::palette",
             in: ["examples/hello-grid", "site/snippets/src/screens.rs"],
             why: "the palette file, which a game's loading and its tools read: no screen names it",
