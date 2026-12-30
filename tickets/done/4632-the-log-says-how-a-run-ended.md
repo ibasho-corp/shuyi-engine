@@ -84,17 +84,10 @@ the last line has that as a cause of its own; if not, 4633 adds the cause.
 
 ## Open questions
 
-- [x] fact: does the wait for the pacer ever make a gap over 2 s? No: a cap
-  is at least 15 frames a second. settled by doc: `crates/ui/src/frame_cap.rs`
-  (`MIN_FPS`).
-- [x] technical: how is a file from before this change told apart, when the
-  engine's version in its first line is the same until a release? settled by
-  agent: the first line of a run that writes a last line ends with
-  `, says how it ends`.
-- [x] technical: what of a capture run, which installs the same log? settled
-  by agent: it promises no last line, writes none and doesn't look.
-- [x] technical: is a slow load a stop? settled by agent: no, a stop is one
-  in the middle of a run, so only frames of the running game are measured.
+- Q1 [fact] Does the wait for the pacer ever make a gap over 2 s? | default: no | settled by doc: `crates/ui/src/frame_cap.rs` (`MIN_FPS`, 15 frames a second)
+- Q2 [technical] How is a file from before this change told apart, when the engine's version is the same until a release? | default: by its first line's words | settled by agent: Completion notes, *Deviations*
+- Q3 [technical] What does a capture run, which installs the same log, write? | default: no last line, and no look | settled by agent: Completion notes, *Deviations*
+- Q4 [technical] Is a slow load a stop? | default: no, only the running game's | settled by agent: Completion notes, *Deviations*
 
 ## Acceptance criteria
 
