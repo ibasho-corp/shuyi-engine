@@ -138,32 +138,40 @@ fn the_action_installs_the_shuyi_cargo_lock_pins() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-#[test]
-fn the_action_merges_the_pin_files_of_a_game_that_cant_be_built() {
-    let dir = scratch("action-pins");
+/// A game in `dir` whose program can't be built, its private checkout at the
+/// base pin, and a pin file of each of the branches `artist` and `writer`,
+/// each of which wrote the file `changes` names for it.
+fn pinned_game(dir: &Path, changes: [&str; 2]) {
     let remote = dir.join("remote");
     fs::create_dir_all(remote.join("files")).unwrap();
     git(&remote, &["init", "-q", "--initial-branch=main"]);
     git(&remote, &["config", "commit.gpgsign", "false"]);
-    let commit = |file: &str| {
-        fs::write(remote.join("files").join(file), file).unwrap();
+    let commit = |file: &str, text: &str| {
+        fs::write(remote.join("files").join(file), text).unwrap();
         git(&remote, &["add", "--all"]);
-        git(&remote, &["commit", "-q", "-m", file]);
+        git(&remote, &["commit", "-q", "-m", text]);
         git(&remote, &["rev-parse", "HEAD"])
     };
-    let base = commit("title.txt");
+    let base = commit("title.txt", "title");
     fs::create_dir_all(dir.join("private.d")).unwrap();
     fs::write(dir.join("private.rev"), &base).unwrap();
-    for branch in ["artist", "writer"] {
+    for (branch, file) in ["artist", "writer"].into_iter().zip(changes) {
         git(&remote, &["switch", "-q", "-c", branch, "main"]);
-        let head = commit(&format!("{branch}.txt"));
+        let head = commit(file, branch);
         fs::write(dir.join(format!("private.d/{branch}.rev")), head).unwrap();
     }
     // As actions/checkout leaves it.
-    let private = dir.join("private");
-    git(&dir, &["clone", "-q", "remote", "private"]);
-    git(&private, &["checkout", "-q", "--detach", &base]);
+    git(dir, &["clone", "-q", "remote", "private"]);
+    git(
+        &dir.join("private"),
+        &["checkout", "-q", "--detach", &base],
+    );
 
+    // What the step runs through, as the base template has it.
+    let gate = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../templates/shuyi-default/base/scripts/gate.sh");
+    fs::create_dir_all(dir.join("scripts")).unwrap();
+    fs::copy(gate, dir.join("scripts/gate.sh")).unwrap();
     fs::write(dir.join("Cargo.toml"), "this game can't be built").unwrap();
     fs::write(
         dir.join("shuyi.ron"),
@@ -179,6 +187,13 @@ fn the_action_merges_the_pin_files_of_a_game_that_cant_be_built() {
 )"#,
     )
     .unwrap();
+}
+
+#[test]
+fn the_action_merges_the_pin_files_of_a_game_that_cant_be_built() {
+    let dir = scratch("action-pins");
+    pinned_game(&dir, ["artist.txt", "writer.txt"]);
+    let private = dir.join("private");
     let (passed, said) = run(&dir, "Merge the pin files");
     assert!(passed, "{said}");
     for file in ["title.txt", "artist.txt", "writer.txt"] {
@@ -186,5 +201,16 @@ fn the_action_merges_the_pin_files_of_a_game_that_cant_be_built() {
     }
     assert!(!dir.join("cargo.txt").exists(), "it ran cargo");
     assert!(!dir.join("private-files-key").exists(), "it left the key");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_action_names_no_private_file_when_the_pins_conflict() {
+    let dir = scratch("action-conflict");
+    pinned_game(&dir, ["secret-ending.txt", "secret-ending.txt"]);
+    let (passed, said) = run(&dir, "Merge the pin files");
+    assert!(!passed, "{said}");
+    assert!(said.contains("Its output is withheld"), "{said}");
+    assert!(!said.contains("secret-ending"), "{said}");
     fs::remove_dir_all(&dir).unwrap();
 }

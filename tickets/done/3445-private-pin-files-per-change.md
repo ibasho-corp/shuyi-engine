@@ -145,7 +145,9 @@ the checkout at the base pin merged with each pin file
 (`crates/cli/src/private_assets/pins.rs`, ADR-0280). The template's action
 merges the pin files with the engine's own `shuyi`, which it installs from
 what `Cargo.lock` pins, and only while there are some. `private-fold.yml`
-folds after a merge to `main`.
+folds after a merge to `main`. The action runs that merge through
+`scripts/gate.sh` (3784), so a conflict's private file names stay out of a
+public log.
 
 Deviations:
 

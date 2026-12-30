@@ -182,7 +182,9 @@ runs:
         # GitHub's host key (https://api.github.com/meta, `ssh_keys`).
         echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$known"
         export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$known' -o StrictHostKeyChecking=yes"
-        "$TOOLS/shuyi" private-assets --resolve
+        # A merge that fails names private files, and the log is public
+        # (the engine's ADR-0282).
+        bash scripts/gate.sh "$TOOLS/shuyi" private-assets --resolve
     - name: Count the private files
       if: steps.plan.outputs.rev != ''
       shell: bash

@@ -52,7 +52,9 @@ Nothing in them is about that game.
    pin files it fetches every branch's history, installs `shuyi-cli` with
    `cargo install` from the source and version `Cargo.lock` pins, and runs
    `private-assets --resolve` with the key in that step alone. It never
-   runs `cargo shuyi`, whose program embeds the files not there yet.
+   runs `cargo shuyi`, whose program embeds the files not there yet. It
+   runs through `scripts/gate.sh` (ADR-0282): a conflict names private
+   files, and the log is public.
 7. **`private-fold.yml`** runs after a push to `main` that changes the pin
    files. It folds, commits and pushes with the workflow's own token.
 
