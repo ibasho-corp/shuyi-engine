@@ -246,7 +246,7 @@ The plan of the player's Mute in background, kept here so that nothing is
 lost (its other half, fewer frames in the background, is 4627). If no
 ticket has taken it when this one starts, write it first (the
 `write-ticket` skill: After MVP, a feature, `blocked_by: []`, since it
-doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
+doesn't need `lifecycle.js`), and delete this section. The clauses of 4344,
 2351 and 3358 that name 3043 then name it instead.
 
 - **The player's Mute in background:**
@@ -260,8 +260,8 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
   - The toy (`crates/ui/src/toy.rs`) shows the row after the sound volume.
     An older record loads the game's default.
 - **Its clauses with other tickets:**
-  - 2110: if done, the `()` form raises its `VERSION` for the field and
-    adds a fixture; if not, the field is in 2110's version 1.
+  - 4344: if done, the `()` form raises its `VERSION` for the field and
+    adds a fixture; if not, the field is in 4344's version 1.
   - 2351: if done, the row's English goes in the engine's built-in text;
     if not, in the toy's `en.ron`, and 2351 moves it.
   - 3358: if done, a game paused and muted while unfocused holds its audio

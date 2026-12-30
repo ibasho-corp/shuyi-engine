@@ -34,11 +34,17 @@ this game builds with, read:
   `ctx.platform.can_quit()`. Screens read the facts; the rules crate
   never does.
 
+## Saves
+
+A type the game saves has a `VERSION`, raised for any change to its
+form, an `upgrade` for older saves, and a `check_saved_forms` test
+(`shuyi-test`).
+
 ## The gates
 
 Tests are the review, and a change is done when its scenarios pass.
-Read `cargo shuyi verify --guide` first: what the game is, its controls,
-how it is won and lost, and its scenarios, from `play.ron`. Add a
+Read `cargo shuyi verify --guide` first: the game, its controls, how it
+is won and lost, and its scenarios, from `play.ron`. Add a
 scenario there for each thing the game must do. The game is finished
 when `cargo shuyi verify --complete` passes: it checks `play.ron`'s
 `ship:` bar, each part missing with a code `cargo shuyi explain` reads.
@@ -59,9 +65,8 @@ where `shuyi.ron` names it (`rules`, as a grid game's does; else it says
 so in its `limits`).
 CI (`.github/workflows/ci.yml`) runs the full list on every pull
 request: the workspace's clippy and tests, `verify`, `check`, `check
---target all` (read its warnings too), `check-keys` and `lint`. Run one
-of them here to reproduce its failure. Never weaken a gate to pass it:
-fix the code (`shuyi-gates`).
+--target all` (read its warnings too), `check-keys` and `lint`. Never
+weaken a gate to pass it: fix the code (`shuyi-gates`).
 
 ## Looking things up
 

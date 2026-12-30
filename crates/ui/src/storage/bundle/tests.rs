@@ -1,5 +1,5 @@
 use super::*;
-use crate::storage::{FaultyStorage, MemoryStorage};
+use crate::storage::{FaultyStorage, Kept, KeptSave, MemoryStorage};
 use proptest::prelude::*;
 use shuyi_assets::format::Formats;
 use shuyi_core::made::{ContentHash, Part};
@@ -743,4 +743,67 @@ proptest! {
     fn the_format_never_panics_on_any_bytes(bytes in prop::collection::vec(any::<u8>(), 0..200)) {
         let _ = SaveBundleRon.decode(&AssetPath::new("x.ron"), &bytes, &DecodeCx::new());
     }
+}
+
+/// [`Slot`] with its version 2 read, whose gold was `coins`.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Chain {
+    version: u32,
+    gold: u32,
+}
+
+impl SaveFormat for Chain {
+    const NAME: &str = "Slot";
+    const VERSION: u32 = 3;
+    const OLDEST: u32 = 2;
+
+    fn upgrade<'de, D: serde::Deserializer<'de>>(_: u32, from: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename = "Slot")]
+        struct V2 {
+            coins: u32,
+        }
+        let gold = V2::deserialize(from)?.coins;
+        Ok(Self { version: 3, gold })
+    }
+}
+
+#[test]
+fn an_older_save_the_format_reads_is_written_as_it_is_and_read_as_the_new() {
+    let old = "(version:2,coins:10)";
+    let bundle = SaveBundle::new(
+        fixture_made(),
+        [
+            ("a", old),
+            ("b", "(version:1,coins:10)"),
+            ("c", "(version:4)"),
+            ("d", "(version:2,gold:10)"),
+            ("e", "(version:3,gold:10)"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect(),
+    );
+    let mut storage = MemoryStorage::new();
+    let check = FormatCheck::<Chain>::new(|_| true);
+    let plan = plan_import(&bundle.to_text(), &storage, &check, &fixture_made()).unwrap();
+    let verdicts: Vec<Verdict> = plan.entries.iter().map(|entry| entry.verdict).collect();
+    assert_eq!(
+        verdicts,
+        [
+            Verdict::Migratable { from: 2, to: 3 },
+            Verdict::Incompatible { found: 1, wants: 3 },
+            Verdict::Incompatible { found: 4, wants: 3 },
+            Verdict::Unreadable,
+            Verdict::Ready,
+        ]
+    );
+    let applied = apply(&plan, &mut storage, |_| true).unwrap();
+    assert_eq!(applied.written, ["a", "e"]);
+    assert_eq!(storage.read("a").unwrap().as_deref(), Some(old));
+    let gold = Chain {
+        version: 3,
+        gold: 10,
+    };
+    assert_eq!(KeptSave::new("a").read(&storage), Kept::Save(gold));
 }

@@ -55,11 +55,11 @@ None.
   and `is_repeatable` is a keymap error (a latched repeat would never
   stop).
 - **The player's settings**, in the engine's `Settings` and its saved
-  form (old saves read as the defaults; if 2110 is done, each versioned
+  form (old saves read as the defaults; if 4344 is done, each versioned
   settings form this changes, the engine's `()` settings and the grid
   template's, raises its `VERSION`, reads the old version by
-  `Self::deserialize` in `Migrate::upgrade`, and adds a `v<N>_*.ron`
-  fixture, written by this build, beside the old ones; if not, 2110's
+  `Self::deserialize` in `SaveFormat::upgrade`, and adds a `v<N>_*.ron`
+  fixture, written by this build, beside the old ones; if not, 4344's
   version 1 holds them):
   - `toggled`: the names of the actions the player set to toggle (by
     name, as the saved bindings are);
@@ -113,7 +113,7 @@ None.
 
 1. Read the `input-actions` skill, `InputState` (with 2411's
    `release_all`), `Keymap`, `RepeatDef` and `Settings`. Check whether
-   2110, 2314, 2340 and 2351 are done.
+   4344, 2314, 2340 and 2351 are done.
 2. Add `can_toggle` and the keymap check.
 3. Add the settings and their saved form.
 4. Add latching, latches in `forget_held` and `set_player_input`.
@@ -129,7 +129,7 @@ None.
       game's, by the preset's numbers, under a scripted held key.
 - [ ] A longer chord window lets a chord through that the game's window
       misses.
-- [ ] Settings saved before this ticket load with the defaults (if 2110
+- [ ] Settings saved before this ticket load with the defaults (if 4344
       is done, the old fixtures in each changed form's
       `tests/saves/settings/` still read).
 - [ ] A keymap with an action both toggled and repeatable fails to load,

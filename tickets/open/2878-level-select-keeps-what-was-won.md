@@ -50,7 +50,7 @@ of Shuyi doesn't use this screen.
 
 **The class:** every place in the engine's screens that reads a stored
 value it can't use and then writes over it. The settings, the key
-bindings and the profile list are 2110's.
+bindings and the profile list are 4344's.
 
 Amended 2026-12-22 (audit): the save holds the opened levels beside the won ones, since the won ones alone close a level when an update puts one before it, and a profile switch reads the progress again.
 
@@ -62,7 +62,7 @@ None.
 
 **In:**
 - **An unusable save is kept.** Text of another version, or damaged, is
-  copied to the same key with `-refused` added (2110's rule) before the
+  copied to the same key with `-refused` added (4344's rule) before the
   next write, with a warning in the log. If the copy fails, nothing is
   written. A save that can't be read at all still writes nothing.
 - **The save holds two sets, the levels won and the levels opened.** Each
@@ -92,10 +92,11 @@ None.
 - The box pusher gives its levels' file names as ids and shows a short
   ending. Its chapter 7 and the questions and exercise in it follow
   (`cargo xtask tutorial-steps`, ADR-0168).
-- **Either order with 2110:** if 2110 is done, `LevelProgress` reads
-  version 1 through `Migrate`, gets fixtures of both versions, and uses
-  its code for the copy. If not, read version 1 by hand and write the copy
-  here, and 2110 moves both onto its own.
+- **From 2110 (done):** `LevelProgress` reads version 1 through
+  `SaveFormat::upgrade` (`crates/core/src/save.rs`), with fixtures of both
+  versions run through `check_saved_forms`.
+- **Either order with 4344:** if 4344 is done, use its code for the copy.
+  If not, write the copy here, and 4344 moves it onto its own.
 - **From 4316 (done):** read and write the progress through a
   `KeptSave<LevelProgress>` (`crates/ui/src/storage/kept.rs`), kept in the
   screen from the read to the writes, and call its `allow_overwrite` only
@@ -108,8 +109,8 @@ None.
 **Out (do not do):**
 - Save slots and checkpoints: 3276 and 3611.
 - A level's score, stars or best time.
-- A cutscene that changed under a saved position in it: 2110's docs name
-  it as a limit.
+- A cutscene that changed under a saved position in it: `shuyi_core::save`'s
+  docs name it as a limit.
 
 **Estimated size:** about 800 lines (code 280, tests 370, docs 150).
 

@@ -1107,7 +1107,8 @@ is done.
 | Ticket | What |
 | ------ | ---- |
 | 3045 (done) | Saves that survive a power cut: flushed writes and the last good copy kept |
-| 2110 | Save migrations: an opt-in chain of steps from older versions, and the engine's own records on it (after 4316) |
+| 2110 | Save migrations: an opt-in chain of typed steps from older versions (after 4316) |
+| 4344 | The engine's own records read their older versions, and one it can't read is kept aside (after 2110) |
 | 2111 (done) | Stamped records: the engine, the game and the content that made a record or a save |
 | 2228 (done) | `Bundle::versions`: every layer's copy of a file, for loaders that merge layers |
 | 2229 (done) | Import settings beside any file and per folder |
@@ -1194,7 +1195,8 @@ stays first):
 1. What lets the rest be checked: 2514, 2116, 2020, 2524, 2111
    and 2518 (which waits for 2111).
 2. What keeps players' data safe, before the game ships on Steam
-   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046 and 2110.
+   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046, 2110
+   and 4344.
 3. The rest, a group at a time, each in the order of its table. The
    shipping group goes with 3004 (done), and 2112 (done) came before 3009.
 

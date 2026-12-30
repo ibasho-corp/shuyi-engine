@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["4316"]
 nick_input: none
 completed:
@@ -406,3 +406,10 @@ fixtures aside.
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*
+
+## Progress
+
+- Split at the **Split:** point: the engine's own records are 4344.
+- Chain in `shuyi_core::save`, `read_save` and `check_saved_forms` on it,
+  `KeptSave` and `Verdict::Migratable`, the ADR (0287), book, skills and
+  template: done, tests pass. Next: the gates, the notes, the PR.

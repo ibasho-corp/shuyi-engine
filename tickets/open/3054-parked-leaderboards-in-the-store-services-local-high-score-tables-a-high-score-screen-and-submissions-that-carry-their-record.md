@@ -175,8 +175,9 @@ None.
       with, as on an arcade machine (profile ids are never reused,
       `Profiles::add`);
     - the file implements `SaveFormat` (`"Leaderboard"`, 1;
-      `crates/core/src/save.rs`), and 2110's `Migrate` with a golden
-      fixture if 2110 is done (if not, 2110 adds them when it lands);
+      `crates/core/src/save.rs`), with a `v1_*.ron` fixture
+      and a `check_saved_forms` test (a later version reads this one
+      through `SaveFormat::upgrade`, 2110, done);
     - an unreadable file answers `Failed` and is never written over;
     - records are not kept.
   - `MemoryLeaderboards`, for tests, the Harness, replays, bots and

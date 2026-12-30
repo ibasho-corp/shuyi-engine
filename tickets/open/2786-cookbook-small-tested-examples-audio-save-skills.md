@@ -208,11 +208,9 @@ None.
   `allow_overwrite` when the player starts over) and check it with
   `shuyi::assets::ron::check_saved_forms`, as the book's saves chapter
   does. The `shuyi-test` skill already shows the test: link it.
-- **Either order with 2110:** if 2110 is done, `shuyi-save` teaches its
-  migration chain and golden fixtures, and a `save_migrate` recipe
-  shows one step; if not, `shuyi-save` says a save of another version is
-  refused today and that migrations wait for 2110 (2110 adds that
-  section and the recipe).
+- **From 2110 (done):** `shuyi-save` teaches the migration chain
+  (`SaveFormat::OLDEST` and `upgrade`, ADR-0287) and its golden fixtures,
+  and a `save_migrate` recipe shows one step.
 - No change to any engine crate's public API. A recipe that finds a gap
   writes a ticket (the `write-ticket` skill) and is left out.
 
