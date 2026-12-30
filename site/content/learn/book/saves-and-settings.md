@@ -309,7 +309,7 @@ screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` h
 `OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
 `OptionRow::choice` is the row for your own few-valued setting.
 
-What the game does while its window has no focus is the game's choice, not the player's.
+What the game does while its window has no focus is the game's choice.
 By default it runs on, with sound. To pause or go quiet, it says so in its
 `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
@@ -321,7 +321,7 @@ another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path). Over other screens nothing opens.
-To do more, `.on_system(hook)` hears `SystemEvent::FocusLost`.
+`.on_system(hook)` hears `SystemEvent::FocusLost`.
 
 ## Files the player keeps
 
