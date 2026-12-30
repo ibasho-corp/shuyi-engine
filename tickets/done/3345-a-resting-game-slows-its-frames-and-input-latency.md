@@ -348,3 +348,28 @@ Guard: `a_rest_starts_and_ends_exactly_as_the_rule_says` (a property over any fr
 Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (as above); 2558 (told, no answer).
 
 Follow-ups: none
+
+## Progress
+
+A checkpoint for the worker that takes this over. This commit is local, not
+pushed; the ticket lint fails a done ticket with this section, so delete it
+before any push.
+
+- Done: the ticket, and `main` at 569ae9217 merged (4630 and 2794). #1219 is at
+  523deb173. The fast gates, the brief's extra checks, and clippy and the tests
+  of the four crates passed here.
+- CI run 52784589141 on 523deb173: `sound-parity` failed on two Windows cells,
+  `own:cpu_ms` (0.541 of the reference's, limit 0.5) and `own:latency_ms`
+  (inconclusive, spread 0.353, limit 0.3). `coverage` was still pending; no
+  other check had failed. The run on 43f172066, before the merge, passed.
+- Not known: whether the sound failure is the runner's noise. This branch
+  changes no sound file, but it changes `crates/app/src/{backend,lib,pacing}.rs`.
+- Next: record the Windows sound anew with `gh run rerun --job 163382434508`
+  (it runs `sound-parity` after it). It answered "cannot be rerun" six times
+  while the run was in progress; try once the run has ended. If the same cells
+  fail again, look for a cause here.
+- Next, once green: post the one CodeRabbit review request (not posted yet),
+  and try to bind #1219 for Auto-fix (`bind_pr` failed four times: "could not
+  read it as an open pull request").
+- 4627 (#1210) was open at the last look: the notes above say what the second
+  to land combines.
