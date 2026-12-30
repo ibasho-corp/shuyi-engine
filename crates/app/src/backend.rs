@@ -589,7 +589,7 @@ fn draw_centred(texture: &Texture2D, scale: ScaleMode, stretch: &mut Stretch) ->
             params,
         );
     } else {
-        stretch.draw(picture, placed, dpi, |_| {
+        stretch.draw(picture, placed, dpi, BLACK, |_| {
             let s = placed.draw_scale as f32;
             let params = DrawTextureParams {
                 dest_size: Some(vec2(texture.width() * s, texture.height() * s)),

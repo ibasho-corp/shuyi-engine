@@ -118,10 +118,9 @@ None.
   reload errors.
 - Changing how anything is drawn. The counts describe today's renderer.
 
-**Either order with 4628** (the clear colour costs no quad): if 4628 is
-done, no frame has the clear rectangle: take it out of each count worked
-out here, and add one quad for each black bar around the console. If not,
-the counts are as written, and 4628 lowers them.
+**From 4628 (done):** no frame has the clear rectangle: take it out of each
+count worked out here, and add one quad for each black bar around the
+console (none at a fraction of a pixel).
 
 **Either order with 3228:** if 3228 is done, the `lights` frame of the
 stress example draws its images through 3228's light material: its
