@@ -225,17 +225,6 @@ impl Page {
         }
         self.skyline = merged;
     }
-
-    /// Copies `image` onto the page with its top-left corner at `(x, y)`.
-    fn blit(&mut self, image: &Image, x: u32, y: u32) {
-        let row = image.width as usize * 4;
-        let page_row = self.image.width as usize * 4;
-        for r in 0..image.height as usize {
-            let from = r * row;
-            let to = (y as usize + r) * page_row + x as usize * 4;
-            self.image.rgba[to..to + row].copy_from_slice(&image.rgba[from..from + row]);
-        }
-    }
 }
 
 /// Images packed into pages ([module docs](self)): build one with
@@ -339,7 +328,7 @@ impl Atlas {
         });
         let on = &mut self.pages[page];
         on.raise(x, size.0, y + size.1);
-        on.blit(image, x, y);
+        on.image.blit(image, (x, y));
         let placed = Placed {
             page,
             rect: ImageRect {

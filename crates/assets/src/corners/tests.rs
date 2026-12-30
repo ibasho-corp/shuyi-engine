@@ -17,23 +17,12 @@ fn tile(w: u32, h: u32) -> Image {
     tile
 }
 
-/// The `size` picture of `image` at `at`.
-fn crop(image: &Image, at: (u32, u32), size: (u32, u32)) -> Image {
-    let rows = (at.1..at.1 + size.1).map(|y| (y * image.width + at.0) as usize * 4);
-    let rgba = rows
-        .flat_map(|i| image.rgba[i..i + size.0 as usize * 4].to_vec())
-        .collect();
-    Image {
-        width: size.0,
-        height: size.1,
-        rgba,
-    }
-}
-
 /// Mix `m`'s picture of `sheet`, whose pictures are `size`.
 fn picture(sheet: &Image, size: (u32, u32), m: u8) -> Image {
     let at = sheet_rect((0, 0), size, m);
-    crop(sheet, (at.x, at.y), size)
+    sheet
+        .crop(ImageRect::cell((0, 0), size, (at.x, at.y)))
+        .unwrap()
 }
 
 fn is_in(picture: &Image, x: u32, y: u32) -> bool {
@@ -322,7 +311,9 @@ fn a_recipe_is_read_and_makes_its_sheet() {
     assert_eq!((at.at, at.size), ((24, 0), (24, 24)));
     let foam = Rim::new([0xE8, 0xF4, 0xFF], RimSide::Outside).with_width(2);
     assert_eq!((*wobble, *rim), (Some(Wobble::new(7)), Some(foam)));
-    let shifted = crop(&tile(48, 24), (24, 0), (24, 24));
+    let shifted = tile(48, 24)
+        .crop(ImageRect::cell((1, 0), (24, 24), (0, 0)))
+        .unwrap();
     let want = generate(&shifted, *wobble, *rim).unwrap();
     assert_eq!(recipe.sheet(pictures), Ok(want));
     // Left out, the wobble and the rim are none.
@@ -398,7 +389,14 @@ fn turned(picture: &Image, times: u32) -> Image {
 /// Five `n × n` pieces, each its own: `tile` shifted by the piece's place.
 fn five_pieces(n: u32) -> [Image; 5] {
     let all = tile(n * 5, n);
-    core::array::from_fn(|i| crop(&all, (n * u32::try_from(i).unwrap(), 0), (n, n)))
+    core::array::from_fn(|i| {
+        all.crop(ImageRect::cell(
+            (u32::try_from(i).unwrap(), 0),
+            (n, n),
+            (0, 0),
+        ))
+        .unwrap()
+    })
 }
 
 #[test]
