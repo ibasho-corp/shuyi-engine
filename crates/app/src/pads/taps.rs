@@ -1,4 +1,4 @@
-//! The presses and releases a pad made between two reads (ticket 2437), so a
+//! The presses and releases a pad made between two reads, so a
 //! button tapped inside one long frame is still heard. A state says what is
 //! held now; only the changes in between say what happened before.
 
