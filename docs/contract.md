@@ -687,6 +687,7 @@ Refuses:
 
 ```text
 shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
+shuyi playtest --merge <report>... [--report <file>] [--history <dir> | --no-history] [--brief]
 ```
 
 Each of the game's named bots (its entrants) plays N tries from the same
@@ -729,8 +730,19 @@ to turn 200, unless it says):
 - `--history <dir>`: the history's folder.
 - `--no-history`: keeps none.
 - `--brief`: leaves out the line per try.
+- `--merge <report>...`: plays nothing. It reads the `--report` files of
+  one stage's run split into seed ranges (`--seed 0 --tries 50`, then
+  `--seed 50 --tries 50`) and judges their tries once, in seed order, by
+  the first file's checks, so the checks, counts and `blocked` are those
+  of one run. The summary items come from the game's plan, a try's time
+  is weighted by each part's tries, `seconds` is summed, and `asked`
+  has the first seed, all the tries and the first file's date and
+  commit. It is one history record, its `--report` merges again, and
+  only the last part may be one `--time` cut: a limit says what it lacks.
+  Give it no flag that says how to play.
 
-Answers: every entrant's seconds per try, to the microsecond, and each
+Answers: `asked`, how the run was asked for (`turns`, `seed`, `tries`,
+the game's `start` options, `date` and `commit`); every entrant's seconds per try, to the microsecond, and each
 stage's wall time (`seconds`, to the millisecond) and `tries_played`:
 the times change with the machine, and are never part of the report.
 Each entrant's line carries the
@@ -756,7 +768,14 @@ and no record.
 
 Refuses:
 
-- `SH3004`: a history folder that can't be written.
+- `SH0001`, for `--merge`, naming the part (its number and file): a file
+  that isn't a playtest report, has no result, no `asked` (an older
+  `shuyi`: run it again), several stages (`--every-stage`) or tries other
+  than it says it ran; parts that differ in the contract's version, the
+  stage, the entrants, the turn cap, the start options, the checks or the
+  commit; a seed in two parts; seeds no part has.
+- `SH3004`: a history folder that can't be written, or a report `--merge`
+  can't read.
 
 ### `autobalance`
 
