@@ -146,7 +146,7 @@ impl Run {
 }
 
 #[test]
-fn a_still_game_rests_from_the_policys_frame_on() {
+fn a_still_game_rests_from_its_set_frame_on() {
     let mut run = Run::new(Rest::DEFAULT);
     assert_eq!(run.until_rest(), 60);
     assert_eq!(run.frames(200), [Some(20); 200]);

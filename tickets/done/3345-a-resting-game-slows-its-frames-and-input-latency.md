@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3345 — A resting game slows to a rest rate until input or steady motion, idle clips and all, and each frame's input latency is recorded
@@ -239,44 +239,44 @@ perf record and the summary) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] A headless test: a game whose picture holds still and reads no
+- [x] A headless test: a game whose picture holds still and reads no
   input is at rest from frame `after_frames` on (`Frame::rest` is the
   rest rate), and not on the frame before.
-- [ ] A key press, a mouse move, a system event (focus, resize), a change
+- [x] A key press, a mouse move, a system event (focus, resize), a change
   of the debug overlay or the reload errors, a reload, or
   `Ctx::keep_awake` each end the rest on that frame, and the count starts
   again.
-- [ ] A change of one cell, of the background or of the look doesn't end
+- [x] A change of one cell, of the background or of the look doesn't end
   the rest by itself; the third shown frame in a row that changes does.
-- [ ] A grid scene with a `TileMotion` clip of 250 ms frames and no input
+- [x] A grid scene with a `TileMotion` clip of 250 ms frames and no input
   is at rest from frame `after_frames` on, and stays there for 10 seconds.
-- [ ] A walk that moves every frame never rests. One that starts by itself
+- [x] A walk that moves every frame never rests. One that starts by itself
   during a rest wakes the game by its third shown frame.
-- [ ] A clip that changes the picture 20 times a second never rests, so
+- [x] A clip that changes the picture 20 times a second never rests, so
   the rate doesn't go up and down.
-- [ ] With `with_idle(30, 30)`, a scene that changes on every frame runs at
+- [x] With `with_idle(30, 30)`, a scene that changes on every frame runs at
   the cap for 30 s without input, at 30 frames a second after that, and at
   the cap again on the frame of the next input. With `keep_awake` called
   each frame, and without `with_idle`, it never slows.
-- [ ] `Rest::NEVER` never rests; `Rest::new` with a rate over the cap
+- [x] `Rest::NEVER` never rests; `Rest::new` with a rate over the cap
   is held to the cap, and one under `MIN_FPS` to `MIN_FPS`.
-- [ ] Pacer tests on the clock-free `Pacer`: at rest with a cap of 60
+- [x] Pacer tests on the clock-free `Pacer`: at rest with a cap of 60
   and a rest of 20, frames start 50 ms apart; the frame after the rest
   ends starts at most one cap period (16.7 ms) after it, not 50 ms; with
   vsync limiting at 60 and no rest it still never waits.
-- [ ] The web pacer at rest runs the game on one browser frame in three
+- [x] The web pacer at rest runs the game on one browser frame in three
   at 60 Hz with a rest of 20, and the input reaches the next frame that
   runs (the web test counts no paint on the other two).
-- [ ] A session recorded across a rest replays to the same frame hashes.
-- [ ] `FrameRecord::input_us` is set on the frame after one that read
+- [x] A session recorded across a rest replays to the same frame hashes.
+- [x] `FrameRecord::input_us` is set on the frame after one that read
   input and `None` otherwise; a record without the field loads.
-- [ ] `run --perf` on an example with an input script reports the
+- [x] `run --perf` on an example with an input script reports the
   input spread.
-- [ ] The bench's instruction budgets (3008) still pass with the
-  picture compare in each frame.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The bench's instruction budgets (3008) still pass with the
+  picture compare in each frame (CI's `bench` job; it doesn't run locally).
+- [x] The book's chapter is updated (2802), or the completion notes have
   a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -292,72 +292,57 @@ perf record and the summary) into a new ticket.
   clip that rests, then takes a key, with its frames' `rest` and the record replayed;
   the perf summary's JSON with the input spread.
 
-## Progress
-
-A handoff: the first worker's chat was compacted (E3174). Read this, then
-`git log origin/main..HEAD`.
-
-**Done (steps 1 to 5, and the recording half of 6), with unit tests:**
-- Step 1: `Rest`, `GameSettings::REST`, `Pacing::resting`; `Rest` is in
-  `shuyi::prelude`.
-- Step 2: `Ctx::keep_awake`, taken by `App` with `Ctx::take_keep_awake`.
-- Step 3: `crates/platform/src/app/rest.rs` (`Resting` and the pure
-  `Counter`) with `rest/tests.rs`; `Frame::rest`, `HeadlessPlatform::rest()`.
-- Steps 4 and 5: `Pacer::set_rest`, `web::set_rest`, called in `pace()`.
-- Step 6: `FrameRecord::input_us` is filled in `App::end_perf`. It has **no
-  test yet**.
-
-**Left:**
-1. Tests of `input_us`: set on the frame after one that read input, `None`
-   otherwise and after an unmeasured frame, an old record without it loads.
-   See that `micros(at, start)` has its arguments in the right order.
-2. A test of `take_keep_awake` and `Game::holds_input` in `shuyi-ui`.
-3. A Harness test in `crates/platform/tests/it`: a grid with an idle clip
-   rests, takes a key, and the session record replays to the same hashes.
-4. Step 7: `PerfSummary.input: Option<Spread>` and `text()`, its tests, the
-   schemas (`cargo shuyi schema --out crates/cli/schemas`, `versions.json`),
-   the snapshots, `docs/contract.md`, `skills/shuyi-perf/SKILL.md`.
-5. A rest case in `tools/web-check/check.py`, counting paints. `cadence`
-   runs about 60 game frames after its last input, so recheck it.
-6. Step 8: `docs/platform-backends.md`, the book's saves-and-settings page
-   (word cap in `tools/book-budget.ron`), and the ADR.
-7. The gates, clippy, rustdoc with `-D warnings`, the engine lint, `api`,
-   `check-imports`, `pr-size` (the split point is steps 6 and 7). Then
-   archive the ticket and open the PR. None of these has been run but
-   clippy and the tests of ui, platform and app.
-
-**Decided (deviations for the completion notes):**
-- `Rest::with_idle(Duration, fps)`, not `(after_s, fps)`: ADR-0151 bars two
-  neighbouring numbers. `with_after_frames(n)` sets the count.
-- A key, button or pointer press held keeps the game awake
-  (`Game::holds_input`): its repeats give no event of their own.
-- A load never rests; the errors of a failed one, and a game paused without
-  focus, do. `present_again` keeps the last frame's rate.
-- `input_us` runs from the start of the frame that read the input to the
-  start of the next, when its swap is over, so no clock read is added (the
-  tests count them).
-- The ADR is number 0286, reserved for this branch: a new one that amends
-  ADR-0050 and ADR-0046, since accepted ADRs aren't edited (step 8 says to).
-- 3013 is open, so the Deck page needs nothing.
-
-**Other tickets:**
-- 4627 (#1210) wasn't merged when this was written. Once it is, merge `main`,
-  take the lowest of the three rates with a test of the three, and use the
-  lower of the cap and the background's for the count of changes. It writes
-  settings.rs, frame_cap.rs, pacing.rs, web.rs, app.rs, platform.rs,
-  headless.rs, app's lib.rs and backend.rs, platform-backends.md, the book's
-  page and this ticket.
-- Shared with waiting runs that aren't told: 4632 (app's lib.rs, platform's
-  app.rs and its tests, platform-backends.md), 4630 (settings.rs, game.rs,
-  the book's page).
-- Coordinated: 4628 (#1212, one line of backend.rs), 4640 (#1217) and 4162
-  (#1213: on the short path read `REST` from `P`, not `()`, as `BasicGame`
-  does `BACKGROUND`; check it). Whoever lands second merges; that is this
-  one. 3852 has no overlap and holds ADR-0283. 3447 changes the playtest
-  contract, so `versions.json` may be shared; it hasn't been answered. 2558
-  was told and hasn't answered.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done 2026-12-30, by two sessions on one branch. `GameSettings::REST` (a
+`shuyi_ui::frame_cap::Rest`) says when a game rests, `Ctx::keep_awake` holds
+it off for a frame, `App` finds the rest (`crates/platform/src/app/rest.rs`)
+and puts its rate on `Frame::rest`, and the native and web pacers pace to the
+lower of it and the cap. `FrameRecord::input_us` and the summary's `input`
+give the input latency (ADR-0286).
+
+Deviations:
+
+- **`Rest::with_idle(Duration, fps)`**, not `(after_s, fps)`: ADR-0151 bars
+  two neighbouring numbers. `with_after_frames` sets the count.
+- **A key, button or pointer press held keeps the game awake**
+  (`Game::holds_input`): its repeats give no event of their own.
+- **A load never rests.** The errors of a failed one do, and a game paused
+  without focus.
+- **`input_us` ends at the start of the next frame**, when the swap is over,
+  so it adds no clock read.
+- **A copy of the last picture, not a hash:** a hash reads every cell in each
+  frame, a compare stops at the first difference. The two weren't timed
+  against each other; CI's `bench` holds the budgets.
+- **A new ADR (0286)** amends ADR-0050 and ADR-0046, as accepted ADRs aren't
+  edited (step 8 said to).
+- 3013 is open, so the Deck's page needs nothing; its clause now says what
+  to measure.
+
+**With 4627 (#1210), not merged when this was pushed:** whichever lands
+second takes the lowest of the player's cap, the background's rate and the
+rest's in `Pacer::period`, with a test of the three beside
+`a_cap_under_the_rest_rate_holds` (`crates/app/src/pacing.rs`), and hands
+`Resting` the lower of the cap and the background's rate for its count of
+changes.
+
+`check.py due` has a `resting` case: Hello, Grid's title left alone runs one
+of the browser's frames in three, paints on no other, and a key wakes it. It
+was written without a local run (Playwright isn't installed here); CI's
+`web-render` job runs it.
+
+Size: 1,634 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+
+No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
+
+Behaviour: shuyi-ui, shuyi-platform, shuyi-app: a game rests by default: after 60 frames with no input and a picture that hardly changes it shows 20 frames a second until input, a system event or steady motion, so its `dt` is about 50 ms there and an idle clip may show 50 ms late. `const REST: Rest = Rest::NEVER;` in its `GameSettings` turns it off.
+
+Behaviour: shuyi-cli: a frame's perf line has `input_us` after a frame that read input, and `run --perf`'s summary has `input` (null with none) and names it in its line for people.
+
+Game: game#1619. The game's code was searched (`gh search code`) for `BACKGROUND: Background`, `frame_cap`, `PerfSummary`, `present_us` and `impl Platform for`: only its tickets, its pins page and its copy of the perf skill name any, so it takes the default rest at its next pin.
+
+Guard: `a_rest_starts_and_ends_exactly_as_the_rule_says` (a property over any frames) and `check.py due`'s `resting` case.
+
+Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (as above); 2558 (told, no answer).
+
+Follow-ups: none

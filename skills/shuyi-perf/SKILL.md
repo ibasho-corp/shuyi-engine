@@ -50,7 +50,9 @@ changes what the game does, so a run plays the same with them on.
    everywhere. Then the part that takes it: `update` (the screens' and
    the modules' updates, your rules), `draw` (building the frame),
    `paint` (the window), `present` (waiting for the next frame: a
-   high one is a frame that was early). `spans` names the five spans
+   high one is a frame that was early). `input` spreads how long a press
+   took from the frame that read it to the screen, null with no input in
+   the run. `spans` names the five spans
    with the most time. `perf.jsonl` has every frame as a line, oldest
    first; `file` is its path.
 
@@ -99,12 +101,15 @@ changes what the game does, so a run plays the same with them on.
 A line reads:
 
 ```json
-{"kind":"frame","frame":12,"times":{"update_us":310,"draw_us":420,"paint_us":610,"present_us":15800,"frame_us":17200},"spans":[{"name":"ai","start_us":40,"us":250,"depth":0}],"spans_dropped":0,"heap":{"live_bytes":4194304,"peak_bytes":4521984,"allocs":12}}
+{"kind":"frame","frame":12,"times":{"update_us":310,"draw_us":420,"paint_us":610,"present_us":15800,"frame_us":17200},"spans":[{"name":"ai","start_us":40,"us":250,"depth":0}],"spans_dropped":0,"heap":{"live_bytes":4194304,"peak_bytes":4521984,"allocs":12},"input_us":16900}
 ```
 
 `depth` is how many spans it was inside. A frame keeps 64 spans and
 counts the rest in `spans_dropped`. `heap` is left out where the heap
-isn't counted.
+isn't counted, and `input_us` (the latency of what the frame before
+read) where that frame read no input. In its window a game at rest shows
+20 frames a second (`GameSettings::REST`), so there a `present_us` near
+50,000 with no input is a rest, not a stutter.
 
 ## A running build
 

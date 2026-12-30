@@ -296,6 +296,15 @@ the window loses focus during a run, it names its stage: `.pause_on_focus_lost("
 (`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
 To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
 
+A game also **rests**: after about a second with no input and a picture that hardly
+changes, it shows 20 frames a second instead of 60, which saves battery, until the
+player does something or steady motion starts. Its clock and steps go on. An idle clip
+may show 50 ms late, so a screen with a timer that must fire on time, or a slow motion
+that must stay smooth, calls `ctx.keep_awake()` in each frame it matters. The constant
+beside `BACKGROUND` changes it: `const REST: Rest = Rest::NEVER;` for a game that never
+rests, or `Rest::DEFAULT.with_idle(Duration::from_secs(300), 30)` to show 30 frames a
+second once nobody has touched it for five minutes, though its picture moves.
+
 ## Files the player keeps
 
 {% newcomer(to="games", topic="why a player wants their save as a file") %}

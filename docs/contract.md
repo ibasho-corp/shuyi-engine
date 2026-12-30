@@ -1723,7 +1723,7 @@ Each line of a trace is one object, tagged by `kind`: a `frame`, a heap
 Most lines are frames:
 
 ```json
-{"kind":"frame","frame":12,"times":{"update_us":310,"draw_us":420,"paint_us":610,"present_us":15800,"frame_us":17200},"spans":[{"name":"ai","start_us":40,"us":250,"depth":0}],"spans_dropped":0,"heap":{"live_bytes":4194304,"peak_bytes":4521984,"allocs":12}}
+{"kind":"frame","frame":12,"times":{"update_us":310,"draw_us":420,"paint_us":610,"present_us":15800,"frame_us":17200},"spans":[{"name":"ai","start_us":40,"us":250,"depth":0}],"spans_dropped":0,"heap":{"live_bytes":4194304,"peak_bytes":4521984,"allocs":12},"input_us":16900}
 ```
 
 - `frame` is the frame's number: frames count from 1.
@@ -1744,6 +1744,11 @@ Most lines are frames:
   within 64 KiB for each thread that does, ADR-0263),
   and `allocs` the allocations and reallocations in this frame. It is
   left out where the heap isn't counted.
+- `input_us` is the input latency of the frame before, left out unless
+  that frame read input: from its start, when it read the input, to the
+  start of this one, when the swap that showed it was over. What the input
+  waited before a frame read it isn't in it: at most the time between two
+  frames.
 
 **The heap is counted in every debug build** of a game and of its tool
 program, by a counting allocator the engine turns on, and in no release
@@ -1772,14 +1777,15 @@ plays the same with perf on and off.
 **`run --perf`** answers `perf`, a summary of the kept frames: `frames`,
 `dropped` (older frames no longer kept), a spread each (`p50`, `p99`,
 `worst` and `mean`, in microseconds) for `frame`, `update`, `draw`,
-`paint` and `present`, and the five `spans` with the most time (`name`,
+`paint` and `present`, and for `input` (the frames' `input_us`; null where
+no frame read input), the five `spans` with the most time (`name`,
 `count`, `total_us`, `mean_us`, `worst_us`), and `heap`, where it was
 counted: `peak_bytes` (the most over the kept frames), `live_bytes` (at
 the last frame's end) and `allocs`, a spread of the allocations per
 frame. With `--perf-out perf.jsonl` it writes every kept frame as a
 line, oldest first, and `file` is the file's absolute path. For people
 it prints one line: `perf: 600 frames, frame p50 1.2 ms p99 3.4 ms worst
-8.0 ms; span ai 0.8 ms mean; heap peak 4.1 MB`.
+8.0 ms; input p50 16.9 ms worst 51.2 ms; span ai 0.8 ms mean; heap peak 4.1 MB`.
 
 **A session, as a stream.** MCP's `start` measures every session. After
 each `step`, `perf` with the last answer's `next` as `since` answers the
