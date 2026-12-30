@@ -249,6 +249,11 @@ impl Renderer {
     /// its [`draw_scale`](Placement::draw_scale) into a texture first
     /// (a render target kept between frames), then stretched into its rectangle.
     ///
+    /// No rectangle is painted for the clear colour: at a whole scale the
+    /// window is cleared to it and the bars around the console are
+    /// painted black; at a fraction the texture is cleared to it, and the
+    /// window black.
+    ///
     /// With a backdrop the order is: the clear colour, the
     /// scene inside its window, then the console over it, whose
     /// see-through cells have no background.
@@ -260,9 +265,14 @@ impl Renderer {
             (screen_width(), screen_height()),
             dpi,
         );
-        clear_background(BLACK);
         let frame = frame_of(buf.spec());
         if placed.is_whole(frame) {
+            clear_background(color(self.clear));
+            let window = physical((screen_width(), screen_height()), dpi);
+            for bar in bars(placed, window) {
+                let [x, y, w, h] = in_units(bar, dpi);
+                draw_rectangle(x, y, w, h, BLACK);
+            }
             #[allow(clippy::cast_precision_loss)] // whole pixels of a window
             let fit = Layout {
                 scale: placed.draw_scale,
@@ -273,8 +283,9 @@ impl Renderer {
             self.pass = Pass::Window;
             self.draw_frame(buf, &fit, dpi, Surface::Window { height: window_h });
         } else {
+            clear_background(BLACK);
             let mut stretch = core::mem::take(&mut self.stretch);
-            stretch.draw(frame, placed, dpi, |target| {
+            stretch.draw(frame, placed, dpi, color(self.clear), |target| {
                 let fit = Layout {
                     scale: placed.draw_scale,
                     offset_x: 0.0,
@@ -290,7 +301,8 @@ impl Renderer {
     }
 
     /// Draws `buf` with its top-left corner and scale `fit` (in physical
-    /// pixels), on `surface`: the clear colour, the backdrop, the layers,
+    /// pixels), on `surface`, already cleared to the clear colour where the
+    /// console is: the backdrop, the layers,
     /// and last the frame's veil, one rectangle over the console in its
     /// colour at `alpha / 255` (ADR-0230). The backdrop and the layers are
     /// moved by the frame's [shake](GlyphBuffer::shake), times the scale.
@@ -299,17 +311,9 @@ impl Renderer {
         #[allow(clippy::cast_precision_loss)] // scale is small
         let scale = fit.scale as f32 / dpi;
         let (offset_x, offset_y) = (fit.offset_x / dpi, fit.offset_y / dpi);
-        draw_rectangle(
-            offset_x,
-            offset_y,
-            f32::from(buf.width()) * f32::from(buf.spec().cell_w) * scale,
-            f32::from(buf.height()) * f32::from(buf.spec().cell_h) * scale,
-            color(self.clear),
-        );
         let pictures = buf.pictures();
-        // A shake moves the backdrop's window and the layers, not the clear
-        // rectangle or the veil: what moves past the console is drawn over
-        // the black around it.
+        // A shake moves the backdrop's window and the layers, not the veil:
+        // what moves past the console is drawn over the black around it.
         let shaken = shaken(fit, buf.shake());
         if let Some(backdrop) = buf.backdrop() {
             self.draw_backdrop(backdrop, pictures, &shaken, surface);
@@ -763,6 +767,35 @@ pub(crate) fn physical(logical: (f32, f32), dpi: f32) -> (u32, u32) {
     (whole(logical.0), whole(logical.1))
 }
 
+/// The bars of a `window` (physical pixels) around the console `placed`
+/// in it, each `[x, y, w, h]`: left and right over the window's height,
+/// then top and bottom between them. A side the console reaches, or passes,
+/// has none. With the console's part of the window they cover each pixel
+/// once.
+fn bars(placed: Placement, (width, height): (u32, u32)) -> impl Iterator<Item = [u32; 4]> {
+    // The console's edges held inside the window.
+    let edge = |at: i64, end: u32| u32::try_from(at.clamp(0, i64::from(end))).unwrap_or(end);
+    let (x, y) = (i64::from(placed.x), i64::from(placed.y));
+    let (left, right) = (edge(x, width), edge(x + i64::from(placed.w), width));
+    let (top, bottom) = (edge(y, height), edge(y + i64::from(placed.h), height));
+    let between = right - left;
+    [
+        [0, 0, left, height],
+        [right, 0, width - right, height],
+        [left, 0, between, top],
+        [left, bottom, between, height - bottom],
+    ]
+    .into_iter()
+    .filter(|&[_, _, w, h]| w > 0 && h > 0)
+}
+
+/// A rectangle of physical pixels in the camera's units, `dpi` pixels to
+/// one.
+fn in_units(rect: [u32; 4], dpi: f32) -> [f32; 4] {
+    #[allow(clippy::cast_precision_loss)] // whole pixels of a window
+    rect.map(|px| px as f32 / dpi)
+}
+
 /// What a frame is drawn on: the window, `height` physical pixels tall, or
 /// a [`Stretch`]'s target.
 #[derive(Clone, Copy)]
@@ -878,6 +911,79 @@ mod tests {
             paint_choice(Paint::Shaded(light)),
             (Some(Recolour::Shaded(light)), white)
         );
+    }
+
+    fn placed(x: i32, y: i32, w: u32, h: u32) -> Placement {
+        let mut placed = place(ScaleMode::Integer, (1, 1), (1, 1));
+        (placed.x, placed.y, placed.w, placed.h) = (x, y, w, h);
+        placed
+    }
+
+    #[test]
+    fn a_side_with_room_beside_the_console_gets_one_bar() {
+        let of = |placed, window| bars(placed, window).collect::<Vec<_>>();
+        assert_eq!(
+            of(placed(3, 0, 10, 6), (16, 6)),
+            [[0, 0, 3, 6], [13, 0, 3, 6]]
+        );
+        assert_eq!(
+            of(placed(0, 2, 10, 6), (10, 11)),
+            [[0, 0, 10, 2], [0, 8, 10, 3]]
+        );
+        assert_eq!(
+            of(placed(1, 1, 8, 6), (10, 8)),
+            [[0, 0, 1, 8], [9, 0, 1, 8], [1, 0, 8, 1], [1, 7, 8, 1]]
+        );
+        assert_eq!(of(placed(0, 0, 10, 6), (10, 6)), [[0; 4]; 0]);
+        // A window too small for the console crops it: no bar.
+        assert_eq!(of(placed(-3, -2, 16, 10), (10, 6)), [[0; 4]; 0]);
+    }
+
+    #[test]
+    fn a_bar_is_drawn_in_the_cameras_units() {
+        assert_eq!(in_units([0, 5, 10, 35], 1.25), [0.0, 4.0, 8.0, 28.0]);
+    }
+
+    /// Every console in every small window, past its edges too.
+    #[test]
+    fn the_bars_and_the_console_cover_every_pixel_once() {
+        let sides = || {
+            (0..=5_u32).flat_map(|side| {
+                (-3..=7_i32).flat_map(move |at| (0..=9_u32).map(move |len| (side, at, len)))
+            })
+        };
+        // The two axes meet only in the top and bottom bars: every case of
+        // one axis against a few of the other.
+        let few = [(0, 0, 0), (4, 1, 2), (5, -2, 9), (3, 4, 2)];
+        for one in sides() {
+            for other in few {
+                for ((width, x, w), (height, y, h)) in [(one, other), (other, one)] {
+                    let placed = placed(x, y, w, h);
+                    let all: Vec<_> = bars(placed, (width, height)).collect();
+                    for (px, py) in (0..width).flat_map(|px| (0..height).map(move |py| (px, py))) {
+                        let inside = |at: u32, from: i32, len: u32| {
+                            let at = i64::from(at) - i64::from(from);
+                            (0..i64::from(len)).contains(&at)
+                        };
+                        let console = inside(px, x, w) && inside(py, y, h);
+                        let covered = all
+                            .iter()
+                            .filter(|&&[bx, by, bw, bh]| {
+                                (bx..bx + bw).contains(&px) && (by..by + bh).contains(&py)
+                            })
+                            .count();
+                        assert_eq!(
+                            covered,
+                            usize::from(!console),
+                            "({px}, {py}) of {width}x{height}, {placed:?}"
+                        );
+                    }
+                    for [bx, by, bw, bh] in all {
+                        assert!(bw > 0 && bh > 0 && bx + bw <= width && by + bh <= height);
+                    }
+                }
+            }
+        }
     }
 
     /// A fixture of the picture formats' tests, by file name.

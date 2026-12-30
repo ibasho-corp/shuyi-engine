@@ -173,13 +173,14 @@ impl Stretch {
 
     /// Draws a `frame`-pixel picture shown at `placed`: `paint` draws it at
     /// [`draw_scale`](Placement::draw_scale) on the target (whose camera
-    /// is set), then the target is stretched into `placed`'s rectangle,
+    /// is set, cleared to `clear`), then the target is stretched into `placed`'s rectangle,
     /// divided by `dpi`. A rectangle of 0 pixels draws nothing.
     pub(crate) fn draw(
         &mut self,
         frame: (u32, u32),
         placed: Placement,
         dpi: f32,
+        clear: Color,
         paint: impl FnOnce(&Target),
     ) {
         if placed.w == 0 || placed.h == 0 {
@@ -191,7 +192,7 @@ impl Stretch {
         );
         let target = self.target_of(size);
         set_camera(&target.camera());
-        clear_background(BLACK);
+        clear_background(clear);
         paint(&target);
         set_default_camera();
         #[allow(clippy::cast_precision_loss)] // whole pixels of a window
