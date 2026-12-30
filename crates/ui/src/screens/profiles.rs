@@ -931,7 +931,11 @@ impl<G: GameData> ProfilesScreen<G> {
             return;
         }
         match ctx.delete_profile(id) {
-            Ok(()) => ctx.audio.menu(MenuSound::Select),
+            Ok(()) => {
+                // Another profile is under the cursor now.
+                self.files.notice.clear();
+                ctx.audio.menu(MenuSound::Select);
+            }
             Err(e) => self.refused(ctx, &e),
         }
         // A row fewer: the focus stays in the list. (The cursor learns the
@@ -974,6 +978,10 @@ impl<G: GameData> ProfilesScreen<G> {
             (i < n).then_some(i)
         };
         if let Some(i) = row(pointer.clicked) {
+            // Another row than the focused one moves the cursor.
+            if i != self.rows.focus() {
+                self.files.notice.clear();
+            }
             self.rows.set_len(n);
             self.rows = core::mem::take(&mut self.rows).at(i);
             self.confirm(ctx, false);

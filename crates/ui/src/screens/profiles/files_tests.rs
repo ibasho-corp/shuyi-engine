@@ -166,6 +166,49 @@ fn the_screen_says_where_the_file_went_until_the_cursor_moves() {
 }
 
 #[test]
+fn a_click_on_another_row_forgets_where_the_last_export_went() {
+    let mut c = desktop();
+    let mut s = everything(&c);
+    let spec = ConsoleSpec::text(100, 32);
+    let black = c.palette.engine(EngineColor::Background);
+    let click = |s: &mut ProfilesScreen, c: &mut ToyCtx, y: i32| {
+        let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
+        s.draw(c, &mut buf);
+        let (cw, ch) = spec.cell_px();
+        let at = (40 * cw + cw / 2, y * ch + ch / 2);
+        let mut pointer = PointerInput::at(at.0, at.1);
+        pointer.released = true;
+        pointer.clicked = buf.hit_at(at.0, at.1);
+        assert!(pointer.clicked.is_some(), "a row at {y}");
+        let input = FrameInput::new(vec![], 0.0, vec![]).with_pointer(Some(pointer));
+        s.update(c, &input);
+    };
+    press(&mut s, &mut c, &[Info]);
+    s.heard(&Offered::Downloaded);
+    // The focused row (row 7): the cursor hasn't moved. Its menu opens.
+    click(&mut s, &mut c, 7);
+    assert!(s.exported().is_some());
+    press(&mut s, &mut c, &[Action::Cancel]);
+    click(&mut s, &mut c, 8);
+    assert_eq!(s.exported(), None);
+}
+
+#[test]
+fn a_deleted_profile_takes_its_export_notice_with_it() {
+    let mut c = desktop();
+    let mut s = everything(&c);
+    press(&mut s, &mut c, &[CursorDown, Info]);
+    s.heard(&Offered::Downloaded);
+    assert!(s.exported().is_some());
+    // Odo's menu, down to Delete, and Yes.
+    press(&mut s, &mut c, &[Confirm]);
+    press(&mut s, &mut c, &[CursorDown, CursorDown, Confirm]);
+    press(&mut s, &mut c, &[Action::CursorLeft, Confirm]);
+    assert_eq!(c.profiles().all().len(), 1);
+    assert_eq!(s.exported(), None);
+}
+
+#[test]
 fn import_opens_the_games_screen_from_a_profile_and_the_add_row() {
     let mut c = desktop();
     let mut s = everything(&c);

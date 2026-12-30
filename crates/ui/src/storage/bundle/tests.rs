@@ -764,6 +764,9 @@ fn the_engines_keys_read_as_this_build_writes_them() {
         // A record with the game's name before it, as an older one.
         ("settings", "Settings(fullscreen:true)"),
         ("keybindings", keys.as_str()),
+        // Edited by hand: comments before the record.
+        ("keybindings", "// note\nPlayerKeys(version:2,layouts:{})"),
+        ("keybindings", "/* note */ (version:2,layouts:{})"),
         ("layout", layout.name()),
         ("tips_seen", "one\ntwo"),
     ] {

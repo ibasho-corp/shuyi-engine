@@ -193,5 +193,5 @@ Behaviour: shuyi-assets: the sample action set maps `Info`, `EndTurn` and `ZoomM
 Behaviour: shuyi-ui: `FormatCheck` reads only its format's version unless `reading` says otherwise, as before
 
 Breaking: shuyi-platform: `Offered`: now a re-export of `shuyi_ui::player_files::Offered` at the same paths, so a game changes nothing (cargo-semver-checks doesn't follow a re-export across crates)
-Size: 1,524 counted lines, 24 over: the last are tests for mutants CI missed, and the screen, its names and its checks are one request of the game's that would not work split
+Size: 1,653 counted lines, 153 over: the last are tests for mutants CI missed and the review's fixes, and the screen, its names and its checks are one request of the game's that would not work split
 Follow-ups: 2440, 4642

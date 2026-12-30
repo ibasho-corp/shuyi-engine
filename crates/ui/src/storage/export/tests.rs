@@ -42,10 +42,22 @@ fn the_name_reads_back_out_of_the_files_name() {
         ("other-odo-2.ron", ""),
         ("gx-odo-2.ron", ""),
         ("g-odo-2-autosave.ron", "Odo 2 Autosa"),
+        // Words ending in `slot` that aren't a slot.
+        ("g-my-slot-2.ron", "My Slot"),
+        ("g-slot-2.ron", "Slot"),
+        ("g-2-slot-04.ron", ""),
+        ("g-a-2-slot-x.ron", "A 2 Slot X"),
+        ("g-a-2-b-3.ron", "A 2 B"),
+        // Only a number in brackets at the end is the desktop's.
+        ("g-odo-2 (x).ron", "Odo 2 (x)"),
     ] {
         assert_eq!(name_in("g", file), name, "{file}");
     }
     assert_eq!(name_in("my-game", "my-game-odo-kai-2 (3).ron"), "Odo Kai");
+    let prefix = "my-game (beta)";
+    let file = export_name(prefix, "Odo", id(1), "");
+    assert_eq!(name_in(prefix, &file), "Odo");
+    assert_eq!(name_in(prefix, "my-game (beta)-odo-1 (2).ron"), "Odo");
 }
 
 #[test]
@@ -97,10 +109,28 @@ fn the_notice_says_where_the_file_went_and_clears() {
     notice.offered("c.ron");
     notice.heard(&Offered::Failed("no".to_owned()));
     assert_eq!(notice.shown(), Some(&Exported::Failed));
-    // A file that couldn't be made says so, and waits for no answer.
+    // A file that couldn't be made says so; one offered before it still
+    // hears its own answer.
     notice.offered("d.ron");
     notice.clear();
     notice.failed();
-    notice.heard(&Offered::Downloaded);
     assert_eq!(notice.shown(), Some(&Exported::Failed));
+    notice.heard(&Offered::Downloaded);
+    assert_eq!(
+        notice.shown(),
+        Some(&Exported::Downloaded("d.ron".to_owned()))
+    );
+    // Two offered before either is answered: each answer is its own.
+    notice.offered("e.ron");
+    notice.offered("f.ron");
+    notice.heard(&Offered::Downloaded);
+    assert_eq!(
+        notice.shown(),
+        Some(&Exported::Downloaded("e.ron".to_owned()))
+    );
+    notice.heard(&Offered::Downloaded);
+    assert_eq!(
+        notice.shown(),
+        Some(&Exported::Downloaded("f.ron".to_owned()))
+    );
 }

@@ -54,11 +54,18 @@ fn place_line(place: &PlaceView, width: usize, widths: &CellWidths) -> String {
     if text_width(path, widths) <= room {
         return format!("{label} {path}");
     }
-    let mut starts = path.char_indices().map(|(i, _)| &path[i..]);
-    let tail = starts
-        .find(|tail| text_width(tail, widths) < room)
-        .unwrap_or_default();
-    format!("{label} …{tail}")
+    // From the path's end back, each character measured once, in the
+    // cells the `…` leaves (one or two of them).
+    let room = room.saturating_sub(widths.of_char('…'));
+    let (mut start, mut used) = (path.len(), 0);
+    for (i, c) in path.char_indices().rev() {
+        used += widths.of_char(c);
+        if used > room {
+            break;
+        }
+        start = i;
+    }
+    format!("{label} …{}", &path[start..])
 }
 
 /// The panel for `rows` rows on `buf`: the border, a blank row above and
@@ -111,6 +118,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         y += 1;
     }
 
+    if let Some(place) = &view.place {
+        // Two rows over the help line, under any box that is open.
+        let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
+        let line = place_line(place, width, buf.widths());
+        print_centered(buf, i32::from(buf.height()) - 3, &line, dim, black);
+    }
+
     if let Some(message) = &view.message {
         // One blank row under the panel.
         let y = panel.y + panel.h + 1;
@@ -132,12 +146,6 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     }
     if let Some(question) = &view.deleting {
         ask::glyph::paint_in(ctx, question, buf);
-    }
-    if let Some(place) = &view.place {
-        // Two rows over the help line.
-        let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
-        let line = place_line(place, width, buf.widths());
-        print_centered(buf, i32::from(buf.height()) - 3, &line, dim, black);
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
@@ -385,6 +393,30 @@ mod tests {
         // Its title is the panel's, as before.
         let top = panel(1, &buf).y;
         assert!(row(&buf, top).contains("Profile"), "{}", row(&buf, top));
+    }
+
+    #[test]
+    fn a_wide_ellipsis_leaves_the_line_in_its_cells() {
+        let widths = CellWidths::wide(['…']);
+        let place = PlaceView::new("Saves:", "abcdefghij".repeat(3));
+        // 20 cells: the label and a space take 7, the `…` 2.
+        let line = place_line(&place, 20, &widths);
+        assert_eq!(line, "Saves: …jabcdefghij");
+        assert_eq!(text_width(&line, &widths), 20);
+    }
+
+    #[test]
+    fn a_box_over_the_folder_line_covers_it() {
+        let c = ctx();
+        let mut v = view(vec![profile("Mei", true, true)]);
+        v.place = Some(PlaceView::new("Saves:", "C:/farm".repeat(20)));
+        let items = (0..26).map(|_| MenuItem::keyed("profile.action.rename"));
+        v.actions = Some(ActionsView {
+            title: "Mei".to_owned(),
+            menu: Menu::new(items.collect::<Vec<MenuItem<()>>>()).view(),
+        });
+        let line = row(&painted(&c, &v), 29);
+        assert!(line.contains("║          ║"), "{line}");
     }
 
     #[test]

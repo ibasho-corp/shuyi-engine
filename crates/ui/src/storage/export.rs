@@ -7,6 +7,7 @@
 //! it to the player is [`Ctx::offer_file`].
 
 use crate::prelude::*;
+use alloc::collections::VecDeque;
 
 use crate::ctx::{Ctx, GameData, PROFILE_NUMBERED_TEXT};
 use crate::player_files::Offered;
@@ -75,11 +76,18 @@ fn safe_name(name: &str) -> String {
 /// gives `Odo Kai`. Each word is capitalized, at most
 /// [`MAX_NAME_CHARS`] in all. Empty if the file names none, or doesn't
 /// start with `prefix`. A suffix other than `slot-<number>` is read as
-/// part of the name.
+/// part of the name. A name that ends in a number and `Slot` (`2 Slot`)
+/// reads as a slot: the file doesn't tell them apart.
 pub fn name_in(prefix: &str, file: &str) -> String {
     let stem = file.strip_suffix(".ron").unwrap_or(file);
     // The desktop's ` (2)` after a second file of one name.
-    let stem = stem.split(" (").next().unwrap_or(stem);
+    let stem = stem
+        .rsplit_once(" (")
+        .filter(|(_, n)| {
+            n.strip_suffix(')')
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+        })
+        .map_or(stem, |(stem, _)| stem);
     let Some(rest) = stem
         .strip_prefix(prefix)
         .filter(|rest| rest.starts_with('-'))
@@ -89,8 +97,10 @@ pub fn name_in(prefix: &str, file: &str) -> String {
     let number = |w: &&str| w.bytes().all(|b| b.is_ascii_digit());
     // The words are never empty.
     let mut words: Vec<&str> = rest.split('-').filter(|w| !w.is_empty()).collect();
-    if let [.., slot, n] = words.as_slice()
+    // A slot follows the profile's number: `My Slot` keeps its word.
+    if let [.., id, slot, n] = words.as_slice()
         && *slot == SLOT_WORD
+        && number(id)
         && number(n)
     {
         words.truncate(words.len() - 2);
@@ -158,13 +168,14 @@ pub enum Exported {
     Failed,
 }
 
-/// What a screen keeps of its exports: the file offered last, until the
-/// platform says where it went, and the notice then.
+/// What a screen keeps of its exports: the files offered, until the
+/// platform says where each went, and the notice then.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ExportNotice {
-    /// The file offered and not yet heard of.
-    pending: Option<String>,
+    /// The files offered and not yet heard of, the first offered first:
+    /// the platform answers in that order.
+    pending: VecDeque<String>,
     /// Where the last one went.
     shown: Option<Exported>,
 }
@@ -177,7 +188,7 @@ impl ExportNotice {
 
     /// The file `file` was offered ([`Ctx::offer_file`]).
     pub fn offered(&mut self, file: impl Into<String>) {
-        self.pending = Some(file.into());
+        self.pending.push_back(file.into());
         self.shown = None;
     }
 
@@ -185,7 +196,7 @@ impl ExportNotice {
     /// written file by the last part of its path. Nothing if no file of
     /// this notice's is waiting for an answer.
     pub fn heard(&mut self, offered: &Offered) {
-        let Some(pending) = self.pending.take() else {
+        let Some(pending) = self.pending.pop_front() else {
             return;
         };
         self.shown = Some(match offered {
@@ -197,7 +208,6 @@ impl ExportNotice {
 
     /// The file couldn't be made (the profile's saves couldn't be read).
     pub fn failed(&mut self) {
-        self.pending = None;
         self.shown = Some(Exported::Failed);
     }
 

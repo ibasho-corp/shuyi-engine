@@ -4,7 +4,7 @@
 use serde::Deserialize;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 
-use super::{Checks, Verdict};
+use super::{Checks, Verdict, layout};
 use crate::ctx::KEYBINDINGS_KEY;
 use crate::input::PlayerKeys;
 use crate::input::bindings::PLAYER_KEYS_VERSION;
@@ -75,11 +75,12 @@ fn ready_if(reads: bool) -> Verdict {
 }
 
 /// The version `text` names before anything else is read of it: a record,
-/// with a name before it or none. `None` for one that names none, or
-/// isn't a record.
+/// with a name before it or none, comments aside. `None` for one that
+/// names none, or isn't a record.
 fn version(text: &str) -> Option<u32> {
     let named = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let record = text.trim_start().trim_start_matches(named).trim_start();
+    let text = layout::compact(text);
+    let record = text.trim_start_matches(named).trim_start();
     ron::from_str::<Version>(record).ok().map(|v| v.version)
 }
 
