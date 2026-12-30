@@ -152,13 +152,15 @@ The edits are methods on `Image` in `shuyi_assets::image::edit`, with `CellGrid`
 engine's private copies call them.
 
 Deviations (the signatures the ticket sketched):
+- The names are spelled `map_colors` and `recolor_hues`: the API's text is US
+  English (ADR-0170).
 - `crop` and `cell` return `Option<Image>`; places are `(x, y)` tuples.
 - `cell` takes `(column, row)` and `impl Into<CellGrid>`, so a plain size works and
   no call takes two neighbouring numbers (ADR-0151).
-- The hue-range recolour is `recolour_hues((from, to), f)`, `f` changing each
+- The hue-range recolour is `recolor_hues((from, to), f)`, `f` changing each
   `Hsv` in the range. A hue is in hundredths of a degree, so every colour goes to
   HSV and back unchanged.
-- `map_colours`, `tint_by_brightness` and `recolour_hues` leave clear pixels as
+- `map_colors`, `tint_by_brightness` and `recolor_hues` leave clear pixels as
   they are, as the game's importers do. `halve` rounds an odd side up.
 - `Recipe::inside` holds `cut`'s check, for `quarters`, which copies straight from
   the picture. The Tiled recipe's clear colour is now `key_out`.

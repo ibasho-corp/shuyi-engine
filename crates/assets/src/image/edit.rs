@@ -8,9 +8,9 @@
 //! | [`Image::over`] | draw a picture over this one, blended by its alpha |
 //! | [`Image::flip_x`], [`Image::flip_y`] | mirror it left to right, or top to bottom |
 //! | [`Image::key_out`] | make one colour clear |
-//! | [`Image::map_colours`], [`Image::map_pixels`] | swap colours, or change each pixel |
+//! | [`Image::map_colors`], [`Image::map_pixels`] | swap colours, or change each pixel |
 //! | [`Image::tint_by_brightness`] | tint it, keeping its light and dark |
-//! | [`Image::recolour_hues`] | change the colours within a range of hues |
+//! | [`Image::recolor_hues`] | change the colours within a range of hues |
 //! | [`Image::halve`] | make it half as wide and as tall |
 //!
 //! An edit that makes a picture of another shape returns a new one; one that
@@ -385,7 +385,7 @@ impl Image {
     /// Changes each colour that is the first of one of `pairs` to the second,
     /// its alpha kept. A pixel changes once, by the first pair that fits, so
     /// two colours can swap. A clear pixel is left as it is.
-    pub fn map_colours(&mut self, pairs: &[([u8; 3], [u8; 3])]) {
+    pub fn map_colors(&mut self, pairs: &[([u8; 3], [u8; 3])]) {
         self.map_seen(|own| {
             let pair = pairs.iter().find(|(from, _)| *from == own);
             pair.map_or(own, |&(_, to)| to)
@@ -422,10 +422,10 @@ impl Image {
     ///
     /// // Spring's green crop, ripe: its greens turned to gold.
     /// let mut crop = Image::filled(1, 1, [0, 200, 0, 255]);
-    /// crop.recolour_hues((9_000, 15_000), |c| Hsv { hue: 4_500, ..c });
+    /// crop.recolor_hues((9_000, 15_000), |c| Hsv { hue: 4_500, ..c });
     /// assert_eq!(crop.pixel(0, 0), Some([200, 150, 0, 255]));
     /// ```
-    pub fn recolour_hues(&mut self, hues: (u16, u16), mut f: impl FnMut(Hsv) -> Hsv) {
+    pub fn recolor_hues(&mut self, hues: (u16, u16), mut f: impl FnMut(Hsv) -> Hsv) {
         self.map_seen(|own| {
             let hsv = to_hsv(own);
             if hsv.saturation == 0 || !within(hsv.hue, hues) {

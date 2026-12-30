@@ -150,9 +150,9 @@ fn key_out_clears_one_colour_at_any_alpha() {
 }
 
 #[test]
-fn map_colours_swaps_and_keeps_alpha_and_clear_pixels() {
+fn map_colors_swaps_and_keeps_alpha_and_clear_pixels() {
     let mut image = of(4, 1, &[RED, [0, 0, 200, 9], [200, 0, 0, 0], [1, 2, 3, 4]]);
-    image.map_colours(&[
+    image.map_colors(&[
         ([200, 0, 0], [0, 0, 200]),
         ([0, 0, 200], [200, 0, 0]),
         ([200, 0, 0], [5, 5, 5]),
@@ -233,14 +233,14 @@ fn a_hue_range_holds_its_ends_and_wraps_past_red() {
 }
 
 #[test]
-fn recolour_hues_changes_only_colours_in_the_range() {
+fn recolor_hues_changes_only_colours_in_the_range() {
     let green = [0, 200, 0, 9];
     let grey = [90, 90, 90, 255];
     let unseen = [0, 200, 0, 0];
     let mut image = of(4, 1, &[green, RED, grey, unseen]);
     // Every hue up to green, red's 0 with them: the grey has none.
     let mut saw = Vec::new();
-    image.recolour_hues((0, 12_000), |c| {
+    image.recolor_hues((0, 12_000), |c| {
         saw.push(c.hue);
         Hsv { hue: 24_000, ..c }
     });
