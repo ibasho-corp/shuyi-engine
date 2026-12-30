@@ -114,7 +114,7 @@ cb07d49f2a162f85 scripts/setup-linux.sh
 51cb9552739426f2 .github/workflows/export.yml
 a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-c4a3af9663d2757d AGENTS.md
+b1e6ca3df079f7e5 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 504013854386f9ac README.md

@@ -391,10 +391,12 @@ impl<F: Fn(&str, &str) -> Verdict> EntryCheck for F {
 /// An [`EntryCheck`] for the keys a matcher picks, each a save of format
 /// `F`: [`Verdict::Unknown`] for another key; [`Verdict::Unreadable`] for
 /// a text whose version doesn't read ([`SaveHeader`]);
-/// [`Verdict::Incompatible`] for a version the format doesn't read;
-/// [`Verdict::Unreadable`] for one it does that doesn't read as `F`; else
-/// [`Verdict::Ready`] for [`F::VERSION`](SaveFormat::VERSION), and
-/// [`Verdict::Migratable`] for an older one.
+/// [`Verdict::Ready`] for [`F::VERSION`](SaveFormat::VERSION) and
+/// [`Verdict::Migratable`] for an older version the format reads
+/// ([`SaveFormat::OLDEST`]), either [`Verdict::Unreadable`] if it doesn't
+/// read as `F`; [`Verdict::Ready`] or [`Verdict::Unreadable`] too for a
+/// version [`reading`](Self::reading) names; else
+/// [`Verdict::Incompatible`].
 pub struct FormatCheck<F> {
     matches: Box<dyn Fn(&str) -> bool>,
     reads: RangeInclusive<u32>,
@@ -411,10 +413,10 @@ impl<F: SaveFormat + DeserializeOwned> FormatCheck<F> {
         }
     }
 
-    /// The same check reading each version in `versions`, not only
-    /// [`F::VERSION`](SaveFormat::VERSION): for a game whose `F` still
-    /// reads an older form. A version outside them is
-    /// [`Verdict::Incompatible`], its `wants` still `F::VERSION`.
+    /// The same check also reading each version in `versions`, as `F`
+    /// reads it: for a game whose `F` still reads an older form with no
+    /// [`SaveFormat::upgrade`]. A version neither they nor the format read
+    /// is [`Verdict::Incompatible`], its `wants` still `F::VERSION`.
     #[must_use]
     pub fn reading(mut self, versions: RangeInclusive<u32>) -> Self {
         self.reads = versions;
@@ -439,15 +441,20 @@ impl<F: SaveFormat + DeserializeOwned> EntryCheck for FormatCheck<F> {
             return Verdict::Unreadable;
         };
         let (found, to) = (header.version, F::VERSION);
-        if header.check().is_err() {
-            return Verdict::Incompatible { found, wants: to };
-        }
-        if read_save::<F>(text).is_err() {
-            Verdict::Unreadable
-        } else if header.is_current() {
+        if header.check().is_ok() {
+            if read_save::<F>(text).is_err() {
+                Verdict::Unreadable
+            } else if header.is_current() {
+                Verdict::Ready
+            } else {
+                Verdict::Migratable { from: found, to }
+            }
+        } else if !self.reads.contains(&found) {
+            Verdict::Incompatible { found, wants: to }
+        } else if ron::from_str::<F>(text).is_ok() {
             Verdict::Ready
         } else {
-            Verdict::Migratable { from: found, to }
+            Verdict::Unreadable
         }
     }
 }

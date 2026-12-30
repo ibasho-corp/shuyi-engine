@@ -1,4 +1,5 @@
 use super::*;
+use crate::profiles::{ProfileId, ProfileStore};
 use crate::storage::{FaultyStorage, Kept, KeptSave, MemoryStorage};
 use proptest::prelude::*;
 use shuyi_assets::format::Formats;
@@ -806,4 +807,136 @@ fn an_older_save_the_format_reads_is_written_as_it_is_and_read_as_the_new() {
         gold: 10,
     };
     assert_eq!(KeptSave::new("a").read(&storage), Kept::Save(gold));
+}
+
+#[test]
+fn the_engines_keys_read_as_this_build_writes_them() {
+    use crate::ctx::GameData;
+    let mut c = crate::toy::ctx();
+    c.change_settings(|s| s.fullscreen = true)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let checks = engine_checks(c.game.keymap_def());
+    let settings = c.settings().to_ron();
+    let keys = crate::input::PlayerKeys::<crate::toy::Action>::default().to_ron();
+    let layout = c
+        .game
+        .keymap_def()
+        .first_layout()
+        .unwrap_or_else(|| panic!("a layout"));
+    for (key, text) in [
+        ("settings", settings.as_str()),
+        // A record with the game's name before it, as an older one.
+        ("settings", "Settings(fullscreen:true)"),
+        ("keybindings", keys.as_str()),
+        // Edited by hand: comments before the record.
+        ("keybindings", "// note\nPlayerKeys(version:2,layouts:{})"),
+        ("keybindings", "/* note */ (version:2,layouts:{})"),
+        ("layout", layout.name()),
+        ("tips_seen", "one\ntwo"),
+    ] {
+        assert_eq!(checks.check(key, text), Verdict::Ready, "{key}: {text}");
+    }
+    assert_eq!(checks.check("garden", "()"), Verdict::Unknown);
+}
+
+#[test]
+fn the_engines_keys_of_another_version_or_broken_are_told_apart() {
+    use crate::ctx::GameData;
+    let c = crate::toy::ctx();
+    let checks = engine_checks(c.game.keymap_def());
+    for (key, text, verdict) in [
+        ("settings", "(version:9)", incompatible(9, 1)),
+        ("settings", "(version:1)", Verdict::Ready),
+        ("settings", "(fullscreen:3)", Verdict::Unreadable),
+        ("settings", "broken", Verdict::Unreadable),
+        ("keybindings", "(version:9,layouts:{})", incompatible(9, 2)),
+        ("keybindings", "(version:0,layouts:{})", incompatible(0, 2)),
+        ("keybindings", "(layouts:{})", Verdict::Unreadable),
+        ("keybindings", "broken", Verdict::Unreadable),
+        ("keybindings", "(version:2,layouts:5)", Verdict::Unreadable),
+        ("layout", "Sideways", Verdict::Unreadable),
+    ] {
+        assert_eq!(checks.check(key, text), verdict, "{key}: {text}");
+    }
+}
+
+fn incompatible(found: u32, wants: u32) -> Verdict {
+    Verdict::Incompatible { found, wants }
+}
+
+/// A save whose older version this build still reads.
+#[derive(Deserialize)]
+#[expect(dead_code, reason = "read by serde")]
+struct Garden {
+    version: u32,
+    #[serde(default)]
+    rows: u32,
+}
+
+impl SaveFormat for Garden {
+    const NAME: &str = "Garden";
+    const VERSION: u32 = 3;
+}
+
+#[test]
+fn a_format_check_reads_each_version_in_its_range() {
+    let check = FormatCheck::<Garden>::new(|_| true).reading(2..=3);
+    for (text, verdict) in [
+        ("(version:2)", Verdict::Ready),
+        ("(version:3,rows:4)", Verdict::Ready),
+        ("(version:1)", incompatible(1, 3)),
+        ("(version:4)", incompatible(4, 3)),
+        ("(version:2,rows:\"x\")", Verdict::Unreadable),
+    ] {
+        assert_eq!(check.check("garden", text), verdict, "{text}");
+    }
+    let only = FormatCheck::<Garden>::new(|_| true);
+    assert_eq!(only.check("garden", "(version:2)"), incompatible(2, 3));
+}
+
+/// The checks of a profile's file: a game's [`Chain`] save in `slot`, then
+/// the engine's own keys, and the plan of `slot`'s text `slot` among them.
+fn profile_plan(slot: &str, storage: &dyn Storage) -> ImportPlan {
+    use crate::ctx::GameData;
+    let c = crate::toy::ctx();
+    let checks = Checks::new()
+        .with(FormatCheck::<Chain>::new(|key| key == "slot"))
+        .with(engine_checks(c.game.keymap_def()));
+    let entries = [("slot", slot), ("tips_seen", "one")].map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let text = SaveBundle::new(fixture_made(), entries.into_iter().collect()).to_text();
+    plan_import(&text, storage, &checks, &fixture_made()).unwrap()
+}
+
+#[test]
+fn an_imported_profiles_older_save_that_migrates_is_written_and_read() {
+    let mut computer = MemoryStorage::new();
+    let mut profile = ProfileStore::of(&mut computer, ProfileId::FIRST);
+    let plan = profile_plan("(version:2,coins:10)", &profile);
+    let slot = plan.entry("slot").map(|entry| entry.verdict);
+    assert_eq!(slot, Some(Verdict::Migratable { from: 2, to: 3 }));
+    let applied = apply(&plan, &mut profile, |_| true).unwrap();
+    assert_eq!(applied.written, ["slot", "tips_seen"]);
+    let gold = Chain {
+        version: 3,
+        gold: 10,
+    };
+    assert_eq!(KeptSave::new("slot").read(&profile), Kept::Save(gold));
+}
+
+#[test]
+fn an_imported_profiles_save_that_cant_be_read_is_refused_with_why() {
+    for (text, why) in [
+        ("(version:1,coins:10)", incompatible(1, 3)),
+        ("(version:4,gold:10)", incompatible(4, 3)),
+        ("(version:2,gold:10)", Verdict::Unreadable),
+    ] {
+        let mut computer = MemoryStorage::new();
+        let mut profile = ProfileStore::of(&mut computer, ProfileId::FIRST);
+        let plan = profile_plan(text, &profile);
+        let slot = plan.entry("slot").map(|entry| entry.verdict);
+        assert_eq!(slot, Some(why), "{text}");
+        let applied = apply(&plan, &mut profile, |_| true).unwrap();
+        assert_eq!(applied.written, ["tips_seen"], "{text}");
+        assert_eq!(profile.read("slot").unwrap(), None, "{text}");
+    }
 }
