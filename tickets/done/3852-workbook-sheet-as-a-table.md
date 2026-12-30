@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3852 — A game reads one sheet of a spreadsheet workbook as its table
@@ -45,7 +45,7 @@ None.
 
 ## Open questions
 
-- Q1 [fact] Which `calamine` builds with defaults off and on wasm32? | default: checked and recorded by the worker | settled by agent: Scope, *Settled by the cold read*
+- Q1 [fact] Which `calamine` builds with defaults off and on wasm32? | default: checked and recorded by the worker | settled by agent: none; every version changes the PNGs' bytes, so the reader is ours (Scope, ADR-0283)
 - Q2 [technical] What are the `.meta` fields? | default: `sheet`, `header_row` | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] (needs Q2) How does a float cell become text? | default: the shortest round-trip text | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] (needs Q2) Bool, empty, date and error cells? | default: text, empty, refused, refused | settled by agent: Scope, *Settled by the cold read*
@@ -59,10 +59,20 @@ None.
   it makes a game bigger; the completion notes give the size a game
   grows by with it on, measured with `cargo xtask` size tooling or a
   release export's bytes).
-- It uses `calamine` with its default features off. Its license (MIT)
-  and its dependencies' are checked by `cargo deny check licenses` and
-  the dependency budget, and the check is written in the completion
-  notes.
+- It is read by a reader of our own, over `zip` (the archive) and
+  `quick-xml` (the XML). The ticket first named `calamine`, whose every
+  version turns on `flate2`'s `zlib-rs` backend: in a workspace build that
+  changes the bytes of every PNG the engine writes (19 tests failed). Its
+  0.39 and up don't run on the web either, and 0.38 has
+  RUSTSEC-2026-0628 (ADR-0283). The licenses are checked by `cargo deny
+  check licenses`, and the check is written in the completion notes.
+- The reader takes one sheet; shared and inline strings, numbers, bools
+  and cached formula values; ODS's repeated rows and cells. It bounds what
+  the zip unpacks to, how many cells a repeat makes and how deep the XML
+  nests, refuses a document type and any entity but XML's own five and
+  character references, and never panics.
+- A guard: `cargo deny check` fails when any feature set of the workspace
+  turns on a backend of `flate2` other than `miniz_oxide`.
 - One sheet, chosen in the file's `.meta` (the sheet's name and the
   header row), is read as `Csv`-style rows of flat cells (ADR-0180's
   cell rules). Errors name the sheet, the row and the column.
@@ -76,7 +86,7 @@ None.
   at its top).
 
 - **Settled by the cold read:**
-  - The worker picks the `calamine` version whose xlsx and ods readers build with default features off and on wasm32, and records the version, its license check and the size in the notes.
+  - The worker records the dependencies' versions and features, their license check and the size in the notes.
   - The `.meta` holds `sheet` (the first sheet if absent) and `header_row` (0 if absent).
   - A number cell becomes the shortest text that reads back to the same `f64`, then goes through the cell rules, so 3847's `Dec` reads it exactly as written.
   - A bool cell is `true` or `false`, an empty cell is empty text, and a date or error cell is refused with its sheet, row and column.
@@ -92,7 +102,7 @@ None.
 ## Implementation steps
 
 1. Read ADR-0180, `crates/assets/src/csv.rs` and ADR-0007.
-2. Add `calamine` behind the feature; run `cargo deny check` and the
+2. Add `zip` and `quick-xml` behind the feature; run `cargo deny check` and the
    dependency budget.
 3. Write `Workbook<T, R>` over `Csv`'s row reading.
 4. Add the `.meta` settings, the golden rows and the fuzz entry.
@@ -100,15 +110,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A fixture `.xlsx` and a fixture `.ods` of the same rows read to the same values as the fixture's CSV.
-- [ ] A cell of the wrong type is an error naming the sheet, the row and the column.
-- [ ] A formula cell reads its cached value.
-- [ ] A build without the `workbook` feature has no `calamine` in its tree (`cargo tree`).
-- [ ] The completion notes give the license check and the size a game grows by with the feature on.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A fixture `.xlsx` and a fixture `.ods` of the same rows read to the same values as the fixture's CSV.
+- [x] A cell of the wrong type is an error naming the sheet, the row and the column.
+- [x] A formula cell reads its cached value.
+- [x] A build without the `workbook` feature has no `zip` or `quick-xml` in its tree (`cargo tree`).
+- [x] The completion notes give the license check and the size a game grows by with the feature on.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -117,38 +127,43 @@ None.
 - Fuzz-style: decode of arbitrary bytes (ADR-0007).
 - Golden: both fixtures' hashes, on wasm32 too.
 
-## Progress
-
-**Built, but not landable as this ticket is written.** PR 1216 (draft,
-red) holds the work at 508e805; 5f8ea35 (not pushed) fixes the two
-mutants CI missed in `in_grid`.
-
-**Blocker:** every `calamine` enables `zip`'s `deflate`, so `flate2`'s
-`zlib-rs` backend. In a workspace build that changes the bytes of every
-PNG the engine writes: 19 tests fail (18 `*.snap.png` and the PNG
-fixtures of `shuyi-cli`, `shuyi-ui` and the examples), in CI's `test`,
-`determinism` and `mutants` jobs. A test of one crate still passes, so
-blessing the snapshots can't work. A game with the feature on gets the
-new bytes too. With it, 0.39 and up don't run on the web, and 0.38 has
-RUSTSEC-2026-0628 (ignored in `deny.toml` on this branch).
-
-**Ways on, one to choose:**
-1. A reader of our own over `zip` (feature `deflate-flate2` only) and
-   `quick-xml`, in place of `calamine` (recommended: no backend switch,
-   no advisory, no web problem; the public API, tests, fixtures and docs
-   stay). It changes this ticket's Scope and ADR-0283.
-2. The engine's PNG encoders stop using `flate2` (`fdeflate`), and every
-   picture is blessed once. Keeps `calamine` and the advisory.
-3. `flate2`'s `zlib-rs` on for every build with PNGs: adds size to games
-   that don't turn the feature on (`AGENTS.md` rule 13).
-
-**After that:** `cargo nextest run --workspace` and `-p xtask` (the
-`run-gates` list missed both failures), then the completion notes (draft
-in 508e805's copy of this ticket under `tickets/done/`), the PR body,
-and `@coderabbitai review` once (ADR-0233).
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_assets::sheet::Workbook<T, R>` behind the `workbook` feature, off
+by default (ADR-0283), with `SheetSettings` (`sheet`, `header_row`), two
+golden rows, fuzz entries, fixtures and a CI step that fails if the
+feature brings `wasm-bindgen` into a web build. The reader is ours, in
+`crates/assets/src/sheet/book/`, written from ECMA-376 and OpenDocument
+1.3 and tried on our own fixtures only.
+
+- **Dependencies:** `zip` 9.0.5 with `deflate-flate2` alone, `quick-xml`
+  0.42.0 with no feature, and `flate2` with `rust_backend`, named only to
+  give `zip` the backend PNGs use. `zip` stays at `~9.0`: from 9.1 it puts
+  `wasm-bindgen` in a web build. `calamine` and its advisory's ignore are
+  gone from the branch.
+- **The PNGs keep their bytes:** `cargo tree --workspace -e features -i
+  zlib-rs` finds nothing, with `--all-features` too, and every snapshot
+  passes in a workspace build. `deny.toml` bans `flate2`'s other backends
+  (`[[bans.features]]`); with `zip`'s `deflate` put back, `cargo deny
+  check bans` failed on `zlib-rs`.
+- **License check:** `cargo deny --all-features check` passes. The new
+  crates are `zip` and `quick-xml` (MIT) and `typed-path` (MIT or
+  Apache-2.0).
+- **Size:** a game grows by 349,688 bytes (128,790 gzipped) with both
+  formats registered: a stripped release `wasm32-unknown-unknown` program
+  that loads a CSV table, built without and with them.
+- Without the feature `cargo tree -p shuyi-assets` has neither `zip` nor
+  `quick-xml`.
+- **Unverified:** no spreadsheet program is on this machine, so no file
+  one saved was read; the fixtures are written by `make.py`.
+- **Deviation:** the reader in place of `calamine`, the conductor's
+  technical choice after a first build with it failed CI (Scope).
+
+Size: 0 counted lines, x
+
+Behaviour: none. A new format behind a new feature.
+Skills: none, no skill lists the formats a game's table may be in but the
+private files' leak check, which reads text files only.
+Guides: none, no direction, module or move.
+
+Follow-ups: none
