@@ -243,10 +243,10 @@ fn the_scope_leaves_the_excluded_crates_out_of_the_unmutated_run() {
     assert_eq!(
         args(&[
             ("MUTANTS_PACKAGES", "a b"),
-            ("MUTANTS_FEATURES", "x y"),
+            ("MUTANTS_FEATURES", "one two"),
             ("MUTANTS_TEST_EXCLUDE", "b"),
         ]),
-        "--package=a --package=b --features=x,y|--package=a --features=x,y"
+        "--package=a --package=b --features=one,two|--package=a --features=one,two"
     );
     assert_eq!(
         args(&[("MUTANTS_PACKAGES", "a b"), ("MUTANTS_LEFT_PACKAGES", "b")]),
