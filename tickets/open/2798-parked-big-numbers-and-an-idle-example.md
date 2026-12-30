@@ -14,7 +14,7 @@ completed:
 
 # 2798 — Idle games: a large number and an example
 
-> **Parked:** genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready (`D-2026-12-16.3`). Split from 2794, whose other half, the time away, a game waited for.
+> **Parked** (Nick, 2026-12-16): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready (`D-2026-12-16.3`). Split from 2794, whose other half, the time away, a game waited for.
 
 ## Context
 
