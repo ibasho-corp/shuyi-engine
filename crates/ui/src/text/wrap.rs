@@ -207,6 +207,40 @@ mod tests {
     }
 
     #[test]
+    fn a_space_a_line_is_joined_at_keeps_its_role() {
+        let mut text = StyledText::new();
+        text.push("giant rat", WARN);
+        let lines = text.wrap(20, &CellWidths::NARROW);
+        assert_eq!(parts(&lines[0]), [("giant rat", WARN)]);
+    }
+
+    #[test]
+    fn punctuation_a_space_after_a_key_does_not_join_its_line() {
+        for space in [" ", "\n"] {
+            let mut text = StyledText::new();
+            text.push_key("f").push_plain(space).push_plain(",");
+            assert_eq!(plains(&text, 1, &CellWidths::NARROW), ["f", ","]);
+        }
+    }
+
+    #[test]
+    fn a_no_break_space_after_a_key_keeps_what_follows_with_it() {
+        let mut text = StyledText::new();
+        text.push_key("f").push_plain("\u{a0},");
+        assert_eq!(plains(&text, 9, &CellWidths::NARROW), ["f\u{a0},"]);
+    }
+
+    #[test]
+    fn wrap_styled_is_the_texts_own_wrap() {
+        let mut text = StyledText::new();
+        text.push_plain("press ").push_key("f");
+        let lines = wrap_styled(&text, 5, &CellWidths::NARROW);
+        let plain: Vec<String> = lines.iter().map(StyledText::plain).collect();
+        assert_eq!(plain, ["press", "f"]);
+        assert_eq!(parts(&lines[1]), [("f", Some(TextRole::Key))]);
+    }
+
+    #[test]
     fn a_key_and_what_follows_it_stay_whole() {
         let mut text = StyledText::new();
         text.push_plain("Press ")

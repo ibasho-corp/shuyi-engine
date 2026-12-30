@@ -1,6 +1,7 @@
 //! Tests of hints in styled text, over the sample game's actions and the
 //! toy game's context.
 use super::*;
+use crate::frame::KeyCapStyle;
 use crate::frame::key_cap::KeyCaps;
 use crate::input::sample::{Action, Keymap, RIGHT_HANDED, load_keymap};
 use crate::input::{Chord, PadKind, RepeatDef};
@@ -171,9 +172,16 @@ fn spans_of_a_name_that_is_no_action_panics() {
 
 #[test]
 fn the_contexts_frame_widths_are_the_key_caps_frame_widths() {
-    let c = toy::ctx();
-    let expected = KeyCaps::frame_widths(c.widths().clone(), c.key_caps().as_ref());
+    let game = toy::Toy::default().with_key_caps(Some(KeyCapStyle::new()));
+    let c = crate::Ctx::new(game).unwrap_or_else(|missing| panic!("{missing:?}"));
+    let caps = c.key_caps();
+    let expected = KeyCaps::frame_widths(c.widths().clone(), caps.as_ref());
     assert_eq!(c.frame_widths(), expected);
+    assert_eq!(
+        c.frame_widths().key_cap_cells(),
+        caps.map(|caps| caps.extra_cells())
+    );
+    assert!(c.frame_widths().key_cap_cells().is_some());
 }
 
 #[test]
