@@ -94,6 +94,22 @@ deny = [
 skip = []
 skip-tree = []
 
+# The bytes of every PNG a build writes are flate2's backend's, and one
+# crate that turns on another backend changes them for the whole
+# workspace: snapshots, fixtures and packs. So flate2 has miniz_oxide
+# alone, in every build (ADR-0283).
+[[bans.features]]
+crate = "flate2"
+deny = [
+    "zlib-rs",
+    "zlib",
+    "zlib-default",
+    "zlib-ng",
+    "zlib-ng-compat",
+    "cloudflare_zlib",
+    "sirocco",
+]
+
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"

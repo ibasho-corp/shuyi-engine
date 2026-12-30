@@ -89,6 +89,9 @@ None.
 - **Either order with 2351:** if 2351 is done, its test that the plain
   readers refuse a pack's entry for an engine key expects the key listed
   as unused instead. If not, nothing to do (2351 writes that test so).
+- **Either order with 4598** (a page to translate a game's text): if 4598
+  is done, its `--tidy` takes its list from `unused`; if not, nothing to do
+  (4598 does it).
 
 **Out (do not do):**
 - Loading packs on the short path (4163 does it).

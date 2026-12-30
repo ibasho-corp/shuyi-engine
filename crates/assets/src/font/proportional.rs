@@ -25,7 +25,7 @@ use alloc::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::describe;
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::image::ImageRect;
 use crate::image::png_size;
@@ -416,11 +416,7 @@ impl ProportionalFont {
                 });
             }
         }
-        if errors.is_empty() {
-            Ok(self)
-        } else {
-            Err(errors)
-        }
+        all_ok(self, errors)
     }
 }
 

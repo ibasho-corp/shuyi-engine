@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::dialogue::{DialogueTable, NoDirective, Scene, parse_dlg};
+use crate::error::messages;
 
 /// No data text rules of a game's, no tokens, no variants.
 const RULES: PackRules<'static> = PackRules::new(
@@ -260,7 +261,7 @@ fn japanese(files: &[(&str, &str)]) -> Result<Lang, Vec<String>> {
         .collect();
     let source = SourceLang::new(code("ja"), "日本語");
     from_files_in(&source, &files, None, |p| format!("lang/{p}"), &RULES)
-        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+        .map_err(|errors| messages(&errors))
 }
 
 const JA_UI: &str = r#"{"title.start": "はじめる", "title.quit": "やめる"}"#;
@@ -321,7 +322,7 @@ fn a_folder_is_named_by_its_canonical_tag() {
             .collect();
         from_files(&files, None, |p| format!("lang/{p}"), &RULES)
             .map(|lang| lang.codes().map(ToString::to_string).collect::<Vec<_>>())
-            .map_err(|errors| errors.iter().map(ToString::to_string).collect::<Vec<_>>())
+            .map_err(|errors| messages(&errors))
     };
     assert_eq!(files("pt-BR"), Ok(vec!["pt-BR".to_owned()]));
     assert_eq!(files("zh-Hans"), Ok(vec!["zh-Hans".to_owned()]));

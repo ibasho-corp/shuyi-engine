@@ -76,9 +76,9 @@ None.
 - `tools/exhaustive.ron`: the type moves to `private`, with why.
 - `Breaking:` lines with their blocks. A game's `own` that ends in
   `Err(vec![…])` adds `.into()`, and `find` names that string.
-- **Either order with 2247:** if 2247 is done, its `all_ok` returns
-  `ContentErrors` and `near` and `Entries` stay; if not, 2247 writes
-  `all_ok` over `ContentErrors`.
+- **From 2247 (done):** its `pub(crate)` `all_ok` (`error.rs`) returns
+  `Result<T, Vec<ContentError>>`; this ticket changes it to return
+  `ContentErrors`, and `near` and `Entries` stay.
 
 **Out (do not do):**
 - `GameTools::check`, which returns the list as its *answer*, and types that

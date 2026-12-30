@@ -103,6 +103,13 @@ pub struct PlatformFacts {
     /// as tags; one that no longer reads as a tag is dropped.
     #[serde(default, skip_serializing_if = "Vec::is_empty", with = "tags")]
     pub languages: Vec<LangCode>,
+    /// How the game's window opened: what the Fullscreen setting is where
+    /// none is saved. The backend says it
+    /// ([`with_window_mode`](Self::with_window_mode)); a profile doesn't, and
+    /// [`from_profile`](Self::from_profile) and the default give
+    /// [`WindowMode::Windowed`], as a session record made before it does.
+    #[serde(default, skip_serializing_if = "WindowMode::is_windowed")]
+    pub window_mode: WindowMode,
 }
 
 /// [`PlatformFacts::languages`] as text: each tag as it is written.
@@ -189,6 +196,24 @@ impl StoragePlace {
     }
 }
 
+/// How a game's window opened ([`PlatformFacts::window_mode`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub enum WindowMode {
+    /// In a window, or on a device with none.
+    #[default]
+    Windowed,
+    /// Filling the screen.
+    Fullscreen,
+}
+
+impl WindowMode {
+    /// Whether it opened in a window ([`Windowed`](Self::Windowed)).
+    pub fn is_windowed(&self) -> bool {
+        *self == Self::Windowed
+    }
+}
+
 /// Whether a file dropped on the game's window reaches it
 /// ([`PlatformFacts::file_drops`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -230,7 +255,16 @@ impl PlatformFacts {
             },
             graphics: profile.graphics,
             languages: Vec::new(),
+            window_mode: WindowMode::Windowed,
         }
+    }
+
+    /// The same facts with the window opened as `mode`
+    /// ([`window_mode`](Self::window_mode)).
+    #[must_use]
+    pub fn with_window_mode(mut self, mode: WindowMode) -> Self {
+        self.window_mode = mode;
+        self
     }
 
     /// The same facts on a system whose preferred languages are
@@ -331,6 +365,7 @@ impl Default for PlatformFacts {
             screen: ScreenColor::Color,
             graphics: GraphicsTier::Full,
             languages: Vec::new(),
+            window_mode: WindowMode::Windowed,
         }
     }
 }
@@ -458,6 +493,19 @@ mod tests {
         assert!(text.contains("graphics:Reduced"), "{text}");
         let back: PlatformFacts = ron::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(back, reduced);
+    }
+
+    #[test]
+    fn the_windows_mode_is_written_only_when_it_filled_the_screen() {
+        let facts = PlatformFacts::default();
+        assert!(facts.window_mode.is_windowed() && !WindowMode::Fullscreen.is_windowed());
+        let text = ron::to_string(&facts).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!text.contains("window_mode"), "{text}");
+        let filled = facts.with_window_mode(WindowMode::Fullscreen);
+        let text = ron::to_string(&filled).unwrap_or_else(|e| panic!("{e}"));
+        assert!(text.contains("window_mode:Fullscreen"), "{text}");
+        let back: PlatformFacts = ron::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(back, filled);
     }
 
     #[test]

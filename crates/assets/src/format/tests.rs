@@ -1,6 +1,7 @@
 //! The registry's tests: registering and replacing, the lookup order, the
 //! limits, finding an asset by id, and paths. Its formats are made up:
 //! words read from text.
+use crate::error::messages;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -143,7 +144,7 @@ fn read(formats: &Formats, path: &str, bytes: &str) -> Result<String, Vec<String
     formats
         .decode::<Word>(&AssetPath::new(path), bytes.as_bytes(), &DecodeCx::new())
         .map(|Word(word)| word)
-        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+        .map_err(|errors| messages(&errors))
 }
 
 #[test]
@@ -508,7 +509,7 @@ fn an_asset_is_loaded_by_id_from_the_bundle_with_the_limits_of_the_registry() {
         formats
             .load::<Word>(&bundle, id)
             .map(|Word(word)| word)
-            .map_err(|errors| errors.iter().map(ToString::to_string).collect::<Vec<_>>())
+            .map_err(|errors| messages(&errors))
     };
     assert_eq!(load(&formats, "words/a"), Ok("lower:hi".to_owned()));
     assert_eq!(load(&formats, "words/c"), Ok("upper:UP plain".to_owned()));
@@ -551,7 +552,7 @@ fn versions(
                 .map(|(copy, Word(word))| (copy.shown, word))
                 .collect()
         })
-        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+        .map_err(|errors| messages(&errors))
 }
 
 #[test]
@@ -649,7 +650,7 @@ fn every_asset_of_a_kind_under_a_directory_loads_together() {
         .load_under::<Word>(&broken, "")
         .err()
         .unwrap_or_default();
-    let shown: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let shown: Vec<String> = messages(&errors);
     assert_eq!(
         shown,
         [
@@ -676,7 +677,7 @@ fn each_asset_of_a_kind_directly_in_a_folder_loads_on_its_own() {
         .map(|(path, read)| {
             let read = read
                 .map(|Word(word)| word)
-                .map_err(|errors| errors.iter().map(ToString::to_string).collect());
+                .map_err(|errors| messages(&errors));
             (path, read)
         })
         .collect();
@@ -793,7 +794,10 @@ fn the_standard_formats_are_the_engines_that_need_nothing_of_a_game() {
     let kinds = format!("{formats:?}").matches("\", [\"").count();
     assert_eq!(kinds, 18);
     // And the engine's sections of import settings.
-    assert_eq!(formats.import_settings_sections(), ["convert", "onebit"]);
+    assert_eq!(
+        formats.import_settings_sections(),
+        ["convert", "onebit", "table"]
+    );
     // Registered again, the first is refused.
     let mut twice = Formats::standard();
     assert_eq!(
@@ -999,7 +1003,7 @@ fn word_and_number(
     formats
         .load_all::<(Word, Number)>(&bundle, ["w", "n"])
         .map(|(Word(word), Number(number))| (word, number))
-        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+        .map_err(|errors| messages(&errors))
 }
 
 #[test]
@@ -1123,7 +1127,10 @@ fn a_section_is_refused_twice_without_defaults_or_open_to_unknown_fields() {
         Some(3)
     );
     let standard = Formats::standard();
-    assert_eq!(standard.import_settings_sections(), ["convert", "onebit"]);
+    assert_eq!(
+        standard.import_settings_sections(),
+        ["convert", "onebit", "table"]
+    );
 }
 
 #[test]

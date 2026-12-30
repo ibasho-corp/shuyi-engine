@@ -47,8 +47,17 @@ pub fn crash_record() -> Option<shuyi::platform::CrashRecord<Data>> {
     None
 }
 
-/// The game's tools: the engine's, for a game on the short path.
+/// The game's tools: the engine's, for a game on the short path, with
+/// `import` and `patch` reading the cinematic's file.
 #[cfg(feature = "tools")]
 pub fn tools() -> shuyi_cli::prelude::BasicTools<Action, Own> {
-    shuyi_cli::prelude::BasicTools::new(crate::game())
+    use shuyi::assets::cinematic::{CinematicFile, CinematicRon};
+
+    shuyi_cli::prelude::BasicTools::new(crate::game()).with_importers(|mut importers| {
+        // The registry has no other cinematic format to clash with.
+        let _ = importers
+            .formats
+            .register(CinematicRon::<intro::Shot>::new());
+        importers.kind::<CinematicFile<intro::Shot>>(|c| format!("{} shot(s)", c.shots.len()))
+    })
 }

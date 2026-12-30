@@ -48,7 +48,7 @@ use core::marker::PhantomData;
 
 use serde::de::{self, DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, Visitor};
 
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 
 /// What a nested field is told.
@@ -175,11 +175,7 @@ fn read_rows<R: DeserializeOwned>(
             Err(e) => errors.push(e.at(file, line)),
         }
     }
-    if errors.is_empty() {
-        Ok(rows)
-    } else {
-        Err(errors)
-    }
+    all_ok(rows, errors)
 }
 
 /// The error of a header row that names a column twice.
@@ -239,19 +235,15 @@ fn line(text: &str, at: &::csv::Position) -> u32 {
         .count();
     let start = byte + ends;
     // The lines before it and its own: one piece more than line ends.
-    to_u32(bytes[..start].split(|&b| b == b'\n').count())
-}
-
-fn to_u32(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
+    line_u32(bytes[..start].split(|&b| b == b'\n').count())
 }
 
 /// What reading a row found wrong: the message, and the column's header if
 /// it was a cell's.
 #[derive(Debug)]
-struct RowError {
-    column: Option<String>,
-    message: String,
+pub(crate) struct RowError {
+    pub(crate) column: Option<String>,
+    pub(crate) message: String,
 }
 
 impl RowError {
@@ -288,12 +280,25 @@ impl de::Error for RowError {
     }
 }
 
-/// One row, read as a map from the header's names to its cells.
-struct Row<'r> {
+/// One row, read as a map from the header's names to its cells: a CSV
+/// record, or a workbook's row (`sheet`).
+pub(crate) struct Row<'r> {
     names: &'r [&'r str],
     cells: Vec<&'r str>,
     /// The cell read next.
     at: usize,
+}
+
+#[cfg(feature = "workbook")]
+impl<'r> Row<'r> {
+    /// The row of `cells` under `names`, one cell for each.
+    pub(crate) fn new(names: &'r [&'r str], cells: Vec<&'r str>) -> Self {
+        Self {
+            names,
+            cells,
+            at: 0,
+        }
+    }
 }
 
 impl<'de> de::Deserializer<'de> for Row<'_> {

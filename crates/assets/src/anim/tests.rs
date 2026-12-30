@@ -1,6 +1,7 @@
 //! The clips' order, against a reference laid out one entry a
 //! millisecond, and the set file's format: its checks, its picture and
 //! its writer.
+use crate::error::messages;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 
@@ -314,19 +315,13 @@ fn read(files: &Bundle) -> Result<AnimationSet, Vec<ContentError>> {
 
 /// The errors of reading `set` beside the picture.
 fn errors(set: &str) -> Vec<String> {
-    read(with_set(set))
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(&read(with_set(set)).err().unwrap_or_default())
 }
 
 /// `set` written by the format, then read beside the picture.
 fn round_trip(set: &AnimationSet) -> Result<AnimationSet, Vec<String>> {
     let text = String::from_utf8(AnimationSetRon.encode(set)).unwrap_or_default();
-    read(with_set(Box::leak(text.into_boxed_str())))
-        .map_err(|e| e.iter().map(ToString::to_string).collect())
+    read(with_set(Box::leak(text.into_boxed_str()))).map_err(|e| messages(&e))
 }
 
 #[test]
@@ -460,12 +455,7 @@ fn an_image_outside_the_sets_folder_names_the_set_file() {
 #[test]
 fn a_missing_or_bad_picture_names_the_picture() {
     let alone = bundle(vec![("anim/water.ron", ANIMATIONS.into())]);
-    let missing: Vec<String> = read(alone)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect();
+    let missing: Vec<String> = messages(&read(alone).err().unwrap_or_default());
     assert_eq!(
         missing,
         ["base/anim/water.png: file not found in asset bundle"]
@@ -474,12 +464,7 @@ fn a_missing_or_bad_picture_names_the_picture() {
         ("anim/water.ron", ANIMATIONS.into()),
         ("anim/water.png", b"not a picture".to_vec()),
     ]);
-    let bad: Vec<String> = read(bad)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect();
+    let bad: Vec<String> = messages(&read(bad).err().unwrap_or_default());
     assert_eq!(bad.len(), 1, "{bad:?}");
     assert!(bad[0].starts_with("base/anim/water.png: "), "{bad:?}");
 }
