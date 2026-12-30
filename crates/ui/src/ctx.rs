@@ -26,6 +26,7 @@ use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
+use shuyi_core::{AwayFor, WallTime};
 
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
@@ -580,6 +581,9 @@ pub struct Ctx<G: GameData> {
     /// milliseconds it is [`clock_ms`](Self::clock_ms), the clock a clip
     /// plays on.
     pub clock_s: f64,
+    /// The system's time, if the platform gives it
+    /// ([`wall_time`](Self::wall_time)).
+    wall_time: Option<WallTime>,
     /// Whether a screen waits for a key press before going on (and before
     /// playing music). Off here; the platform sets
     /// [`KeyPrompt::Waiting`], and `Game` moves it on to
@@ -708,6 +712,7 @@ impl<G: GameData> Ctx<G> {
             music_seed: DEFAULT_MUSIC_SEED,
             music_picks: 0,
             clock_s: 0.0,
+            wall_time: None,
             key_prompt: KeyPrompt::Off,
             crank_docked: false,
             platform: PlatformFacts::default(),
@@ -754,6 +759,40 @@ impl<G: GameData> Ctx<G> {
     #[must_use]
     pub fn clock_ms(&self) -> u64 {
         crate::ease::millis_f64(self.clock_s)
+    }
+
+    /// The system's time now, for a save to hold when it was written
+    /// (ADR-0275), so the next load knows the time away
+    /// ([`away_since`](Self::away_since)). `None` where the platform gives
+    /// none: the test Harness and the tools until they are given one, so
+    /// every run of them is the same. A session record keeps it.
+    ///
+    /// The player may set it, and it may go back: nothing on the screen is
+    /// timed by it ([`clock_ms`](Self::clock_ms) is for that), and rules
+    /// never see it.
+    #[must_use]
+    pub fn wall_time(&self) -> Option<WallTime> {
+        self.wall_time
+    }
+
+    /// Gives the context the system's time: the platform's part, each frame.
+    pub fn set_wall_time(&mut self, now: Option<WallTime>) {
+        self.wall_time = now;
+    }
+
+    /// How long the player was away, for a game that has just loaded a save
+    /// written at `written`: whole seconds, at most `limit_seconds` (the
+    /// game's data says it). The game hands it to its rules as one command,
+    /// once, and saves again with the new time.
+    ///
+    /// It is 0 when nothing is known (no `written` in the save, or no clock
+    /// here), and when the clock was set back.
+    #[must_use]
+    pub fn away_since(&self, written: Option<WallTime>, limit_seconds: u64) -> AwayFor {
+        match (self.wall_time, written) {
+            (Some(now), Some(written)) => now.away_since(written, limit_seconds),
+            _ => AwayFor(0),
+        }
     }
 
     /// Which characters take two cells of the console, for a screen that

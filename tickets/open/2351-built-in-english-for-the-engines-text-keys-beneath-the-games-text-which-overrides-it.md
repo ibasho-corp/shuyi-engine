@@ -247,6 +247,9 @@ None.
     those keys into the engine's file with the rest, and hello-grid
     drops the ones whose words equal the engine's. Any done after puts
     its English straight in the engine's file.
+  - **From 4630 (done):** `options.row.show_frame_rate` ("Show frame
+    rate") is in the toy's `en.ron` and hello-grid's. This PR moves it
+    into the engine's file with the rest.
   - **2404** (parked: hold or toggle, and the input timings set by the
     player) adds engine keys too: if it is done first, its rows' keys
     are in the toy's `en.ron`, and this PR moves them with the rest; if
