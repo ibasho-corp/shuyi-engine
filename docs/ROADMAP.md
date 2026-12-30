@@ -1564,7 +1564,7 @@ already. In each table the tickets the audit valued most come first.
 | 4171 | A game paused without focus still takes the files changed on disk, so a hot reload shows beside the editor |
 | 4172 | run --watch reloads a short-path game's sounds: a saved .sfx.ron, sound file or audio.ron is heard at its next play |
 | 4173 (done) | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
-| 4174 | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
+| 4174 (done) | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
 | 4175 | A web game's music starts without the browser decoding the whole track first: the release build proves each track and voice clip, and the page compares a checksum |
 | 4176 | A voice clip a screen keeps is loaded once: one that fails isn't loaded again each frame, and one that is stopped or said again stays loaded |
 | 4177 | However many sound effects play, music and voice lines find a mixer voice, and the least important effect is dropped, not the newest |
@@ -1575,7 +1575,7 @@ already. In each table the tickets the audit valued most come first.
 | 4182 | A looped sound has a place: a waterfall or an engine's hum fades and pans as it or the listener moves |
 | 4183 | A painted picture keeps the pixels its screen painted, through a fade and when it is removed and put in again |
 | 4184 | A picture or a scene many sprites share is compared, hashed and copied once a call, not once a sprite |
-| 4185 | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
+| 4185 (done) | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
 | 4186 | The software raster visits only the pixels that land in the picture, fills by rows, and reads an atlas sprite from its page in place |
 | 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
 | 4188 | A picture of a whole map has every tile under any skin, and point_px lands on the tile it names |
@@ -1655,7 +1655,7 @@ already. In each table the tickets the audit valued most come first.
 | 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
 | 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
-| 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
+| 3393 (done) | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
 | 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
 | 3395 | A web build that can't replace web.dist leaves the last build whole, and the tools' file moves wait out a short Windows hold |
 | 3396 | CI fails a PR that grows Hello, Grid's .wasm past a cap in the repository, and the growth since November is accounted for |
@@ -1932,7 +1932,7 @@ the engine's words. None changes what the game gets.
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
 | 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
-| 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
+| 3387 (done) | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
 | 3613 | A turn game keeps a bounded history: `BoundedHistory` drops the oldest commands behind a checkpoint of the live state |
 | 3616 | `TimedTurns` drives a turn game's time as one advance command a frame, with hours at once spread over frames (split off 3613) |
@@ -1942,7 +1942,7 @@ the engine's words. None changes what the game gets.
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
-| 3852 | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
+| 3852 (done) | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
 | 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of (a win, a loss, levels, key bindings), with a reason, and its menus may be clicked |
@@ -1967,17 +1967,34 @@ What the same game, now Tarrowby Idle
 
 | Ticket | What |
 | --- | --- |
-| 2436 | The pointer reports a right click on a hit area as data, with no action bound |
+| 2436 (done) | The pointer reports a right click on a hit area as data, with no action bound |
 | 3885 | A game's text may be split over several files, each replaced alone |
-| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
-| 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
+| 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4628 (done) | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
-| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |
 | 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
+| 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
+| 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
+What the same game asked on 2026-12-30, to ship on iPhone and then on
+Android after its first release. They split 3015, which stays parked, and
+nothing else waits for them:
+
+| Ticket | What |
+| --- | --- |
+| 4817 | Parked: Shuyi export ios puts the web build in a native iPhone app: a web view of our own, the game's files inside it, its icons, launch screen and privacy manifest |
+| 4818 | Parked: A phone's shell keeps saves in the app's own files, saves when the player leaves, moves a save in and out as a file, and tells the game its safe area |
+| 4819 | A game has a console for tall screens beside its wide one, and check says where a phone's text or touch areas are too small |
+| 4820 | A list follows the finger that drags it and runs on after a flick, and a long press shows what a mouse sees by resting |
+| 4821 | Parked: Shuyi export ios signs the app and sends it to TestFlight, from a run started by hand or by a tag |
+| 4822 | Parked: Shuyi export android puts the web build in a native Android app, signed and ready for Google Play |
+| 4823 | Parked: A game asks the system for a notification at a later time and for a light tap of the phone's motor, and permission is asked at the first use |
 
 ### Requests from the game
 
@@ -2065,7 +2082,7 @@ deletes that code once the engine has the piece.
 | 2310 (done) | A player profiles screen and a name entry widget | game#1164 |
 | 2308 (done) | Menu items carry a value; labels are text keys | game#1162 |
 | 2313 (done) | The kit's grid skin: zoom, a held walk speed, a per-frame painter, glyph-skin styles | game#1167 |
-| 2314 | Option rows for an enum setting | game#1168 |
+| 2314 (done) | Option rows for an enum setting | game#1168 |
 | 2209 (done) | Word wrap in the assets crate, and a fits-its-box check | game#1169 |
 | 3028 (done) | The Playdate backend runs the game on a stack of its own | game#1170 |
 | 3029 (done) | The audio player for every backend, and Playdate audio | game#1170 |
@@ -2082,7 +2099,7 @@ notes to 2021 (a push's changed files and a lever script) and 3010
 | Ticket | What | For |
 | ------ | ---- | --- |
 | 2233 (done) | The bundle's folder loader file by file, as the registry's is, and one all-or-nothing helper | game#1186 |
-| 2371 | A one-bit look for the engine's screens and widgets | game#1184 |
+| 2371 (done) | A one-bit look for the engine's screens and widgets | game#1184 |
 
 The game's boundary audit (2026-11-03) looked for game code that
 belongs here, copies what is here, or was left behind by the carve.
@@ -2099,15 +2116,15 @@ pin moves past its engine ticket:
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
-| 3207 | The dialogue player's tests cover what the game's copy tests | game#1218 |
+| 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
 | 2244 (done) | A public comment-keeping RON editor (from 2517) | game#1220 |
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
-| 2247 | Loader errors in one call each, across all of shuyi-assets | game#1223 |
+| 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
 | 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
-| 2580 | Glyph stamping onto a picture, public | game#1226 |
+| 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
 | 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
 
 It also added notes to 2109 (game#1228), 2371, 2517, 2544
@@ -2278,7 +2295,7 @@ what its tools and short path promise.
 | ------ | ---- |
 | 2556 | One list of a script's step flags: frame-png takes --script, and run, scene and clip take --crank |
 | 2557 | `playtest`'s report prints a measure named `turns` once |
-| 2558 | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
+| 2558 (done) | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
 | 2237 | Problem codes on `.dlg` and cinematic errors, and a line on a cinematic's time and shot errors |
 | 2773 | Every error of a stage's files names the file with its folder and its code in check: the grid template, Snake and Trails |
 | 2383 | A ready-made talk screen: a `.dlg` scene over the screen below, in the engine's text box, with replies |

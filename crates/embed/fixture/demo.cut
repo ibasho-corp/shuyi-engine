@@ -1,0 +1,5 @@
+# The first season of `farm/`.
+maps/
++ maps/farm.ron
+keep crops.ron: turnip
+swap maps/farm.ron: size: 3 => size: 2

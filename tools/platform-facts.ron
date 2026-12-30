@@ -197,9 +197,10 @@
         "macroquad": Retiring("3333"),
         "miniquad": Retiring("3333"),
         // `shuyi-app` reads every connected pad's state each frame from gilrs'
-        // `gamepads()` (`crates/app/src/pads`), never its events: a pad that arrives,
-        // goes or comes back is one listed, left out or listed again, and `Pads` says
-        // what changed. gilrs-core is built with gilrs' default `wgi`, so Windows is
+        // `gamepads()` (`crates/app/src/pads`): a pad that arrives, goes or comes back
+        // is one listed, left out or listed again, and `Pads` says what changed. Its
+        // events give only the buttons that went down or up between two reads, so a
+        // tap inside one frame is heard (ticket 2437). gilrs-core is built with gilrs' default `wgi`, so Windows is
         // Windows.Gaming.Input, not XInput; and macOS is IOKit's HID manager, not the
         // Game Controller framework. What each system is called for is gilrs-core's;
         // gilrs, over it, keeps the connected pads' states, and its one fact is
@@ -263,6 +264,24 @@
                         Test("a_pad_back_under_a_new_id_is_a_new_pad"),
                         Test("starting_and_reading_never_panics"),
                     ],
+                ),
+                (
+                    system: "windows",
+                    calls: "gilrs-core's thread calls RawGameController.GetCurrentReading every 8 ms and sends an event for each button that differs from the reading before. Microsoft: it \"gets a snapshot of the raw game controller's state\", so it says nothing of a press and release between two readings.",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/uwp/api/windows.gaming.input.rawgamecontroller.getcurrentreading",
+                    ],
+                    relied_on: "A button tapped between two frames is heard as the thread's events, which wait until the next read; one shorter than the 8 ms between readings can be missed.",
+                    guards: [Test("what_is_heard_ends_in_the_state_now")],
+                ),
+                (
+                    system: "linux",
+                    calls: "gilrs-core reads the pad's events from evdev only when gilrs' events are taken. The kernel marks an overrun of the client's queue with SYN_DROPPED, and gilrs-core skips the events up to the next report.",
+                    documented: [
+                        "https://docs.kernel.org/input/event-codes.html",
+                    ],
+                    relied_on: "The events only add the taps: the state handed over last is gilrs' own, as before, whatever an overrun lost.",
+                    guards: [Test("what_is_heard_ends_in_the_state_now")],
                 ),
                 (
                     system: "macos",

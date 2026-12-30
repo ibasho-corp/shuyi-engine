@@ -428,6 +428,16 @@ jobs:
       # web build (2102) is what shows the loader runs it.
       - name: The script runtime for the web
         run: cargo clippy --target wasm32-unknown-unknown -p shuyi-script --lib --locked -- -D warnings
+      # The web loader supplies no wasm-bindgen imports, and newer releases
+      # of the workbook reader's zip bring them (ticket 3852, ADR-0283).
+      - name: A workbook's reader brings no wasm-bindgen
+        run: |
+          tree="$(cargo tree -p shuyi-assets --features workbook --target wasm32-unknown-unknown -e normal --prefix none --locked)"
+          grep -q '^zip ' <<< "$tree"
+          if grep -E '^(wasm-bindgen|js-sys) ' <<< "$tree"; then
+            echo "::error::the workbook feature brings wasm-bindgen into a web build (ADR-0283)"
+            exit 1
+          fi
       # The notices each build owes (ticket 3039): a crate, the font and a
       # vendored script of the shell. Each build is copied to
       # `target/web-builds/<example>` for one artifact of them all.
@@ -1358,6 +1368,17 @@ jobs:
           cd "$RUNNER_TEMP/demo"
           git init -q
           "$RUNNER_TEMP/actionlint/actionlint" -verbose
+      # Ticket 3547: a game's call of the mutants workflow names inputs and
+      # secrets it declares.
+      - name: A caller of the mutants workflow passes actionlint
+        if: matrix.template == 'blank'
+        run: |
+          mkdir -p "$RUNNER_TEMP/caller/.github/workflows"
+          cp .github/workflows/mutants.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cp tools/mutants-caller/caller.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cd "$RUNNER_TEMP/caller"
+          git init -q
+          "$RUNNER_TEMP/actionlint/actionlint" -verbose .github/workflows/caller.yml
       - name: Its release plan names its version
         run: |
           cd "$RUNNER_TEMP/demo"
@@ -1517,6 +1538,54 @@ jobs:
             echo "::error::the layers test did not name shuyi-ui"
             exit 1
           fi
+
+      # Ticket 3784 (ADR-0282): with the private files checked out, the
+      # gates its ci.yml runs through scripts/gate.sh print no line of
+      # them. A marker in a private file, a test, a scenario and a repeated
+      # key to fail on it; each gate run bare first shows the marker, so
+      # the check bites. Last: it breaks the game.
+      - name: A failing gate names nothing of the private files
+        if: matrix.template == 'grid'
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          marker=PRIVATE-MARKER-3784
+          mkdir -p private/files/data
+          sed "s/\"title\.name\": \"[^\"]*\"/\"title.name\": \"$marker\"/" crates/game/files/en.ron > private/files/en.ron
+          grep -qF "$marker" private/files/en.ron
+          printf '{ "%s": 1, "%s": 2 }\n' "$marker" "$marker" > private/files/data/notes.ron
+          sed -i 's/^    scenarios: \[$/&\n        (name: "broken on purpose", expect: [Is("\/top_screen", "nope")]),/' play.ron
+          grep -qF 'broken on purpose' play.ron
+          cat > crates/game/tests/broken.rs <<'EOF'
+          //! Fails with a frame of the private files.
+          #[test]
+          fn broken_on_purpose() {
+              let h = game::game().harness();
+              panic!("{}", h.snapshot());
+          }
+          EOF
+          sed -nE 's/^ *(- )?run: bash scripts\/gate\.sh (.*)$/\2/p' .github/workflows/ci.yml > gates.txt
+          test "$(wc -l < gates.txt)" = 6
+          while read -r gate; do
+            status=0
+            # shellcheck disable=SC2086 # a gate is words
+            bash scripts/gate.sh $gate < /dev/null > quiet.log 2>&1 || status=$?
+            cat quiet.log
+            if grep -qF "$marker" quiet.log; then
+              echo "::error::$gate printed the private files' text"
+              exit 1
+            fi
+            case "$gate" in
+              "cargo test "*) named='test failed: broken_on_purpose' ;;
+              "cargo shuyi verify") named='scenario failed: broken on purpose' ;;
+              "cargo shuyi check") named='in private/data/notes.ron' ;;
+              *) continue ;;
+            esac
+            test "$status" != 0
+            grep -qF "$named" quiet.log
+            # shellcheck disable=SC2086
+            $gate < /dev/null > bare.log 2>&1 || true
+            grep -qF "$marker" bare.log
+          done < gates.txt
 
   # Several perspectives in one game (ticket 2503, ADR-0013 §4): the
   # engine template's game for every pair of its ready perspectives, each a
@@ -2590,6 +2659,7 @@ jobs:
     uses: ./.github/workflows/mutants.yml
     with:
       code: ${{ needs.changes.outputs.code }}
+      adapters: true
 
   codeql:
     name: codeql

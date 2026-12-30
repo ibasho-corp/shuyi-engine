@@ -31,7 +31,7 @@ use core::marker::PhantomData;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, codes, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, Encode, TextFormat};
 
 /// A JSON file of a kind serde reads (`json`, `.json`, unless
@@ -126,14 +126,10 @@ fn error(file: &str, e: &serde_json::Error) -> ContentError {
     } else {
         let place = format!(" at line {line} column {column}");
         let message = shown.strip_suffix(&place).unwrap_or(&shown).to_owned();
-        let column = (column > 0).then(|| to_u32(column));
-        ContentError::new(file, message).at(to_u32(line), column)
+        let column = (column > 0).then(|| line_u32(column));
+        ContentError::new(file, message).at(line_u32(line), column)
     };
     error.with_code(codes::PARSE)
-}
-
-fn to_u32(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

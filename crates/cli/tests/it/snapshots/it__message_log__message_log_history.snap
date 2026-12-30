@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/it/message_log.rs
+expression: png(&buf)
+extension: png
+snapshot_kind: binary
+---

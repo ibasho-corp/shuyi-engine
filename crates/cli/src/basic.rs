@@ -13,6 +13,12 @@
 //! ([`BasicTools::with_one_bit`]). A game with stages to playtest, turn bots
 //! or importers writes its own `GameTools` and calls these methods for the
 //! rest.
+//!
+//! `import` and `patch` read the game's files with
+//! [`GameTools::importers`]: the engine's standard kinds, the keymap of the
+//! game's actions, the English in `en.ron` and the engine's colours
+//! required of `palette.ron`, as the game loads them. A game's own formats
+//! and kinds are added by [`BasicTools::with_importers`].
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug};
@@ -24,19 +30,24 @@ use serde::Serialize;
 use shuyi_assets::ContentError;
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::font::FontAtlasDef;
-use shuyi_assets::keymap::ActionSet;
+use shuyi_assets::format::{AssetPath, DecodeCx, TextFormat};
+use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon};
+use shuyi_assets::lang::English;
 use shuyi_assets::onebit::PatternMapDef;
-use shuyi_assets::palette::PaletteDef;
+use shuyi_assets::palette::{PaletteDef, PaletteRon};
+use shuyi_assets::ron::Ron;
 use shuyi_core::Made;
 use shuyi_core::bots::playtest::Tries;
 use shuyi_core::tick::{TickRecord, TickSim};
 use shuyi_platform::BasicGame;
 use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
-use shuyi_ui::basic::{BasicData, FONT_PNG, PALETTE_RON};
+use shuyi_ui::basic::{BasicData, ENGLISH_RON, FONT_PNG, PALETTE_RON};
+use shuyi_ui::frame::EngineColor;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi_ui::{GameData, IdleMotion, Screen};
 
+use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput};
 use crate::contract::replay::{Record, ReplayRun, ticks};
 use crate::contract::session::{Headless, Scene, Session};
@@ -79,6 +90,37 @@ type Replays<T> = Kept<
 /// What makes the playtest's plan of the game's part.
 type PlanOf<T> = fn(&T) -> Result<PlaytestPlan, String>;
 
+/// A format that reads only a file named `name` as `named` does: any other
+/// is read by `others`, or, with none, isn't of the kind.
+struct ByName<F> {
+    name: &'static str,
+    named: F,
+    others: Option<F>,
+}
+
+impl<F: TextFormat> TextFormat for ByName<F> {
+    type Asset = F::Asset;
+
+    fn id(&self) -> &'static str {
+        self.named.id()
+    }
+
+    fn read(
+        &self,
+        file: &AssetPath,
+        text: &str,
+        cx: &DecodeCx<'_>,
+    ) -> Result<F::Asset, Vec<ContentError>> {
+        let format = if file.name() == self.name {
+            Some(&self.named)
+        } else {
+            self.others.as_ref()
+        };
+        // No errors of its own: every `.ron` file would list one.
+        format.map_or_else(|| Err(Vec::new()), |format| format.read(file, text, cx))
+    }
+}
+
 /// The tools of a game on the short path.
 pub struct BasicTools<A: ActionSet, T: Debug + 'static = ()> {
     game: BasicGame<A, T>,
@@ -94,6 +136,8 @@ pub struct BasicTools<A: ActionSet, T: Debug + 'static = ()> {
     one_bit: Option<&'static str>,
     /// The playtest's plan and tries ([`with_playtest`](Self::with_playtest)).
     playtest: Option<(PlanOf<T>, Tries)>,
+    /// The game's own formats and kinds ([`with_importers`](Self::with_importers)).
+    importers: Option<fn(Importers) -> Importers>,
 }
 
 impl<A: ActionSet, T: Debug + 'static> Debug for BasicTools<A, T> {
@@ -106,6 +150,7 @@ impl<A: ActionSet, T: Debug + 'static> Debug for BasicTools<A, T> {
             .field("replay", &self.replay.is_some())
             .field("one_bit", &self.one_bit)
             .field("playtest", &self.playtest.map(|(_, tries)| tries))
+            .field("importers", &self.importers.is_some())
             .finish()
     }
 }
@@ -128,6 +173,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
             replay: None,
             one_bit: None,
             playtest: None,
+            importers: None,
         }
     }
 
@@ -231,6 +277,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     #[must_use]
     pub fn with_one_bit_from(mut self, map: &'static str) -> Self {
         self.one_bit = Some(map);
+        self
+    }
+
+    /// These tools, `import` and `patch` reading the game's own kinds too:
+    /// `add` registers its formats and kinds on top of the short path's
+    /// ([`GameTools::importers`]), as
+    /// `importers.formats.register(..)` and `importers.kind::<K>(summary)`.
+    #[must_use]
+    pub fn with_importers(mut self, add: fn(Importers) -> Importers) -> Self {
+        self.importers = Some(add);
         self
     }
 
@@ -461,6 +517,35 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
     /// The tries [`BasicTools::with_playtest`] gives, else the engine's.
     fn playtest_defaults(&self) -> Tries {
         self.playtest.map_or(DEFAULT_TRIES, |(_, tries)| tries)
+    }
+
+    /// The engine's standard kinds, and the game's keymap, English and
+    /// palette read as it loads them (`BasicData::formats`): the English
+    /// and the engine's colours by file name, `en.ron` and `palette.ron`.
+    /// Then the game's own ([`BasicTools::with_importers`]).
+    fn importers(&self) -> Importers {
+        let mut importers = Importers::standard();
+        let colors = EngineColor::ALL.iter().map(|color| color.name());
+        // Each replaces the standard one of its kind, or is the first of
+        // its kind: none is refused.
+        let _ = importers.formats.replace(ByName {
+            name: PALETTE_RON,
+            named: PaletteRon::requiring(colors),
+            others: Some(PaletteRon::default()),
+        });
+        let _ = importers.formats.register(KeymapRon::<A>::new());
+        let _ = importers.formats.register(ByName {
+            name: ENGLISH_RON,
+            named: Ron::<English>::new(),
+            others: None,
+        });
+        let importers = importers
+            .kind::<KeymapDef<A>>(|keymap| format!("{} layout(s)", keymap.layouts.len()))
+            .kind::<English>(|english| format!("{} text(s)", english.0.len()));
+        match self.importers {
+            Some(add) => add(importers),
+            None => importers,
+        }
     }
 
     /// `BasicGame::made`, which its session records carry.

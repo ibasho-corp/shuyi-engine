@@ -125,7 +125,7 @@ pub use shuyi_ui::frame::raster::test_card;
 /// and their plans), [`main_with`], the project, and the contract's
 /// operations a game's tests call, with their inputs and outputs (`check`,
 /// `run` and `scene`, `replay`, `playtest`, `autobalance`, `import`,
-/// `bake`, the session's types and the targets' profiles), and
+/// `patch`, `bake`, the session's types and the targets' profiles), and
 /// `frame-png`'s scripts, shots and pictures.
 pub mod prelude {
     pub use crate::codec::{decode_png, encode_png};
@@ -137,6 +137,7 @@ pub mod prelude {
         ClipInput, ClipOutput, CompareInput, CompareOutput, clip, compare,
     };
     pub use crate::contract::import::{ImportInput, Importers, import};
+    pub use crate::contract::patch::{PatchInput, PatchOp, PatchOutput, patch};
     pub use crate::contract::playtest::{PlaytestInput, PlaytestOutput, Summary, playtest};
     pub use crate::contract::replay::{Record, ReplayInput, ReplayRun, replay, ticks, turns};
     pub use crate::contract::run::{RunInput, keys, run, run_at, scene, scene_at};

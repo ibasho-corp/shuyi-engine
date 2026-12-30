@@ -86,8 +86,10 @@ None.
   bindings take `Damaged` as an unreadable text (the defaults, and the
   next change is saved), not as a failed read; if not, nothing to do
   (4107 does it).
-- **Either order with 3254:** if 3254 is done, its export uses `export`
-  and names the saves left out; if not, nothing to do (3254 does it).
+- **From 3254 (done):** the profiles screen's export
+  (`ProfilesScreen::export`) writes a `SaveBundle` of
+  `ProfileStore::of(…).entries(…)`: move it to `export` and have its
+  notice name the saves left out.
 
 **Out (do not do):**
 - Reading a copy as a save, or renaming or removing one: the file stays.

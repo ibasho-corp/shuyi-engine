@@ -330,23 +330,22 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 
 ## The engine's own screens and widgets
 
-Before writing a screen, look for it in the engine. The options screen, key rebinding,
-the layout picker and player profiles are in `shuyi::ui::screens`, and a menu, a list's
-focus, a question box, name entry and word wrap are in `shuyi::ui::widgets`.
+Before writing a screen, look for it in the engine: options, key rebinding, the layout
+picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, a question
+box, name entry and word wrap in `shuyi::ui::widgets`.
 
-So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
-prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
-`RunOver` says how the run ended, in a title and the lines you give it, and offers play
-again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
-`RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
-such as `Label::key("over.score").with_arg("score", 12)`.
+So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
+Resume (Cancel too) and back to the title. A `RunOver` says how the run ended, in a title
+and your lines, and offers play again and back to the title (Cancel too). The stage pushes
+one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`, where
+`score` is a `Label` too, such as `Label::key("over.score").with_arg("score", 12)`.
 
-Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as it
-is uncovered, as [asking the screen below](#asking-the-screen-below) does:
+Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
+[asking the screen below](#asking-the-screen-below) does:
 `result.and_then(ScreenResult::take::<RunChoice>)`. Their words are keys in your language
 file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
-`over.title` and `over.help`, each help line naming the player's keys as `{confirm}` and
-`{cancel}`. `examples/snake` uses both.
+`over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
+`examples/snake` uses both.
 
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
@@ -355,16 +354,22 @@ and the options' rows if it should offer them, `.with_options(option_rows)`; wit
 after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
 ([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
 
-It lists every level, those past the furthest reached dim and not yet open, and Options
-under them when you give the options' rows. Confirm opens a level, and Cancel goes back
-to the screen below. A level's screen pops with `LevelWon(n)` when it's won, and the
-select opens the next level, moves to it, and keeps it in the player's storage
+It lists every level, those not yet open dim, and Options under them when you give its
+rows. Confirm opens a level, and Cancel goes back. A level's screen pops with
+`LevelWon(n)` when it's won, and the select opens the next and keeps it in the player's storage
 ([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
 the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
-and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
-`{Cancel}`). A long list scrolls where the screen has few rows.
+and `levels.help`, which may name keys by action (`{Cursor}`, `{Confirm}`, `{Cancel}`).
+A long list scrolls.
 
-A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
+where a `×` marks what can't be chosen. So does your own menu, painted with
+`menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
+sets its title, its footer and the most rows it takes.
+
+A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+
+What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
@@ -614,11 +619,11 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
-as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
+player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
+seconds, at once in fullscreen, and returns as it moves or clicks. The API docs of
+`shuyi_ui` and `shuyi_app` have the details.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

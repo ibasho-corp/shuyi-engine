@@ -15,7 +15,7 @@ use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::{Check, MAX_VOLUME};
-use crate::error::{ContentError, line_of};
+use crate::error::ContentError;
 
 /// The group over every other: its volume lowers everything.
 pub const MASTER: &str = "master";
@@ -128,16 +128,17 @@ impl Check<'_> {
     /// Checks and keeps the manifest's `groups`: their ids, parents and
     /// volumes, and that no group is its own ancestor.
     pub(super) fn groups(&mut self, groups: Vec<RawGroup>) {
-        for RawGroup { id, parent, volume } in groups {
+        for (at, RawGroup { id, parent, volume }) in groups.into_iter().enumerate() {
+            self.at = at;
             if id.is_empty() {
-                self.err(&id, "a group id is empty".into());
+                self.err("a group id is empty".into());
             }
             if self.manifest.groups.contains_key(&id) {
-                self.err(&id, format!("duplicate group id \"{id}\""));
+                self.duplicate(&id);
             }
             if is_built_in(&id) && parent.is_some() {
                 let why = "is built in: it may set only its volume, not its parent";
-                self.err(&id, format!("group \"{id}\" {why}"));
+                self.err(format!("group \"{id}\" {why}"));
             }
             if let Some(volume) = volume {
                 self.volume(&id, volume);
@@ -161,7 +162,8 @@ impl Check<'_> {
             }
         }
         for (id, why) in problems {
-            self.err(&id, why);
+            let e = self.entries.err_id(&id, why);
+            self.errors.push(e);
         }
     }
 
@@ -240,11 +242,8 @@ impl Check<'_> {
     /// its `lower`: a rule has no id to find.
     fn duck_err(&mut self, lower: &str, rule: &str, why: &str) {
         let e = ContentError::new(self.file, format!("{rule} {why}"));
-        let line = line_of(self.source, &format!("lower: \"{lower}\""));
-        self.errors.push(match line {
-            Some(l) => e.at(l, None),
-            None => e,
-        });
+        let line = format!("lower: \"{lower}\"");
+        self.errors.push(e.near(self.source, &line));
     }
 
     /// Whether built-in group `group` is `ancestor` or under it. A
@@ -267,10 +266,7 @@ impl Check<'_> {
     /// Reports cue `id` if it names a group there isn't.
     pub(super) fn cue_group(&mut self, kind: &str, id: &str, group: Option<&str>) {
         if let Some(group) = group.filter(|g| !self.is_group(g)) {
-            self.err(
-                id,
-                format!("{kind} \"{id}\" names unknown group \"{group}\""),
-            );
+            self.err(format!("{kind} \"{id}\" names unknown group \"{group}\""));
         }
     }
 }

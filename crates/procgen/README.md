@@ -1,7 +1,7 @@
 # shuyi-procgen
 
-Makes noise from a seed, for the terrain of grid games. It has no level generators or weighted
-tables yet.
+Makes terrain and floors from a seed, for grid games: noise, and rooms joined by corridors. It has no
+cave or drunkard's-walk generator and no weighted tables yet.
 
 Its `noise` module is value and gradient noise with octaves, in integers only, so the same seed and
 settings give the same samples on every target, the web's wasm32
@@ -11,7 +11,13 @@ Players who share a seed share a map. A game reads its `Noise` settings
 from a text file, samples a rectangle of tiles as a `Grid<Fixed<16>>`, and
 turns the samples into its own terrain with `Grid::map`. It is built for
 the top-down grid, and claims that direction once its example (2735)
-passes CI. Level generators and weighted tables come with 2119.
+passes CI.
+
+Its `carve` module makes floors of `Cell::Solid` and `Cell::Open`: `rooms`
+splits the map and puts a room in each part, joined by corridors, so every
+room reaches every other. `regions` lists a map's open regions, and `repair`
+keeps the largest alone or connects them. `Grid::map` turns the cells into the
+game's terrain. A seed gives the same floor in every later version too.
 
 ## What it is not for
 

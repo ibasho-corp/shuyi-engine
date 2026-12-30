@@ -1,0 +1,6 @@
+---
+source: examples/hello-grid/tests/it/onebit.rs
+expression: "png.unwrap_or_else(|e| panic!(\"{e}\"))"
+extension: png
+snapshot_kind: binary
+---

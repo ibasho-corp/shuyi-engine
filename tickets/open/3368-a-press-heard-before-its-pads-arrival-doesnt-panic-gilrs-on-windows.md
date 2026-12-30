@@ -88,9 +88,10 @@ None.
   gone and this ticket closes with nothing to do; if not, fix it here (2402
   removes the guard with gilrs).
 
-- **Either order with 2437** (a tap between two reads): if 2437 is done,
-  the events it collected before the panic are dropped with that `Gilrs`;
-  if not, nothing to do (2437 drops them).
+- **From 2437 (done):** `Source::read` gathers the presses and releases
+  it drains (`changes`), for `pads/taps.rs`. On a caught panic, drop the
+  ones gathered before it with that `Gilrs`; a button then counts from the
+  new one's state.
 
 **Out (do not do):**
 - A PR or an issue on gilrs (AGENTS.md rule 12).
