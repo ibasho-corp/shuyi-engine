@@ -345,6 +345,18 @@ with `Harness::answer_next_ask`:
 
 {{ snippet(file="src/saves.rs", anchor="test_files") }}
 
+### A profile as a file
+
+The engine's profiles screen can do this for a whole profile, so a player can copy their
+garden to another computer. Each part is off until the game turns it on:
+`ProfilesScreen::new(ctx).exporting("my-game")` offers the profile under the cursor as
+`my-game-<name>-<n>.ron`, a [bundle](#bundles) of its saves and settings;
+`.importing(open)` pushes the game's own import screen; and `.with_place()` says which
+folder the saves are in and opens it. The player presses actions of the game's mapped to
+`UiAction::Export`, `Import` and `OpenFolder`, and the game's system hook hands the
+screen's `heard` the answer to an export, so it can say where the file went. All of it
+stays off on a platform with no files a player reaches.
+
 ## Bundles
 
 {% newcomer(to="games", topic="why a file of saves needs a verdict per save") %}

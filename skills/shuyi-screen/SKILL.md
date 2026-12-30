@@ -284,7 +284,21 @@ packs the keys the game picks, `plan_import` gives each entry a
 `Verdict` from the game's `FormatCheck`s before anything is written, and
 `apply` writes the `Ready` ones the player takes, all or nothing. Show
 the plan's verdicts, `replaces` and `mismatch` before applying it, and
-call `bundle::recover` at start.
+call `bundle::recover` at start. `bundle::engine_checks(keymap)` checks
+the engine's own keys (settings, key bindings, layout, tips seen); chain
+it after the game's own check with `Checks::new().with(...)`.
+
+`ProfilesScreen` does this for a profile, each part opt-in:
+`.exporting("my-game")` (a file `my-game-<name>-<n>.ron`; `.stamped_by`
+for the game's `Made`), `.importing(open)` (pushes the game's own import
+screen, which names the new profile with `storage::export::name_in` and
+`unique_name`) and `.with_place()` (the saves' folder, and opening it).
+Map actions of your `ActionSet` to `UiAction::Export`, `Import` and
+`OpenFolder` (by hand: `action_set!` gives your own actions no `ui`), add
+the `profile.help.export`, `.import`, `.open_folder`, `profile.place` and
+`profile.message.{downloaded,written,export_failed}` texts, and in the
+system hook hand `SystemEvent::FileOffered`'s answer to
+`game.screen_mut::<ProfilesScreen<_>>()`'s `heard`.
 
 ## The engine's own screens and widgets
 

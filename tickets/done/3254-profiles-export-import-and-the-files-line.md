@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3254 — Export and import on the profiles screen
@@ -131,25 +131,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `ProfilesScreen::new(ctx).exporting("my-game")` on a desktop
+- [x] `ProfilesScreen::new(ctx).exporting("my-game")` on a desktop
       `Ctx`: the export action on a profile row offers a file named
       `my-game-<name>-<id>.ron` holding that profile's entries and none of
       another's; on a platform with no storage place the action isn't
       declared.
-- [ ] `name_in("my-game", "my-game-odo-kai-2 (3).ron") == "Odo Kai"`, and
+- [x] `name_in("my-game", "my-game-odo-kai-2 (3).ron") == "Odo Kai"`, and
       `unique_name` numbers it when a profile has that name.
-- [ ] `ExportNotice` after `Offered::Written("C:/x/a (2).ron")` shows
+- [x] `ExportNotice` after `Offered::Written("C:/x/a (2).ron")` shows
       `a (2).ron`; after `Offered::Downloaded`, the name offered; moving
       the cursor clears it.
-- [ ] `engine_checks(&keymap)` gives `Ready` for this build's settings,
+- [x] `engine_checks(&keymap)` gives `Ready` for this build's settings,
       key bindings, layout and tips seen, `Incompatible` for a settings
       version past what it reads, `Unreadable` for broken text.
-- [ ] The place line is in `ProfilesView` and painted; a snapshot on
+- [x] The place line is in `ProfilesView` and painted; a snapshot on
       100 × 32.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -158,11 +158,38 @@ None.
 - Snapshot / integration: the screen with the place line and the help
   line naming export and import, on the headless harness.
 
-## Progress
-
-- Steps 1-4 done with tests (screen builders, place line, help, snapshot). Next: ADR-0277, docs (skill, book), completion notes, gates, report, land.
-- Shared files (other runs): `skills/shuyi-screen/SKILL.md` (3205, 2766), `saves-and-settings.md` (2794, 3283); each only adds.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done: the profiles screen's `.exporting`, `.stamped_by`, `.importing` and
+`.with_place`, `heard`, the place line and the help line;
+`storage::export`; `ProfileStore::of` (a `ProfileKeys`) and `entries`;
+`bundle::engine_checks` and `FormatCheck::reading`; the skill and the
+book.
+
+Deviations:
+
+- The three actions are new `UiAction`s, `Export`, `Import` and
+  `OpenFolder` (ADR-0277): the ticket names `ui_actions`, and there was no
+  `UiAction` for them.
+- `Offered` moved from `shuyi_platform::player_files` to
+  `shuyi_ui::player_files` (re-exported where it was), so the screen can
+  take it. It hears it through `heard`: nothing routes system events to
+  screens (`App` hands them to the game's hook).
+- `.stamped_by` is added: the file's `Made` is the game's, and the screen
+  can't know it.
+- `export_name` takes the suffix as a `&str` (empty for none). `name_in`
+  leaves out a `slot-<n>` suffix, the game's; any other stays in the name.
+- `engine_checks` reads the engine's own settings fields only, since the
+  engine can't know a game's part, and takes a record with no `version`
+  (today's) or 1. A game with a versioned record of its own puts its check
+  first.
+- 4330 isn't done, so the export writes a `SaveBundle` of
+  `ProfileKeys::entries`; 4330 moves it to `bundle::export`.
+
+Game: game#1415
+Book: none needed beyond the *Saves and settings* subsection this adds
+Guides: none, no direction, module or move
+Behaviour: shuyi-assets: the sample action set maps `Info`, `EndTurn` and `ZoomMap` to `UiAction::Export`, `Import` and `OpenFolder`
+Behaviour: shuyi-ui: `FormatCheck` reads only its format's version unless `reading` says otherwise, as before
+
+Follow-ups: 2440, 4642
