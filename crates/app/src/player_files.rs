@@ -28,11 +28,13 @@ use shuyi_ui::{FilePicker, PlatformFacts};
 use crate::storage;
 
 /// `facts` with what this backend says of the player's files, for the game
-/// whose storage is at `at`: where it is, and a file picker on the web
+/// whose storage is at `at`: where it is, how full (the web), and a file picker on the web
 /// alone.
 pub(crate) fn facts(facts: PlatformFacts, at: &storage::StorageAt) -> PlatformFacts {
+    let (used, quota) = storage::usage();
     facts
         .with_storage_place(at.place())
+        .with_storage_usage(used, quota)
         .with_file_picker(if cfg!(target_arch = "wasm32") {
             FilePicker::Opens
         } else {

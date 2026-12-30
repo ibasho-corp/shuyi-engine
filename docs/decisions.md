@@ -3202,8 +3202,8 @@ Claude checked both:
   can't depend on a module (ADR-0009 §4), and moving it would move every
   corner sheet a seed made. `WeightedTable` goes in `shuyi-core`, not
   here (2119, the redundancy sweep of 2026-11-28), and field of view is
-  the core's (2120). The `delve` example (3603) carves its own floors
-  until 2119 is done. A kit of `shuyi-core` (ADR-0173) would be on in
+  the core's (2120). The `delve` example (3603) makes its floors
+  with 2119's `rooms`. A kit of `shuyi-core` (ADR-0173) would be on in
   every game, where few kinds generate maps.
 
 **Rules:**

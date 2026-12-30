@@ -14,8 +14,8 @@ the music as quiet as they set it. That means keeping something after the progra
 stops.
 {% end %}
 
-On a computer, you'd write a file. But a browser has no files for you to write, a
-console has its own system, and a test shouldn't touch your disk at all. So a game never
+On a computer, you'd write a file. But a browser has no files to write, a
+console has its own system, and a test shouldn't touch your disk. So a game never
 opens a file. Its saves and the player's settings go through **storage**, which the
 platform hands it: files on desktop, the browser's `localStorage` on the web, a
 console's own save files, and memory in tests. The same code saves on every target,
@@ -48,7 +48,7 @@ whose shape has changed? Reading it anyway can give nonsense without any error.
 {% end %}
 
 A save names the version of its format. A build reads only saves of its own version, and
-tells another's from its own, rather than reading it wrong. Here is a whole one, the
+tells another's apart, rather than reading it wrong. Here is a whole one, the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}
@@ -476,6 +476,13 @@ the placeholder `com.example.…` id share them. `cargo shuyi check --target` wa
 `Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
 play on.
+
+**Web saves that last.** You do nothing for these. At its first save, a web build asks
+the browser once never to clear the site's storage when the disk runs low. Firefox puts
+that to the player: `const PERSIST_STORAGE: bool = false;` in your `GameData` turns it
+off. And a save over 1 MB, or a full `localStorage`, moves the game's saves to the
+browser's larger IndexedDB, once. `ctx.platform.storage_used` and `storage_quota` say how
+many bytes the site held at the start, and may hold.
 
 ## Check yourself
 

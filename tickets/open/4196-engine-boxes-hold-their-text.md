@@ -84,7 +84,7 @@ None.
 **Out (do not do):**
 - Yes/no answers to click (4134 does it).
 - The letter grid on a 15-row console, whose last row lies under the help
-  line (2371 does it).
+  line (4646 does it).
 - Moving the choices box onto the `Menu` widget: its place under the slot
   and its sounds differ, and it saves few lines.
 - Wrapping the options rows (4109 does it).

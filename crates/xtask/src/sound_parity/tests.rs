@@ -1940,7 +1940,7 @@ fn the_mutants_workflow_tests_every_sound_adapter_with_its_feature() {
             }
         }
     }
-    assert_eq!((lists, runs), (6, 2), "the lists and runs this test knows");
+    assert_eq!((lists, runs), (7, 2), "the lists and runs this test knows");
 }
 
 /// Ticket 2397: `future_region` passes the intro once and the region after it, and

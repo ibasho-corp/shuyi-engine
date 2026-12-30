@@ -73,6 +73,7 @@ impl<G: GameData, T: Copy + PartialEq> Widget<G> for Ask<T> {
     }
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
-        glyph::paint_at(paint.ctx, &self.view(paint.ctx), buf, paint.rect);
+        let view = self.view(paint.ctx);
+        glyph::paint_in_look(paint.ctx, &view, buf, paint.rect, &paint.look);
     }
 }

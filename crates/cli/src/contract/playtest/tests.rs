@@ -87,6 +87,7 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         }],
         history: Some("kept".to_owned()),
         no_history: false,
+        merge: Vec::new(),
     };
     assert_eq!(parsed.input, want);
     assert_eq!(parsed.report, Some(PathBuf::from("out.json")));
@@ -103,6 +104,16 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
             .input
             .every_stage
     );
+    // `--merge` takes the files up to the next flag, and needs one.
+    let parsed = parse_args(&args(&["--merge", "a.json", "b.json", "--brief"]), &[]).unwrap();
+    assert_eq!(parsed.input.merge, args(&["a.json", "b.json"]));
+    assert!(parsed.brief);
+    for bad in [&["--merge"][..], &["--merge", "--brief"]] {
+        assert_eq!(
+            parse_args(&args(bad), &[]).unwrap_err(),
+            "--merge needs a value"
+        );
+    }
     // Nothing given: every number is the game's.
     assert_eq!(parse_args(&[], &[]).unwrap(), PlaytestArgs::default());
     assert_eq!(

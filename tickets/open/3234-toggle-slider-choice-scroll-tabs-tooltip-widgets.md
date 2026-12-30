@@ -148,9 +148,10 @@ None.
 - **Either order with 4154:** if 4154 is done, the rows of its knob page
   become this ticket's `Slider`; if not, nothing to do (4154 uses the
   `Slider` when it lands).
-- **Either order with 2371:** if 2371 is done, each new widget's painter
-  takes a `WidgetLook` and has a one-bit snapshot; if not, 2371 gives
-  them their one-bit look with the other widgets.
+- **From 2371 (done):** each new widget's painter takes a `WidgetLook`
+  (`PaintCtx::look` through the contract) and has a one-bit snapshot.
+  What can't be used shows the look's `off_mark`, not a colour alone
+  (ADR-0289 §4).
 - **From 2409 (done):** the options screen's pointer handling of its
   rows (`OptionsScreen::point`: a row clicked does what Confirm does,
   its `◄` and `►` what Left and Right do, hits `grid_item(i, 0..=2)`)

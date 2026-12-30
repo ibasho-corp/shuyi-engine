@@ -67,7 +67,9 @@ Budget(
         // type that refuses what its rules can't hold, and the test of its
         // saved forms are how a save is kept: an agent copies this page's
         // save, and copied without them it loses a player's.
-        (page: "saves-and-settings.md", words: 2850),
+        // Raised from 2,850 (ticket 3387): what a web build does so that saves
+        // last is said in this page's *On the web*, where a reader asks it.
+        (page: "saves-and-settings.md", words: 2950),
         (page: "targets-and-export.md", words: 7300),
         (page: "testing.md", words: 4300),
         (page: "tools-for-agents.md", words: 4100),
