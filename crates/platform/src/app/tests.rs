@@ -906,6 +906,39 @@ fn muted_without_focus_the_audio_goes_on_at_volume_zero() {
     assert_eq!(p.speaker().gains(), &gains);
 }
 
+/// The background's frame cap is on each game frame the window has no focus
+/// for, a paused one and one presented again too, and off with it back; the
+/// player's cap and serial stay.
+#[test]
+fn a_frame_says_the_backgrounds_cap_only_without_the_focus() {
+    use shuyi_ui::frame_cap::FrameCap;
+    let cap = FrameCap::Fps(30);
+    for paused in [false, true] {
+        let mut app = App::running(toy::game());
+        app.background = Background::KEEP_RUNNING.with_frame_cap(cap);
+        app.background.pause = paused;
+        let mut p = HeadlessPlatform::new();
+        let _ = app.frame(&mut p, Millis(0));
+        let player = p.frame_cap();
+        assert_eq!(p.background_cap(), None);
+        p.push_system(SystemEvent::FocusLost);
+        let _ = app.frame(&mut p, Millis(17));
+        assert_eq!(p.background_cap(), Some(cap), "paused: {paused}");
+        assert_eq!(p.frame_cap(), player);
+        let mut other = HeadlessPlatform::new();
+        app.present_again(&mut other);
+        assert_eq!(other.background_cap(), Some(cap));
+        p.push_system(SystemEvent::FocusGained);
+        let _ = app.frame(&mut p, Millis(34));
+        assert_eq!(p.background_cap(), None);
+        // No cap of its own: nothing without the focus either.
+        app.background = Background::KEEP_RUNNING;
+        p.push_system(SystemEvent::FocusLost);
+        let _ = app.frame(&mut p, Millis(51));
+        assert_eq!(p.background_cap(), None);
+    }
+}
+
 /// Paused and muted: no update, and the device is still told each frame,
 /// with nothing to play, every gain at 0.
 #[test]

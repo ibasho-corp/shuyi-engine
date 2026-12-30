@@ -289,8 +289,11 @@ pauses or goes quiet says so in its `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
 Paused, the game shows its last frame until
 the player comes back, and the time away makes no steps. Muted, its music keeps its
-place. `Background` is in the prelude. A game on the short path, whose
-settings are `()`, says it on its `BasicGame`:
+place. `.with_frame_cap(FrameCap::Fps(30))` shows fewer frames there, where
+the player's cap isn't lower, and the game's steps follow the time as before.
+`Background` is in the prelude, `FrameCap` in `shuyi_ui::frame_cap`. A game on the short path, whose
+settings are `()`, shows at most 30 frames a second without the focus. It says
+another policy on its `BasicGame`, which replaces that one, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.

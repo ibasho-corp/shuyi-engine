@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["4167"]
 nick_input: none
 completed:
@@ -107,6 +107,10 @@ of the three; if not, nothing to do (3345 adds the rest rate as a third).
   read from an older record.
 - Integration (`App`, headless): focus lost and gained, with the reported
   cap.
+
+## Progress
+
+- Code, tests, ADR-0285 and docs written; next: gates, checks, archive, PR.
 
 ## Completion notes
 

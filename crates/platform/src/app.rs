@@ -60,7 +60,7 @@ use shuyi_ui::audio::{AudioRequest, Gains, MusicCommand};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::onebit::luminance;
-use shuyi_ui::frame_cap::Pacing;
+use shuyi_ui::frame_cap::{FrameCap, Pacing};
 use shuyi_ui::input::frame_seconds;
 use shuyi_ui::log::{LOG_LINES, LogCategory, LogFilter, LogLevel, LogLine, LogRing};
 use shuyi_ui::perf::{
@@ -970,7 +970,9 @@ impl<G: GameData> App<G> {
                 card, shown: true, ..
             } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
-            Phase::Running(game) => present_tagged(platform, game, self.look),
+            Phase::Running(game) => {
+                present_tagged(platform, game, self.look, self.background_cap());
+            }
             Phase::Failed(errors) => platform.present(&Frame::new(Show::Errors(errors))),
         }
     }
@@ -1318,6 +1320,7 @@ impl<G: GameData> App<G> {
         let mut loading = None;
         let paused = self.is_paused();
         let muted = self.is_muted();
+        let background_cap = self.background_cap();
         match &mut self.phase {
             Phase::Loading { card, load, shown } => {
                 if *shown && !self.quit {
@@ -1337,7 +1340,7 @@ impl<G: GameData> App<G> {
                         .audio()
                         .play(&silent(&[], &[], game.gains()), elapsed.now);
                 }
-                present_tagged(platform, game, self.look);
+                present_tagged(platform, game, self.look, background_cap);
             }
             Phase::Running(game) if !self.quit => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
@@ -1370,14 +1373,14 @@ impl<G: GameData> App<G> {
                     self.quit = true;
                 }
                 let painting = self.perf.now(game);
-                present_tagged(platform, game, self.look);
+                present_tagged(platform, game, self.look, background_cap);
                 let painted = self.perf.now(game);
                 self.perf.paint_us = painting.zip(painted).map(|(from, to)| micros(from, to));
             }
             Phase::Running(game) => {
                 // The game has quit: its last frame, in silence.
                 drain(platform, &mut self.lists.input);
-                present_tagged(platform, game, self.look);
+                present_tagged(platform, game, self.look, background_cap);
             }
             Phase::Failed(errors) => {
                 platform.present(&Frame::new(Show::Errors(errors)));
@@ -1470,7 +1473,7 @@ impl<G: GameData> App<G> {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
-                present_game(platform, &game, self.look);
+                present_game(platform, &game, self.look, self.background_cap());
                 self.cues = Cues::new(game.ctx().music_seed);
                 self.phase = Phase::Running(game);
                 self.give_clock();
@@ -1615,6 +1618,12 @@ impl<G: GameData> App<G> {
     /// has no focus and its [`GameSettings::BACKGROUND`] mutes it.
     fn is_muted(&self) -> bool {
         !self.focused && self.background.audio == BackgroundAudio::Mute
+    }
+
+    /// The frame cap a backend applies beside the player's while the window
+    /// has no focus ([`Frame::background_cap`]): `None` with the focus.
+    fn background_cap(&self) -> Option<FrameCap> {
+        self.background.frame_cap.filter(|_| !self.focused)
     }
 
     /// Whether the game has quit.
@@ -1885,6 +1894,7 @@ fn present_game<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
+    background_cap: Option<FrameCap>,
 ) {
     let ctx = game.ctx();
     let show = Show::Game {
@@ -1896,6 +1906,7 @@ fn present_game<G: GameData>(
     frame.fullscreen = ctx.settings().fullscreen;
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
+    frame.background_cap = background_cap;
     frame.reload_errors = ctx.reload_errors();
     frame.scale = ctx.scale_mode();
     frame.typing = ctx.is_taking_text();
@@ -1908,9 +1919,10 @@ fn present_tagged<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
+    background_cap: Option<FrameCap>,
 ) {
     let tagged = enter(game.ctx().memory_scopes(), "paint");
-    present_game(platform, game, look);
+    present_game(platform, game, look, background_cap);
     leave(tagged);
 }
 
