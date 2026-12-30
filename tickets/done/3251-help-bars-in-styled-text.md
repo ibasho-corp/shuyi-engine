@@ -186,4 +186,4 @@ Coordinated: 2152, 2247, 2314, 2436, 2437, 3393, 4174 and 4630 only wait, not to
 Coordinated: 2766 (it owns the styled wrap; this ticket rewrote `text/wrap.rs` on its branch and lands after it)
 Coordinated: 2794 and 3283 (`ctx.rs`, additions by each; whoever lands second merges `main`)
 
-Size: 2,131 counted lines, not split: most of them are 2766's message log, which this branch is built on; they leave the count once 2766 lands.
+Size: 2766's message log landed with pull request #1203, so the diff against `main` is this ticket's own.
