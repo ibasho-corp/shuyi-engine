@@ -281,6 +281,6 @@ mod tests {
     #[cfg(all(feature = "app", not(target_os = "wasi")))]
     fn the_prelude_names_the_short_path_and_run_game() {
         use crate::prelude::{BasicGame, UiAction, run_game};
-        let _: fn(BasicGame<UiAction>) = run_game::<UiAction, ()>;
+        let _: fn(BasicGame<UiAction>) = run_game::<UiAction, (), ()>;
     }
 }

@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["4161"]
 nick_input: none
 completed:
@@ -36,6 +36,13 @@ have to save every engine setting by hand.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Where do more palettes live, and what names one? | default: `themes/<name>.ron` | settled by agent: ADR-0284, §2
+- Q2 [technical] How is a theme picked by name saved, when `()`'s `Theme` is `()`? | default: a setting of the engine's, `Settings::named_theme` | settled by agent: ADR-0284, §3
+- Q3 [technical] What is the font table, a list file or a folder? | default: every proportional font under `fonts/` | settled by agent: ADR-0284, §4
+- Q4 [fact] Do 4163 and 2235 come first? | default: no | settled by doc: tickets/open/4163-short-path-languages.md
 
 ## Scope
 
@@ -103,6 +110,89 @@ None.
 
 - Unit: load and reload with each file present, missing and broken.
 - Integration: the example headless over two starts on one storage.
+
+## Progress
+
+**Where it stands (handed over at a compaction, E2708).** The engine code
+of steps 1 and 2 is written and type-checks; the new behaviour has no
+tests of its own yet. Nothing of step 3 is started. No gate, clippy or
+docs check has run.
+
+Tests run on this code: `shuyi-ui`, `shuyi-platform`, `shuyi-app`,
+`shuyi` and `snake` pass. `shuyi-cli`'s library tests had one failure of
+1,811, `a_file_refused_in_play_fails_each_part_that_plays_to_it`
+(`contract/verify/ship/tests.rs:280`), which passed when run alone
+afterwards: cause not found, not known to be this change's or not. That
+failure stopped `shuyi-cli`'s other test binaries, which have not run:
+run `cargo test -p shuyi-cli --no-fail-fast` first.
+
+Done:
+
+- Settings: `P: GameSettings<Theme = ()> = ()` is the third parameter of
+  `BasicData`, `BasicGame`, `BasicReload`, `BasicTools`, their aliases,
+  `run_game`, `run_game_checked` and `run_dialogue_preview`.
+- Scale: `BasicGame::data` fails when `P::DEFAULT_SCALE` isn't the
+  engine's and `BasicGame::scale` is called too, naming both.
+- Themes: each palette in `themes/` by its file's name, held to
+  `palette.ron`'s colours; `Settings::named_theme`,
+  `GameData::named_themes` and `named_theme`, `Ctx::refresh_palette`, and
+  the ready-made row `OptionRow::theme` (labels `theme.<name>`,
+  `theme.default`, else the bare name).
+- Fonts: each proportional font under `fonts/`, its id its path without
+  the extension.
+- Reload of both folders, a new file in them included; a failed read
+  keeps the last good one. Outcomes are named `THEMES_DIR`, `FONTS_DIR`.
+
+Next, in order:
+
+1. Tests of the above: load and reload with each folder present, missing
+   and broken (`crates/ui/src/basic/tests.rs`), the scale said twice,
+   `apply_theme` with a name picked, unknown and set back to none, the
+   row's labels and picks, and `check` naming a broken theme's and font's
+   file and line. CI's mutation testing wants one per new function.
+2. The example, planned as Snake: `Prefs { dots: bool }` (floor dots
+   drawn, skin only), an Options screen opened from the title, a theme
+   file, and a `fonts/title` font made from its Terminus atlas (with a
+   `THIRD_PARTY_ASSETS.md` row). Two starts on one storage; a pick
+   changing the frame. Its text needs the options screen's keys (Hello,
+   Grid's `files/en.ron` has them). Then its snapshots, `preview.png` and
+   README's line count.
+3. ADR-0284, reserved for this branch and already cited by the header of
+   `crates/ui/src/basic.rs` and *Open questions* (its §2 themes, §3 the
+   setting, §4 fonts): not written. It extends ADR-0036 §§4–5 and
+   ADR-0268.
+4. The book: *When a game outgrows the short path* in
+   `games-and-screens.md` (its word cap in `tools/book-budget.ron` stays:
+   cut words), `saves-and-settings.md`, and the `game_data` doc in
+   `site/snippets/src/screens.rs`. `skills/shuyi-new-game/SKILL.md`'s
+   long-form line, near its context cap. `docs/formats.md` if it applies.
+5. Completion notes, archive, gates, pull request.
+
+Learned:
+
+- `run_game::<A, T>` with its types written out needs a third now
+  (`crates/shuyi/src/lib.rs`'s test did): a `Breaking:` line. So do
+  `Settings` literals without `..` (`named_theme`).
+- A `Behaviour:` line: a short-path game that already has palettes in
+  `themes/` or fonts in `fonts/` now has them read and checked. Search
+  the game's repository first.
+- A game's new font page picture needs a restart, like any new picture.
+- Themes and fonts aren't baked: a bake doesn't see the bundle's names.
+
+Shared files: the unmerged branch of 3811 changes the same three
+`basic.rs` files (`BasicData::load_with`, a kept `formats` field that
+reload reads); 2314, 4630 and 3254 change `settings.rs` or
+`settings/saved.rs`; 3251, 3205, 2436 and 4132 `games-and-screens.md`;
+4630, 2314, 2794 and 3387 `saves-and-settings.md`; 4627 `settings.rs`
+(`Background`), `crates/app/src/lib.rs` and `saves-and-settings.md`.
+
+Coordinated: 3613, 3784, 3852 and 4132 told before the first edit. 4132
+adds one `PageHost` paragraph to `games-and-screens.md`; each writes its
+own section and the second to land merges. 3784 changes the template's CI
+files, which this ticket leaves alone. The items waiting on a merge were
+not told, by the conductor's instruction; 2323, 3811 and 3848 have no
+live worker. 4627 told us its files and was answered: each writes its own
+part, the second to land merges.
 
 ## Completion notes
 

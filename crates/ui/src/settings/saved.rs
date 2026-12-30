@@ -39,6 +39,9 @@ struct Record {
     flashing: Bare<bool>,
     #[serde(skip_serializing_if = "Bare::is_none")]
     theme: Bare<Box<RawValue>>,
+    /// Written once the player picks one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    named_theme: Option<String>,
     /// `None` in a save from before the engine wrote its own fields.
     #[serde(skip_serializing_if = "Bare::is_none")]
     game: Bare<Box<RawValue>>,
@@ -93,6 +96,7 @@ pub(super) fn write<S: GameSettings>(settings: &Settings<S>) -> String {
         text_speed,
         fullscreen,
         theme,
+        named_theme,
         volumes,
         voices,
         frame_cap,
@@ -117,6 +121,7 @@ pub(super) fn write<S: GameSettings>(settings: &Settings<S>) -> String {
         shake_strength: Bare(Some(*shake_strength)),
         flashing: Bare(Some(*flashing)),
         theme: Bare(part(theme)),
+        named_theme: named_theme.clone(),
         game: Bare(part(game)),
         music_volume: None,
         sound_volume: None,
@@ -163,6 +168,7 @@ pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
             warnings.push(format!("the theme: {why}"));
             new.theme
         }),
+        named_theme: record.named_theme,
         volumes,
         voices: record.voices.0.unwrap_or(new.voices),
         frame_cap: record.frame_cap.0.unwrap_or(new.frame_cap),
