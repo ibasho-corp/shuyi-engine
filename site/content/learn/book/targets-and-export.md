@@ -349,9 +349,8 @@ no setting of the engine changes that
 
 ## A public demo
 
-A demo that hides the rest of the game behind a menu still ships the rest of the game. A web demo is
-a published copy of every file and rule it was built with: anyone can open it, and every file is a
-download its page already makes
+A demo that hides the rest of the game behind a menu still ships it. A web demo is
+a published copy of every file and rule it was built with: anyone can open it and download each file
 ([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#4-the-web-build-is-the-cheapest-extraction-surface)).
 So a demo is built from
 less, as an *edition* of the game: `shuyi.ron`'s `editions` name each one, and `export --edition <name>`
@@ -375,9 +374,9 @@ An edition says, before anything is compiled:
   `SHUYI_CONTENT`, and a new game's `build.rs` points `shuyi::files!` at it, so the demo's program holds
   only that folder. Without it, the build embeds `files/`, as `cargo run` does. A release build's pack
   is baked from that folder too.
-- `default_features`, always written: whether the build keeps the package's `default` features. The full
-  game's code can sit behind a feature that is on by default, so `cargo run` plays all of it; the demo
-  says `false`, and that code isn't compiled in.
+- `default_features`, always written: whether the build keeps the package's `default` features. Put the
+  full game's code behind a default feature, so `cargo run` plays all of it, and the demo says `false`
+  to leave it out.
 - `never_features`: features its build must never have on. Cargo turns a feature on through a default,
   another feature or a dependency, so each build is resolved before it is compiled, and one that turns
   on `full` anyway is refused with `SH1002`, naming how it got there.
@@ -388,14 +387,17 @@ An edition says, before anything is compiled:
 The package goes in `dist/export/<edition>/<target>/`, named
 `<program>-<version>-<edition>-<target>`, and both reports name the edition; `exposure-report.json`
 gives its package, features and content root too. Put a canary in each file of what isn't out yet, and
-give the demo a `disclosure` part that lists them: if the demo is ever built from the wrong folder, the
-export finds one and is refused.
+give the demo a `disclosure` part that lists them: a demo built from the wrong folder is
+refused.
 
 On the Playdate the edition's `content` folder is what its pack is baked from: the game's tool program
-is built again with the folder as `SHUYI_CONTENT` and bakes it, so the `.pdx` holds the demo's files and
-no others (`cargo shuyi bake --target playdate --content <folder>` shows you that pack). The same
-program bakes its sounds and music, so they are the folder's too; music your tools read from the
+is built again with the folder as `SHUYI_CONTENT` and bakes it, so the `.pdx` holds only the demo's
+files (`cargo shuyi bake --target playdate --content <folder>` shows you that pack). Its
+sounds and music are the folder's too; music your tools read from the
 project's own `music/` folder is in every edition. A Playdate edition keeps no default features.
+
+The folder can hold a *cut list* instead of copies: `build.rs` hands it to the `shuyi-embed` crate's
+`Table::cut`, which leaves out and trims files of `files/`. An unmatched line fails the build.
 
 ## Size and speed
 
