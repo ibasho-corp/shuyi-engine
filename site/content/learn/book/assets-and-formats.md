@@ -129,7 +129,7 @@ It takes two to four kinds.
 
 A check of your own can name the line too. `bundle.source("crops.ron")?` gives a file's
 name as errors show it and its text, or the error that it is missing. In a list of
-entries that each have an `id:`, `shuyi::assets::error::Entries` reports at the entry's
+entries that each have an `id:`, `Entries` (in the `error` module of the assets) reports at the entry's
 own line, and its `insert_unique` refuses a second entry of one id (`SH2009`). For
 anything else, `ContentError::near` puts an error at the first line holding a word.
 

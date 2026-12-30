@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2247 — Loader errors in one call each
@@ -201,7 +201,7 @@ Deviations:
 Coordinated: 3848 (writes against this branch's `line_u32` and `all_ok` in
 `csv.rs`, `format.rs`, `json.rs` and `ron.rs`, and lands second).
 Coordinated: 2354 (no shared file). Coordinated: 3230 only waits, not told.
-Coordinated: 4167 only waits, not told.
+Coordinated: 4167 only waits, not told. Coordinated: 3393 (shares the book chapter and `crates/assets`; it lands second).
 
 Guard: `no_source_file_hand_writes_what_this_module_has` in `error.rs` reads
 `crates/assets/src`.
@@ -222,32 +222,3 @@ Skills: none, no format, schema or problem code changed.
 Game: game#1223
 
 Follow-ups: none
-
-## Progress
-
-Paused 2026-12-28 (course wound down). Code, tests, book, clauses in 3856 and
-3876, and Completion notes are written. Nothing is pushed, no PR is open.
-
-Run and passed: `cargo test -p shuyi-assets --all-features` (before the last
-`bundle.rs` test, which passed alone), clippy of `shuyi-assets` with
-`-D warnings`, `cargo doc` of it, `cargo xtask api` (ok), `ticket-lint`,
-`docs-rules`, `pr-size` (1,191 counted lines, before the last commit), and
-`gates --fast`'s fmt, typos, ticket-lint and engine lint.
-
-Failed: `gates --fast`'s `imports` gate: the book's new paragraph in
-`site/content/learn/book/assets-and-formats.md` (line 132) names
-`shuyi::assets::error::Entries`, past the preludes. Its "base fails too" line is
-from the same file text, so treat it as ours. Fix: name it through a prelude or
-as a crate and one name its prelude holds, or allow it in `tools/imports.ron`
-with why.
-
-Not run: the `gates --fast` gates after `imports`, tests of dependents, CI.
-
-Next: fix that line; set `status: done`, `completed:`, delete this section and
-`git mv` to `tickets/done/`; merge `origin/main` (it has #1177, #1178, #1180);
-rerun `gates --fast`; then report, push (the conductor's note: plain
-`git push` if `land` queues), open the PR with Auto-fix on, wait for CI.
-Coordinated peers are in the Completion notes; also told 3811 (shares
-`image.rs`, `pack/tests.rs` and the book chapter; it lands second) and 3848
-(writes against ca3ee45cc; tell it if `csv.rs`, `csv/tests.rs`, `format.rs`,
-`json.rs` or `ron.rs` change again).
