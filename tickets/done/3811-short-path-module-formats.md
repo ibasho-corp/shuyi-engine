@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3811 — A game on the short path adds its modules' formats and import settings
@@ -114,19 +114,19 @@ show how `own` checks a file that names pictures.
 
 ## Acceptance criteria
 
-- [ ] A short-path game that adds a module's formats bakes a `.meta`
+- [x] A short-path game that adds a module's formats bakes a `.meta`
       file of the module's section without an error (test).
-- [ ] Without the call, the bake's error names the section (test).
-- [ ] A toy picture format registered once, with `BasicGame::formats`,
+- [x] Without the call, the bake's error names the section (test).
+- [x] A toy picture format registered once, with `BasicGame::formats`,
       loads into the game's `images`, bakes, and passes `check --baked`
       (test).
-- [ ] A game's `own` that builds an `ImageTable` refuses an icon file
+- [x] A game's `own` that builds an `ImageTable` refuses an icon file
       naming a missing picture, with the file and line, and an edit of the
       icon file reloads the own part (test).
-- [ ] The public API check finds no break.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The public API check finds no break.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -134,23 +134,44 @@ show how `own` checks a file that names pictures.
   format; an `add` that fails.
 - Integration: the probe game's bake.
 
-## Progress
-
-- Code, tests, probe game and the book paragraph are written and committed (WIP, not pushed, no PR).
-  `BasicGame::formats` and `format_set`, `BasicData::load_with`, the `Own` doctest; new tests in
-  `crates/{platform,cli}/src/basic/tests/formats.rs`.
-- Run and passing: `cargo test --lib basic` of ui, platform and cli; doctests of ui and platform;
-  `cargo doc` with `-D warnings` of both; `cargo clippy --all-targets -D warnings` of ui, platform, cli
-  (last run). cli's tests passed before the last edit of its test helper (a `&` argument), not rerun.
-- Not run (stopped): the outside module (fmt, clippy, test; CI's `modules` steps), `cargo xtask gates
-  --fast`, `check-book` (page word cap), `check-links`, `docs-rules`, the public API check, `pr-size`.
-- Next: run those; then completion notes (`Skills:` none, no schema, template, format or problem code;
-  `Follow-ups:`; `Coordinated:`), move to done, report, push, pull request.
-- Course: 2247 lands first and shares `site/content/learn/book/assets-and-formats.md` with us: merge
-  main, keep to our one paragraph, check the page's cap with 2247's text. 3848 also changes that page
-  and `crates/cli/src/basic/tests.rs` (`mod tables;`); either order. 4161 and 4167 only wait on merges;
-  4167 shares `crates/app/src/lib.rs`, which this change does not touch. Announced to the course.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `BasicGame::formats(add)` keeps `add`; `BasicGame::format_set()` is the
+  one place that builds the set (`BasicData::formats()` with `add` run on
+  top), and `BasicGame::added_formats()` hands `add` itself to a caller
+  that starts from other formats. An error `add` gives is a
+  `ContentError` of the files' layer, naming `BasicGame::formats`.
+- `BasicData::load_with(bundle, console, own, formats)` is the second
+  constructor; the data keeps the set and `reload` reads with it.
+  `Own<T>` is unchanged, and its doc shows the check of a file that names
+  pictures.
+- `BasicTools::bake` and the one-bit skin read with `format_set()`.
+- The probe game calls `.formats(shuyi_probe::formats)`, reads its own
+  part with `format_set()` and bakes with `BasicTools` in its test.
+  `docs/modules.md` says a short-path game adds a module's formats.
+- 2558, 3808 and 2571 were not on `main`: their clauses that named this
+  ticket now say what each does.
+- The book's line is inside a sentence of *A format of your own*, with a
+  few words cut beside it: the page's cap is 4,400.
+
+For whoever merges second:
+
+- 4162: `BasicGame` and `BasicData` gain the settings parameter `P`, so
+  `format_set` calls `BasicData::<A, T, P>::formats()`; the body of
+  `load` is in `load_with`, so its themes and fonts are read there with
+  the caller's `formats`; `reload` reads them with `&self.formats.0`; in
+  `BasicGame::data` its scale check stays before `format_set`.
+- 2558: `BasicTools::importers` runs `added_formats()` on the importers'
+  `formats` before `with_importers`' function, with a test. Both add a
+  `mod` line to `crates/cli/src/basic/tests.rs`.
+- 4163: its `load_in` body goes into `load_with`, which keeps `formats`
+  and takes its `source` as a separate argument.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Follow-ups: none
+
+Coordinated: the course was told before the first edit; 4163
+(af394eb28b79874d7) agreed this ticket owns `load_with`, the kept
+`formats` and `format_set()`. 2247 shares the book's page: whoever lands
+second keeps both texts under the page's cap.
