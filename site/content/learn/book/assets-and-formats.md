@@ -478,15 +478,14 @@ read from the pack equal to the one read from its source, so the text files stay
 the game is made of. The formats page says [how a pack is
 built](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-pack).
 
-A group of assets is a **folder**. A game whose pack is big, as a web game's can be,
+A group of assets is a **folder**. A game whose pack is big
 names the folders its first frame reads in its bake, `.first("title/")`, and the bake
 lays them at the front of the pack. On the web the page streams the pack in that order:
 the game starts once the pack's index has arrived, and its load waits for the folder with
 `Arrivals::of(&["title/"])`, which counts what arrived on the card. A file at the root,
 `en.ron`, can be named on its own. A `BasicGame` waits for its whole pack by itself. A
-screen that opens a later part asks `arrived("part2/")` first, and shows its own wait
-until it says yes. A sound that hasn't arrived plays nothing until it has; one started
-with a handle, a rain loop, starts then. On desktop and the Playdate every folder has
+screen that opens a later part asks `arrived("part2/")` first, and shows its own wait.
+A sound still on its way plays nothing yet. On desktop and the Playdate every folder has
 always arrived.
 
 ## A target's own files
