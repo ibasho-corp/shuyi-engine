@@ -1963,7 +1963,7 @@ impl<G: GameData> Ctx<G> {
     ///   while its world moves.
     ///
     /// A game that is never at rest says so once, with
-    /// [`GameSettings::REST`](crate::settings::GameSettings::REST).
+    /// [`GameSettings::REST`].
     ///
     /// ```
     /// use shuyi_ui::{Ctx, GameData};

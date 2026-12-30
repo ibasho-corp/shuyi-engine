@@ -287,23 +287,18 @@ What the game does while its window has no focus is the game's choice, not the p
 a constant of its `GameSettings`. By default it runs on, with sound. A game that
 pauses or goes quiet says so in its `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
-Paused, the game shows its last frame until
-the player comes back, and the time away makes no steps. Muted, its music keeps its
-place. `Background` is in the prelude. A game on the short path, whose
+Paused, the game shows its last frame, and
+the time away makes no steps. Muted, its music keeps its place. `Background` is in the prelude. A game on the short path, whose
 settings are `()`, says it on its `BasicGame`:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
 To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
 
-A game also **rests**: after about a second with no input and a picture that hardly
-changes, it shows 20 frames a second instead of 60, which saves battery, until the
-player does something or steady motion starts. Its clock and steps go on. An idle clip
-may show 50 ms late, so a screen with a timer that must fire on time, or a slow motion
-that must stay smooth, calls `ctx.keep_awake()` in each frame it matters. The constant
-beside `BACKGROUND` changes it: `const REST: Rest = Rest::NEVER;` for a game that never
-rests, or `Rest::DEFAULT.with_idle(Duration::from_secs(300), 30)` to show 30 frames a
-second once nobody has touched it for five minutes, though its picture moves.
+Left alone a second, its picture almost still, a game *rests*: 20 frames a second, not
+60, until input or steady motion. Its clock runs on. A screen with an exact timer or a
+slow smooth motion calls `ctx.keep_awake()` each frame. `const REST: Rest = Rest::NEVER;`
+beside `BACKGROUND` turns it off.
 
 ## Files the player keeps
 
