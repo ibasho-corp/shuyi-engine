@@ -147,6 +147,7 @@ Playdate: none, a game there does nothing of its own for the time away; `docs/pl
 Coordinated: 3254 (it also edits `site/content/learn/book/saves-and-settings.md`; whoever lands second merges `main`)
 Coordinated: 3251 (it adds other methods to `crates/ui/src/ctx.rs`; whoever lands second merges `main`)
 Coordinated: 3283 (it also edits `crates/ui/src/ctx.rs` and may edit the book; whoever lands second merges `main`)
+Coordinated: 3387 (it also edits the book's saves page, `crates/ui/src/ctx.rs` and `docs/platform-backends.md`; it writes against this and lands after)
 Coordinated: 2580 (no overlap)
 Coordinated: 3205 (no overlap: `skills/shuyi-screen` isn't touched)
 Coordinated: 3207 (no overlap: tests only)
