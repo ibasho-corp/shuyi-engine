@@ -344,6 +344,6 @@ Game: game#1619. The game's code was searched (`gh search code`) for `BACKGROUND
 
 Guard: `a_rest_starts_and_ends_exactly_as_the_rule_says` (a property over any frames) and `check.py due`'s `resting` case.
 
-Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (this ticket builds on its branch and lands after it); 2558 (told, no answer).
+Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (this ticket builds on its branch and lands after it); 2558 (told, no answer); 2371 (`crates/ui/src/ctx.rs`: whoever lands second merges).
 
 Follow-ups: none
