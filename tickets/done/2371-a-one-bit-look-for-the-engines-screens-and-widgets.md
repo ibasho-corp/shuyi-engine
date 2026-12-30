@@ -288,7 +288,8 @@ Deviations:
 - **Not this ticket's:** `main` failed clippy after 4627, 4632 and 4640,
   each of which lengthened `run` in `crates/app/src/lib.rs`. Claimed as
   `clippy-750b446a170f` and fixed here: the window's log lines are a
-  function of their own.
+  function of their own. The saves chapter was 5 words over its cap the
+  same way (`site-b5413d78ea84`): two of its sentences are shorter.
 
 Behaviour: shuyi-ui: on a screen whose `ctx.platform.screen` is `OneBit`, the engine's menus, questions, pop-ups and Options are drawn in `WidgetLook::ONE_BIT`: double lines, all text in the `text` role but a disabled label, a `×` before what can't be chosen, no frame from `GameData::nine_slice`, and Options scrolled with the focus in the middle. A screen with colours is painted as before
 Behaviour: shuyi-ui: `menu::glyph::look` and `ask::glyph::look` give a `PanelLook` whose title is in the `highlight` colour, not the text's; the engine's menus and questions print no title in it
