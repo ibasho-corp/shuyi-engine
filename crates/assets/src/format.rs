@@ -1143,6 +1143,9 @@ impl Formats {
     where
         F::Asset: DeserializeOwned,
     {
+        if !bundle.has(path) {
+            return Err(vec![ContentError::not_found(bundle.display_path(path))]);
+        }
         let bytes = read_now(bundle, path).map_err(|e| vec![e])?;
         let cx = DecodeCx::in_bundle(bundle).with_limits(self.limits);
         let file = AssetPath::in_bundle(bundle, path);

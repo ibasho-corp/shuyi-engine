@@ -163,6 +163,73 @@ None.
 - Integration: the template game above, headless, from its files and from
   its baked pack.
 
+## Progress
+
+Handed over at a compaction (run E3333); the next worker goes on here.
+
+**Done, on this branch:**
+
+- Orientation: the ticket's names all still hold on `main` at 8868937ee.
+- Assets: `lang::from_bundle` (`lang/game.rs`) reads the source once and
+  every pack under a folder; `pack_files`, `is_text_file`; `EnglishRon`;
+  `LangPackRon::unlimited` and `::source_file`; `Formats::read_by`
+  (crate-private: text by a given format, or the baked form). Errors of a
+  key in `en.ron` and in a pack now carry their line, so the exact-string
+  tests changed. Tests: `lang/game_tests.rs`, `tests/lang_load.rs` (the
+  source is parsed once).
+- Written, only `cargo check`ed (`shuyi-platform`, all features), with no
+  test yet: `shuyi-ui` (`LANG_DIR`, `read_languages`, `BasicData::load_in`,
+  reload of the packs and of a new one, `Ctx::refresh_languages`, the
+  formats) and `shuyi-platform` (`BasicGame::written_in`, the packs in
+  `bake`).
+
+**Next:**
+
+1. Run the tests of `shuyi-ui`, `shuyi-platform`, `shuyi-cli` (never run
+   since the change): expect the golden of the baked kinds in
+   `ui/src/basic/tests.rs` and exact texts of errors to move.
+2. Tests: `ui/src/basic/tests.rs` (load, reload, a new pack, `load_in`,
+   `formats`), `platform/tests/it/basic_reload.rs` (`ui.ron` changed under
+   `Harness::change_file`), the integration test (the template's files
+   and `lang/ja/`: title in Japanese for a Japanese system,
+   `OptionRow::language()` and the pick after a restart, the baked pack
+   the same with no pack's RON read), `cli/src/basic/tests.rs` (`check`
+   on a broken pack and on `{n, plural, one {# key}}`, `lang-status`).
+   The template's atlas has no Japanese glyphs: read the text or scene.
+   Each comparison and each new function needs a test that fails on a
+   default (CI's mutation testing).
+3. Docs: `docs/formats.md` (the english row, the language pack, the short
+   path, reload, bake), a short book section "Add a language"
+   (`assets-and-formats.md` or `games-and-screens.md`, caps 4,400 words),
+   `box-pusher/01-new.md` near line 126 (cap 2,500),
+   `site/data/how-do-i.toml` line 40, `skills/shuyi-screen` step 3,
+   `skills/shuyi-dialogue` *Keys and languages*.
+4. Clippy, `shuyi-cli -- lint`, `gates --fast`, `check-book`,
+   `check-context`, `check-links`, `check-imports`, `check-pins`,
+   `pr-size`, `api`, `api-text --check`, `docs-rules`, rustdoc with
+   `-D warnings`. No ADR was judged needed yet: decide by `write-adr`.
+5. Archive (settle 2351, 2353, 3059, 3845, 4156, 4193, which name this
+   ticket), report, land, open the PR, green CI.
+
+**Lines the notes need:** `Behaviour:` errors of a pack's and `en.ron`'s
+keys gain a line; a short-path `en.ron` now also refuses a broken message
+and a key that isn't lowercase letters, digits, `_` and `.`.
+
+**Shared files.** Told 2323, 3345, 3447, 3811, 3848, 3852 and 4185; 3345
+and 3447 had not answered.
+
+- 3811: `ui/src/basic.rs`, `platform/src/basic.rs`. It owns `load_with`
+  and the kept formats; if this lands second, `load_in` folds into
+  `load_with`'s body.
+- 3848 and 3852 (#1216): `docs/formats.md`; 2323:
+  `skills/shuyi-screen/SKILL.md`. Whoever lands second merges `main` and
+  keeps both.
+- 4162 (#1213, finished) adds a settings type parameter to `BasicData`,
+  `BasicGame` and `BasicTools`, and rewrites the book's list of the parts
+  that outgrow the short path: add a line for languages there.
+- 2558 (#1218, finished) registers `Ron::<English>` by name in
+  `BasicTools::importers`: whoever lands second makes it `EnglishRon`.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done, deviations, notes for Nick, and always a `Follow-ups:` line naming the tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:` line: what now fails if the problem comes back, or `Guard: none, <why>`. A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done: moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the heading drop what it moved out.)*

@@ -1278,7 +1278,7 @@ mod tests {
         let errors = pack(r#"[(key: "a.nope", source: "x", text: "y")]"#).unwrap_err();
         assert_eq!(
             errors,
-            ["xx/ui.ron: \"a.nope\": no such key in the source language (en)"]
+            ["xx/ui.ron:1: \"a.nope\": no such key in the source language (en)"]
         );
     }
 
@@ -1289,7 +1289,7 @@ mod tests {
             let ui = format!(r#"[(key: "a.two", source: "Two {{count}}", text: "{text}")]"#);
             assert_eq!(
                 pack(&ui).unwrap_err(),
-                [format!("xx/ui.ron: \"a.two\": {message}")],
+                [format!("xx/ui.ron:1: \"a.two\": {message}")],
                 "{text}"
             );
         }
@@ -1313,7 +1313,7 @@ mod tests {
         ]"#;
         assert_eq!(
             pack(ui).unwrap_err(),
-            ["xx/ui.ron: \"a.one\": the key is used twice"]
+            ["xx/ui.ron:3: \"a.one\": the key is used twice"]
         );
         let errors =
             pack_from_sources(("xx/lang.ron", INFO), ("xx/ui.ron", ui), &english(), &RULES)
@@ -1545,8 +1545,8 @@ mod tests {
             ])
             .unwrap_err(),
             [
-                "lang/xx/ui.ron: \"a.nope\": no such key in the source language (en)",
-                "lang/yy/ui.ron: \"a.nope\": no such key in the source language (en)",
+                "lang/xx/ui.ron:1: \"a.nope\": no such key in the source language (en)",
+                "lang/yy/ui.ron:1: \"a.nope\": no such key in the source language (en)",
             ]
         );
     }
@@ -1561,7 +1561,7 @@ mod tests {
         assert_eq!(
             files(&[("en/ui.ron", english)]).unwrap_err(),
             [
-                "lang/en/ui.ron: \"a.bad\": the text isn't a message: at character 11: expected \
+                "lang/en/ui.ron:4: \"a.bad\": the text isn't a message: at character 11: expected \
               `}` or `,` after the argument's name"
             ]
         );
@@ -1588,12 +1588,12 @@ mod tests {
             ])
             .unwrap_err(),
             [
-                "lang/fr/ui.ron: \"a.keys\": fr has no plural category \"few\": its categories \
+                "lang/fr/ui.ron:2: \"a.keys\": fr has no plural category \"few\": its categories \
                  are one, many, other",
-                "lang/fr/ui.ron: \"a.turn\": a select on {device} has \"playdat\", which no \
+                "lang/fr/ui.ron:4: \"a.turn\": a select on {device} has \"playdat\", which no \
                  device is: the devices are keyboard, xbox, playstation, playstation4, \
                  nintendo, playdate, generic",
-                "lang/ru/ui.ron: \"a.turn\": its source's select on {device} has a branch \
+                "lang/ru/ui.ron:2: \"a.turn\": its source's select on {device} has a branch \
                  \"playdate\", which the text drops",
             ]
         );
