@@ -112,6 +112,12 @@
                 "shuyi_core::rng::SimRng", "shuyi_core::save::SaveHeader", "shuyi_core::search::Solver",
                 "shuyi_core::threat::GoalDistance", "shuyi_core::threat::Threats", "shuyi_core::timer::Countdown",
                 "shuyi_core::timer::Every", "shuyi_core::toy::Dot",
+                // The threat queries' types (2152) hold only private fields: a game
+                // makes each with its constructors and reads it with its methods, so a
+                // new field breaks none.
+                "shuyi_core::ThreatAreas", "shuyi_core::ThreatPlanner", "shuyi_core::threat::Moves",
+                "shuyi_core::threat::Standing", "shuyi_core::threat::ThreatAreas",
+                "shuyi_core::threat::ThreatPlanner",
             ],
             open: [
                 "shuyi_core::Balanced", "shuyi_core::Horizon", "shuyi_core::Persona", "shuyi_core::Ranked",

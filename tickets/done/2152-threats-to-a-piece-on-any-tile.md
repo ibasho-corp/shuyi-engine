@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2151"]
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 2152 — What threatens a piece on any tile
@@ -51,9 +51,12 @@ A request from the game.
      `TileSet`, for a map that shades all danger at once.
    - Pieces that never move: their area from their tile only.
    - The searches are the caller's closure
-     (`search(piece, absent: Option<P>) -> Reach`, from 2151's
+     (`search(piece, standing: Standing<P>) -> Moves`, over 2151's
      `reachable_with_stops`), and so are the ranges; this module only
-     decides which searches can be reused.
+     decides which searches can be reused. `Standing` says where the
+     pieces stand: in place, `target` off the board, or `target` on
+     `at`. `Moves` is the reach and the tiles of it the piece can stop
+     on, or the one tile of a piece that never moves.
 5. **An example from a game that isn't tactics:** none outside the grid;
    any grid-tactics game that shows "who can hit me if I stand here"
    while the cursor moves wants it unchanged. It is the tactics kit's.
@@ -63,6 +66,12 @@ Amended 2026-12-28 (game#1420): the union of all the kept areas.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] How does the search put `target` on `at`? `absent` alone can only take it off the board. | default: one `Standing` value for the three cases | settled by agent: Context, item 4
+- Q2 [technical] A `Reach` doesn't say which tiles another piece holds, where no move may stop. Who does? | default: the search, with the reach, as `Moves` | settled by agent: Context, item 4
+- Q3 [technical] On an eight-way board, what is next to a tile, and does a piece on it close a diagonal's corner? | default: the reach names its topology, the target's zone names its own, and a path past the target's corner is searched again | settled by agent: `crates/core/src/threat/planner.rs`
 
 ## Scope
 
@@ -98,18 +107,18 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The property test passes over at least 500 random cases (seeded).
-- [ ] On the 20 × 20 board, asking every tile once makes at most a fifth
+- [x] The property test passes over at least 500 random cases (seeded).
+- [x] On the 20 × 20 board, asking every tile once makes at most a fifth
       of the slow answer's searches.
-- [ ] `ThreatAreas::union` equals the tiles of each piece's area put
+- [x] `ThreatAreas::union` equals the tiles of each piece's area put
       together, on the property test's boards, and calls the search closure
       no more times.
-- [ ] A piece that stops pieces next to it, and a piece that never
+- [x] A piece that stops pieces next to it, and a piece that never
       moves, each have a unit test.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -119,4 +128,38 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `shuyi_core::threat` has `ThreatPlanner` (`new`, `with_areas`,
+  `threats_at`, `target`), `ThreatAreas` (`new`, `threats_to`, `union`),
+  and what the game's search is asked and answers, `Standing` and
+  `Moves`. `Reach::topology` is new.
+- **The searches:** on the 20 × 20 board with the target and 30 other
+  pieces, every tile asked once makes 54 searches (30 to start, 24 again)
+  against the slow answer's 12,000.
+- **The property test** runs 1,000 seeded boards of up to 7 × 7, four-way
+  and eight-way, with each corner rule, and checks every tile and a border
+  of tiles off the board.
+- **Deviation, the search's arguments:** the ticket's `absent` can't put
+  `target` on `at`, so the search is handed a `Standing`, and answers
+  `Moves` (Q1, Q2).
+- **Deviation, lending:** the ticket keeps an area's search only when no
+  move comes within two tiles of a piece that stops others. It is
+  enough that none comes next to the piece's tile or onto a tile where it
+  ends moves: then the search never tried its tile and ended nothing. The game lends more
+  searches than it did, never fewer.
+- **Deviation, settling:** "never comes next to `at`" is no rule of its
+  own in the code. Every kept path is then clear of `at`, so the rule
+  after it settles the tile.
+- `with_areas` takes its pieces and ranges from the areas.
+- The game's PR that moves the pin (game#1420) follows this one. Its
+  search with a unit missing or off the map returns an error: it checks
+  that before it asks, as the engine's closure can't fail.
+- Searched the game for `ThreatPlanner` and `path::Reach`: its own types,
+  and nothing that this addition changes.
+
+Breaking: none
+Book: none, no chapter of the book covers the grid kit; the doctests, the
+  `shuyi-stage-grid` skill and `docs/guides/top-down-grid.md` carry it.
+Game: game#1420 adopts it, in the game's PR that moves the pin.
+Coordinated: told 2247, 2323, 2354, 3373, 3811, 3848, 4630 and 4740 before the first edit
+Coordinated: 3848, 3393 and 2329 (each adds lines to `tools/exhaustive.ron`, under different crates; the later to land merges)
+Follow-ups: none
