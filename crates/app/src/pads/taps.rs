@@ -46,8 +46,8 @@ pub(crate) fn held(connected: &Connected) -> Held {
 /// out.
 pub(crate) fn states(before: &Held, changes: &[Change], connected: &Connected) -> Vec<Connected> {
     let mut heard = BTreeSet::new();
-    let changed: BTreeSet<(PadId, Button)> = changes.iter().map(|c| (c.pad, c.button)).collect();
-    for (pad, button) in changed {
+    let buttons: BTreeSet<(PadId, Button)> = changes.iter().map(|c| (c.pad, c.button)).collect();
+    for (pad, button) in buttons {
         let Some((.., now)) = connected.iter().find(|(id, ..)| *id == pad) else {
             continue;
         };
@@ -228,10 +228,9 @@ mod tests {
         for focus in [(true, false), (false, false), (false, true)] {
             let heard = frame(&rest, &[down(0, a), up(0, a)], &rest, focus);
             assert!(
-                !heard.iter().any(|e| matches!(
-                    e,
-                    RawInputEvent::PadDown(..) | RawInputEvent::PadUp(..)
-                )),
+                !heard
+                    .iter()
+                    .any(|e| matches!(e, RawInputEvent::PadDown(..) | RawInputEvent::PadUp(..))),
                 "{focus:?}: {heard:?}"
             );
         }
@@ -257,26 +256,24 @@ mod tests {
         let a = Button::South;
         let before = connected(&[(0, &[])]);
         let gone = Connected::new();
-        assert!(states(&held(&before), &[down(0, a)], &gone).is_empty());
+        assert_eq!(states(&held(&before), &[down(0, a)], &gone).len(), 0);
     }
 
     /// Any buttons of the gilrs table, on either of two pads, going down or
     /// up.
     fn any_changes() -> impl Strategy<Value = Vec<Change>> {
-        let one = (0..2_usize, 0..BUTTONS.len(), any::<bool>()).prop_map(|(pad, button, is_down)| {
-            let edge = if is_down { Edge::Down } else { Edge::Up };
-            let button = BUTTONS[button].1;
-            Change { pad, button, edge }
-        });
+        let one =
+            (0..2_usize, 0..BUTTONS.len(), any::<bool>()).prop_map(|(pad, button, is_down)| {
+                let edge = if is_down { Edge::Down } else { Edge::Up };
+                let button = BUTTONS[button].1;
+                Change { pad, button, edge }
+            });
         proptest::collection::vec(one, 0..48)
     }
 
     fn any_held() -> impl Strategy<Value = [Vec<Button>; 2]> {
         let held = || {
-            proptest::sample::subsequence(
-                BUTTONS.map(|(_, ours)| ours).to_vec(),
-                0..=BUTTONS.len(),
-            )
+            proptest::sample::subsequence(BUTTONS.map(|(_, ours)| ours).to_vec(), 0..=BUTTONS.len())
         };
         [held(), held()]
     }

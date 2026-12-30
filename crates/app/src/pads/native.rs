@@ -64,16 +64,13 @@ impl Source {
                 EventType::ButtonReleased(button, _) => (button, Edge::Up),
                 _ => continue,
             };
-            changes.extend(
-                BUTTONS
-                    .iter()
-                    .filter(|&&(button, _)| button == theirs)
-                    .map(|&(_, button)| Change {
-                        pad: event.id.into(),
-                        button,
-                        edge,
-                    }),
-            );
+            changes.extend(BUTTONS.iter().filter(|&&(button, _)| button == theirs).map(
+                |&(_, button)| Change {
+                    pad: event.id.into(),
+                    button,
+                    edge,
+                },
+            ));
         }
         let connected = gilrs
             .gamepads()

@@ -82,11 +82,7 @@ fn frame_events(
     connected: &[(PadId, PadKind, PadState)],
     focus: (bool, bool),
 ) -> Vec<RawInputEvent> {
-    let between = if focus == (true, true) {
-        between
-    } else {
-        &[]
-    };
+    let between = if focus == (true, true) { between } else { &[] };
     let mut events: Vec<_> = between
         .iter()
         .flat_map(|state| pad_events(pads, state, focus))
