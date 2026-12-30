@@ -1,3 +1,4 @@
+use crate::error::messages;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -55,8 +56,7 @@ fn load(files: &[(&str, &str)]) -> Result<BTreeMap<String, EventSequence<Act>>, 
         .zip(&read)
         .map(|(((stem, _), file), raw)| SequenceSource::new(file, stem, raw))
         .collect();
-    check(&sources, SCENES, &decls())
-        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+    check(&sources, SCENES, &decls()).map_err(|errors| messages(&errors))
 }
 
 /// The problems of `text` as `a.ron`, beside the sample's two files.
@@ -405,7 +405,7 @@ fn two_files_of_one_stem_are_refused() {
     ];
     let errors = check(&sources, SCENES, &decls()).unwrap_err();
     assert_eq!(
-        errors.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        messages(&errors),
         [
             "b/x.ron: a second sequence \"x\": a/x.ron has it too; a sequence's id is its file's name"
         ]

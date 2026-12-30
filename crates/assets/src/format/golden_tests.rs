@@ -198,6 +198,17 @@ fn check_story_rows(rows: &mut Rows) {
     rows.format(&QuestRon, "quests/gate.ron", QUEST.as_bytes(), None);
 }
 
+/// Checks the rows of a game's table as a workbook's sheet (ticket 3852):
+/// the two rows of the other formats' fixtures.
+fn check_workbook_rows(rows: &mut Rows) {
+    use super::builtin_tests::TableRow;
+    use crate::sheet::Workbook;
+    let xlsx = include_bytes!("../../tests/fixtures/sheet/rows.xlsx");
+    rows.format(&Workbook::<Table, TableRow>::new(), "t.xlsx", xlsx, None);
+    let ods = include_bytes!("../../tests/fixtures/sheet/rows.ods");
+    rows.format(&Workbook::<Table, TableRow>::ods(), "t.ods", ods, None);
+}
+
 /// Checks every row of `formats.ron` but the guard's, and returns them.
 fn check_rows() -> Rows {
     let mut rows = Rows {
@@ -290,6 +301,7 @@ fn check_rows() -> Rows {
         b"row\n1\n2\n",
         None,
     );
+    check_workbook_rows(&mut rows);
     // The fixed bundle's fingerprint (ticket 2111), which a game's stamps
     // carry.
     let fingerprint = crate::bundle::fixed_fingerprint_bundle().fingerprint();

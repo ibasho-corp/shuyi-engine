@@ -77,6 +77,7 @@ None.
 - `docs/formats.md:638-647` and the module docs say the rule.
 
 **Out (do not do):**
+- A font for each language in a run (4641 does it).
 - `\n`, leading spaces and U+00A0 in runs (4117 does it).
 - Styled spans in a run (3267 does it) and text areas (3268 does it).
 - Thai, Khmer and other scripts that need a dictionary (2908, parked).

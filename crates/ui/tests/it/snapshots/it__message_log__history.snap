@@ -1,0 +1,51 @@
+---
+source: crates/ui/tests/it/message_log.rs
+expression: h.snapshot()
+---
+                Messages                
+                                        
+ Turn 18 passes.                       ▲
+ Turn 19 passes.                        
+ Turn 20 passes.                        
+ Turn 21 passes.                        
+ Turn 22 passes.                        
+ Turn 23 passes.                        
+ Turn 24 passes.                        
+ Turn 25 passes.                        
+ Turn 26 passes.                        
+ Turn 27 passes.                        
+ Turn 28 passes.                        
+ Turn 29 passes.                        
+ Turn 30 passes.                        
+ The rat bites you. ×3                  
+ A very old traveller says: the gate    
+ to the north is shut until spring      
+                                        
+         arrows scroll · d back         
+--- colours ---
+aaaaaaaaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaac
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddddddddaaaaaaaaaaaaaaaaaa
+aeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeaaaa
+aeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaccccccccccccccccccccccaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:highlight bg:background
+c = fg:text_dim bg:background
+d = fg:warning bg:background
+e = fg:bright bg:background

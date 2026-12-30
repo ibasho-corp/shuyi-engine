@@ -49,6 +49,14 @@ typed only if the game's record does.
 
 `CrashReport::parse` reads one back.
 
+## The log's last line
+
+A player who says the game was gone sends the logs. Each file's last line
+says why its run ended (`the run ended: the game quit`, `the window was asked
+to close` or `a panic`) and how long it was; a file without one is of a run
+that was killed, lost its power or is still open. How it reads:
+[platform-backends.md](platform-backends.md#logs).
+
 ## Where it lands
 
 Each report is the storage key `crash-<when>`:

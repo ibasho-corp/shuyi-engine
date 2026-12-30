@@ -424,7 +424,9 @@ impl PointerFrame<'_> {
     /// one sent in an earlier frame whose input is still kept for the game
     /// ([`kept_taken_back`](PointerReader::kept_taken_back)). The
     /// other buttons are keys, let go as keys are, so a click finished
-    /// before the focus loss keeps them held.
+    /// before the focus loss keeps them held. A right button still held is
+    /// also the pointer's secondary press (ADR-0274), which the player never
+    /// finished: the pointer leaves before its release, so it is no click.
     pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
         let primary = self.sent.iter().position(|&(b, _)| b == Button::Primary);
         if let Some(i) = primary {
@@ -439,6 +441,9 @@ impl PointerFrame<'_> {
         }
         let buttons = (0..OTHER.len()).map(|i| Button::Other(1 << i));
         for button in std::iter::once(Button::Primary).chain(buttons) {
+            if button == Button::Other(1) && self.holds(button) {
+                out.push(RawInputEvent::PointerLeft);
+            }
             self.release(button, out);
         }
     }

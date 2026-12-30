@@ -310,19 +310,21 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
 `OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
+`OptionRow::choice` is the row for your own few-valued setting.
 
 What the game does while its window has no focus is the game's choice, not the player's.
 By default it runs on, with sound. To pause or go quiet, it says so in its
 `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
 Paused, the game shows its last frame and makes no
-steps. Muted, its music keeps its
-place. `Background` is in the prelude. A game on the short path, whose
-settings are `()`, says it on its `BasicGame`:
+steps. Muted, its music keeps its place. `.with_frame_cap(FrameCap::Fps(30))` shows
+fewer frames there, if the player's cap isn't lower; both types are in the prelude.
+On the short path, whose settings are `()`, that cap is 30, and the `BasicGame` says
+another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
-(`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
-To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
+(`Start::pause_on_focus_lost` off the short path). Over other screens nothing opens.
+To do more, `.on_system(hook)` hears `SystemEvent::FocusLost`.
 
 ## Files the player keeps
 
@@ -363,10 +365,11 @@ hears `SystemEvent::FilesDropped` ([chapter 9](@/learn/book/targets-and-export.m
 the player: `ctx.platform.storage_place` is a folder on a desktop
 (`StoragePlace::Folder`), or the browser's storage under the game's prefix on the web
 (`StoragePlace::Browser`). `ctx.open_storage_folder(Folder::Exports)` opens the exports
-folder in the system's file manager, on a desktop.
+folder on a desktop. For a whole profile,
+`ProfilesScreen` has `.exporting`, `.importing` and `.with_place`.
 
 A browser opens its picker only just after the player pressed something, so ask in the
-frame of the press, as a menu does when its row is chosen.
+frame of the press.
 
 A test reads what was offered with `Harness::offered`, and picks a file for the next ask
 with `Harness::answer_next_ask`:

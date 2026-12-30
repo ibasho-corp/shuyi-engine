@@ -44,7 +44,10 @@ None.
     ]),
   )
   ```
-  - every `Style` field of 2329 as a field on any node;
+  - every `Style` field of 2329 as a field on any node (**from 2329,
+    done:** `shuyi_ui::layout`'s types don't derive serde: this ticket
+    adds it or reads types of its own; a node there is found by a
+    number, `NodeKey`, so an `id` maps to one);
   - widgets: `Text`, `Menu` (items carry values, ADR-0020), `Meter`,
     `TitledBox`, `Question`, `TextBox`, and `Slot(id)` for a part the
     game's code draws;

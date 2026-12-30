@@ -144,6 +144,14 @@ report has that serial, the game's request for the cap is pending.
   runs is never refused: one the page forces (the canvas was resized, and
   so cleared) runs the game early and moves the deadline.
 
+While the window has no focus, a game's frame also carries the game's cap
+for that (`frame.background_cap`, `None` with the focus). A backend that
+paces takes the lower of the two (`Off` is no limit), keeps the player's
+serial, sets `Pacing::background` where the background's is the cap
+applied, and makes the next frame due at once when the field is `None`
+again
+([ADR-0285](adr/0285-a-background-frame-cap-beside-the-players.md)).
+
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
 confirmed. A backend that never reports leaves every request pending.
@@ -553,6 +561,17 @@ failed to load, which then plays nothing. A backend writes its
   backend can't say, and each clock runs from the play, as on the
   headless `Speaker`. `shuyi-app` says it from the mixer's queue
   (`Remote::reached`);
+- **provided, for files that arrive while the game runs** (ticket 4174):
+  `still_arriving(file, files)`, whether a sound file that can't be loaded now
+  may be later. The player asks it of a file that failed to load: on `true` the
+  file waits, with no warning. The backend then calls
+  `PlayerDevice::load_waiting(files, most)` once a frame until it answers 0: it
+  loads at most `most` of the files no longer on their way, and one that fails
+  then gets its warning. While a file waits, a sound played once plays nothing,
+  then or later, and one started with a handle starts when its file is ready,
+  unless it was stopped. `false` by default: every file is there from the start.
+  `shuyi-app` says `true` on the web while the page streams the pack or the
+  browser reads the file, and loads two a frame;
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's
@@ -587,7 +606,9 @@ prefix) and whether a file picker opens (`file_picker`, with
 debug build when `SHUYI_GRAPHICS` names one, with `with_graphics`), and the
 system's preferred languages, most preferred first (`languages`, with
 `with_languages`, as the system writes them: each read as a tag, what
-doesn't read dropped; a profile has none). A game picks its first language
+doesn't read dropped; a profile has none), and whether the window opened
+filling the screen (`window_mode`, with `with_window_mode`: the Fullscreen
+setting where none is saved; `Windowed` otherwise). A game picks its first language
 from them (`FirstLanguage::System`), so a backend that can ask the system
 says them: `shuyi-app` reads `sys-locale` on a desktop (its
 `system-languages` feature, on by default) and `navigator.languages` on the
@@ -745,9 +766,17 @@ computer's `profiles`), one RON value,
 - At the next launch the window opens at the record's size, clamped to
   320 × 200 and 16384 a side, and in its mode, with no windowed frame
   before fullscreen: the backend starts in that mode, and the loading
-  card's and the errors' frames don't change it. Without a record it
-  opens at the game's `Window` size, windowed. A record that doesn't
-  parse, or of another version, is ignored with one warning.
+  card's and the errors' frames don't change it. A record that doesn't
+  parse, or of another version, is ignored with one warning and counts as
+  none.
+- Without a record it opens at the game's `Window` size, windowed, or
+  filling the screen where the game asks (`Window::with_fullscreen`, off by
+  default). The player's Fullscreen setting, where none is saved, starts at
+  the mode the window opened in (`PlatformFacts::window_mode`), so the
+  options screen tells the truth; leaving fullscreen then gives the game's
+  size, centred. Linux keeps a window and logs one line at the debug level,
+  since under X11 miniquad can't leave fullscreen again. The web, a capture
+  run and `open_window` ignore the wish.
 - Leaving fullscreen puts the window back at its windowed size and where
   it was (on Windows; centred in the screen if it opened fullscreen).
 - The web keeps no record (the page sizes the canvas), and neither does a
@@ -962,6 +991,25 @@ the level, the target and the text. It goes to:
 - **the browser's console on the web**, by level: `console.error`,
   `console.warn`, `console.info` and `console.debug`;
 - **a crash report's last lines** ([Panics](#panics)).
+
+A run of `run_app` ends its file with a line of its own, written past the
+filter and the caps (a capture run writes none):
+
+```text
+   83.400 f4980 INFO  platform: the run ended: the window was asked to close
+```
+
+Its seconds and frame are how long the run was. The reason is `the game
+quit` (`App::quit_cause`), `the window was asked to close` or `a panic`.
+Its first line ends with `, says how it ends`, and the next start, finding
+such a file without the last line, logs one warning: that run was killed,
+lost its power or stopped in a way the engine can't see, or is still open in
+another window.
+
+A frame that starts more than 2 s after the one before it, while the game
+runs with focus and hasn't just resumed or loaded, logs a warning with the
+time (`App::frame`, at most one a minute). On the web, with no file and no
+last line, the console still gets it.
 
 The files are where the saves are:
 
