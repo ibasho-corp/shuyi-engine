@@ -939,7 +939,7 @@ fn no_job_of_a_tag_reads_a_cache_and_only_the_release_writes() {
         "commit Cargo.lock: run \\`cargo generate-lockfile\\` (or any build) and commit it"
     ));
     assert!(ci.contains("run: cargo clippy --workspace --all-targets --locked -- -D warnings\n"));
-    assert!(ci.contains("run: cargo test --workspace --locked\n"));
+    assert!(ci.contains("run: bash scripts/gate.sh cargo test --workspace --locked\n"));
     assert!(ci.contains("\n  workflow_call:\n"));
 }
 
@@ -1926,6 +1926,54 @@ fn every_job_with_the_private_files_caches_no_build_and_uploads_none() {
             part.id
         );
     }
+}
+
+/// The `cargo` steps of a `ci.yml` after the private files' checkout that
+/// print to the public log: neither run through `scripts/gate.sh` nor one
+/// of those that quote no private file (ADR-0282).
+fn steps_printing_the_private_files(ci: &str) -> Vec<String> {
+    const QUOTE_NOTHING: [&str; 3] = ["cargo fmt ", "cargo clippy ", "cargo shuyi check-leaks"];
+    let workflow = Workflow::parse("", "ci.yml", ci.as_bytes());
+    let mut printing = Vec::new();
+    for (_, job) in workflow.jobs() {
+        let steps = steps_of(job);
+        let after = steps
+            .iter()
+            .skip_while(|step| text_of(step.get("uses")) != PRIVATE_FILES_ACTION);
+        for step in after {
+            let run = text_of(step.get("run"));
+            for line in run.lines().map(str::trim) {
+                if line.contains("cargo ")
+                    && !line.starts_with("bash scripts/gate.sh ")
+                    && !QUOTE_NOTHING.iter().any(|quiet| line.starts_with(quiet))
+                {
+                    printing.push(line.to_owned());
+                }
+            }
+        }
+    }
+    printing
+}
+
+#[test]
+fn no_gate_prints_the_private_files() {
+    let game = private_grid_game();
+    let ci = &game.files[Path::new(".github/workflows/ci.yml")];
+    let ci = String::from_utf8_lossy(ci);
+    assert_eq!(steps_printing_the_private_files(&ci), Vec::<String>::new());
+    assert!(game.files.contains_key(Path::new("scripts/gate.sh")));
+
+    // The rule bites, after the checkout only.
+    let bare = private_job("push", "      - run: cargo shuyi verify\n");
+    assert_eq!(
+        steps_printing_the_private_files(&bare),
+        ["cargo shuyi verify"]
+    );
+    let before = bare.replace("./.github/actions/private-files", "./other");
+    assert_eq!(
+        steps_printing_the_private_files(&before),
+        Vec::<String>::new()
+    );
 }
 
 /// A workflow on `on`, of one job that checks out the private files and

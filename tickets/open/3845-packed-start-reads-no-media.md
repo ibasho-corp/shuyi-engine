@@ -62,13 +62,9 @@ warning. That shows as soon as a first frame doesn't wait for pictures.
 **A late sound.** Today a short-path game can't lose a late sound on the
 web only because `BasicData::load` reads every sound through the
 manifest's check (`audio.rs:1168-1171`). This ticket removes that read,
-and `Player::load` (`crates/platform/src/audio/player.rs:580-593`) reads
-each sound once and never again.
-
-**Either order with 4174** (a sound that arrives late plays from then on):
-if 4174 is done, nothing to do; if not, the short path's load on the web
-still waits for the manifest's sound files (`Bundle::arrived`), as the
-player never reads a missing one again, and a test holds it.
+and a sound that arrives late plays from then on: `Player::load_waiting`
+reads a file still on its way again (4174, done). There is nothing to do
+here for it.
 
 Amended 2026-12-22 (audit): sizes go in the pack's index in place of 24-byte heads, and the web is judged by the bytes its first frame waits for, not by read time.
 

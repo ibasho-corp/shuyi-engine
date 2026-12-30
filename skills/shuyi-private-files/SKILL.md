@@ -245,8 +245,11 @@ workflow writes it. Allow only a release's package, or a report that
 holds no build of them (a test's results, a benchmark's numbers): a
 public repository's artifacts are anyone's.
 
-A failing test's log may quote a line of a private file. That is the
-price of testing the real files: keep it to what the failure needs.
+A gate that fails prints what it found, so `ci.yml` runs each one that
+reads the game's files through `scripts/gate.sh`. With the files checked
+out it prints only the names: the failed test or scenario, the file and
+line, the problem code. Run the gate on your machine to see the rest,
+and put a new `cargo` step of `ci.yml` through the script too.
 
 ## 7. Setting up
 

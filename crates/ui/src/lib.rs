@@ -29,6 +29,8 @@
 //!   for, and a folder of its own it opens ([`Ctx::offer_file`]);
 //! - the engine's [`log`]: lines with a level, a category and a frame,
 //!   given through [`Ctx::log`];
+//! - the player's [`message_log`]: what happened, in the player's
+//!   language, repeats folded;
 //! - [`perf`]: frame times and the spans a game marks
 //!   ([`Ctx::span`]), as data, in debug builds;
 //! - the float methods `core` lacks, for the `no_std` build ([`float`]);
@@ -36,6 +38,8 @@
 //!   floats.
 //!
 //! - [`widgets`] screens are built from (that module lists them);
+//! - a [`layout`] of rows and columns that places them, in whole cells or
+//!   pixels;
 //! - [`screens`] any game can use, with the game's rows (that module
 //!   lists them);
 //! - one-time [`tips`] and which have been shown;
@@ -97,7 +101,9 @@ pub mod game;
 pub mod grid;
 pub mod hurry;
 pub mod input;
+pub mod layout;
 pub mod log;
+pub mod message_log;
 pub mod module;
 pub mod perf;
 pub mod platform_facts;
@@ -120,7 +126,7 @@ pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
 pub use game::{FrameOutput, Game, GameHooks, RawInputEvent, STEP_DT, ScreenHook};
 pub use hurry::HurryClock;
 pub use platform_facts::{
-    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace,
+    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace, WindowMode,
 };
 pub use screen::{FrameInput, Screen, ScreenResult, ScreenStack, Transition};
 

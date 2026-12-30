@@ -25,6 +25,8 @@ use crate::audio::Audio;
 use crate::headless::ScriptedKeyboard;
 use crate::platform::{Look, Platform};
 
+mod wall;
+
 /// An empty font and image table: the toy draws neither.
 static FONT: shuyi_assets::font::FontAtlasDef =
     shuyi_assets::font::FontAtlasDef::new(0, 0, BTreeMap::new(), 0);
@@ -612,10 +614,11 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
         proptest::option::of(any::<String>()),
         proptest::option::of(any::<String>()),
         proptest::option::of(pacing),
+        proptest::option::of(any::<u64>().prop_map(WallTime)),
         proptest::option::of(any::<u64>()),
     )
         .prop_map(
-            |(dt, system, input, keyboard, music, track, voice, pacing, hash)| FrameRecord {
+            |(dt, system, input, keyboard, music, track, voice, pacing, wall, hash)| FrameRecord {
                 dt,
                 system,
                 input,
@@ -624,6 +627,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                 track,
                 voice,
                 pacing,
+                wall,
                 hash,
             },
         )

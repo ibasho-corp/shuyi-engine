@@ -21,6 +21,8 @@
 //!   masks: one made by overlapping sprites `Under`, with a sprite inside
 //!   it and one on its edge `Over`, and one made at opacity 0 (rows 12
 //!   and 13); the backdrop's scene has a mask of its own;
+//! - runs of like items: an added rectangle between two added sprites,
+//!   and sprites inside two masks in turn;
 //! - twenty sprites added in a scrambled order, each keyed by its foot
 //!   ([`Sprite::sorted_by_foot`]), so the lower on screen is
 //!   in front, some standing on a `base`, two in a higher band over
@@ -507,6 +509,40 @@ fn masks(buf: &mut GlyphBuffer, card: ImageId) {
         Paint::Solid(Rgb::new(90, 220, 240)),
         Masking::Edge(mask(1), 2),
     ));
+    runs(buf, card, [mask(0), mask(1)]);
+}
+
+/// What a backend that draws a run of like items at once must part or
+/// keep, the test card each time:
+///
+/// - from (122, 158), right of the text run, over a dark rectangle: a
+///   green rectangle added between two added cards, over both;
+/// - over what [`masks`] drew: a gold bar inside each of its two `masks`,
+///   one after the other, twice, with nothing marked between them.
+fn runs(buf: &mut GlyphBuffer, card: ImageId, masks: [MaskId; 2]) {
+    let full = Rect::new(0, 0, 16, 16);
+    let dark = Rgb::new(40, 30, 60);
+    buf.add_overlay(Overlay::new(
+        Rect::new(120, 157, 38, 18),
+        dark,
+        Layer::Under,
+    ));
+    let added = |x: i32| {
+        Sprite::new(card, full, Rect::new(x, 158, 16, 16), Layer::Over).blended(Blend::Add)
+    };
+    buf.add_sprite(added(122));
+    let green = Rgb::new(30, 90, 40);
+    let between = Overlay::new(Rect::new(132, 162, 14, 8), green, Layer::Over);
+    buf.add_overlay(between.blended(Blend::Add));
+    buf.add_sprite(added(140));
+    for y in [203, 211] {
+        for (mask, x) in masks.into_iter().zip([46, 94]) {
+            let bar = Sprite::new(card, full, Rect::new(x, y, 32, 5), Layer::Over)
+                .painted(Paint::Solid(Rgb::new(250, 200, 60)))
+                .masked(Masking::Inside(mask));
+            buf.add_sprite(bar);
+        }
+    }
 }
 
 /// Tints and blends, in rows 12 and 13 from x 132 (y 192 to 224), over

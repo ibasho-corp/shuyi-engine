@@ -30,7 +30,8 @@
 //! file with an error, and only a file it read goes on. A file that it reads and a
 //! library panics on would still stop the program; the game's own files are all that
 //! get here. The sounds a game starts with are asked about together, before any is
-//! loaded (`vets`), as an answer takes a frame at least. A `.sfx.ron`, `.flac` or
+//! loaded (`vets`), as an answer takes a frame at least; one whose bytes the page
+//! brings later is asked about once they are there. A `.sfx.ron`, `.flac` or
 //! `.mp3` sound is never asked about: it reaches the mixer as a WAV the engine wrote.
 
 use std::cell::{Cell, RefCell};
@@ -867,6 +868,9 @@ pub struct InHouse {
     /// What the browser said of the sound files it was asked about.
     #[cfg(any(test, target_arch = "wasm32"))]
     vets: vets::Vets,
+    /// Whether more of the game's files are still to come, as a test says.
+    #[cfg(test)]
+    coming: Option<Box<dyn Fn() -> bool>>,
     /// Why the output discards, for the probe's log, which has no logger.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     silent_because: Option<String>,
@@ -992,6 +996,25 @@ impl InHouse {
             self.banked.insert(file.to_owned(), *id);
         }
         Ok(clip)
+    }
+
+    /// Whether the sound file `file` can't be loaded yet and may be later: it isn't
+    /// there while more files are `coming`, or `browser` hasn't said if it reads.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn still_out(
+        &mut self,
+        file: &str,
+        coming: bool,
+        files: &Files<'_>,
+        browser: &mut impl vets::Browser,
+    ) -> bool {
+        if self.banked.contains_key(file) {
+            return false;
+        }
+        if shuyi_assets::audio::decodes_to_wav(file) {
+            return coming && (files.sound)(file).is_none();
+        }
+        self.vets.still_out(file, coming, files, browser)
     }
 
     /// Asks the browser about each of the sound files `names` that needs its word.
@@ -1320,6 +1343,22 @@ impl Backend for InHouse {
             web::vetted(&bytes).await?;
         }
         self.bank_file(file, &bytes)
+    }
+
+    /// On the web, while the page streams the pack, or the browser reads the file.
+    #[cfg(target_arch = "wasm32")]
+    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
+        let coming = crate::pack_file::streaming();
+        self.still_out(file, coming, files, &mut web::Page)
+    }
+
+    /// As on the web, for a test that says what is still to come.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
+        let Some(coming) = self.coming.as_ref().map(|coming| coming()) else {
+            return false;
+        };
+        self.still_out(file, coming, files, &mut tests::Reads)
     }
 
     #[cfg(not(target_arch = "wasm32"))]

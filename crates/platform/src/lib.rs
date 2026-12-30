@@ -84,7 +84,7 @@ pub mod tick;
 
 pub use app::{
     App, Card, CrashRecord, FrameOutcome, GameHash, Load, LoadInSteps, LoadStep, Loader, LookOf,
-    Progress, Setup, Start, SystemHook,
+    Progress, QuitCause, Setup, Start, SystemHook,
 };
 pub use app_info::{AppInfo, WindowIcon};
 pub use arrivals::Arrivals;
@@ -95,6 +95,7 @@ pub use platform::{
     DisplayInfo, Frame, LoadSlice, Look, Millis, OneBitLook, Platform, Show, SystemEvent,
 };
 pub use player_files::{ChosenFile, Offered};
+pub use shuyi_core::WallTime;
 pub use shuyi_ui::storage::Storage;
 pub use text_input::{TextAnswer, TextAsk, TextInput};
 
@@ -135,6 +136,7 @@ pub mod prelude {
     pub use shuyi_ui::module::{Hook, Install, Module};
     pub use shuyi_ui::screens::print_centered;
     // The overlays over a run most games show (ticket 3275).
+    pub use shuyi_ui::frame_cap::FrameCap;
     pub use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
     pub use shuyi_ui::settings::Background;
     pub use shuyi_ui::{

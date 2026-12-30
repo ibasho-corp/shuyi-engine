@@ -101,8 +101,10 @@ its frame, its text, its files' errors and its controls. A stage adds what it ha
 function of the game's own types: its scene (`with_scene`), its events (`with_events`), a `--seed`
 (`with_seed`), the replay of a `TickRecord` (`with_replay`), the playtest of its pilots
 (`with_playtest`) and its look on a one-bit screen (`with_one_bit`). The engine's
-`examples/snake/src/tools.rs` uses all six. A game with turn bots or importers writes its own
-`GameTools`, adds those, and calls `BasicTools` for the rest; a `grid` game's stage has one to read.
+`examples/snake/src/tools.rs` uses all six. `shuyi import` and `shuyi patch` already read the keymap,
+the English and the palette as the game loads them, and `with_importers` adds the game's own formats
+and kinds. A game with turn bots writes its own `GameTools`, adds those, and calls `BasicTools` for
+the rest; a `grid` game's stage has one to read.
 
 `shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`, the
 `features` it is built with and the `args` before each command's. `shuyi` builds and runs it with

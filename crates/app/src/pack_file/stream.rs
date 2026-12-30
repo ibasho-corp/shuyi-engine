@@ -103,7 +103,7 @@ impl Stream {
     }
 
     /// Whether nothing more will arrive: every byte has, or it failed.
-    fn over(&self) -> bool {
+    pub(crate) fn over(&self) -> bool {
         let state = self.state();
         state.failed.is_some() || state.filled == state.bytes.len()
     }

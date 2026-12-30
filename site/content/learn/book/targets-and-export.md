@@ -349,9 +349,8 @@ no setting of the engine changes that
 
 ## A public demo
 
-A demo that hides the rest of the game behind a menu still ships the rest of the game. A web demo is
-a published copy of every file and rule it was built with: anyone can open it, and every file is a
-download its page already makes
+A demo that hides the rest of the game behind a menu still ships it. A web demo is
+a published copy of every file and rule it was built with: anyone can open it and download each file
 ([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#4-the-web-build-is-the-cheapest-extraction-surface)).
 So a demo is built from
 less, as an *edition* of the game: `shuyi.ron`'s `editions` name each one, and `export --edition <name>`
@@ -375,9 +374,9 @@ An edition says, before anything is compiled:
   `SHUYI_CONTENT`, and a new game's `build.rs` points `shuyi::files!` at it, so the demo's program holds
   only that folder. Without it, the build embeds `files/`, as `cargo run` does. A release build's pack
   is baked from that folder too.
-- `default_features`, always written: whether the build keeps the package's `default` features. The full
-  game's code can sit behind a feature that is on by default, so `cargo run` plays all of it; the demo
-  says `false`, and that code isn't compiled in.
+- `default_features`, always written: whether the build keeps the package's `default` features. Put the
+  full game's code behind a default feature, so `cargo run` plays all of it, and the demo says `false`
+  to leave it out.
 - `never_features`: features its build must never have on. Cargo turns a feature on through a default,
   another feature or a dependency, so each build is resolved before it is compiled, and one that turns
   on `full` anyway is refused with `SH1002`, naming how it got there.
@@ -388,14 +387,17 @@ An edition says, before anything is compiled:
 The package goes in `dist/export/<edition>/<target>/`, named
 `<program>-<version>-<edition>-<target>`, and both reports name the edition; `exposure-report.json`
 gives its package, features and content root too. Put a canary in each file of what isn't out yet, and
-give the demo a `disclosure` part that lists them: if the demo is ever built from the wrong folder, the
-export finds one and is refused.
+give the demo a `disclosure` part that lists them: a demo built from the wrong folder is
+refused.
 
 On the Playdate the edition's `content` folder is what its pack is baked from: the game's tool program
-is built again with the folder as `SHUYI_CONTENT` and bakes it, so the `.pdx` holds the demo's files and
-no others (`cargo shuyi bake --target playdate --content <folder>` shows you that pack). The same
-program bakes its sounds and music, so they are the folder's too; music your tools read from the
+is built again with the folder as `SHUYI_CONTENT` and bakes it, so the `.pdx` holds only the demo's
+files (`cargo shuyi bake --target playdate --content <folder>` shows you that pack). Its
+sounds and music are the folder's too; music your tools read from the
 project's own `music/` folder is in every edition. A Playdate edition keeps no default features.
+
+The folder can hold a *cut list* instead of copies: `build.rs` hands it to the `shuyi-embed` crate's
+`Table::cut`, which leaves out and trims files of `files/`. An unmatched line fails the build.
 
 ## Size and speed
 
@@ -521,7 +523,7 @@ its own, so several can be open at once.
 quotes a line of the private scripts, a row of the private maps or a string of a
 private language pack or table, or copies a private file whole, naming the
 places but never the text, and on a CI job with the private files that caches its
-build or uploads it.
+build or uploads it. Its public CI log names a failed gate, not their text.
 
 ## Releasing
 
@@ -711,14 +713,14 @@ release ([crash-reports.md](https://github.com/ibasho-corp/shuyi-engine/blob/mai
 
 Beside the reports, in the `logs` folder, the game keeps its log: `latest.log` of the last run
 and `previous-1.log` to `previous-3.log` of the three before, a line each for its warnings, its errors
-and a panic's message. A Windows release build has no console, so this is where they go: ask a player
+and a panic's message. Each ends saying why
+the run did: one that doesn't was killed, or is still open. A Windows release build has no console, so this is where they go: ask a player
 for the folder along with the report. Chasing a bug yourself, set `SHUYI_LOG` before you start the game
 for more detail: `SHUYI_LOG=debug` keeps every line of the engine's, and
 `SHUYI_LOG=warn,audio=debug,gilrs=info` the audio's and the controller library's, and they go to
 the terminal too ([the filter](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
-A log names files, and a file's path may name the player's
-account, so a game asks before it sends one anywhere ([the
-logs](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
+A path in a log may name the player's account, so a game
+asks before it sends one anywhere.
 
 At the next start the game's load hears of it once, in `Setup::last_crash`: whether the player sees
 anything, and in what words, is up to the game. A panic the game survived, like one on a
@@ -726,8 +728,7 @@ thread of its own, keeps its report but isn't offered as a crash. A game that gi
 writing its record of play (the record its `replay` reads) gets that in the report too, on a computer,
 so a crash can be replayed to the panic; a game on the short path gives it to `BasicGame::crash_record`.
 A release build adds the record only if the game asks, with `CrashReports::with_record_in_release` or
-`BasicGame::crash_record_in_release`: a record anyone can make a shipped game write is a picture of its
-state for anyone who wants one.
+`BasicGame::crash_record_in_release`, as a record shows the game's state.
 A game made with `shuyi new --template grid` already does: its report holds the open stage's record,
 the command its rules were applying included. To try it, run a debug build of the game with
 `SHUYI_PANIC_AT_FRAME=3`: it panics at its third frame on purpose and exits with code 101.

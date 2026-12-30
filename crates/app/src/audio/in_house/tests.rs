@@ -460,20 +460,22 @@ fn a_file_the_browser_refuses_is_the_players_warning_and_the_others_play() {
     assert_eq!(backend.banked.keys().collect::<Vec<_>>(), ["good.wav"]);
 }
 
+/// A browser that reads every file, at once.
+pub(super) struct Reads;
+
+impl vets::Browser for Reads {
+    fn ask(&mut self, _bytes: &[u8]) -> u32 {
+        0
+    }
+    fn answer(&self, _number: u32) -> Option<bool> {
+        Some(true)
+    }
+}
+
 /// A game's hook may hand over other bytes, or none, the next time it is asked for a
 /// file: the bank gets those the browser read, and nothing it didn't.
 #[test]
 fn the_bank_gets_the_very_bytes_the_browser_read() {
-    /// Reads every file, at once.
-    struct Reads;
-    impl vets::Browser for Reads {
-        fn ask(&mut self, _bytes: &[u8]) -> u32 {
-            0
-        }
-        fn answer(&self, _number: u32) -> Option<bool> {
-            Some(true)
-        }
-    }
     let reads = Cell::new(0);
     let read = |file: &str| {
         reads.set(reads.get() + 1);
@@ -1626,4 +1628,145 @@ fn the_mixers_own_box_goes_first_and_is_never_dropped() {
     assert_eq!(backend.engine().outbox.waiting(), ["mixer", "play"]);
     assert_eq!(left(&mut side, 1), [0], "no mixer yet");
     assert_eq!(round(&mut backend, &mut side, 4), [1, 2, 3, 0]);
+}
+
+/// A pack whose sounds lie last, as the web's page streams it: opened with only its
+/// first folder arrived, and the sounds loaded then, as `run_app` starts a game.
+mod streamed {
+    use std::collections::BTreeMap;
+
+    use shuyi_assets::audio::{AudioManifest, CreditRef, SoundCue};
+    use shuyi_assets::bundle::Bundle;
+    use shuyi_assets::pack::{Content, Index, PackInfo, write_first};
+    use shuyi_platform::SoundRequest;
+    use shuyi_platform::audio::player::Player;
+
+    use super::*;
+    use crate::pack_file::stream::Stream;
+
+    /// Each cue and its file: `no`'s is in no pack.
+    const CUES: [(&str, &str); 4] = [
+        ("a", "sfx/a.wav"),
+        ("b", "sfx/b.wav"),
+        ("c", "sfx/c.wav"),
+        ("no", "sfx/no.wav"),
+    ];
+
+    struct Started {
+        backend: InHouse,
+        side: AudioSide,
+        player: Player<InHouse>,
+        bundle: Bundle,
+        stream: &'static Stream,
+        /// The bytes of the pack still to come.
+        rest: Vec<u8>,
+    }
+
+    /// Calls `load` with the sounds as `bundle` holds them now.
+    fn with_files<T>(bundle: &Bundle, load: impl FnOnce(&Files<'_>) -> T) -> T {
+        let read = |file: &str| bundle.bytes(file);
+        let shown = |file: &str| file.to_owned();
+        load(&Files::new(&read, &shown, &|_| false, "music"))
+    }
+
+    impl Started {
+        fn new() -> Self {
+            let mut info = PackInfo::default();
+            info.stamp = "demo 1".to_owned();
+            let logo = Content::Raw(b"logo".to_vec());
+            let mut files = BTreeMap::from([("title/logo.txt".to_owned(), logo)]);
+            let mut manifest = AudioManifest::default();
+            for (cue, file) in CUES {
+                if cue != "no" {
+                    files.insert(file.to_owned(), Content::Raw(wav(3)));
+                }
+                let sound = SoundCue::new(vec![file.to_owned()], 100, CreditRef::Own);
+                manifest.sounds.insert(cue.to_owned(), sound);
+            }
+            let pack = write_first(&info, &["title"], &files);
+            let index = Index::read(&pack, "demo 1").unwrap();
+            let title = index.file_range("title/logo.txt").unwrap().end;
+            let (first, rest) = pack.split_at(usize::try_from(title).unwrap());
+            let stream: &'static Stream = Box::leak(Box::new(Stream::new(pack.len())));
+            stream.push(first);
+            let bundle = Bundle::new(vec![index.into_layer("files", stream)]);
+            assert!(bundle.arrived("title") && !bundle.arrived("sfx"));
+            let (mut backend, side) = backend();
+            backend.coming = Some(Box::new(|| !stream.over()));
+            let folder = "none".to_owned();
+            let player = with_files(&bundle, |files| {
+                let load = Player::load(
+                    &mut backend,
+                    manifest,
+                    files,
+                    folder.clone(),
+                    folder.clone(),
+                );
+                block_on(load)
+            });
+            Self {
+                backend,
+                side,
+                player,
+                bundle,
+                stream,
+                rest: rest.to_vec(),
+            }
+        }
+
+        /// What a frame loads: how many still wait.
+        fn load_late(&mut self) -> usize {
+            let (player, backend) = (&mut self.player, &mut self.backend);
+            with_files(&self.bundle, |files| {
+                block_on(player.load_waiting(backend, files, 2))
+            })
+        }
+
+        /// What comes out of a frame that asks for each cue once.
+        fn hear(&mut self) -> Vec<i16> {
+            let asked = CUES.map(|(cue, _)| SoundRequest::sound(cue, 1.0));
+            self.player.play(&mut self.backend, &asked, &[], 0.0);
+            left(&mut self.side, 4)
+        }
+    }
+
+    #[test]
+    fn sounds_that_arrive_after_the_start_play_from_then_on() {
+        let mut game = Started::new();
+        assert_eq!(game.load_late(), 4);
+        assert_eq!(game.hear(), [0; 4], "none is there");
+        assert_eq!(game.player.take_warnings(), Vec::<String>::new());
+        game.stream.push(&game.rest);
+        // The first frame asks the browser, and each after loads two at the most.
+        let mut banked = Vec::new();
+        while game.load_late() > 0 {
+            banked.push(game.backend.banked.len());
+            assert!(banked.len() < 10, "{banked:?}");
+        }
+        assert_eq!(banked, [0, 2]);
+        assert_eq!(game.backend.banked.len(), 3);
+        assert_eq!(game.hear(), [3, 6, 9, 0]);
+        // The file that is in no pack is said once, now that no more comes.
+        assert_eq!(
+            game.player.take_warnings(),
+            ["sound \"no\": sfx/no.wav: not in the asset bundle"]
+        );
+        assert_eq!(game.load_late(), 0);
+        assert_eq!(game.player.take_warnings(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_stream_that_breaks_gives_one_warning_for_each_file() {
+        let mut game = Started::new();
+        assert_eq!(game.load_late(), 4);
+        assert_eq!(game.player.take_warnings(), Vec::<String>::new());
+        game.stream.fail("demo.pack: network error".to_owned());
+        assert_eq!(game.load_late(), 2);
+        assert_eq!(game.load_late(), 0);
+        assert_eq!(game.load_late(), 0);
+        let each =
+            CUES.map(|(cue, file)| format!("sound \"{cue}\": {file}: not in the asset bundle"));
+        assert_eq!(game.player.take_warnings(), each);
+        assert_eq!(game.hear(), [0; 4]);
+    }
 }

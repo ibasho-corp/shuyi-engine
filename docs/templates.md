@@ -539,6 +539,9 @@ The action installs `openssh-client` first when the job's image has no
 `export.yml` builds the Linux package in, has none (ticket 3504;
 `every_container_job_with_the_private_files_has_ssh_for_their_checkout`
 checks every container job that checks the files out).
+The base's `ci.yml` runs each gate that reads the game's files through
+`scripts/gate.sh`, which with `private/files/` there withholds the
+gate's output and names only what failed ([ADR-0282](adr/0282-gate-output-is-withheld-with-the-private-files.md)).
 No workflow of the template uploads an artifact **or saves a cache**
 that embeds the private files (ADR-0111 §5 as
 [ADR-0130](adr/0130-no-cache-of-a-build-with-the-private-files-and-who-can-read-them.md)

@@ -41,6 +41,10 @@ and its workflows' artifacts, are anyone's.
   jobs open them. The release itself is a draft unless the owner asks
   for a public one. A release's dry run builds without uploading, and
   warns and builds on the public files without the key.
+- CI's log is public, so with the private files checked out a failing
+  gate names only what failed (a test, a scenario, a file and line, a
+  problem code): run it on your machine to see why. A `cargo` step added
+  to `ci.yml` runs through `bash scripts/gate.sh`.
 - `cargo shuyi run --watch` watches `private/files/` too.
 - `cargo shuyi check-leaks`, which CI runs, fails on a tracked file that
   quotes a line of the private scripts or a row of the private maps, and
