@@ -166,6 +166,8 @@
     "profile.help.none": "{Cursor} move · {Cancel} back",
     "profile.help.actions": "{Cursor} move · {Confirm} select · {Cancel} back",
     "profile.help.question": "{Cursor} choose · {Confirm} pick · {Cancel} back",
+    "count.done": "Done",
+    "count.cancel": "Cancel",
     "name_entry.type_hint": "Type a name on your keyboard.",
     "name_entry.grid.blank": "Blank",
     "name_entry.grid.delete": "Delete",

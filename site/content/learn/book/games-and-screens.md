@@ -332,7 +332,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 
 Before writing a screen, look for it in the engine. The options screen, key rebinding,
 the layout picker and player profiles are in `shuyi::ui::screens`, and a menu, a list's
-focus, a question box, name entry and word wrap are in `shuyi::ui::widgets`.
+focus, `Ask`, `Count`, name entry and word wrap are in `shuyi::ui::widgets`.
 
 So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
 prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A

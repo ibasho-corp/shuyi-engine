@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3205 — A how-many question widget, by keys or by pointer
@@ -133,24 +133,24 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `Count` steps 1 to `max` without wrapping; Move sounds only when
+- [x] `Count` steps 1 to `max` without wrapping; Move sounds only when
       the value changes (a test reading `AudioQueue::pending`).
-- [ ] Confirm gives `Chosen(value)` and Cancel `Cancelled`, neither with
+- [x] Confirm gives `Chosen(value)` and Cancel `Cancelled`, neither with
       a sound; other actions give `None`.
-- [ ] `new` with a `max` of 0, and `at` beyond either end, clamp (tests).
-- [ ] With clicks alone, a Harness test on a toy screen sets 3 of 5 and
+- [x] `new` with a `max` of 0, and `at` beyond either end, clamp (tests).
+- [x] With clicks alone, a Harness test on a toy screen sets 3 of 5 and
       takes it with Done; another backs out by Cancel, and a third by a
       click outside the box.
-- [ ] One press on an arrow, let go before the repeat's delay, steps
+- [x] One press on an arrow, let go before the repeat's delay, steps
       exactly once; a press held for the delay and one interval steps
       three times (press, delay, interval).
-- [ ] A game whose `panel_look` gives `PanelKind::Question` a look of its
+- [x] A game whose `panel_look` gives `PanelKind::Question` a look of its
       own gets it round this box (a test).
-- [ ] Snapshots of the glyph look at 1, in the middle and at the most,
+- [x] Snapshots of the glyph look at 1, in the middle and at the most,
       with and without a note, and with no marks on a target without a
       pointer or touch; the arrows dim at the ends (a test).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -161,5 +161,28 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done as written: `shuyi_ui::widgets::{Count, CountEvent, CountView}`, its glyph
+look (`widgets::count::glyph::{rect, paint_in}`), its `Widget`, and the two text
+keys `count.done` and `count.cancel`.
+
+Deviations, none in what ships:
+
+- ADR-0276 records that `Count`, like the pop-up menu, has a hit area outside its
+  rectangle (it amends ADR-0266 §7). The ticket asked for the behaviour.
+- `CountView::new` takes the text and the most, and `value` is assigned, as a
+  constructor takes no two neighbouring numbers (ADR-0151).
+- The number's line is measured at its widest, so the box keeps its size while
+  the number changes. An arrow's and a mark's hit area has a cell either side.
+- As a `Widget`, a number taken is `WidgetEvent::Done`, a step is `Changed`.
+- `Count` joined the contract's tests over every engine widget.
+
+Follow-ups: none
+
+Game: game#1215
+
+No break: the change only adds.
+
+Coordinated: told 2580, 2766, 2794, 3207 and 3251 before the first edit; 2766
+(both add to `widgets.rs`, `toy/en.ron`, the skill and the book: keep both
+sides) and 3254 (both add to the skill: keep both sides). The course's other
+runs, finished or without a live worker, were not told, as the conductor said.
