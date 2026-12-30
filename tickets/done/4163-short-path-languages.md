@@ -219,7 +219,7 @@ by `check` and `lang-status`.
 Size: 1,576 counted lines, the reader, its use and their tests are one change: a
 part alone would bake packs no game reads, or read packs no release bakes.
 
-Behaviour: shuyi-assets: a problem of a key in the source's screen text and in a pack's `ui.ron` or `data.ron` names its line (`xx/ui.ron:3: "a.one": …`, was `xx/ui.ron: "a.one": …`); Visions of Shuyi quotes one whole in `crates/content/src/lang/data_tests.rs`.
+Behaviour: shuyi-assets: a problem of a key in the source's screen text and in a pack's `ui.ron` or `data.ron` names its line (`xx/ui.ron:3: "a.one": …`, was `xx/ui.ron: "a.one": …`); the game quotes one whole in `crates/content/src/lang/data_tests.rs`.
 Behaviour: shuyi-ui, shuyi-platform: a short-path game's `en.ron` is checked as a language's screen text is: a text that isn't a message (`{n, plural, one {# key}}`), and a key with other than lowercase letters, digits, `_` and `.`, fail the load and `check`, where they loaded before.
 Behaviour: shuyi-ui, shuyi-platform: a short-path game reads `lang/` in its files: a folder there is a language, and a file there that no language has is an error; `BasicGame::bake` bakes each pack.
 
