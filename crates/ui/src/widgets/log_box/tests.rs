@@ -1,7 +1,10 @@
 use super::*;
+use crate::frame::color::EngineColor;
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::input::pointer::PointerInput;
 use crate::input::sample::Action;
 use crate::toy::{self, ToyCtx};
+use crate::widgets::PaintCtx;
 
 /// Five lines, a row each, in a box of three rows.
 fn five() -> LogBox {
@@ -92,4 +95,36 @@ fn it_is_as_big_as_it_was_made_and_no_bigger_than_the_room() {
     assert_eq!(widget.keeps(), [Dir::Up, Dir::Down]);
     let room = Size { w: 10, h: 40 };
     assert_eq!(widget.measure(&ctx, room), Size { w: 10, h: 3 });
+}
+
+#[test]
+fn the_log_it_shows_is_the_one_to_change() {
+    let mut messages = five();
+    messages.log_mut().set_turn(9);
+    assert_eq!((messages.log().turn(), messages.log().len()), (9, 5));
+}
+
+/// The characters of the mark column on the five rows from the top, after
+/// the box is painted `h` rows high from the second one.
+fn marks(ctx: &ToyCtx, messages: &LogBox, h: i32) -> String {
+    let black = ctx.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(24, 6, Cell::new('.', black, black));
+    let rect = Rect::new(0, 2, 24, h);
+    Widget::paint(messages, &PaintCtx::new(ctx, rect), &mut buf);
+    (0..6)
+        .filter_map(|y| buf.get(23, y).map(|cell| cell.glyph))
+        .collect()
+}
+
+#[test]
+fn the_marks_are_on_the_top_and_bottom_rows_only_where_there_is_more() {
+    let mut ctx = toy::ctx();
+    let mut messages = five();
+    assert_eq!(marks(&ctx, &messages, 3), "..▲  .");
+    press(&mut ctx, &mut messages, Action::CursorUp);
+    assert_eq!(marks(&ctx, &messages, 3), "..▲ ▼.");
+    press(&mut ctx, &mut messages, Action::CursorUp);
+    assert_eq!(marks(&ctx, &messages, 3), "..  ▼.");
+    press(&mut ctx, &mut messages, Action::CursorDown);
+    assert_eq!(marks(&ctx, &messages, 0), "......", "no rows, no marks");
 }

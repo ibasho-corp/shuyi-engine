@@ -114,6 +114,15 @@ fn the_history_opens_on_the_newest_scrolls_to_the_oldest_and_pops_back() {
 }
 
 #[test]
+fn the_history_holds_its_log_and_is_a_screen_a_host_can_ask() {
+    let mut history = LogHistory::new(log());
+    assert_eq!(history.log(), &log());
+    let actions = Screen::<Toy>::actions(&history).unwrap_or_default();
+    assert!(actions.contains(&Action::CursorUp) && actions.contains(&Action::Cancel));
+    assert!(Screen::<Toy>::as_any_mut(&mut history).is_some());
+}
+
+#[test]
 fn an_empty_log_says_so_and_confirm_pops_too() {
     let screen = Under {
         messages: LogBox::new(MessageLog::new(), Size { w: 40, h: 3 }),

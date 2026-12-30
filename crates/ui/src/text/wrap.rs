@@ -2,7 +2,7 @@
 
 use crate::prelude::*;
 use shuyi_assets::font::CellWidths;
-use shuyi_assets::text::{NO_BREAK_SPACE, word_wrap};
+use shuyi_assets::text::word_wrap;
 
 use super::{StyledText, TextRole};
 
@@ -61,11 +61,6 @@ impl StyledText {
     }
 }
 
-/// Whether a line may be broken at `c`, as `word_wrap` breaks.
-fn breaks_at(c: char) -> bool {
-    c.is_whitespace() && c != NO_BREAK_SPACE
-}
-
 /// `line`, wrapped from the start of `chars`, each character in its role,
 /// and how many of `chars` it takes: a line is those characters with each
 /// run of spaces as one space or none.
@@ -74,11 +69,8 @@ fn restyled(chars: &[(char, Option<TextRole>)], line: &str) -> (StyledText, usiz
     let mut out = StyledText::new();
     for c in line.chars() {
         let role = if c == ' ' {
-            let role = chars.get(at).and_then(|&(_, role)| role);
-            while chars.get(at).is_some_and(|&(c, _)| breaks_at(c)) {
-                at += 1;
-            }
-            role
+            // The next character's search skips the rest of the run.
+            chars.get(at).and_then(|&(_, role)| role)
         } else {
             while chars.get(at).is_some_and(|&(from, _)| from != c) {
                 at += 1;
