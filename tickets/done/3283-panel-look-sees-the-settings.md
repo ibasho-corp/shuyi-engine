@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3283 — The panel look hook sees the player's settings
@@ -82,14 +82,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With `apply_settings` keeping the flag, changing the setting changes
+- [x] With `apply_settings` keeping the flag, changing the setting changes
       the next paint of an engine box, and a saved setting is framed on
       the first paint after the load (tests).
-- [ ] The doc of `GameData::panel_look` names `apply_settings`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The doc of `GameData::panel_look` names `apply_settings`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -97,14 +97,35 @@ None.
   change and after a load.
 - Snapshot / integration: the toy's box framed by a setting.
 
-## Progress
-
-- Test, toy hook, `panel_look`'s doc and the book's paragraph done; tests and clippy of `shuyi-ui` pass. Next: archive.
-- Shared with runs not messaged: `site/content/learn/book/frame-and-skins.md` with 2329 (finished; it adds a "Rows and columns" section far from this paragraph). None with 2323, 3811 or 3848 that this run knows of.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+`GameData::panel_look`'s doc and the book's paragraph on the hook now say
+to keep a setting in `apply_settings` and to read any other value in the
+hook. The toy gained the hook `framed_when_fast`, and a test paints the
+options screen before and after `change_settings` and after a load from
+storage. The test is in the options skin's tests, where the painting is.
+
+Deviations:
+
+- ADR-0176 is unchanged: an accepted ADR isn't edited.
+- The sentence is on `panel_look` only, not also on `nine_slice`,
+  `key_caps` and `blank_cell` (the Scope left it open).
+- The toy's flag is its existing record of what `apply_settings` was
+  handed (`Toy::applied`), not a new field.
+
+The game, as read on 2026-12-30, already implements `apply_settings`
+(`crates/ui/src/screen.rs`) and keeps `windows_framed` there.
+
+Game: game#1450 needs no engine change, though it was written for a new
+settings-taking method: keep the option in the game's `apply_settings`,
+starting at the setting's default until the profile's settings load, and
+delete `frames::sync`.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Guides: none, no direction, module or move added.
+
+`site/content/learn/book/frame-and-skins.md` is also changed by 2329's
+branch (a new section, apart from this paragraph).
+
+Follow-ups: none
