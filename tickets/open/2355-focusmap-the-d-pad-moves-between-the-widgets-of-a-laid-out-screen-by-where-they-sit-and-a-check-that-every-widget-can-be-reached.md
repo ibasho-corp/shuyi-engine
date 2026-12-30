@@ -170,11 +170,10 @@ None.
    nothing moves when the focus does. **From 3297 (done):** the
    `menu::text` look (`menu/text.rs`) paints an inactive menu the same
    way, and its `size` doesn't change with it either.
-   **Either order with 2371:** if 2371 is done, `menu::glyph::paint`
-   takes a `WidgetLook`: an inactive menu leaves out the look's focus
-   bar and note in `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike,
-   with a snapshot of each; if not, nothing to do (2371 does it for its
-   one-bit look, its clause says so).
+   **From 2371 (done):** `menu::glyph::paint_in` takes a `WidgetLook`: an
+   inactive menu leaves out the look's focus bar and note in
+   `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike, with a snapshot of
+   each.
 4. **Asking a screen**, for tests and later tools:
    `Screen::widget_focus(&self) -> Option<&Focus>`, defaulted to `None`
    (a defaulted method breaks no game); `ScreenStack::widget_focus()`
