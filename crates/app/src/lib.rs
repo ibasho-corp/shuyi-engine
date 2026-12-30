@@ -765,8 +765,8 @@ async fn run<G: GameData>(
     }
 }
 
-/// The folder of the voices' clips and the text of their manifest (game
-/// ADR-0046): none, and nothing said, without `files` or the folder.
+/// The folder of the voices' clips and the text of their manifest: none, and
+/// nothing said, without `files` or the folder.
 async fn voices(files: Option<VoiceFiles>) -> (Option<String>, Option<String>) {
     let Some(files) = files else {
         return (None, None);
