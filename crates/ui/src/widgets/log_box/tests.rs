@@ -56,7 +56,7 @@ fn the_wheel_scrolls_it_and_other_actions_are_the_screens() {
         press(&mut ctx, &mut messages, Action::Confirm),
         Handled::Unused
     );
-    let mut pointer = PointerInput::default();
+    let mut pointer = PointerInput::at(0, 0);
     pointer.wheel = 2;
     let input = WidgetInput::new(None, Some(&pointer));
     assert_eq!(
@@ -79,7 +79,7 @@ fn a_log_shorter_than_the_box_neither_scrolls_nor_marks() {
     press(&mut ctx, &mut messages, Action::CursorUp);
     assert_eq!(shown(&ctx, &messages), (turns(1..=1), false, false));
     let none = LogBox::new(MessageLog::new(), Size { w: 0, h: 0 });
-    assert!(none.view(&ctx).rows.is_empty());
+    assert_eq!(none.view(&ctx).rows, []);
 }
 
 #[test]

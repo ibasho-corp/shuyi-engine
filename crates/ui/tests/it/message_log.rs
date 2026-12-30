@@ -121,7 +121,7 @@ fn an_empty_log_says_so_and_confirm_pops_too() {
     let game = Game::new(toy::ctx(), Box::new(screen), GameHooks::default());
     let mut h = Harness::new(game);
     h.act(Action::Info);
-    assert!(rows(&h).is_empty());
+    assert_eq!(rows(&h), Vec::<String>::new());
     assert!(h.snapshot().contains("Nothing yet."));
     h.act(Action::CursorUp);
     h.act(Action::Confirm);
