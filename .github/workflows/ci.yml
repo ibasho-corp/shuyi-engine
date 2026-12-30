@@ -1518,6 +1518,53 @@ jobs:
             exit 1
           fi
 
+      # Ticket 3784 (ADR-0282): with the private files checked out, the
+      # gates its ci.yml runs through scripts/gate.sh print no line of
+      # them. A marker in a private file, a test, a scenario and a repeated
+      # key to fail on it; each gate run bare first shows the marker, so
+      # the check bites. Last: it breaks the game.
+      - name: A failing gate names nothing of the private files
+        if: matrix.template == 'grid'
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          marker=PRIVATE-MARKER-3784
+          mkdir -p private/files/data
+          sed "s/\"title\.name\": \"[^\"]*\"/\"title.name\": \"$marker\"/" crates/game/files/en.ron > private/files/en.ron
+          grep -qF "$marker" private/files/en.ron
+          printf '{ "%s": 1, "%s": 2 }\n' "$marker" "$marker" > private/files/data/notes.ron
+          sed -i 's/^    scenarios: \[$/&\n        (name: "broken on purpose", expect: [Is("\/top_screen", "nope")]),/' play.ron
+          grep -qF 'broken on purpose' play.ron
+          cat > crates/game/tests/broken.rs <<'EOF'
+          #[test]
+          fn broken_on_purpose() {
+              let h = game::game().harness();
+              panic!("{}", h.snapshot());
+          }
+          EOF
+          sed -nE 's/^ *(- )?run: bash scripts\/gate\.sh (.*)$/\2/p' .github/workflows/ci.yml > gates.txt
+          test "$(wc -l < gates.txt)" = 6
+          while read -r gate; do
+            status=0
+            # shellcheck disable=SC2086 # a gate is words
+            bash scripts/gate.sh $gate < /dev/null > quiet.log 2>&1 || status=$?
+            cat quiet.log
+            if grep -qF "$marker" quiet.log; then
+              echo "::error::$gate printed the private files' text"
+              exit 1
+            fi
+            case "$gate" in
+              "cargo test "*) named='test failed: broken_on_purpose' ;;
+              "cargo shuyi verify") named='scenario failed: broken on purpose' ;;
+              "cargo shuyi check") named='in private/data/notes.ron' ;;
+              *) continue ;;
+            esac
+            test "$status" != 0
+            grep -qF "$named" quiet.log
+            # shellcheck disable=SC2086
+            $gate < /dev/null > bare.log 2>&1 || true
+            grep -qF "$marker" bare.log
+          done < gates.txt
+
   # Several perspectives in one game (ticket 2503, ADR-0013 §4): the
   # engine template's game for every pair of its ready perspectives, each a
   # flow between two stages with a move each way, builds and passes its
