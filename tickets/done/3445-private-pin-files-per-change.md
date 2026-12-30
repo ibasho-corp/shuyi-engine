@@ -168,5 +168,6 @@ For Nick: with a change to a game's private files in flight, each CI job
 that reads them takes some minutes more, to build `shuyi`.
 
 Follow-ups: 4744
+Size: 1,857 counted lines, all finished and tested before the count, and the template's action can't land without the command it runs
 Game: game#1402
 Behaviour: shuyi-cli: a new game with private files has `pin_dir: "private.d"` and the workflow `private-fold.yml`, and its skill pins a change in its own file; a game with no `pin_dir` sees no change.

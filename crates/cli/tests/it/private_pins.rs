@@ -33,7 +33,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
             ("GIT_COMMITTER_EMAIL", "tester@localhost"),
         ])
         .output()
-        .unwrap();
+        .unwrap_or_else(|e| panic!("git: {e}"));
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "git {args:?}: {said}");
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
@@ -44,20 +44,24 @@ fn step(name: &str) -> String {
     let action = Path::new(env!("CARGO_MANIFEST_DIR")).join(
         "../../templates/shuyi-default/private-files/.github/actions/private-files/action.yml",
     );
-    let action = fs::read_to_string(action).unwrap().replace("\r\n", "\n");
-    let action: serde_norway::Value = serde_norway::from_str(&action).unwrap();
-    let steps = action["runs"]["steps"].as_sequence().unwrap();
-    let step = steps.iter().find(|step| step["name"] == name).unwrap();
-    step["run"].as_str().unwrap().to_owned()
+    let action = fs::read_to_string(action).unwrap_or_else(|e| panic!("{e}"));
+    let action: serde_norway::Value =
+        serde_norway::from_str(&action.replace("\r\n", "\n")).unwrap_or_else(|e| panic!("{e}"));
+    let steps = action["runs"]["steps"].as_sequence();
+    steps
+        .and_then(|steps| steps.iter().find(|step| step["name"] == name))
+        .and_then(|step| step["run"].as_str())
+        .unwrap_or_else(|| panic!("no step {name:?}"))
+        .to_owned()
 }
 
 /// Runs the step `name` in `dir`, with a `cargo` that writes its arguments
 /// to `cargo.txt` in place of building: whether it passed, and all it said.
 fn run(dir: &Path, name: &str) -> (bool, String) {
     let bin = dir.join("bin");
-    let tools = Path::new(env!("CARGO_BIN_EXE_shuyi")).parent().unwrap();
+    let tools = Path::new(env!("CARGO_BIN_EXE_shuyi")).with_file_name("");
     let script = format!("PATH=\"$PWD/bin:$PATH\"\n{}", step(name));
-    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&bin).unwrap_or_else(|e| panic!("{e}"));
     write_executable(&bin.join("rustup"), b"#!/bin/sh\n", 0o755);
     let cargo = b"#!/bin/sh\necho \"$@\" > cargo.txt\n";
     write_executable(&bin.join("cargo"), cargo, 0o755);
@@ -69,7 +73,7 @@ fn run(dir: &Path, name: &str) -> (bool, String) {
         .env("KEY", "no key")
         .env("TOOLS", tools)
         .output()
-        .unwrap();
+        .unwrap_or_else(|e| panic!("{e}"));
     let said = [output.stdout, output.stderr].concat();
     let said = String::from_utf8_lossy(&said).into_owned();
     (output.status.success(), said)
