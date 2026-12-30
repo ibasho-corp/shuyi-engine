@@ -1978,6 +1978,20 @@ What the same game, now Tarrowby Idle
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
 
+What the same game asked on 2026-12-30, to ship on iPhone and then on
+Android after its first release. They split 3015, which stays parked, and
+nothing else waits for them:
+
+| Ticket | What |
+| --- | --- |
+| 4817 | Parked: Shuyi export ios puts the web build in a native iPhone app: a web view of our own, the game's files inside it, its icons, launch screen and privacy manifest |
+| 4818 | Parked: A phone's shell keeps saves in the app's own files, saves when the player leaves, moves a save in and out as a file, and tells the game its safe area |
+| 4819 | A game has a console for tall screens beside its wide one, and check says where a phone's text or touch areas are too small |
+| 4820 | A list follows the finger that drags it and runs on after a flick, and a long press shows what a mouse sees by resting |
+| 4821 | Parked: Shuyi export ios signs the app and sends it to TestFlight, from a run started by hand or by a tag |
+| 4822 | Parked: Shuyi export android puts the web build in a native Android app, signed and ready for Google Play |
+| 4823 | Parked: A game asks the system for a notification at a later time and for a light tap of the phone's motor, and permission is asked at the first use |
+
 ### Requests from the game
 
 The engine parts of the game's open tickets, split off by game ticket
