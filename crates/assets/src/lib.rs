@@ -114,6 +114,8 @@ pub mod ron_text;
 pub mod sequence;
 #[cfg(feature = "sfx")]
 pub mod sfx;
+#[cfg(feature = "workbook")]
+pub mod sheet;
 pub mod table;
 pub mod target;
 pub mod text;

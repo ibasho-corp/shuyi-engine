@@ -10,7 +10,7 @@ use super::places::Texts;
 use super::walk::Wrong;
 use super::{Place, Row, RowId, Table, names, no_row, walk};
 use crate::bundle::Bundle;
-use crate::error::{ContentError, codes, excerpt};
+use crate::error::{ContentError, all_ok, codes, excerpt};
 use crate::format::Formats;
 use crate::ron::TextPlace;
 
@@ -148,11 +148,7 @@ impl TableLoader<'_> {
                 }
             });
         }
-        if self.errors.is_empty() {
-            Ok(TableSet(tables))
-        } else {
-            Err(self.errors)
-        }
+        all_ok(TableSet(tables), self.errors)
     }
 }
 

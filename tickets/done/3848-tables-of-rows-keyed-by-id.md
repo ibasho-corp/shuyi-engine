@@ -208,20 +208,15 @@ it moves once 3888 is done, or by cutting its files up. Then:
 - Its ids are `u16` and sorted by text; ours are `u32` in the order read, so
   a list it shows in id order is sorted by the game.
 
-**For whoever lands second, 2247 (#1192) or this.** The branch once held
-2247's work and took it back out (363160dc7), so merge `main`, never 2247's
-branch. The merge combines:
+**Landed second, after 2247 (#1192) and 3852 (#1216).** The tables use 2247's
+`all_ok` and `line_u32`; its `Bundle::source`, `near` and `Entries` are for
+one RON file's entries, and the tables' places span files and formats.
 
-- `csv.rs`: 2247's `all_ok` over this ticket's `(rows, lines)`, and
-  `to_u32` gone, as here;
-- `json.rs`, `ron.rs`: both sides' lines; `ron::to_u32` goes for
-  `error::line_u32`, which `lines.rs` then calls;
-- `format.rs`: 2247's `all_ok`, this ticket's `read_in` and `read_rows`;
-- the book's assets page: both additions, under 2247's cap of 4,500.
-
-With 3852 (#1216): both keep their lines in `csv.rs`, `lib.rs`,
-`docs/formats.md`, `tools/exhaustive.ron` and `tools/imports.ron`. A sheet's
-rows are then placed by their file alone, until 3890.
+**A workbook's sheet as a table** loads, resolves and checks as a CSV does
+(`crates/assets/tests/it/tables.rs`), but for where a problem is: a sheet's
+rows give no places, so a wrong reference, an empty id, a repeated id and
+`Table::place` name the file alone, with no sheet, row or column (3890).
+What `Workbook` itself refuses (a bad cell) names all three.
 
 Size: 3,476 counted lines: the types, the load, the walk and the places can't
 land apart, as a table without its checks promises what it doesn't do, and a

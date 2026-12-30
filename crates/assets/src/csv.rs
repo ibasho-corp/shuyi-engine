@@ -48,7 +48,7 @@ use core::marker::PhantomData;
 
 use serde::de::{self, DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, Visitor};
 
-use crate::error::{ContentError, all_ok, codes, line_u32};
+use crate::error::{ContentError, all_ok, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::lines::{LineCounter, Rows};
 
@@ -184,11 +184,7 @@ fn read_rows<R: DeserializeOwned>(
             Err(e) => errors.push(e.at(file, line)),
         }
     }
-    if errors.is_empty() {
-        Ok((rows, lines))
-    } else {
-        Err(errors)
-    }
+    all_ok((rows, lines), errors)
 }
 
 /// The error of a header row that names a column twice.

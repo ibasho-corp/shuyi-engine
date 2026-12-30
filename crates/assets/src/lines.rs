@@ -2,6 +2,7 @@
 //! asset itself.
 use crate::prelude::*;
 
+use crate::error::line_u32;
 use crate::ron_text;
 
 /// Lines of a source file kept in an asset for the messages of its later
@@ -69,7 +70,7 @@ impl<'t> LineCounter<'t> {
         let passed = self.text.get(self.byte..at).unwrap_or_default();
         // One piece more than line ends.
         let ends = passed.split(|&b| b == b'\n').count() - 1;
-        self.line = self.line.saturating_add(crate::ron::to_u32(ends));
+        self.line = self.line.saturating_add(line_u32(ends));
         self.byte = at.max(self.byte);
         self.line
     }

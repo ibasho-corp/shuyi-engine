@@ -4,8 +4,9 @@
 //! number ([`RowId`]) that a save still writes as the text id.
 //!
 //! 1. Each kind of row is a type of the game's that implements [`Row`]. Its
-//!    [`Table`] is an asset kind, read from RON, JSON or CSV by the formats
-//!    the game registers.
+//!    [`Table`] is an asset kind, read from RON, JSON, CSV or a workbook's
+//!    sheet by the formats the game registers. A problem that the load finds
+//!    in a sheet's row names its file alone, with no sheet, row or column.
 //! 2. The game's data load fills a [`TableSet`] from its files, a table
 //!    from as many as it likes ([`TableSet::load`]). Once every file is
 //!    read, [`TableLoader::finish`] looks for ids that are empty or written
@@ -354,7 +355,7 @@ pub struct Place<'t> {
     /// The file, as errors show it.
     pub file: &'t str,
     /// The line the row starts on: `None` for a baked file, which keeps no
-    /// lines, and for a text format of the game's own.
+    /// lines, for a workbook's sheet and for a format of the game's own.
     pub line: Option<u32>,
 }
 
