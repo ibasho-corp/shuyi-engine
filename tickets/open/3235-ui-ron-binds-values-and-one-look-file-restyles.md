@@ -119,7 +119,7 @@ expected: every existing snapshot is unchanged.
   `BasicGame` reading its look from its files: 4103.
 - Colours in the look file: roles only; colours stay in the palette and
   its themes (`GameSettings::Theme`, 2324).
-- A text size the player picks (2323, parked) and the accessibility tree
+- A text size the player picks (2323, done) and the accessibility tree
   (2322, parked).
 - An editor for the look file (2507, parked).
 - Moving engine screens into 3231's window layer: a follow-up when a

@@ -21,7 +21,7 @@ on Bevy's homepage. Bevy UI's layout is "a flexbox-style model"
 the text box, the question widget, meters and titled boxes from 2311)
 are placed by hand, at positions each screen computes. A screen with a
 title, a menu, a panel and a footer does the same arithmetic every
-time, and redoes it for each console size (2323, parked).
+time, and redoes it for each console size (2323, done).
 
 This ticket adds a layout pass: a tree of boxes with rules, solved into
 rectangles that widgets draw in.

@@ -1,6 +1,6 @@
 ---
 id: "2323"
-title: "A text size the player picks: the game offers console sizes, the options screen switches between them, and a check that every screen fits each"
+title: "A text size the player picks: the game offers console sizes, and the options screen switches between them"
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
@@ -37,7 +37,7 @@ player's choice.
 
 Bigger text in the same window means bigger cells, so fewer of them.
 Screens that lay out by the buffer's size keep working; screens that
-assume 80 columns don't, and the check here finds them.
+assume 80 columns don't, and 4643's check finds them.
 
 Sound captions (2366, parked) are drawn in cells by
 `sound_captions::paint`, which reads the buffer's width and height, so
@@ -109,20 +109,15 @@ None.
   glyphs, advances, line height, and outline and shadow offsets grow by
   `glyph_scale`, so text placed in pixels grows with the cells. The
   check covers runs too (`TextRun::cut`).
-- **The check:** a harness helper, `harness::check_text_sizes(&mut
-  Harness, screens)`, draws each named screen at every offered size and
-  reports text cut off or drawn past the buffer, with 2209's
-  fits-its-box check (`shuyi_assets::dialogue::lines_at_longest`),
-  naming the screen, the size and the text key.
-  **Either order with 2353:** if 2353 is done, build `check_text_sizes`
-  on its walk (`shuyi_platform::harness::walk`: its `Stop` list and its
-  cut finding) and run it at every offered size. If not, write the
-  check so 2353 can reuse it, and 2353 moves it onto its walk.
-  3001's text check runs at every offered size too.
-- **The toy game** offers two sizes, and its tests run the check.
+- **Text that doesn't fit:** a watched buffer notes the text printed past
+  an edge or cut through it (`GlyphBuffer::watch_lost_text`,
+  `lost_text`), which the check reads. The check itself, a Harness helper
+  that draws each screen at every offered size, is 4643's.
+- 3001's text check holds at every offered size.
+- **The toy game** offers two sizes to the tests that ask for them.
 - **The guide**, `docs/accessibility.md` (created here, or by 2322 if it
-  is done first): lay screens out from `buf.cols()` and `buf.rows()`,
-  never from a constant.
+  is done first): lay screens out from `buf.width()` and
+  `buf.height()`, never from a constant.
 
 **Out (do not do):**
 - sizes that are not whole numbers (pixel fonts blur);
@@ -142,7 +137,7 @@ None.
 
 **Estimated size:** about 1,900 lines (code 900, tests 750, docs 250).
 
-**Split:** past 1,000 lines, split off the check (step 4, with `glyph_buffer/lost.rs` and the toy's second size) into a new ticket; the setting, the switch and the renderers stay.
+**Split:** taken: the check is 4643. `glyph_buffer/lost.rs` and the toy's second size, finished and tested, stay.
 
 ## Implementation steps
 
@@ -153,8 +148,7 @@ None.
 3. Rebuild the buffer on a change; scale glyphs in `shuyi-app` and the
    raster, and text runs (2334). Add the capture at the second
    size.
-4. Write the harness check (on 2353's walk if it is done) and run it on
-   the toy game.
+4. ~~The harness check~~ (4643).
 5. Write the guide section.
 6. Run the gates.
 
@@ -162,11 +156,12 @@ None.
 
 - [ ] A game that doesn't override `text_sizes` draws the same frames as
       before (the existing snapshots don't change).
-- [ ] The toy game at its second size draws every screen with no text
-      cut, by the check; snapshots at both sizes are committed and
-      reviewed with `frame-png`.
-- [ ] A screen that draws at column 79 at every size fails the check,
-      naming the screen and the size.
+- [x] Snapshots of the toy's options screen at both sizes are committed
+      and reviewed.
+- [ ] ~~The toy game at its second size draws every screen with no text
+      cut, by the check.~~ (not done: moved to 4643)
+- [ ] ~~A screen that draws at column 79 at every size fails the check,
+      naming the screen and the size.~~ (not done: moved to 4643)
 - [ ] Old saved settings load with size 0.
 - [ ] With a one-bit screen in the platform's facts and size 1 saved, the
       frame has the first size's console and the options screen has no
@@ -181,8 +176,8 @@ None.
 - Unit: cols and rows for each scale; the setting's saved form; a text
   run's advances and line height at each scale (2334's runs).
 - Property: for any scale, every cell lies inside the logical frame.
-- Snapshot / integration: the toy game's screens at both sizes; the
-  check failing on a bad screen; the capture at the second size in
+- Snapshot / integration: the toy's options screen at both sizes; the
+  capture at the second size in
   2018's `render` job.
 
 ## Progress
@@ -204,34 +199,12 @@ None.
   render card's example, hello-grid, `gates --fast`, and `cargo xtask api`
   (started, its answer not read), `api-text --check`, `docs-rules`,
   `check-links`, `check-imports`, `check-pins`, rustdoc.
-- **Next, in this order:**
-  1. The split: the check goes to a new ticket, **4643**, which `next-id`
-     reserved for this branch (block 23 is full). `pr-size` measures 1,562
-     lines, 4630's among them, so a `Size:` line is needed too unless
-     #1182 merges first. 4643 holds `check_text_sizes` (below) and the
-     callers of `cut_text` and `cut_styled`, which has none yet: `draw.rs`
-     (`panel`, `print_centered`, `print_cut`), `screens.rs` (two),
-     `key_bindings/glyph.rs`, `dialogue/preview/glyph.rs`. `lost.rs` is
-     finished and tested, so it stays here. 2376 needs both tickets: add
-     4643 to its `blocked_by`, and point its lines on `check_text_sizes`
-     there. 2353's clause on 2323 (`Stop`, the cut finding) names 4643
-     instead. Drop the check from this ticket's title and heading, and
-     strike its criteria as moved.
-  2. Q5: a small test in `crates/cli/src/contract/target/tests.rs` and the
-     doc line on `text_px` (the smallest size the game offers).
-  3. The guide `docs/accessibility.md`: lay screens out from `buf.cols()`
-     and `buf.rows()`, never a constant. Its row in `docs/README.md` has
-     2 bytes of room under the cap (43,498 of 43,500), so words must be cut
-     there; 3852 shortens its formats row too. `AGENTS.md` (2 bytes) and
-     `write-ticket` (none) are full as well.
-  4. A sentence beside `OptionRow::show_frame_rate()` in the book's
-     `saves-and-settings.md` and in `skills/shuyi-screen/SKILL.md`.
-  5. `cargo xtask api`, for `tools/exhaustive.ron` and
-     `tools/constructors.ron` (`TextSize::new`, `LostText`).
-  6. The clauses naming this ticket: 2322, 2324, 2366 (the guide exists),
-     2351 (the row's English is in the toy's `en.ron`), 2110 (the field is
-     in version 1), 2353, 2376.
-  7. The gates, the notes, the archive, the pull request.
+- **Done since:** ticket 4643 written and the tickets that name this one
+  updated; the target test, the guide with its row, the book's and the
+  skill's lines. Clippy of the four crates passes.
+- **Next:** a ticket for `BasicGame::text_sizes` (`next-id ticket 46`),
+  `cargo xtask api`'s lists, tests of `shuyi-app`, `shuyi-platform` and
+  `shuyi-cli`, the gates, the notes, the archive, the pull request.
 - **For the notes:** 2314 (#1189) and 4162 (#1213) also edit the options
   rows or `settings/saved/tests.rs`. Whoever lands second takes in the
   `text_size` field of the saved text and the Text size row, which

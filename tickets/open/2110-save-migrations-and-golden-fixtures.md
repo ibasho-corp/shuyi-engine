@@ -270,11 +270,13 @@ players keep after a patch.
   `language_from_text`: it is in version 1 of each form here, and in
   the `()` form's version 0. A missing `language` reads as `None`.
 - **Either order with the settings fields of 3240, 2340, 3043 and 4630,
-  and of the parked 2323, 2404 and 2408:** one that
+  and of the parked 2404 and 2408:** one that
   lands first is in version 1 of each form here, and in the `()`
   form's version 0. One that lands after raises the `VERSION` of each
   versioned form it changes and adds a fixture; the guard's failure
   says how.
+- **From 2323 (done):** `Settings::text_size` is a field of that record
+  too, so it is in version 1. A record without it reads 0.
 - **From 4630 (done):** `Settings::show_frame_rate` is a field of the
   engine's one settings record (`crates/ui/src/settings/saved.rs`), so it
   is in version 1. A record without it reads it off.
