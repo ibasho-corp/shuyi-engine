@@ -91,20 +91,24 @@ None.
   `max_voices` out means now), `docs/platform-backends.md`, and
   `docs/targets/playdate.md`: the Playdate has eight sample players and
   still needs `max_voices: 8`.
-- **Either order with 3373:** if 3373 is done, its `reserve_voice` takes
-  which part of the voices it reserves from (a sound's or a stream's), and
-  its outbox's bound counts both parts; if not, nothing to do (3373
-  reserves from the two parts).
+- **From 3373 (done):** `Remote::reserve_voice`, which `Remote::play` and
+  `Remote::play_stream` are built on, takes which part of the voices it
+  reserves from (a sound's or a stream's), and the outbox's bound (`MOST`
+  in `in_house/outbox.rs`) counts both parts.
 - **Either order with 4178:** if 4178 is done, the test of a cut runs with
   the cut voices still in their ramp; if not, nothing to do.
 - **Either order with 3017:** if 3017 is done, `make_room` takes the
   smallest of `max_voices`, the target's `channels` and `MOST_COPIES`; if
   not, nothing to do (3017 keeps the target's limit in its smaller-of).
 
+- **Either order with 4635** (a looped cue that streams): if 4635 is done,
+  such a cue plays on a voice for streams and isn't counted among the
+  copies; if not, nothing to do (4635 takes one of those voices).
+
 **Out (do not do):**
 
-- A start refused because the command ring or the boxes are full (3373
-  does it).
+- A start while the command ring or the boxes are full: 3373 (done) keeps
+  it.
 - `STREAMS`, `COMMANDS`, `JOBS`, `SOUNDS`.
 - Counting handled sounds: the game stops those itself (ADR-0055).
 
@@ -116,7 +120,7 @@ None.
 3. `MOST_COPIES`, `make_room`, the manifest check.
 4. `in_house.rs`: the constants, `sides`, the comment at line 55. The two
    tests written against `VOICES` (`in_house/tests.rs` lines 166 and
-   1093), and `KEPT` (`kept.rs` line 23), which follows the new total.
+   1093), and `KEPT` (`in_house/outbox.rs`), which follows the new total.
 5. The scenario, the ADR and the docs.
 
 ## Acceptance criteria

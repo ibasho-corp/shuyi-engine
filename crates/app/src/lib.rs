@@ -275,7 +275,7 @@ pub use crate::folder::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::folder::{Watched, watched_file, watched_layers};
-use crate::pacing::{Pacer, WebFrame};
+use crate::pacing::Pacer;
 pub use crate::pack_file::{
     OpenedPack, PACK_EXTENSION, PackFileError, pack_beside_program, pack_file_name,
 };
@@ -560,7 +560,8 @@ fn window_icon(icon: &Icon) -> Option<miniquad::conf::Icon> {
 #[doc(hidden)]
 pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    macroquad::Window::from_config(window::conf_from(window, None).0, main);
+    let (conf, _) = window::conf_from(window, None);
+    macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
 /// Runs a game of its own shape until it quits, from a plain `fn main`: it
@@ -583,9 +584,9 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// 60 a second unless the game or the player says): after each frame is
 /// drawn, the loop waits until the next is due, unless vsync or the
 /// machine already keeps them that far apart, and reports how it paces to
-/// the game before the next. On the web the browser sets the rate: a frame
-/// before the due time shows the last one again, and its input waits for
-/// the next frame that runs.
+/// the game before the next. On the web the browser sets the rate: in one
+/// of its frames before the due time nothing runs, the page keeps the last
+/// picture, and the input waits for the next frame that runs.
 ///
 /// On a desktop the window opens as the player left it on this computer:
 /// at its last windowed size and in its mode, kept beside the game's
@@ -614,7 +615,8 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     let storage_at = storage::StorageAt::find(config.storage_name, config.desktop_folder);
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    macroquad::Window::from_config(conf, run(config, start, storage_at, opened));
+    let main = run(config, start, storage_at, opened);
+    macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
 /// The loop of [`run_app`], in the window it opened as `opened` says, with
@@ -672,6 +674,9 @@ async fn run<G: GameData>(
     app.set_log_filter(log_filter);
     let kept = sessions::Kept::start(&mut app, &storage_at, recorded_manifest);
     let mut pacer = Pacer::new(config.window.vsync);
+    // From here on the page asks which of the browser's frames are due.
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::start(config.window.vsync);
     #[cfg(feature = "link")]
     let mut link = link::start(config.window.title);
     #[cfg(not(target_arch = "wasm32"))]
@@ -680,15 +685,13 @@ async fn run<G: GameData>(
         // The chunks of the pack the page received since (the web).
         pack_file::pump();
         let start = pacing::seconds();
-        if cfg!(target_arch = "wasm32") {
-            if pacer.web_frame(start) == WebFrame::Skip {
-                platform.hold_input();
-                app.present_again(&mut platform);
-                next_frame().await;
-                continue;
-            }
-            app.set_pacing(pacer.pacing());
-        } else {
+        // On the web every frame that comes here runs the game: the page
+        // asked first whether it is due, or forces it.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(pacing) = pacing::web::ran(start) {
+            app.set_pacing(pacing);
+        }
+        if !cfg!(target_arch = "wasm32") {
             pacer.start(start);
         }
         // The pacer's reading: one clock for the frame (it never goes back).
@@ -721,11 +724,9 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
-        if !platform.started()
-            && let Some(game) = app.game()
-        {
-            let voice_dir = voice_dir.clone().unwrap_or_default();
-            platform.start(game, &config.sounds, voice_dir).await;
+        if !platform.started() {
+            let voice_dir = voice_dir.as_deref().unwrap_or_default();
+            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
@@ -736,6 +737,43 @@ async fn run<G: GameData>(
         }
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
+    }
+}
+
+/// Once `app`'s game has loaded, readies what plays it, with its `sounds` and
+/// its voices in `voice_dir`.
+async fn start_loaded<G: GameData>(
+    app: &mut App<G>,
+    platform: &mut Macroquad,
+    sounds: &Files<'static>,
+    voice_dir: &str,
+) {
+    #[cfg(target_arch = "wasm32")]
+    vet_sounds(app, platform, sounds).await;
+    if let Some(game) = app.game() {
+        platform.start(game, sounds, voice_dir.to_owned()).await;
+    }
+}
+
+/// Waits for the browser's word on the loaded game's sound files, all asked
+/// about at once (nothing before the game has loaded), those the pack brings
+/// meanwhile included: [`Macroquad::start`], right after, waits for none. The
+/// game steps nothing, so no sound it asks for is lost: each frame shows its
+/// last picture again, as the canvas starts black, and keeps the input for
+/// the game's next frame.
+#[cfg(target_arch = "wasm32")]
+async fn vet_sounds<G: GameData>(
+    app: &mut App<G>,
+    platform: &mut Macroquad,
+    sounds: &Files<'static>,
+) {
+    let Some(game) = app.game() else { return };
+    platform.ask_sounds(game, sounds);
+    while platform.sounds_pending(sounds) {
+        next_frame().await;
+        pack_file::pump();
+        platform.hold_input();
+        app.present_again(platform);
     }
 }
 
@@ -807,6 +845,8 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
 /// paces to `app` (on the web the report goes before each frame that runs).
 fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) {
     let (cap, serial) = platform.frame_cap();
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::set_cap(cap, serial);
     pacer.set_cap(cap, serial);
     if cfg!(target_arch = "wasm32") {
         return;

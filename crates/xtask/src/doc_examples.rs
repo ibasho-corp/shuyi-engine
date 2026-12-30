@@ -455,7 +455,7 @@ mod tests {
     fn the_real_list_passes_on_the_repository() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let entries = read_list(&root).unwrap();
-        assert_eq!(entries.len(), 12);
+        assert_eq!(entries.len(), 13);
         assert_eq!(run(&root), Vec::<String>::new());
     }
 }

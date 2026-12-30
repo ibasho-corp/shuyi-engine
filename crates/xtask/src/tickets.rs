@@ -63,10 +63,12 @@ pub mod doubt;
 pub mod footprint;
 pub mod graph;
 mod guard;
+pub mod hosted;
 pub(crate) mod marks;
 mod moved;
 pub mod peers;
 mod pr;
+pub mod pr_ready;
 mod questions;
 pub mod ready;
 pub(crate) mod release;
@@ -459,6 +461,7 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
     report.errors.extend(errors);
     report.warnings.extend(warnings);
     release::lint(repo_root, &tickets, &mut report);
+    report.errors.extend(check_known_bugs(repo_root, &tickets));
     // The flaky gates' ledger names open tickets only (ticket 2064).
     let ids_in = |folder: Folder| -> HashSet<&str> {
         tickets
@@ -480,6 +483,23 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
         }
     }
     report
+}
+
+/// The bugs that public texts name, and each open release ticket that lacks
+/// one (ticket 4730).
+fn check_known_bugs(repo_root: &Path, tickets: &[Ticket]) -> Vec<String> {
+    let plans: Vec<crate::known_bugs::Plan> = tickets
+        .iter()
+        .filter(|t| t.folder == Folder::Open)
+        .filter_map(|t| {
+            Some(crate::known_bugs::Plan {
+                path: &t.display_path,
+                title: t.fields.title.as_deref()?,
+                blocked_by: release::blockers(t),
+            })
+        })
+        .collect();
+    crate::known_bugs::lint(repo_root, &plans)
 }
 
 /// Each ticket's `## Open questions` (tickets 3735 and 3947), its errors

@@ -1,0 +1,15 @@
+Settings(
+    version: 5,
+    text_speed: Fast,
+    animations: false,
+    fullscreen: true,
+    layout: Some("LeftHanded"),
+    zoom: 2,
+    theme: Night,
+    volumes: {
+        "music": 35,
+        "sfx": 0,
+    },
+    voices: Some(false),
+    language: Some("ja"),
+)

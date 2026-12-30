@@ -35,7 +35,7 @@ None of them checks that every widget can be reached.
 **What Shuyi has today.**
 - Focus inside one widget only: `ListCursor` (2307) under `Menu`
   (`crates/ui/src/widgets/menu.rs`), the question widget's answers
-  (2309), and 2354's `GridCursor` (planned).
+  (2309), and 2354's `GridCursor`.
 - `Menu::step` always wraps (`self.cursor.step(down, true, …)`, line
   310), so a menu never gives Up or Down away. `Menu::handle` reads only
   Up, Down, Confirm and Cancel (lines 260 to 270), so Left and Right
@@ -142,13 +142,14 @@ None.
      `focus()` is the same after `handle` as before. The screen sets
      `MenuView::active` (item 3) from `Focus::at()`. A doc test shows the
      `update` and the views of a screen with two menus side by side.
-   - **From 3230:** `FocusNode` is part of one widget contract. A
+   - **From 3230 (done, ADR-0266):** `FocusNode` is part of one widget contract. A
      `FocusNode`'s kept directions come from the widget's
      `Widget::keeps`, and a direction the widget leaves unused is
      `Handled::Unused` from `Widget::handle`, so a screen holding
      `Box<dyn Widget<G>>` builds its `FocusMap` without naming widget
-     types. Whether a widget has the focus reaches its painter as a
-     field of 3230's `PaintCtx` (`focused`), which sets
+     types. A kept direction is never `Unused`, even where it moves
+     nothing. Whether a widget has the focus reaches its painter as a
+     field this ticket adds to 3230's `PaintCtx` (`focused`), which sets
      `MenuView::active`.
    - **Either order with 3233:** if 3233 is done, move its carried item
      between drop targets by `FocusMap` (where they sit) instead of the
@@ -186,9 +187,9 @@ None.
    `Focus::at()` names, and a menu with `MenuView::active` false has
    none, with a test; if not, nothing to do (2322 does it, its clause
    says so).
-5. **`UiAction::dir`.** **Either order with 2354:** whichever lands
-   first adds `UiAction::dir(self) -> Option<Dir>` to
-   `crates/assets/src/keymap/action_set.rs`, and the other uses it.
+5. **`UiAction::dir`. From 2354 (done):** `UiAction::dir(self) ->
+   Option<Dir>` exists in `crates/assets/src/keymap/action_set.rs`:
+   use it.
    **Either order with 3206:** if 3206 is done, `UiAction::dir`
    exists: use it; if not, add it here (3206 then uses it).
 6. **The pointer. From 2405 (done):** `PointerInput`
@@ -253,13 +254,12 @@ None.
    `Layout`, its rectangle type), `widgets/menu.rs`, `menu/view.rs` and
    `menu/glyph.rs`, `menu/text.rs`, `screen.rs`, `game.rs`,
    `crates/platform/src/harness.rs` and `crates/ui/tests/it/main.rs`.
-   Read 2405's `input/pointer.rs` and `frame/hit.rs`. Check whether
-   2354 is done.
+   Read 2405's `input/pointer.rs` and `frame/hit.rs`.
 2. Write `FocusNode`, `FocusMap` and `FocusError` in
    `crates/ui/src/focus.rs`, declare the module in `lib.rs`, with unit
    and property tests.
 3. Write `Focus`: `pass`, the way back, `set` and `rebuild`.
-4. Add `UiAction::dir` (unless 2354 added it), `Menu::without_wrap`,
+4. Add `Menu::without_wrap`,
    `MenuView::active` and the inactive look, with a snapshot.
 5. Add `Screen::widget_focus`, the stack's, the game's and the Harness's
    methods. Write the integration test in `crates/ui/tests/it/focus.rs`

@@ -84,12 +84,12 @@ Why it matters:
   comes "with a web ver", and it should keep the player's progress
   when the tab closes without the agent knowing about page lifecycles.
 
-Two player features were planned here too: fewer frames in the background,
-and a Mute in background setting. Neither needs the plugin, and they held
-up the fix. *The second ticket* below keeps their plan.
+Two player features were planned here too: fewer frames in the background
+(4627 now), and a Mute in background setting. Neither needs the plugin, and
+they held up the fix. *The second ticket* below keeps the setting's plan.
 
 Amended 2026-12-22 (audit): this ticket is now the lost save alone, a bug;
-the background's frame cap and the Mute row go to a ticket of their own.
+the background's frame cap and the Mute row go to tickets of their own.
 
 ## Nick input
 
@@ -139,12 +139,10 @@ None.
   plugin's queue into the backend before the skip check, and runs
   `App::frame` whenever a code is waiting, due or not. The `dt` handed
   on counts from the last frame that ran, as 2321's skip does.
-  - **Either order with 4167:** if 4167 is done, `wasm_exports.frame()`
-    always runs a game frame, so this bullet needs no drain before a skip
-    check (4167's forced-frame test stands for the pacer's criterion
-    below), and the background's frame cap, in *The second ticket*, goes
-    through the pacer that `shuyi_frame_due` asks. If not, build the check
-    as written, and 4167 removes it.
+  - **From 4167 (done):** the web's skip is gone, and `wasm_exports.frame()`
+    always runs a game frame. So this bullet and step 2 need no drain before
+    a skip check, and 4167's forced-frame test (`crates/app/src/pacing/web.rs`)
+    stands for the pacer's criterion below.
 - **`unsafe` named where it is:** `crates/app/Cargo.toml`'s comment on
   `unsafe_code` and `lib.rs`'s crate docs, which list the JS plugins
   whose functions are imports, name `lifecycle/web.rs` and
@@ -217,8 +215,8 @@ None.
 - **Either order with 3387:** if 3387 is done, move its IndexedDB store's flush (which listens to `pagehide` and `visibilitychange` itself) into this ticket's hide and close event; if not, nothing to do (3387 flushes inside this event when it lands).
 
 **Out (do not do):**
-- fewer frames in the background, and the player's Mute in background (*The
-  second ticket*, below);
+- fewer frames in the background (4627), and the player's Mute in
+  background (*The second ticket*, below);
 - a "Leave site?" prompt (`beforeunload`): it blocks the back-forward
   cache and phones ignore it;
 - the Page Lifecycle API's `freeze` and `resume` events: a frozen page
@@ -244,34 +242,13 @@ them into a row.
 
 ### The second ticket
 
-Its plan, kept here so that nothing is lost. If no ticket has taken it when
-this one starts, write it first (the `write-ticket` skill: After MVP, a
-feature, `blocked_by: []`, since neither half needs `lifecycle.js`), and
-delete this section. The clauses of 2110, 2351, 3358 and 4161 that name
-3043, and 3345's lines on the background's rate, then name it instead.
+The plan of the player's Mute in background, kept here so that nothing is
+lost (its other half, fewer frames in the background, is 4627). If no
+ticket has taken it when this one starts, write it first (the
+`write-ticket` skill: After MVP, a feature, `blocked_by: []`, since it
+doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
+2351 and 3358 that name 3043 then name it instead.
 
-- **Fewer frames in the background**, on 2321's pacer
-  (`shuyi_app`'s private `pacing::Pacer`, handed the cap in `run`'s
-  `pace`). On the web a hidden tab runs no frames, but a visible page
-  without the focus runs at the full rate; so does a desktop window.
-  - `Background` (`crates/ui/src/settings.rs`, 3093, `#[non_exhaustive]`)
-    gains `frame_cap: Option<FrameCap>` and a const
-    `with_frame_cap(self, cap)`. `None`, the default, is today's
-    behaviour.
-  - While `App::is_focused()` is false, the pacer applies the lower of the
-    player's cap and the game's background cap (`Off` counts as no limit),
-    on the web through its skip of early frames. The request's serial
-    doesn't move; `Pacing` reports the cap applied and gains
-    `background: bool`.
-  - The engine's `impl GameSettings for ()` sets a cap of 30, so every
-    game on the short path gets it and the blank template gains no line.
-    A template with settings of its own sets the same. Visions of Shuyi
-    has its own `GameSettings`, so for it both halves are opt-in.
-  - Tests with the pacer's fake clock (`Machine`): unfocused with a
-    background cap of 30 and a player's cap of 60, frames come about
-    33.3 ms apart; focused again, the next is due at once; with the
-    player's cap at 15, 15 holds; with it `Off`, 30 holds; with no
-    background cap, nothing changes.
 - **The player's Mute in background:**
   - `Settings::mute_in_background: bool`, whose default is the game's
     `GameSettings::BACKGROUND.audio == BackgroundAudio::Mute`, so Restore
@@ -281,9 +258,7 @@ delete this section. The clauses of 2110, 2351, 3358 and 4161 that name
     `preview_settings` like `OptionRow::fullscreen()`, with the text key
     `options.row.mute_in_background` ("Mute in background").
   - The toy (`crates/ui/src/toy.rs`) shows the row after the sound volume.
-    Its saved form and the `()` settings' save the field with
-    `serde(default)`, so an older record loads the default. A game whose
-    form doesn't save it keeps the game's default each launch.
+    An older record loads the game's default.
 - **Its clauses with other tickets:**
   - 2110: if done, the `()` form raises its `VERSION` for the field and
     adds a fixture; if not, the field is in 2110's version 1.
@@ -292,10 +267,9 @@ delete this section. The clauses of 2110, 2351, 3358 and 4161 that name
   - 3358: if done, a game paused and muted while unfocused holds its audio
     with `Audio::suspend`, so the player's field decides that too, and
     3358's tests keep holding; if not, 3358 checks the row.
-  - 4161: if done, the setting is one field in the engine's own form; if
-    not, it is added to each form, and 4161 moves it.
-  - 3345 lowers the same pacer's rate for a game at rest: the lowest of the
-    three caps wins. Neither says so yet; write the clause in both.
+  - From 4161 (done): the setting is one field of `Settings` and one of
+    the engine's saved record (`crates/ui/src/settings/saved.rs`). No game
+    writes it.
 
 ## Implementation steps
 
@@ -335,8 +309,8 @@ delete this section. The clauses of 2110, 2351, 3358 and 4161 that name
 - [ ] `App` test: a system hook that writes a key on `Suspend` has
       written it to the storage when the one `App::frame` that read the
       event returns.
-- [ ] The background's frame cap and the Mute row have an open ticket, and
-      the clauses that named 3043 for them name it.
+- [ ] The Mute row has an open ticket, and the clauses that named 3043 for
+      it name that one.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required

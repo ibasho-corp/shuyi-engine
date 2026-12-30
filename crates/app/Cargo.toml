@@ -31,7 +31,8 @@ targets = ["x86_64-unknown-linux-gnu"]
 # `crates/cli/web/languages.js`, `src/web_socket.rs` with
 # `crates/cli/web/net.js`, and the other web plugins', the only
 # `#[allow(unsafe_code)]` with the Windows calls; game ADR-0034, and
-# game ADR-0004 rule 5: no `unsafe` outside the platform). `cargo xtask lint-copy`
+# game ADR-0004 rule 5: no `unsafe` outside the platform), and the page can
+# ask whether a frame is due (`src/pacing/web.rs` exports it). `cargo xtask lint-copy`
 # keeps the rest equal to the workspace's (ticket 3261).
 [lints.rust]
 unsafe_code = "deny"

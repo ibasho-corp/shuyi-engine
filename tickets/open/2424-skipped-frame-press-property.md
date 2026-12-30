@@ -25,8 +25,12 @@ over in `Held::take_input` (line 294). Its guards are three examples
 (the tests from line 459 on). Every other order of skipped and run polls
 around a focus loss is untested, and `crates/app` has no proptest.
 
-Amended 2026-12-22 (audit): 4167 removes the held-input path on the web,
-and with it the need for this property.
+**From 4167 (done):** the frame cap skips no frame inside the wasm any more,
+so nothing of it holds input. `Held` and `take_input` stay for one wait
+alone: the frames in which the browser says whether it can decode a game's
+`.wav` and `.ogg` sounds (4173's `vet_sounds`, ADR-0267), a few at the
+game's start. "Skipped" below means such a frame. The property is worth
+less than when this was written, and the code it tests is the same.
 
 ## Nick input
 
@@ -38,10 +42,6 @@ None.
 - `proptest` as a `shuyi-app` dev-dependency, if it isn't there yet.
 - A property over generated polls and skip masks for `take_input`.
 - 2422's three cases kept as fixed cases.
-- **Either order with 4167:** if 4167 is done, there is nothing to do:
-  the skip path this property tests is gone, and 4167's PR closes this
-  ticket as no longer needed. If not, do it as written, and 4167 removes
-  the property with the code it tests.
 
 **Out (do not do):**
 - The in-house sound's kept commands (3379).

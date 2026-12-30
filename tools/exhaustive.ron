@@ -58,6 +58,11 @@
                 // A perspective marker is a unit struct with no field: it names a kind of
                 // stage in a type and holds nothing, so it has nothing to grow (ADR-0009 §3).
                 "shuyi_core::perspective::TopDown", "shuyi_core::perspective::TopDownGrid",
+
+                // Where a drawn path goes wrong and how (ticket 2151): the
+                // tile's place and the kind are all of it. A new way to go
+                // wrong is a new `StepErrorKind`, which is non-exhaustive.
+                "shuyi_core::StepError", "shuyi_core::path::StepError", "shuyi_core::prelude::StepError",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
@@ -193,6 +198,9 @@
                 // field its whole meaning (4123).
                 "shuyi_ui::screens::levels::LevelWon",
 
+                // A width and a height, and nothing else (3230).
+                "shuyi_ui::widgets::Size", "shuyi_ui::widgets::contract::Size",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
                 "shuyi_ui::dialogue::Plain", "shuyi_ui::dialogue::player::Plain", "shuyi_ui::frame::Cell",
@@ -228,6 +236,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // 4316: what the last read found is private, so a game builds
+                // one only by `KeptSave::new`.
+                "shuyi_ui::storage::KeptSave",
                 // Its fields are private, set by `LevelSelect::new`, `with_options`
                 // and `kept_as`: no game builds one by literal (4123).
                 "shuyi_ui::screens::levels::LevelSelect",

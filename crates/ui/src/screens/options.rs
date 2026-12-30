@@ -57,6 +57,7 @@ use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::{Hit, WidgetKey, grid_cell};
 use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
+use crate::profiles::ProfileId;
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::settings::{GameSettings, MAX_SHAKE_STRENGTH, MAX_VOLUME, Motion, TextSpeed};
 use crate::widgets::{Ask, ListCursor};
@@ -785,9 +786,10 @@ pub struct OptionsScreen<G: GameData> {
     paint: Paint<G>,
     /// The focused row's key; the first row's until the cursor moves.
     row: Option<&'static str>,
-    /// The settings as they were when the screen opened (taken on its
-    /// first frame), for Discard.
-    opened_with: Option<crate::settings::Settings<G::Settings>>,
+    /// The profile in use when the screen opened, and its settings as they
+    /// were (taken on the screen's first frame, and again when another
+    /// profile is in use), for Discard.
+    opened_with: Option<(ProfileId, crate::settings::Settings<G::Settings>)>,
     /// The values of the rows that aren't settings, by key, when the
     /// screen opened (taken with `opened_with`), for Discard.
     opened_unsaved: Vec<(&'static str, usize)>,
@@ -894,7 +896,7 @@ impl<G: GameData> OptionsScreen<G> {
     /// Whether any setting, or any row that isn't one, differs from when
     /// the screen opened (the layout aside: it is saved when picked).
     pub fn changed(&self, ctx: &Ctx<G>) -> bool {
-        self.opened_with.as_ref().is_some_and(|opened| {
+        self.opened_with.as_ref().is_some_and(|(_, opened)| {
             let opened = opened.clone().with_layout_of(ctx.settings());
             opened != *ctx.settings() || self.unsaved_changed(ctx)
         })
@@ -1199,7 +1201,7 @@ impl<G: GameData> OptionsScreen<G> {
                 Transition::Pop
             }
             LeaveChoice::Discard => {
-                if let Some(opened) = self.opened_with.clone() {
+                if let Some((_, opened)) = self.opened_with.clone() {
                     // Saves only if something else was saved meanwhile;
                     // the screen closes either way.
                     let _ = ctx.restore_settings(&opened);
@@ -1294,12 +1296,15 @@ impl<G: GameData> OptionsScreen<G> {
         }
     }
 
-    /// Takes what Discard puts back, on the first frame.
+    /// Takes what Discard puts back: on the first frame, and on the first
+    /// after another profile came into use under the screen (switched on a
+    /// screen opened from it), whose settings are its own.
     fn take_opened(&mut self, ctx: &Ctx<G>) {
-        if self.opened_with.is_some() {
+        let profile = ctx.profiles().current();
+        if matches!(&self.opened_with, Some((taken, _)) if *taken == profile) {
             return;
         }
-        self.opened_with = Some(ctx.settings().clone());
+        self.opened_with = Some((profile, ctx.settings().clone()));
         let rows = self.rows(ctx);
         let unsaved = rows.iter().filter(|r| r.unsaved);
         self.opened_unsaved = unsaved

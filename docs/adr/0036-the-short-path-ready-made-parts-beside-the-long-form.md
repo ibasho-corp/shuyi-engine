@@ -18,6 +18,7 @@
 - **Extended by [ADR-0074](0074-session-records-from-real-builds-whole-sessions-kept-beside-the-saves-and-a-screens-own-state-hash.md):** (the short path)
 - **Amended by [ADR-0161](0161-domain-preludes-and-an-import-check.md):** §6 (the prelude in `shuyi-platform`: "nothing else"; the domain preludes beside it)
 - **Extended by [ADR-0237](0237-a-games-action-set-written-by-a-macro.md):** §3 (a game's own actions beside the six, written by a macro)
+- **Amended by [ADR-0268](0268-the-engine-saves-its-own-settings.md):** §1 (`()`'s saved form is every game's, with the game's part beside it)
 <!-- /changed-by -->
 
 ## Context

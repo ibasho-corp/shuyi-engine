@@ -684,7 +684,8 @@ jobs:
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py js-tests crates/cli/web \
             --coverage target/web-check/js-coverage.lcov --out target/web-check/js-tests
       # As pages.yml builds them: every example whose shuyi.ron has a
-      # `web` section.
+      # `web` section. None shows a black frame after its first picture
+      # (ticket 4173).
       - name: Every example's web build boots
         run: |
           for ron in examples/*/shuyi.ron; do
@@ -695,7 +696,7 @@ jobs:
             rm -rf "target/web/$name"
             mkdir -p "target/web/$name"
             cp -r "$dir/dist/web/." "target/web/$name/"
-            "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "target/web/$name" \
+            "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "target/web/$name" --no-black \
               --out "target/web-check/boot-$name" --coverage target/web-check/js-coverage.lcov
           done
       # Ticket 3052: the panel's states and each error, on copies of the
@@ -733,6 +734,23 @@ jobs:
           cat "$RUNNER_TEMP/no-fullscreen-focus.txt"
           if [ "$code" != 1 ] || ! grep -qF "fullscreen: a key pressed" "$RUNNER_TEMP/no-fullscreen-focus.txt"; then
             echo "::error::check.py frame didn't fail the page that takes no focus on fullscreen"
+            exit 1
+          fi
+      # Ticket 4167: a browser's frame the game isn't due for paints nothing
+      # and loses no input; a copy whose loop doesn't ask must fail.
+      - name: A frame that isn't due paints nothing
+        run: |
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py due target/web/hello-grid \
+            --out target/web-check/due-hello-grid
+          page="$RUNNER_TEMP/never-asks"
+          cp -r target/web/hello-grid "$page"
+          sed -i 's/wasm_exports\.shuyi_frame_due/null/' "$page/mq_js_bundle.js"
+          code=0
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py due "$page" \
+            --out target/web-check/never-asks > "$RUNNER_TEMP/never-asks.txt" || code=$?
+          cat "$RUNNER_TEMP/never-asks.txt"
+          if [ "$code" != 1 ] || ! grep -qF "60 of 60 frames ran the game at a cap of 30" "$RUNNER_TEMP/never-asks.txt"; then
+            echo "::error::check.py due didn't fail the page that never asks whether a frame is due"
             exit 1
           fi
       # Ticket 3300: the release export reads its files from the pack beside

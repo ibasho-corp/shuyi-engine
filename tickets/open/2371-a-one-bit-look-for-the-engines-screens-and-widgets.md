@@ -181,12 +181,11 @@ not, nothing to do (3201 adds `credits::onebit` itself, its clause says
 so). The game's credits screen moves to 3201 in game#1211, and its
 Playdate credits (game#1046) use this painter if it exists.
 
-**Either order with 3230:** if 3230 is done, add `look: WidgetLook` to
-its `PaintCtx` (a field of a `#[non_exhaustive]` type, so additive;
-default `WidgetLook::GLYPH`), and the menu, question and name entry
-`Widget::paint` impls pass it to their painters. If not, nothing to do
-(3230 passes the look through `PaintCtx` when it lands, its clause says
-so).
+**From 3230 (done, ADR-0266):** add `look: WidgetLook` to its
+`PaintCtx` (a field of a `#[non_exhaustive]` type, so additive; default
+`WidgetLook::GLYPH`), and the menu, question, name entry and pop-up
+`Widget::paint` impls pass it to their painters, with a one-bit snapshot
+of one widget painted through the contract.
 
 **Either order with 3234:** if 3234 is done, give its widgets
 (`Toggle`, `Choice`, `Slider`, `ScrollPanel`, `TabBar`, `Tooltip`) a

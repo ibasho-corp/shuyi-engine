@@ -570,3 +570,80 @@ fn the_ledger_of_this_repository_holds() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_eq!(check_ledger(&root), Vec::<String>::new());
 }
+
+// -- the profile's land (ticket 4740) --
+
+/// A profile with `land`'s fields, among others the check ignores.
+fn profile(land: &str) -> String {
+    format!(
+        "(version: 1, commands: (items: \"x\", checks: [\"y\"]), land: ({land}), \
+         context: Some((item: Some(\"z\"))))"
+    )
+}
+
+const LAND: [&str; 5] = [
+    "to: PullRequest",
+    "host_checks: true",
+    "pr_ready: Some(\"cargo xtask-process tickets pr-ready {branch}\")",
+    "pr_state: Some(\"cargo xtask-process tickets pr-state {branch}\")",
+    "pr_wait: Some(\"cargo xtask-process tickets pr-wait {branch}\")",
+];
+
+/// The problems of [`LAND`] with its `index`th field `replaced`.
+fn broken(index: usize, replaced: &str) -> String {
+    let mut fields = LAND.map(str::to_owned);
+    fields[index] = replaced.to_owned();
+    profile_problems(&profile(&join(&fields))).join("\n")
+}
+
+fn join(fields: &[String]) -> String {
+    let kept: Vec<&str> = fields
+        .iter()
+        .map(String::as_str)
+        .filter(|f| !f.is_empty())
+        .collect();
+    kept.join(", ")
+}
+
+#[test]
+fn the_engines_own_profile_is_watched() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    assert_eq!(check_profile(&root), Vec::<String>::new());
+    assert_eq!(
+        profile_problems(&profile(&LAND.join(", "))),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn each_missing_field_of_land_is_named() {
+    for (index, field) in [
+        (1, "host_checks"),
+        (2, "pr_ready"),
+        (3, "pr_state"),
+        (4, "pr_wait"),
+    ] {
+        let said = broken(index, "");
+        assert!(said.contains(&format!("`land.{field}`")), "{field}: {said}");
+    }
+    assert!(broken(1, "host_checks: false").contains("`land.host_checks`"));
+    assert!(broken(0, "to: LocalMain").contains("`land.to`"));
+}
+
+#[test]
+fn a_command_xtask_lacks_or_only_the_engine_build_has_is_named() {
+    for (command, why) in [
+        (
+            "cargo xtask-process tickets pr-look {branch}",
+            "doesn't have",
+        ),
+        ("cargo xtask-process trim-targets {branch}", "engine build"),
+        ("gh pr view {branch}", "not `cargo xtask-process"),
+    ] {
+        let said = broken(4, &format!("pr_wait: Some(\"{command}\")"));
+        assert!(
+            said.contains("`land.pr_wait`") && said.contains(why),
+            "{said}"
+        );
+    }
+}

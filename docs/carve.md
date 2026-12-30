@@ -65,8 +65,8 @@ and so are the ADRs named "game ADR-NNNN".
   `GameData`) and the frame loop (`game`: `Game<G>`, `GameHooks` for the
   screen the first key opens and the debug menu, `RawInputEvent`,
   `FrameOutput`); with them the player's settings (`settings`: the
-  engine's and a game's `GameSettings`, one saved record in the game's
-  form), profiles (`profiles`), storage (`storage`), audio requests and
+  engine's and a game's `GameSettings`, one saved record in the
+  engine's form, ADR-0268), profiles (`profiles`), storage (`storage`), audio requests and
   the music (`audio`) and `{name}` placeholders (`text`). A toy game of
   two screens (`toy`, tests only) runs them.
 - `shuyi-app` (1110): the platform shell. `run` opens the window and

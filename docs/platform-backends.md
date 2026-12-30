@@ -101,6 +101,9 @@ by default).
 asynchronously, or only once the game's data exists (decoding its sounds,
 reading its stick thresholds), the backend does **between** frames, once
 `app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do).
+Where that takes frames, and the device clears the picture in each (the
+web), the backend shows the last frame again in them with
+`app.present_again`, or the player sees black.
 
 A backend whose system says how long the last frame took, rather than
 what time it is, calls `App::frame_after(&mut platform, seconds)`
@@ -131,10 +134,15 @@ report has that serial, the game's request for the cap is pending.
   waits nothing;
 - it sleeps until half a millisecond before the due time and yields
   until it;
-- on the web, where a page can't sleep and the browser sets the rate, a
-  frame that comes too early calls `app.present_again(&mut platform)`
-  (the last frame shown again, nothing run) and keeps that frame's input
-  and system events for the next frame that runs, ahead of its own.
+- on the web, where a page can't sleep and the browser sets the rate, the
+  page asks before each of the browser's animation frames whether the
+  game's is due (`shuyi_frame_due`, in `pacing/web.rs`), and runs nothing
+  when it isn't: the canvas keeps its last picture, and the input and
+  system events wait in macroquad's queues for the next frame that runs,
+  as they do through a slow frame elsewhere
+  ([ADR-0269](adr/0269-a-web-frame-not-due-runs-nothing.md)). A frame that
+  runs is never refused: one the page forces (the canvas was resized, and
+  so cleared) runs the game early and moves the deadline.
 
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
@@ -362,7 +370,7 @@ unfocused hands `poll_input` no pad presses, only the releases of what
 pads held; a button held across the change counts once pressed again.
 In debug builds it logs each system event it sends (a dropped file by
 its name and size, never its bytes). It reads drops from macroquad's
-`get_dropped_files` in every frame, the web's skipped frames too
+`get_dropped_files` in every frame, the web's that don't run the game too
 (`crates/app/src/drops.rs`), leaving out a file the system gave no path
 or no bytes for. On Windows it answers `WM_DROPFILES` itself, through a
 subclass of miniquad's window, and leaves out a folder or a file it
@@ -412,6 +420,15 @@ remove, the folder's names, make and sync the folder, a warning hook).
 3259). Its `RenameFallback` says what a failed rename does:
 `RemoveThenRename` only for files that won't move a file onto another
 (the Playdate's SDK), never on a desktop, where it is `Never`.
+
+A text can be whole for the storage and still no save (cut short by hand,
+or by another program): only the game can tell. So a storage that keeps
+the value before the last write gives it with `Storage::read_previous`,
+and puts it back with `Storage::restore_previous`, which a game's
+`KeptSave` calls (ticket 4316). `KeyFiles` does both, and a storage that
+wraps another forwards both, or the copy is hidden without a word: the
+engine's wrappers hold it with clippy's `missing_trait_methods`. Without
+them a storage keeps no copy, as the web's.
 
 The key `window` beside the game's own keys is the backend's, not the
 game's: a desktop keeps the window's record there (*The window

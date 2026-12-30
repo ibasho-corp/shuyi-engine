@@ -47,7 +47,6 @@ use crate::frame::draw::{FocusRow, PanelFrame, PanelKind, PanelLook, TitlePlate}
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Rect, Sprite};
 use crate::frame::key_cap::KeyCapStyle;
 use crate::frame::slice::{Borders, NineSlice};
-use crate::frame_cap::FrameCap;
 use crate::game::{Game, GameHooks, ScreenHook};
 use crate::input::help_keys::HelpKeys;
 use crate::screen::{FrameInput, Screen, Transition};
@@ -56,10 +55,7 @@ use crate::screens::key_bindings::KeyRow;
 use crate::screens::key_bindings::RowGroup::{self, Optional, Required};
 use crate::screens::layout_picker::{self, LayoutPickerScreen, LegendKeys};
 use crate::screens::options::{self, OptionRow, RowAction, RowValue};
-use crate::settings::{FirstLanguage, language_from_text, language_to_text};
-use crate::settings::{
-    GameSettings, MAX_SHAKE_STRENGTH, Motion, Settings, TextSpeed, Volumes, read_old_volumes,
-};
+use crate::settings::{FirstLanguage, GameSettings, Settings};
 use crate::storage::Storage;
 use shuyi_assets::dialogue::{Present, Side};
 
@@ -109,56 +105,12 @@ pub enum Theme {
 }
 
 /// The toy's own setting.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 #[non_exhaustive]
 pub struct Prefs {
     /// How fast something of the toy's goes.
     pub speed: u8,
-}
-
-/// The saved form of the toy's settings. The linear volumes it wrote
-/// before the loudness curve are read and never written.
-#[derive(Serialize, Deserialize)]
-#[serde(default, rename = "Toy")]
-struct File {
-    speed: u8,
-    text_speed: TextSpeed,
-    fullscreen: bool,
-    theme: Theme,
-    volumes: Volumes,
-    frame_cap: FrameCap,
-    scale: Option<ScaleMode>,
-    layout: Option<String>,
-    language: Option<String>,
-    motion: Motion,
-    shake_strength: u8,
-    flashing: bool,
-    #[serde(skip_serializing, deserialize_with = "crate::settings::old_volume")]
-    music_volume: Option<u8>,
-    #[serde(skip_serializing, deserialize_with = "crate::settings::old_volume")]
-    sound_volume: Option<u8>,
-}
-
-impl Default for File {
-    fn default() -> Self {
-        let s = Settings::<Prefs>::default();
-        Self {
-            speed: s.game.speed,
-            text_speed: s.text_speed,
-            fullscreen: s.fullscreen,
-            theme: s.theme,
-            volumes: s.volumes,
-            frame_cap: s.frame_cap,
-            scale: s.scale,
-            layout: None,
-            language: None,
-            motion: s.motion,
-            shake_strength: s.shake_strength,
-            flashing: s.flashing,
-            music_volume: None,
-            sound_volume: None,
-        }
-    }
 }
 
 impl GameSettings for Prefs {
@@ -166,47 +118,6 @@ impl GameSettings for Prefs {
 
     /// Not the engine's default, so a test tells the two apart.
     const DEFAULT_SCALE: ScaleMode = ScaleMode::Fit;
-
-    fn to_ron(s: &Settings<Self>) -> String {
-        let file = File {
-            speed: s.game.speed,
-            text_speed: s.text_speed,
-            fullscreen: s.fullscreen,
-            theme: s.theme,
-            volumes: s.volumes.clone(),
-            frame_cap: s.frame_cap,
-            scale: s.scale,
-            layout: s.layout().map(|l| l.name().to_owned()),
-            language: language_to_text(s.language.as_ref()),
-            motion: s.motion,
-            shake_strength: s.shake_strength,
-            flashing: s.flashing,
-            music_volume: None,
-            sound_volume: None,
-        };
-        ron::to_string(&file).unwrap_or_default()
-    }
-
-    fn from_ron(text: &str) -> Result<Settings<Self>, String> {
-        let file: File = ron::from_str(text).map_err(|e| format!("unreadable: {e}"))?;
-        let mut s = Settings::<Self>::default();
-        s.game.speed = file.speed;
-        s.text_speed = file.text_speed;
-        s.fullscreen = file.fullscreen;
-        s.theme = file.theme;
-        s.volumes = file.volumes;
-        read_old_volumes(&mut s.volumes, file.music_volume, file.sound_volume, None);
-        s.frame_cap = file.frame_cap;
-        s.scale = file.scale;
-        s.language = language_from_text(file.language.as_deref());
-        s.motion = file.motion;
-        s.shake_strength = file.shake_strength.min(MAX_SHAKE_STRENGTH);
-        s.flashing = file.flashing;
-        Ok(match file.layout.as_deref().and_then(Layout::from_name) {
-            Some(layout) => s.with_layout(layout),
-            None => s,
-        })
-    }
 }
 
 /// The Key bindings screen's rows: every action a player can rebind, with

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-shuyi="running">
+<head>
+<meta charset="utf-8">
+<title>Two black frames after the first picture</title>
+</head>
+<body>
+<!-- check.py's fixture: a game whose canvas goes black for two frames after
+     its first picture, as one that waited for the browser with nothing drawn
+     did, which must fail `boot --no-black`. Frame 8 paints nothing, which
+     keeps the picture and isn't counted. -->
+<canvas id="glcanvas" width="64" height="64"></canvas>
+<script>
+  const canvas = document.getElementById("glcanvas");
+  const gl = canvas.getContext("webgl");
+  for (const type of ["contextmenu", "mouseup"]) {
+    canvas.addEventListener(type, (event) => event.preventDefault());
+  }
+  let frame = 0;
+  function animation() {
+    frame += 1;
+    if (frame !== 8) {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (frame !== 5 && frame !== 6) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(16, 16, 32, 32);
+        gl.clearColor(1, 1, 1, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+    }
+    requestAnimationFrame(animation);
+  }
+  requestAnimationFrame(animation);
+</script>
+</body>
+</html>

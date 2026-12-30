@@ -47,12 +47,17 @@ fn sounds(c: &mut ToyCtx) -> Vec<String> {
         .collect()
 }
 
+/// The focused row and the slot chosen, which a row without slots keeps.
+fn row_and_slot(s: &KeyBindingsScreen) -> (usize, usize) {
+    (s.cursor.focus().0, s.cursor.goal())
+}
+
 #[test]
 fn a_hit_past_the_tables_cells_does_nothing() {
     let mut c = ctx();
     let mut s = screen(&c);
     let n = s.rows.len();
-    (s.row, s.slot) = (1, 1);
+    s.cursor.set_focus(1, 1);
     // A slot past the last, Restore defaults' second column, a third side
     // of the switch, and a row under the switch.
     for hit in [
@@ -64,7 +69,7 @@ fn a_hit_past_the_tables_cells_does_nothing() {
         for click in [false, true] {
             sounds(&mut c);
             assert!(!s.point(&mut c, Some(&over(hit, click))), "{hit:?}");
-            assert_eq!((s.row, s.slot), (1, 1), "{hit:?}, click {click}");
+            assert_eq!(row_and_slot(&s), (1, 1), "{hit:?}, click {click}");
             assert!(!s.capturing && s.restoring.is_none() && s.choice.is_none());
             assert_eq!(s.side(), Side::Keyboard);
             assert_eq!(sounds(&mut c), Vec::<String>::new(), "{hit:?}");
@@ -77,17 +82,17 @@ fn hover_on_restore_keeps_the_slot_and_hover_on_a_slot_takes_it() {
     let mut c = ctx();
     let mut s = screen(&c);
     let n = s.rows.len();
-    (s.row, s.slot) = (1, 1);
+    s.cursor.set_focus(1, 1);
     sounds(&mut c);
     assert!(!s.point(&mut c, Some(&over(table(n, 0), false))));
-    assert_eq!((s.row, s.slot), (n, 1), "Restore defaults, the slot kept");
+    assert_eq!(row_and_slot(&s), (n, 1), "Restore defaults, the slot kept");
     assert_eq!(sounds(&mut c), ["ui_move"]);
     // Still over it: nothing more.
     s.point(&mut c, Some(&over(table(n, 0), false)));
     assert_eq!(sounds(&mut c), Vec::<String>::new());
     // The first row's last slot.
     s.point(&mut c, Some(&over(table(0, 2), false)));
-    assert_eq!((s.row, s.slot), (0, 2));
+    assert_eq!(row_and_slot(&s), (0, 2));
     assert_eq!(sounds(&mut c), ["ui_move"]);
 }
 
@@ -98,16 +103,16 @@ fn a_click_on_a_slot_captures_there_and_one_on_restore_asks() {
     let n = s.rows.len();
     // No hover first: the click alone focuses the slot.
     assert!(s.point(&mut c, Some(&over(table(2, 1), true))), "a capture");
-    assert_eq!((s.row, s.slot), (2, 1));
+    assert_eq!(row_and_slot(&s), (2, 1));
     assert!(s.capturing);
     let mut s = screen(&c);
-    s.slot = 1;
+    s.cursor.set_focus(0, 1);
     assert!(
         s.point(&mut c, Some(&over(table(n, 0), true))),
         "the question"
     );
     assert!(s.restoring.is_some());
-    assert_eq!((s.row, s.slot), (n, 1), "Restore defaults, the slot kept");
+    assert_eq!(row_and_slot(&s), (n, 1), "Restore defaults, the slot kept");
 }
 
 #[test]

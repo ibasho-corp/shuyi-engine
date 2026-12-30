@@ -12,7 +12,9 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         console error, a page error, a failed
                                         request, a canvas of one colour, or a
                                         right click or a side button over the
-                                        canvas the browser acts on (2415)
+                                        canvas the browser acts on (2415), or
+                                        a WebGL context with antialiasing,
+                                        alpha or depth (4166)
     check.py errors <dir>               the start's states and errors
                                         (ticket 3052) on copies of the build:
                                         each code, a host's wrong type for
@@ -26,6 +28,15 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         request, or no `done`
     check.py fixtures                   the pages in `fixtures/`, each of
                                         which must fail `boot`, naming why
+    check.py due <dir>                  Hello, Grid at a cap of 30 frames a
+                                        second under a 60 Hz animation loop
+                                        (ticket 4167): fails when a frame
+                                        the game isn't due for paints, when
+                                        what was pressed between two of the
+                                        game's frames is lost or out of
+                                        order, when a resize waits for the
+                                        next due frame, or when a wasm
+                                        without the export doesn't run
     check.py frame <dir>                the page inside another site's frame
                                         (ticket 3505): fails when a key
                                         doesn't reach its canvas without a
@@ -46,6 +57,12 @@ coverage, as V8 measures it, merged into that lcov file (`js-tests` writes
 its name and its text are those of a file of `crates/cli/web/`, which the
 lcov names from the repository's root (`js_coverage.py`).
 
+`boot` also fails while the browser hasn't answered about a sound it was
+asked to decode: a game that waits for that shows its last picture and steps
+nothing. With `--no-black` (ticket 4173) it fails too on a frame of one
+colour in the three seconds after the first picture, or in the ten frames
+from it if those take longer.
+
 Each run saves the canvas (`page.png`) and the console (`console.txt`) in
 `--out` (`target/web-check/<mode>` unless given). The exit code is 0 when the
 page passes and 1 when it fails.
@@ -57,6 +74,7 @@ import argparse
 import base64
 import functools
 import http.server
+import json
 import re
 import shutil
 import sys
@@ -109,6 +127,18 @@ CHROMIUM_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 # The page's state has stopped changing (`shell.js`).
 SETTLED = """() => ["running", "error"].includes(document.documentElement.dataset.shuyi)"""
 
+# The attributes of the page's WebGL context, or null where the canvas has
+# none (the fixtures' pages draw in 2D, and a canvas keeps its first kind).
+CONTEXT_ATTRIBUTES = """() => {
+    const canvas = document.querySelector("canvas");
+    const gl = canvas && canvas.getContext("webgl");
+    return gl ? gl.getContextAttributes() : null;
+}"""
+
+# The attributes a running game's context must have false: each is a buffer
+# the 2D renderer never uses (ticket 4166).
+UNUSED_BUFFERS = ("antialias", "alpha", "depth")
+
 # What the panel shows: the state, the error's code, the line and the
 # error's text, and whether the Reload button shows.
 PANEL = """() => ({
@@ -147,7 +177,94 @@ FIXTURES = {
     "missing-wasm": "missing.wasm",
     "one-colour": "the canvas is one colour",
     "context-menu": "a right click over the canvas opens the browser's menu",
+    "black-frame": "2 frames of one colour",
+    "undecoded": "the browser never answered about 1 sound file",
 }
+
+# How long after the first picture `--no-black` looks for a frame of one
+# colour, in seconds, and how many painted frames it reads at least: a slow
+# runner gives few in that time. It stops waiting for them after
+# `NO_BLACK_TIMEOUT` seconds.
+NO_BLACK_SECONDS = 3
+NO_BLACK_FRAMES = 10
+NO_BLACK_TIMEOUT = 60
+
+# How long `boot` waits, once its time is up, for the browser's word on the
+# sound files it was asked about, in seconds.
+DECODE_TIMEOUT = 20
+
+# Counts the browser's decodes with no answer yet (`shuyiDecodes.out`). A game
+# that waits for one shows its last picture again and steps nothing, which
+# passes for a game that runs. The page may put another decoder in its place
+# (the `undecoded` fixture does): that one is counted.
+WATCH_DECODES = """() => {
+    const decodes = window.shuyiDecodes = { out: 0 };
+    let decode = BaseAudioContext.prototype.decodeAudioData;
+    function counted(...given) {
+        const answered = () => { decodes.out -= 1; };
+        const answer = decode.apply(this, given);
+        decodes.out += 1;
+        answer.then(answered, answered);
+        return answer;
+    }
+    Object.defineProperty(BaseAudioContext.prototype, "decodeAudioData", {
+        configurable: true,
+        get: () => counted,
+        set: (other) => { decode = other; },
+    });
+}"""
+
+# Reads the game's canvas after each animation frame that painted it, in the
+# frame's own task, before the browser takes the picture: the frames of more
+# than one colour (`pictures`), and those of one colour after the first of
+# them (`black`), until it has read enough (`done`). It waits for the page to make its context and never makes
+# one, whose attributes would win over the page's. A frame that draws and
+# clears nothing keeps the picture before it, so it isn't read.
+WATCH_FRAMES = """() => {
+    const seen = { pictures: 0, black: 0, done: false };
+    window.shuyiFrames = seen;
+    let gl = null;
+    let painted = false;
+    let until = Infinity;
+    const make = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...args) {
+        const made = make.apply(this, args);
+        if (gl === null && made && made.readPixels && this.id === "glcanvas") {
+            gl = made;
+            for (const name of ["clear", "drawArrays", "drawElements"]) {
+                const call = gl[name];
+                gl[name] = function (...drawn) {
+                    painted = true;
+                    return call.apply(gl, drawn);
+                };
+            }
+        }
+        return made;
+    };
+    const colours = () => {
+        const [width, height] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+        const bytes = new Uint8Array(width * height * 4);
+        const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+        const pixels = new Uint32Array(bytes.buffer);
+        return pixels.some((pixel) => pixel !== pixels[0]) ? 2 : 1;
+    };
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => ask((now) => {
+        painted = false;
+        callback(now);
+        if (!painted || seen.done) return;
+        if (colours() > 1) {
+            if (seen.pictures === 0) until = now + %MS%;
+            seen.pictures += 1;
+        } else if (seen.pictures > 0) {
+            seen.black += 1;
+        }
+        seen.done = now > until && seen.pictures + seen.black >= %FRAMES%;
+    });
+}""".replace("%MS%", str(NO_BLACK_SECONDS * 1000)).replace("%FRAMES%", str(NO_BLACK_FRAMES))
 
 # The mouse's other buttons over the canvas, as a browser sends them: a
 # right click's `contextmenu`, and the back and forward buttons' `mouseup`,
@@ -200,6 +317,69 @@ COUNT_KEYS = """() => {
     document.getElementById("glcanvas")
         .addEventListener("keydown", () => { window.shuyiFrameKeys += 1; }, true);
 }"""
+
+# Hello, Grid as `due` opens it: what it saved in `localStorage`, by key. A
+# cap of 30 frames a second, and the right button beside Enter for Confirm,
+# so that a key and a mouse button both move its title's menu.
+DUE_SAVED = {
+    "shuyi-hello-grid/p1-settings": "(frame_cap:Fps(30))",
+    "shuyi-hello-grid/p1-keybindings": 'PlayerKeys(version:2,layouts:{"Arrows":{"Confirm":[Some("Enter"),Some("MouseRight"),None]}},pad:None)',
+}
+
+# Where `due`'s pointer is, in a window of `DEFAULT_SIZE`: in the game's
+# frame (a press outside it is dropped) and off the title's menu (whose rows
+# take the focus from a pointer that moves).
+DUE_POINTER = (100, 600)
+
+# The page's animation loop and its clock (`Date.now`, which the pacer
+# reads), driven by hand: `shuyiDue.step(n)` runs `n` frames of a 60 Hz
+# display and says of each what it painted (its draw calls and clears) and
+# whether it ran the game. Every way miniquad draws is counted.
+DUE_DRIVER = """(() => {
+    const due = window.shuyiDue = { paints: 0, ran: false, picture: "" };
+    let now = 1.7e12;
+    let id = 0;
+    let waiting = new Map();
+    Date.now = () => now;
+    window.requestAnimationFrame = (call) => { waiting.set(++id, call); return id; };
+    window.cancelAnimationFrame = (which) => { waiting.delete(which); };
+    const count = (object, name) => {
+        const paint = object[name];
+        object[name] = function (...given) { due.paints += 1; return paint.apply(this, given); };
+    };
+    const gl = WebGLRenderingContext.prototype;
+    for (const name of ["clear", "drawArrays", "drawElements"]) count(gl, name);
+    const extension = gl.getExtension;
+    gl.getExtension = function (name) {
+        const got = extension.call(this, name);
+        if (got && name === "ANGLE_instanced_arrays" && !got.shuyiCounted) {
+            got.shuyiCounted = true;
+            for (const draw of ["drawArraysInstancedANGLE", "drawElementsInstancedANGLE"]) count(got, draw);
+        }
+        return got;
+    };
+    // The exports are frozen: the page's scripts read them through this
+    // copy. With `exported` false it lacks the question, as an older wasm.
+    due.watch = (exported) => {
+        const exports = { ...wasm_exports };
+        const frame = exports.frame;
+        exports.frame = () => { due.ran = true; frame(); };
+        if (!exported) delete exports.shuyi_frame_due;
+        wasm_exports = exports;
+    };
+    due.step = (frames) => Array.from({ length: frames }, () => {
+        now += 1000 / 60;
+        due.paints = 0;
+        due.ran = false;
+        const calls = waiting;
+        waiting = new Map();
+        for (const call of calls.values()) call(now);
+        // Read here: a canvas shown keeps nothing to read.
+        if (due.ran) due.picture = document.getElementById("glcanvas").toDataURL();
+        return { ran: due.ran, paints: due.paints };
+    });
+})();
+"""
 
 # Decodes a PNG in a blank page and counts the colours in it, up to two.
 COUNT_COLOURS = """async (url) => {
@@ -404,10 +584,12 @@ def check(
     seconds: float,
     out: Path,
     coverage: Path | None = None,
+    no_black: bool = False,
 ) -> tuple[list[str], Record]:
     """Opens `folder`'s page as `mode` says: why it fails, if it does, and its record.
 
     With `coverage`, the shell's plugins' line hits are merged into that file.
+    With `no_black`, a frame of one colour after the first picture fails it.
     """
     record = Record()
     server = serve(folder)
@@ -421,11 +603,20 @@ def check(
         page.on("pageerror", record.on_page_error)
         page.on("requestfailed", record.on_request_failed)
         page.on("response", record.on_response)
+        if mode == "boot":
+            page.add_init_script(f"({WATCH_DECODES})()")
+        if no_black:
+            page.add_init_script(f"({WATCH_FRAMES})()")
         cdp = start_coverage(context, page) if coverage else None
         host, port = server.server_address[:2]
         page.goto(f"http://{host}:{port}/index.html", wait_until="load")
         failures = run(page, mode, record, seconds)
+        if mode == "boot":
+            failures += undecoded(page)
         failures = record.failures() + failures
+        if no_black:
+            waited(page, "() => window.shuyiFrames.done", NO_BLACK_TIMEOUT)
+            failures += black_frames(page.evaluate("() => window.shuyiFrames"))
         if cdp is not None and coverage is not None:
             js_coverage.merge_into(coverage, take_coverage(cdp, folder, f"http://{host}:{port}"))
         png = save(page, record, out)
@@ -463,12 +654,44 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     if mode == "boot":
         failures = not_running(settle(page, seconds))
         page.wait_for_timeout(seconds * 1000)
-        return failures + other_buttons(page)
+        return failures + other_buttons(page) + unused_buffers(page)
     deadline = time.monotonic() + CAPTURE_TIMEOUT
     while not record.has(DONE):
         if time.monotonic() > deadline:
             return [f"no {DONE!r} in {CAPTURE_TIMEOUT} seconds"]
         page.wait_for_timeout(250)
+    return []
+
+
+def waited(page: Page, until: str, seconds: float) -> bool:
+    """Waits up to `seconds` for `until` to hold in the page: whether it does.
+
+    By a timer, not the page's animation frames, which `WATCH_FRAMES` reads.
+    """
+    try:
+        page.wait_for_function(until, timeout=seconds * 1000, polling=50)
+    except PlaywrightTimeoutError:
+        return False
+    return True
+
+
+def undecoded(page: Page) -> list[str]:
+    """Why the page still waits for the browser to decode a sound, if it does."""
+    if waited(page, "() => window.shuyiDecodes.out === 0", DECODE_TIMEOUT):
+        return []
+    out = page.evaluate("() => window.shuyiDecodes.out")
+    return [f"the browser never answered about {out} sound file{'' if out == 1 else 's'}, which the game may wait for"]
+
+
+def black_frames(seen: dict[str, int]) -> list[str]:
+    """Why the frames `WATCH_FRAMES` read fail the page, if they do."""
+    print(f"frames: {seen['pictures']} pictures, {seen['black']} of one colour after the first")
+    if seen["pictures"] == 0:
+        return ["no frame showed a picture"]
+    if seen["black"] > 0:
+        return [f"{seen['black']} frames of one colour just after the first picture"]
+    if not seen["done"]:
+        return [f"{seen['pictures']} frames painted in {NO_BLACK_TIMEOUT} seconds, fewer than {NO_BLACK_FRAMES}"]
     return []
 
 
@@ -483,6 +706,14 @@ def other_buttons(page: Page) -> list[str]:
     if not (back and forward):
         failures.append("the back or forward button over the canvas leaves the page")
     return failures
+
+
+def unused_buffers(page: Page) -> list[str]:
+    """Why the canvas's context has a buffer the 2D renderer never uses, if it has."""
+    attributes = page.evaluate(CONTEXT_ATTRIBUTES)
+    if attributes is None:
+        return []
+    return [f"the canvas's context has {name}" for name in UNUSED_BUFFERS if attributes[name]]
 
 
 def save(page: Page, record: Record, out: Path) -> bytes | None:
@@ -684,6 +915,145 @@ def framed(browser: Browser, folder: Path, seconds: float) -> list[str]:
     return failures
 
 
+def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
+    """Why `folder`'s page (Hello, Grid's) runs or paints the wrong frames, if it does.
+
+    The game is due in every other of the browser's frames; when it isn't,
+    the other cases mean nothing and aren't run. Each case opens the page
+    afresh and takes up to `seconds` to start.
+    """
+    server = serve(folder)
+    host, port = server.server_address[:2]
+    out.mkdir(parents=True, exist_ok=True)
+    failures = []
+
+    def opened(name: str, case: Callable[[Page], list[str]], exported: bool = True) -> None:
+        context = browser.new_context(viewport={"width": 784, "height": 784}, device_scale_factor=1)
+        try:
+            page = context.new_page()
+            page.add_init_script(DUE_DRIVER)
+            for key, value in DUE_SAVED.items():
+                page.add_init_script(f"localStorage.setItem({json.dumps(key)}, {json.dumps(value)});")
+            record = Record()
+            page.on("console", record.on_console)
+            page.on("pageerror", record.on_page_error)
+            page.goto(f"http://{host}:{port}/index.html", wait_until="load")
+            # The page runs before the browser has decoded the game's sounds,
+            # which takes real time; the loop paces its frames only then. A
+            # page that never does is each case's to fail.
+            deadline = time.monotonic() + seconds
+            while time.monotonic() < deadline:
+                early = not step(page, 1)[0]["paints"]
+                if page.evaluate(PANEL)["state"] == "error" or (early and page.evaluate(SETTLED)):
+                    break
+                page.wait_for_timeout(5)
+            why = not_running(page.evaluate(PANEL))
+            if not why:
+                page.evaluate("(exported) => shuyiDue.watch(exported)", exported)
+                page.mouse.move(*DUE_POINTER)
+                step(page, 60)
+                why = case(page)
+                (out / f"{name}.png").write_bytes(base64.b64decode(picture(page).partition(",")[2]))
+            (out / f"{name}.txt").write_text(record.text(), encoding="utf-8", newline="\n")
+            failures.extend(f"{name}: {line}" for line in why + record.failures())
+        finally:
+            context.close()
+
+    pictures: dict[str, str] = {}
+
+    def pressed(name: str, presses: list[Callable[[Page], None]], frames_between: int) -> Callable[[Page], list[str]]:
+        """The title's picture a second after `presses`, `frames_between` of the browser's frames apart."""
+
+        def case(page: Page) -> list[str]:
+            to_early(page)
+            for press in presses:
+                press(page)
+                step(page, frames_between)
+            step(page, 60)
+            pictures[name] = picture(page)
+            return []
+
+        return case
+
+    def down(page: Page) -> None:
+        page.keyboard.press("ArrowDown")
+
+    def confirm(page: Page) -> None:
+        page.mouse.click(*DUE_POINTER, button="right")
+
+    try:
+        opened("cadence", cadence)
+        if failures:
+            return failures
+        opened("resize", resized)
+        opened("no-export", every_frame, exported=False)
+        # Between two of the game's frames come two of the browser's: the
+        # second press is after the early one.
+        opened("together", pressed("together", [down, confirm], 1))
+        opened("apart", pressed("apart", [down, confirm], 8))
+        opened("reversed", pressed("reversed", [confirm, down], 1))
+        opened("key", pressed("key", [down], 1))
+        opened("nothing", pressed("nothing", [], 1))
+        if len(pictures) == 5:
+            if pictures["together"] != pictures["apart"]:
+                failures.append("a key and a button pressed between two game frames don't do what they do apart")
+            for other in ("reversed", "key", "nothing"):
+                if pictures["together"] == pictures[other]:
+                    failures.append(f"a key and a button pressed between two game frames show the picture of {other!r}")
+    finally:
+        server.shutdown()
+        server.server_close()
+    return failures
+
+
+def step(page: Page, frames: int) -> list[dict[str, object]]:
+    """Runs `frames` of the browser's frames of `due`: whether each ran the game, and what it painted."""
+    return page.evaluate("(frames) => shuyiDue.step(frames)", frames)
+
+
+def picture(page: Page) -> str:
+    """The canvas as the game last painted it, as a data URL."""
+    return page.evaluate("shuyiDue.picture")
+
+
+def to_early(page: Page) -> None:
+    """Steps `due`'s page until its next frame is one the game isn't due for."""
+    if not step(page, 1)[0]["ran"]:
+        step(page, 1)
+
+
+def cadence(page: Page) -> list[str]:
+    """Why a second of frames doesn't run and paint every other one, if it doesn't."""
+    frames = step(page, 60)
+    ran = [bool(frame["ran"]) for frame in frames]
+    failures = []
+    if ran not in ([True, False] * 30, [False, True] * 30):
+        failures.append(f"{sum(ran)} of 60 frames ran the game at a cap of 30, not every other one")
+    early = [frame["paints"] for frame in frames if not frame["ran"] and frame["paints"]]
+    if early:
+        failures.append(f"{len(early)} frames painted with the game not due: {early[0]} draw calls and clears in the first")
+    if any(frame["ran"] and not frame["paints"] for frame in frames):
+        failures.append("a frame that ran the game painted nothing")
+    return failures
+
+
+def every_frame(page: Page) -> list[str]:
+    """Why a wasm without the export doesn't run in every frame, if it doesn't."""
+    ran = sum(bool(frame["ran"] and frame["paints"]) for frame in step(page, 60))
+    return [] if ran == 60 else [f"{ran} of 60 frames ran and painted, not all"]
+
+
+def resized(page: Page) -> list[str]:
+    """Why a resize, which clears the canvas, isn't painted in the next frame, if it isn't."""
+    to_early(page)
+    page.set_viewport_size({"width": 700, "height": 784})
+    page.wait_for_function("document.getElementById('glcanvas').width === 700", polling=20)
+    first, second = step(page, 2)
+    if not (first["ran"] and first["paints"]):
+        return ["the frame after a resize painted nothing"]
+    return ["the frame after the one a resize forced ran the game too"] if second["ran"] else []
+
+
 def js_tests(browser: Browser, folder: Path, out: Path, coverage: Path) -> tuple[list[str], Record]:
     """Runs the JS tests over the shell's files in `folder`: why they fail, if they do.
 
@@ -742,7 +1112,7 @@ def fixtures(browser: Browser, out: Path) -> bool:
     here = Path(__file__).resolve().parent / "fixtures"
     passed = True
     for name, reason in FIXTURES.items():
-        failures, _ = check(browser, "boot", here / name, size(DEFAULT_SIZE), 1, out / name)
+        failures, _ = check(browser, "boot", here / name, size(DEFAULT_SIZE), 1, out / name, no_black=name == "black-frame")
         if any(reason in failure for failure in failures):
             print(f"{name}: failed as it should: {reason}")
         else:
@@ -753,19 +1123,22 @@ def fixtures(browser: Browser, out: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["boot", "capture", "errors", "fixtures", "frame", "js-tests"])
+    parser.add_argument("mode", choices=["boot", "capture", "due", "errors", "fixtures", "frame", "js-tests"])
     parser.add_argument("dir", nargs="?", type=Path, help="the folder of the page (index.html)")
     parser.add_argument("--seconds", type=float, default=5, help="how long boot runs (5 unless given)")
     parser.add_argument("--size", type=size, default=size(DEFAULT_SIZE), help=f"the page's size, WxH ({DEFAULT_SIZE} unless given)")
     parser.add_argument("--out", type=Path, help="where page.png and console.txt go")
     parser.add_argument("--coverage", type=Path, help="the lcov file boot and js-tests merge the plugins' coverage into")
+    parser.add_argument("--no-black", action="store_true", help="boot also fails on a frame of one colour just after the first picture")
     args = parser.parse_args()
     # The capture lines have `×` in them, whatever the terminal's code page.
     sys.stdout.reconfigure(encoding="utf-8")
     if (args.dir is None) != (args.mode == "fixtures"):
-        parser.error("boot, capture, errors, frame and js-tests take a folder; fixtures takes none")
+        parser.error("boot, capture, due, errors, frame and js-tests take a folder; fixtures takes none")
     if args.coverage is not None and args.mode not in ("boot", "errors", "js-tests"):
         parser.error("only boot, errors and js-tests take --coverage")
+    if args.no_black and args.mode != "boot":
+        parser.error("only boot takes --no-black")
     out = args.out or Path("target/web-check") / args.mode
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=CHROMIUM_ARGS)
@@ -780,6 +1153,9 @@ def main() -> int:
                 finally:
                     without_webgl.close()
                 return 0 if report(f"errors {args.dir}", failures, out) else 1
+            if args.mode == "due":
+                failures = due(browser, args.dir, args.seconds * 4, out)
+                return 0 if report(f"due {args.dir}", failures, out) else 1
             if args.mode == "frame":
                 failures = framed(browser, args.dir, min(args.seconds, 2))
                 return 0 if report(f"frame {args.dir}", failures, out) else 1
@@ -788,7 +1164,7 @@ def main() -> int:
                 failures, _ = js_tests(browser, args.dir, out, coverage)
                 print(f"coverage: {coverage}")
                 return 0 if report(f"js-tests {args.dir}", failures, out) else 1
-            failures, record = check(browser, args.mode, args.dir, args.size, args.seconds, out, args.coverage)
+            failures, record = check(browser, args.mode, args.dir, args.size, args.seconds, out, args.coverage, args.no_black)
             for _, text in record.console:
                 if "shuyi-capture: " in text:
                     print(text)

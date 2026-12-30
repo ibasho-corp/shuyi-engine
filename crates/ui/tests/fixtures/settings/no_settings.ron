@@ -1,0 +1,1 @@
+(text_speed:Fast,fullscreen:true,volumes:{"ambience":30,"sfx":12},voices:false,frame_cap:Fps(144),scale:Some(fit),layout:Some("LeftHanded"),language:Some("pt-BR"),motion:Reduced,shake_strength:40,flashing:false)

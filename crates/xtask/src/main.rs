@@ -132,6 +132,7 @@ mod ids;
 #[cfg(feature = "engine")]
 mod imports;
 mod install_lines;
+mod known_bugs;
 mod layers;
 mod license_text;
 mod links;
@@ -955,6 +956,9 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     if command == "ready" || command == "graph" {
         return tickets_ready(root, command, rest).unwrap_or_else(usage);
     }
+    if matches!(command.as_str(), "pr-state" | "pr-wait" | "pr-ready") {
+        return tickets_pr(root, command, rest).unwrap_or_else(usage);
+    }
     if command == "docs" {
         return tickets_docs(root, rest).unwrap_or_else(usage);
     }
@@ -998,6 +1002,43 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
         }
         Err(e) => report(name, &[e], &[]),
     }
+}
+
+/// `tickets pr-state|pr-wait|pr-ready <branch>` (ticket 4740): what
+/// Shuyi Crew asks about a branch's pull request. One word on stdout,
+/// `pr-wait` none; why on stderr when `git` or `gh` failed. `None` on
+/// arguments they don't take.
+fn tickets_pr(root: &Path, command: &str, args: &[String]) -> Option<ExitCode> {
+    let [branch] = args else { return None };
+    if branch.starts_with('-') {
+        return None;
+    }
+    let runner = &api::System;
+    let (name, answer) = match command {
+        "pr-state" => (
+            "tickets pr-state",
+            tickets::hosted::pr_state(root, branch, runner).map(str::to_owned),
+        ),
+        "pr-ready" => (
+            "tickets pr-ready",
+            tickets::pr_ready::run(root, branch, runner).map(|v| v.text()),
+        ),
+        _ => {
+            tickets::hosted::stay_replaceable();
+            (
+                "tickets pr-wait",
+                tickets::hosted::pr_wait(root, branch, runner).map(|()| String::new()),
+            )
+        }
+    };
+    Some(match answer {
+        Ok(text) if text.is_empty() => ExitCode::SUCCESS,
+        Ok(text) => match writeln!(std::io::stdout().lock(), "{text}") {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report(name, &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report(name, &[e], &[]),
+    })
 }
 
 /// `tickets docs <NNNN> [--limit N]` (ticket 4047): the docs search's
@@ -1533,7 +1574,9 @@ fn crew(root: &Path, command: &str, args: &[String]) -> ExitCode {
         if args != ["--check"] {
             return usage_error(DONT_FIT);
         }
-        return report(command, &crew::check_ledger(root), &[]);
+        let mut errors = crew::check_ledger(root);
+        errors.extend(crew::check_profile(root));
+        return report(command, &errors, &[]);
     }
     let Some(options) = crew::Options::parse(args) else {
         return usage_error(DONT_FIT);

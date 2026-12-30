@@ -65,6 +65,9 @@ pub struct Rule {
     pub line: usize,
     pub revised_by: Vec<String>,
     pub narrowed_by: Vec<String>,
+    /// The open bugs a release goes out with (`**Ships without:** 2654 in
+    /// 0.1.1.`, ticket 4730): each ticket and the one version.
+    pub ships_without: Vec<(String, String)>,
 }
 
 /// The file as read: its topics, its rules, and what can't be read.
@@ -249,6 +252,39 @@ fn marked(text: &str, mark: &str) -> Result<Vec<String>, String> {
             match id_at(item).filter(|id| id.len() == item.len()) {
                 Some(id) => out.push(id.to_owned()),
                 None => return Err(format!("`{mark}` names `{item}`, which is no id")),
+            }
+        }
+        rest = &after[stop..];
+    }
+    Ok(out)
+}
+
+/// The pairs after `**Ships without:**` in `text`, up to its `.`: a ticket
+/// id, `in`, and the version, with commas between pairs.
+fn ships_without(text: &str) -> Result<Vec<(String, String)>, String> {
+    const MARK: &str = "**Ships without:**";
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(MARK) {
+        let after = &rest[at + MARK.len()..];
+        let stop = after
+            .find(". ")
+            .or_else(|| after.strip_suffix('.').map(str::len))
+            .ok_or_else(|| format!("`{MARK}` ends without a `.`"))?;
+        for item in after[..stop].split(',') {
+            let item = item.trim();
+            let pair = item.split_once(" in ").filter(|(ticket, version)| {
+                ticket.len() == 4
+                    && ticket.bytes().all(|b| b.is_ascii_digit())
+                    && crate::known_bugs::version(version).is_some()
+            });
+            match pair {
+                Some((ticket, version)) => out.push((ticket.to_owned(), version.to_owned())),
+                None => {
+                    return Err(format!(
+                        "`{MARK}` names `{item}`: write `NNNN in X.Y.Z`, a ticket and a version"
+                    ));
+                }
             }
         }
         rest = &after[stop..];
@@ -471,11 +507,16 @@ fn push_rule(
     };
     let revised_by = marks("**Revised by:**");
     let narrowed_by = marks("**Narrowed by:**");
+    let ships_without = ships_without(&whole).unwrap_or_else(|e| {
+        out.problems.push(format!("{place}: {e}"));
+        Vec::new()
+    });
     let summary = if let Some(bold) = bold {
         bold.trim().trim_end_matches([':', ',', ';']).to_owned()
     } else {
         let text = rest.split("**Revised by:**").next().unwrap_or_default();
-        summary_of(text.split("**Narrowed by:**").next().unwrap_or_default())
+        let text = text.split("**Narrowed by:**").next().unwrap_or_default();
+        summary_of(text.split("**Ships without:**").next().unwrap_or_default())
     };
     out.rules.push(Rule {
         id,
@@ -485,6 +526,7 @@ fn push_rule(
         line: start + 1,
         revised_by,
         narrowed_by,
+        ships_without,
     });
 }
 

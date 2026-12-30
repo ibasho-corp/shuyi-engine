@@ -59,7 +59,7 @@ a puzzle game's "enter a level code" box are the same widget.
 take any letter the font draws, and added `Ctx::takes_text` (the IME on only
 while a box takes text), `Frame::typing`, and the buffer's text caret
 (`GlyphBuffer::set_text_caret`). This ticket puts the caret where the
-field's caret is, not always at the end. 3230 (open, the other
+field's caret is, not always at the end. 3230 (done, the other
 blocker) makes `shuyi_ui::widgets::Widget` the one contract every
 widget implements (`kind`, `measure`, `handle`, `keeps`, `paint`), and
 implements it for `NameBox`; this ticket's field joins it. Rule 5 (`AGENTS.md`): only

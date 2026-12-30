@@ -78,9 +78,8 @@ None.
   into its `_in` form. The widgets' tests that call them (`ask`'s and
   `name_entry`'s) call the `_in` forms.
 - A `print_help` helper for the seven footers.
-- **Either order with 3230:** if 3230 is done, move the widget contract's
-  callers to the `_in` painters. If not, nothing to do (3230 builds on
-  them).
+- **From 3230 (done):** the widget contract's impls
+  (`widgets/*/contract.rs`) call the `_in` painters already.
 - **Either order with 4199:** if 4199 is done, `run/glyph.rs` passes its
   look through `ctx.panel_look` as `PanelKind::Run`: build that look with
   `PanelLook::single` and keep the call. If not, `run/glyph.rs:96` calls the

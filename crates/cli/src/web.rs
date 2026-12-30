@@ -2064,6 +2064,26 @@ mod tests {
     }
 
     #[test]
+    fn index_html_makes_the_canvas_context_before_the_game_loads() {
+        // The bundle's `getContext("webgl")` names no attributes, so WebGL
+        // would give antialiasing, alpha and depth (ticket 4166): the page's
+        // earlier call decides them.
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let context = at(
+            r#"glcanvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false });"#,
+        );
+        // Without this, a canvas with no alpha can't be read back.
+        let read_back =
+            at("from_canvas && format === shuyi_gl.RGBA ? shuyi_gl.RGB : format, ...rest);");
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
+        assert!(context < read_back && read_back < load);
+    }
+
+    #[test]
     fn index_html_keeps_the_mouses_other_buttons_over_the_canvas_for_the_game() {
         // A right click opens no menu, and the side buttons leave no page
         // (ADR-0213).
@@ -2480,5 +2500,33 @@ mod tests {
             "web/mq_js_bundle.js must size a dropped file's name in UTF-8 bytes"
         );
         assert!(!bundle.contains("n.name.length"));
+    }
+
+    #[test]
+    fn the_page_asks_whether_a_frame_is_due_before_it_runs_the_game() {
+        // Ticket 4167, a local patch (web/README.md): a frame the game isn't
+        // due for calls nothing of the wasm's but the question. A wasm
+        // without the export runs in every frame, as upstream's does.
+        let bundle = shell("mq_js_bundle.js");
+        assert!(
+            bundle.contains(
+                "function animation(){const e=wasm_exports.shuyi_frame_due,t=e==null||e()!==0;\
+                 (t||canvas_cleared)&&(canvas_cleared=!1,wasm_exports.frame()),"
+            ),
+            "web/mq_js_bundle.js must ask `shuyi_frame_due` before it calls `frame`"
+        );
+        assert_eq!(bundle.matches("wasm_exports.frame()").count(), 1);
+        // Writing the canvas's size clears it, so each place that does makes
+        // the next frame run.
+        for (flagged, writes) in [
+            (
+                "canvas_cleared=!0,canvas.width=e,canvas.height=t,",
+                "canvas.width=",
+            ),
+            ("canvas_cleared=!0,e.width=n,e.height=s,", "e.width="),
+        ] {
+            assert_eq!(bundle.matches(flagged).count(), 1, "{flagged}");
+            assert_eq!(bundle.matches(writes).count(), 1, "{writes}");
+        }
     }
 }

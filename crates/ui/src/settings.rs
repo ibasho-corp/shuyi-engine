@@ -5,23 +5,27 @@
 //! [`Motion`], the shake strength and flashing) and the game's own
 //! ([`Settings::game`], a [`GameSettings`]). [`Ctx`](crate::Ctx) loads
 //! them with its storage, from one record under [`SETTINGS_KEY`] in the
-//! profile in use, whose form the game decides
-//! ([`GameSettings::to_ron`]); it saves them when they change
-//! ([`Ctx::change_settings`](crate::Ctx::change_settings)). Key bindings
-//! are saved apart.
+//! profile in use, and saves them when they change
+//! ([`Ctx::change_settings`](crate::Ctx::change_settings)). The engine
+//! writes and reads its own settings for every game; a game's own are the
+//! record's `game` ([`Settings::to_ron`]). Key bindings are saved apart.
 //!
 //! **The language.** [`Settings::language`] is the language the player
 //! picked, `None` until they pick one; until then the game's policy
 //! ([`GameData::first_language`](crate::GameData::first_language), a
 //! [`FirstLanguage`]) says which language a start shows, and that pick
-//! isn't saved. A saved form writes the tag as text
+//! isn't saved. The saved form writes the tag as text
 //! ([`language_to_text`]) and reads it back with
 //! [`language_from_text`], text that isn't a tag reading as `None`.
+
+mod saved;
 
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
 use core::fmt::Debug;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use shuyi_assets::keymap::Layout;
 use shuyi_assets::lang::LangCode;
 
@@ -281,20 +285,46 @@ impl Default for Background {
     }
 }
 
-/// The settings a game adds to the engine's, and the saved form of both:
-/// one record, so the game decides its form (and keeps the one it has
-/// always written).
+/// The settings a game adds to the engine's: its own, and its color
+/// themes. The engine saves both with its own settings
+/// ([`Settings::to_ron`]), so a game's type names only what it adds:
+///
+/// ```
+/// use serde::{Deserialize, Serialize};
+/// use shuyi_ui::settings::{GameSettings, Settings};
+///
+/// #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// #[serde(default)]
+/// struct Prefs {
+///     hard: bool,
+/// }
+///
+/// impl GameSettings for Prefs {
+///     type Theme = ();
+/// }
+///
+/// let mut settings = Settings::<Prefs>::default();
+/// settings.game.hard = true;
+/// let saved = settings.to_ron();
+/// assert!(saved.ends_with("game:(hard:true))"));
+/// assert_eq!(Settings::from_ron(&saved), Ok(settings));
+/// ```
+///
+/// `#[serde(default)]` lets a save from before a setting was added read,
+/// the new one at its default.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a game's settings: it doesn't implement `GameSettings`",
     label = "write `impl GameSettings for {Self}`, or use `()`",
-    note = "a game's settings are those it adds to the engine's, and the saved form of both (`to_ron`, `from_ron`); a game with none of its own uses `()`, as `BasicData` does",
+    note = "a game's settings are those it adds to the engine's, which the engine saves with its own (derive `Serialize` and `Deserialize`); a game with none of its own uses `()`, as `BasicData` does",
     note = "the book's chapter: https://shuyi.dev/learn/book/saves-and-settings/"
 )]
-pub trait GameSettings: Debug + Clone + PartialEq + Eq + Default + 'static {
+pub trait GameSettings:
+    Debug + Clone + PartialEq + Eq + Default + Serialize + DeserializeOwned + 'static
+{
     /// The game's color themes, each a palette
     /// ([`GameData::theme_def`](crate::GameData::theme_def)); `()` for a
     /// game with one.
-    type Theme: Debug + Copy + PartialEq + Eq + Default + 'static;
+    type Theme: Debug + Copy + PartialEq + Eq + Default + Serialize + DeserializeOwned + 'static;
 
     /// The frame cap a new player starts with
     /// ([`Settings::frame_cap`]): 60 frames a second unless the game says
@@ -319,97 +349,33 @@ pub trait GameSettings: Debug + Clone + PartialEq + Eq + Default + 'static {
     /// the game says otherwise.
     const BACKGROUND: Background = Background::KEEP_RUNNING;
 
-    /// The saved form of `settings` (RON).
-    fn to_ron(settings: &Settings<Self>) -> String;
-
-    /// Reads the saved form. Text that can't be read gives `Err` with why
-    /// (the caller then uses the defaults); what can be repaired is.
+    /// Reads the game's own settings from `text`, a record saved before the
+    /// engine wrote its own settings: the game's fields lie among the
+    /// engine's, with no `game` around them. `settings` has the engine's
+    /// already read, and the theme from the record's `theme`; the answer
+    /// is `settings` with the game's in it. `text` has no name before its
+    /// `(`.
+    ///
+    /// The default reads `Self` from the record, which fits a game whose
+    /// fields keep the names they had. A game whose old form differs, or
+    /// had versions, reads it here, and may change the engine's settings
+    /// too (old volumes it reads another way). `Err` says why the text
+    /// can't be read: the engine's settings are kept, and the game's are
+    /// its defaults.
     // check-text: not player text (warnings for the log)
-    fn from_ron(text: &str) -> Result<Settings<Self>, String>;
-}
-
-/// The saved form of the settings of a game with none of its own
-/// ([`GameSettings`] for `()`): the engine's, and the layout picked by its
-/// name. What isn't there reads as its default. The linear volumes it
-/// wrote before the loudness curve (`music_volume`, `sound_volume`,
-/// `voice_volume`) are read ([`read_old_volumes`]) and never written.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(default, rename = "Settings")]
-struct EngineOnly {
-    text_speed: TextSpeed,
-    fullscreen: bool,
-    volumes: Volumes,
-    voices: bool,
-    frame_cap: FrameCap,
-    scale: Option<ScaleMode>,
-    layout: Option<String>,
-    language: Option<String>,
-    motion: Motion,
-    shake_strength: u8,
-    flashing: bool,
-    #[serde(skip_serializing, deserialize_with = "old_volume")]
-    music_volume: Option<u8>,
-    #[serde(skip_serializing, deserialize_with = "old_volume")]
-    sound_volume: Option<u8>,
-    #[serde(skip_serializing, deserialize_with = "old_volume")]
-    voice_volume: Option<u8>,
-}
-
-impl Default for EngineOnly {
-    fn default() -> Self {
-        Self::of(&Settings::default())
-    }
-}
-
-impl EngineOnly {
-    fn of(s: &Settings<()>) -> Self {
-        Self {
-            text_speed: s.text_speed,
-            fullscreen: s.fullscreen,
-            volumes: s.volumes.clone(),
-            voices: s.voices,
-            frame_cap: s.frame_cap,
-            scale: s.scale,
-            layout: s.layout.map(|l| l.name().to_owned()),
-            language: language_to_text(s.language.as_ref()),
-            motion: s.motion,
-            shake_strength: s.shake_strength,
-            flashing: s.flashing,
-            music_volume: None,
-            sound_volume: None,
-            voice_volume: None,
-        }
+    fn from_old_ron(text: &str, settings: Settings<Self>) -> Result<Settings<Self>, String> {
+        let game = saved::value(text)?;
+        Ok(Settings { game, ..settings })
     }
 }
 
 /// No settings of the game's own, and one palette: the engine's settings
-/// alone, saved as one record (`Settings(text_speed: Fast, …)`).
+/// alone.
 impl GameSettings for () {
     type Theme = ();
 
-    fn to_ron(s: &Settings<Self>) -> String {
-        ron::to_string(&EngineOnly::of(s)).unwrap_or_default()
-    }
-
-    fn from_ron(text: &str) -> Result<Settings<Self>, String> {
-        let file: EngineOnly = ron::from_str(text).map_err(|e| format!("unreadable: {e}"))?;
-        let mut volumes = file.volumes;
-        let old = (file.music_volume, file.sound_volume, file.voice_volume);
-        read_old_volumes(&mut volumes, old.0, old.1, old.2);
-        Ok(Settings {
-            text_speed: file.text_speed,
-            fullscreen: file.fullscreen,
-            volumes,
-            voices: file.voices,
-            frame_cap: file.frame_cap,
-            scale: file.scale,
-            layout: file.layout.as_deref().and_then(Layout::from_name),
-            language: language_from_text(file.language.as_deref()),
-            motion: file.motion,
-            shake_strength: file.shake_strength.min(MAX_SHAKE_STRENGTH),
-            flashing: file.flashing,
-            ..Settings::default()
-        })
+    fn from_old_ron(_: &str, settings: Settings<Self>) -> Result<Settings<Self>, String> {
+        Ok(settings)
     }
 }
 
@@ -521,15 +487,30 @@ impl<S: GameSettings> Settings<S> {
         }
     }
 
-    /// The saved form ([`GameSettings::to_ron`]).
+    /// The saved form: one RON record with every setting of the engine's,
+    /// the theme, and the game's own in `game`
+    /// (`(text_speed:Fast,…,theme:(),game:(look:Tiles))`).
     pub fn to_ron(&self) -> String {
-        S::to_ron(self)
+        saved::write(self)
     }
 
-    /// Reads the saved form ([`GameSettings::from_ron`]).
+    /// Reads the saved form, as far as it can: the settings, and why each
+    /// part that can't be read is at its default (the theme, the game's
+    /// own settings, or the whole record). What isn't in the text is at
+    /// its default. A record from before the engine wrote its own
+    /// settings reads too ([`GameSettings::from_old_ron`]).
+    pub fn read(text: &str) -> (Self, Vec<String>) {
+        saved::read(text)
+    }
+
+    /// Reads the saved form whole ([`read`](Self::read)): `Err` says why
+    /// if any part of it can't be read.
     // check-text: not player text (warnings for the log)
     pub fn from_ron(text: &str) -> Result<Self, String> {
-        S::from_ron(text)
+        match Self::read(text) {
+            (settings, why) if why.is_empty() => Ok(settings),
+            (_, why) => Err(why.join("; ")),
+        }
     }
 }
 
@@ -636,12 +617,12 @@ mod tests {
     }
 
     #[test]
-    fn the_saved_form_is_the_games() {
+    fn the_saved_form_holds_the_games_part() {
         let mut s = Settings::default().with_layout(LEFT_HANDED);
         s.game.speed = 7;
         s.theme = Theme::Night;
         let text = s.to_ron();
-        assert_eq!(text, Prefs::to_ron(&s));
+        assert!(text.ends_with("theme:Night,game:(speed:7))"), "{text}");
         assert_eq!(Settings::from_ron(&text), Ok(s));
         assert!(Settings::from_ron("nonsense").is_err());
     }
@@ -689,21 +670,13 @@ mod tests {
     }
 
     /// A game with a default frame cap of its own.
-    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct Fast;
 
     impl GameSettings for Fast {
         type Theme = ();
         const DEFAULT_FRAME_CAP: FrameCap = FrameCap::Fps(120);
         const FRAME_CAP_CHOICES: &[FrameCap] = &[FrameCap::Fps(120), FrameCap::Off];
-
-        fn to_ron(_: &super::Settings<Self>) -> String {
-            String::new()
-        }
-
-        fn from_ron(_: &str) -> Result<super::Settings<Self>, String> {
-            Ok(super::Settings::default())
-        }
     }
 
     #[test]
@@ -718,6 +691,9 @@ mod tests {
         assert_eq!(Fast::FRAME_CAP_CHOICES.len(), 2);
         s.frame_cap = FrameCap::Off;
         assert_eq!(s.restored().frame_cap, FrameCap::Fps(120));
+        // A save without one reads the game's default, not the engine's.
+        let (read, _) = super::Settings::<Fast>::read("(text_speed:Fast,game:())");
+        assert_eq!(read.frame_cap, FrameCap::Fps(120));
     }
 
     #[test]

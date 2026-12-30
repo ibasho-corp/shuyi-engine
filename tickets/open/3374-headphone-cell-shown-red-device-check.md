@@ -139,9 +139,6 @@ None.
   - `--unplug` adds `unplug_music`'s steps (in `scenarios.ron` already)
     with prompts ("Unplug the headphones now", "Plug them back now"):
     the person unplugs and plugs back while it plays.
-  - The `known: "3373"` mark (below) is an optional `known` field on a
-    check of `device_check`: its failure is printed as known, with the
-    ticket, and doesn't change the exit code.
   - `cargo xtask sound-parity device-check --dir <d>` judges it against
     a new `device_check` section of `budget.ron`: the game's thread held
     no more than a frame (`rate_hold_ms` plus `open_hold_ms` at most 17,
@@ -166,10 +163,10 @@ None.
     `crates/sound`, `crates/sound-out` or `crates/app/src/audio`), the
     commands (a PowerShell block too), and what each check stands for.
 
-**Either order with 3373:** if 3373 is done, the track changes are
-judged like the other checks; if not, `budget.ron` marks that check
-`known: "3373"`, a failure of it is printed and doesn't fail the
-command, and 3373 removes the mark.
+**From 3373 (done):** a track change past the slots waits for one, so
+the track changes are judged like the other checks, with no mark of a
+known failure. `kept_most` counts everything the outbox kept, not only
+commands.
 
 **Out (do not do):**
 

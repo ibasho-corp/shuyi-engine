@@ -124,9 +124,10 @@ None.
 - **Either order with 2110:** if 2110 is done, `load` copies a refused
   list aside before `rebuild`: keep that, and put its records in the model;
   if not, nothing to do (2110 adds the copy to the `load` left here).
-- **Either order with 4316:** if 4316 is done, a game's kept save is one
-  more store that never writes after a failed read: list its read in the
-  scan and run the model over it; if not, 4316 adds both.
+- **From 4316 (done):** a game's kept save (`KeptSave`,
+  `crates/ui/src/storage/kept.rs`) is one more store that never writes
+  after a failed read: list its `storage.read(` and `read_previous(` in
+  the scan and run the model over it.
 - **Either order with 4330:** if 4330 is done, `StorageError::Damaged` from
   a settings or key bindings read counts as an unreadable text (the
   defaults, and the next change is saved), not as a failed read; if not,

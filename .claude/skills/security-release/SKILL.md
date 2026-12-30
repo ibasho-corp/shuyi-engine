@@ -122,6 +122,9 @@ exists already; for a hole found by a session, he opens one.
    last tag, else the next 0.x minor. A minor doesn't reach a game that
    asks for the old one: say so to Nick in step 4's go. If only a new
    feature makes it one, ask him there whether to count it as a fix.
+   A security release meets the check of bugs that public text names too
+   (`docs/releasing.md`, *A bug a release named*): step 4's go can carry
+   the `**Ships without:**` exception.
 2. **What a release waits for** stays: `docs/releasing.md`, *Before a
    release*, the game's green report at the commit included (`cargo
    xtask game-green <sha>`, ticket 3551), and the release smoke test,

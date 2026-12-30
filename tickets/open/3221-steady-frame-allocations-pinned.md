@@ -417,9 +417,8 @@ music and text runs.**
     `paint_tinted` draws nothing and `RangeShow::overlays` returns an empty
     list, so `continue` when `self.tints.at(dx, dy)` and `tile.flashes` are
     both empty: 880 `own` calls in place of 1,760 on a 40 x 22 view.
-  - `tints` (about lines 336-343) looks up the terrain's `fg` colour by name
-    for every tile without `becomes`, even with no flash: look it up only
-    when `flashes` isn't empty.
+  - The terrain's colour that `tints` looks up for every tile, even with no
+    flash: 4636 does it.
   - `Shown::of` (`grid/corners.rs`, about lines 46-60) evaluates `raw` for
     each place twice: fill the list first, and work out the bounds only if
     an entry is `None` (1,008 reads in place of 2,016 on the same view).
@@ -427,13 +426,16 @@ music and text runs.**
     `ByTile` clip's `cycle_ms` in `offset` and again in `frame_at`: keep
     each clip's cycle from `insert`. Keep the position hash, which the test
     constant `BY_TILE_AT_0` pins.
-  - The glyph skin's `draw_terrain` (`grid/glyph.rs`, about lines 246-252)
-    does two palette lookups by name per tile, 2,100 on a 35 x 30 view for
-    a handful of terrains. Measure first: take `idle-map`'s and
-    `idle-map-tiles`' instruction counts from CI's `bench` job before and
-    after. Add a small per-paint table from `TerrainId` to its two colours
-    only if it takes at least 3% off `idle-map`; otherwise leave it out and
-    say so.
+  - The glyph skin's two palette lookups by name for each tile
+    (`draw_terrain`): 4636 does it, since a game measured them at 16% of
+    its one-bit idle map.
+  - **Either order with 4636:** if 4636 is done, take the counts here with
+    its table in place; if not, nothing to do (4636 changes those two
+    lookups).
+  - **Either order with 4639:** if 4639 is done, a tile with nothing to
+    tint may still have a picture its `paint_ground` put there, which stays
+    as painted; if not, keep the ground's pictures and their tint two
+    steps, which 4639 puts its own between.
   State counts, never a factor for the whole frame: Hello, Grid's heaviest
   frame is 394,501 instructions of a 20,000,000 budget
   (`docs/targets/desktop.md`, about line 309).

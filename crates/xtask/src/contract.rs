@@ -240,6 +240,7 @@ mod tests {
             let dir = repo_root().join(SCHEMAS);
             let answer = |text: Option<String>| Ran {
                 ok: text.is_some(),
+                code: None,
                 stdout: text.unwrap_or_default(),
                 stderr: String::new(),
             };

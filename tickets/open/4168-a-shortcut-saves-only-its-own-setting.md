@@ -46,8 +46,8 @@ reads the storage only after Discard, so it hides the fault.
 - the shortcut alone makes `changed()` true, so leaving asks to keep
   changes the player didn't make there, and Discard switches the window
   back although the shortcut had saved it;
-- after a profile switch, Discard writes the old profile's settings into
-  the new one (4161's second fault).
+- after a profile switch, Discard wrote the old profile's settings into
+  the new one (fixed by 4161, with a second copy taken).
 
 ## Nick input
 
@@ -78,10 +78,10 @@ None.
 - **A change that applied but couldn't be saved** (a full disk) now shows
   as changed the next time Options opens, so the player can try Keep
   again. That is wanted: test it.
-- **Either order with 4161:** if 4161 is done, its fresh copy of the
-  settings after a profile switch goes with `opened_with`, and its test of
-  two profiles stays green; if not, nothing to do (4161 drops its step 3
-  and keeps the test).
+- **From 4161 (done):** `opened_with` holds the profile it was taken in,
+  and is taken again after a switch. That goes with `opened_with`, and the
+  test `discard_after_a_profile_switch_leaves_each_profile_its_own_settings`
+  stays green. `opened_unsaved` is taken again at a switch too: keep that.
 - **Either order with 3062:** if 3062 is done, its `Game::set_fullscreen`
   is covered as it is, and its test of Discard expects the window to keep
   the mode the system set; if not, nothing to do (3062 writes it so).

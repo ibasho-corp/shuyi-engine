@@ -134,6 +134,27 @@ cargo xtask charter [--check]
     tickets job) fails when the answer is over 10,240 bytes, or when a
     topic of tools/charter.ron has no comment saying why.
 
+== tickets pr-state | you
+cargo xtask tickets pr-state <branch>
+    Print where <branch>'s pull request on origin stands, one word: open,
+    merged, closed or none. The open one, else the newest, never a fork's.
+    Shuyi Crew's watcher reads it (shuyi-crew.ron's land.pr_state).
+
+== tickets pr-wait | you
+cargo xtask tickets pr-wait <branch>
+    Block until <branch>'s open pull request changes (its state, a push, a
+    conflict, a finished check suite, a review or a comment) or 15 minutes
+    pass, over `gh event listen` (gh 2.108 or newer). Fails with no open pull
+    request, or a gh that can't listen (land.pr_wait).
+
+== tickets pr-ready | you
+cargo xtask tickets pr-ready <branch>
+    Print whether <branch>'s pull request can be merged now: ready, pending
+    or not-ready, and why. ready needs ci-result passed on the head commit,
+    every other check passed or skipped (CodeRabbit's never counts), no
+    conflict with main and no review thread open. A second line, settling,
+    says only GitHub's answer on the merge is behind (land.pr_ready).
+
 == tickets docs | you
 cargo xtask tickets docs <NNNN> [--limit N]
     Print the docs search's hits for ticket <NNNN>'s title (open or done),
@@ -419,6 +440,9 @@ cargo xtask crew-pin --check
     where the one before ended, and each of a section's N Shuyi Crew PRs
     has a row with a decision (`fixed: …`, `adopt → NNNN` naming a
     ticket, `nothing for the engine: …`).
+    It also fails unless shuyi-crew.ron's land is to: PullRequest with
+    host_checks: true and names pr_ready, pr_state and pr_wait, each a
+    command the light build has.
 
 == check-targets | you
 cargo xtask check-targets
@@ -451,7 +475,9 @@ cargo xtask check-publish [--order | --index | --bump [--rehearsal]]
     alone reads the done tickets since the last release tag, prints the
     next version they make (ADR-0264) and why, and holds the workspace's
     version to it: a patch that holds a break fails, and one that holds a
-    new feature warns. With --rehearsal a break warns too.
+    new feature warns. It also fails any new version while a bug that an
+    earlier release's text named is open, unless docs/decisions.md says
+    `Ships without:`. With --rehearsal a break and such a bug warn.
 
 == package-files | you | engine
 cargo xtask package-files

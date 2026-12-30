@@ -70,6 +70,11 @@ None.
   default way, so 4602's rule holds that it still plays with
   `shuyi-assets`' feature alone; if not, nothing to do (4602 does it).
 
+- **Either order with 4634** (sounds loaded while the game runs): if 4634
+  is done, its worker and its slices decode these bytes through the
+  mixer's decoder, and nothing goes back to a wait before the first frame;
+  if not, nothing to do (4634 changes when a load runs).
+
 **Out (do not do):**
 
 - The trait's default: ADR-0063 promises other backends a WAV.

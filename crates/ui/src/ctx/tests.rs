@@ -671,6 +671,25 @@ fn unreadable_settings_give_the_defaults_and_a_warning() {
 }
 
 #[test]
+fn an_unreadable_part_of_the_games_leaves_the_engines_settings_and_a_warning() {
+    let mut storage = MemoryStorage::new();
+    let saved = "(fullscreen:true,layout:Some(\"LeftHanded\"),game:(speed:\"fast\"))";
+    storage
+        .write(&ProfileId::FIRST.key(SETTINGS_KEY), saved)
+        .unwrap();
+    let mut c = launch(storage);
+    assert!(c.settings().fullscreen);
+    assert_eq!(c.saved_layout(), Some(LEFT_HANDED));
+    assert_eq!(c.settings().game, Prefs::default());
+    let warnings = c.take_warnings();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].starts_with("settings: the game's settings: unreadable: "),
+        "{warnings:?}"
+    );
+}
+
+#[test]
 fn a_failing_storage_leaves_the_defaults_and_a_warning_for_each() {
     let mut c = launch(failing());
     assert_eq!(c.player_keys(), &PlayerKeys::default());
