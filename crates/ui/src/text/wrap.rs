@@ -38,7 +38,9 @@ impl StyledText {
         let most = width.max(1);
         let mut rest = chars.as_slice();
         let mut lines = Vec::new();
-        loop {
+        // Every line takes a character or more, so no more lines than those:
+        // the loop ends whatever a step below takes.
+        for _ in 0..chars.len() {
             let plain: String = rest.iter().map(|&(c, _)| c).collect();
             // The next line of the rest, wrapped in `room` cells.
             let next = |room| {
@@ -46,7 +48,7 @@ impl StyledText {
                 Some(restyled(rest, &line))
             };
             let Some(whole) = next(most) else {
-                return lines;
+                break;
             };
             let fits = |(line, _): &(StyledText, &[_])| line.width(widths) <= most;
             let (line, left) = if fits(&whole) {
@@ -58,6 +60,7 @@ impl StyledText {
             lines.push(line);
             rest = left;
         }
+        lines
     }
 }
 
