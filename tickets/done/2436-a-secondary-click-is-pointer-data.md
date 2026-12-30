@@ -135,4 +135,7 @@ Deviations:
   moved in that poll. No ticket: it lasts one poll, and an action bound to
   `MouseRight` already behaves so.
 
+- `pointer.rs` joins `shuyi.ron`'s `key_files`: reading the right button's
+  events is part of the key pipeline, and the gesture it gives names no key.
+
 Follow-ups: none

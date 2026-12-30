@@ -5,7 +5,7 @@
 - **Related tickets:** 2436, 2415, 2421, 2416
 - **Amends:** ADR-0213 §1 (the right button is a key, and also the
   pointer's secondary click, with no action bound)
-- **Governs:** `crates/ui/src/input/pointer.rs`
+- **Governs:** `crates/ui/src/input/pointer.rs`, `shuyi.ron`
 
 ## Context
 
