@@ -54,7 +54,7 @@ None.
   `AwayFor(seconds)`, capped by game data. A clock set back gives 0. A
   replay with the same command gives the same hash; the core never reads
   the clock. One fact, not one long frame: a game spends the hours in
-  slices over several frames (3613's `TimedTurns`), and the docs page
+  slices over several frames (3616's `TimedTurns`), and the docs page
   says so. Wurmvor Idle's `session/mod.rs` is the case to fit: it spends
   a load's hours in slices of ten minutes, and it must be able to drop
   `clock.rs`'s reading at load.

@@ -1,18 +1,18 @@
 ---
 id: "3613"
-title: "A turn game's history is bounded by checkpoints of the live state, and TimedTurns drives time as one advance command a frame, a long one spread over frames"
+title: "A turn game's history is bounded by checkpoints of the live state"
 type: feature
 milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 3613 — A turn game's history is bounded by checkpoints of the live state, and TimedTurns drives time as an advance command
+# 3613 — A turn game's history is bounded by checkpoints of the live state
 
 ## Context
 
@@ -60,8 +60,8 @@ None.
 - Q1 [technical] Are point numbers absolute after old commands are dropped? | default: yes, with an offset | settled by agent: Scope, *The bounded history*
 - Q2 [fact] (needs Q1) Which users of `History::initial` need fixing? | default: none, `History` doesn't change | settled by doc: crates/core/src/history/tests.rs
 - Q3 [technical] (needs Q1) Is a bounded rewind's reach documented? | default: yes, `k` to `2k` | settled by agent: Scope, *The bounded history*
-- Q4 [technical] What does `TimedTurns` own? | default: no history; the sink and the merged record | settled by agent: Scope, *TimedTurns*
-- Q5 [technical] (needs Q4) Is only the record merged? | default: yes, checked by a test assertion | settled by agent: Scope, *TimedTurns*
+- Q4 [technical] What does `TimedTurns` own? | default: no history; the sink and the merged record | settled by agent: 3616, Scope
+- Q5 [technical] (needs Q4) Is only the record merged? | default: yes, checked by a test assertion | settled by agent: 3616, Scope
 
 ## Scope
 
@@ -92,25 +92,7 @@ None.
   read it too. The docs say a save holds up to two states.
 - `History` and its methods stay as they are.
 
-**TimedTurns**, `shuyi_ui::TimedTurns<R>`, beside `TickDriver`:
-
-- built from `fn(steps: u32) -> R::Command`, it applies one advance
-  command each frame with `FrameInput::ticks() > 0`;
-- consecutive advances merge in its record, through a game-given
-  `merge(a, b) -> Option<R::Command>` (`None`: keep both). A merged
-  record replays to the same final hash as the unmerged run;
-- commands from clicks pass through between advances, in order;
-- **a long advance is spent over frames.** The game hands it the steps
-  owed (2794's `AwayFor`, say) and a slice size. Each frame it applies
-  slices until a time budget is used, and always at least one. With no
-  clock (the Harness, tools, a replay) it applies one slice a frame, so
-  those runs stay exact. Live ticks wait until the owed steps are
-  spent. It reports the steps done and the total, for a progress bar.
-  The budget is measured by the backend, never by the rules;
-- it owns no history: it turns frames into commands for the game's
-  command sink and keeps the merged record. The live state is applied
-  each frame, and a debug assertion checks the merged record's replay
-  hash in tests.
+**TimedTurns** moved to 3616, before any code, as **Split** said.
 
 New public types follow ADR-0039.
 
@@ -125,19 +107,16 @@ New public types follow ADR-0039.
 
 **Estimated size:** about 1,500 lines (code 600, tests 650, docs 250).
 
-**Split:** split off `TimedTurns` with its long advance (steps 3–4, about
-900 lines) into a new ticket before any code, and point 3614's
-`blocked_by` at it.
+**Split:** `TimedTurns` with its long advance (steps 3–4, about 900
+lines) was split off into 3616 before any code, and 3614's `blocked_by`
+points at it.
 
 ## Implementation steps
 
 1. Read `History` and its tests, `TickDriver`, and `FrameInput::ticks`.
 2. Write `BoundedHistory` with its checked serde form, with property
    tests against a plain `History` of the same commands.
-3. Write `TimedTurns` with its merge and its long advance; read Wurmvor
-   Idle's `session/mod.rs` first.
-4. Add a Harness test of `TimedTurns`, and a docs section "A turn game
-   driven by time" in the book.
+3. (`TimedTurns`: 3616.)
 
 ## Acceptance criteria
 
@@ -169,6 +148,12 @@ New public types follow ADR-0039.
   replays.
 - Integration: a Harness test of `TimedTurns` with clicks between
   advances.
+
+## Progress
+
+- `BoundedHistory`, its tests, the postcard test in `shuyi-assets`, the
+  book's line and the split into 3616 are written. Next: the gates, the
+  API check, the archive.
 
 ## Completion notes
 

@@ -127,7 +127,7 @@ pub use ease::{Ease, Easing, Family, Lerp, Tween};
 pub use fx::{Fixed, Fx, FxRect, FxVec2};
 pub use grid::{Dir, Dir8, Grid, GridSizeError, Pos, TerrainId, TerrainNames, TileSet};
 pub use hash::{HashError, StateHash, state_hash};
-pub use history::{History, NoSuchPoint, Replayed};
+pub use history::{BoundedHistory, History, NoSuchPoint, Replayed};
 pub use made::{ContentHash, Made};
 pub use path::{
     Corners, Diagonals, PathOptions, Reach, StepError, StepErrorKind, TilePath, Topology,
@@ -174,15 +174,15 @@ pub mod prelude {
     pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
-        ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
-        Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness, Made, Move,
-        PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader,
-        ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError, Solver,
-        StateHash, StepError, StepErrorKind, StoryDecls, StoryState, TerrainId, TerrainNames,
-        TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween, check_no_dead_ends,
-        check_no_dead_ends_keyed, find_path, flow_field, flow_field_on, reachable, reachable_on,
-        reachable_with_stops, reachable_with_stops_on, solve, solve_keyed, state_hash, walk_cost,
-        walk_cost_on,
+        ActionId, Angle, Arena, Bag, BoundedHistory, ContentHash, Corners, Countdown, Diagonals,
+        Dir, Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness,
+        Made, Move, PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat,
+        SaveHeader, ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError,
+        Solver, StateHash, StepError, StepErrorKind, StoryDecls, StoryState, TerrainId,
+        TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween,
+        check_no_dead_ends, check_no_dead_ends_keyed, find_path, flow_field, flow_field_on,
+        reachable, reachable_on, reachable_with_stops, reachable_with_stops_on, solve, solve_keyed,
+        state_hash, walk_cost, walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

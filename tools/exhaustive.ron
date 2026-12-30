@@ -106,6 +106,12 @@
                 "shuyi_core::rng::SimRng", "shuyi_core::save::SaveHeader", "shuyi_core::search::Solver",
                 "shuyi_core::threat::GoalDistance", "shuyi_core::threat::Threats", "shuyi_core::timer::Countdown",
                 "shuyi_core::timer::Every", "shuyi_core::toy::Dot",
+
+                // A bounded history's fields keep rules (how many commands it
+                // holds, where its checkpoint is), so all are private and only
+                // its functions build one: a new field breaks no game.
+                "shuyi_core::BoundedHistory", "shuyi_core::history::BoundedHistory",
+                "shuyi_core::prelude::BoundedHistory",
             ],
             open: [
                 "shuyi_core::Balanced", "shuyi_core::Horizon", "shuyi_core::Persona", "shuyi_core::Ranked",
