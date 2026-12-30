@@ -407,42 +407,9 @@ fn sheet_of(
     for m in 1..16u8 {
         let made = picture(m)?;
         let at = super::sheet_rect((0, 0), size, m);
-        copy(&made, (0, 0), &mut sheet, (at.x, at.y), size);
+        sheet.blit(&made, (at.x, at.y));
     }
     Ok(sheet)
-}
-
-/// Copies the `size` pixels of `from` at `at` to `to` at `into`.
-fn copy(from: &Image, at: (u32, u32), to: &mut Image, into: (u32, u32), size: (u32, u32)) {
-    for y in 0..size.1 {
-        for x in 0..size.0 {
-            let pixel = from.pixel(at.0 + x, at.1 + y).unwrap_or([0; 4]);
-            super::put(to, (into.0 + x, into.1 + y), pixel);
-        }
-    }
-}
-
-/// `top` drawn over `under`, of its size: each pixel blended by `top`'s
-/// alpha (source over), in integers.
-fn over(under: &Image, top: &Image) -> Image {
-    let mut out = under.clone();
-    let (pixels, _) = out.rgba.as_chunks_mut::<4>();
-    for (to, from) in pixels.iter_mut().zip(top.rgba.as_chunks::<4>().0) {
-        let (a, b) = (u32::from(from[3]), u32::from(to[3]));
-        // The alpha, times 255: `255a + b(255 − a)`. It is exact without a
-        // case of its own: `top` opaque or `under` clear gives `top`, and
-        // `top` clear gives `under`; both clear stay as they are.
-        let alpha = 255 * a + b * (255 - a);
-        if alpha == 0 {
-            continue;
-        }
-        for (c, &f) in to.iter_mut().zip(from).take(3) {
-            let mixed = u32::from(f) * a * 255 + u32::from(*c) * b * (255 - a);
-            *c = u8::try_from((mixed + alpha / 2) / alpha).unwrap_or(u8::MAX);
-        }
-        to[3] = u8::try_from((alpha + 127) / 255).unwrap_or(u8::MAX);
-    }
-    out
 }
 
 impl Recipe {
@@ -577,11 +544,7 @@ impl Recipe {
             let what = format!("tile {id} of {tsx}");
             let mut cut = self.cut(image, path, (at, read.tile), &what, self.from.tsx)?;
             if let Some(clear) = read.clear {
-                for pixel in cut.rgba.as_chunks_mut::<4>().0 {
-                    if pixel[..3] == clear {
-                        pixel.fill(0);
-                    }
-                }
+                cut.key_out(clear);
             }
             Ok(cut)
         })
@@ -619,7 +582,11 @@ impl Recipe {
         }
         // Two across: `...#` over `#...`, and `..#.` over `.#..`.
         let pair = |under: usize, top: usize| match (&pictures[under], &pictures[top]) {
-            (Some(under), Some(top)) => Some(over(under, top)),
+            (Some(under), Some(top)) => {
+                let mut both = under.clone();
+                both.over(top, (0, 0));
+                Some(both)
+            }
             _ => None,
         };
         let across = [pair(8, 1), pair(4, 2)];
@@ -662,15 +629,17 @@ impl Recipe {
                 let rect = ImageRect::cell(cell, size, origin);
                 let what = format!("the kit's tile {cell:?}");
                 let at = ((rect.x, rect.y), size);
-                let tile = self.cut(image, path, at, &what, self.from.origin)?;
-                copy(&tile, corner(quarter), &mut picture, corner(place), half);
+                let tile = self.inside(image, path, at, &what, self.from.origin)?;
+                let (from, to) = (corner(quarter), corner(place));
+                let part = ImageRect::cell((0, 0), half, (tile.x + from.0, tile.y + from.1));
+                picture.blit_part(image, part, to);
             }
             Ok(picture)
         })
     }
 
     /// The `size` picture at `at` cut out of `image`, the picture at
-    /// `path`: `what`, written on the recipe's line `line`, for its error.
+    /// `path`, as [`inside`](Self::inside) checks it.
     fn cut(
         &self,
         image: &Image,
@@ -679,6 +648,23 @@ impl Recipe {
         what: &str,
         line: usize,
     ) -> Result<Image, String> {
+        let rect = self.inside(image, path, (at, size), what, line)?;
+        image
+            .crop(rect)
+            .ok_or_else(|| format!("{path}: {what} can't be cut"))
+    }
+
+    /// The rectangle of `size` pixels at `at`, if it lies inside `image`,
+    /// the picture at `path`: else the error of `what`, written on the
+    /// recipe's line `line`.
+    fn inside(
+        &self,
+        image: &Image,
+        path: &str,
+        (at, size): ((u32, u32), (u32, u32)),
+        what: &str,
+        line: usize,
+    ) -> Result<ImageRect, String> {
         let rect = ImageRect::cell((0, 0), size, at);
         if !image.info().holds(rect) {
             return Err(format!(
@@ -686,8 +672,6 @@ impl Recipe {
                 self.from.file, size.0, size.1, at.0, at.1, image.width, image.height,
             ));
         }
-        let mut cut = Image::filled(size.0, size.1, [0; 4]);
-        copy(image, (rect.x, rect.y), &mut cut, (0, 0), size);
-        Ok(cut)
+        Ok(rect)
     }
 }

@@ -86,12 +86,9 @@ None.
 - **Option rows:** `OptionRow::toggle(action)`, a row per `can_toggle`
   action ("Fast-forward: Hold / Toggle"); `OptionRow::repeat_speed()`;
   `OptionRow::chord_time()`. A game adds them to its options list.
-  **Either order with 2314:** if 2314 is done, `repeat_speed` and
-  `chord_time` are `OptionRow::choice` rows over a type each; if not,
-  they are written on `RowValue::choice`, and 2314 converts them.
-  `toggle(action)` names its action at run time, which `RowValue`'s
-  plain function pointers can't capture, so it needs a shape of its
-  own, chosen here.
+  **From 2314 (done):** `repeat_speed` and `chord_time` are
+  `OptionRow::choice` rows over a type each. `toggle(action)` names its
+  action at run time: rows hold closures, so its row captures it.
   **Either order with 2351:** if it is done, the English of the keys
   these rows name goes in the engine's `crates/ui/lang/en/ui.ron`; if
   not, in the toy's `en.ron`, and 2351 moves it. A `toggle(action)`

@@ -113,7 +113,7 @@ None.
 **Out (do not do):**
 - moving the engine's own screens' help lines onto `HelpBar`: write a
   ticket if it would shrink them;
-- the one-bit skins' help rows (engine#2371);
+- the one-bit look of the screens' help rows (2371, done; 4646);
 - any key name in code: every name still comes from the keymap.
 
 **Estimated size:** about 600 lines (code 220, tests 300, docs 80).

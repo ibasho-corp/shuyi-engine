@@ -1,0 +1,6 @@
+// Two years of crops.
+{
+    "turnip": (days: 4, note: "// not a comment"),
+    "turnip.plural": "turnips",
+    "melon": (days: 9), // year two
+}

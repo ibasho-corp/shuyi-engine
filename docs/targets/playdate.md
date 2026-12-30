@@ -197,7 +197,9 @@ file cost only during the load.
 
 Sounds and music play as they do on the PC, through the same player. The
 export bakes each file the game's `GameTools::audio` names, OGG Vorbis or WAV at
-44,100 Hz, to mono IMA ADPCM, about 22 KB a second:
+44,100 Hz, to mono IMA ADPCM, about 22 KB a second. It reads each file as the
+desktop does (`shuyi-sound`), so the WAVs are those the desktop plays: mono or
+stereo, integer samples of 8, 16, 24 or 32 bits, or float samples of 32.
 
 - **sounds** are in memory all the game, in `audio/` in the `.pdx`, and eight
   play at once: a ninth stops one of them, each in turn. Give the manifest
@@ -299,7 +301,10 @@ the budgets above stay as they are until a device is measured.
 - **Not measured on a device:** the profile's budgets are provisional.
 - **A card that is a picture** shows only its background, since the pack
   isn't read yet.
-- **The engine's own screens** wear their colour look through the pattern
-  map, and are cut off where they don't fit 15 rows.
+- **Some of the engine's own screens:** Key bindings, Profiles, name entry
+  and the layout picker wear their colour look through the pattern map,
+  and are cut off where they don't fit 15 rows. Options, the menus and the
+  questions have a look for this screen
+  ([ADR-0289](../adr/0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md)).
 - **A frame cap above 30:** the device runs at the profile's 30, whatever an
   options row says.

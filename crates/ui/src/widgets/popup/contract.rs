@@ -70,7 +70,7 @@ impl<G: GameData, T: Clone> Widget<G> for PopupMenu<T> {
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
         if let Some(view) = self.view() {
-            glyph::paint(paint.ctx, &view, buf);
+            glyph::paint_in_look(paint.ctx, &view, buf, &paint.look);
         }
     }
 }

@@ -77,7 +77,8 @@ None.
   check of every text against every font would warn about each language
   whose text is drawn in cells.
 - Fonts in the files of a game on the short path (4162 does it).
-- An order of fallbacks for each language, and a field in `lang.ron`.
+- An order of fallbacks for each language, and a field in `lang.ron` (4641
+  does both, after this).
 - Right-to-left and shaped scripts (2908, parked).
 
 **Estimated size:** about 700 lines (code 250, tests 380, docs 70).

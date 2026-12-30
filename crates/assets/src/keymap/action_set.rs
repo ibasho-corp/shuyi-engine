@@ -40,6 +40,14 @@ pub enum UiAction {
     /// While the game is paused, run one update of it: the debug view's
     /// step (ADR-0153). Only with debug tools on.
     DebugStep,
+    /// Save what is focused as a file the player keeps (the profiles
+    /// screen's export, ADR-0277).
+    Export,
+    /// Bring a file the player keeps back in (the profiles screen's
+    /// import, ADR-0277).
+    Import,
+    /// Open the folder the saves are in (the profiles screen's, ADR-0277).
+    OpenFolder,
 }
 
 impl UiAction {
@@ -227,6 +235,9 @@ impl ActionSet for UiAction {
             Self::Debug => "Debug",
             Self::DebugPause => "DebugPause",
             Self::DebugStep => "DebugStep",
+            Self::Export => "Export",
+            Self::Import => "Import",
+            Self::OpenFolder => "OpenFolder",
         }
     }
 
@@ -237,11 +248,11 @@ impl ActionSet for UiAction {
 
     /// The six must keep a key: the game can't be played without one.
     fn is_required(self) -> bool {
-        !self.is_debug()
+        Self::ALL.contains(&self)
     }
 
     fn is_rebindable(self) -> bool {
-        !self.is_debug()
+        Self::ALL.contains(&self)
     }
 
     fn group(self) {}
@@ -334,6 +345,19 @@ mod tests {
         assert_eq!(UiAction::for_ui(UiAction::Debug), None);
         assert!(!UiAction::Debug.is_required() && !UiAction::Debug.is_rebindable());
         assert!(!UiAction::Debug.is_repeatable());
+        // The three of the profiles screen (ADR-0277) are a game's to map:
+        // none is in the six, so no keymap file must name one.
+        for (action, name) in [
+            (UiAction::Export, "Export"),
+            (UiAction::Import, "Import"),
+            (UiAction::OpenFolder, "OpenFolder"),
+        ] {
+            assert_eq!(action.name(), name);
+            assert_eq!(UiAction::from_name(name), None, "not in ALL");
+            assert_eq!(action.ui(), Some(action));
+            assert!(!action.is_debug() && !action.is_required() && !action.is_rebindable());
+            assert!(!action.is_repeatable());
+        }
         for (action, name) in [
             (UiAction::DebugPause, "DebugPause"),
             (UiAction::DebugStep, "DebugStep"),

@@ -64,7 +64,7 @@ pub fn build(shots: &[Shot], every: u32, columns: Option<u32>) -> Result<Image, 
             (x, y + LABEL_TOP),
             x + cell_width,
         );
-        copy(&mut sheet, &shot.image, (x, y + LABEL_HEIGHT));
+        sheet.blit(&shot.image, (x, y + LABEL_HEIGHT));
     }
     Ok(sheet)
 }
@@ -134,15 +134,6 @@ impl Layout {
 fn default_columns(count: u32) -> u32 {
     let root = count.isqrt();
     if root * root < count { root + 1 } else { root }
-}
-
-/// Copies `image` into `sheet` with its top-left corner at `(x, y)`.
-fn copy(sheet: &mut Image, image: &Image, (x, y): (u32, u32)) {
-    let row = image.width as usize * 4;
-    for (dy, line) in (0..).zip(image.rgba.chunks_exact(row)) {
-        let at = index(sheet, x, y + dy);
-        sheet.rgba[at..at + row].copy_from_slice(line);
-    }
 }
 
 /// Where pixel `(x, y)` of `image` starts in its bytes.

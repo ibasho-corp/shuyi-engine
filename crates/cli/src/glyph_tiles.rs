@@ -29,6 +29,74 @@ pub fn tile_origin(rules: &GlyphTiles, index: usize) -> (u32, u32) {
     (i % columns * rules.tile, i / columns * rules.tile)
 }
 
+/// What a clear pixel (alpha 0) under a glyph becomes. A pixel that isn't
+/// clear blends towards the glyph's color by its coverage and keeps its
+/// alpha, under either rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Clear {
+    /// The glyph's color, with its coverage as the alpha: soft edges on a
+    /// piece drawn over the ground. What [`render`] does.
+    Cover,
+    /// It stays clear: only its color channels blend.
+    Keep,
+}
+
+/// Where [`render`] puts `count` glyphs of `atlas` in a square of `side`
+/// pixels whose top-left corner is `origin`: the top-left pixel of the
+/// first, centred, what is left over halved and rounded down. Glyphs that
+/// don't fit start at `origin` on the side they overrun.
+pub fn centered(origin: (u32, u32), side: u32, count: usize, atlas: &FontAtlasDef) -> (u32, u32) {
+    let wide = u32::try_from(count)
+        .unwrap_or(u32::MAX)
+        .saturating_mul(atlas.cell_w);
+    (
+        origin.0.saturating_add(side.saturating_sub(wide) / 2),
+        origin
+            .1
+            .saturating_add(side.saturating_sub(atlas.cell_h) / 2),
+    )
+}
+
+/// Stamps `glyphs` of the font atlas `atlas` (its picture `atlas_image`)
+/// onto `image` in `color`, side by side, the first one's top-left pixel at
+/// `at`. Each pixel blends by the atlas's alpha, `clear` saying what a clear
+/// one becomes; what falls outside the picture is left out. A glyph the
+/// atlas lacks fails before any is drawn.
+pub fn stamp_glyphs(
+    image: &mut Image,
+    at: (u32, u32),
+    glyphs: &[char],
+    color: [u8; 3],
+    atlas: &FontAtlasDef,
+    atlas_image: &Image,
+    clear: Clear,
+) -> Result<(), String> {
+    let cells = glyphs
+        .iter()
+        .map(|&glyph| {
+            atlas
+                .glyph_rect(glyph)
+                .ok_or_else(|| format!("the font has no '{glyph}'"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    for (i, cell) in (0..).zip(cells) {
+        let left = at.0.saturating_add(atlas.cell_w.saturating_mul(i));
+        for gy in 0..cell.h {
+            for gx in 0..cell.w {
+                let cover = atlas_image
+                    .pixel(cell.x + gx, cell.y + gy)
+                    .map_or(0, |[.., alpha]| alpha);
+                if cover > 0 {
+                    let to = (left.saturating_add(gx), at.1.saturating_add(gy));
+                    stamp_as(image, to, color, cover, clear);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Draws the tileset `rules` describes with the font atlas `atlas` (its
 /// picture `atlas_image`) and the colors of
 /// `palette`. Fails on a color the palette lacks, a glyph the atlas lacks,
@@ -71,41 +139,16 @@ pub fn render(
             let [red, green, blue] = color(bg)?;
             for py in y..y + rules.tile {
                 for px in x..x + rules.tile {
-                    set(&mut out, px, py, [red, green, blue, 255]);
+                    out.set_pixel(px, py, [red, green, blue, 255]);
                 }
             }
         }
         let fg = color(&tile.fg)?;
-        let left = x + (rules.tile - wide) / 2;
-        let top = y + (rules.tile - atlas.cell_h) / 2;
-        for (i, glyph) in (0..).zip(glyphs) {
-            let cell = atlas
-                .glyph_rect(glyph)
-                .ok_or_else(|| format!("tile {index}: the font has no '{glyph}'"))?;
-            for gy in 0..cell.h {
-                for gx in 0..cell.w {
-                    let cover = atlas_image
-                        .pixel(cell.x + gx, cell.y + gy)
-                        .map_or(0, |[.., alpha]| alpha);
-                    if cover > 0 {
-                        stamp(&mut out, left + i * atlas.cell_w + gx, top + gy, fg, cover);
-                    }
-                }
-            }
-        }
+        let at = centered((x, y), rules.tile, glyphs.len(), atlas);
+        stamp_glyphs(&mut out, at, &glyphs, fg, atlas, atlas_image, Clear::Cover)
+            .map_err(|e| format!("tile {index}: {e}"))?;
     }
     Ok(out)
-}
-
-fn index(image: &Image, x: u32, y: u32) -> Option<usize> {
-    (x < image.width && y < image.height)
-        .then(|| to_usize((u64::from(y) * u64::from(image.width) + u64::from(x)) * 4))
-}
-
-fn set(image: &mut Image, x: u32, y: u32, rgba: [u8; 4]) {
-    if let Some(at) = index(image, x, y) {
-        image.rgba[at..at + 4].copy_from_slice(&rgba);
-    }
 }
 
 /// Blends `(x, y)` of `image` towards `color` by `cover` (0 none, 255
@@ -118,7 +161,23 @@ fn stamp(image: &mut Image, x: u32, y: u32, color: [u8; 3], cover: u8) {
         let mix = |c: usize| blend(under[c], color[c], cover);
         [mix(0), mix(1), mix(2), under[3]]
     };
-    set(image, x, y, out);
+    image.set_pixel(x, y, out);
+}
+
+/// [`stamp`], but with [`Clear::Keep`] a clear pixel stays clear.
+fn stamp_as(image: &mut Image, (x, y): (u32, u32), color: [u8; 3], cover: u8, clear: Clear) {
+    match (clear, image.pixel(x, y)) {
+        (Clear::Keep, Some([red, green, blue, 0])) => {
+            let mixed = [
+                blend(red, color[0], cover),
+                blend(green, color[1], cover),
+                blend(blue, color[2], cover),
+                0,
+            ];
+            image.set_pixel(x, y, mixed);
+        }
+        _ => stamp(image, x, y, color, cover),
+    }
 }
 
 /// Channel `under` blended towards `over` by `cover`, rounded.
@@ -126,10 +185,6 @@ fn blend(under: u8, over: u8, cover: u8) -> u8 {
     let cover = u32::from(cover);
     let v = (u32::from(under) * (255 - cover) + u32::from(over) * cover + 127) / 255;
     u8::try_from(v).unwrap_or(u8::MAX)
-}
-
-fn to_usize(v: u64) -> usize {
-    usize::try_from(v).unwrap_or(usize::MAX)
 }
 
 /// The tileset of `rules`, read from the files they name under `root`.

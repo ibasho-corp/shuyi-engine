@@ -184,7 +184,7 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::text_speed(),
         OptionRow::new(
             "toy.speed",
-            RowValue::choice(
+            RowValue::<Toy>::choice(
                 |_| SPEEDS.to_vec(),
                 |ctx| usize::from(ctx.settings().game.speed),
                 |ctx, i| {
@@ -198,7 +198,7 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::show_frame_rate(),
         OptionRow::new(
             "options.row.theme",
-            RowValue::choice(
+            RowValue::<Toy>::choice(
                 |_| vec!["toy.theme.day", "toy.theme.night"],
                 |ctx| usize::from(ctx.settings().theme == Theme::Night),
                 |ctx, i| {
@@ -214,30 +214,30 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::flashing(),
         OptionRow::new(
             "options.row.layout",
-            RowValue::Action {
-                value: |ctx| {
+            RowValue::action(
+                |ctx| {
                     let layout = ctx.layout().map(|l| layout_picker::label(ctx, l));
                     Some(layout.unwrap_or_default().to_owned())
                 },
-                confirm: |ctx| RowAction::Open(Box::new(LayoutPickerScreen::change(ctx, &LEGEND))),
-                help: |_| options::HELP_OPEN,
-            },
+                |ctx| RowAction::Open(Box::new(LayoutPickerScreen::change(ctx, &LEGEND))),
+                |_| options::HELP_OPEN,
+            ),
         )
         .starting_group(),
         OptionRow::new(
             "options.row.key_bindings",
-            RowValue::Action {
-                value: |_| None,
-                confirm: |ctx| RowAction::Open(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS))),
-                help: |_| options::HELP_OPEN,
-            },
+            RowValue::action(
+                |_| None,
+                |ctx| RowAction::Open(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS))),
+                |_| options::HELP_OPEN,
+            ),
         ),
         OptionRow::language(),
     ];
     if ctx.game.level.is_some() {
         let level = OptionRow::<Toy>::new(
             "toy.level",
-            RowValue::choice(
+            RowValue::<Toy>::choice(
                 |_| SPEEDS.to_vec(),
                 |ctx| ctx.game.level.unwrap_or(0),
                 |ctx, i| {
@@ -251,11 +251,11 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
     }
     rows.push(OptionRow::new(
         "toy.locked",
-        RowValue::Action {
-            value: |_| Some("-".to_owned()),
-            confirm: |_| RowAction::Refuse(Some("toy.locked.message")),
-            help: |_| "options.help.none",
-        },
+        RowValue::action(
+            |_| Some("-".to_owned()),
+            |_| RowAction::Refuse(Some("toy.locked.message")),
+            |_| "options.help.none",
+        ),
     ));
     rows.push(OptionRow::restore_defaults().starting_group());
     rows
@@ -527,6 +527,18 @@ pub fn framed_by_kind(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook 
         framed.with_plate(Some(plate))
     } else {
         framed
+    }
+}
+
+/// [`framed_by_kind`] while the toy's speed is past its slowest, the
+/// engine's lines otherwise: a look that follows a setting, kept by
+/// [`GameData::apply_settings`] ([`Toy::applied`]). A hook for
+/// [`Toy::with_panel_look`].
+pub fn framed_when_fast(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+    if toy.applied.last().is_some_and(|&(speed, _)| speed > 0) {
+        framed_by_kind(toy, kind, look)
+    } else {
+        look
     }
 }
 

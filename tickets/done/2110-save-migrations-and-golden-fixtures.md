@@ -220,6 +220,11 @@ with no `Migrate` trait (ADR-0287). The text below is the plan.
   saved form of the game's own gets a `VERSION`, fixtures and a test that
   runs `check_saved_forms`. No part of the template has a settings file,
   so nothing else there changes.
+- **From 3254 (done):** `bundle::engine_checks`
+  (`crates/ui/src/storage/bundle/engine.rs`) refuses a settings record
+  whose `version` is past `SETTINGS_RECORD_VERSION` (1) and reads one
+  with none. The `()` form's `VERSION` here is what that constant follows,
+  and the key bindings' check reads `PlayerKeys` itself.
 - **From 4161 (done):** the engine writes its own settings for every game
   (ADR-0268, `crates/ui/src/settings/saved.rs`): the version, the fixtures
   and `Migrate` are on that one form, and a game's own part (`game`) keeps

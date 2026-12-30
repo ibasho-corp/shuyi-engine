@@ -11,10 +11,12 @@
 //! before a game had profiles into it ([`migrate`]).
 
 use crate::prelude::*;
+use alloc::collections::BTreeMap;
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::storage::bundle::entries_of;
 use crate::storage::{Storage, StorageError, is_valid_key};
 
 /// [`Storage`] key of the list of profiles, kept per computer.
@@ -483,14 +485,95 @@ impl ProfileStore {
         self.computer
     }
 
-    /// The computer's key for `key`, if both are valid.
-    fn full_key(&self, key: &str) -> Result<String, StorageError> {
-        let full = self.profile.key(key);
-        if is_valid_key(key) && is_valid_key(&full) {
-            Ok(full)
-        } else {
-            Err(StorageError::InvalidKey(key.to_owned()))
-        }
+    /// The storage of `profile`'s keys in `computer`, borrowed: to read,
+    /// write or delete another profile's than the one in use.
+    pub fn of(computer: &mut dyn Storage, profile: ProfileId) -> ProfileKeys<'_> {
+        ProfileKeys { computer, profile }
+    }
+
+    /// The profile's entries `keep` keeps, by key (without its prefix),
+    /// but the save bundle's own
+    /// ([`RESERVED_PREFIX`](crate::storage::bundle::RESERVED_PREFIX)):
+    /// what [`SaveBundle::new`](crate::storage::bundle::SaveBundle::new)
+    /// takes.
+    pub fn entries(
+        &self,
+        keep: impl Fn(&str) -> bool,
+    ) -> Result<BTreeMap<String, String>, StorageError> {
+        entries_of(self, keep)
+    }
+}
+
+/// The computer's key for `profile`'s `key`, if both are valid.
+fn full_key(profile: ProfileId, key: &str) -> Result<String, StorageError> {
+    let full = profile.key(key);
+    if is_valid_key(key) && is_valid_key(&full) {
+        Ok(full)
+    } else {
+        Err(StorageError::InvalidKey(key.to_owned()))
+    }
+}
+
+/// `keys` without `profile`'s prefix, those of no other profile.
+fn own_keys(profile: ProfileId, keys: &[String]) -> Vec<String> {
+    let prefix = profile.prefix();
+    keys.iter()
+        .filter_map(|key| key.strip_prefix(&prefix).map(str::to_owned))
+        .collect()
+}
+
+/// A [`ProfileStore`] that borrows the computer's storage
+/// ([`ProfileStore::of`]).
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct ProfileKeys<'a> {
+    computer: &'a mut dyn Storage,
+    profile: ProfileId,
+}
+
+impl ProfileKeys<'_> {
+    /// The profile whose keys this reads and writes.
+    pub fn profile(&self) -> ProfileId {
+        self.profile
+    }
+
+    /// [`ProfileStore::entries`], of this profile.
+    pub fn entries(
+        &self,
+        keep: impl Fn(&str) -> bool,
+    ) -> Result<BTreeMap<String, String>, StorageError> {
+        entries_of(self, keep)
+    }
+}
+
+// As `ProfileStore`'s: each method of the trait forwarded.
+#[warn(clippy::missing_trait_methods)]
+impl Storage for ProfileKeys<'_> {
+    fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
+        self.computer.read(&full_key(self.profile, key)?)
+    }
+
+    fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
+        let full = full_key(self.profile, key)?;
+        self.computer.write(&full, value)
+    }
+
+    fn delete(&mut self, key: &str) -> Result<(), StorageError> {
+        let full = full_key(self.profile, key)?;
+        self.computer.delete(&full)
+    }
+
+    fn list(&self) -> Result<Vec<String>, StorageError> {
+        Ok(own_keys(self.profile, &self.computer.list()?))
+    }
+
+    fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
+        self.computer.read_previous(&full_key(self.profile, key)?)
+    }
+
+    fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
+        let full = full_key(self.profile, key)?;
+        self.computer.restore_previous(&full)
     }
 }
 
@@ -499,34 +582,29 @@ impl ProfileStore {
 #[warn(clippy::missing_trait_methods)]
 impl Storage for ProfileStore {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-        self.computer.read(&self.full_key(key)?)
+        self.computer.read(&full_key(self.profile, key)?)
     }
 
     fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
-        let full = self.full_key(key)?;
+        let full = full_key(self.profile, key)?;
         self.computer.write(&full, value)
     }
 
     fn delete(&mut self, key: &str) -> Result<(), StorageError> {
-        let full = self.full_key(key)?;
+        let full = full_key(self.profile, key)?;
         self.computer.delete(&full)
     }
 
     fn list(&self) -> Result<Vec<String>, StorageError> {
-        let prefix = self.profile.prefix();
-        let keys = self.computer.list()?;
-        Ok(keys
-            .iter()
-            .filter_map(|key| key.strip_prefix(&prefix).map(str::to_owned))
-            .collect())
+        Ok(own_keys(self.profile, &self.computer.list()?))
     }
 
     fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
-        self.computer.read_previous(&self.full_key(key)?)
+        self.computer.read_previous(&full_key(self.profile, key)?)
     }
 
     fn restore_previous(&mut self, key: &str) -> Result<(), StorageError> {
-        let full = self.full_key(key)?;
+        let full = full_key(self.profile, key)?;
         self.computer.restore_previous(&full)
     }
 }

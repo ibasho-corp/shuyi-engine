@@ -10,7 +10,8 @@
 //! 2. an `actions/cache` step, which saves on every ref, or an
 //!    `actions/cache/save` step whose `if:` doesn't hold [`DEFAULT_BRANCH`]
 //!    as one of its top-level `&&` terms (an `if:` with a top-level `||`
-//!    fails, as it may save on another ref);
+//!    fails, as it may save on another ref), but the mutants' outcome list
+//!    of a pull request, a few KB under [`OUTCOMES_KEY`] (ADR-0281);
 //! 3. a `Swatinem/rust-cache` step whose `workspaces:` names a matrix value
 //!    (`matrix.<name>` or `matrix['<name>']` inside a `${{ }}`) that its
 //!    effective key doesn't name the same way: `shared-key:`
@@ -72,6 +73,9 @@ mod downloads;
 mod expr;
 mod install;
 mod macos;
+// Ticket 3547's: the mutants workflow a game calls, and its outcome cache.
+#[cfg(test)]
+mod mutants;
 // Ticket 4247's guard: a test, so only built for tests.
 #[cfg(test)]
 mod packages;
@@ -92,6 +96,11 @@ pub const SAVE_IF: &str = "${{ github.ref == format('refs/heads/{0}', \
 const RUST_CACHE: &str = "Swatinem/rust-cache";
 const CACHE: &str = "actions/cache";
 const CACHE_SAVE: &str = "actions/cache/save";
+
+/// The start of the `key:` of the mutants' outcome list, and its `path:`
+/// (ADR-0281).
+const OUTCOMES_KEY: &str = "mutants-outcomes-";
+const OUTCOMES_PATH: &str = "mutants-outcomes";
 
 /// Checks the repository at `root` and returns every error (empty means
 /// clean).
@@ -162,7 +171,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
                     "{at}: `{CACHE}` saves on every ref; restore with \
                      `{CACHE}/restore` and save with `{CACHE_SAVE}` under `if: {DEFAULT_BRANCH}`"
                 )),
-                CACHE_SAVE => {
+                CACHE_SAVE if !saves_outcomes(with) => {
                     let condition = step.get("if").and_then(text_of).unwrap_or_default();
                     if let Err(why) = saves_on_default_branch_only(&condition) {
                         errors.push(format!("{at}: {why}"));
@@ -173,6 +182,17 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
         }
     }
     errors
+}
+
+/// Whether an `actions/cache/save` step's `with:` saves the mutants' outcome
+/// list and nothing else: the one cache a run saves off the default branch.
+fn saves_outcomes(with: Option<&Mapping>) -> bool {
+    let text = |key: &str| {
+        with.and_then(|with| with.get(key))
+            .and_then(text_of)
+            .unwrap_or_default()
+    };
+    text("path") == OUTCOMES_PATH && text("key").starts_with(OUTCOMES_KEY)
 }
 
 /// Whether `display`, a path from the root, is a composite action's file
@@ -614,6 +634,20 @@ mod tests {
         ));
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("top-level `||`"), "{found:?}");
+    }
+
+    #[test]
+    fn the_mutants_outcome_list_alone_is_saved_off_the_default_branch() {
+        let save = |path: &str, key: &str| {
+            errors(&format!(
+                "- uses: actions/cache/save@0000 # v6\n  with:\n    path: {path}\n    key: {key}"
+            ))
+            .len()
+        };
+        assert_eq!(save("mutants-outcomes", "mutants-outcomes-pr7-run1-1"), 0);
+        assert_eq!(save("target", "mutants-outcomes-pr7"), 1, "another path");
+        assert_eq!(save("mutants-outcomes", "mutants-pr7"), 1, "another key");
+        assert_eq!(save("mutants-outcomes", "x-mutants-outcomes-"), 1);
     }
 
     #[test]
