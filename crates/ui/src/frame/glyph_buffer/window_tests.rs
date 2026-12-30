@@ -87,6 +87,23 @@ fn a_wide_character_the_window_cuts_is_a_space() {
     // From the second half of the first to the first half of the last.
     b.blit_window(&source, Rect::new(1, 1, 4, 1), 1, 0);
     assert_eq!(rows(&b)[0], format!("  あ{CONTINUATION}  "));
+    // One cut in the window's second row only, where no other cell of the
+    // source is a second half.
+    let mut source = buf(6, 3).with_widths(CellWidths::wide(['あ']));
+    source.print(0, 2, "abcあ", INK, PAPER);
+    let mut b = wide(4);
+    b.blit_window(&source, Rect::new(1, 1, 3, 2), 0, 0);
+    assert_eq!(rows(&b), ["    ", "bc  "]);
+}
+
+#[test]
+fn a_window_from_a_lower_row_moves_its_hits_and_caret_up() {
+    let mut b = buf(6, 4);
+    // `fg` / `jk`, to the cell (3, 2).
+    b.blit_window(&letters(), Rect::new(1, 1, 2, 2), 3, 2);
+    let hit = Rect::new(24, 32, 12, 16);
+    assert_eq!(b.hits(), [Hit::new(hit, WidgetKey(3), 5)]);
+    assert_eq!(b.text_caret(), Some((4, 2)));
 }
 
 proptest! {

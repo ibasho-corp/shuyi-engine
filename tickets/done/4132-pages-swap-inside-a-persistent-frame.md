@@ -195,7 +195,7 @@ text caret.
 - The book's page was at its cap of words: the passage on `PageHost` took the
   place of some of the level select's and the context menu's.
 
-Size: 2,012 counted lines, more than half of them tests; the parts past the split point (the Back history, the action merge) were finished and tested with the host.
+Size: 2,028 counted lines, more than half of them tests; the parts past the split point (the Back history, the action merge) were finished and tested with the host.
 Guard: `every_method_of_screen_is_passed_on_or_the_hosts_own` fails on a method added to `Screen` that `PageHost` neither passes on nor lists as its own.
 Coordinated: 2436, 3205, 3251 and 4162 share `games-and-screens.md`, and 4162 the `shuyi-screen` skill too (whoever lands second merges); 3613, 3784 and 3852 told at the start, no answer.
 Follow-ups: none

@@ -209,10 +209,9 @@ impl Screen<Data> for Leave {
 /// two rows, with `simulate` run every frame for the fixed steps passed.
 pub fn hub(plan: &Plan, mut simulate: impl FnMut(&mut Ctx<Data>, u32) + 'static) -> PageHost<Data> {
     PageHost::new(
-        |console| {
-            let (cols, rows) = (i32::from(console.cols), i32::from(console.rows));
-            PageLayout::new((0, 2), Rect::new(14, 2, cols - 14, rows - 2))
-        },
+        // The menu from the cell (0, 2), the page in the rest of the 48 by
+        // 24 cells.
+        |_| PageLayout::new((0, 2), Rect::new(14, 2, 34, 22)),
         "hub.garden",
         Box::new(GardenScreen::new(plan)),
     )
