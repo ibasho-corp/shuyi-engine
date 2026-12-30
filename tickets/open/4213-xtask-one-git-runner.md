@@ -71,8 +71,8 @@ the test-only `gates::ci_jobs`).
   run its tests with and without `--no-default-features`.
   `crates/xtask/src/refs.rs` (moved from `shuyi-cli` by 3963) runs git
   with an identity in its environment: an allowed-list entry.
-- 3448 moves the ticket lint into a light `shuyi-process` crate, with
-  git behind a trait. 3546 routes `crates/cli`'s runners through
+- The ticket lint is to move into Shuyi Crew (`D-2026-12-30.1`), so no
+  `shuyi-process` crate holds git's runner. 3546 routes `crates/cli`'s runners through
   `shuyi_cli::tools` and keeps the changed-files readers apart "on
   purpose": the table above is why one reader is wanted, with each
   caller taking the columns it needs.
@@ -144,11 +144,7 @@ None.
 - **Either order with 4298:** if 4298 is done, `cargo xtask contract` takes
   its base from `pr_base`: move that call and its allowed entry with the
   others; if not, nothing to do (4298 uses `default_base`).
-- **Either order with 3448:** if 3448 is done, the lint and its git
-  trait live in `shuyi-process`, which the light build depends on: put
-  the one git runner and `changed` there beside them, and xtask calls
-  them; if not, they go in `crates/xtask/src/git.rs`, and 3448 moves
-  them with the lint.
+- The one git runner and `changed` go in `crates/xtask/src/git.rs`.
 - **Either order with 3546:** 3546 routes only `crates/cli`'s copies
   through `shuyi_cli::tools`, in either order, and gives xtask its own
   `gh.rs` over `api::Runner`; make xtask's `git.rs` here either way.
@@ -159,8 +155,8 @@ None.
 
 **Out (do not do):**
 - xtask's light build and its callers: 3963 (done).
-- Moving the lint into a crate of its own: 3448. `pr-size` and the gates
-  runner: 3449.
+- Moving the lint, `pr-size` and the gates runner: Shuyi Crew's
+  (`D-2026-12-30.1`).
 - `crates/cli`'s own git, gh and process runners: 3546.
 - The `gh` runners (3546 lists them).
 - Changing what any command checks or prints, beyond the *Behaviour*

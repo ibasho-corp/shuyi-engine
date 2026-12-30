@@ -236,7 +236,7 @@ None.
 - The flag parsers themselves (3451 does them).
 - The readers of a ticket id from a PR title, a branch or a ticket's
   sections, and `is_four_digits` itself (3911 does them).
-- Moving pr-size and its `thousands` into `shuyi-process` (3449 does it).
+- Moving pr-size and its `thousands`: Shuyi Crew's (`D-2026-12-30.1`).
 
 **Estimated size:** about 1,200 lines changed (550 removed, 650 added,
 tests included), estimated from the steps.

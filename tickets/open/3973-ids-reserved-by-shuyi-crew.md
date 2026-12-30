@@ -174,10 +174,9 @@ None.
   - **From 3963 (done):** `refs` is `crates/xtask/src/refs.rs`:
     delete it and its tests. No `Breaking:` line: 3963 took it out of
     `shuyi-cli` already.
-  - **Either order with 3448:** if 3448 is done, the engine's
-    reservation check is a hook it passes to `shuyi-process`'s lint:
-    replace that hook's body with the `id check` call above. If not,
-    replace `tickets/reserved.rs`, and 3448 makes that call its hook.
+  - **The reservation check** is `tickets/reserved.rs`: replace it with
+    the `id check` call above. No `shuyi-process` crate is made
+    (`D-2026-12-30.1`).
 - **The docs:** `tickets/README.md` (*Numbering*: the refs' names and
   the guard), `write-ticket` step 2 and `write-adr` step 1 (where they
   name `refs/shuyi/ids/`), `docs/ticket-commands.md` (*`next-id`*: Shuyi
@@ -199,8 +198,8 @@ None.
 - The `crew` job's path filter (3961). This ticket's guard runs in the
   `tickets` job, which runs on every PR, and reads the program from
   `cargo xtask crew`.
-- The ticket lint's other checks, and moving the lint into a crate
-  (3448).
+- The ticket lint's other checks, and moving the lint into
+  Shuyi Crew (`D-2026-12-30.1`).
 
 **Estimated size:** about 2,700 counted lines (added: code 550, tests
 650, docs and config 250; removed: about 1,250, the allocator and its

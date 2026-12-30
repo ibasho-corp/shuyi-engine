@@ -3683,7 +3683,7 @@ ok lets get few more candidates". Offered eighteen short names, he chose
   asks for one here as a ticket, the way the game does. The engine's own
   ticket tools (`cargo xtask next-id`, the ticket lint, `tickets
   footprint`, `conflicts`, `doubt`, `check-merges`, the ADR index bot)
-  stay in the engine and keep changing there. **Narrowed by:** D-2026-12-12.1.
+  stay in the engine and keep changing there. **Narrowed by:** D-2026-12-12.1, D-2026-12-30.1.
 - **What still holds:** `D-2026-12-03.17` (crew) the decisions of 2026-11-28 (the north star),
   2026-12-02 and 2026-12-03 on the studio carry into Shuyi Crew: Visions
   of Shuyi and the engine stay its first users, harnesses first at tier
@@ -4737,3 +4737,27 @@ is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and
 calls one ready (ticket 4740). `cargo xtask crew-pin --check` fails without
 any of them. Shuyi Crew turning its watcher on by default is planned for its
 0.4.0, which isn't released; the engine's profile doesn't wait for it.
+
+## 2026-12-30: the ticket checker, the PR size check and the pre-push checks move into Shuyi Crew
+
+Source: Nick, in a Claude Code session on 2026-12-30. Asked who should get
+the engine's repository tools (3448), whose copies here and in Visions of
+Shuyi keep drifting apart: Shuyi Crew, every game through `cargo shuyi`,
+or nobody, each repository keeping its own copy:
+
+> "for the ticket lint, shuyi process crate --
+>
+> Option 1: the ticket checker, PR size check and pre-push checks move into
+> Shuyi Crew, and each project keeps its own limits and lists in its
+> shuyi-crew.ron. The Crew main chat writes the Crew tickets, so don't
+> write those. Drop 3448 and 3449 once they exist."
+
+**Rules:**
+
+- **Shuyi Crew has the process tools.** `D-2026-12-30.1` (crew, process)
+  The ticket checker, the PR size check and the pre-push checks move into
+  Shuyi Crew, and each project keeps its own limits and lists in its
+  `shuyi-crew.ron`. The engine ships none of them to games.
+- **3448 and 3449 are dropped once Shuyi Crew's tickets for this exist.**
+  `D-2026-12-30.2` (crew, parking) Nobody works either one meanwhile. Shuyi
+  Crew's main chat writes its tickets, not a session of the engine's.

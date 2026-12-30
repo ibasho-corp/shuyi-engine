@@ -62,9 +62,8 @@ is replaced by `cargo xtask engine-lint` here; if not, 3979 drops its
 lint-step change (this ticket supersedes it) and keeps the MCP server's
 feature alignment.
 
-**Either order with 3448:** if 3448 is done, `shuyi-process` is a second
-light crate; this one stays separate (the engine lint is not the ticket
-lint); if not, nothing to do.
+The ticket lint isn't part of this: it moves into Shuyi Crew
+(`D-2026-12-30.1`), and the engine lint stays here.
 
 **Either order with 3517:** if 3517 is done, the modules move out of
 `shuyi-cli` after its split and the re-exports go in whichever crate holds

@@ -232,9 +232,8 @@ feature (`pr-title` is a light command), and that test already allows
 it.
 
 **Out (do not do):**
-- Moving pr-size's counting and its hook into `shuyi-process` (3449 does
-  it). `pr_step` stays in xtask, as that crate may not depend on
-  `shuyi-guard` (3448's limit), and passes the step and its directory in.
+- Moving pr-size's counting and its hook: Shuyi Crew's
+  (`D-2026-12-30.1`). `pr_step` stays in xtask here.
 - `git -C <dir> commit`, which `pr_step` doesn't see today either.
 - How many entries `.claude/settings.json` has for these hooks, and when
   they fire.

@@ -80,7 +80,7 @@ None.
 **Out (do not do):**
 - Skipping the base run when the failure names a file the branch changed:
   3594 does it. It hides part of this bug and leaves the rest.
-- The runner's move to another crate (3449), and running the fast gates at
+- The runner's move into Shuyi Crew (`D-2026-12-30.1`), and running the fast gates at
   the same time (4209).
 - Building main's own xtask for the base run: a build per failure.
 

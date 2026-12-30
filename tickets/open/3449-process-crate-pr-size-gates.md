@@ -14,6 +14,13 @@ completed:
 
 # 3449 — pr-size, its commit hook and the gates runner in `shuyi-process`
 
+> **Not to be worked: it is dropped once Shuyi Crew's tickets exist**
+> (`D-2026-12-30.1`, `D-2026-12-30.2`). Nick chose Shuyi Crew for the ticket
+> checker, the PR size check and the pre-push checks, with each project's
+> limits and lists in its `shuyi-crew.ron`. Shuyi Crew's main chat writes
+> those tickets. No `shuyi-process` crate is made; the text below is the
+> plan it replaces.
+
 ## Context
 
 This is the second half of 3448, found by the redundancy sweep of
@@ -32,9 +39,9 @@ engine's runner (`crates/xtask/src/gates.rs`, engine 2054) into the game.
 So the game has its own copy of both, and only pr-size still differs
 enough to need a decision.
 
-**3448's answer decides this ticket too.** If Nick picks Shuyi Crew there,
-delete this ticket and 3448 together, after game#1423 (which has
-engine#3449 in its `blocked_by`) waits on the Shuyi Crew ticket instead.
+**3448's answer decided this ticket too.** Nick picked Shuyi Crew: this
+ticket and 3448 are deleted together, after game#1423 (which has
+engine#3448 in its `blocked_by`) waits on the Shuyi Crew ticket instead.
 
 **What stays per repository.** The game's pr-size has rules the engine
 lacks: the moved-marker warnings (`changed_lines`, `touches`,
@@ -42,13 +49,11 @@ lacks: the moved-marker warnings (`changed_lines`, `touches`,
 keeps its own list of gates, read from its own `ci.yml` and
 `changes.yml`.
 
-**Either order with 4209:** if 4209 is done, move its concurrent fast-gates pool with the gates runner; if not, 4209 puts the pool where the runner then is.
-
 Amended 2026-12-28 (game#1604): the runner may remember a gate that passed.
 
 ## Nick input
 
-None. 3448 asks Nick whether games get these tools.
+None. Nick answered in 3448: Shuyi Crew has these tools (`D-2026-12-30.1`).
 
 ## Scope
 

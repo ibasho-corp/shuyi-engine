@@ -59,7 +59,7 @@ None.
   `check-modules` run (4270 does it).
 - The test that ties each gate's steps to its job, and the other gates'
   drift (wasm, site, templates, the `tickets` job): 3560.
-- Moving the runner (3449) and running gates at the same time (4209).
+- Moving the runner into Shuyi Crew (`D-2026-12-30.1`) and running gates at the same time (4209).
 - Reading a gate's steps from `ci.yml`: a job's container, its matrix and
   its env don't fit a local run.
 

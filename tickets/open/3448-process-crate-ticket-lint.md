@@ -8,11 +8,18 @@ model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: in-progress
 blocked_by: []
-nick_input: decision
+nick_input: none
 completed:
 ---
 
 # 3448 — A light `shuyi-process` crate: the ticket lint, set up per repository
+
+> **Not to be worked: it is dropped once Shuyi Crew's tickets exist**
+> (`D-2026-12-30.1`, `D-2026-12-30.2`). Nick chose Shuyi Crew for the ticket
+> checker, the PR size check and the pre-push checks, with each project's
+> limits and lists in its `shuyi-crew.ron`. Shuyi Crew's main chat writes
+> those tickets. No `shuyi-process` crate is made; the text below is the
+> plan it replaces.
 
 ## Context
 
@@ -89,8 +96,6 @@ out of its xtask (game#0188) so that the commit hooks build in seconds.
 `shuyi-cli` is too heavy for it. So the shared code goes in a new crate
 whose only dependencies are `serde`, `serde_norway` and `serde_json`.
 
-**Either order with 4203:** if 4203 is done, `shuyi-cli-base` (the engine lint and the other engine-free modules of `shuyi-cli`) stays a separate light crate from `shuyi-process`; if not, nothing to do.
-
 Amended 2026-12-22 (audit): the names of pr-size's function and 4203's crate follow the code and that ticket.
 
 ## Nick input
@@ -119,7 +124,8 @@ replaces three, and the engine ships nothing its games don't play with.
 - Q1 [product] May the engine ship its repository-process tools (the
   ticket lint here, pr-size and the gates runner in 3449) to every game?
   Or do they go to Shuyi Crew, or stay the engine's own?
-  | default: Shuyi Crew (option 2) | open
+  | default: Shuyi Crew (option 2) | settled by nick:
+  2026-12-30: the ticket checker, the PR size check and the pre-push checks move into Shuyi Crew
 - Q2 [fact] Does Shuyi Crew already offer a ticket lint to the projects
   that use it? | default: yes, as option 2 says | settled by doc:
   Shuyi Crew's `xtask/src/ticket_lint.rs`: no. It is that repository's
@@ -131,14 +137,12 @@ replaces three, and the engine ships nothing its games don't play with.
 
 ## Progress
 
-- Orientation done (2026-12-30), no code written. Every branch of the
-  work depends on Q1 (option 2 deletes this ticket), so it waits for
-  Nick. Next: record his answer in `docs/decisions.md` (`ask-nick`),
-  then for 1 or 3 size the move again (the lint is 3,910 lines in
-  `crates/xtask/src/tickets.rs` with its tests, and more in `tickets/*.rs`;
-  the 1,400 estimate looks low), run `shuyi-crew announce 3448 --json`,
-  and start step 1. For 2, write the Shuyi Crew ticket and follow 3449's
-  note on deleting both.
+- 2026-12-30: Nick answered Q1 (option 2 above: Shuyi Crew). Recorded in
+  `docs/decisions.md`, and the open tickets that named 3448 or 3449 say so.
+  No code was written. Searched Shuyi Crew's open tickets and pull requests
+  that day: none covers this yet. Next, once they exist: name them in the
+  decision, have game#1423 (`blocked_by: engine#3448`) wait on them
+  instead, delete 3448 and 3449, and open one pull request from this branch.
 
 ## Scope
 
@@ -188,20 +192,11 @@ replaces three, and the engine ships nothing its games don't play with.
   one place. The engine's `next-id` stays in xtask, and 3973 moves it
   and the reservation guard onto Shuyi Crew's `id`. The game's half
   (taking Shuyi Crew's `id` instead of a port) is game#1423's to
-  settle. **Either order with 3973's follow-up** (3973 keeps
-  `tickets/reserved.rs` as the guard while old branches still reserve,
-  and files the follow-up that removes it): if that follow-up is done,
-  the engine's reservation hook is its call of `shuyi-crew id check`, and
-  `tickets/reserved.rs` is gone; if not, the hook is
-  `tickets/reserved.rs`, and the follow-up replaces the hook's body.
+  settle.
 - **From 3963 (done):** xtask has a light build (`cargo xtask-process`,
   ADR-0236), which the lint's new crate joins, and `refs` is in
   `crates/xtask/src/refs.rs`: leave it in xtask. xtask's one git runner
-  and `changed` are 4213's. **Either order with 4213:** if 4213 is done,
-  its one git runner and `changed` sit in `crates/xtask/src/git.rs`:
-  move them into `shuyi-process` with the lint (behind the crate's git
-  trait); if not, nothing to do (4213 puts them beside the lint in
-  `shuyi-process`).
+  and `changed` are 4213's.
 
 ## Implementation steps
 
