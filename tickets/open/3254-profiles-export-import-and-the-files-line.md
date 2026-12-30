@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -157,6 +157,11 @@ None.
   the four checks.
 - Snapshot / integration: the screen with the place line and the help
   line naming export and import, on the headless harness.
+
+## Progress
+
+- Steps 1-3 done (`ProfileStore::of`/`entries`, `storage/export.rs`, `engine_checks`, `FormatCheck::reading`, `Offered` moved into `shuyi_ui`, `UiAction::{Export, Import, OpenFolder}` with ADR-0277 to write). Next: the screen (step 4), tests, ADR, docs.
+- Shared files (other runs): `skills/shuyi-screen/SKILL.md` (3205, 2766), `saves-and-settings.md` (2794, 3283); each only adds.
 
 ## Completion notes
 

@@ -191,6 +191,11 @@ pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
     (settings, warnings)
 }
 
+/// Why `text` isn't a settings record: the engine's fields alone.
+pub(super) fn check(text: &str) -> Result<(), String> {
+    value::<Record>(unnamed(text)).map(|_| ())
+}
+
 /// The value of one of the game's parts.
 fn of_part<T: DeserializeOwned>(part: &RawValue) -> Result<T, String> {
     value(part.get_ron())

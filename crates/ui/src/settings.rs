@@ -514,6 +514,12 @@ impl<S: GameSettings> Settings<S> {
     }
 }
 
+/// Why `text` isn't a record of the engine's settings, if it isn't: the
+/// engine's own fields only, whatever the game's theme and settings hold.
+pub(crate) fn check_record(text: &str) -> Result<(), String> {
+    saved::check(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
