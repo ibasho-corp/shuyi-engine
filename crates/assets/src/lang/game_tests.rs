@@ -6,7 +6,7 @@ use super::*;
 use crate::bundle::{Bundle, Layer};
 use crate::dialogue::DialogueLimits;
 use crate::dialogue::NoTokens;
-use crate::format::Formats;
+use crate::format::{Formats, TextFormat};
 use crate::pack::{Bake, Pack, Packed};
 
 const EN: &str = "{\n    \"title.name\": \"Demo\",\n    \"title.help\": \"Leave\",\n}\n";
@@ -270,6 +270,9 @@ fn the_line_of_an_entry_is_its_keys_not_a_text_that_reads_the_same() {
 
 #[test]
 fn the_english_format_checks_each_text_as_a_message() {
+    // One format by its id, whether it keeps the places or not.
+    assert_eq!(TextFormat::id(&EnglishRon::new()), "ron");
+    assert_eq!(TextFormat::id(&formats::PlacedEnglishRon), "ron");
     let mut formats = Formats::new();
     formats.register(EnglishRon::new()).unwrap();
     let load = |text| formats.load::<English>(&bundle(&[("en.ron", text)]), "en.ron");

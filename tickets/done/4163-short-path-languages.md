@@ -232,4 +232,4 @@ Nick input: None.
 Coordinated: 3811 (it owns `load_with` and the kept formats in `ui/src/basic.rs`; whoever lands second joins `load_in` and it, as above)
 Coordinated: 3848, 3852 (`docs/formats.md`), 2323 (`skills/shuyi-screen/SKILL.md`): whoever lands second keeps both
 Coordinated: 3345, 3447, 4185 told, no overlap answered
-Follow-ups: none
+Follow-ups: 4747 (CI: a reuse hides failed mutants, found on this pull request)
