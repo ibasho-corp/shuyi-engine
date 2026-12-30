@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 2354 — A grid cursor
@@ -194,34 +194,34 @@ ADR-0039: `GridCursor` has private fields and constructors, as
 
 ## Acceptance criteria
 
-- [ ] On rows of 13, 13, 13, 13 and 5 cells with wrap, `GridCursor`
+- [x] On rows of 13, 13, 13, 13 and 5 cells with wrap, `GridCursor`
       goes Left from (0, 0) to (0, 12), Up to (4, 4) and Right to
       (4, 0), as `NameEntry` does today (unit test).
-- [ ] With `GoalColumn::Keep`, a move through a row of one cell and
+- [x] With `GoalColumn::Keep`, a move through a row of one cell and
       back returns to the column chosen before; with `GoalColumn::Clamp`
       it stays on the clamped one (unit tests).
-- [ ] A disabled cell is skipped across and down, and a row with no
+- [x] A disabled cell is skipped across and down, and a row with no
       enabled cell or of width 0 is skipped (unit tests).
-- [ ] Property: over random widths (0 to 8 rows, 0 to 6 cells each),
+- [x] Property: over random widths (0 to 8 rows, 0 to 6 cells each),
       random enabled cells and random steps after a `settle`, nothing
       panics, `enabled` is never called on a cell that doesn't exist,
       the focus is on an enabled cell whenever the grid has one, and
       `window(k)` for a random `k` contains the focus's row.
-- [ ] Property: on a full grid of `h` rows of `w` cells, `w` steps Left
+- [x] Property: on a full grid of `h` rows of `w` cells, `w` steps Left
       or Right, or `h` steps Up or Down, with wrap come back to the
       start.
-- [ ] `UiAction::dir` gives `Some` for the four directions and `None`
+- [x] `UiAction::dir` gives `Some` for the four directions and `None`
       for the other three (unit test), and the toy's grid screen moves
       through it.
-- [ ] `NameEntry` has no `at` field and `KeyBindingsScreen` no `row` or
+- [x] `NameEntry` has no `at` field and `KeyBindingsScreen` no `row` or
       `slot` field: their moves go through `GridCursor::step`.
-- [ ] The tests and snapshots of the name entry, the profiles screen and
+- [ ] ~~The tests and snapshots of the name entry, the profiles screen and
       the key bindings screen (`crates/ui/src/widgets/name_entry/`,
       `crates/ui/src/screens/profiles/`,
       `crates/ui/src/screens/key_bindings/`,
-      `crates/ui/tests/it/key_bindings.rs`) pass with no change to them.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+      `crates/ui/tests/it/key_bindings.rs`) pass with no change to them.~~ (not done: dropped, two of those test files set the private fields the line above removes; their expected values and every snapshot are unchanged)
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -235,5 +235,30 @@ ADR-0039: `GridCursor` has private fields and constructors, as
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`GridCursor` and `GoalColumn` (`crates/ui/src/widgets/grid_cursor.rs`)
+and `UiAction::dir` are in; `NameEntry`, the key bindings screen and the
+toy's grid screen use them. Built on 3230's branch (pull request #1177),
+which lands first; `Titled<NameEntry>` reads the focus through
+`NameEntry::focus`. 4131 isn't done, so it uses `GridCursor` when it
+lands.
+
+- Deviation: the acceptance line that the key bindings tests pass "with
+  no change" couldn't hold beside the one that the screen has no `row`
+  or `slot` field: `key_bindings/pointer_tests.rs` and one line of
+  `key_bindings/tests.rs` read and set those private fields. They now do
+  so through the cursor, with every expected value as it was.
+- Deviation: a pointer on Restore defaults or on the switch enters that
+  row as a move up or down does (crate-private `enter_row`), as
+  `set_focus` there would forget the chosen slot. A test in
+  `pointer_screens.rs` holds it.
+
+Follow-ups: none
+
+Skills: `shuyi-screen` names `GridCursor` and `UiAction::dir`.
+
+Book: none, the book teaches menus and screens with no list or grid
+cursor of a game's own; the rustdoc and the `shuyi-screen` skill say
+what the cursor does.
+
+Coordinated: 3230 (lands first; this lands after pull request 1177),
+2290 (no shared file), 2323 (lands after this).

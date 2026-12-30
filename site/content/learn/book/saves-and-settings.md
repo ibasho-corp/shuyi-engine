@@ -208,25 +208,18 @@ A sound of several files plays one of them each time. Its entry can say how: `pi
 `Random` (the default), `NoRepeat` (never the last one again), `Shuffle` (each once, in a
 new order each round) or `InOrder`; `volume_min` makes each play pick a volume from it
 up to `volume`; and `min_gap_ms` drops a play that comes sooner than that after the last
-one, so a cursor that moves several cells in a frame ticks once. The engine decides these
-before any platform plays the sound, so the game sounds the same everywhere, and a test
-sees the drops (`h.dropped_sounds()`), as an agent does in `run`'s answer (`dropped`):
+one, so a cursor that moves several cells in a frame ticks once. A test sees the drops
+with `h.dropped_sounds()`:
 
 ```ron
 (id: "step", files: ["sfx/step_1.ogg", "sfx/step_2.ogg", "sfx/step_3.ogg"],
  volume: 60, credit: Own, pick: NoRepeat, volume_min: 45, min_gap_ms: 60),
 ```
 
-A play lasts as long as its file, which the engine measures. `max_copies` caps how many
-plays of one sound are heard at once: past it a new play is skipped, or with `when_full:
-StopOldest` it cuts the oldest, so a footstep restarts. `max_voices`, at the top of the
-file, caps all sounds at once, and a new play then takes the place of the one with the
-lowest `priority` (128 unless it says), if that is no higher than its own:
-
-```ron
-(id: "hit", files: ["sfx/hit_1.wav", "sfx/hit_2.wav"], volume: 80,
- credit: Own, max_copies: 3, when_full: StopOldest, priority: 200),
-```
+`max_copies` caps how many plays of one sound are heard at once, and `max_voices`, at
+the top of the file, all sounds. [The formats
+page](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md) says what
+gives way, by `when_full` and `priority`.
 
 The game's options screen shows the group's volume with a row of its own, named by its
 id: `ctx.volume("ambience")` reads it, and `ctx.preview_volume("ambience", v)` sets it.
@@ -244,9 +237,31 @@ forget the save. `.unwrap()` stops the test if the save failed.
 `ctx.preview_settings` changes them without saving, for an options screen that shows a
 change before the player keeps it. The engine's options screen
 (`shuyi::ui::screens::options`) takes the game's rows, and the key bindings are saved
-apart, by the Key bindings screen. A game with settings of its own writes a
-`GameSettings` type and its own `GameData`
-([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
+apart, by the Key bindings screen.
+
+### Settings of the game's own
+
+A game adds its own settings as a type with `GameSettings`, naming only those:
+
+{{ snippet(file="src/prefs.rs", anchor="prefs") }}
+
+{% newcomer(to="rust", topic="`#[serde(default)]`") %}
+`Serialize` and `Deserialize` write the type as text and read it back.
+`#[serde(default)]` says a field missing from the text gets its default, so the day you
+add a second setting, a player's old file still reads.
+{% end %}
+
+They are `ctx.settings().game`, and `ctx.change_settings` changes them too. The engine
+saves both in one record, so a game can't forget the player's volume or language:
+
+{{ snippet(file="src/prefs.rs", anchor="test_prefs") }}
+
+If the game's part can't be read, it goes back to its defaults with a warning in the
+log, and the engine's settings are kept. A game whose old files have another form reads
+them in `GameSettings::from_old_ron`. A game with its own settings also writes a
+`GameData` ([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
+
+### The language, motion and the window
 
 The language the player reads is a setting of the profile too: `settings.language`,
 which is `None` until they pick one. Until then, each start shows the game's language

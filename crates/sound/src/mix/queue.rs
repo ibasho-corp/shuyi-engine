@@ -308,7 +308,7 @@ pub(super) fn ends(
             commands: Shared::clone(&commands),
             ended: Shared::clone(&ended),
             voices: alloc::vec![(0, false); voices],
-            plays: alloc::vec![0; voices],
+            plays: alloc::vec![None; voices],
             sounds,
             streams,
             held: false,
@@ -339,6 +339,16 @@ fn release(table: &mut [(u32, bool)], handle: Handle) {
     }
 }
 
+/// What a reserved voice plays ([`Remote::play_reserved`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Playable {
+    /// A sound of the bank.
+    Sound(SoundId),
+    /// A stream in its slot.
+    Stream(StreamId),
+}
+
 /// The mixer as a game's thread sees it, when the mixer is on the audio thread:
 /// the same operations, none of which waits.
 ///
@@ -351,8 +361,9 @@ pub struct Remote {
     /// Each voice's generation, and whether it is busy.
     voices: Vec<(u32, bool)>,
     /// Where in the queue each voice's latest play was sent: what the audio thread
-    /// has read up to once it has the play ([`reached`](Self::reached)).
-    plays: Vec<u32>,
+    /// has read up to once it has the play ([`reached`](Self::reached)). `None` for
+    /// a voice reserved whose play hasn't been sent.
+    plays: Vec<Option<u32>>,
     /// The same of the bank's places and the stream slots, which this end hands out.
     sounds: Vec<(u32, bool)>,
     streams: Vec<(u32, bool)>,
@@ -398,27 +409,67 @@ impl Remote {
         self.commands.publish();
     }
 
-    /// A free voice's next id, the voice left free until the play has gone.
-    fn free_voice(&mut self) -> Result<VoiceId, Full> {
-        self.hear();
-        let index = self.voices.iter().position(|voice| !voice.1).ok_or(Full)?;
-        Ok(VoiceId(Handle {
-            index: u32::try_from(index).map_err(|_| Full)?,
-            generation: self.voices[index].0.wrapping_add(1),
-        }))
+    /// Where `voice` is in the tables, while it is the voice its place is busy with.
+    fn busy(&self, voice: VoiceId) -> Option<usize> {
+        let index = usize::try_from(voice.0.index).ok()?;
+        (*self.voices.get(index)? == (voice.0.generation, true)).then_some(index)
     }
 
-    /// Marks `voice` busy, its play just sent.
-    fn taken(&mut self, voice: VoiceId) {
-        let Some(index) = usize::try_from(voice.0.index).ok() else {
-            return;
+    /// Where `voice` is in the tables, while it is reserved and its play not sent.
+    fn unsent(&self, voice: VoiceId) -> Option<usize> {
+        self.busy(voice)
+            .filter(|index| self.plays[*index].is_none())
+    }
+
+    /// A voice, named and busy from now on, for a play that may go later: a backend
+    /// that keeps what the queue has no room for can say at once which voice the play
+    /// will have. [`play_reserved`](Self::play_reserved) sends the play, and
+    /// [`release_voice`](Self::release_voice) gives the voice back without one.
+    /// [`Full`] says every voice is busy, never that the queue is full.
+    pub fn reserve_voice(&mut self) -> Result<VoiceId, Full> {
+        self.hear();
+        let voice = VoiceId(reserve(&mut self.voices)?);
+        if let Some(index) = self.busy(voice) {
+            self.plays[index] = None;
+        }
+        Ok(voice)
+    }
+
+    /// Sends the play of `voice`, which [`reserve_voice`](Self::reserve_voice) named.
+    /// [`Full`] says the queue has no room for it, and the voice stays reserved. A
+    /// voice that isn't reserved, or whose play was sent, is sent nothing.
+    pub fn play_reserved(
+        &mut self,
+        voice: VoiceId,
+        what: Playable,
+        params: Params,
+    ) -> Result<(), Full> {
+        let Some(index) = self.unsent(voice) else {
+            return Ok(());
         };
-        if let Some(entry) = self.voices.get_mut(index) {
-            *entry = (voice.0.generation, true);
+        self.send(match what {
+            Playable::Sound(sound) => Command::Play(voice, sound, params),
+            Playable::Stream(stream) => Command::Stream(voice, stream, params),
+        })?;
+        self.plays[index] = Some(self.commands.written());
+        Ok(())
+    }
+
+    /// Frees `voice`, which [`reserve_voice`](Self::reserve_voice) named, if its play
+    /// was never sent. One that was sent is freed once the mixer says it ended.
+    pub fn release_voice(&mut self, voice: VoiceId) {
+        if self.unsent(voice).is_some() {
+            release(&mut self.voices, voice.0);
         }
-        if let Some(sent) = self.plays.get_mut(index) {
-            *sent = self.commands.written();
-        }
+    }
+
+    /// Reserves a voice and sends its play, or takes no voice.
+    fn play_now(&mut self, what: Playable, params: Params) -> Result<VoiceId, Full> {
+        let voice = self.reserve_voice()?;
+        let sent = self.play_reserved(voice, what, params);
+        // Nothing for a play that was sent.
+        self.release_voice(voice);
+        sent.map(|()| voice)
     }
 
     /// A place in the bank, named now, so that a play can follow at once: a backend
@@ -446,18 +497,12 @@ impl Remote {
 
     /// [`Mixer::play`], from here.
     pub fn play(&mut self, sound: SoundId, params: Params) -> Result<VoiceId, Full> {
-        let voice = self.free_voice()?;
-        self.send(Command::Play(voice, sound, params))?;
-        self.taken(voice);
-        Ok(voice)
+        self.play_now(Playable::Sound(sound), params)
     }
 
     /// [`Mixer::play_stream`], from here.
     pub fn play_stream(&mut self, stream: StreamId, params: Params) -> Result<VoiceId, Full> {
-        let voice = self.free_voice()?;
-        self.send(Command::Stream(voice, stream, params))?;
-        self.taken(voice);
-        Ok(voice)
+        self.play_now(Playable::Stream(stream), params)
     }
 
     /// [`Mixer::set_volume`], from here.
@@ -493,29 +538,22 @@ impl Remote {
     /// Whether the audio thread has taken the play that started `voice`, so that the
     /// mixer has it from its next block: false while that play waits in the queue,
     /// held back ([`hold`](Self::hold)) or for an audio thread that hasn't called
-    /// since, as when a device wakes late. A voice whose place has been played again
-    /// was taken: its place came free only once the audio thread said it ended.
+    /// since, as when a device wakes late, and while the voice is only reserved
+    /// ([`reserve_voice`](Self::reserve_voice)). A voice that is over, or whose place
+    /// has been played again, was taken: its place came free only once the audio
+    /// thread said it ended. One released has nothing to wait for either.
     pub fn reached(&self, voice: VoiceId) -> bool {
-        let Some(index) = usize::try_from(voice.0.index).ok() else {
-            return true;
-        };
-        let latest = self.voices.get(index).map(|entry| entry.0);
-        if latest != Some(voice.0.generation) {
-            return true;
-        }
-        self.plays
-            .get(index)
-            .is_none_or(|sent| self.commands.read_up_to(*sent))
+        self.busy(voice).is_none_or(|index| {
+            self.plays[index].is_some_and(|sent| self.commands.read_up_to(sent))
+        })
     }
 
     /// Whether `voice` is playing, as far as the audio thread has said: it goes
-    /// on saying so until the mixer has reported the voice over.
+    /// on saying so until the mixer has reported the voice over, and from the moment
+    /// the voice is reserved ([`reserve_voice`](Self::reserve_voice)).
     pub fn is_playing(&mut self, voice: VoiceId) -> bool {
         self.hear();
-        usize::try_from(voice.0.index)
-            .ok()
-            .and_then(|index| self.voices.get(index))
-            .is_some_and(|entry| *entry == (voice.0.generation, true))
+        self.busy(voice).is_some()
     }
 }
 

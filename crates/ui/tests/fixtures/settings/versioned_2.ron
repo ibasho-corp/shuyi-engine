@@ -1,0 +1,13 @@
+Settings(
+    version: 2,
+    text_speed: Slow,
+    animations: false,
+    fullscreen: true,
+    layout: Some("LeftHanded"),
+    zoom: 1,
+    theme: Night,
+    voices: Some(false),
+    music_volume: 35,
+    sound_volume: 80,
+    voice_volume: 10,
+)

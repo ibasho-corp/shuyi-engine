@@ -112,15 +112,9 @@ None.
 - **What changes for the game:** the API grows; no break, no
   `Breaking:` line. The game's PR that moves the pin follows (game#1217).
 
-**Either order with 2354:** if 2354 is done, `UiAction::dir` exists:
-use it and add nothing; if not, add it here as 2354's Scope describes
-(`Some` for the four directions, `None` for the rest), and 2354 uses it.
-
-**Either order with 2355:** if 2355 is done, `UiAction::dir` exists:
-use it and add nothing; if not, add it here, and 2355 uses it.
-
-**Either order with 2787:** if 2787 is done, `UiAction::dir` exists:
-use it and add nothing; if not, add it here, and 2787 uses it.
+**From 2354 (done):** `UiAction::dir` exists (`Some` for the four
+directions, `None` for the rest), and the toy's grid screen uses it:
+add nothing to either. 2355 and 2787 use it too.
 
 **Out (do not do):**
 - Camera feel: smoothing, look-ahead, rooms, blends (2362, parked).
@@ -133,12 +127,11 @@ use it and add nothing; if not, add it here, and 2787 uses it.
 ## Implementation steps
 
 1. Read `grid/cursor.rs`, `grid/camera.rs`, `grid/walk.rs`, `toy/grid.rs`
-   (`Field`) and Hello, Grid's `screens/stage.rs`. Check whether 2354
-   or 2355 is done.
+   (`Field`) and Hello, Grid's `screens/stage.rs`. Check whether 2355
+   is done.
 2. Write `viewport.rs` and its tests in `grid/viewport/tests.rs`.
 3. Add the three walk helpers and their tests.
-4. Add `UiAction::dir` with a unit test, unless 2354 or 2355 did, and
-   `UiAction::of_dir`. Move Snake and Trails onto them.
+4. Add `UiAction::of_dir` (2354 added `UiAction::dir`). Move Snake and Trails onto them.
 5. Move the toy and Hello, Grid; their Harness tests and snapshots pass
    unchanged.
 6. The skill's line; run the gates, `thumbv7em-none-eabihf` included.
@@ -177,7 +170,7 @@ use it and add nothing; if not, add it here, and 2787 uses it.
 ## Tests required
 
 - Unit: `Viewport` moves, `refit`, `followed` (nothing moves), `cycle`;
-  `UiAction::dir` if added here, and `of_dir` as its inverse.
+  `of_dir` as `UiAction::dir`'s inverse.
 - Property: the walk helpers against `steps`.
 - Snapshot / integration: the toy's and Hello, Grid's existing ones.
 

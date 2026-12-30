@@ -106,6 +106,7 @@ impl Runner for Fake {
             .borrow_mut()
             .push(format!("{program} {}", args.join(" ")));
         Ok(Ran {
+            code: None,
             ok: self.ok,
             stdout: String::new(),
             stderr: "no".to_owned(),

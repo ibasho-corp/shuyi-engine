@@ -707,7 +707,7 @@ and the amendments to open tickets its PR lists:
 | 3956 | The command hooks pass the ordinary commands they refuse today |
 | 3962 | The command guard's hook answers from a prebuilt binary, with no `cargo run` per shell call |
 | 3971 | Every `cargo xtask` call in workflows, hooks and scripts passes its usage check, and the PR hooks (`pr-title`, `pr-size`) read commands with the guard's reader |
-| 3373 | No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour |
+| 3373 (done) | No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour |
 | 3374 | The headphone-unplug cell is shown red on the output from before 3365's fix, and a real-device sound check runs before each game pin bump |
 | 3957 | A PR never ticks a criterion that only a run on `main` can check |
 | 3961 | The `crew` CI job runs on a PR only when the ticket commands, the Crew profile or pin, or the job change, and `tickets ready`'s text answer is a promised one |
@@ -1087,7 +1087,7 @@ is done.
 | 3215 (done) | Key caps: a key's name in text drawn as a key, boxed, bold and with room around it |
 | 3216 (done) | A bold face in the font atlas, which key caps draw from (after 3215) |
 | 3217 (done) | The cursor's four direction keys as one picture, with key caps on (after 3215) |
-| 2354 | A grid cursor: `ListCursor` in two dimensions |
+| 2354 (done) | A grid cursor: `ListCursor` in two dimensions |
 | 2355 | `FocusMap`: the d-pad moves between the widgets of a laid-out screen (after 2329, before 2330) |
 
 **The core:**
@@ -1282,7 +1282,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4158 | A menu opened over a stage always covers it, and a game never has to seal a buffer by hand |
 | 4159 | A game puts Options in its pause menu with one line, and the pause and the end of a run stand out from the screen under them |
 | 4160 | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
-| 4161 | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
+| 4161 (done) | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
 | 4162 | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
 | 4163 | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
 | 4083 | A new game opens on a menu that the mouse and the keys both work, with pause, options, key bindings, credits and the end of a run already wired; Snake, Trails and the box pusher too |
@@ -1523,6 +1523,7 @@ already. In each table the tickets the audit valued most come first.
 | 4726 (done) | Before 1.0 a release with a new feature is a minor one, and a patch holds bug fixes alone: the policy, the runbook and the tools say so |
 | 4727 (done) | Release 0.1.1: the fixes since 0.1.0 on crates.io, with nothing that breaks a game made on 0.1.0 |
 | 4730 (done) | A release can't be planned or tagged while a bug that an earlier release named is still open, unless Nick said so |
+| 4740 (done) | Finished tickets run their CI side by side: `shuyi-crew land` pushes each at once, and says when its pull request is ready and when it merged |
 
 **Rules, simulation, bots, replays, saves and scripts:**
 
@@ -1556,7 +1557,7 @@ already. In each table the tickets the audit valued most come first.
 | ------ | ---- |
 | 4165 | Cells of one background are painted as one rectangle a run, and filled and copied a row at a time |
 | 4166 (done) | The window and the web canvas ask the GPU only for what a 2D frame uses |
-| 4167 | On the web, a browser frame the game isn't due for paints nothing |
+| 4167 (done) | On the web, a browser frame the game isn't due for paints nothing |
 | 4168 | A setting saved by a shortcut never saves the Options screen's unkept changes with it, and Discard goes back to what is saved |
 | 4169 | The Key bindings screen says so when the new keys couldn't be saved, and every failed save of the engine's own is in the log |
 | 4170 | A player is told once when their progress isn't being saved, with no code in the game |

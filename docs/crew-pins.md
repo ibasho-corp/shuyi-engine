@@ -285,3 +285,50 @@ journal (the engine's `cargo xtask tickets peers` does that until 3778),
 | ibasho-corp/shuyi-crew#151 | A run that only waits takes no worker slot | nothing for the engine: Shuyi Crew's planner |
 | ibasho-corp/shuyi-crew#152 | A recorded conductor run on Shuyi Engine | nothing for the engine: the record is Shuyi Crew's, and what the run found is in the rows above |
 | ibasho-corp/shuyi-crew#153 | Release 0.3.0 | nothing for the engine: the release this pin moves to |
+
+## 2026-12-28: 0.3.0 → 0.3.1 (38 Shuyi Crew PRs), #0
+
+Shuyi Crew's `v0.3.1` (`83ef6744`), moved by ticket 4740, which watches
+every pull request. The profile gains `land.host_checks`, `pr_ready`,
+`pr_state` and `pr_wait`, which 0.3.0 refuses, and loses `deadlines`.
+
+| Shuyi Crew PR | What | Decision |
+| --- | --- | --- |
+| ibasho-corp/shuyi-crew#154 | Studio's marketplace and the 0.3.0 release ticket | nothing for the engine: Shuyi Crew's own release |
+| ibasho-corp/shuyi-crew#155 | The 0.3.1 and 0.4.0 drafts | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#156 | A merge of `main` claims only the branch's own paths | nothing for the engine: inside Shuyi Crew's claims |
+| ibasho-corp/shuyi-crew#157 | A push that runs the pre-push hook has a limit of its own | fixed: `shuyi-crew.ron` drops `deadlines.network_git_secs: 300` (ticket 4088): `land`'s push now runs under `push_secs`, 1200 s by default |
+| ibasho-corp/shuyi-crew#158 | The band looks for Shuyi Crew again | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#159 | A conductor's chat past 400K compacts or says so | nothing for the engine: Shuyi Studio's mod |
+| ibasho-corp/shuyi-crew#160 | The commit hook checks every commit of a call | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#161 | A detached landing charges its read id once | nothing for the engine: inside Shuyi Crew's `land` |
+| ibasho-corp/shuyi-crew#162 | Standing rules in the repository, each with a guard | nothing for the engine: Shuyi Crew's own process |
+| ibasho-corp/shuyi-crew#163 | `ticket start` and `claim` on a branch-only ticket | nothing for the engine: Shuyi Crew's own `xtask` |
+| ibasho-corp/shuyi-crew#164 | A usage-window test on a slow machine | nothing for the engine: Shuyi Crew's own tests |
+| ibasho-corp/shuyi-crew#165 | The versioning rule enforced | nothing for the engine: Shuyi Crew's own process |
+| ibasho-corp/shuyi-crew#166 | A `context.item` command for its own packs | nothing for the engine: its profile names `context.item` already (ticket 4046) |
+| ibasho-corp/shuyi-crew#167 | A file name holding `$` or a backtick can be claimed | nothing for the engine: inside Shuyi Crew's claims |
+| ibasho-corp/shuyi-crew#168 | No overlap read in an unfinished merge's paths | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#169 | The pane's goal and worker limit keep apart | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#170 | The band never runs past its width | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#171 | Tickets 0211 and 0212 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#172 | A changelog entry per ticket | nothing for the engine: Shuyi Crew's own changelog |
+| ibasho-corp/shuyi-crew#173 | A run that only waits isn't messaged | nothing for the engine: inside `announce`, which the engine's workers run as before |
+| ibasho-corp/shuyi-crew#174 | The pane says how old its reading is | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#175 | `git merge --continue` claims what it commits | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#176 | One line says whether a pull request can be merged | fixed: `shuyi-crew.ron` names `land.pr_ready`, `cargo xtask-process tickets pr-ready {branch}` (`crates/xtask/src/tickets/pr_ready.rs`, ticket 4740) |
+| ibasho-corp/shuyi-crew#177 | The commit hook follows an absolute `git -C` | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#178 | The automatic cap counts a running worker once | nothing for the engine: inside the cap; the profile sets no `session` need |
+| ibasho-corp/shuyi-crew#179 | The map draws a desk only for a live worker | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#180 | A Studio hook runs the checkout's build it names | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#181 | The commit hook reads a Git Bash path | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#182 | The "needs you" button | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#183 | Finished items run their CI side by side | fixed: `shuyi-crew.ron` sets `land.host_checks: true`, `cargo xtask crew-pin --check` holds it, and `.claude/skills/work-ticket/reference/conducted.md` says each worker lands at once (ticket 4740) |
+| ibasho-corp/shuyi-crew#184 | An old merged pull request never closes a new run | nothing for the engine: inside Shuyi Crew's journal |
+| ibasho-corp/shuyi-crew#185 | A landing keeps a second name for its program | nothing for the engine: inside `land`; `pr-wait` does the same for xtask (ticket 4740) |
+| ibasho-corp/shuyi-crew#186 | A conductor acts on its own course's runs only | nothing for the engine: the conductor's skill, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#187 | The course hears each merge by itself | fixed: `shuyi-crew.ron` names `land.pr_state` and `land.pr_wait`, `cargo xtask-process tickets pr-state` and `pr-wait` (`crates/xtask/src/tickets/hosted.rs`, ticket 4740); `land.landed` is left out |
+| ibasho-corp/shuyi-crew#188 | A worker's memory measured | nothing for the engine: Shuyi Crew's own `session` need |
+| ibasho-corp/shuyi-crew#189 | A hook-limit test on a loaded machine | nothing for the engine: Shuyi Crew's own tests |
+| ibasho-corp/shuyi-crew#190 | Release 0.3.1 | nothing for the engine: the release this pin moves to |
+| ibasho-corp/shuyi-crew#191 | Public pages no longer name Nick's game | nothing for the engine: Shuyi Crew's own pages |

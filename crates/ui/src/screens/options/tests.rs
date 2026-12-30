@@ -971,6 +971,37 @@ fn discard_after_another_save_puts_the_saved_settings_back_too() {
     assert_eq!(saved(&c), *c.settings());
 }
 
+/// The options open the profiles, another is picked, and Discard puts back
+/// that one's settings, never the first one's.
+#[test]
+fn discard_after_a_profile_switch_leaves_each_profile_its_own_settings() {
+    let mut c = ctx();
+    let first = c.profiles().current();
+    let mei = c.add_profile("Mei").unwrap();
+    c.change_settings(|s| s.text_speed = TextSpeed::Slow)
+        .unwrap();
+    c.switch_profile(mei).unwrap();
+    c.change_settings(|s| s.text_speed = TextSpeed::Fast)
+        .unwrap();
+    c.switch_profile(first).unwrap();
+    let mut s = screen();
+    press(&mut s, &mut c, &[]);
+    c.switch_profile(mei).unwrap();
+    press(&mut s, &mut c, &[]);
+    assert!(!s.changed(&c), "a switch is no change");
+    press(&mut s, &mut c, &[Action::CursorRight]);
+    assert_eq!(c.settings().text_speed, TextSpeed::Instant);
+    press(&mut s, &mut c, &[Action::Cancel]);
+    assert_eq!(s.leaving(), Some(LeaveChoice::Back));
+    let left = press(&mut s, &mut c, &[Action::CursorUp, Action::Confirm]);
+    assert_eq!(left, "Pop");
+    assert_eq!(c.settings().text_speed, TextSpeed::Fast);
+    assert_eq!(saved(&c).text_speed, TextSpeed::Fast);
+    c.switch_profile(first).unwrap();
+    assert_eq!(c.settings().text_speed, TextSpeed::Slow);
+    assert_eq!(saved(&c).text_speed, TextSpeed::Slow);
+}
+
 #[test]
 fn help_names_what_confirm_does_on_each_kind_of_row() {
     let c = ctx();

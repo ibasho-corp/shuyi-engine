@@ -47,17 +47,22 @@ fn answers_line<T>(view: &AskView<T>, widths: &CellWidths) -> (String, Vec<usize
     (line, starts)
 }
 
-/// The box `view` is painted in on `buf`: as wide as its widest line and
-/// a margin of two cells either side, [`HEIGHT`] tall, in the middle.
-pub fn rect<T>(view: &AskView<T>, buf: &GlyphBuffer) -> Rect {
-    let widths = buf.widths();
+/// The size of the box `view` is painted in, measured with `widths`: as
+/// wide as its widest line and a margin of two cells either side,
+/// [`HEIGHT`] tall.
+pub fn size<T>(view: &AskView<T>, widths: &CellWidths) -> (i32, i32) {
     let under = match &view.keys {
         Some(keys) => keys.width(widths),
         None => text_width(&answers_line(view, widths).0, widths),
     };
     let widest = text_width(&view.text, widths).max(under);
-    let w = i32::try_from(widest).unwrap_or(0) + 4;
-    Rect::centered_in(buf.bounds(), w, HEIGHT)
+    (i32::try_from(widest).unwrap_or(0) + 4, HEIGHT)
+}
+
+/// The box `view` is painted in on `buf`: its [`size`], in the middle.
+pub fn rect<T>(view: &AskView<T>, buf: &GlyphBuffer) -> Rect {
+    let (w, h) = size(view, buf.widths());
+    Rect::centered_in(buf.bounds(), w, h)
 }
 
 /// The look [`paint`] gives the box: double lines in the palette's focus
@@ -77,30 +82,41 @@ pub fn look(palette: &Palette) -> PanelLook {
 /// [`look`]: the engine's screens paint with [`paint_in`], which asks the
 /// game.
 pub fn paint<T>(palette: &Palette, view: &AskView<T>, buf: &mut GlyphBuffer) {
-    paint_looking(palette, view, buf, &look(palette));
+    paint_looking(palette, view, buf, (rect(view, buf), &look(palette)));
 }
 
 /// [`paint`] in the look the game gives a [`PanelKind::Question`] from
 /// [`look`] ([`Ctx::panel_look`]).
 pub fn paint_in<G: GameData, T>(ctx: &Ctx<G>, view: &AskView<T>, buf: &mut GlyphBuffer) {
+    let rect = rect(view, buf);
+    paint_at(ctx, view, buf, rect);
+}
+
+/// [`paint_in`] with its box at `rect` rather than in the middle: at least
+/// its [`size`], or its text runs over the border.
+pub fn paint_at<G: GameData, T>(
+    ctx: &Ctx<G>,
+    view: &AskView<T>,
+    buf: &mut GlyphBuffer,
+    rect: Rect,
+) {
     let look = ctx.panel_look(PanelKind::Question, look(&ctx.palette));
-    if let Some(cells) = paint_looking(&ctx.palette, view, buf, &look) {
+    if let Some(cells) = paint_looking(&ctx.palette, view, buf, (rect, &look)) {
         ctx.focus_row(buf, &FocusRow::new(PanelKind::Question, cells, look.bg));
     }
 }
 
-/// [`paint`] with its box in `look`; the text keeps the palette's colours
+/// [`paint`] with its box at `rect` in `look`; the text keeps the palette's colours
 /// on `look.bg`. Returns the focused answer's cells, painted as a bar, for
 /// the game ([`Ctx::focus_row`]).
 fn paint_looking<T>(
     palette: &Palette,
     view: &AskView<T>,
     buf: &mut GlyphBuffer,
-    look: &PanelLook,
+    (rect, look): (Rect, &PanelLook),
 ) -> Option<Rect> {
     let c = |e| palette.engine(e);
     let (bg, text) = (look.bg, c(EngineColor::Text));
-    let rect = rect(view, buf);
     buf.panel(rect, look, None);
     buf.hit_cells(rect, view.widget, Hit::AREA);
     let (x, y) = (rect.x + 2, rect.y + 2);

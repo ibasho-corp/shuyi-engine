@@ -31,6 +31,11 @@
     "leave.question": "Leave the garden?",
     "leave.help": "{Confirm} yes · {Cancel} no",
 
+    // The seed ring's bags (chapter 2).
+    "seed.turnip": "Turnip",
+    "seed.melon": "Melon",
+    "seed.pumpkin": "Pumpkin",
+
     // ANCHOR: preview
     // The dialogue preview's, for a writer (chapter 6).
     "preview.tab.scenes": "Scenes",

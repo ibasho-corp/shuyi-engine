@@ -299,7 +299,9 @@ Before writing one, look for it in the engine:
   screen, its text keys `options.row.scale`, `options.value.sharp` and
   `options.value.fill` in `files/en.ron`. Until they pick, the game's own
   holds: `BasicGame::scale(ScaleMode::Fit)`, or `DEFAULT_SCALE` in its
-  `GameSettings`.
+  `GameSettings`. That type holds only the settings the game adds (derive
+  `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
+  its own beside them, so never write its fields by hand.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
@@ -324,7 +326,9 @@ Before writing one, look for it in the engine:
   `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
   help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus), `Ask` (a question over the screen),
+  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  different lengths, `UiAction::dir` gives its direction; don't write
+  the wrap and clamp by hand), `Ask` (a question over the screen),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and
@@ -337,6 +341,12 @@ Before writing one, look for it in the engine:
   which counts characters) and `clip_cells` (the start that fits, no
   `…`; `frame::draw::cut` adds one). Each says what it shows as a view,
   and a skin paints it.
+- **A widget of your own** implements `Widget` (`measure`, `handle`,
+  `keeps`, `paint`), as the engine's do, so a screen holds both as
+  `Box<dyn Widget<G>>`. Give the one with the focus its frame with
+  `update`, and act on the `Handled` it answers (`Unused`: the input is
+  the screen's). `GameData::widget_kinds` names a game's own. The book's
+  *Writing a widget* (*The frame and skins*) has a whole one.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).

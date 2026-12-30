@@ -139,10 +139,10 @@ None.
   plugin's queue into the backend before the skip check, and runs
   `App::frame` whenever a code is waiting, due or not. The `dt` handed
   on counts from the last frame that ran, as 2321's skip does.
-  - **Either order with 4167:** if 4167 is done, `wasm_exports.frame()`
-    always runs a game frame, so this bullet needs no drain before a skip
-    check (4167's forced-frame test stands for the pacer's criterion
-    below). If not, build the check as written, and 4167 removes it.
+  - **From 4167 (done):** the web's skip is gone, and `wasm_exports.frame()`
+    always runs a game frame. So this bullet and step 2 need no drain before
+    a skip check, and 4167's forced-frame test (`crates/app/src/pacing/web.rs`)
+    stands for the pacer's criterion below.
 - **`unsafe` named where it is:** `crates/app/Cargo.toml`'s comment on
   `unsafe_code` and `lib.rs`'s crate docs, which list the JS plugins
   whose functions are imports, name `lifecycle/web.rs` and
@@ -247,7 +247,7 @@ lost (its other half, fewer frames in the background, is 4627). If no
 ticket has taken it when this one starts, write it first (the
 `write-ticket` skill: After MVP, a feature, `blocked_by: []`, since it
 doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
-2351, 3358 and 4161 that name 3043 then name it instead.
+2351 and 3358 that name 3043 then name it instead.
 
 - **The player's Mute in background:**
   - `Settings::mute_in_background: bool`, whose default is the game's
@@ -258,9 +258,7 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
     `preview_settings` like `OptionRow::fullscreen()`, with the text key
     `options.row.mute_in_background` ("Mute in background").
   - The toy (`crates/ui/src/toy.rs`) shows the row after the sound volume.
-    Its saved form and the `()` settings' save the field with
-    `serde(default)`, so an older record loads the default. A game whose
-    form doesn't save it keeps the game's default each launch.
+    An older record loads the game's default.
 - **Its clauses with other tickets:**
   - 2110: if done, the `()` form raises its `VERSION` for the field and
     adds a fixture; if not, the field is in 2110's version 1.
@@ -269,8 +267,9 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
   - 3358: if done, a game paused and muted while unfocused holds its audio
     with `Audio::suspend`, so the player's field decides that too, and
     3358's tests keep holding; if not, 3358 checks the row.
-  - 4161: if done, the setting is one field in the engine's own form; if
-    not, it is added to each form, and 4161 moves it.
+  - From 4161 (done): the setting is one field of `Settings` and one of
+    the engine's saved record (`crates/ui/src/settings/saved.rs`). No game
+    writes it.
 
 ## Implementation steps
 
