@@ -2716,6 +2716,49 @@ levers would otherwise go unplayed when the next push lands. The
 history `playtest` keeps is per checkout: CI starts each run without
 one.
 
+## Mutation testing in CI
+
+A game's CI mutates a pull request's diff with the engine's reusable
+workflow, `.github/workflows/mutants.yml` (ticket 3547). It counts the
+diff's mutants, runs the tests unmutated once, then tries the mutants in
+shards, and fails when a mutant is missed. The game pins the call by the
+engine's commit, as it does [the playtest](#the-playtest-in-ci), and the
+workflow reads its own scripts from that commit. The templates' games
+don't run it; a game adds a workflow:
+
+```yaml
+name: Mutants
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  mutants:
+    uses: ibasho-corp/shuyi-engine/.github/workflows/mutants.yml@<engine commit> # the engine's commit
+    with:
+      test-exclude: game-app
+      outcome-cache: true
+      save-outcomes: true
+```
+
+| Input | Default | Means |
+| ----- | ------- | ----- |
+| `code` | empty | `'false'` skips the run, for a caller that classifies its changed files first |
+| `packages` | the workspace's, as `.cargo/mutants.toml` says | The packages to mutate and test, space-separated |
+| `features` | none | The features to build them with |
+| `test-exclude` | `shuyi-app` | The crates the unmutated run leaves out |
+| `system-packages` | `scripts/setup-linux.sh`, when the game has it | The apt packages to install instead, space-separated |
+| `proptest-seed` | unset | `PROPTEST_RNG_SEED` for every test run |
+| `outcome-cache` | `false` | Leave out the mutants an earlier push of the pull request caught or found unviable. A mutant stays caught when lines above it move, and comes back when its function changes. The `gate` and `baseline` jobs are skipped once none is left |
+| `save-outcomes` | `false` | With `outcome-cache`, save what this run caught for the next push |
+| `gate` | none | A command, such as `cargo fmt --all --check && cargo clippy --workspace`, that a `gate` job runs and the shards wait for |
+| `before-mutants` | none | A command each shard runs before its mutants; `MUTANTS_LEFT` names a file of the mutants left |
+| `timeout-minutes` | 90 | A shard's timeout |
+| `adapters` | `false` | The engine's own sound adapters' jobs; no game sets it |
+
+A game with private files passes `PRIVATE_ASSETS_KEY` by name, and has
+the action `.github/actions/private-files`, as for the playtest. Its jobs
+then cache no build and upload no `mutants.out`.
+
 ## The templates
 
 `shuyi new <dir>` makes a game from the engine's template,
