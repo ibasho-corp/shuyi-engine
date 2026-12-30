@@ -19,11 +19,12 @@
 //!
 //! The materials are GLSL 100, as macroquad's own, which desktop OpenGL
 //! and the web's WebGL 1 both take; a Metal build would need them in MSL.
-//! A run of items drawn alike shares one draw call: a masked material is
-//! given its mask and its uniforms only when one changes ([`Told`]), as
-//! macroquad starts a new call after each uniform set.
 //! Each is made the first time a sprite needs it. One the driver refuses
 //! is logged once, and its sprites draw as `Alpha` and `Free`.
+//!
+//! A run of items drawn alike shares a draw call: a masked material is
+//! given its mask and its uniforms only when one changes ([`Told`]), as
+//! macroquad starts a new call after each uniform set.
 
 use macroquad::miniquad::window::{dpi_scale, screen_size};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
