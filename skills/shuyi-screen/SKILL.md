@@ -325,12 +325,12 @@ Before writing one, look for it in the engine:
   hand. Its text keys go in `files/en.ron`: `levels.title`,
   `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
   help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
-- **The player's messages** (`shuyi::ui::message_log`): don't keep your
+- **The player's messages** (`MessageLog`): don't keep your
   own list of strings. `MessageLog::push` takes a `LogLine` (a text key,
   `with_arg` for numbers and names, `with_key` for a name that is a text
   key, `with_color`); repeats fold, `set_cap` bounds it, `set_turn` says
-  which lines are new, and it serializes with your save. `widgets::LogBox`
-  shows the last lines and scrolls; push `screens::log_history::LogHistory`
+  which lines are new, and it serializes with your save. `LogBox`
+  shows the last lines and scrolls; push `LogHistory`
   with a clone for all of them. Text keys: `log.title`, `log.help`,
   `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
