@@ -94,7 +94,7 @@ fn is_open(h: &Harness<Toy>) -> bool {
 }
 
 #[test]
-fn a_right_click_opens_the_entrys_menu_in_a_screen_with_no_action() {
+fn a_right_click_opens_the_menu_of_an_entry_in_a_screen_with_no_action() {
     let (mut h, log) = items(Vec::new());
     h.right_click(20, 56);
     assert_eq!(*log.borrow(), ["secondary 1"], "no primary click");
