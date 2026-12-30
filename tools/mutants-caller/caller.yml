@@ -1,0 +1,30 @@
+# A caller of `.github/workflows/mutants.yml` with a game's inputs (ticket
+# 3547). Never run: CI lints it with actionlint against the workflow, and
+# `cargo test -p xtask` holds its inputs to the workflow's. A game pins the
+# call by the engine's commit; this one is local so the lint reads the
+# workflow beside it (docs/contract.md, "Mutation testing in CI").
+name: Mutants
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutants:
+    uses: ./.github/workflows/mutants.yml
+    with:
+      packages: ""
+      features: ""
+      test-exclude: example-app example-preview
+      system-packages: libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev libudev-dev
+      proptest-seed: "150"
+      outcome-cache: true
+      save-outcomes: true
+      gate: cargo fmt --all --check && RUSTFLAGS="-D warnings" cargo clippy --workspace --all-targets --locked
+      before-mutants: bash scripts/mutants-order.sh
+      timeout-minutes: 150
+    secrets:
+      PRIVATE_ASSETS_KEY: ${{ secrets.PRIVATE_ASSETS_KEY }}

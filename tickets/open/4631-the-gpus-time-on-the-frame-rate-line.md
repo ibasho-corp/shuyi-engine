@@ -42,6 +42,9 @@ None.
 ## Scope
 
 **In:**
+- **From 4630 (done):** the line is `Game::draw_frame_rate` in
+  `crates/ui/src/game.rs`, which takes `Pacing::fps` once a second while
+  `Settings::show_frame_rate` is on.
 - A timer in a file of its own in `shuyi-app`, native only, over
   `miniquad::gl`'s query functions: a few queries used in turn, read when
   their result is ready, never waited for. With none free, the frame isn't

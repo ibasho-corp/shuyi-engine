@@ -9,7 +9,10 @@
 //! On them, [`TacticsOrder`] lists the few commands a planning bot tries
 //! first: every piece's best strike, then each piece's step towards the
 //! goals and its step to safety, and the end of the turn always kept
-//! ([`OrderHooks`], [`Kind`]).
+//! ([`OrderHooks`], [`Kind`]). And while a player looks for a place to go,
+//! [`ThreatPlanner`] says which pieces could strike a piece on each tile,
+//! searching a piece's moves again only when it must; [`ThreatAreas`] says
+//! it for the pieces where they stand.
 //!
 //! # Rules
 //!
@@ -68,8 +71,10 @@ use crate::grid::{Grid, Pos, TileSet};
 use crate::path::flow_field;
 
 mod order;
+mod planner;
 
 pub use order::{Kind, OrderHooks, TacticsOrder};
+pub use planner::{Moves, Standing, ThreatAreas, ThreatPlanner};
 
 /// A piece's strike ranges: inclusive pairs of Manhattan distances
 /// `(min, max)`. A pair with `min > max` is empty.

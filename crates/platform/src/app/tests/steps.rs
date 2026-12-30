@@ -271,6 +271,7 @@ fn begun(script: &'static [Say], us: u64, clock: &'static AtomicU64) -> LoadStep
         voice_manifest: None,
         platform: p.facts(),
         key_prompt: KeyPrompt::Off,
+        wall_time: None,
         last_crash: None,
     };
     scripted(script, us, clock)(setup)

@@ -38,6 +38,8 @@
 //!   floats.
 //!
 //! - [`widgets`] screens are built from (that module lists them);
+//! - a [`layout`] of rows and columns that places them, in whole cells or
+//!   pixels;
 //! - [`screens`] any game can use, with the game's rows (that module
 //!   lists them);
 //! - one-time [`tips`] and which have been shown;
@@ -99,6 +101,7 @@ pub mod game;
 pub mod grid;
 pub mod hurry;
 pub mod input;
+pub mod layout;
 pub mod log;
 pub mod message_log;
 pub mod module;
@@ -123,7 +126,7 @@ pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
 pub use game::{FrameOutput, Game, GameHooks, RawInputEvent, STEP_DT, ScreenHook};
 pub use hurry::HurryClock;
 pub use platform_facts::{
-    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace,
+    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace, WindowMode,
 };
 pub use screen::{FrameInput, Screen, ScreenResult, ScreenStack, Transition};
 

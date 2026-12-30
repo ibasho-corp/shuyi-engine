@@ -8,14 +8,17 @@
 //! [`pad_cells`], [`pad_cells_left`], [`clip_cells`] and [`column_width`]
 //! for text in columns measured in cells. Each widget says what it shows as
 //! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
-//! for glyphs). The menus, the question and the name boxes, and a game's
-//! own widgets, implement one contract, [`Widget`] ([`contract`]).
+//! for glyphs) in a [`WidgetLook`], one for a screen with colours and one for
+//! a black and white one. The menus, the question, the name boxes and the
+//! label, and a game's own widgets, implement one contract, [`Widget`]
+//! ([`contract`]). A [layout](crate::layout) places them in rows and columns.
 
 pub mod ask;
 pub mod contract;
 pub mod grid_cursor;
 pub mod list;
 pub mod log_box;
+pub mod look;
 pub mod menu;
 pub mod name_entry;
 pub mod popup;
@@ -29,6 +32,7 @@ pub use contract::{
 pub use grid_cursor::{GoalColumn, GridCursor};
 pub use list::{ListCursor, Scroll};
 pub use log_box::{LogBox, LogView};
+pub use look::WidgetLook;
 pub use menu::{Menu, MenuEvent, MenuItem, MenuItemView, MenuView};
 pub use name_entry::{NameBox, NameEntry, NameEvent, NameRules, Titled};
 pub use popup::{Popup, PopupMenu, PopupView, place_beside};

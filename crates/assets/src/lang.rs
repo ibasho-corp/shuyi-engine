@@ -58,7 +58,7 @@ use serde::de::{Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 use crate::dialogue::{DialogueLimits, Tokens};
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes};
 use crate::font::CellWidths;
 use crate::format::AssetKind;
 use crate::import_settings::is_settings_file;
@@ -589,11 +589,7 @@ pub fn english_and_places_from_source(
         }
         english.insert(key, text);
     }
-    if errors.is_empty() {
-        Ok((english, places))
-    } else {
-        Err(errors)
-    }
+    all_ok((english, places), errors)
 }
 
 /// What a game's packs keep to besides matching English: the rules of its
@@ -1085,6 +1081,7 @@ mod pack_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::messages;
 
     #[test]
     fn english_is_read_through_the_registry() {
@@ -1133,7 +1130,7 @@ mod tests {
 
     fn pack(ui: &str) -> Result<LangPack, Vec<String>> {
         pack_from_sources(("xx/lang.ron", INFO), ("xx/ui.ron", ui), &english(), &RULES)
-            .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+            .map_err(|errors| messages(&errors))
     }
 
     fn code(code: &str) -> LangCode {
@@ -1183,7 +1180,7 @@ mod tests {
     fn bad_english_keys_are_reported_with_file_and_key() {
         let source = r#"{"A.b": "x", "": "y", "a b": "z", "ok_1.x": "fine", "ok_1.x": "again"}"#;
         let errors = english_from_source("en/ui.ron", source).unwrap_err();
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let errors: Vec<String> = messages(&errors);
         let must = "a key must be lowercase letters, digits, `_` and `.`";
         assert_eq!(
             errors,
@@ -1296,7 +1293,7 @@ mod tests {
             &RULES,
         )
         .unwrap_err();
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let errors: Vec<String> = messages(&errors);
         assert_eq!(errors.len(), 3, "{errors:?}");
         assert_eq!(errors[0], "xx/lang.ron: the name must not be empty");
         // A file that doesn't parse is one error, attributed to that file.
@@ -1353,7 +1350,7 @@ mod tests {
             })
             .collect();
         from_files(&files, None, |path| format!("lang/{path}"), &RULES)
-            .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+            .map_err(|errors| messages(&errors))
     }
 
     const UI: &str = r#"[(key: "a.one", source: "One", text: "Un")]"#;
@@ -1439,7 +1436,7 @@ mod tests {
             text("xx/files", ""),
         ];
         let errors = from_files(&stray, None, str::to_owned, &RULES).unwrap_err();
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let errors: Vec<String> = messages(&errors);
         assert_eq!(
             errors,
             [

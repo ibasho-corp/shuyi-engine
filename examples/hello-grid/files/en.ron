@@ -32,6 +32,7 @@
     "options.row.text_speed": "Text speed",
     "options.row.fullscreen": "Fullscreen",
     "options.row.frame_cap": "Frame rate",
+    "options.row.show_frame_rate": "Show frame rate",
     "options.row.scale": "Picture",
     "options.row.theme": "Colors",
     "options.row.music_volume": "Music volume",

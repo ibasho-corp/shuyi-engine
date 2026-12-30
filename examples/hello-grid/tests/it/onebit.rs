@@ -11,18 +11,22 @@ use std::fs;
 use std::path::PathBuf;
 
 use hello_grid::screens::StageScreen;
-use hello_grid::tools::{FONT_1BIT, HelloTools, one_bit_skin};
-use hello_grid::{Hello, LAYOUT, MapLook, PACK_STAMP};
+use hello_grid::tools::{FONT_1BIT, HelloTools, Start, one_bit_picture, one_bit_skin};
+use hello_grid::{Hello, LAYOUT, MapLook, PACK_STAMP, PLAYDATE};
 use shuyi::assets::bitmap::Bitmap;
 use shuyi::assets::onebit::Pattern;
 use shuyi::assets::pack::Pack;
 use shuyi::prelude::test::Harness;
-use shuyi::prelude::text::Font;
+use shuyi::prelude::text::{Font, Label};
 use shuyi::prelude::{Bundle, Ctx, Game, GameHooks};
 use shuyi::ui::frame::onebit::{Images, PatternMap, to_one_bit};
+use shuyi::ui::frame::{Cell, EngineColor, GlyphBuffer};
+use shuyi::ui::widgets::menu::glyph::{MenuFrame, paint_in};
+use shuyi::ui::widgets::{MenuItemView, MenuView};
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
-    BakeInput, Config, GameTools, Level, Project, Script, bake, engine_profiles, one_bit,
+    BakeInput, Config, GameTools, Level, Project, Script, bake, encode_png, engine_profiles,
+    one_bit,
 };
 
 #[test]
@@ -88,6 +92,58 @@ fn frame_png_on_the_playdate_paints_the_title_in_black_and_white() {
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!((big.image.width, big.image.height), (800, 480));
     assert_eq!(big.shows, "title");
+}
+
+/// `h`'s frame as the Playdate shows it, as a PNG.
+fn playdate_png(h: &Harness<Hello>) -> Vec<u8> {
+    let shown = one_bit_picture(h, 1).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!((shown.width, shown.height), (400, 240));
+    encode_png(shown.width, shown.height, &shown.rgba).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// The engine's Options and its question, which the game paints nothing
+/// of, fit the Playdate's screen in the one-bit look.
+#[test]
+fn the_options_and_their_question_on_the_playdate() {
+    let mut h = Start::default().harness_on(PLAYDATE);
+    h.keys("Down Enter");
+    assert_eq!(h.screens(), ["title", "options"]);
+    insta::assert_binary_snapshot!("options_playdate.png", playdate_png(&h));
+    h.keys("Up Enter");
+    insta::assert_binary_snapshot!("options_question_playdate.png", playdate_png(&h));
+}
+
+/// A game's own menu in the engine's one-bit look: a title and a footer in
+/// its frame, scrolled to its focus, an item that can't be chosen.
+#[test]
+fn a_framed_menu_on_the_playdate() {
+    let h = Start::default().harness_on(PLAYDATE);
+    let ctx = h.ctx();
+    let item = |i: usize| {
+        let mut item = MenuItemView::new(Label::Text(format!("Level {}", i + 1)));
+        (item.focused, item.enabled) = (i == 6, i != 7);
+        item
+    };
+    let view = MenuView::new((0..12).map(item).collect());
+    let color = |e| ctx.palette.engine(e);
+    let ground = Cell::new(
+        ' ',
+        color(EngineColor::Text),
+        color(EngineColor::Background),
+    );
+    let mut buf = GlyphBuffer::with_spec(ctx.console, ground);
+    let frame = MenuFrame::new()
+        .with_title("World 2")
+        .with_footer("5 left")
+        .fitting(6);
+    paint_in(ctx, &view, &mut buf, (16, 3), &ctx.widget_look(), &frame);
+    let skin = one_bit_skin().unwrap_or_else(|e| panic!("{e}"));
+    let map = PatternMap::new(ctx.palette.iter(), &skin.map);
+    let bits = hello_grid::file(FONT_1BIT).unwrap_or_default();
+    let font = Font::new(&ctx.game.font, &bits).unwrap_or_else(|e| panic!("{e}"));
+    let shown = frame_png::one_bit_picture(to_one_bit(&buf, &map, &font, &()).bytes(), 1);
+    let png = encode_png(shown.width, shown.height, &shown.rgba);
+    insta::assert_binary_snapshot!("menu_playdate.png", png.unwrap_or_else(|e| panic!("{e}")));
 }
 
 #[test]

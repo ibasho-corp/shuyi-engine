@@ -37,8 +37,8 @@ completed:
   - 2745: `Party`, `PartyConfig { max }`, `Sheet`, `SheetDef`;
   - 2747: `MakeRules`, the making of a character from choices and the
     seed;
-  - `shuyi-procgen`: 2119 adds rooms with corridors on a grid of cells,
-    which the deep floors are made from (the clause in the Scope).
+  - `shuyi-procgen`: `rooms` (2119, done) makes rooms with corridors on a
+    grid of cells, which the deep floors are made from (the Scope).
 - Its nearest relatives are `examples/snake` and `examples/trails`
   (their layout, tests, `shuyi.ron`, goldens).
 
@@ -110,11 +110,9 @@ alike) and `window` (the screens, 3605) as trails' `room` and `window`.
   and six, the loop; goldens (`tests/golden/delve.ron`: 1,000 steps with
   20 bot characters; CI's `determinism` job on wasm32); a long run
   (`long/`, as trails').
-- **Either order with 2119:** if 2119 is done, delve turns on the
-  `shuyi-procgen` module and `floors.rs` calls its `rooms`, whose open
-  cells are one region already (`repair` only if delve changes the cells
-  after); if not, `floors.rs` makes the rooms and corridors itself, and
-  2119 replaces that part with its `rooms`.
+- **From 2119 (done):** delve turns on the `shuyi-procgen` module and
+  `floors.rs` calls its `rooms`, whose open cells are one region already
+  (`repair` only if delve changes the cells after).
 
 **Out (do not do):**
 - Battles, encounters, monsters, items, gold earned, death, the town's
@@ -123,7 +121,7 @@ alike) and `window` (the screens, 3605) as trails' `room` and `window`.
 - The server binary (3606), chat (3606 wires 2635 in).
 
 **Estimated size:** about 1,500 lines (code 800, tests 550, data 150).
-With 2119 done, about 200 to 300 fewer (an estimate).
+With `rooms` from 2119, about 200 to 300 fewer (an estimate).
 
 **Split:** past 1,000 lines, split off the loop (making the deep floors,
 reshaping and its tests: `floors.rs`) into a new ticket that
@@ -137,7 +135,7 @@ reshaping and its tests: `floors.rs`) into a new ticket that
 3. Places, characters and the hall.
 4. Parties.
 5. Moving and seeing; the `View` and its patch.
-6. The loop and `floors.rs`, on 2119's `rooms` if it is done.
+6. The loop and `floors.rs`, on `rooms` (2119).
 7. `Offline` with bots; goldens, long run, README.
 
 ## Acceptance criteria

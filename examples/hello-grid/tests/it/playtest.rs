@@ -229,6 +229,49 @@ fn the_command_keeps_a_history_and_the_second_run_says_what_the_first_was() {
 }
 
 #[test]
+fn two_halves_of_the_run_merge_into_the_run_of_both() {
+    let dir = std::env::temp_dir().join(format!("hello-grid-merge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let whole = command(&dir, &[]);
+    let part = |seed: &str, name: &str| {
+        command(&dir, &["--tries", "25", "--seed", seed]);
+        let file = dir.join(name);
+        std::fs::rename(dir.join("out.json"), &file).unwrap();
+        file.to_string_lossy().into_owned()
+    };
+    let merge = [part("0", "a.json"), part("25", "b.json")];
+    let merged = dir.join("merged.json");
+    let args = [
+        "playtest",
+        "--merge",
+        &merge[0],
+        &merge[1],
+        "--no-history",
+        "--report",
+        &merged.to_string_lossy(),
+    ]
+    .map(str::to_owned);
+    assert_eq!(
+        shuyi_cli::prelude::main_with(args.into_iter(), Some(&HelloTools)),
+        0
+    );
+    let text = std::fs::read_to_string(&merged).unwrap();
+    let answer: Answer<Vec<PlaytestOutput>> = serde_json::from_str(&text).unwrap();
+    let output = answer.result.unwrap().remove(0);
+    assert_eq!(output.report, whole.report);
+    assert_eq!(output.tries_played, 50);
+    for (one, other) in output.entrants.iter().zip(&whole.entrants) {
+        assert_eq!(one.outcomes, other.outcomes);
+        assert_eq!(one.turns, other.turns);
+        assert_eq!(one.measures, other.measures);
+        assert_eq!(one.summary, other.summary);
+        assert_eq!(one.tries, other.tries);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn each_try_of_the_playtest_replays_to_its_outcome() {
     let mut input = PlaytestInput::default();
     input.tries = Some(10);
