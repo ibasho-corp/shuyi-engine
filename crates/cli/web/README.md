@@ -405,6 +405,8 @@ version of the crate and update this note. It comes in Dependabot's
   before `storage.js`: a page's listeners run in the order they were
   added, so what `storage.js` does on the same events comes after the
   game's save.
+- Its cases are in `tools/web-check/js-tests/index.html`, and
+  `check.py lifecycle` checks it in a game (*Checked in CI*, below).
 
 ## The engine's own `net.js`
 
@@ -617,8 +619,8 @@ more, `/favicon.ico` aside). In order:
    `wasm_memory`, a fake `WebSocket`) and logs a line a case, `js-test: ok
    <name>` or `js-test: FAIL <name>: <why>`, then `js-test: done`. A
    `FAIL`, a console error, a page error, a failed request or no `done`
-   fails it. `net.js`, `mouse.js` and `lifecycle.js` have cases so far; a
-   plugin gets its own when a ticket changes it. Plain JS, with no npm and no framework. The job runs
+   fails it. Only `net.js` has cases so far; a plugin gets its own when a
+   ticket changes it. Plain JS, with no npm and no framework. The job runs
    the checker's `unittest`s first: `test_js_coverage.py` (V8's ranges to
    lines, and lcov) and `test_check.py` (no request leaves the folders the
    page is served from).

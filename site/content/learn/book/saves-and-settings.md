@@ -118,6 +118,10 @@ with nothing promised, and becomes a `Garden` only if they fit:
 
 Else the save is `Damaged`, as one that doesn't parse is.
 
+A game that saves as it goes loses nothing when it closes. One that waits saves in its
+`.on_system(hook)`: on `SystemEvent::QuitRequested`, a closed window, and on
+`SystemEvent::Suspend`, a web tab hidden or closed. No later frame may come.
+
 {% newcomer(to="rust", topic="`TryFrom`") %}
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`
 gives an `Ok` with the garden, or an `Err` that says why not.
@@ -320,8 +324,6 @@ settings are `()`, says it on its `BasicGame`:
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
 To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
-On the web it also hears `SystemEvent::Suspend` as the player hides the tab or closes
-it: a game saves there, as it may get no later frame.
 
 ## Files the player keeps
 
