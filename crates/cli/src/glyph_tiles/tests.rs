@@ -133,6 +133,98 @@ fn a_partly_covered_pixel_blends_or_takes_the_cover_as_its_opacity() {
     assert_eq!(blend(0, 255, 128), 128);
 }
 
+/// `stamp_glyphs` with the test font, in `[200, 0, 0]`.
+fn stamp_ink(image: &mut Image, at: (u32, u32), glyphs: &str, clear: Clear) -> Result<(), String> {
+    let (atlas, atlas_image) = font();
+    let glyphs: Vec<char> = glyphs.chars().collect();
+    stamp_glyphs(image, at, &glyphs, [200, 0, 0], &atlas, &atlas_image, clear)
+}
+
+/// The test font with `a` covering every pixel by a fifth.
+fn faint_font() -> (FontAtlasDef, Image) {
+    let (atlas, mut atlas_image) = font();
+    for pixel in atlas_image.rgba.as_chunks_mut::<4>().0 {
+        pixel[3] = pixel[3].min(51);
+    }
+    (atlas, atlas_image)
+}
+
+#[test]
+fn a_clear_pixel_takes_the_cover_or_stays_clear_as_the_rule_says() {
+    let (atlas, atlas_image) = faint_font();
+    let draw = |under: [u8; 4], clear| {
+        let mut image = Image::filled(2, 3, under);
+        stamp_glyphs(
+            &mut image,
+            (0, 0),
+            &['a'],
+            [200, 0, 0],
+            &atlas,
+            &atlas_image,
+            clear,
+        )
+        .unwrap();
+        image
+    };
+    // Clear, with color channels of its own.
+    let clear_blue = [0, 0, 100, 0];
+    assert_eq!(
+        draw(clear_blue, Clear::Cover),
+        Image::filled(2, 3, [200, 0, 0, 51])
+    );
+    assert_eq!(
+        draw(clear_blue, Clear::Keep),
+        Image::filled(2, 3, [40, 0, 80, 0])
+    );
+    for under in [PAPER, [0, 0, 100, 7]] {
+        let want = Image::filled(2, 3, [40, 0, 80, under[3]]);
+        assert_eq!(draw(under, Clear::Cover), want);
+        assert_eq!(draw(under, Clear::Keep), want);
+    }
+}
+
+#[test]
+fn stamped_glyphs_are_side_by_side_and_clipped_at_the_edges() {
+    let mut image = Image::filled(5, 3, CLEAR);
+    stamp_ink(&mut image, (1, 0), "ba", Clear::Cover).unwrap();
+    for y in 0..3 {
+        for x in 0..5 {
+            let on = (x, y) == (1, 0) || (3..5).contains(&x);
+            let want = if on { INK } else { CLEAR };
+            assert_eq!(image.pixel(x, y), Some(want), "({x}, {y})");
+        }
+    }
+    // Past the right and the bottom, and far past `u32`'s room.
+    let mut image = Image::filled(5, 3, CLEAR);
+    stamp_ink(&mut image, (4, 2), "aa", Clear::Cover).unwrap();
+    let mut want = Image::filled(5, 3, CLEAR);
+    want.set_pixel(4, 2, INK);
+    assert_eq!(image, want);
+    stamp_ink(&mut image, (u32::MAX, u32::MAX), "aa", Clear::Cover).unwrap();
+    assert_eq!(image, want);
+}
+
+#[test]
+fn a_glyph_the_font_lacks_leaves_the_picture_as_it_was() {
+    let mut image = Image::filled(6, 3, PAPER);
+    assert_eq!(
+        stamp_ink(&mut image, (0, 0), "ac", Clear::Cover),
+        Err("the font has no 'c'".to_owned())
+    );
+    assert_eq!(image, Image::filled(6, 3, PAPER));
+}
+
+#[test]
+fn centred_is_where_render_puts_a_tiles_glyphs() {
+    let (atlas, _) = font();
+    // As the tests above see them: (1, 1) in a 6 px tile, (2, 2) in 7 px.
+    assert_eq!(centred((0, 0), 6, 2, &atlas), (1, 1));
+    assert_eq!(centred((0, 0), 7, 1, &atlas), (2, 2));
+    assert_eq!(centred((6, 12), 6, 1, &atlas), (8, 13));
+    // What doesn't fit starts at the origin.
+    assert_eq!(centred((6, 12), 2, usize::MAX, &atlas), (6, 12));
+}
+
 #[test]
 fn what_cant_be_drawn_is_refused_and_named() {
     let refused = |r: GlyphTiles| draw(&r).unwrap_err();

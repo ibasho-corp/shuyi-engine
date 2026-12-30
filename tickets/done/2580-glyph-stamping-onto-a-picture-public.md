@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: ["2391"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2580 — Glyph stamping onto a picture, public
@@ -90,14 +90,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Every `glyph_tiles` test passes unchanged.
-- [ ] On a clear pixel, `Clear::Cover` gives `[r, g, b, cover]` and
+- [x] Every `glyph_tiles` test passes unchanged.
+- [x] On a clear pixel, `Clear::Cover` gives `[r, g, b, cover]` and
       `Clear::Keep` gives the blended color with alpha 0; on an opaque
       pixel the two give the same bytes.
-- [ ] A glyph the atlas lacks fails and leaves the picture as it was.
-- [ ] `Image::set_pixel` outside the picture changes nothing.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A glyph the atlas lacks fails and leaves the picture as it was.
+- [x] `Image::set_pixel` outside the picture changes nothing.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -109,5 +109,31 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_cli::glyph_tiles` has `stamp_glyphs`, `centred` and `Clear`
+(`Cover`, `Keep`), `render` calls them with `Clear::Cover`, and
+`shuyi_assets::image::Image` has `set_pixel`.
+
+Deviations:
+
+- The private `stamp` keeps its arguments, so that every existing test
+  passes unchanged; a private `stamp_as` beside it takes the `Clear`.
+- The game's stamper moved from its `crates/xtask/src/test_tileset.rs` to
+  its `crates/tools/src/test_tileset.rs`. Its `stamp_at` was read there:
+  color channels blend and alpha is kept, which is `Clear::Keep`. It skips
+  a glyph the font lacks, where `stamp_glyphs` fails.
+
+Follow-ups: 3887 (text on store art, which 3493 had promised to follow
+this ticket).
+
+Game: game#1226
+
+Book: none, the book says nothing of `glyph-tiles` or of drawing on a
+picture from a tool.
+
+No break. No behaviour change: `render`'s pictures and errors are as they
+were.
+
+Coordinated: 2152, 2247, 2314, 2329, 2436, 2437, 3393, 4174 and 4630 told
+before the first edit; 2247 owns `crates/assets/src/image.rs` (agreed),
+and this ticket's hunks there are disjoint from its. 2323, 3811 and 3848
+had no live worker and were told nothing.
