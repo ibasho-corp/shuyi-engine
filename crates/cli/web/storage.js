@@ -358,7 +358,14 @@
         manager.estimate().then(function (answer) {
             used = answer.usage === undefined ? -1 : answer.usage;
             quota = answer.quota === undefined ? -1 : answer.quota;
-        }).catch(function () {}).then(then);
+        }).catch(function (error) {
+            console.warn("storage: the browser didn't say how full it is: " + error);
+        }).then(then).catch(function (error) {
+            // `then` may start the game. An error thrown in a promise isn't
+            // the page's `error` event, so it is given to `console.error`,
+            // where shell.js hears it and shows it.
+            console.error("storage: the game didn't start:", error);
+        });
     }
 
     // Both reads start as the page loads this file; `waiting` is the game's

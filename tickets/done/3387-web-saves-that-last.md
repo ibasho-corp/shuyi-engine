@@ -141,11 +141,15 @@ of the keys (steps 3–4) into a new ticket.
   `PlatformFacts::storage_used` and `storage_quota` hold
   `navigator.storage.estimate()`'s answer, also logged.
 - **Tests:** the move, its triggers and its failures over the fake
-  (`local_storage.rs`), and nine cases of `storage.js` in a real browser
+  (`local_storage.rs`), and eleven cases of `storage.js` in a real browser
   (`tools/web-check/js-tests`): 10 MB written and loaded by the next page,
   the move once and only once, a forced quota error, a page closed before
   the old keys were cleared, a refused transaction told and tried again,
-  IndexedDB missing or never answering, and the persist question once.
+  IndexedDB missing or never answering, the persist question once, an
+  estimate refused, and a start that throws after the last read.
+- **An error the game's start throws** inside the estimate's promise (found
+  by SonarCloud) goes to `console.error`, where the shell hears it: the page
+  stayed on "Loading" before. No save was at risk.
 - **By hand**, on Hello, Grid's release web build (at 8868937ee) with a
   throwaway 10 MB write in `main`, in the desktop app's browser: the first
   page wrote it, the next read back 10,485,760 bytes, equal, and the game ran.
@@ -177,4 +181,4 @@ Skills: none, no schema, template, format or problem code changed.
 Coordinated: 3254, 2766, 2794, 3251, 3283 (each adds beside this one in `ctx.rs`, `saves-and-settings.md` or `book-budget.ron`; whoever lands second merges `main`)
 Coordinated: 3205 (told, no overlap named)
 Coordinated: 2314 and 4630 only wait, not told (one line each in `saves-and-settings.md`)
-Follow-ups: 4743 (a flaky test of `shuyi-cli` met on the way, not of this change)
+Follow-ups: 4743 (a flaky test of `shuyi-cli` met on the way, not of this change), 4745 (`pack-file.js` can lose an error the game's start throws)

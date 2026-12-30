@@ -451,8 +451,9 @@
     }
   });
 
-  // A page of the site, once its game may start.
-  function open_page() {
+  // A page of the site, once its game may start. `start` is the game's own
+  // start, if the case has one.
+  function open_page(start) {
     return new Promise(function (resolve, reject) {
       var script = document.createElement("script");
       script.src = "../storage.js";
@@ -460,6 +461,7 @@
       script.onload = function () {
         var env = imports_of("shuyi_storage");
         window.shuyi_storage_ready(function () {
+          if (start) start();
           resolve({
             env: env,
             set: function (key, value) {
@@ -677,6 +679,42 @@
           same(page.set("game/a", "1"), 0, "it saves");
         });
       });
+    });
+
+    await test_saves("storage: the game starts though the browser won't say how full it is", async function () {
+      var warnings = [];
+      await with_stub(console, "warn", function (text) { warnings.push(text); }, async function () {
+        await with_stub(navigator.storage, "estimate", function () {
+          return Promise.reject(new TypeError("no answer"));
+        }, async function () {
+          var page = await open_page();
+          same(page.env.shuyi_storage_used(), -1, "the bytes used");
+          same(page.env.shuyi_storage_quota(), -1, "the quota");
+        });
+      });
+      same(warnings.join(), "storage: the browser didn't say how full it is: TypeError: no answer", "told");
+    });
+
+    await test_saves("storage: a start that throws after the last read is told", async function () {
+      var broken = new Error("no start");
+      var told = [];
+      var answer;
+      plugins.shuyi_storage = null;
+      await with_stub(console, "error", function () { told.push.apply(told, arguments); }, async function () {
+        await with_stub(navigator.storage, "estimate", function () {
+          return new Promise(function (resolve) { answer = resolve; });
+        }, async function () {
+          // Without IndexedDB its read ends at once, so the estimate's is
+          // the last, and starts the game.
+          await with_stub(window, "indexedDB", undefined, async function () {
+            open_page(function () { throw broken; });
+            await until(function () { return plugins.shuyi_storage !== null; }, "the plugin loaded");
+          });
+          answer({ usage: 1, quota: 2 });
+          await until(function () { return told.length > 0; }, "the error told");
+        });
+      });
+      same(told.indexOf(broken) >= 0, true, "the error itself, which the shell shows");
     });
   }
 
