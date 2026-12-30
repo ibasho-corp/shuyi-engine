@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3613 — A turn game's history is bounded by checkpoints of the live state
@@ -120,43 +120,64 @@ points at it.
 
 ## Acceptance criteria
 
-- [ ] For any commands and any `k`, `state_at(m)` of every point from
+- [x] For any commands and any `k`, `state_at(m)` of every point from
       `oldest()` on equals a plain `History`'s, and a point below it is
       `NoSuchPoint` (property test).
-- [ ] Over 10,000 pushes with `k = 100`, a fixture that counts `apply`
+- [x] Over 10,000 pushes with `k = 100`, a fixture that counts `apply`
       counts 0 from `push`, and the commands held never pass `2k`.
-- [ ] Pushes and rewinds in any order keep both rules above, a rewind
+- [x] Pushes and rewinds in any order keep both rules above, a rewind
       behind the checkpoint included (property test).
-- [ ] Written and read through RON at any point, it equals the one
+- [x] Written and read through RON at any point, it equals the one
       written, and pushing on gives the same history as never saving. A
       form that breaks its rules is refused. A test in `shuyi-assets`,
       which has postcard, does one round trip through it.
-- [ ] A `TimedTurns` record with merged advances replays to the same final hash as the unmerged run.
-- [ ] A click's command between two advances is applied between them, in order (Harness test).
-- [ ] On a fixture whose advances add up, 24 hours owed, cut into slices of any size, ends at the same hash as one advance of 24 hours (property test).
-- [ ] While steps are owed, no live tick is applied, and done and total are read each frame (Harness test).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [ ] ~~A `TimedTurns` record with merged advances replays to the same final hash as the unmerged run.~~ (not done: moved to 3616)
+- [ ] ~~A click's command between two advances is applied between them, in order (Harness test).~~ (not done: moved to 3616)
+- [ ] ~~On a fixture whose advances add up, 24 hours owed, cut into slices of any size, ends at the same hash as one advance of 24 hours (property test).~~ (not done: moved to 3616)
+- [ ] ~~While steps are owed, no live tick is applied, and done and total are read each frame (Harness test).~~ (not done: moved to 3616)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
 - Unit: pushes around `k` and `2k`; `k = 1`; a rewind to the base, to the
   checkpoint and just behind it; each refused form.
-- Property: equality with a plain `History`; merge equivalence of
-  replays.
-- Integration: a Harness test of `TimedTurns` with clicks between
-  advances.
-
-## Progress
-
-- `BoundedHistory`, its tests, the postcard test in `shuyi-assets`, the
-  book's line and the split into 3616 are written. Next: the gates, the
-  API check, the archive.
+- Property: equality with a plain `History`.
+- `TimedTurns`' tests: 3616.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_core::history::BoundedHistory<R>` (also at the crate's root and in
+its prelude) keeps a game's latest commands behind a checkpoint of the
+live state: `new(initial, keep)`, `push(command, &after)`, `state_at`,
+`rewind_to`, `replay`, `oldest`, `latest`, `commands` and `keep`.
+`History`'s API and saved form didn't change; its `replay` now shares one
+private function with the new type.
+
+Deviations:
+
+- `TimedTurns` is 3616's, as **Split** said; 3614 waits on it, and 2357,
+  2794 and 4338 name it.
+- The Scope's `k` is called `keep`, in the code and in the saved form. A
+  `keep` of 0 counts as 1 in `new`, as `Every`'s period does; a saved 0
+  is refused.
+- `latest()` gives the newest point's absolute number, which `len()`
+  would have said badly of a list that drops its start.
+- A rewind uses the reach up: just after one, fewer than `keep` commands
+  may be held. The doc comment says so.
+- A state that skips a field when saved can't have it put back after a
+  load, as `History::initial_mut` lets a game do: 3617.
+- The book's chapter 5 was at its word cap, so it names the type in one
+  sentence, and the tested example is in the rustdoc.
+
+No break. The game's code was searched for `BoundedHistory` (no hit) and
+`History::` (its own `BattleHistory` over `History::from_parts`, which is
+as it was).
+
+Skills: none, no schema, template, format or problem code changed.
+
+Follow-ups: 3616, 3617
+
+Coordinated: told 3445 and 3547 before the first edit; no overlap answered
