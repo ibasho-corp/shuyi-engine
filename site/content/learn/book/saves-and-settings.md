@@ -109,18 +109,17 @@ is a save of the same shape, kept with a `KeptSave<Save>`:
 `Save` needs to own its own.
 {% end %}
 
-A garden's text can break its rules: `at: 99` stands the player on no plot at all, and the
-next seed planted stops the game. So `Garden` has the line
-`#[serde(try_from = "SavedGarden")]`: it is read as a `SavedGarden` first, the same fields
-with nothing promised, and becomes a `Garden` only if they fit:
+A garden's text can break its rules: `at: 99` stands the player on no plot, and the
+next seed stops the game. So `Garden` has the line
+`#[serde(try_from = "SavedGarden")]`: it is read as a `SavedGarden` first, the same fields,
+and becomes a `Garden` only if they fit:
 
 {{ snippet(file="src/rules.rs", anchor="saved_garden") }}
 
 Else the save is `Damaged`, as one that doesn't parse is.
 
-A game that saves as it goes loses nothing when it closes. One that waits saves in its
-`.on_system(hook)`: on `SystemEvent::QuitRequested`, a closed window, and on
-`SystemEvent::Suspend`, a web tab hidden or closed. No later frame may come.
+Save the rest in `.on_system(hook)`: it hears `SystemEvent::QuitRequested` as the
+window closes, `SystemEvent::Suspend` as a web tab hides or closes.
 
 {% newcomer(to="rust", topic="`TryFrom`") %}
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`

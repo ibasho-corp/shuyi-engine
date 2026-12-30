@@ -194,11 +194,8 @@ None.
   rule stops the motors on the `Suspend` a hidden tab now sends, and
   this ticket adds nothing for it; if not, nothing to do (2408 needs
   nothing more from this ticket).
-- **Either order with 2601's web backend** (parked; the second
-  follow-up ticket 2601 writes): if it is done, the `Cargo.toml`
-  comment names its `http/web.rs` block too, and `lib.rs`'s docs its
-  `http.js`; if not, nothing to do (that ticket names
-  `lifecycle/web.rs` and `lifecycle.js`).
+- 2601's web backend (parked) isn't there: that ticket names
+  `lifecycle/web.rs` beside its own block when it is.
 - **`docs/platform-backends.md`:** the `Suspend` and `Resume` rows say
   the web build sends them for a hidden and a shown tab and a page
   being left, inside the browser's event.
@@ -262,23 +259,23 @@ them into a row.
 - [ ] `shuyi-cli` tests: `lifecycle.js` provides exactly the functions
       `lifecycle/web.rs` imports; the versions match; `index.html` loads
       it after the bundle and before `load(...)`; the package has it.
-- [ ] `lifecycle.rs` tests: codes 1 and 2 give `Suspend` and `Resume`
+- [x] `lifecycle.rs` tests: codes 1 and 2 give `Suspend` and `Resume`
       in the order queued; 0 and unknown codes give nothing.
 - [ ] Pacer on the web path: a frame with a lifecycle code waiting runs
       before its due time, and the `dt` handed on after it counts from
       it.
-- [ ] In a browser, hello-grid's debug web build logs `Suspend` between
+- [x] In a browser, hello-grid's debug web build logs `Suspend` between
       the markers around a dispatched `visibilitychange` to hidden, and
       around a dispatched `pagehide`; `Resume` after visible again. The
       console has no error.
-- [ ] `App` tests: `FocusLost` then `Suspend`, and `Suspend` then
+- [x] `App` tests: `FocusLost` then `Suspend`, and `Suspend` then
       `FocusLost`, each in one frame and across two, leave the game
       suspended and unfocused; showing it again in either order resumes
       it with no catch-up steps.
-- [ ] `App` test: a system hook that writes a key on `Suspend` has
+- [x] `App` test: a system hook that writes a key on `Suspend` has
       written it to the storage when the one `App::frame` that read the
       event returns.
-- [ ] The Mute row has an open ticket, and the clauses that named 3043 for
+- [x] The Mute row has an open ticket, and the clauses that named 3043 for
       it name that one.
 - [ ] All gates in the `run-gates` skill pass.
 
@@ -292,10 +289,81 @@ them into a row.
 
 ## Progress
 
-- Steps 0 to 6 done: 4645 written and the clauses moved; the plugin, its Rust side, the shell, the tests, the browser check (passed locally, its negative copy fails) and the docs. `lifecycle.js` loads before `storage.js`, for 3387's flush. Next: the gates, the notes, the pull request.
-- Shared with finished branches, read on `origin`: 3387 (`index.html`, `README.md`, js-tests, this ticket's clause), 4627 and 4632 (`crates/app/src/lib.rs`, `docs/platform-backends.md`), 3345 (`check.py`, `backend.rs`), 2110 (this ticket's clause).
+The first worker's chat was compacted here (E4053); a fresh one goes on.
+No pull request is open and nothing is pushed.
+
+- **Done:** steps 0 to 6. Ticket 4645 is written and the clauses naming
+  3043 are moved. The plugin, its Rust side, the shell, the tests, the CI
+  step, the docs and the book's paragraph are written. The Completion
+  notes below are a full draft.
+- **Passed here:** the two `lifecycle` tests of `shuyi-app`; `app::tests`
+  of `shuyi-platform`; `check.py js-tests` before its lifecycle cases moved
+  ahead of the `mouse` ones; `check.py lifecycle` on hello-grid's debug
+  build, and its copy without the frame line failed as it should.
+  That page was built before `lifecycle.js` moved ahead of `storage.js`:
+  build it again and run both checks again.
+- **Passed before the last book edit:** `check-context`, `check-links`,
+  `check-imports`, `check-pins`, `docs-rules`, `pr-size`, `lint-copy`.
+- **Not run:** any `shuyi-cli` test (the load order test is new), the
+  forced-frame test in `crates/app/src/pacing/web.rs`, clippy of any
+  crate (`shuyi-app` for wasm32 too), `gates --fast`, `api`, `api-text
+  --check`, rustdoc with `-D warnings`.
+- **Look at first:** `check-book`: `saves-and-settings.md` was 3 words
+  over its cap of 2850, and 3 or more are cut since, not checked again.
+  `ticket-lint` passed with this ticket in `done/`.
+- **Next:** those checks; tick the three open criteria; delete this
+  section; `status: done`, `completed:`; `git mv` to `tickets/done/`;
+  report, land, open the pull request, CI.
+- **Finished branches that share files** (read on `origin`): 3387
+  (`index.html`, `README.md`, js-tests), 4627, 4632, 3345. A trial merge
+  with each is clean. 2110's conflicts in this ticket's text alone: it
+  renames 2110 to 4344 in the *second ticket* section, which is now 4645,
+  so whichever lands second changes 4645's 2110 clause to 4344.
+- 3387's version of this ticket asks `lifecycle.js` to call its flush.
+  The load order does that instead (Deviations). No test here runs the two
+  together: check it once 3387 is on `main`.
+- 2578 also writes one line of `ci.yml`, in the template job. Told of this
+  work: 2245, 2287, 2371 and 2578.
+- `check.py` wants a Chromium this machine lacks. The shared scratchpad's
+  `3043-run.py`, run with `3043-venv`, uses the installed one.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done as planned, with `wasm_exports.frame()` run inside the browser's event:
+the fallback (`App` in a thread-local, with a method of its own) wasn't
+needed. The browser check showed no WebGL error, and the bundle's loop went
+on after it. `check.py lifecycle` passed on Hello, Grid's debug build in
+headless Chromium 159, and failed, as it should, on a copy whose plugin
+runs no frame. CI's `web-render` job runs both.
+
+Deviations:
+
+- **A game that stopped on an error runs no frame.** A panic on the web
+  leaves the wasm where it was, and a frame after it could run the game's
+  hook on a broken game and save it. On native the hook isn't called then
+  either. The plugin reads `shell.js`'s `data-shuyi="error"`.
+- **`lifecycle.js` loads before `storage.js`**, not among the last: the
+  page's listeners run in the order they were added, so the flush 3387 adds
+  to `storage.js` on the same two events runs after the game's save and
+  takes it along. A `shuyi-cli` test holds the order. 3387's own note in
+  this ticket asked `lifecycle.js` to call the flush: the order does the
+  same with no call between the two files.
+- The plugin has cases in `tools/web-check/js-tests`, and the codes, not
+  only the version, are compared between the two sides.
+- The order tests of `App` play each case under a background policy that
+  pauses too.
+- 3386, 3387, 3452 and 4160 weren't done on `main`; their clauses now say
+  what holds. 4167's forced-frame test
+  (`a_forced_frame_moves_the_deadline_as_a_due_one_does`) stands for the
+  pacer's criterion, as the Scope says.
+- The Context says the game gains the save with no code change. It doesn't
+  yet: its hook saves nothing on `Suspend`, which its own ticket 0092 asks
+  Nick about.
+
+Follow-ups: 4645
+Guard: CI's `web-render` step *A hidden page suspends the game inside the event*, `lifecycle.js`'s cases in `tools/web-check/js-tests`, and `a_save_on_suspend_is_kept_by_the_frame_that_read_it`
+Behaviour: shuyi-app: a web game's system hook hears `SystemEvent::Suspend` when its tab is hidden or its page is left, inside the browser's event, and `SystemEvent::Resume` when it is shown again. As on any suspend, its sound is held meanwhile, what was held down is let go, and the time away makes no steps.
+Behaviour: shuyi-cli: `cargo shuyi web` writes one more file beside the page, `lifecycle.js`.
+Game: nothing to adopt, its page gets `lifecycle.js` from `cargo shuyi web` with the pin. The game was searched (`gh search code`) for `SystemEvent::Suspend`, `on_system`, `visibilitychange` and `pagehide`: its hook (`save_files::hear`) ignores `Suspend`, and its ticket game#0092 decides what it saves there.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: 2578 (one line of `ci.yml` in another job; either order)
