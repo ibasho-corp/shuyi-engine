@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 4185 — Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup
@@ -123,23 +123,23 @@ not, 4620 uses the frame number put there here.
 
 ## Acceptance criteria
 
-- [ ] For 1,000 added sprites of one picture in a row, the pure function
+- [x] For 1,000 added sprites of one picture in a row, the pure function
       binds once; for 1,000 inside one mask it sets the uniforms once. A
       change of blend, mask, reach, surface or buffer sets them again. (The
       check that keeps the gain.)
-- [ ] 1,000 sprites of one image do 1 map lookup, counted over the generic
+- [x] 1,000 sprites of one image do 1 map lookup, counted over the generic
       `ImageTextures<T>`; two images in turn do one a sprite.
-- [ ] A picture saved under `--watch` between two draws of it shows the
+- [x] A picture saved under `--watch` between two draws of it shows the
       new one.
-- [ ] The render card gains two different masks one after the other, and
+- [x] The render card gains two different masks one after the other, and
       an added rectangle between two added sprites, and matches the raster
       in the `render` and `web-render` jobs.
-- [ ] The notes give the draw calls of 1,000 added sprites before and
+- [x] The notes give the draw calls of 1,000 added sprites before and
       after, worked out or counted, and `paint_us` of a large tile map
       before and after.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -151,4 +151,52 @@ not, 4620 uses the frame number put there here.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Each item binds the material that draws it and none gives it back until the
+layer's last, so a run of like items is one draw call. A masked material is
+given its mask and its uniforms only when one changed: `Told`, in
+`render/masks.rs`, decides it without a window. `ImageTextures` remembers
+the last texture it gave, and `PaintedTextures` keeps the frame each
+texture was last drawn in.
+
+**Draw calls**, worked out from macroquad's `QuadGl::geometry` and the
+1,023 quads a call holds (`window.rs`), the clear rectangle left out:
+
+| Frame | Before | After |
+| --- | ---: | ---: |
+| 1,000 added sprites of one image | 1,000 | 1 |
+| 1,000 sprites inside one mask (with the sprite that marks it) | 1,002 | 3 |
+
+**Times**, medians of 200 frames in a release build on Nick's machine, in a
+real window at 240 Hz. Paint is the time in `Renderer::draw`, which is
+`paint_us`; a frame of 4.2 ms is the display's own.
+
+| Frame | Paint before | Paint after | Frame before | Frame after |
+| --- | ---: | ---: | ---: | ---: |
+| 3,686 sprites of one image (4118's scene) | 899 µs | 715 µs | 4.2 ms | 4.2 ms |
+| 1,000 added | 436 µs | 217 µs | 12.4 ms | 4.2 ms |
+| 1,000 inside a mask | 863 µs | 896 µs | 13.4 ms | 4.1 ms |
+
+They came from a scratch example, not committed: 3341 brings the counted
+frames to CI.
+
+**Deviations:**
+- The remembered texture is in `ImageTextures`, not in the renderer, and
+  the recoloured copies moved in beside it: one `replace` drops the copies
+  and forgets the texture, and the tests count lookups over both.
+- A recoloured sprite found in its map no longer looks its image up first.
+- The property test is every sequence of five draws and saves over two
+  images, not a random one: `shuyi-app` has no property-test dependency.
+
+Checked: the render card's three captures match the raster in a window on
+this machine; the `render` and `web-render` jobs check it in CI.
+
+No break: no public item changed. The game has no use of the render card
+(`gh search code --repo ibasho-corp/visions-of-shuyi 'raster::card'`: no
+hit), and its one `Blend::Add` (the ripples' light) draws as before.
+
+Follow-ups: none
+Book: none, a game writes nothing differently and sees the same picture.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: 2323 (two lines of `draw_layers`' glyph loop and a card in `render_card.rs` are its; this ticket touches neither, and whoever lands second merges `main`)
+Coordinated: told 3345, 3447, 3811, 3848, 3852 and 4163 before the first edit; 4163 has no overlap, the others didn't answer
+Coordinated: 4628 only waits, not told (it changes other lines of `render.rs`)
