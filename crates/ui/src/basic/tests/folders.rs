@@ -151,6 +151,7 @@ fn a_font_whose_page_is_missing_or_whose_name_is_two_files_is_refused() {
 fn a_saved_theme_replaces_the_old_one_and_a_broken_one_doesnt() {
     let mut data = loaded(&[(NIGHT, &palette("#101010"))]);
     let path = changed(&[NIGHT]);
+    assert_eq!(data.reload(&changed(&["notes.txt"])), NOTHING);
     assert!(data.bundle.replace(NIGHT, palette("#202020")));
     assert_eq!(outcomes(&data.reload(&path)), [(THEMES_DIR, "reloaded")]);
     assert_eq!(text_of(&data, "night"), Some([0x20; 3]));
