@@ -280,6 +280,7 @@
             in: [
                 "examples/hello-grid/tests/it/options.rs",
                 "examples/hello-grid/tests/it/settings.rs",
+                "site/snippets/src/away.rs",
                 "site/snippets/src/saves.rs",
                 "site/content/learn/book/box-pusher/07-save.md",
                 "site/content/learn/book/saves-and-settings.md",

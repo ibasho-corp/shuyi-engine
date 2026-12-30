@@ -59,6 +59,7 @@ pub fn option_rows(_: &HelloCtx) -> Vec<OptionRow<Hello>> {
     vec![
         OptionRow::text_speed(),
         OptionRow::frame_cap(),
+        OptionRow::show_frame_rate(),
         OptionRow::new(
             "options.row.look",
             RowValue::choice(

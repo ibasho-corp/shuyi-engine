@@ -2,15 +2,15 @@
 
 - **Covers:** `kind/idle`
 - **Status:** planned
-- **Tickets:** 3614, 2794
+- **Tickets:** 3614, 2798
 
 A game that is all menus, panels and numbers, with no board, no map and
 no stage: an idle or incremental game, a management sim, a trading game,
 a deck builder's collection screens. The player reads pages of cards and
 lists and presses buttons, often with the pointer alone, and the numbers
-grow between presses. A kit in the default engine will hold a large
-number in integers and hand the time the game was closed to the rules as
-one command (ticket 2794). A template part will make `cargo shuyi new
+grow between presses. The engine hands the time the game was closed to
+the rules as one command, and a kit will hold a large number in integers
+(ticket 2798, parked). A template part will make `cargo shuyi new
 --kind idle` write such a game: a frame with a side menu and a header, a
 page of cards, a number that grows each step, and the gains of the time
 away (ticket 3614). That ticket writes this guide in full.
@@ -36,12 +36,16 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   one command, and so is a press: buy, upgrade, reset. The same seed and
   the same commands then play the same game, so a save, a replay and a
   bot work as in any turn game.
-- Hand the time away to the rules as one command too, with the seconds
-  the screen measured, and let the rules cap it. Don't read a clock in
-  the rules, and don't loop one step a second for a week away: work the
-  gains out from the count.
+- Hand the time away to the rules as one command too. The save holds when
+  it was written (`ctx.wall_time()`), and at the load
+  `ctx.away_since(written, limit)` gives the seconds since, capped, as an
+  `AwayFor` ([the book, *The time
+  away*](../../site/content/learn/book/saves-and-settings.md#the-time-away)).
+  Don't read a clock in the game or its rules, and don't loop one step a
+  second for a week away: work the gains out from the count, or spend the
+  hours in slices over several frames (ticket 3613 builds the runner).
 - Keep the numbers integers. Past what `i64` holds, the kit's number
-  type is ticket 2794's; until it lands, a game keeps a mantissa and an
+  type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
 - Keep what the game sells, makes and finds as tables of rows, whose rows
   name each other by id (`shuyi_assets::table`,
@@ -94,7 +98,7 @@ never learn which it was.
 
 ## Which example to read
 
-None yet: ticket 2794 adds an incremental example with a prestige
+None yet: ticket 2798 adds an incremental example with a prestige
 reset. Meanwhile [`examples/hello-grid`](../../examples/hello-grid/)
 shows a rules crate over `TurnRules`, and the [top-down grid](top-down-grid.md) guide's *What it
 uses* names the parts of `shuyi-core` a panel game shares: `TurnRules`,
