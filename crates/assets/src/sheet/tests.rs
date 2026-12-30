@@ -410,8 +410,8 @@ fn a_format_is_named_by_its_id_and_extensions() {
 fn columns_are_lettered_as_a_spreadsheet_letters_them() {
     let of = |n| letters(n);
     assert_eq!(
-        [of(0), of(25), of(26), of(51), of(52), of(16_383)],
-        ["A", "Z", "AA", "AZ", "BA", "XFD"]
+        [of(0), of(25), of(26), of(51), of(701), of(16_383)],
+        ["A", "Z", "AA", "AZ", "ZZ", "XFD"]
     );
 }
 
