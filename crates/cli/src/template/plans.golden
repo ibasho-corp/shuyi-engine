@@ -6,7 +6,7 @@
 [blank] base
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-7d40805dfb9953ed .github/workflows/ci.yml
+44e33eb9bd2f5566 .github/workflows/ci.yml
 7115f048bd5fb434 .github/workflows/engine-changes.yml
 51cb9552739426f2 .github/workflows/export.yml
 a2b9a7702e699e4b .github/workflows/release.yml
@@ -41,6 +41,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 969b74db696cd1ab play.ron
 84afb8d7be94b531 rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
+b2af42042ba359e2 scripts/gate.sh
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
@@ -50,7 +51,7 @@ cb07d49f2a162f85 scripts/setup-linux.sh
 [grid] base, stage-top-down-grid
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-7d40805dfb9953ed .github/workflows/ci.yml
+44e33eb9bd2f5566 .github/workflows/ci.yml
 7115f048bd5fb434 .github/workflows/engine-changes.yml
 51cb9552739426f2 .github/workflows/export.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
@@ -97,6 +98,7 @@ e71f6b9b1b8aac5f crates/rules/tests/layers.rs
 e6f00e342678c8ee play.ron
 84afb8d7be94b531 rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
+b2af42042ba359e2 scripts/gate.sh
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
@@ -107,12 +109,12 @@ cb07d49f2a162f85 scripts/setup-linux.sh
 9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 7f6245dfd117d8be .github/actions/private-files/action.yml
-7d40805dfb9953ed .github/workflows/ci.yml
+44e33eb9bd2f5566 .github/workflows/ci.yml
 7115f048bd5fb434 .github/workflows/engine-changes.yml
 51cb9552739426f2 .github/workflows/export.yml
 a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-9b1dca8d3e2d6db8 AGENTS.md
+08cbf2f4b6e5972c AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 504013854386f9ac README.md
@@ -143,6 +145,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 cbf29ce484222325 private.rev
 84afb8d7be94b531 rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
+b2af42042ba359e2 scripts/gate.sh
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
