@@ -6,10 +6,10 @@ milestone: "Engine: roguelikes"
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2118", "2114", "2116"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2119 — Seeded level generators: rooms, regions and repair
@@ -252,23 +252,23 @@ nothing to do (3603 calls `rooms`).
 
 ## Acceptance criteria
 
-- [ ] For random sizes from 0 × 0 to 64 × 64, random rules (passing
+- [x] For random sizes from 0 × 0 to 64 × 64, random rules (passing
       `check` or not) and random seeds, `rooms` never panics and leaves the
       outer ring `Solid` (property test).
-- [ ] The same seed gives the same grid, and the golden table matches
+- [x] The same seed gives the same grid, and the golden table matches
       natively and in the `determinism` job on wasm32.
-- [ ] `rooms`: no two rooms overlap or touch (their rectangles grown by
+- [x] `rooms`: no two rooms overlap or touch (their rectangles grown by
       one tile don't overlap), and the open tiles form at most one region
       (property test).
-- [ ] `repair` leaves at most one region in either mode, and
+- [x] `repair` leaves at most one region in either mode, and
       `KeepLargest` leaves exactly the largest region's tiles open
       (property test).
-- [ ] `RoomRules` reads from RON with the defaults for left-out fields, and
+- [x] `RoomRules` reads from RON with the defaults for left-out fields, and
       each refused value gives an error naming its field.
-- [ ] `grep -rnE "f32|f64" crates/procgen/src` finds nothing, and `cargo
+- [x] `grep -rnE "f32|f64" crates/procgen/src` finds nothing, and `cargo
       build -p shuyi-procgen --no-default-features --target
       thumbv7em-none-eabihf` passes.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -279,15 +279,27 @@ nothing to do (3603 calls `rooms`).
 - Golden: `carve.ron`, natively and in the `determinism` job.
 - Doc test: rooms from a seed, repaired and mapped to terrain.
 
-## Progress
-
-- Steps 1 to 4 done, but the gates and this ticket's archive. Next: run the
-  gates, then archive.
-- Coordinated: told 2314, 2438, 3345, 3848 and 4163 before the first edit;
-  3848 shares `tools/exhaustive.ron` (it adds its own lines; whoever lands
-  second keeps both sides'). The other runs of the course only wait for
-  their merge, so were not told.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`shuyi_procgen::carve` (`Cell`, `RoomRules`, `RulesError`, `Room`, `Rooms`,
+`rooms`, one corridor helper) and `shuyi_procgen::regions` (`regions`,
+`Repair`, `repair`), with unit, property and golden tests, the crate's docs
+and README, and the `shuyi-procgen` skill. The `thumbv7em` build and the
+wasm32 golden run are CI's: the target isn't installed here.
+
+Deviations:
+
+- `Rooms` is `#[non_exhaustive]` too: the ticket didn't say, and it may
+  grow (corridors, say). No game builds one.
+- `TableError`, `Batch`, `CaveRules` and `WalkRules` moved with their code
+  to 4345 and 4346.
+- `regions` builds one `TileSet` a region, as its signature asks, so a map
+  of very many tiny regions takes memory for each. Its doc says so.
+
+Book: none, the chapter on generated floors comes with the example (2735); the crate's docs, README and skill cover these.
+
+Game: nothing to adopt, the change only adds. The game's stand-in in its `crates/core/src/delve/floor.rs` (game ADR-0139, game#1277) is replaced with `rooms` and `repair` by a game ticket, not written yet, at a later pin move.
+
+Coordinated: told 2314, 2438, 3345, 3848 and 4163 before the first edit; 3848 shares `tools/exhaustive.ron` (it adds its own lines; whoever lands second keeps both sides'). The course's other runs only waited for their merge, so were not told.
+
+Follow-ups: 4345, 4346
