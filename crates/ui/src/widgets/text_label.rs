@@ -6,10 +6,14 @@
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::{GlyphBuffer, PxRect, Rect, TextRunId};
-use crate::frame::text::TextStyle;
+use crate::frame::text::{TextStyle, measure};
 use crate::text::Label;
+use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetInput};
 
 /// A label drawn as a text run in a rectangle ([`TextLabel::paint`]).
+///
+/// It is a [`Widget`] that uses no input, measured and painted in console
+/// pixels, not cells: a [layout](crate::layout) of labels is in pixels.
 ///
 /// Kind 3 of ADR-0039: build it with [`TextLabel::new`] and assign the
 /// rest.
@@ -36,7 +40,7 @@ impl TextLabel {
     /// to it ([`GlyphBuffer::add_text_in`]), so a glyph wider than the
     /// rectangle is cut at its edge. An outline and a shadow are drawn
     /// inside `rect` too: the glyphs take what is left of it once they
-    /// fit ([`measure`](crate::frame::text::measure) counts them so).
+    /// fit ([`measure`] counts them so).
     ///
     /// Gives the run's id, or `None` if nothing shows: a font
     /// [`GameData::fonts`] lacks, an empty text, or a rectangle too small

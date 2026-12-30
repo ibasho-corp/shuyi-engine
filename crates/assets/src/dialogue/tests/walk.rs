@@ -3,6 +3,7 @@
 //! its text ([`TextChars`]).
 
 use super::*;
+use crate::error::messages;
 
 /// A short name of `step`'s kind.
 fn kind<D>(step: &Step<D>) -> &'static str {
@@ -256,7 +257,7 @@ fn texts_with_ids_mut_gives_each_line_its_id_in_the_order_of_lines_and_a_caption
 /// The errors of `src` read with `text_chars`, as `file:line:column: message`.
 fn char_errors(src: &str, text_chars: TextChars) -> Vec<String> {
     let (_, errors) = parse_dlg_file_with::<Cue>("t.dlg", src, text_chars);
-    errors.iter().map(ToString::to_string).collect()
+    messages(&errors)
 }
 
 #[test]

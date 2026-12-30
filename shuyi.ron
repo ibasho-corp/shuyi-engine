@@ -36,6 +36,9 @@
             "crates/ui/src/input/help_keys.rs",
             "crates/ui/src/input/keymap.rs",
             "crates/ui/src/input/pad.rs",
+            // The pointer's fold, which reads the right button's two key
+            // events as the secondary click (ADR-0274).
+            "crates/ui/src/input/pointer.rs",
             // The text key `keys.arrows`, a name in the language file.
             "crates/ui/src/ctx.rs",
             // The toy game and the hello-grid example: their actions and

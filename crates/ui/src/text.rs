@@ -26,6 +26,8 @@ use shuyi_core::text::{Part, split_tokens};
 use crate::frame::color::EngineColor;
 use crate::input::help_keys::{HelpKeys, cursor_keys_name, cursor_keys_styled, key_name};
 
+mod wrap;
+
 /// The placeholder for the keys that move the cursor (`{Cursor}`).
 pub const CURSOR: &str = "Cursor";
 

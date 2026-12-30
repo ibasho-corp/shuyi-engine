@@ -1993,6 +1993,7 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
             "parts",
             "json",
             "csv",
+            "workbook",
             "fuzz",
         ],
     ),

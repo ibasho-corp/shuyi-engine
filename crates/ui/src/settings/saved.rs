@@ -142,9 +142,12 @@ fn part<T: Serialize>(value: &T) -> Option<Box<RawValue>> {
 /// What `text` holds, and why each part that can't be read is at its
 /// default.
 // check-text: not player text (warnings for the log)
-pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
+pub(super) fn read<S: GameSettings>(text: &str, fullscreen: bool) -> (Settings<S>, Vec<String>) {
     let text = unnamed(text);
-    let new = Settings::<S>::default();
+    let new = Settings::<S> {
+        fullscreen,
+        ..Settings::default()
+    };
     let record: Record = match value(text) {
         Ok(record) => record,
         Err(why) => return (new, vec![why]),
@@ -197,6 +200,11 @@ pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
         settings
     });
     (settings, warnings)
+}
+
+/// Why `text` isn't a settings record: the engine's fields alone.
+pub(super) fn check(text: &str) -> Result<(), String> {
+    value::<Record>(unnamed(text)).map(|_| ())
 }
 
 /// The value of one of the game's parts.

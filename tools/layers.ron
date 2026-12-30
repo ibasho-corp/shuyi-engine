@@ -94,6 +94,12 @@
                 // feature (ticket 2230).
                 "serde_json",
                 "csv",
+                // A sheet of a workbook, behind `workbook` (ticket 3852):
+                // its zip and its XML, and `flate2` only to give `zip` the
+                // backend of the PNG writer.
+                "zip",
+                "quick-xml",
+                "flate2",
             ]),
             devices: false,
             floats: true,

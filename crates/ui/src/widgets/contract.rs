@@ -79,7 +79,9 @@ use crate::input::pointer::PointerInput;
 use crate::prelude::*;
 
 /// How big a widget is, in the units of the frame it is painted in: whole
-/// cells, for the glyph look.
+/// cells for the glyph look, console pixels for a
+/// [`TextLabel`](super::TextLabel). A [layout](crate::layout) works in
+/// either.
 ///
 /// Kind 1 of ADR-0039: a plain value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -209,7 +211,8 @@ impl Handled {
 pub struct PaintCtx<'a, G: GameData> {
     /// The game's context: its palette, its text, its look.
     pub ctx: &'a Ctx<G>,
-    /// Where the widget is painted, in cells.
+    /// Where the widget is painted, in the units it measures in: cells, or
+    /// console pixels for a [`TextLabel`](super::TextLabel).
     pub rect: Rect,
 }
 

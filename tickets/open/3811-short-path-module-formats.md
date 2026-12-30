@@ -86,9 +86,10 @@ show how `own` checks a file that names pictures.
   its test bakes its files with `BasicTools` (`shuyi-cli` as a
   dev-dependency) without an error.
 
-- **Either order with 2558:** if 2558 is done, `BasicTools::importers`
-  runs the game's `add` on `Importers::standard()`'s `formats` before
-  `with_importers`' function; if not, 2558 does it when it lands.
+- **From 2558 (done):** `BasicTools::importers` builds the short path's
+  importers, then runs `with_importers`' function: run the function given
+  to `BasicGame::formats` on the importers' `formats` between the two, so
+  a format registered there isn't registered again.
 - **Either order with 3808:** if 3808 is done, `basic_config`
   (`crates/app/src/lib.rs`) gives `AppConfig` the game's formats, and
   `BasicTools::picture` paints with them; if not, 3808 does both when it

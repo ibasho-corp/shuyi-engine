@@ -85,9 +85,10 @@ None.
   fixture beside the old ones, which must still read (its saves test
   fails otherwise); if not, 2110's version 1 has it. A row
   `OptionRow::text_size()` for the options screen: a choice row over
-  the game's list, written by hand like `text_speed`. 2314's enum option
-  rows don't fit it: its values are an index into a list the game gives
-  at run time, not an enum's `ALL`. **Either order
+  the game's list, written by hand on `RowValue::choice`. **From 2314
+  (done):** `OptionRow::choice` doesn't fit it: it takes a `&'static`
+  slice of values, and these are an index into a list the game gives at
+  run time. **Either order
   with 2351:** if it is done, the row's own text keys get their English
   in the engine's `crates/ui/lang/en/ui.ron`; if not, in the toy's
   `en.ron`, and 2351 moves them. The labels of the sizes the game
