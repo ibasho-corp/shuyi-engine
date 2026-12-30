@@ -164,8 +164,8 @@ slot:
 
 You don't write any of this. It works since your code only ever asked for actions.
 
-A game for keys and the mouse alone says so where it is built, and this screen then shows
-only its keys:
+A game for keys and mouse alone says so where it is built; this screen then shows only
+keys:
 
 {{ snippet(file="src/actions.rs", anchor="no_controller") }}
 
@@ -176,7 +176,7 @@ bindings, the profiles, the layout picker, a question, the letter grid): the row
 under it takes the focus as it moves, a click or a tap does what Confirm does there, and a
 click on the `◄` or `►` of a value does what Left or Right does. It is no key, so
 nothing binds it, and it is never the only way: a menu takes its keys as before, and a
-target with no pointer (the Playdate) loses nothing. A screen of your own hands its menu
+target with no pointer (the Playdate) loses nothing. `.no_pointer()` turns clicks off. A screen of your own hands its menu
 the frame's pointer beside its actions, with `menu.point_with_sound(input.pointer(), &mut
 ctx.audio)`; a question takes it with `ask.point(input.pointer(), &mut ctx.audio)`. The
 wheel scrolls a menu that shows fewer rows than it has, and a list of your own with
