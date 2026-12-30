@@ -442,7 +442,8 @@ pub struct Settings<S: GameSettings> {
     pub flashing: bool,
     /// Whether the frame's top-right corner shows the frames a second the
     /// platform measured (`60 fps`), for a player who reports that the game
-    /// runs badly. Off until the player turns it on
+    /// runs badly: at rest, its rest rate ([`Rest`]). Off until the player
+    /// turns it on
     /// ([`OptionRow::show_frame_rate`](crate::screens::options::OptionRow::show_frame_rate)).
     pub show_frame_rate: bool,
     /// The game's own settings.
