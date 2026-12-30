@@ -229,8 +229,7 @@ None.
 - **After merging `main`:** `TextLabel` is a widget there (1194), so it
   measures at `Ctx::glyph_scale` as it paints. The profiles and level
   select screens have a snapshot at the large size; the profiles' help
-  line is cut there (4643). `shuyi-app`'s `run` passed clippy's 100 lines
-  on `main` itself, so two of its log lines moved to `log_opened`.
+  line is cut there (4643).
 
 Size: 1,552 counted lines, finished and tested under 1,500 until `main` made `TextLabel` a widget that measures; its scale and the tests that hold it belong to this size, and the ticket's one split (4643) is taken.
 

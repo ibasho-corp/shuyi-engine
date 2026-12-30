@@ -643,8 +643,8 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
-/// Logs what opening the window had to say.
-fn log_opened(opened: &window::Opened) {
+/// Logs what the opening of the window had to say.
+fn log_window(opened: &window::Opened) {
     if let Some(warning) = &opened.warning {
         log::warn!(target: "platform", "window: {warning}");
     }
@@ -664,7 +664,7 @@ async fn run<G: GameData>(
     // First, inside the window: on the web the panic hook chains miniquad's,
     // which its start sets.
     let log_filter = install_log(&config, &storage_at);
-    log_opened(&opened);
+    log_window(&opened);
     // Read once, so every program keeps the recipient's field an overlay
     // writes, whether or not the game reads it.
     let _ = recipient();
