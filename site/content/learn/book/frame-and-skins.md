@@ -92,10 +92,8 @@ the dialogue text box, the question and name entry widgets and the menu) ask the
 how to look: `GameData::panel_look(kind, look)` gets which box it is (a `PanelKind`) and
 the look the engine built, and gives back the look to draw. Give back
 `look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
-`PanelKind::TextBox` to put the speaker's name on a plate. To follow one of the
-player's settings (a "framed windows" option), keep it in `GameData::apply_settings`
-and read it in `panel_look`; a value from elsewhere, such as your skin set, is read
-there itself. By default it frames each box
+`PanelKind::TextBox` to put the speaker's name on a plate. To follow a setting, keep
+it in `apply_settings`. By default it frames each box
 in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
 single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
 which wear `"panel"` when there is no `"focus"`. A game that names none keeps the
@@ -115,7 +113,7 @@ the graphics tier and the clock. By default it paints nothing, and the bar stays
 menu the game paints itself with `menu::glyph::paint_with` is not handed over: its
 skin paints its own focus.
 
-Three more helpers serve your skin as they do the engine's screens.
+Three more helpers serve your skin too.
 `Rect::centered_in(outer, w, h)` places a box `w` by `h` in the middle of another, for
 example a question in the middle of `buf.bounds()`. `buf.bar_label(x, y, label, fg, bar)`
 prints the focused row of a list as a bar, with a space on each side of the label.
