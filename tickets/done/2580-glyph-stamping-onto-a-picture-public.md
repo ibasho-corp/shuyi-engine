@@ -111,7 +111,8 @@ None.
 
 `shuyi_cli::glyph_tiles` has `stamp_glyphs`, `centred` and `Clear`
 (`Cover`, `Keep`), `render` calls them with `Clear::Cover`, and
-`shuyi_assets::image::Image` has `set_pixel`.
+`shuyi_assets::image::Image` has `set_pixel`. The
+`shuyi-import-art` skill says how a tool of a game's own stamps glyphs.
 
 Deviations:
 
