@@ -279,6 +279,9 @@ fn paint_rows<G: GameData>(
             let focus = FocusRow::new(PanelKind::Menu, cells, bg).with_enabled(item.enabled);
             focused = Some(focus);
         }
+        if let Some(mark) = look.off_mark.filter(|_| !item.enabled) {
+            buf.set(x + 1, row, Cell::new(mark, fg, row_bg));
+        }
         buf.print(x + 2, row, label, fg, row_bg);
         if let Some((text, kind)) = &item.suffix {
             let at = x + 3 + buf.text_cells(label);

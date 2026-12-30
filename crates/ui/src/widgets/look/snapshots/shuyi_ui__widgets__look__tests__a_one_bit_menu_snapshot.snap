@@ -4,7 +4,7 @@ expression: buf.to_snapshot(&c.palette)
 ---
 ╔═══════════════════╗
 ║ Continue          ║
-║ Load no save      ║
+║×Load no save      ║
 ║ Quit              ║
 ║───────────────────║
 ║ Back to the title ║

@@ -151,6 +151,21 @@ fn a_one_bit_menu_snapshot() {
     assert_eq!(own, buf);
 }
 
+/// Told apart without its colour, which a pattern map may draw as the
+/// text's: focused or not, by the mark before it.
+#[test]
+fn a_one_bit_item_that_cant_be_chosen_is_marked() {
+    let c = one_bit();
+    for focus in [0, 1] {
+        let mut view = days(focus);
+        view.items[1].enabled = false;
+        let row = |look, y: usize| rows(&painted(&c, &view, &look, &MenuFrame::new()))[y].clone();
+        assert_eq!(row(WidgetLook::ONE_BIT, 1), "║ Day 1  ║");
+        assert_eq!(row(WidgetLook::ONE_BIT, 2), "║×Day 2  ║");
+        assert_eq!(row(WidgetLook::GLYPH, 2), "│ Day 2  │");
+    }
+}
+
 #[test]
 fn a_title_and_a_footer_are_set_into_the_frame() {
     let c = one_bit();

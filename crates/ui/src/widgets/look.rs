@@ -52,6 +52,9 @@ pub struct WidgetLook {
     pub warning: EngineColor,
     /// The label of what can't be chosen.
     pub off: EngineColor,
+    /// A mark in the empty cell before that label, for a screen where its
+    /// colour alone may not show; `None` for none.
+    pub off_mark: Option<char>,
     /// The bar of the focused row, its text in the box's background.
     pub bar: EngineColor,
     /// The bar of a focused row that can't be chosen.
@@ -75,6 +78,7 @@ impl WidgetLook {
         hint: EngineColor::TextDim,
         warning: EngineColor::Warning,
         off: EngineColor::TextDim,
+        off_mark: None,
         bar: EngineColor::Focus,
         bar_off: EngineColor::Border,
         rule: EngineColor::Border,
@@ -82,10 +86,11 @@ impl WidgetLook {
     };
 
     /// The look on a black and white screen: every box in double lines and
-    /// never in a frame the game names, all text in the text's role but
-    /// what can't be chosen, which is in
-    /// [`TextDim`](EngineColor::TextDim) for the pattern map to dot, and a
-    /// long list with its focus in the middle.
+    /// never in a frame the game names, all text in the text's role, and a
+    /// long list with its focus in the middle. What can't be chosen has a
+    /// `×` before it, as a pattern map draws text in plain black and white:
+    /// its role, [`TextDim`](EngineColor::TextDim), is the text's there
+    /// unless the map says otherwise.
     pub const ONE_BIT: Self = Self {
         style: BoxStyle::Double,
         over_border: EngineColor::Border,
@@ -93,6 +98,7 @@ impl WidgetLook {
         highlight: EngineColor::Text,
         hint: EngineColor::Text,
         warning: EngineColor::Text,
+        off_mark: Some('×'),
         bar_off: EngineColor::Focus,
         scroll: Scroll::Centered,
         ..Self::GLYPH
