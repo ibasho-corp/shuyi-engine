@@ -192,10 +192,8 @@ impl Solver<'_, '_> {
         if inner.settled[cross] && !parent.wrap {
             let wanted = match length(style, cross) {
                 Length::Fill | Length::Percent(_) => Some(0),
-                Length::Fit if parent.align == Align::Stretch => {
-                    Some(self.want(child, room, known)[cross])
-                }
-                _ => None,
+                Length::Fit => Some(self.want(child, room, known)[cross]),
+                Length::Fixed(_) => None,
             };
             known[cross] = wanted
                 .map(|wanted| across(parent, style, wanted, (room[cross], inner.room[cross])));
@@ -298,7 +296,8 @@ fn grow(line: &mut [Item<'_>], main: usize, room: i32) {
         return;
     }
     let mut open: Vec<usize> = (0..line.len()).filter(|&i| line[i].weight > 0).collect();
-    while !open.is_empty() {
+    // Each round stops one at least, so there are no more rounds than these.
+    for _ in 0..open.len() {
         let fixed = (0..line.len()).filter(|i| !open.contains(i));
         let used =
             sum(&mut fixed.map(|i| line[i].main)) + sum(&mut open.iter().map(|&i| line[i].base));

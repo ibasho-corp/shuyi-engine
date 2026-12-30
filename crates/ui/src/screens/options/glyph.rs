@@ -980,6 +980,20 @@ mod tests {
         framed.with_plate((kind == PanelKind::Options).then(|| plate(toy, 7)))
     }
 
+    /// With rows to spare the panel rests at its row, or lower under a
+    /// plate that reaches past it, however tall the console.
+    #[test]
+    fn a_short_panel_rests_at_its_row_under_a_title_plate() {
+        let c = ctx();
+        let black = c.palette.engine(EngineColor::Background);
+        let tall = ConsoleSpec::text(100, 40);
+        let buf = GlyphBuffer::with_spec(tall, Cell::new(' ', black, black));
+        for (text_top, rests) in [(1, PANEL.y), (3, PANEL.y), (7, 4)] {
+            let at = panel(&view(vec![]), &buf, Some(&plate(&c.game, text_top)));
+            assert_eq!((at.y, at.h), (rests, PANEL.h), "{text_top}");
+        }
+    }
+
     /// With enough rows to rise as high as it goes, a panel whose title
     /// sits on a plate stops at the first row where the plate lies whole
     /// on the screen: its extent, from the title's row, `text_top` and

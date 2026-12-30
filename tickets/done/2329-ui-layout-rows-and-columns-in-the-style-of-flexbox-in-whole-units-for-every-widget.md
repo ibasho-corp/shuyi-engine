@@ -155,7 +155,7 @@ Not run on this machine: the build for `thumbv7em-none-eabihf`, whose
 target isn't installed here. `shuyi-ui` without `std` passes clippy for
 wasm32, and CI's `no-std` job builds the target.
 
-Size: 2,031 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (a third of it is tests)
+Size: 2,125 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (a third of it is tests)
 
 Coordinated: told 2152, 2247, 3393, 4174 and 4630 before the first edit;
 4630 (lands its lines of `skills/shuyi-screen/SKILL.md` first); 2152 (both

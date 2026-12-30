@@ -213,6 +213,11 @@ fn it_measures_what_it_covers_in_the_room() {
     // Cut to the lines that fit, one at the least.
     assert_eq!(measured(&ctx, &label, (10, 23)), (10, 16));
     assert_eq!(measured(&ctx, &label, (10, 3)), (10, 8));
+    // Its outline's rows count too: 16 of glyphs and 2.
+    let mut outlined = label.clone();
+    outlined.style.outline = Some(Rgb::new(0, 0, 0));
+    assert_eq!(measured(&ctx, &outlined, (12, 18)), (12, 18));
+    assert_eq!(measured(&ctx, &outlined, (12, 17)), (12, 10));
     // In the player's language.
     let key = TextLabel::new(Label::key("layout_picker.legend.move"), label.style);
     let words = TextLabel::new(Label::Text("move".into()), label.style);

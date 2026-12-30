@@ -161,6 +161,10 @@ fn a_child_its_min_or_max_stops_leaves_the_others_to_share_again() {
     assert_eq!(wide(vec![held(0, 1), held(5, 99), fill(1)]), [1, 6, 5]);
     // The min takes more than the max gives back.
     assert_eq!(wide(vec![held(0, 3), held(9, 99), fill(1)]), [2, 9, 1]);
+    // A fixed one grows from the length it was given, not from its min.
+    let fixed = Style::row().with_width(Length::Fixed(4)).with_grow(1);
+    let fixed = empty(fixed.with_min(size(6, 0)));
+    assert_eq!(wide(vec![fixed, fill(1)]), [8, 4]);
     // All stopped: the rest stays free.
     assert_eq!(wide(vec![held(0, 2), held(0, 3)]), [2, 3]);
     // The min wins over the max.
@@ -269,6 +273,11 @@ fn children_that_dont_fit_wrap_to_another_line() {
             "in {room}"
         );
     }
+    // The first child too long for a line has the first one to itself.
+    assert_eq!(
+        rects(style, vec![leaf(12, 1), leaf(1, 1)], (9, 20)),
+        [(0, 0, 9, 1), (0, 2, 1, 1)]
+    );
     // Without wrap they go on, and are cut.
     let one = solved(style.with_wrap(false), children(), (9, 20));
     assert_eq!(one.rect(NodeKey(2)), Rect::new(9, 0, 0, 1));
@@ -315,6 +324,66 @@ fn a_box_that_fits_is_as_big_as_its_children() {
     let wraps = Style::row().with_wrap(true);
     assert_eq!(inner(wraps, vec![leaf(18, 1); 3]), (0, 0, 40, 6));
     assert_eq!(inner(wraps, vec![]), (0, 0, 2, 2));
+}
+
+#[test]
+fn a_part_of_a_length_that_fits_is_as_long_as_what_it_holds() {
+    let half = leaf(3, 2).styled(Style::row().with_height(Length::Percent(50)));
+    let fits = Node::new(Style::row(), vec![half]);
+    let root = Style::row().with_align(Align::Start);
+    assert_eq!(rects(root, vec![fits], (10, 10)), [(0, 0, 3, 2)]);
+}
+
+/// Two halves, of 4 and of two leaves of 5 that wrap: 14 long where they
+/// fit, so 7 each and the second has two lines. At 20 it has one.
+fn halves(direction: fn() -> Style) -> Node {
+    let row = direction().direction == Direction::Row;
+    let along = |units| if row { leaf(units, 1) } else { leaf(1, units) };
+    let fill = if row {
+        direction().with_width(Length::Fill)
+    } else {
+        direction().with_height(Length::Fill)
+    };
+    let wraps = Node::new(fill.with_wrap(true), vec![along(5), along(5)]);
+    Node::new(direction(), vec![along(4).styled(fill), wraps])
+}
+
+#[test]
+fn a_box_is_as_tall_as_the_width_it_ends_with_makes_it() {
+    let down = |align, style| {
+        let mut halves = halves(Style::row);
+        halves.style = style;
+        let children = vec![halves, leaf(1, 1)];
+        rects(Style::column().with_align(align), children, (20, 9))
+    };
+    let row = Style::row();
+    assert_eq!(down(Align::Start, row)[0], (0, 0, 14, 2));
+    let stretched = down(Align::Stretch, row);
+    assert_eq!(stretched, [(0, 0, 20, 1), (0, 1, 20, 1)]);
+    let least = down(Align::Start, row.with_min(size(20, 0)));
+    assert_eq!(least, [(0, 0, 20, 1), (0, 1, 1, 1)]);
+}
+
+#[test]
+fn a_child_of_a_wrapping_row_is_as_wide_as_the_height_it_wants_makes_it() {
+    // Not as the parent's 20 rows would: its line is no thicker than it.
+    assert_eq!(
+        rects(
+            Style::row().with_wrap(true),
+            vec![halves(Style::column)],
+            (9, 20)
+        ),
+        [(0, 0, 2, 14)]
+    );
+}
+
+#[test]
+fn a_part_breaks_a_line_by_its_length_not_by_what_it_holds() {
+    let half = leaf(2, 1).styled(Style::row().with_width(Length::Percent(50)));
+    assert_eq!(
+        rects(Style::row().with_wrap(true), vec![half; 3], (10, 9)),
+        [(0, 0, 5, 1), (5, 0, 5, 1), (0, 1, 5, 1)]
+    );
 }
 
 #[test]
