@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3848 — Tables of rows keyed by id, with references between rows checked
@@ -141,21 +141,21 @@ into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] An unknown id in a CSV cell is reported at its row and column, and a second unknown id in the same load is reported in the same run.
-- [ ] Two tables whose rows name each other's rows resolve.
-- [ ] A table filled from two files reports an id written in both, naming
+- [x] An unknown id in a CSV cell is reported at its row and column, and a second unknown id in the same load is reported in the same run.
+- [x] Two tables whose rows name each other's rows resolve.
+- [x] A table filled from two files reports an id written in both, naming
       each file and line, in the same run as an unknown id.
-- [ ] A check run after the load reads a row's file and line from its `Table`, for RON, JSON and CSV rows.
-- [ ] The completion notes say which lines of Wurmvor Idle's three files this lets it delete, and which it can't.
-- [ ] A save written with `RowId`s reloads to the same rows after the table's rows are reordered.
-- [ ] `state_hash` of a state that holds `RowId`s succeeds with no context, and a `LockstepSession` over such rules plays a turn.
-- [ ] The three linked tables bake with `Bake::asset`, pass `Bake::check`, and resolve when read from the pack.
-- [ ] `set.get` of an id past the table's end is `None`.
-- [ ] 10,000 rows with references resolve in under 50 ms: `shuyi bench` holds the frame that does it to the desktop's 20,000,000 instructions (ADR-0270 §6).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A check run after the load reads a row's file and line from its `Table`, for RON, JSON and CSV rows.
+- [x] The completion notes say which lines of Wurmvor Idle's three files this lets it delete, and which it can't.
+- [x] A save written with `RowId`s reloads to the same rows after the table's rows are reordered.
+- [x] `state_hash` of a state that holds `RowId`s succeeds with no context, and a `LockstepSession` over such rules plays a turn.
+- [x] The three linked tables bake with `Bake::asset`, pass `Bake::check`, and resolve when read from the pack.
+- [x] `set.get` of an id past the table's end is `None`.
+- [x] 10,000 rows with references resolve in under 50 ms: `shuyi bench` holds the frame that does it to the desktop's 20,000,000 instructions (ADR-0270 §6).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -164,81 +164,75 @@ into a new ticket.
 - Golden: the error text of a fixture.
 - Bench: the 10,000-row scenario.
 
-## Progress
-
-Paused 2026-12-28, by the conductor (the course winds down for a day). The
-third worker only merged: `origin/main` at c769cf052 is merged in
-(cc73a74e4, no conflicts), and 2247's branch was already in at its tip,
-ca3ee45cc. 2247 had no pull request and its branch wasn't pushed. Nothing
-was built, linted or tested since that merge, so every pass below is from
-before it. Next step: fetch, merge again what moved on `main` and 2247's
-branch, then *Left to do*, step 1. Nothing is pushed, no pull request is
-open. The run E1922 was journaled as ended unfinished (E2014).
-
-Done, all committed:
-
-- The code: `lines.rs`, `table.rs`, `table/{names,places,set,walk}.rs`, with
-  the notes of rows' lines in RON, JSON and CSV. `shuyi-assets`' tests pass
-  with all features, 2247's branch (ca3ee45cc) merged in and its
-  `line_u32` and `all_ok` used.
-- The tests elsewhere: `assets/tests/it/rows.rs` (the three-table fixture),
-  `net/tests/table_rows.rs`, `cli/src/basic/tests/tables.rs` (`check`), and
-  the toy's `--resolve-rows` with `resolves-10000-rows.bench.ron` and its
-  line in `ci.yml`.
-- The docs: the book's *Tables of rows* and its snippets, `formats.md`,
-  SH2008, SH2009, the `shuyi-new-game` skill, `tools/{imports,book-budget,
-  exhaustive}.ron`, and ADR-0270 (reserved for this branch).
-
-With 2247 merged in, clippy (`-D warnings`, all targets and features) is
-clean for assets, net and cli, and so are the tests named above and cli's
-`basic` and `toy`. The rest of cli's and net's tests weren't run.
-
-Not run yet, so not known to pass:
-
-- the site's snippets: never compiled. The column in
-  `a_crop_names_another_and_a_misspelled_one_is_told_at_its_place` (3:32) is
-  counted by hand;
-- `cargo xtask api`, `docs-rules`, `check-links`, `check-book`,
-  `check-imports`, `gates --fast`, rustdoc. The bench needs Valgrind: CI's.
-  The no-std build for `thumbv7em` too (its target isn't installed here;
-  `cargo check -p shuyi-assets --no-default-features` passed on the host
-  before the merge).
-
-Left to do:
-
-1. Run the above and mend.
-2. This ticket's Scope: *Settled by the cold read* says references are
-   collected while files decode. What is built: `TableLoader::finish`
-   serializes each row into a `Finder` that writes nothing. Why: ADR-0270
-   §2 and its alternatives. The *Either order with 2516* clause goes with
-   it. Q9 is open in the text; its answer is ADR-0270 §6, and the wall time
-   by hand (the ignored test `times`, release, 10,000 rows of 3
-   references): 25 to 30 ms to read the RON, 5 to 9 ms to finish.
-3. Clauses naming 3848 in open tickets: 2516 (no pass to share: its
-   references name files), 3836 (`Lines<T>` is `crates/assets/src/lines.rs`),
-   3853, 3859 (its cursor for lines is written, as `LineCounter` in
-   `lines.rs`, and `read_rows` is no longer quadratic; the rest of it
-   stands), 3849, 4339 (`RowId`s read by name inside `with_names`).
-4. Two follow-up tickets (`next-id ticket 22 --count 2`): one file holding
-   rows of several kinds; an id space with no table of its own.
-5. The completion notes. Wurmvor Idle (`crates/rules/src`, 2026-12-28),
-   read by its docs and signatures and part of `cx.rs`, so check who else
-   calls `scan.rs`' `tokens` and `elements` before saying it can go: `content/scan.rs` (249 lines) is only for rows' lines, and
-   `ids.rs`' `Names` and `Table` and `cx.rs`' `AllNames`, `lookups!`,
-   `missing` and `opt` are what `TableSet` does. What stays: `InstanceId`,
-   `AnimalId`, `cx.rs`' `or`, `range`, `reqs`, `mods`, the warnings and the
-   copies of a row for each material. Its ids are `u16` sorted by text id;
-   ours are `u32` in the order read. Its tags and tool kinds are ids with
-   no table, and its files hold several kinds: the two follow-ups.
-   `Coordinated:` 2247 (lands first, merged in here), 3230 and 2152
-   (`tools/exhaustive.ron`), 3811 (`basic/tests.rs`, the assets chapter).
-   A `Size:` line if `cargo xtask pr-size` asks for one.
-6. §0's two leftovers (`docs/decisions.md` since `standing-rules.md`; this
-   ticket's age against the code), then §5 and §6. The PR is a draft with
-   `Waits on: #<2247's PR> (builds-on)` while 2247 is open.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_assets::table` ships ([ADR-0270](../../docs/adr/0270-tables-of-rows-keyed-by-id.md)):
+`Row`, `Table<T>`, `RowRef<T>`, `RowId<T>`, `TableSet` with its
+`TableLoader`, `Place` and `with_names`. RON, JSON and CSV note where each
+row is (`crates/assets/src/lines.rs`), so every problem of a load comes at
+once with its file and line, and its column in RON and JSON; a CSV cell's
+names its column's header, as every error of a cell does (ADR-0180 §4).
+
+**Deviations.**
+
+- References are found by serializing the rows once every file is read, not
+  collected while files decode (ADR-0270 §2). 2516 keeps its own pass.
+- The dense ids count in the order read, not sorted by id (ADR-0270 §3).
+- The 50 ms is held as instructions in one frame, by the bench fixture
+  `resolves-10000-rows` in CI's `bench` job (ADR-0270 §6). By hand, in
+  release on Nick's machine: 25 to 30 ms to read 10,000 rows of RON, 5 to
+  9 ms to check and resolve them.
+- `shuyi check` needed no line of its own: the short path's `own` function
+  returns the set, and its errors are the check's. Nothing was split off.
+- The book's page stays at its cap of 4,400 words: older passages of the
+  chapter that repeated themselves or the formats page went.
+
+**Wurmvor Idle** (`crates/rules/src` at 541365d, 2026-12-27; it has grown
+since *Context* was written). Its files hold rows of several kinds each, so
+it moves once 3888 is done, or by cutting its files up. Then:
+
+- `ids.rs` (285 lines): `MAX_ROWS`, `Names`, `Table` and their tests go
+  (lines 111 to 285), and `dense_id!` with it (12 to 91) once 3889 gives its
+  tags, tool kinds and slots their numbers. `InstanceId` and `AnimalId` stay:
+  they number things the game makes, not rows.
+- `content/cx.rs` (266): `Row`, `AllNames`, `lookups!`, `missing` and `opt`
+  go. `Origin`, `Source` and `problem` stay for the copies of a row for each
+  material, until 3853. `or`, `range`, `reqs`, `mods` and the warnings stay:
+  they are the game's.
+- `content/scan.rs` (249): `row_lines` and its test go. `tokens` and
+  `elements` stay until 3853, as `content/expand.rs` writes its templates'
+  copies with them.
+- Its ids are `u16` and sorted by text; ours are `u32` in the order read, so
+  a list it shows in id order is sorted by the game.
+
+**For whoever lands second, 2247 (#1192) or this.** The branch once held
+2247's work and took it back out (363160dc7), so merge `main`, never 2247's
+branch. The merge combines:
+
+- `csv.rs`: 2247's `all_ok` over this ticket's `(rows, lines)`, and
+  `to_u32` gone, as here;
+- `json.rs`, `ron.rs`: both sides' lines; `ron::to_u32` goes for
+  `error::line_u32`, which `lines.rs` and `table/places.rs` then call;
+- `format.rs`: 2247's `all_ok`, this ticket's `read_in` and `read_rows`;
+- the book's assets page: both additions, under 2247's cap of 4,500.
+
+With 3852 (#1216): both keep their lines in `csv.rs`, `lib.rs`,
+`docs/formats.md`, `tools/exhaustive.ron` and `tools/imports.ron`. A sheet's
+rows are then placed by their file alone, until 3890.
+
+Size: 3,248 counted lines: the types, the load, the walk and the places can't
+land apart, as a table without its checks promises what it doesn't do, and a
+third is their tests; all of it was written and tested when it was measured.
+
+Coordinated: 2247 (its helpers are used by whoever lands second, above)
+Coordinated: 3393 (no shared file but `Cargo.lock`; either order)
+Coordinated: 3852 (shares `csv.rs`, `format.rs`, `lib.rs`, `docs/formats.md`, the book's page and three registries; whoever lands second keeps both)
+Coordinated: 2323, 2152, 3230 (`tools/exhaustive.ron`, a line each)
+Coordinated: 3811 (`crates/cli/src/basic/tests.rs`, the book's assets page)
+Coordinated: 4163 (`docs/formats.md`, other sections)
+
+No break: a new module, and a private field of `DecodeCx`, which no game
+builds by literal.
+Game: nothing to adopt, no ticket of Visions of Shuyi asks for it.
+Nick input: None.
+Follow-ups: 3888, 3889, 3890

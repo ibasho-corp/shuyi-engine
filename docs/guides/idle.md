@@ -43,6 +43,10 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2794's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
+- Keep what the game sells, makes and finds as tables of rows, whose rows
+  name each other by id (`shuyi_assets::table`,
+  [ADR-0270](../adr/0270-tables-of-rows-keyed-by-id.md)): a misspelled id
+  is an error at its line, and the rules keep a small number.
 - Don't keep a count in the screen: what the player owns is the rules',
   so a save holds it.
 
