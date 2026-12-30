@@ -725,12 +725,12 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
-        if !platform.started() {
-            let voice_dir = voice_dir.as_deref().unwrap_or_default();
-            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
-        } else {
+        if platform.started() {
             // The sounds the page brought since (the web).
             platform.load_waiting(&config.sounds).await;
+        } else {
+            let voice_dir = voice_dir.as_deref().unwrap_or_default();
+            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.

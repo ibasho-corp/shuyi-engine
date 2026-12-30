@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn no_more_than_sixteen_late_files_are_out_at_once() {
-        let names: Vec<String> = (0..MOST_OUT + 1).map(|n| format!("{n}.wav")).collect();
+        let names: Vec<String> = (0..=MOST_OUT).map(|n| format!("{n}.wav")).collect();
         let (mut vets, mut browser) = (Vets::default(), Slow::new(1));
         for _ in 0..2 {
             for name in &names {
