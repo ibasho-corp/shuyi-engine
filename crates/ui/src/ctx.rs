@@ -104,6 +104,13 @@ pub trait GameData: Debug + Sized + 'static {
     /// The settings the game adds to the engine's, and their saved form.
     type Settings: GameSettings;
 
+    /// Whether a web build asks the browser to keep the game's storage: by
+    /// default it does, once, at the first write. A browser may otherwise
+    /// clear a site's saves when the disk runs low. Most answer on their own;
+    /// Firefox asks the player. A game that wants no such question says
+    /// `false`. Nothing off the web. A game on the short path always asks.
+    const PERSIST_STORAGE: bool = true;
+
     /// The screen text by key, in every language.
     fn lang(&self) -> &Lang;
 
@@ -301,6 +308,12 @@ pub trait GameData: Debug + Sized + 'static {
     /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s
     /// `"panel"` or `"focus"`), so a game frames every engine box by
     /// naming one picture; with no frame named, the engine's lines.
+    ///
+    /// To follow one of the player's settings, keep it in
+    /// [`apply_settings`](Self::apply_settings), which hands them over as
+    /// they load and as they are previewed, changed or restored, and read
+    /// it here. A value from outside the settings (the game's skin set,
+    /// say) is read here itself, not kept in a copy.
     fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         let _ = kind;
         named_look(self, look)

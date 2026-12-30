@@ -46,6 +46,13 @@ compiling, and count as unviable instead of tested.
 The shards are outside `ci-result`, and `bench` still ends later. The
 gain is the time to the mutants' answer.
 
+**From 3547 (done):** `mutants.yml` is a workflow a game calls. It runs its
+scripts from `$SHUYI_CI` (the workflow's own commit), so step 1's script is
+called from there and takes no file of the caller's. The shards still build
+for themselves: handing them one build, or the baseline's, is this ticket's.
+A game with private files must get no cache or artifact of a build
+(ADR-0130).
+
 ## Nick input
 
 None.

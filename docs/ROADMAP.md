@@ -1564,7 +1564,7 @@ already. In each table the tickets the audit valued most come first.
 | 4171 | A game paused without focus still takes the files changed on disk, so a hot reload shows beside the editor |
 | 4172 | run --watch reloads a short-path game's sounds: a saved .sfx.ron, sound file or audio.ron is heard at its next play |
 | 4173 (done) | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
-| 4174 | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
+| 4174 (done) | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
 | 4175 | A web game's music starts without the browser decoding the whole track first: the release build proves each track and voice clip, and the page compares a checksum |
 | 4176 | A voice clip a screen keeps is loaded once: one that fails isn't loaded again each frame, and one that is stopped or said again stays loaded |
 | 4177 | However many sound effects play, music and voice lines find a mixer voice, and the least important effect is dropped, not the newest |
@@ -1655,7 +1655,7 @@ already. In each table the tickets the audit valued most come first.
 | 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
 | 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
-| 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
+| 3393 (done) | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
 | 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
 | 3395 | A web build that can't replace web.dist leaves the last build whole, and the tools' file moves wait out a short Windows hold |
 | 3396 | CI fails a PR that grows Hello, Grid's .wasm past a cap in the repository, and the growth since November is accounted for |
@@ -1968,18 +1968,32 @@ What the same game, now Tarrowby Idle
 | --- | --- |
 | 2436 (done) | The pointer reports a right click on a hit area as data, with no action bound |
 | 3885 | A game's text may be split over several files, each replaced alone |
-| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
 | 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
-| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |
 | 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
 | 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
 | 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
 | 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
+What the same game asked on 2026-12-30, to ship on iPhone and then on
+Android after its first release. They split 3015, which stays parked, and
+nothing else waits for them:
+
+| Ticket | What |
+| --- | --- |
+| 4817 | Parked: Shuyi export ios puts the web build in a native iPhone app: a web view of our own, the game's files inside it, its icons, launch screen and privacy manifest |
+| 4818 | Parked: A phone's shell keeps saves in the app's own files, saves when the player leaves, moves a save in and out as a file, and tells the game its safe area |
+| 4819 | A game has a console for tall screens beside its wide one, and check says where a phone's text or touch areas are too small |
+| 4820 | A list follows the finger that drags it and runs on after a flick, and a long press shows what a mouse sees by resting |
+| 4821 | Parked: Shuyi export ios signs the app and sends it to TestFlight, from a run started by hand or by a tag |
+| 4822 | Parked: Shuyi export android puts the web build in a native Android app, signed and ready for Google Play |
+| 4823 | Parked: A game asks the system for a notification at a later time and for a light tap of the phone's motor, and permission is asked at the first use |
 
 ### Requests from the game
 
@@ -2101,7 +2115,7 @@ pin moves past its engine ticket:
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
-| 3207 | The dialogue player's tests cover what the game's copy tests | game#1218 |
+| 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
 | 2244 (done) | A public comment-keeping RON editor (from 2517) | game#1220 |
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
@@ -2109,7 +2123,7 @@ pin moves past its engine ticket:
 | 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
 | 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
-| 2580 | Glyph stamping onto a picture, public | game#1226 |
+| 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
 | 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
 
 It also added notes to 2109 (game#1228), 2371, 2517, 2544

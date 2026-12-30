@@ -29,6 +29,9 @@
 //! - **Refused**, failing the build with the path: a name that isn't UTF-8,
 //!   and two paths that differ only by case, which are one file on Windows
 //!   and macOS.
+//! - **A smaller edition** (a demo, a trial) embeds the same folder through a
+//!   cut list ([`Table::cut`], [`cut`]): what to leave out, and which entries of a
+//!   data file to keep.
 //!
 //! `shuyi_assets::files!` embeds a folder the same way without a build
 //! script, through this crate's [`walk`] and [`table_source`] (ADR-0138).
@@ -41,6 +44,9 @@ use std::fmt::{self, Write as _};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+pub mod cut;
 
 /// One file to embed: its path in the table, and where it is on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +90,20 @@ pub enum Error {
     /// A table's name that can't be part of a file name: letters, digits,
     /// `_` and `-` only.
     BadName(String),
+    /// Lines of a cut list that can't be read, or that match nothing.
+    CutList {
+        /// The list.
+        list: PathBuf,
+        /// Each line, and what is wrong with it.
+        lines: Vec<cut::LineError>,
+    },
+    /// A file that a cut list's edition can't cut.
+    Cut {
+        /// The list.
+        list: PathBuf,
+        /// The file, the list's line, and why.
+        error: cut::Error,
+    },
 }
 
 impl fmt::Display for Error {
@@ -103,6 +123,12 @@ impl fmt::Display for Error {
                 f,
                 "`{name}`: a table's name holds only letters, digits, `_` and `-`"
             ),
+            Self::CutList { list, lines } => {
+                let list = list.display();
+                let lines: Vec<String> = lines.iter().map(|e| format!("{list}: {e}")).collect();
+                f.write_str(&lines.join("\n"))
+            }
+            Self::Cut { list, error } => write!(f, "{}: {error}", list.display()),
         }
     }
 }
@@ -111,6 +137,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Read { error, .. } => Some(error),
+            Self::Cut { error, .. } => Some(error),
             _ => None,
         }
     }
@@ -303,6 +330,14 @@ pub struct Table {
     name: String,
     dir: PathBuf,
     skip: Vec<String>,
+    cut: Option<Cut>,
+}
+
+/// The cut list of a [`Table`], and the game's own rule on top.
+#[derive(Debug, Clone)]
+struct Cut {
+    list: PathBuf,
+    rule: Option<Arc<dyn cut::Rule>>,
 }
 
 /// What [`Table::write_to`] wrote, and what a build watches for it.
@@ -310,10 +345,12 @@ pub struct Table {
 pub struct Written {
     /// The table, which [`files!`] includes.
     pub table: PathBuf,
-    /// The skipped paths, which [`skipped!`] includes.
+    /// The skipped paths, and those a cut list leaves out, which
+    /// [`skipped!`] includes.
     pub skipped: PathBuf,
     /// The folder and every file and folder in it, skipped files too, but
-    /// not a folder a pattern skips whole, nor anything in it.
+    /// not a folder a pattern skips whole, nor anything in it; and the cut
+    /// list.
     pub watched: Vec<PathBuf>,
 }
 
@@ -327,6 +364,7 @@ impl Table {
             dir: PathBuf::from(&name),
             name,
             skip: Vec::new(),
+            cut: None,
         }
     }
 
@@ -344,6 +382,42 @@ impl Table {
     #[must_use]
     pub fn skip(mut self, pattern: impl Into<String>) -> Self {
         self.skip.push(pattern.into());
+        self
+    }
+
+    /// Cuts the table to a smaller edition of the game, as the list at
+    /// `list` says ([`cut`]; relative to the crate's folder, or absolute).
+    /// The files it leaves out are listed for [`skipped!`], and a file it
+    /// changes is embedded from a copy in the output folder. A line of the
+    /// list that matches nothing fails the build.
+    ///
+    /// ```no_run
+    /// // build.rs, in its `fn main`: an edition whose `content` folder
+    /// // holds a cut list (`shuyi export --edition`).
+    /// println!("cargo::rerun-if-env-changed=SHUYI_CONTENT");
+    /// let mut files = shuyi_embed::Table::new("files");
+    /// if let Ok(edition) = std::env::var("SHUYI_CONTENT") {
+    ///     files = files.cut(format!("{edition}/files.cut"));
+    /// }
+    /// files.write();
+    /// ```
+    #[must_use]
+    pub fn cut(mut self, list: impl Into<PathBuf>) -> Self {
+        self.cut = Some(Cut {
+            list: list.into(),
+            rule: None,
+        });
+        self
+    }
+
+    /// [`cut`](Self::cut), with a game's own rule on top of the list's
+    /// lines ([`cut::Rule`]).
+    #[must_use]
+    pub fn cut_with(mut self, list: impl Into<PathBuf>, rule: impl cut::Rule + 'static) -> Self {
+        self.cut = Some(Cut {
+            list: list.into(),
+            rule: Some(Arc::new(rule)),
+        });
         self
     }
 
@@ -387,33 +461,93 @@ impl Table {
     }
 
     /// Writes the table of the folder, taken from `crate_dir`, into
-    /// `out_dir`: `shuyi_embed_<name>.rs` and `shuyi_embed_<name>_skipped.rs`.
+    /// `out_dir`: `shuyi_embed_<name>.rs` and `shuyi_embed_<name>_skipped.rs`,
+    /// and the files a cut list changes in `shuyi_embed_<name>_cut/`.
     pub fn write_to(&self, crate_dir: &Path, out_dir: &Path) -> Result<Written, Error> {
         let fine = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
         if self.name.is_empty() || !self.name.chars().all(fine) {
             return Err(Error::BadName(self.name.clone()));
         }
         let root = crate_dir.join(&self.dir);
-        let walk = walk(&root, &self.skip)?;
+        let mut walk = walk(&root, &self.skip)?;
+        let mut watched = std::mem::take(&mut walk.folders);
+        watched.extend(walk.files.iter().map(|entry| entry.file.clone()));
+        watched.extend(walk.skipped.iter().map(|path| root.join(path)));
+        if let Some(cut) = &self.cut {
+            let list = crate_dir.join(&cut.list);
+            let copies = out_dir.join(format!("shuyi_embed_{}_cut", self.name));
+            cut_walk(&mut walk, &list, cut.rule.clone(), &copies)?;
+            watched.push(list);
+        }
         let table = out_dir.join(format!("shuyi_embed_{}.rs", self.name));
         let skipped = out_dir.join(format!("shuyi_embed_{}_skipped.rs", self.name));
-        let write = |path: &Path, source: String| {
-            fs::write(path, source).map_err(|error| Error::Read {
-                path: path.to_path_buf(),
-                error,
-            })
-        };
-        write(&table, table_source(&walk.files))?;
-        write(&skipped, paths_source(&walk.skipped))?;
-        let mut watched = walk.folders;
-        watched.extend(walk.files.into_iter().map(|entry| entry.file));
-        watched.extend(walk.skipped.iter().map(|path| root.join(path)));
+        write_file(&table, &table_source(&walk.files))?;
+        write_file(&skipped, &paths_source(&walk.skipped))?;
         watched.sort();
         Ok(Written {
             table,
             skipped,
             watched,
         })
+    }
+}
+
+/// Writes `text` at `path`.
+fn write_file(path: &Path, text: &str) -> Result<(), Error> {
+    fs::write(path, text).map_err(|error| Error::Read {
+        path: path.to_path_buf(),
+        error,
+    })
+}
+
+/// Cuts `walk` as the list at `list` and the game's `rule` say: moves the
+/// files left out to [`Walk::skipped`], and points each file that changes
+/// at its copy, written in `copies`.
+fn cut_walk(
+    walk: &mut Walk,
+    list: &Path,
+    rule: Option<Arc<dyn cut::Rule>>,
+    copies: &Path,
+) -> Result<(), Error> {
+    let read = |path: &Path, error| Error::Read {
+        path: path.to_path_buf(),
+        error,
+    };
+    let bad_lines = |lines| Error::CutList {
+        list: list.to_path_buf(),
+        lines,
+    };
+    let bad_file = |error| Error::Cut {
+        list: list.to_path_buf(),
+        error,
+    };
+    let text = fs::read_to_string(list).map_err(|e| read(list, e))?;
+    let mut plan = cut::Plan::parse(&text).map_err(bad_lines)?;
+    if let Some(rule) = rule {
+        plan = plan.with_shared(rule);
+    }
+    let (out, files): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut walk.files)
+        .into_iter()
+        .partition(|entry| plan.left_out(&entry.path));
+    walk.files = files;
+    walk.skipped.extend(out.into_iter().map(|entry| entry.path));
+    walk.skipped.sort();
+    fs::create_dir_all(copies).map_err(|e| read(copies, e))?;
+    for (number, entry) in walk.files.iter_mut().enumerate() {
+        let bytes = fs::read(&entry.file).map_err(|e| read(&entry.file, e))?;
+        let Some(cut) = plan.rewrite_bytes(&entry.path, &bytes).map_err(bad_file)? else {
+            continue;
+        };
+        // Numbered, so a copy never clashes with one an earlier build left
+        // (a folder now where a file was).
+        entry.file = copies.join(number.to_string());
+        write_file(&entry.file, &cut)?;
+    }
+    let unused = plan.unused();
+    if unused.is_empty() {
+        Ok(())
+    } else {
+        Err(bad_lines(unused))
     }
 }
 
@@ -426,7 +560,8 @@ macro_rules! files {
     };
 }
 
-/// The paths [`Table::skip`] left out of the table named `$name`: a
+/// The paths [`Table::skip`] and [`Table::cut`] left out of the table named
+/// `$name`: a
 /// `&'static [&'static str]` of files, for `Layer::leaving_out`; not those
 /// of a folder a pattern skips whole, which the walk doesn't enter.
 #[macro_export]
