@@ -317,6 +317,10 @@ Deviations:
   what holds. 4167's forced-frame test
   (`a_forced_frame_moves_the_deadline_as_a_due_one_does`) stands for the
   pacer's criterion, as the Scope says.
+- `main` failed clippy after 4627, 4632, 4174 and 4640 merged side by side:
+  `run` in `crates/app/src/lib.rs` had 104 lines. This PR holds the fix
+  (`cargo xtask fix`, `clippy-d3ca60fb424b`): its voices are read in a
+  function of their own.
 - The Context says the game gains the save with no code change. It doesn't
   yet: its hook saves nothing on `Suspend`, which its own ticket 0092 asks
   Nick about.
