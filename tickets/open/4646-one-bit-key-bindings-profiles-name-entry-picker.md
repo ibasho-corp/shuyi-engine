@@ -57,6 +57,10 @@ None.
 - **A row that does nothing** (a disabled row of Profiles, a slot of Key
   bindings that can't be changed) shows the look's `off_mark` before its
   label, as a menu's item does (ADR-0289 §4).
+- **The menu's text look** (`crates/ui/src/widgets/menu/text.rs`), which
+  paints a menu in text runs: a sibling of `paint` that takes the look's
+  roles, and a mark before what can't be chosen in the one-bit look, in
+  the padding, so `size` doesn't change.
 - **The contract:** name entry's `Widget::paint` passes `paint.look`.
 - **Key bindings** already narrows its panel, cuts long key names and
   scrolls: it only takes the look, and its `scroll`.
@@ -99,7 +103,7 @@ not, nothing to do (3235 builds on these painters).
 painters that take a `Ctx` get the look; if not, they keep
 `WidgetLook::GLYPH`, and 4116 removes them.
 
-**Estimated size:** about 850 lines (code 330, tests 480, docs 40).
+**Estimated size:** about 950 lines (code 370, tests 540, docs 40).
 
 ## Implementation steps
 
@@ -119,7 +123,7 @@ painters that take a `Ctx` get the look; if not, they keep
       the help line are both readable (a snapshot).
 - [ ] Each of the three screens and name entry has a one-bit snapshot
       (cells and one-bit frame) that fits the one-bit frame.
-- [ ] A row that does nothing is told apart in the one-bit look without its
+- [ ] A row that does nothing, and a disabled item of the text look, is told apart in the one-bit look without its
       colour (a test).
 - [ ] On facts whose `screen` is `OneBit` each screen takes the one-bit
       look by itself, and `painted_by` still wins (tests).

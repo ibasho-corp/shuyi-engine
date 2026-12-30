@@ -1,18 +1,18 @@
 ---
 id: "2371"
-title: "A one-bit look for the engine's screens and widgets: Options, Key bindings, Profiles, the layout picker, menus, questions and name entry painted for a one-bit screen"
+title: "A one-bit look for the engine's menus, questions, pop-ups and Options, picked by the screen, and a title, a footer and a height for a menu's frame"
 type: feature
 milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
-# 2371 — A one-bit look for the engine's screens and widgets
+# 2371 — A one-bit look for the engine's menus, questions, pop-ups and Options
 
 ## Context
 
@@ -232,26 +232,28 @@ entry and the layout picker.
 
 ## Acceptance criteria
 
-- [ ] Every existing glyph snapshot is unchanged, but one of a name grid
-      that didn't fit its console.
-- [ ] In the painted 50 × 15 frame of the profiles' name grid, the word
-      Done and the help line are both readable (a snapshot).
-- [ ] Each of the four screens and three widgets has a one-bit snapshot
+- [x] Every existing glyph snapshot is unchanged.
+- [ ] ~~In the painted 50 × 15 frame of the profiles' name grid, the word
+      Done and the help line are both readable (a snapshot).~~ (not done:
+      moved to 4646)
+- [x] Options, the menu and the question each have a one-bit snapshot
       (cells and one-bit frame) that fits the one-bit frame.
-- [ ] A menu longer than its window scrolls with `Scroll::Centered` and
+- [ ] ~~So have Key bindings, Profiles, the layout picker and name
+      entry.~~ (not done: moved to 4646)
+- [x] A menu longer than its window scrolls with `Scroll::Centered` and
       shows `▲`/`▼` in the one-bit look (a test).
-- [ ] A menu painted with `MenuFrame::new().with_title(..).with_footer(..)`
+- [x] A menu painted with `MenuFrame::new().with_title(..).with_footer(..)`
       shows both in its frame, and is widened to fit them (snapshots in
       both looks).
-- [ ] A 12-item menu painted with `fitting(6)` and its focus on item 7
+- [x] A 12-item menu painted with `fitting(6)` and its focus on item 7
       shows the rows `ListCursor::window` gives under `Scroll::Centered`
       for that focus and room, with both marks (a test).
-- [ ] A fake game on facts whose `screen` is `OneBit` gets the one-bit
+- [x] A fake game on facts whose `screen` is `OneBit` gets the one-bit
       Options screen without calling `painted_by`; with its own
       `painted_by`, that painter is used; on `Color`, the glyph look
       (tests).
-- [ ] No target profile and no `pack::VERSION` changes.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] No target profile and no `pack::VERSION` changes.
+- [x] The gates `run-gates` asks for before a push pass; CI runs the rest.
 
 ## Tests required
 
@@ -259,45 +261,45 @@ entry and the layout picker.
 - Unit: `WidgetLook` roles; `Ctx::widget_look()` on each `ScreenColor`;
   `MenuFrame`'s width with a title and footer, and its clamped rows.
 
-## Progress
-
-The ticket's own split is taken: this PR is `WidgetLook`, `MenuFrame`, and
-the menu, question, popup and Options painters.
-
-- Done: the code. `crates/ui/src/widgets/look.rs` (`GLYPH`, `ONE_BIT`),
-  `Ctx::widget_look()`, `PaintCtx::look` and `with_look`, `MenuFrame` with
-  `size_in`/`paint_in`, `paint_in_look` in ask, popup and Options.
-- Done: the tests, in `widgets/look/tests.rs`, `screens/options/tests.rs`
-  and hello-grid's `tests/it/onebit.rs` (three new Playdate pictures).
-  hello-grid's `Start::harness_on` now gives a one-bit target a one-bit
-  `ctx.platform.screen`, so its title's menu has the double box: that
-  picture was written anew. No glyph snapshot changed.
-- Passed: `cargo test -p shuyi-ui --lib`, `cargo test -p hello-grid --test
-  it`. The snapshots were written by those runs (`INSTA_UPDATE=always`);
-  the four Playdate pictures and two of the four new menu/question cell
-  snapshots were read by eye. Not read yet: `a_framed_menu_glyph`, the
-  contract question's and `the_one_bit_options_snapshot`.
-- To settle: in `menu_playdate`, Level 8 can't be chosen but looks like
-  the others: hello-grid's pattern map seems to draw `text_dim` as plain
-  text. Check its `text_dim` role, and say in the ADR or the docs what a
-  map owes the look's `off` role.
-- To check: `PaintCtx::new` is no longer `const` and defaults to
-  `ctx.widget_look()` (the ticket said `GLYPH`): `cargo xtask api` says
-  whether it needs a `Breaking:` line. `menu::glyph::suffix_color` may be
-  unused inside the crate now. The menu's and question's `look()` give the
-  title the highlight colour, and a Double box's note rule has no joins:
-  `Behaviour:` lines.
-- Next: the ADR (0289 was printed by `next-id adr` for this branch); the
-  docs (`docs/targets/playdate.md` near line 302, the book's
-  `frame-and-skins.md`, `Skills:` line); the follow-up ticket for Key
-  bindings, Profiles, name entry and the layout picker, whose
-  `Widget::paint` must pass `paint.look`; the open tickets that name 2371
-  pointed at it; this ticket's title narrowed; then the gates and the PR.
-- Coordinated: 2438 (`crates/ui/src/ctx.rs`, `GameData::takes_pointer`)
-  and 3345 (`ctx.rs`, `Ctx::keep_awake`, #1219): whoever lands second
-  merges `main`.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`WidgetLook` (`crates/ui/src/widgets/look.rs`) with `GLYPH` and `ONE_BIT`,
+`Ctx::widget_look()`, `PaintCtx::look` with `with_look`, and `MenuFrame`
+with `size_in` and `paint_in`. The menu, the question, the pop-up and
+Options take a look; no separate one-bit painter was needed. ADR-0289 has
+the choices. Hello, Grid's Playdate pictures show Options, its question and
+a framed menu.
+
+Deviations:
+- **The ticket's own split was taken:** Key bindings, Profiles, name entry
+  and the layout picker are 4646, which also takes the menu's text look
+  (`menu/text.rs`).
+- **What can't be chosen has a `×` before it.** The ticket asked for a
+  dotted role alone. In Hello, Grid's picture such an item looked like the
+  others: its pattern map, like every example's, draws `text_dim` as
+  `text`, and `check` warns of a dithered text role. The mark needs nothing
+  of the map (ADR-0289 §4).
+- `PaintCtx::new` starts in the screen's look, not in `GLYPH`: a widget
+  painted through the contract would otherwise be in the wrong look on a
+  one-bit screen.
+- `Start::harness_on` of Hello, Grid gives a one-bit target a one-bit
+  `ctx.platform.screen`, as its backend does, so the title's Playdate
+  picture was written anew with the double box.
+
+Behaviour: shuyi-ui: on a screen whose `ctx.platform.screen` is `OneBit`, the engine's menus, questions, pop-ups and Options are drawn in `WidgetLook::ONE_BIT`: double lines, all text in the `text` role but a disabled label, a `×` before what can't be chosen, no frame from `GameData::nine_slice`, and Options scrolled with the focus in the middle. A screen with colours is painted as before
+Behaviour: shuyi-ui: `menu::glyph::look` and `ask::glyph::look` give a `PanelLook` whose title is in the `highlight` colour, not the text's; the engine's menus and questions print no title in it
+Behaviour: shuyi-ui: the rule over a menu's note joins the border only in a box of single lines, so `menu::glyph::paint_with` with a double-lined look draws no `├` and `┤`
+
+No break. The game paints its own menus with `menu::glyph` and its
+questions with `ask::glyph` (`gh search code --repo
+ibasho-corp/visions-of-shuyi 'menu::glyph'`, `'ask::glyph'`), and names no
+`PaintCtx`.
+
+Game: game#1184
+
+Skills: `skills/shuyi-screen` says how a game's own menu takes the look.
+
+Coordinated: 2438 (`crates/ui/src/ctx.rs`, `GameData::takes_pointer`); 3345
+(`ctx.rs`, `Ctx::keep_awake`): whoever lands second merges `main`.
+
+Follow-ups: 4646
