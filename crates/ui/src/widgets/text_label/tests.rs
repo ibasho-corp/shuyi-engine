@@ -260,7 +260,7 @@ fn it_uses_no_input() {
     let mut label = TextLabel::new(Label::Text("AB".into()), TextStyle::new(id));
     let widget: &mut dyn Widget<crate::toy::Toy> = &mut label;
     assert_eq!(widget.kind(), "text_label");
-    assert!(widget.keeps().is_empty());
+    assert_eq!(widget.keeps(), []);
     let input = WidgetInput::new(Some(crate::toy::Action::Confirm), None);
     assert_eq!(widget.handle(&mut ctx, &input), Handled::Unused);
 }

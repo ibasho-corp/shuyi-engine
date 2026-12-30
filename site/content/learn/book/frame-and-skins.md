@@ -432,31 +432,21 @@ a file's arguments:
 
 ## Rows and columns
 
-`paint_row` above adds up where each widget goes. With a title, a list, a panel and a
-help line that gets long, and it changes with every console size. A **layout** does it
-for you: you describe boxes in boxes, and it gives each one its rectangle.
+`paint_row` adds up where each widget goes, which gets long on a full screen and changes
+with the console's size. A **layout** does it for you, from boxes in boxes:
 
 {{ snippet(file="src/frame.rs", anchor="layout") }}
 
-A `Node` is a box. Its `Style` says whether its children go in a row or a column, the
-`gap` between them and the `padding` around them, and how long the box itself is:
+A `Node` is a box, and its `Style` says how it places its children (a row or a column,
+`gap`, `padding`, `align`, `justify`, `wrap`) and how long it is itself:
 
-- `Length::Fit`, the default, is as big as what it holds. `layout_widgets` asks each
-  widget to measure itself;
-- `Length::Fixed(12)` is 12 units;
-- `Length::Percent(50)` is half of its parent;
-- `Length::Fill` is a share of what the others leave. `with_grow(2)` takes two shares.
+- `Length::Fit`, the default: as big as what it holds, a widget by its `measure`;
+- `Length::Fixed(12)`: 12 units, cells for menus or pixels for `TextLabel`s;
+- `Length::Percent(50)`: half of its parent;
+- `Length::Fill`: a share of what the others leave, two with `with_grow(2)`.
 
-`align` and `justify` say where the children go when there is room to spare: at the
-start, in the middle or at the end, and `justify` can also put the spare room between
-them. With `wrap`, children that don't fit start another line.
-
-Everything is in whole units, and they're yours to choose: cells for menus, pixels for
-`TextLabel`s. Three `Fill`s in 10 cells are 4, 3 and 3.
-
-The skin then paints each widget in `places.rect(GOODS)`, and so on. Nothing shrinks to
-fit. A box that is too big is cut at its parent's edge, and `overflows` lists it, so a
-test can say that a screen fits:
+The skin paints each widget in its rectangle, `places.rect(GOODS)`. Nothing shrinks to
+fit: a box too big is cut at its parent's edge, and `overflows` lists it for a test:
 
 {{ snippet(file="src/frame.rs", anchor="test_layout") }}
 

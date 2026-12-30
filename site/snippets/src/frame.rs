@@ -510,7 +510,7 @@ mod tests {
         assert_eq!(places.rect(SIGN), Rect::new(1, 1, 46, 1));
         assert_eq!(places.rect(GOODS), Rect::new(1, 3, 9, 4));
         assert_eq!(places.rect(BAGS), Rect::new(12, 3, 35, 4));
-        assert!(places.overflows().is_empty());
+        assert_eq!(places.overflows(), []);
 
         let narrow = shop(h.ctx(), Size { w: 30, h: 8 }, &goods, &ring());
         assert_eq!(narrow.overflows(), [BAGS]);

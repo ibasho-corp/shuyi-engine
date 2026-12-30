@@ -326,7 +326,7 @@ fn a_child_past_the_edge_is_cut_there_and_listed() {
     // Nothing of the last shows.
     assert_eq!(places.rect(NodeKey(2)), Rect::new(9, 1, 0, 3));
     assert_eq!(keys(&places), [1, 2]);
-    assert!(keys(&solved(style, vec![leaf(8, 3)], (10, 5))).is_empty());
+    assert_eq!(keys(&solved(style, vec![leaf(8, 3)], (10, 5))), [0; 0]);
 }
 
 #[test]
@@ -342,7 +342,7 @@ fn a_leaf_smaller_than_what_it_holds_is_listed() {
             (9, 9),
         ))
     };
-    assert!(held(4, 2).is_empty());
+    assert_eq!(held(4, 2), [0; 0]);
     assert_eq!(held(5, 2), [0]);
     assert_eq!(held(4, 3), [0]);
 }

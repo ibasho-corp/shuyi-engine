@@ -35,7 +35,7 @@
 //! // goes to the first.
 //! assert_eq!(places.rect(LIST), Rect::new(1, 3, 11, 8));
 //! assert_eq!(places.rect(NOTE), Rect::new(12, 3, 21, 8));
-//! assert!(places.overflows().is_empty());
+//! assert_eq!(places.overflows(), []);
 //! ```
 //!
 //! **How a node gets its size.** Along its parent's

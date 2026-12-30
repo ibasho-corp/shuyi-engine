@@ -29,8 +29,8 @@ pub(super) fn solve(root: &Node, available: Size, measure: &mut Measure<'_>) -> 
         wants: Wants::new(),
         layout: Layout::default(),
     };
-    let room = Rect::new(0, 0, available.w.max(0), available.h.max(0));
-    solver.place(root, room, false);
+    let all = Rect::new(0, 0, available.w.max(0), available.h.max(0));
+    solver.place(root, all, false);
     solver.layout
 }
 

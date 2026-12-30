@@ -40,7 +40,7 @@ impl TextLabel {
     /// to it ([`GlyphBuffer::add_text_in`]), so a glyph wider than the
     /// rectangle is cut at its edge. An outline and a shadow are drawn
     /// inside `rect` too: the glyphs take what is left of it once they
-    /// fit ([`measure`](crate::frame::text::measure) counts them so).
+    /// fit ([`measure`] counts them so).
     ///
     /// Gives the run's id, or `None` if nothing shows: a font
     /// [`GameData::fonts`] lacks, an empty text, or a rectangle too small
