@@ -163,8 +163,10 @@ ab_glyph_rasterizer = { version = "0.1.10", default-features = false, features =
 shuyi-embed = { workspace = true }
 
 [dev-dependencies]
-# The WAV files the tests write.
+# The WAV files the tests write, and the packets the export's test reads as
+# `export playdate` did before it read with `shuyi-sound`.
 hound = "3.5"
+lewton = { version = "0.9", default-features = false, features = ["ogg"] }
 # The toy game's tools for the integration tests in tests/.
 shuyi-cli = { path = ".", features = ["toy", "jis", "corners"] }
 # Ticket 2203's formats, so the tests paint them (ticket 2234). A game

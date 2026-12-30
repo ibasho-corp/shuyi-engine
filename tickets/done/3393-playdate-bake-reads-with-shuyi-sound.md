@@ -136,12 +136,14 @@ None.
 `export::playdate::audio::decode` reads each sound with `shuyi-sound`'s
 `WavSource` or `VorbisSource` and `read_all` under `Limits::DEFAULT`
 (ADR-0273, amending ADR-0063 §9). `FORMAT` is 2. The CLI's own readers and
-`float_to_i16` are gone; `lewton` left its dependencies and `hound` is a
-dev-dependency.
+`float_to_i16` are gone; `lewton` and `hound` are dev-dependencies only.
 
 On the old code the one-page Ogg file baked to 22,144 samples (22,050 now),
-and an 8-bit WAV was refused. The CRC-32s of the 16-bit WAV's and
-`fmt_44k_s.ogg`'s baked bytes were taken on the old code and hold.
+and an 8-bit WAV was refused. The CRC-32 of the 16-bit WAV's baked bytes was
+taken on the old code and holds. `fmt_44k_s.ogg`'s bytes are compared with a
+bake of `lewton`'s packets, the old reading, in place of a hash, since a
+Vorbis decoder's floats may round apart on another system (`lewton` is a
+dev-dependency for it).
 
 `crates/cli/src/contract/lint.rs` still writes `lewton` and `hound`: it is
 the list of crates a game's rules may not reach, not a use of them.

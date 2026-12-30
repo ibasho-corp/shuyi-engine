@@ -504,15 +504,23 @@ fn every_wav_and_ogg_bakes_to_what_the_desktop_plays() {
 }
 
 /// A 16-bit WAV and an Ogg file of several pages bake to the bytes they did
-/// before the export read them with the adapters: CRC-32s taken then.
+/// before the export read them with the adapters: the WAV's CRC-32 taken then,
+/// and the Ogg file's packets as `lewton` gives them, which is how it was read.
+/// Not a CRC-32: a decoder's floats may round apart on another system.
 #[test]
 fn a_16_bit_wav_and_a_paged_ogg_bake_to_the_bytes_they_did() {
     let samples: Vec<i16> = (0..10_000i32)
         .map(|i| i16::try_from(i * 331 % 30_000 - 15_000).unwrap())
         .collect();
-    let hash = |name, bytes: &[u8]| crc32fast::hash(&adpcm_wav(&decode(name, bytes).unwrap()));
-    assert_eq!(hash("a.wav", &pcm_wav(&samples, 2)), 0xe9b3_d7c4);
-    assert_eq!(hash("a.ogg", PAGED), 0xc726_c5f1);
+    let bake = |name, bytes: &[u8]| adpcm_wav(&decode(name, bytes).unwrap());
+    let wav = bake("a.wav", &pcm_wav(&samples, 2));
+    assert_eq!(crc32fast::hash(&wav), 0xe9b3_d7c4);
+    let mut reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(PAGED)).unwrap();
+    let mut old = Vec::new();
+    while let Some(packet) = reader.read_dec_packet_itl().unwrap() {
+        old.extend(packet);
+    }
+    assert_eq!(bake("a.ogg", PAGED), adpcm_wav(&mono(&old, 2)));
 }
 
 #[test]

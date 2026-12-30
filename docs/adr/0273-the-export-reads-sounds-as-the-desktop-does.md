@@ -23,7 +23,7 @@ guard against a decoder's panic.
    features, and `export::playdate::audio::decode` reads each file with a
    `WavSource` or a `VorbisSource` and `shuyi_sound::read_all`, under
    `Limits::DEFAULT`. It has no reader of its own: `lewton` leaves the
-   CLI's dependencies, and `hound` is for its tests.
+   CLI's dependencies: it and `hound` are dev-dependencies, for its tests only.
 2. A `.flac`, `.mp3` or `.sfx.ron` file is still made a WAV by
    `shuyi_assets::audio::decode_to_wav` first.
 3. `tools/layers.ron`'s `readers: ["lewton", "hound"]` of `shuyi-cli`

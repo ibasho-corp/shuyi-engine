@@ -2468,6 +2468,7 @@ dependencies = [
  "gif",
  "hound",
  "insta",
+ "lewton",
  "object 0.41.1",
  "png 0.18.1",
  "proptest",
