@@ -1,4 +1,4 @@
-use super::super::tests::{ods_content, zipped};
+use super::super::tests::{ods as ods_file, ods_content, zipped};
 use super::*;
 
 const TOO_BIG: Refused = Refused::TooBig("the sheets' repeated cells are more than is read");
@@ -30,7 +30,7 @@ fn filled(repeat: u64, columns: u64) -> String {
 #[test]
 fn repeated_cells_are_counted_up_to_the_limit_of_cells() {
     let content = filled(10, 7);
-    assert_eq!(walk(content.as_bytes(), u64::MAX, 70), Ok(()));
+    assert_eq!(walk(content.as_bytes(), u64::MAX, 70).map(drop), Ok(()));
     assert_eq!(walk(content.as_bytes(), u64::MAX, 69), Err(TOO_BIG));
 }
 
@@ -43,7 +43,7 @@ fn every_tables_cells_add_up() {
         "</office:spreadsheet>",
         &format!("{table}</office:spreadsheet>"),
     );
-    assert_eq!(walk(two.as_bytes(), u64::MAX, 140), Ok(()));
+    assert_eq!(walk(two.as_bytes(), u64::MAX, 140).map(drop), Ok(()));
     assert_eq!(walk(two.as_bytes(), u64::MAX, 139), Err(TOO_BIG));
 }
 
@@ -54,7 +54,7 @@ fn repeated_cells_are_counted_up_to_the_limit_of_bytes() {
         r#"<table:table-row table:number-rows-repeated="2">{cell}</table:table-row>"#
     ));
     let bytes = u64::try_from(cell.len()).unwrap_or(0) * 3 * 2;
-    assert_eq!(walk(content.as_bytes(), bytes, u64::MAX), Ok(()));
+    assert_eq!(walk(content.as_bytes(), bytes, u64::MAX).map(drop), Ok(()));
     assert_eq!(walk(content.as_bytes(), bytes - 1, u64::MAX), Err(TOO_BIG));
 }
 
@@ -84,7 +84,7 @@ fn cells_without_a_value_cost_nothing_however_often_repeated() {
     let content = ods_content(
         r#"<table:table-row table:number-rows-repeated="1048576"><table:table-cell table:style-name="a" table:number-columns-repeated="16384"/></table:table-row>"#,
     );
-    assert_eq!(walk(content.as_bytes(), 0, 0), Ok(()));
+    assert_eq!(walk(content.as_bytes(), 0, 0).map(drop), Ok(()));
 }
 
 #[test]
@@ -224,4 +224,60 @@ fn a_file_that_does_not_start_as_a_zip_is_refused() {
     let mut behind = b"\xd0\xcf\x11\xe0".to_vec();
     behind.extend(zipped(&[("a", b"a")]));
     assert_eq!(unpack(&behind, 1000), Err(bad("it is not a zip")));
+}
+
+#[test]
+fn error_cells_are_noted_wherever_their_repeats_put_them() {
+    let rows = r#"<table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-repeated="3"/></table:table-row><table:table-row table:number-rows-repeated="2"><table:table-cell office:value="1"/><table:table-cell office:value-type="string" calcext:value-type="error" table:number-columns-repeated="2"/><table:table-cell office:value-type="error"/></table:table-row>"#;
+    let got = walk(ods_content(rows).as_bytes(), u64::MAX, u64::MAX);
+    let at = [(2, 1), (2, 2), (3, 1), (3, 2), (2, 3), (3, 3)];
+    assert_eq!(got, Ok([("Items".to_owned(), at.to_vec())].into()));
+}
+
+#[test]
+fn a_tables_errors_are_under_its_name_and_the_last_of_a_name_wins() {
+    let error =
+        r#"<table:table-row><table:table-cell calcext:value-type="error"/></table:table-row>"#;
+    let value = r#"<table:table-row><table:table-cell office:value="1"/></table:table-row>"#;
+    let of = |tables: &str| {
+        let content = ods_content("").replace(
+            "</office:spreadsheet>",
+            &format!("{tables}</office:spreadsheet>"),
+        );
+        walk(content.as_bytes(), u64::MAX, u64::MAX)
+    };
+    let table = |name: &str, rows: &str| {
+        format!(r#"<table:table table:name="{name}">{rows}</table:table>"#)
+    };
+    assert_eq!(
+        of(&(table("A&amp;B", error) + &table("C", value))),
+        Ok([
+            ("A&B".to_owned(), vec![(0, 0)]),
+            ("C".to_owned(), Vec::new()),
+            ("Items".to_owned(), Vec::new()),
+        ]
+        .into())
+    );
+    assert_eq!(
+        of(&(table("Items", error) + &table("Items", value))),
+        Ok([("Items".to_owned(), Vec::new())].into())
+    );
+}
+
+#[test]
+fn an_ods_error_cell_is_refused_however_it_is_written() {
+    // As LibreOffice writes a formula's error, and with no text at all.
+    for cell in [
+        r#"<table:table-cell table:formula="of:=1/0" office:value-type="string" office:string-value="" calcext:value-type="error"><text:p>#DIV/0!</text:p></table:table-cell>"#,
+        r#"<table:table-cell office:value-type="error"/>"#,
+    ] {
+        let content = ods_content(&format!("<table:table-row>{cell}</table:table-row>"));
+        let sheet = read(&ods_file(&content), "");
+        let cells = sheet.map(|sheet| sheet.cells);
+        assert_eq!(
+            cells,
+            Ok([((0, 0), Err("an error cell is not read"))].into()),
+            "{cell}"
+        );
+    }
 }

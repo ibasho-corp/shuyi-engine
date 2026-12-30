@@ -1,5 +1,5 @@
 //! A game's own table read from one sheet of a workbook, XLSX or ODS, as a
-//! designer saves it (ADR-0280): [`Workbook`], a format of any kind made
+//! designer saves it (ADR-0283): [`Workbook`], a format of any kind made
 //! from a list of rows, behind the `workbook` feature. For a game's kinds
 //! only, as [`csv::Csv`](crate::csv::Csv) is: `Formats::standard()` doesn't
 //! register it.

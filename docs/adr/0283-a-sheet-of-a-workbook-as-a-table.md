@@ -14,11 +14,18 @@ only because no game had asked. Wurmvor Idle asked (ticket 3852): its
 designers keep data in workbooks, and ADR-0007 §3 says a game never
 converts a common file before using it.
 
-`calamine` 0.41 (MIT, pure Rust, `default = []`) reads both formats. It
-was made to read a user's own documents, not untrusted bytes: it writes
-out every repeated row and column of an ODS file as it opens it, up to a
+`calamine` (MIT, pure Rust, `default = []`) reads both formats. It was
+made to read a user's own documents, not untrusted bytes: it writes out
+every repeated row and column of an ODS file as it opens it, up to a
 dense range of 100 million cells, and a zip says nothing reliable about
 what it unpacks to. ADR-0007 §5 asks every decoder for size limits.
+
+Its newer releases don't build for the web here. 0.39 and up add `cfb`
+(so `web-time`), and `zip` 9.1 and up depends on `getrandom` with
+`wasm_js`: either puts `wasm-bindgen` imports in the build, which the
+macroquad loader can't supply. 0.36 (`zip` 8.6) reads ODS XML with an
+element left open for ever. 0.38.0 is what is left: `calamine` `~0.38`,
+`zip` `~9.0`.
 
 ## Decision
 
@@ -32,15 +39,18 @@ what it unpacks to. ADR-0007 §5 asks every decoder for size limits.
    `table`: `sheet` (the first when empty) and `header_row` (from 0).
    `Formats::standard()` registers the section, never the format.
 4. **Cells:** text is trimmed; a number is the shortest text that reads
-   back to the same `f64`; a bool `true` or `false`; a formula its cached
-   value; a date, time or error cell is refused. A column with an empty
-   header, and a row with no value in the others, are not in the table.
-5. **Limits, checked before calamine reads:** every file of the zip is
-   unpacked and counted, 64 MiB in all; an ODS file's `content.xml` is
-   walked first, and its repeats may make at most 1,048,576 cells and
-   64 MiB of them. An XLSX sheet is read cell by cell, never as a dense
-   range, with the same two limits on what is kept. The file itself is at
-   most `DEFAULT_MAX_BYTES`.
+   back to the same `f64`; a bool `true` or `false`; a formula its
+   cached value; a date, time or error cell is refused (`calamine` reads
+   an ODS error cell as the text it shows, so the XML walk says where
+   they are). A column with an empty header, and a row with no value in
+   the others, are not in the table.
+5. **Limits, checked before calamine reads:** every XML file of the zip
+   is whole and its cell references are within the grid (0.38 overflows
+   past it); every file of the zip is unpacked and counted, 64 MiB in
+   all; an ODS file's `content.xml` is walked first, and its repeats may
+   make at most 1,048,576 cells and 64 MiB of them. An XLSX sheet is
+   read cell by cell, never as a dense range, with the same two limits
+   on what is kept. The file itself is at most `DEFAULT_MAX_BYTES`.
 6. Errors name the sheet, the row as the spreadsheet numbers it, and the
    column by its header. They carry no line: a workbook has none.
 
@@ -52,7 +62,9 @@ what it unpacks to. ADR-0007 §5 asks every decoder for size limits.
 - A workbook is unpacked twice, and an ODS file's XML walked twice: the
   price of the limits.
 - `zip` and `quick-xml` are named dependencies of `shuyi-assets` at
-  calamine's versions; a calamine update moves all three.
+  calamine's versions; a calamine update moves all three. A CI step fails
+  if the feature brings `wasm-bindgen` into a web build, so an update that
+  would is seen.
 
 ## Alternatives considered
 

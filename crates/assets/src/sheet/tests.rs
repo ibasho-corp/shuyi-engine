@@ -453,6 +453,8 @@ const PIECES: &[&str] = &[
     "&amp;",
     "&#0;",
     r#" office:value-type="string""#,
+    r#" calcext:value-type="error""#,
+    r#" table:name="&amp;x""#,
 ];
 
 proptest! {

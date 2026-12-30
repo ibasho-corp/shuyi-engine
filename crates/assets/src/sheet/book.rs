@@ -2,15 +2,17 @@
 //! it, what its zip unpacks to and what an ODS sheet's repeats expand to
 //! are counted, so a small file can't ask for gigabytes. The same walk of
 //! the XML holds what calamine 0.38 doesn't (ADR-0283): it overflows on a
-//! cell reference past the grid, and an element left open may stop it
-//! never.
+//! cell reference past the grid, an element left open may stop it never,
+//! and it reads an ODS error cell as its text, so the walk notes where
+//! they are.
 
 use crate::prelude::*;
 
 use alloc::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
-use calamine::{Data, DataRef, DataType, Ods, Reader, Xlsx};
+use calamine::{CellErrorType, Data, DataRef, DataType, Ods, Reader, Xlsx};
+use quick_xml::escape::unescape;
 use quick_xml::events::{BytesStart, Event};
 use zip::ZipArchive;
 
@@ -57,8 +59,8 @@ fn bad(e: impl core::fmt::Display) -> Refused {
 pub(super) fn read(bytes: &[u8], wanted: &str) -> Result<Sheet, Refused> {
     match unpack(bytes, UNPACKED_MAX)? {
         Some(content) => {
-            walk(&content, UNPACKED_MAX, CELLS_MAX)?;
-            ods(bytes, wanted)
+            let errors = walk(&content, UNPACKED_MAX, CELLS_MAX)?;
+            ods(bytes, wanted, &errors)
         }
         None => xlsx(bytes, wanted),
     }
@@ -182,6 +184,10 @@ struct Counted {
     last: (u64, u64),
 }
 
+/// Where the error cells of each named table are, at (row, column), both
+/// counted from 0. Of two tables of one name, the last, as calamine keeps.
+type ErrorCells = BTreeMap<String, Vec<(u32, u32)>>;
+
 /// A cell of an ODS file being counted.
 struct Cell {
     /// Where its element started.
@@ -192,6 +198,8 @@ struct Cell {
     value: bool,
     /// Spaces its `text:s` elements add.
     spaces: u64,
+    /// Whether it says it is an error.
+    error: bool,
 }
 
 /// The value of the attribute `name` of `element`.
@@ -227,6 +235,17 @@ fn has_value(element: &BytesStart<'_>) -> Result<bool, Refused> {
     Ok(false)
 }
 
+/// Whether the cell `element` says it is an error: `calcext:value-type`, as
+/// `LibreOffice` writes it, or `office:value-type`.
+fn is_error(element: &BytesStart<'_>) -> Result<bool, Refused> {
+    for name in ["calcext:value-type", "office:value-type"] {
+        if attribute(element, name)?.as_deref() == Some("error") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn is_cell(name: &str) -> bool {
     name == "table:table-cell" || name == "table:covered-table-cell"
 }
@@ -240,6 +259,10 @@ struct Walk {
     cell: Option<Cell>,
     /// The cells of the tables before, and the bytes of the cells so far.
     made: (u64, u64),
+    /// The name of the table read, unescaped, and its error cells so far.
+    name: Option<String>,
+    here: Vec<(u32, u32)>,
+    errors: ErrorCells,
 }
 
 impl Walk {
@@ -252,6 +275,10 @@ impl Walk {
                 }
                 self.in_table = true;
                 self.table = Counted::default();
+                self.name = match attribute(element, "table:name")? {
+                    Some(raw) => Some(unescape(&raw).map_err(bad)?.into_owned()),
+                    None => None,
+                };
             }
             "table:table-row" => {
                 self.table.repeat = repeats(element, "table:number-rows-repeated")?;
@@ -263,6 +290,7 @@ impl Walk {
                     repeat: repeats(element, "table:number-columns-repeated")?,
                     value: has_value(element)?,
                     spaces: 0,
+                    error: is_error(element)?,
                 });
             }
             name => {
@@ -286,6 +314,10 @@ impl Walk {
                 self.made.0 = self.made.0.saturating_add(area);
                 self.table = Counted::default();
                 self.in_table = false;
+                let here = core::mem::take(&mut self.here);
+                if let Some(name) = self.name.take() {
+                    self.errors.insert(name, here);
+                }
             }
             "table:table-row" => {
                 self.table.row = self.table.row.saturating_add(self.table.repeat);
@@ -320,6 +352,15 @@ impl Walk {
                 "the sheets' repeated cells are more than is read",
             ));
         }
+        // Within the limit of cells, so what its repeats stand for is too.
+        if cell.error {
+            let at = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+            let columns = at(self.table.column - cell.repeat)..at(self.table.column);
+            for row in at(self.table.row)..at(row_end) {
+                self.here
+                    .extend(columns.clone().map(|column| (row, column)));
+            }
+        }
         Ok(())
     }
 }
@@ -327,7 +368,8 @@ impl Walk {
 /// Walks the `content.xml` of an ODS file, which [`part`] has passed,
 /// refusing one whose repeated rows and columns make more than `cells`
 /// cells, or more than `bytes` of them: calamine writes each repeat out.
-fn walk(content: &[u8], bytes: u64, cells: u64) -> Result<(), Refused> {
+/// Where the error cells are.
+fn walk(content: &[u8], bytes: u64, cells: u64) -> Result<ErrorCells, Refused> {
     let mut reader = quick_xml::Reader::from_reader(content);
     reader.config_mut().expand_empty_elements = true;
     let mut walk = Walk {
@@ -336,6 +378,9 @@ fn walk(content: &[u8], bytes: u64, cells: u64) -> Result<(), Refused> {
         in_table: false,
         cell: None,
         made: (0, 0),
+        name: None,
+        here: Vec::new(),
+        errors: ErrorCells::new(),
     };
     let mut buffer = Vec::new();
     loop {
@@ -349,7 +394,7 @@ fn walk(content: &[u8], bytes: u64, cells: u64) -> Result<(), Refused> {
                 }
             }
             Event::End(e) => walk.close(e.name().0, reader.buffer_position())?,
-            Event::Eof => return Ok(()),
+            Event::Eof => return Ok(walk.errors),
             _ => {}
         }
     }
@@ -448,8 +493,8 @@ fn borrowed(data: &Data) -> DataRef<'_> {
     }
 }
 
-/// The sheet of an ODS file that [`walk`] has passed.
-fn ods(bytes: &[u8], wanted: &str) -> Result<Sheet, Refused> {
+/// The sheet of an ODS file that [`walk`] has passed, finding `errors`.
+fn ods(bytes: &[u8], wanted: &str, errors: &ErrorCells) -> Result<Sheet, Refused> {
     let mut book = Ods::new(Cursor::new(bytes)).map_err(bad)?;
     let name = pick(&book.sheet_names(), wanted)?;
     let range = book.worksheet_range(&name).map_err(bad)?;
@@ -458,6 +503,10 @@ fn ods(bytes: &[u8], wanted: &str) -> Result<Sheet, Refused> {
     for (row, column, data) in range.used_cells() {
         let at = |base: u32, n: usize| base.saturating_add(u32::try_from(n).unwrap_or(u32::MAX));
         cells.keep((at(top, row), at(left, column)), &borrowed(data))?;
+    }
+    // Over the values: calamine reads an error cell as the text it shows.
+    for &position in errors.get(&name).into_iter().flatten() {
+        cells.keep(position, &DataRef::Error(CellErrorType::NA))?;
     }
     Ok(Sheet {
         name,
