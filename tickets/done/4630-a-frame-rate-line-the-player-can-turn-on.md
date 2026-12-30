@@ -59,9 +59,9 @@ if it lists it.
 **From 4161 (done)** (the engine saves its own settings): the setting is
 one field of `Settings` and one of the engine's record. No game writes it.
 
-**Either order with 4344** (the settings record's version): if 4344 is done,
+**Either order with 2110** (saved forms with versions): if 2110 is done,
 the forms it changes raise their `VERSION` and get a fixture; if not, the
-field is in 4344's version 1.
+field is in 2110's version 1.
 
 **Either order with 2351** (the engine's built-in English): if 2351 is
 done, the row's English goes in the engine's own file; if not, in the
