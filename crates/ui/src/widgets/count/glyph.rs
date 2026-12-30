@@ -1,4 +1,4 @@
-//! The glyph look of a [`Count`](super::Count): paints a [`CountView`] in
+//! The glyph look of a [`Count`]: paints a [`CountView`] in
 //! a box over whatever is under it. From the second row inside, each line
 //! centred: the question, `▲`, the number of the most (`3 / 5`), `▼`, the
 //! note, if any, and Done and Cancel, if shown. An arrow dims at its end.
@@ -12,7 +12,7 @@
 //! the up arrow (item 0), the down arrow (item 1), Done (item 2) and Cancel
 //! (item 3). An arrow's area is the arrow and the cell either side, a
 //! mark's its name and the cell either side. A game's own painter records
-//! the same, so [`Count::point`](super::Count::point) finds them.
+//! the same, so [`Count::point`] finds them.
 
 use super::view::CountView;
 use super::{CANCEL, Count, DONE, DOWN, UP};
