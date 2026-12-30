@@ -214,7 +214,6 @@ None.
   Text size row, which `OptionsScreen::rows` drops for one size.
 - **The render card** at scale 2 (`card::build_large`) matches the raster in a
   real window on Windows, 4 of 4 captures, run on this branch.
-- This builds on 4630 (#1182), which lands first.
 - Guides: none, this adds no direction, module or move.
 - Game: nothing to adopt, the default is the console's own size, and a
   search of the game for `text_size` finds nothing.
@@ -226,7 +225,5 @@ None.
   and 4603; each overlap is additive, and the second to land merges
 
 Follow-ups: 4643, 4644
-
-Size: 1,643 counted lines, about 300 of them 4630's, which this branch is built on and which lands first; the check is split off to 4643, and what is left was finished and tested before the split, its setting, switch and renderers of no use apart.
 
 Behaviour: shuyi-ui: the settings' saved text has `text_size` after `show_frame_rate`. A record written before reads 0.

@@ -307,8 +307,8 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
 `OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
-`OptionRow::text_size()` lets them pick among the text sizes the game's `text_sizes()`
-offers: bigger text, in fewer cells, so lay screens out from `buf.width()` and `buf.height()`.
+`OptionRow::text_size()` offers the game's `text_sizes()`. Bigger text leaves fewer
+cells: size screens from `buf.width()`.
 
 What the game does while its window has no focus is the game's choice, not the player's.
 By default it runs on, with sound. To pause or go quiet, it says so in its
