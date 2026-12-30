@@ -44,7 +44,7 @@ about frames, input, storage and sound don't apply to it.
   is never merged here, not even behind a feature. The engine's part is
   to keep `Platform` small, stable and documented.
 - **`Platform` stays small** (ADR-0040 §7). A backend implements the
-  eight methods below without a default, and may give the rest (`clock`,
+  eight methods below without a default, and may give the rest (`clock`, `wall_time`,
   `memory` and the heap's), which have defaults. Every method added to
   `Platform` later has a default, and a device service a backend may lack
   returns an `Option`, as `text_input` does, so a backend written today (a
@@ -152,7 +152,8 @@ confirmed. A backend that never reports leaves every request pending.
 
 `App` calls the platform in this order:
 
-1. `system_events`: a `Suspend` calls `audio().suspend()`, and a
+1. `wall_time`, but in a frame that goes on with a load, then
+   `system_events`: a `Suspend` calls `audio().suspend()`, and a
    `Resume` calls `audio().resume()` and restarts the clock before it is
    read (in a frame it measures, `App` first reads the time on `clock`'s
    clock: the frame's start); after the game has quit, neither does
@@ -613,6 +614,19 @@ build never reads it. A backend without a clock leaves the default,
 `None`, and nothing is measured. Never reset the device's timer in the
 loop: a record's times are differences of its reads.
 
+### `wall_time(&mut self) -> Option<WallTime>` (has a default)
+
+The system's time now, in whole milliseconds since 1970
+([ADR-0275](adr/0275-the-time-away-from-a-wall-time-the-save-holds.md)): a
+game keeps it in its save, and works out at the next load how long the
+player was away. It isn't the frame's time, and may jump. `App` asks at
+each frame's start, counts on by the frame clock, and starts anew only
+from an answer more than a second from its count, so answer it plainly
+every time: `shuyi-app` gives the system's time (`Date.now()` on the
+web), `shuyi-playdate` the SDK's `getSecondsSinceEpoch`. The default,
+`None`, is for a device with no time of day: a game there was away for 0
+seconds.
+
 ### `load_slice(&self) -> Option<LoadSlice>` (has a default)
 
 How long one frame may run a game's load in steps for, and the clock that
@@ -871,7 +885,7 @@ carries the lines and takes the picture and the heap snapshot.
 `app.record()` before the first frame, then `app.take_session()` for the
 `shuyi_platform::session::SessionRecord`, whose `to_ron` is its text (a file
 named `*.session.ron`). A backend writes no capture code: `App` notes each value
-where it reads it (the frame's time, `system_events`, `poll_input`, `text_input`,
+where it reads it (the frame's time, `wall_time`, `system_events`, `poll_input`, `text_input`,
 `music_playing`, and `display`, `storage` and `facts` at the load).
 
 `shuyi-app` records with debug tools on, and never without

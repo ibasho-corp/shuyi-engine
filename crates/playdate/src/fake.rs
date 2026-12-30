@@ -58,6 +58,7 @@ struct FakeFilePlayer {
 #[derive(Debug)]
 struct State {
     millis: u32,
+    epoch_millis: Option<u64>,
     buttons: VecDeque<(u32, u32)>,
     crank: VecDeque<f32>,
     docked: bool,
@@ -100,6 +101,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             millis: 0,
+            epoch_millis: None,
             buttons: VecDeque::new(),
             crank: VecDeque::new(),
             docked: false,
@@ -150,6 +152,11 @@ impl State {
 pub struct FakeSdk(Rc<RefCell<State>>);
 
 impl FakeSdk {
+    /// The device's time of day reads `millis` since the start of 2000.
+    pub fn set_epoch_millis(&self, millis: u64) {
+        self.0.borrow_mut().epoch_millis = Some(millis);
+    }
+
     /// The next frame's clock reads `millis`.
     pub fn set_millis(&self, millis: u32) {
         self.0.borrow_mut().millis = millis;
@@ -441,6 +448,10 @@ impl Sdk for FakeSdk {
 
     fn millis(&self) -> u32 {
         self.0.borrow().millis
+    }
+
+    fn epoch_millis(&self) -> Option<u64> {
+        self.0.borrow().epoch_millis
     }
 
     fn clock_us() -> u64 {

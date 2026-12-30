@@ -55,7 +55,7 @@ use shuyi_assets::dialogue::LineId;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::voice::clip_file;
 use shuyi_core::made::Made;
-use shuyi_core::{StateHash, state_hash};
+use shuyi_core::{StateHash, WallTime, state_hash};
 use shuyi_ui::audio::{AudioRequest, Gains, MusicCommand};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
@@ -201,6 +201,9 @@ pub struct Setup {
     /// whether its window goes full screen, and the keyboard, pointer and
     /// touch screen the device has ([`Platform::facts`]).
     pub platform: PlatformFacts,
+    /// The system's time, if the platform gives it
+    /// ([`Platform::wall_time`]): what [`Ctx::wall_time`] starts at.
+    pub wall_time: Option<WallTime>,
     /// Whether the game waits for a first key press (browsers block sound
     /// until one): [`KeyPrompt::Waiting`] unless the backend says not.
     pub key_prompt: KeyPrompt,
@@ -227,6 +230,7 @@ impl Setup {
             ctx.device = device;
         }
         ctx.platform = self.platform;
+        ctx.set_wall_time(self.wall_time);
         let mut ctx = ctx.with_storage(self.storage);
         if let Some(manifest) = &self.voice_manifest {
             ctx.set_voice_manifest(manifest);
@@ -622,11 +626,51 @@ impl Clock {
         }
     }
 
+    /// The time on the driver's own clock `seconds` after the last frame.
+    fn driven_to(&self, seconds: f32) -> Millis {
+        let elapsed = Duration::try_from_secs_f32(frame_seconds(seconds)).unwrap_or(Duration::ZERO);
+        Millis(0).after(self.driven.saturating_add(elapsed))
+    }
+
     /// Forgets the time since the last frame and the steps owed: the next
     /// frame starts counting again.
     fn restart(&mut self) {
         self.last = None;
         self.ticks.reset();
+    }
+}
+
+/// How far, in milliseconds, the system's time may be from the count of it
+/// before the count starts anew.
+const WALL_DRIFT_MS: u64 = 1000;
+
+/// The system's time as the game sees it (ADR-0275): counted by the frame
+/// clock from a reading, and from a new one once the two part by more than
+/// [`WALL_DRIFT_MS`]. A record holds those readings alone.
+#[derive(Debug, Clone, Copy, Default)]
+struct Wall {
+    /// The reading the count starts from, and the frame clock's time then.
+    from: Option<(WallTime, Millis)>,
+    /// The time at the last frame; `None` before a reading.
+    now: Option<WallTime>,
+}
+
+impl Wall {
+    /// Moves it to a frame at `now`, where the platform answered `read`:
+    /// that reading, if the count starts from it.
+    fn at(&mut self, now: Millis, read: Option<WallTime>) -> Option<WallTime> {
+        let counted = self.from.map(|(from, at)| {
+            let passed = u64::try_from(now.since(at).as_millis()).unwrap_or(u64::MAX);
+            WallTime(from.0.saturating_add(passed))
+        });
+        let anew = read.filter(|read| {
+            counted.is_none_or(|counted| counted.0.abs_diff(read.0) > WALL_DRIFT_MS)
+        });
+        if let Some(read) = anew {
+            self.from = Some((read, now));
+        }
+        self.now = anew.or(counted);
+        anew
     }
 }
 
@@ -761,6 +805,7 @@ pub struct App<G: GameData> {
     /// ([`Start::pause_on_focus_lost`]).
     pause_over: Option<&'static str>,
     clock: Clock,
+    wall: Wall,
     suspended: bool,
     focused: bool,
     /// What the game does without focus: its settings'
@@ -876,6 +921,7 @@ impl<G: GameData> App<G> {
             on_system,
             pause_over: None,
             clock: Clock::default(),
+            wall: Wall::default(),
             suspended: false,
             focused: true,
             background: <G::Settings as GameSettings>::BACKGROUND,
@@ -943,7 +989,7 @@ impl<G: GameData> App<G> {
         if let Some(recorder) = &mut self.recorder {
             recorder.begin(now.0);
         }
-        self.begin(platform);
+        self.begin(platform, now);
         let elapsed = self.clock.at(now);
         self.end(platform, elapsed)
     }
@@ -986,19 +1032,42 @@ impl<G: GameData> App<G> {
         if let Some(recorder) = &mut self.recorder {
             recorder.stop();
         }
-        self.begin(platform);
+        let now = self.clock.driven_to(seconds);
+        self.begin(platform, now);
         let elapsed = self.clock.after(seconds);
         self.end(platform, elapsed)
     }
 
-    /// A frame's start: its number, its time if it is measured, and the
-    /// system's events.
-    fn begin(&mut self, platform: &mut impl Platform) {
+    /// A frame's start: its number, its time if it is measured, the
+    /// system's time and its events.
+    fn begin(&mut self, platform: &mut impl Platform, now: Millis) {
         self.frames = self.frames.saturating_add(1);
         self.take_clock(platform);
         self.perf.app_tag = enter(self.memory_scopes(), "app");
         self.begin_perf();
+        self.read_wall_time(platform, now);
         self.system_events(platform);
+    }
+
+    /// Moves the system's time to this frame, for the game's context, and
+    /// notes a reading its count starts from. A frame that goes on with a
+    /// load reads none: a record counts it with the frame before.
+    fn read_wall_time(&mut self, platform: &mut impl Platform, now: Millis) {
+        let read = if self.load_ran.left {
+            None
+        } else {
+            platform.wall_time()
+        };
+        let anew = self.wall.at(now, read);
+        if let (Some(recorder), Some(anew)) = (&mut self.recorder, anew) {
+            recorder.wall(anew);
+        }
+        let now = self.wall.now;
+        if now.is_some()
+            && let Some(game) = self.game_mut()
+        {
+            game.ctx_mut().set_wall_time(now);
+        }
     }
 
     /// The rest of a frame, then the lines the game logged in it and its
@@ -1454,6 +1523,7 @@ impl<G: GameData> App<G> {
             seed: mix(now.0),
             voice_manifest: None,
             platform: platform.facts(),
+            wall_time: self.wall.now,
             key_prompt: KeyPrompt::Waiting,
             last_crash: None,
         };

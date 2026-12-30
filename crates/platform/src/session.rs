@@ -32,8 +32,8 @@ use alloc::format;
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
-use shuyi_core::StateHash;
 use shuyi_core::made::{Made, Mismatch};
+use shuyi_core::{StateHash, WallTime};
 use shuyi_ui::frame_cap::Pacing;
 use shuyi_ui::storage::Storage;
 use shuyi_ui::system_keyboard::TextAnswer;
@@ -206,6 +206,11 @@ pub struct FrameRecord {
     /// ([`App::set_pacing`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pacing: Option<Pacing>,
+    /// The system's time at this frame, when the game's count of it starts
+    /// or starts anew: from there it follows the frames' `dt`
+    /// ([`Platform::wall_time`](crate::Platform::wall_time)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<WallTime>,
     /// The frame's hash, when it differs from the last frame's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hash: Option<u64>,
@@ -508,6 +513,13 @@ impl Recorder {
         if self.on && self.pacing != Some(pacing) {
             self.pacing = Some(pacing);
             self.frame.pacing = Some(pacing);
+        }
+    }
+
+    /// The system's time, when the count of it starts or starts anew.
+    pub(crate) fn wall(&mut self, now: WallTime) {
+        if self.on {
+            self.frame.wall = Some(now);
         }
     }
 

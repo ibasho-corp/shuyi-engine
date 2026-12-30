@@ -146,6 +146,40 @@ as they are, and add v2_first.ron:
 Its last line is the new file, ready to copy. Never change an old file: it stands for the
 saves players have.
 
+### The time away
+
+{% newcomer(to="games", topic="time while the game is closed") %}
+In some games things go on while the player is gone: herbs grow, a mine digs. The
+program isn't running then, so nothing counts. At the next start the game looks at how
+long it was closed, and adds what was made in that time.
+{% end %}
+
+Rules never read a clock: the same commands must always give the same game. So the time
+away reaches them as one command, `Away`, with the seconds in it:
+
+{{ snippet(file="src/away.rs", anchor="away_rules") }}
+
+The seconds come from the save. `ctx.wall_time()` is the system's time now, a `WallTime`,
+which the game writes into its save. At the load, `ctx.away_since(written, limit)` gives
+the whole seconds since then as an `AwayFor`, never more than the limit your game sets:
+
+{{ snippet(file="src/away.rs", anchor="away") }}
+
+{{ snippet(file="src/away.rs", anchor="test_away") }}
+
+- Apply the command once, then save again with the new time, or the next load counts the
+  same hours twice.
+- A player may set the computer's clock back: that is 0 seconds, never less.
+- A test and the tools have no clock until `h.set_wall_time(...)` gives one, and
+  `ctx.wall_time()` is `None` there: the player was away for 0 seconds, so every run is
+  the same. A [session record](@/learn/book/testing.md#recording-a-session) holds the time,
+  so it plays back the same too.
+- Work the gains out from the count where you can, as `Bed` does. Rules that must play the
+  hours step by step spend them in slices, a few minutes of the game's time in each frame,
+  with a progress bar: eight hours in one frame would stop the picture.
+- This is the time while the game was closed. A computer that sleeps with the game open
+  isn't a load, so it gives no `AwayFor`.
+
 ### What made it
 
 A record or a save may also say what made it, with `shuyi_core::Made`: the engine's

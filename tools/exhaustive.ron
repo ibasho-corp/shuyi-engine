@@ -63,6 +63,12 @@
                 // tile's place and the kind are all of it. A new way to go
                 // wrong is a new `StepErrorKind`, which is non-exhaustive.
                 "shuyi_core::StepError", "shuyi_core::path::StepError", "shuyi_core::prelude::StepError",
+
+                // A moment and a length of time (ADR-0275), each one number
+                // in a unit its name fixes: another field would be another
+                // type, and a game's saves and records hold the bare number.
+                "shuyi_core::AwayFor", "shuyi_core::WallTime", "shuyi_core::away::AwayFor",
+                "shuyi_core::away::WallTime", "shuyi_core::prelude::AwayFor", "shuyi_core::prelude::WallTime",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
@@ -318,6 +324,9 @@
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_platform::Millis", "shuyi_platform::Silent", "shuyi_platform::audio::Silent",
                 "shuyi_platform::audio::player::Unsupported", "shuyi_platform::platform::Millis",
+
+                // `shuyi_core::WallTime` by a second path: one number (ADR-0275).
+                "shuyi_platform::WallTime",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.

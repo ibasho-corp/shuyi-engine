@@ -129,8 +129,9 @@ None.
   lands).
 - **Either order with 2794:** if 2794 is done, the docs page "Time the
   game missed" covers both facts (`AwayFor` at load, `Away` while
-  running) and 2794's example adds `Away` to its gains; if not,
-  nothing to do (2794 links this page and uses `Away` when it lands).
+  running); if not, nothing to do (2794 links this page when it lands).
+- **Either order with 2798:** if 2798 is done, its example adds `Away` to
+  its gains; if not, nothing to do (2798 uses `Away` when it lands).
 - Session records: the `Away` value is written in the frame's record
   (`crates/app/src/sessions*`), so a replay hands the game the same
   fact. A replay never reads the clock.

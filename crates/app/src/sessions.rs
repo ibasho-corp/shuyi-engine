@@ -14,6 +14,15 @@ mod web;
 use shuyi_platform::App;
 use shuyi_ui::GameData;
 
+/// The system's time now, in ms since the Unix epoch: never what times a
+/// frame.
+pub(crate) fn unix_ms() -> u64 {
+    #[cfg(not(target_arch = "wasm32"))]
+    return disk::unix_ms();
+    #[cfg(target_arch = "wasm32")]
+    web::unix_ms()
+}
+
 /// Whether a build records its sessions: only with debug tools on, so a
 /// shipped build never holds a player's input.
 const fn records(debug_tools: bool) -> bool {
@@ -55,14 +64,12 @@ impl Kept {
         #[cfg(not(target_arch = "wasm32"))]
         return Self {
             dir: on.then(|| disk::folder(at.dir())).flatten(),
-            start: disk::unix_ms(),
+            start: unix_ms(),
         };
         #[cfg(target_arch = "wasm32")]
         {
             let _ = (on, at);
-            Self {
-                start: web::unix_ms(),
-            }
+            Self { start: unix_ms() }
         }
     }
 
