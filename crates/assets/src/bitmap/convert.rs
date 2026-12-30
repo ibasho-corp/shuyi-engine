@@ -977,6 +977,9 @@ mod tests {
         assert_eq!(rows(&corner, 0), ["#.  ", "..  ", "    "]);
         let far = with_rim(&dots((4, 3), &[(3, 2)]), 1).unwrap();
         assert_eq!(rows(&far, 0), ["    ", "  ..", "  .#"]);
+        // A row that fills its bytes: its end isn't near the next's start.
+        let row = with_rim(&dots((8, 3), &[(0, 1)]), 1).unwrap();
+        assert_eq!(rows(&row, 0), ["..      ", "#.      ", "..      "]);
         // Wider than the picture: all of it.
         let wide = with_rim(&dots((4, 3), &[(3, 2)]), u16::MAX).unwrap();
         assert_eq!(rows(&wide, 0), ["....", "....", "...#"]);
