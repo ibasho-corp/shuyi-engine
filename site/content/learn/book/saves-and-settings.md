@@ -295,10 +295,10 @@ the window loses focus during a run, it names its stage: `.pause_on_focus_lost("
 (`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
 To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
 
-Left alone a second, its picture almost still, a game *rests*: 20 frames a second, not
-60, until input or steady motion. Its clock runs on. A screen with an exact timer or a
-slow smooth motion calls `ctx.keep_awake()` each frame. `const REST: Rest = Rest::NEVER;`
-beside `BACKGROUND` turns it off.
+Left alone a second, its picture almost still, a game *rests*: 20 frames a second
+until input or steady motion. Its clock runs on. A screen with an exact timer or slow
+smooth motion calls `ctx.keep_awake()` each frame. In its `GameSettings`,
+`const REST: Rest = Rest::NEVER;` ends it.
 
 ## Files the player keeps
 

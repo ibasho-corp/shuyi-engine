@@ -316,6 +316,9 @@ Deviations:
   against each other; CI's `bench` holds the budgets.
 - **A new ADR (0286)** amends ADR-0050 and ADR-0046, as accepted ADRs aren't
   edited (step 8 said to).
+- No ticket: a game on the short path, whose settings are `()`, has no
+  builder to change its rest. Its screens call `keep_awake`, and a game that
+  wants another rate moves to settings of its own.
 - 3013 is open, so the Deck's page needs nothing; its clause now says what
   to measure.
 
@@ -331,7 +334,7 @@ of the browser's frames in three, paints on no other, and a key wakes it. It
 was written without a local run (Playwright isn't installed here); CI's
 `web-render` job runs it.
 
-Size: 1,634 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+Size: 1,635 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 
