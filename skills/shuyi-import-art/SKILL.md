@@ -60,6 +60,13 @@ the tile sizes it allows, and makes the skin's tiles with
 and every terrain name the game lacks. The `tileset` module's docs have
 a file.
 
+A tool of the game's own that draws a picture, a placeholder card face
+say, stamps the font's glyphs on it with
+`shuyi_cli::glyph_tiles::stamp_glyphs`: glyphs side by side from any
+pixel, `centred` placing them in a square, and `Clear::Cover` or
+`Clear::Keep` saying whether a clear pixel under one takes its colour or
+stays clear. `Image::set_pixel` writes one pixel.
+
 A corner layer's 15 pictures need not be drawn: with `shuyi-cli`'s
 `corners` feature on in the game's tools, a `<name>.corners.ron` recipe
 makes them from the terrain's one tile, rounded and seamless, with an
