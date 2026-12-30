@@ -488,7 +488,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         let bake = BasicData::<A, T>::bake(self.pack_stamp());
         pack_files(&self.bundle(), LANG_DIR)
             .into_iter()
-            .fold(bake, |bake, path| bake.asset::<LangPack>(path))
+            .fold(bake, Bake::asset::<LangPack>)
     }
 
     /// How a backend starts it: a card with its name, then its context on

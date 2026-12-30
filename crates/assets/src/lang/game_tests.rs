@@ -175,7 +175,7 @@ fn the_dialogues_limits_are_optional() {
     }
     let mut data = SourceText::default();
     data.add_dialogue(&table);
-    let long = "word ".repeat(60);
+    let wordy = "word ".repeat(60);
     let entries: Vec<String> = data
         .lines
         .iter()
@@ -183,7 +183,7 @@ fn the_dialogues_limits_are_optional() {
             format!(
                 "(key: {id:?}, source: {:?}, text: {:?})",
                 line.text,
-                long.trim()
+                wordy.trim()
             )
         })
         .collect();
@@ -260,7 +260,7 @@ fn a_text_file_of_the_languages_is_told_from_the_rest() {
 }
 
 #[test]
-fn an_entrys_line_is_its_keys_not_a_text_that_reads_the_same() {
+fn the_line_of_an_entry_is_its_keys_not_a_text_that_reads_the_same() {
     let source = "[\n(source: \"a\", text: \"a\",\n key: \"a\"),\n(key : \"a\")]";
     assert_eq!(line_of_entry(source, "a", 0), Some(3));
     assert_eq!(line_of_entry(source, "a", 1), Some(4));

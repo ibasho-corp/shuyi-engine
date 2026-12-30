@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 4163 — A short-path game gains a language by adding a folder
@@ -136,25 +136,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A test makes a game from the template and adds `lang/ja/` with its
+- [x] A test makes a game from the template and adds `lang/ja/` with its
       `lang.ron` and `ui.ron`. With no Rust changed, the title shows in
       Japanese when the system's language is Japanese.
-- [ ] In the same game, `OptionRow::language()` lists both languages and
+- [x] In the same game, `OptionRow::language()` lists both languages and
       the pick is there at the next start.
-- [ ] The same game started from its baked pack shows the same text, and
+- [x] The same game started from its baked pack shows the same text, and
       parses no RON of a language pack.
-- [ ] `cargo shuyi check` fails on a broken pack with its file and line,
+- [x] `cargo shuyi check` fails on a broken pack with its file and line,
       and `lang-status` counts what is not translated.
-- [ ] `{n, plural, one {# key}}` in `en.ron` fails `check` with its file
+- [x] `{n, plural, one {# key}}` in `en.ron` fails `check` with its file
       and line.
-- [ ] Changing `ui.ron` under `--watch` changes the text on screen.
-- [ ] A game with no `lang/` folder has the same frames as before.
-- [ ] `shuyi docs "translate my game"` answers with the new section, and
+- [x] Changing `ui.ron` under `--watch` changes the text on screen.
+- [x] A game with no `lang/` folder has the same frames as before.
+- [x] `shuyi docs "translate my game"` answers with the new section, and
       no skill says that a short-path game has English only.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5): it adds none.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -163,73 +163,68 @@ None.
 - Integration: the template game above, headless, from its files and from
   its baked pack.
 
-## Progress
-
-Handed over at a compaction (run E3333); the next worker goes on here.
-
-**Done, on this branch:**
-
-- Orientation: the ticket's names all still hold on `main` at 8868937ee.
-- Assets: `lang::from_bundle` (`lang/game.rs`) reads the source once and
-  every pack under a folder; `pack_files`, `is_text_file`; `EnglishRon`;
-  `LangPackRon::unlimited` and `::source_file`; `Formats::read_by`
-  (crate-private: text by a given format, or the baked form). Errors of a
-  key in `en.ron` and in a pack now carry their line, so the exact-string
-  tests changed. Tests: `lang/game_tests.rs`, `tests/lang_load.rs` (the
-  source is parsed once).
-- Written, only `cargo check`ed (`shuyi-platform`, all features), with no
-  test yet: `shuyi-ui` (`LANG_DIR`, `read_languages`, `BasicData::load_in`,
-  reload of the packs and of a new one, `Ctx::refresh_languages`, the
-  formats) and `shuyi-platform` (`BasicGame::written_in`, the packs in
-  `bake`).
-
-**Next:**
-
-1. Run the tests of `shuyi-ui`, `shuyi-platform`, `shuyi-cli` (never run
-   since the change): expect the golden of the baked kinds in
-   `ui/src/basic/tests.rs` and exact texts of errors to move.
-2. Tests: `ui/src/basic/tests.rs` (load, reload, a new pack, `load_in`,
-   `formats`), `platform/tests/it/basic_reload.rs` (`ui.ron` changed under
-   `Harness::change_file`), the integration test (the template's files
-   and `lang/ja/`: title in Japanese for a Japanese system,
-   `OptionRow::language()` and the pick after a restart, the baked pack
-   the same with no pack's RON read), `cli/src/basic/tests.rs` (`check`
-   on a broken pack and on `{n, plural, one {# key}}`, `lang-status`).
-   The template's atlas has no Japanese glyphs: read the text or scene.
-   Each comparison and each new function needs a test that fails on a
-   default (CI's mutation testing).
-3. Docs: `docs/formats.md` (the english row, the language pack, the short
-   path, reload, bake), a short book section "Add a language"
-   (`assets-and-formats.md` or `games-and-screens.md`, caps 4,400 words),
-   `box-pusher/01-new.md` near line 126 (cap 2,500),
-   `site/data/how-do-i.toml` line 40, `skills/shuyi-screen` step 3,
-   `skills/shuyi-dialogue` *Keys and languages*.
-4. Clippy, `shuyi-cli -- lint`, `gates --fast`, `check-book`,
-   `check-context`, `check-links`, `check-imports`, `check-pins`,
-   `pr-size`, `api`, `api-text --check`, `docs-rules`, rustdoc with
-   `-D warnings`. No ADR was judged needed yet: decide by `write-adr`.
-5. Archive (settle 2351, 2353, 3059, 3845, 4156, 4193, which name this
-   ticket), report, land, open the PR, green CI.
-
-**Lines the notes need:** `Behaviour:` errors of a pack's and `en.ron`'s
-keys gain a line; a short-path `en.ron` now also refuses a broken message
-and a key that isn't lowercase letters, digits, `_` and `.`.
-
-**Shared files.** Told 2323, 3345, 3447, 3811, 3848, 3852 and 4185; 3345
-and 3447 had not answered.
-
-- 3811: `ui/src/basic.rs`, `platform/src/basic.rs`. It owns `load_with`
-  and the kept formats; if this lands second, `load_in` folds into
-  `load_with`'s body.
-- 3848 and 3852 (#1216): `docs/formats.md`; 2323:
-  `skills/shuyi-screen/SKILL.md`. Whoever lands second merges `main` and
-  keeps both.
-- 4162 (#1213, finished) adds a settings type parameter to `BasicData`,
-  `BasicGame` and `BasicTools`, and rewrites the book's list of the parts
-  that outgrow the short path: add a line for languages there.
-- 2558 (#1218, finished) registers `Ron::<English>` by name in
-  `BasicTools::importers`: whoever lands second makes it `EnglishRon`.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done, deviations, notes for Nick, and always a `Follow-ups:` line naming the tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:` line: what now fails if the problem comes back, or `Guard: none, <why>`. A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done: moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the heading drop what it moved out.)*
+A folder `files/lang/<tag>/` with its `lang.ron` and `ui.ron` is a language of
+a game on the short path, with no Rust changed: read at load and at reload,
+picked by the system's language or in the options, baked by a release, and seen
+by `check` and `lang-status`.
+
+- `shuyi_assets::lang::from_bundle` reads the source once and every pack under
+  a folder, from their text or their baked form. Beside it: `EnglishRon`,
+  `LangPackRon::unlimited` and `::source_file`, `pack_files`, `is_text_file`.
+- `shuyi_ui`: `basic::LANG_DIR`, `BasicData::load_in` and
+  `Ctx::refresh_languages`, which `BasicReload` calls.
+- `shuyi_platform`: `BasicGame::written_in`, and the packs in
+  `BasicGame::bake`.
+- `crates/cli/tests/it/languages.rs` makes a game with `shuyi new`'s own code
+  and plays its files, and their baked pack, headless.
+
+**Deviations.**
+
+- The integration test lays the new game's files under a small title and
+  options screen of the test's: the made game's own Rust isn't compiled (a
+  build of the engine for one test). The title it shows is the new game's text.
+- A pack's `dialogue/*.ron` isn't checked on the short path: `BasicData` has no
+  data text to check it against, so `.dlg` lines stay as written. The
+  `shuyi-dialogue` skill says so.
+- The tests and doc examples that load the template's `en.ron` read it with its
+  `{{name}}` filled (`crates/ui/src/basic/template_en.ron`, held to the
+  template by a test): unfilled, it isn't a message, and is now refused.
+- `games-and-screens.md` was at its cap: its voices, plural and window
+  paragraphs lose words said elsewhere.
+- No ADR: this follows ADR-0036 (the short path's parts) and ADR-0007.
+
+**For the merges with two finished branches.** Neither has this ticket's code.
+
+- 4162 (#1213) gives `BasicData`, `BasicGame` and `BasicTools` a settings type
+  `P`. Git conflicts in `crates/ui/src/basic.rs`, `crates/platform/src/basic.rs`
+  and `docs/formats.md`. Keep its `P` and its themes and fonts, and from here:
+  `load` calling `load_in`, `read_languages` in place of its `read_english` and
+  both `Lang::new(…, BTreeMap::new())`, the font read before the languages,
+  `BasicData::<A, T, P>::bake` with the packs folded in, `written_in`, and
+  `ENGLISH_RON => ctx.refresh_languages()` in `BasicReload`. Its list of the
+  parts that grow in *When a game outgrows the short path* needs no line for
+  languages: the page has *Add a language*. The page's word cap has 2 words
+  left here: the merge has to cut some.
+- 2558 (#1218) merges with no conflict and compiles, but its
+  `BasicTools::importers` reads `en.ron` with `Ron::<English>`: `import` would
+  pass a broken message that the game refuses. Make it `EnglishRon::new()`.
+
+Size: 1,576 counted lines, the reader, its use and their tests are one change: a
+part alone would bake packs no game reads, or read packs no release bakes.
+
+Behaviour: shuyi-assets: a problem of a key in the source's screen text and in a pack's `ui.ron` or `data.ron` names its line (`xx/ui.ron:3: "a.one": …`, was `xx/ui.ron: "a.one": …`); Visions of Shuyi quotes one whole in `crates/content/src/lang/data_tests.rs`.
+Behaviour: shuyi-ui, shuyi-platform: a short-path game's `en.ron` is checked as a language's screen text is: a text that isn't a message (`{n, plural, one {# key}}`), and a key with other than lowercase letters, digits, `_` and `.`, fail the load and `check`, where they loaded before.
+Behaviour: shuyi-ui, shuyi-platform: a short-path game reads `lang/` in its files: a folder there is a language, and a file there that no language has is an error; `BasicGame::bake` bakes each pack.
+
+Searched the game's code for the changed text (`text isn't a message`, `no such
+key in the source language`) and for `BasicData`: one test quotes the first, and
+the game isn't on `BasicData`.
+
+No break.
+Nick input: None.
+Coordinated: 3811 (it owns `load_with` and the kept formats in `ui/src/basic.rs`; if this lands second, `load_in` folds into it)
+Coordinated: 3848, 3852 (`docs/formats.md`), 2323 (`skills/shuyi-screen/SKILL.md`): whoever lands second keeps both
+Coordinated: 3345, 3447, 4185 told, no overlap answered
+Follow-ups: none

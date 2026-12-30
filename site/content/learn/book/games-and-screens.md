@@ -276,12 +276,10 @@ In a test, `h.voice_length(seconds)` gives every clip that length, and `h.wait` 
 its end.
 
 A clip is fetched when it is asked for, so on a slow device (a web page, say) a line can be
-dropped as late. A screen tells the platform what is coming. `ctx.preload_voices(lines)`
-names a script's lines in the order they will be said, and the next few are kept loaded.
-`ctx.keep_voices(lines)` names the few short lines that may be said at any moment, in an
-order the player decides (a shopkeeper's barks, a guide's tips): all of them stay loaded
-until the screen names another set, and `ctx.keep_voices(&[])` lets them go. A screen may
-use both; a clip in both is loaded once.
+dropped as late. `ctx.preload_voices(lines)` names a script's lines in the order they will
+be said, and the next few are kept loaded. `ctx.keep_voices(lines)` names the few short
+lines that may be said at any moment (a shopkeeper's barks): all stay loaded until the
+screen names another set, and `ctx.keep_voices(&[])` lets them go. A screen may use both.
 
 ## Text by key
 
@@ -299,22 +297,19 @@ called its **text key**:
 
 `ctx.text("title.name")` is a key's text. `ctx.text_with(key, args)` fills its
 placeholders: each `{name}` that `args` names, as in `&[("seeds", &seeds)]`, and each
-action's name, as `{Confirm}`, with the player's own key for it. In a `grid` game,
-`cargo shuyi lint` finds text written in code (a `blank` game's `shuyi.ron` has no
-`check_text` yet, and `lint` says so). The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join`
+action's name, as `{Confirm}`, with the player's own key for it. `cargo shuyi lint`
+finds text written in code, once `shuyi.ron` has a `check_text` (a `grid` game's has).
+The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join`
 and `layout.arrows` are words the engine's own screens and help lines ask the game for.
 
-A value stays what it is until the text is shown: a number is a number, so a text that
-chooses its words by one ([chapter 3](@/learn/book/assets-and-formats.md)) picks the
-right form. With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
+A text can choose its words by a number ([chapter 3](@/learn/book/assets-and-formats.md)).
+With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
 `ctx.text_with("seeds.left", &[("n", &seeds)])` says "1 seed left" or "3 seeds left", and
-so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. Numbers and text
-go in as they are; a value of a type of your own goes in as `value.to_string()`. Every
-text may also choose by `device`, the kind of controller the player pressed last
-(`keyboard`, `xbox`, `playdate`…), and by `target`, where the game runs:
-`{device, select, playdate {Turn the crank} other {Hold to water}}`. Text you already
-have, such as a tip's, is filled the same way by `ctx.fill_text(text, lang, args)`, with
-`lang` the language it is written in.
+so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. A value of a
+type of your own goes in as `value.to_string()`. Every text may also choose by `device`,
+what the player pressed last (`keyboard`, `xbox`, `playdate`…), and by `target`, where
+the game runs. Text you already have, such as a tip's, is filled the same way by
+`ctx.fill_text(text, lang, args)`, with `lang` the language it is written in.
 
 {% newcomer(to="rust", topic="a tuple and `&[]`") %}
 `&[("seeds", &seeds)]` lends a list of pairs. `("seeds", &seeds)` is a
@@ -324,16 +319,9 @@ lends an empty list, for a line with only actions to fill in.
 
 ## Add a language
 
-A game on the short path gains a language by a folder in `files/lang/`, named by the
-language's tag, with no code changed. For Japanese, `files/lang/ja/lang.ron` says what the
-language is called and who translated it:
-
-```ron
-(name: "日本語", made_by: Machine)
-```
-
-`files/lang/ja/ui.ron` has the text: each key, the English it was made from, and its
-translation.
+A folder in `files/lang/`, named by the language's tag, adds a language with no code
+changed. `files/lang/ja/lang.ron` is `(name: "日本語", made_by: Machine)`, and
+`files/lang/ja/ui.ron` lists each key with the English it was made from:
 
 ```ron
 [
@@ -342,11 +330,10 @@ translation.
 ```
 
 The game starts in the player's system language if it has it, and `OptionRow::language()`
-in your options screen lets them pick. `cargo shuyi check` fails on a broken file, naming
-its line, and `cargo shuyi lang-status ja` lists the keys with no translation or whose
-English has changed since: those show in English. The new letters must be in the game's
-font ([chapter 3](@/learn/book/assets-and-formats.md)). A game not written in English says so with
-`BasicGame::written_in`, and its `en.ron` holds that language.
+in your options lets them pick. `cargo shuyi check` fails on a broken line and on a
+letter the font lacks ([chapter 3](@/learn/book/assets-and-formats.md)), and `cargo shuyi
+lang-status ja` lists the texts missing or stale, which show in English. A game not
+written in English says so with `BasicGame::written_in`.
 
 ## Every screen, on a list
 
@@ -641,10 +628,7 @@ first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
 console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
-as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+as the player left it. The API docs of `shuyi_ui` and `shuyi_app` have the details.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

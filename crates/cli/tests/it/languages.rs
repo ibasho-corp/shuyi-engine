@@ -201,7 +201,7 @@ fn its_baked_pack_shows_the_same_text_and_reads_no_text_of_a_language() {
         .unwrap_or_else(|e| panic!("{e:?}"));
     let kinds = |path: &str| {
         let file = baked.files.iter().find(|file| file.path == path);
-        file.map(|file| file.kinds.to_vec())
+        file.map(|file| file.kinds.clone())
     };
     assert_eq!(kinds(INFO), Some(vec!["language pack"]));
     let pack = shuyi_assets::pack::Pack::open(&baked.bytes, made.bake.stamp())
@@ -223,7 +223,7 @@ fn its_baked_pack_shows_the_same_text_and_reads_no_text_of_a_language() {
 /// The errors of `check` on `files`: each one's file, line and message.
 fn errors_of(files: Files) -> Vec<(String, Option<u32>, String)> {
     let answer = check(&BasicTools::new(game(layer(files))), &CheckInput::default());
-    let errors = answer.result.map(|r| r.errors).unwrap_or_default();
+    let errors = answer.result.map_or_default(|r| r.errors);
     assert_eq!(answer.ok, errors.is_empty(), "{errors:?}");
     let error = |e: &shuyi_cli::contract::Problem| (e.file.clone(), e.line, e.message.clone());
     errors.iter().map(error).collect()
