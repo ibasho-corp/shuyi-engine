@@ -335,9 +335,9 @@ picker and player profiles are in `shuyi::ui::screens`; a menu, a list's focus, 
 box, name entry and word wrap are in `shuyi::ui::widgets`.
 
 So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
-prelude. A `PauseMenu` offers Resume and back to the title. A
+prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
 `RunOver` says how the run ended, in a title and the lines you give it, and offers play
-again and back to the title. The stage pushes one when the run ends:
+again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
 `RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
 such as `Label::key("over.score").with_arg("score", 12)`.
 
@@ -357,8 +357,7 @@ after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures
 
 Levels past the furthest reached are dim and not yet open. A level's screen pops with
 `LevelWon(n)` when it's won, and the select opens the next one and keeps it in the
-player's storage
-([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
+player's storage ([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
 the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
 and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
 `{Cancel}`).
@@ -366,16 +365,7 @@ and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confi
 A side menu and a header that stay while the page beside them changes are a `PageHost`, in
 `shuyi::ui::screens::pages`. Each page is an ordinary screen, drawn in the cells you give:
 
-```rust
-PageHost::new(
-    |console| PageLayout::new((0, 2), Rect::new(14, 2, i32::from(console.cols) - 14, 20)),
-    "hub.farm",
-    Box::new(Farm::new()),
-)
-.with_page("hub.options", Box::new(OptionsScreen::new(option_rows)))
-.with_header(|ctx, buf| paint_totals(ctx, buf))
-.every_frame(|ctx, input| ctx.game.own.advance(input.ticks()))
-```
+{{ snippet(file="src/screens.rs", anchor="pages") }}
 
 Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes back
 to the page before, unless the page shown declares it.

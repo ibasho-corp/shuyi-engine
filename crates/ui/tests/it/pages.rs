@@ -109,7 +109,9 @@ fn two_counters() -> (Harness<Toy>, Rc<Shared<u32>>) {
 }
 
 fn mark(h: &Harness<Toy>) -> (&'static str, u64) {
-    let page = h.screen::<Counter>().expect("a counter is shown");
+    let page = h
+        .screen::<Counter>()
+        .unwrap_or_else(|| panic!("a counter is shown"));
     (page.mark, page.count)
 }
 
@@ -211,7 +213,8 @@ fn with_options() -> Harness<Toy> {
 const THEME: &str = "options.row.theme";
 
 fn options(h: &Harness<Toy>) -> &OptionsScreen<Toy> {
-    h.screen().expect("the options are shown")
+    h.screen()
+        .unwrap_or_else(|| panic!("the options are shown"))
 }
 
 #[test]

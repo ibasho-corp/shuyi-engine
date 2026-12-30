@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 4132 — Ordinary screens swap as pages inside a screen whose side menu and header stay
@@ -150,18 +150,18 @@ merge (steps 4–5) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] Choosing a nav entry swaps the page and keeps the host's state and the header (Harness test).
-- [ ] The game's per-frame hook runs every frame whatever page is shown (a counter in a test game).
-- [ ] Cancel returns to the last page shown; on the first page it leaves the host. A page that declares Cancel gets it; one that declares nothing never traps the player.
-- [ ] The engine's `OptionsScreen` works as a page in a region of 48 by 24 cells, by the keys and by clicks (Harness test).
-- [ ] The host's `state_hash` changes when its page's state does, and `h.screen::<MyPage>()` finds the page shown.
-- [ ] Guard: a method added to `Screen` that `PageHost` doesn't pass on, or list as its own, fails a test.
-- [ ] `shuyi check --target` sees the actions of every page.
-- [ ] A page's draw outside its rect leaves the frame outside the rect unchanged (snapshot).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] Choosing a nav entry swaps the page and keeps the host's state and the header (Harness test).
+- [x] The game's per-frame hook runs every frame whatever page is shown (a counter in a test game).
+- [x] Cancel returns to the last page shown; on the first page it leaves the host. A page that declares Cancel gets it; one that declares nothing never traps the player.
+- [x] The engine's `OptionsScreen` works as a page in a region of 48 by 24 cells, by the keys and by clicks (Harness test).
+- [x] The host's `state_hash` changes when its page's state does, and `h.screen::<MyPage>()` finds the page shown.
+- [x] Guard: a method added to `Screen` that `PageHost` doesn't pass on, or list as its own, fails a test.
+- [x] `shuyi check --target` sees the actions of every page.
+- [x] A page's draw outside its rect leaves the frame outside the rect unchanged (snapshot).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -171,45 +171,31 @@ merge (steps 4–5) into a new ticket.
   Options as a page.
 - Snapshot: a host with two pages; a page that draws past its rect.
 
-## Progress
-
-- Done, with passing tests: `GlyphBuffer::blit_window`
-  (`glyph_buffer/window_tests.rs`), `PageHost` (`screens/pages.rs`, its
-  unit tests in `pages/tests.rs`: the probe screen and the listing of
-  `Screen`'s methods), the Harness tests and two snapshots
-  (`crates/ui/tests/it/pages.rs`), and `Toy::console` for them.
-- Done, unmerged neighbours: the clauses in 3234, 3294, 4114 and 4130 say
-  what holds from this ticket. 3614 needs none (it only names it).
-- Written: the `shuyi-screen` skill's bullet, `docs/guides/idle.md`, and a
-  passage in the book's `games-and-screens.md`.
-- **Failing: `cargo xtask check-book`**: that page is 4,410 words, its cap
-  4,400. Cut ten words more; don't raise the cap.
-- The passage's code is a bare `rust` block, the book's only one. Move it
-  to `site/snippets/src/screens.rs` between anchors, compiled and tested
-  there (its text keys in `site/snippets/files/en.ron`), and show it with
-  the `snippet` shortcode. An import new there may need its file listed in
-  `tools/imports.ron`.
-- Passed on this tree: `check-context`, `check-links`, `check-imports`,
-  `check-pins`. `pr-size`: 1,952 lines (code 772, tests 1,124, docs 56),
-  so the notes need a `Size:` line (code finished and tested past the
-  split point) with the number measured at the end.
-- Not run yet, or not seen to finish: `api-text --check`, `docs-rules`,
-  `api` (it may ask for `PageLayout` in `tools/exhaustive.ron` or
-  `tools/constructors.ron`), clippy with `--all-targets`, the crate's
-  whole test run and doctests after the last edits, rustdoc with
-  `-D warnings`, `gates --fast`.
-- Next: the two book points, those checks, the acceptance criteria ticked,
-  the completion notes (deviations: the layout is in cells and a function
-  of the console; Cancel on the first page goes to the nav, then leaves;
-  the hook gets no keys), the move to `done/`, then the brief's report,
-  `land` and the pull request.
-- Shared files: `games-and-screens.md` with 2436, 3205, 3251 (waiting to
-  merge) and 4162 (told: a paragraph on `PageHost` here, one bullet in
-  `shuyi-screen`; whoever lands second merges). 3613, 3784 and 3852 were
-  told at the start; no answer. For the `Coordinated:` lines.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`PageHost<G>` (`crates/ui/src/screens/pages.rs`, `shuyi::ui::screens::pages`)
+shows one of its pages, each an ordinary `Screen`, beside a nav and under a
+header the game paints, with a hook run every frame and a Back history.
+`GlyphBuffer::blit_window` copies a window of a frame with its hits and its
+text caret.
+
+- **The layout is in cells**, a function of the console
+  (`fn(ConsoleSpec) -> PageLayout`), not a `PxRect`: a frame is copied by
+  whole cells.
+- **Cancel on the first page**, with the page focused, gives the focus back to
+  the nav, and leaves the host from there. Without it, a player who entered the
+  first page by keys could never reach the others.
+- **The per-frame hook gets no keys**, only the time, the fixed steps and the
+  pointer: keys are the nav's or a page's.
+- **Not split.** The Back history and the action merge were written and tested
+  with the host when the size was measured, and `blit_window` split off alone
+  would have left this one past 1,500 lines all the same.
+- `shuyi check --target` reads `Screen::actions`; the merge is held by unit
+  tests of `PageHost::actions`, not by a run of the command on a game.
+- The book's page was at its cap of words: the passage on `PageHost` took the
+  place of some of the level select's and the context menu's.
+
+Size: 2,001 counted lines, more than half of them tests; the parts past the split point (the Back history, the action merge) were finished and tested with the host.
+Guard: `every_method_of_screen_is_passed_on_or_the_hosts_own` fails on a method added to `Screen` that `PageHost` neither passes on nor lists as its own.
+Coordinated: 2436, 3205, 3251 and 4162 share `games-and-screens.md`, and 4162 the `shuyi-screen` skill too (whoever lands second merges); 3613, 3784 and 3852 told at the start, no answer.
+Follow-ups: none

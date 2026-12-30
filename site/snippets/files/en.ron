@@ -27,6 +27,10 @@
     "hint.plant": "{key} plants",
     // ANCHOR_END: hint
 
+    // The hub's pages.
+    "hub.garden": "Garden",
+    "hub.about": "About",
+
     // Asked over the garden.
     "leave.question": "Leave the garden?",
     "leave.help": "{Confirm} yes · {Cancel} no",
