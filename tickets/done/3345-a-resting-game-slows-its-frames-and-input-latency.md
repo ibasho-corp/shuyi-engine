@@ -330,11 +330,10 @@ rest's in `Pacer::period`, with a test of the three beside
 changes.
 
 `check.py due` has a `resting` case: Hello, Grid's title left alone runs one
-of the browser's frames in three, paints on no other, and a key wakes it. It
-was written without a local run (Playwright isn't installed here); CI's
-`web-render` job runs it.
+of the browser's frames in three, paints on no other, and a key wakes it.
+CI's `web-render` job runs it (Playwright isn't installed on this machine).
 
-Size: 1,635 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+Size: 1,647 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 

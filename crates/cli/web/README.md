@@ -632,7 +632,8 @@ more, `/favicon.ico` aside). In order:
    other frame runs the game and paints, and the others paint nothing. A
    key and a mouse button pressed and let go between two of the game's
    frames do what they do frames apart, in their order; a resize is painted
-   in the next frame, due or not; and a wasm without the export runs in
+   in the next frame, due or not; the title left alone rests (ticket 3345),
+   so one frame in three runs and paints until a key; and a wasm without the export runs in
    every frame. A copy whose loop doesn't ask must fail. It picks the
    cap, and a button for Confirm, in the game's saved settings and keys
    (`DUE_SAVED`), so a change of their saved form changes it.

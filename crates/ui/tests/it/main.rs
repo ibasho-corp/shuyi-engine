@@ -21,6 +21,7 @@ mod plasma;
 mod pointer;
 mod pointer_screens;
 mod popup;
+mod rest;
 mod resume;
 mod run_screens;
 mod scene_camera;

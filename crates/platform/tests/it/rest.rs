@@ -8,12 +8,12 @@ use shuyi_core::{Pos, StateHash};
 use shuyi_platform::app::Start;
 use shuyi_platform::harness::Harness;
 use shuyi_platform::session::SessionRecord;
+use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame::glyph_buffer::{GlyphBuffer, Layer, Rect, Sprite};
 use shuyi_ui::grid::{TileMotion, TilePhase};
 use shuyi_ui::input::{Chord, Key};
 use shuyi_ui::screen::{FrameInput, Screen, Transition};
 use shuyi_ui::toy::{Action, Toy, ToyCtx};
-use shuyi_ui::{Ctx, Game, GameData, GameHooks, RawInputEvent};
 
 use crate::session::{playing, record_of, recording, start_at};
 
@@ -123,40 +123,4 @@ fn a_map_with_an_idle_clip_rests_takes_a_key_and_replays_the_same() {
     assert_eq!(answer.first_difference, None);
     assert_eq!(answer.frames, h.frame_count());
     assert_eq!(played.platform().rest(), Some(20), "the replay rests too");
-}
-
-/// Asked once, a game is kept awake until the platform takes it.
-#[test]
-fn keep_awake_holds_until_it_is_taken() {
-    fn taken<G: GameData>(ctx: &mut Ctx<G>) -> [bool; 2] {
-        [ctx.take_keep_awake(), ctx.take_keep_awake()]
-    }
-    let mut ctx = shuyi_ui::toy::ctx();
-    assert_eq!(taken(&mut ctx), [false, false]);
-    ctx.keep_awake();
-    ctx.keep_awake();
-    assert_eq!(taken(&mut ctx), [true, false]);
-}
-
-/// A key or a pointer press counts as held from its press to its release.
-#[test]
-fn a_game_holds_input_from_a_press_to_its_release() {
-    let mut game = Game::new(
-        shuyi_ui::toy::ctx(),
-        Box::new(Lake::new()),
-        GameHooks::default(),
-    );
-    let moved = RawInputEvent::PointerMoved { x: 9, y: 9 };
-    let mut held = |events: &[RawInputEvent]| {
-        let _ = game.frame(events, 1.0 / 60.0);
-        game.holds_input()
-    };
-    assert!(!held(&[]));
-    assert!(held(&[RawInputEvent::Down(Chord::plain(Key::F))]));
-    assert!(held(&[]));
-    assert!(!held(&[RawInputEvent::Up(Key::F)]));
-    assert!(!held(&[moved]), "a pointer that only points holds nothing");
-    assert!(held(&[RawInputEvent::PointerDown]));
-    assert!(held(&[]));
-    assert!(!held(&[RawInputEvent::PointerUp]));
 }

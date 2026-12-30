@@ -64,12 +64,6 @@ impl Resting {
         self.rate
     }
 
-    /// A frame that loads the game: never at rest, so a load isn't slowed.
-    pub(super) fn loading(&mut self) {
-        self.disturb();
-        self.end_frame(false, false, Duration::ZERO, FrameCap::DEFAULT);
-    }
-
     /// A frame that shows what the last did, whatever happens in it (a
     /// paused game's, or why it couldn't start), under `cap`: `read` says
     /// whether it read input, and `time` how long after the last it came.

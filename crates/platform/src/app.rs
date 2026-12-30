@@ -1348,7 +1348,7 @@ impl<G: GameData> App<G> {
         let muted = self.is_muted();
         match &mut self.phase {
             Phase::Loading { card, load, shown } => {
-                self.resting.loading();
+                // A load never rests: its frames count towards none.
                 if *shown && !self.quit {
                     loading = load.take();
                 } else {
