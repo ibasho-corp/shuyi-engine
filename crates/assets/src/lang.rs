@@ -28,7 +28,8 @@
 //! The game names its folder and says what else its text must keep to
 //! ([`PackRules`]); the source text of its data is the [`SourceText`] it
 //! builds. As a format (ADR-0007), one pack is read from its `lang.ron`
-//! ([`LangPackRon`]). [`Lang::texts`] lists every text of every language,
+//! ([`LangPackRon`]); a whole game's languages are read from its bundle by
+//! [`from_bundle`]. [`Lang::texts`] lists every text of every language,
 //! each with its part, key and file ([`TextAt`]). The source's screen text
 //! can say where each key's text is drawn ([`Place`]: its width in cells
 //! and a note for translators), and [`Lang::overflow`] lists a pack's
@@ -42,6 +43,7 @@ use crate::prelude::*;
 
 mod formats;
 mod forms;
+mod game;
 mod grid;
 mod lines;
 mod matching;
@@ -64,10 +66,12 @@ use crate::format::AssetKind;
 use crate::import_settings::is_settings_file;
 use crate::message::plural::Category;
 use crate::names::Names;
+use crate::palette::line_of_key;
 use crate::ron::{TextPlace, parse_ron, parse_ron_repeats_implicit_some};
 use places::UiValue;
 
-pub use formats::LangPackRon;
+pub use formats::{EnglishRon, LangPackRon};
+pub use game::{from_bundle, is_text_file, pack_files};
 pub use grid::{GridPage, MAX_PAGES, MAX_ROW_CELLS, MAX_ROW_CHARS, MAX_ROWS};
 pub use lines::{LineEntry, LineText, Orphan};
 pub use matching::best_match;
@@ -87,6 +91,9 @@ const DATA_FILE: &str = "data.ron";
 
 /// Directory of a pack's dialogue text, one file per `.dlg` file.
 const DIALOGUE_DIR: &str = "dialogue/";
+
+/// What a file a language doesn't have is told.
+const NOT_A_LANGUAGE_FILE: &str = "not a file a language has";
 
 /// Extension of a pack's dialogue files.
 const DIALOGUE_EXTENSION: &str = ".ron";
@@ -582,7 +589,8 @@ pub fn english_and_places_from_source(
             errors.push(at("a note must not be empty"));
         }
         for problem in messages::source_problems(&text) {
-            errors.push(at(&problem));
+            let line = line_of_key(source, &key);
+            errors.push(at_line(at(&problem), line));
         }
         if place != Place::default() {
             places.insert(key.clone(), place);
@@ -725,6 +733,31 @@ impl<'a> PackSources<'a> {
     }
 }
 
+/// `error` at `line`, if the line is known.
+fn at_line(error: ContentError, line: Option<u32>) -> ContentError {
+    match line {
+        Some(line) => error.at(line, None),
+        None => error,
+    }
+}
+
+/// The line, 1-based, where the `nth` entry (from 0) of key `key` in a
+/// pack's file `source` names its key; `None` if it is written another way
+/// than `key: "<key>"`.
+fn line_of_entry(source: &str, key: &str, nth: usize) -> Option<u32> {
+    let quoted = format!("\"{key}\"");
+    let (at, _) = source
+        .match_indices(&quoted)
+        .filter(|&(at, _)| {
+            let before = source.get(..at).unwrap_or_default().trim_end();
+            before
+                .strip_suffix(':')
+                .is_some_and(|b| b.trim_end().ends_with("key"))
+        })
+        .nth(nth)?;
+    Some(TextPlace::of(source, at).line)
+}
+
 /// Parses the entries of the pack file `file` (`source`) and checks each
 /// against `english` (key to today's English), adding every problem to
 /// `errors`. `no_key` is what an entry English has no key for is told.
@@ -748,7 +781,12 @@ fn entries(
         .unwrap_or_default();
     let mut by_key = BTreeMap::new();
     for entry in entries {
-        let at = |message: &str| ContentError::new(file, format!("\"{}\": {message}", entry.key));
+        // Which of the entries of this key it is, for its line.
+        let nth = usize::from(by_key.contains_key(&entry.key));
+        let at = |message: &str| {
+            let error = ContentError::new(file, format!("\"{}\": {message}", entry.key));
+            at_line(error, line_of_entry(source, &entry.key, nth))
+        };
         if !english.contains_key(&entry.key) {
             errors.push(at(no_key));
         }
@@ -1006,10 +1044,7 @@ pub fn from_files_in(
             None => false,
         };
         if !known {
-            errors.push(ContentError::new(
-                display(file.path),
-                "not a file a language has",
-            ));
+            errors.push(ContentError::new(display(file.path), NOT_A_LANGUAGE_FILE));
         }
     }
     let english_path = format!("{}/{UI_FILE}", source.code);
@@ -1079,6 +1114,8 @@ pub fn from_files_in(
 mod chain_tests;
 #[cfg(test)]
 mod copies_tests;
+#[cfg(test)]
+mod game_tests;
 #[cfg(test)]
 mod pack_tests;
 

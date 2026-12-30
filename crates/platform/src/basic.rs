@@ -16,9 +16,10 @@ use core::fmt::{self, Debug};
 use shuyi_assets::ContentError;
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::keymap::ActionSet;
+use shuyi_assets::lang::{LangPack, SourceLang, pack_files};
 use shuyi_assets::pack::Bake;
 use shuyi_core::Made;
-use shuyi_ui::basic::{BasicData, BasicReload, Own};
+use shuyi_ui::basic::{BasicData, BasicReload, LANG_DIR, Own};
 #[cfg(feature = "dialogue")]
 use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
@@ -144,6 +145,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     pause_over: Option<&'static str>,
     /// Whether it takes a controller.
     controller: bool,
+    /// The language it is written in.
+    written_in: fn() -> SourceLang,
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -201,7 +204,27 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             on_system: None,
             pause_over: None,
             controller: true,
+            written_in: SourceLang::default,
         }
+    }
+
+    /// The same game, written in the language `source` gives, English until
+    /// said: its `en.ron` is in that language, and `lang/` holds the others,
+    /// English among them if it has one.
+    ///
+    /// ```
+    /// use shuyi_assets::lang::{LangCode, SourceLang};
+    ///
+    /// // `BasicGame::written_in(french)`
+    /// fn french() -> SourceLang {
+    ///     SourceLang::new(LangCode::new("fr").expect("a tag"), "Français")
+    /// }
+    /// assert_eq!(french().code.as_str(), "fr");
+    /// ```
+    #[must_use]
+    pub fn written_in(mut self, source: fn() -> SourceLang) -> Self {
+        self.written_in = source;
+        self
     }
 
     /// The same game, doing `policy` without focus ([`Start::background`]):
@@ -386,7 +409,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         if let Some(why) = self.unreadable {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
-        let data = BasicData::load(self.bundle(), self.console, self.own)?;
+        let source = (self.written_in)();
+        let data = BasicData::load_in(self.bundle(), self.console, self.own, source)?;
         let data = data.scale(self.scale_mode());
         Ok(if self.controller {
             data
@@ -455,12 +479,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self.app.pack_stamp()
     }
 
-    /// What a pack of its files bakes ([`BasicData::bake`]), stamped
+    /// What a pack of its files bakes ([`BasicData::bake`], and each
+    /// language pack in [`LANG_DIR`]), stamped
     /// [`pack_stamp`](Self::pack_stamp): what `cargo shuyi bake` and a
     /// release export write, and what its data reads back
     /// ([`BasicData::formats`]).
     pub fn bake(&self) -> Bake {
-        BasicData::<A, T>::bake(self.pack_stamp())
+        let bake = BasicData::<A, T>::bake(self.pack_stamp());
+        pack_files(&self.bundle(), LANG_DIR)
+            .into_iter()
+            .fold(bake, |bake, path| bake.asset::<LangPack>(path))
     }
 
     /// How a backend starts it: a card with its name, then its context on

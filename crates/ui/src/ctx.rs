@@ -945,6 +945,16 @@ impl<G: GameData> Ctx<G> {
         self.widths = widths;
     }
 
+    /// Takes the game's languages again after the game changed them
+    /// ([`GameData::lang`]), as a reload does: the widths of each
+    /// language's text ([`widths`](Self::widths)), and the language in use
+    /// ([`lang`](Self::lang)), which a language new among them may be: the
+    /// player's pick, else the game's at start.
+    pub fn refresh_languages(&mut self) {
+        self.lang_widths = lang_widths(self.game.lang(), &self.widths);
+        self.pick_lang();
+    }
+
     /// Asks the game to start over at the screen `first` makes, on this
     /// context: every screen is dropped, with its sounds, and `first`'s is
     /// the only one; the settings, the profile, the layout and the
