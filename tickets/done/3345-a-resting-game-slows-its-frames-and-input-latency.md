@@ -292,6 +292,38 @@ perf record and the summary) into a new ticket.
   clip that rests, then takes a key, with its frames' `rest` and the record replayed;
   the perf summary's JSON with the input spread.
 
+## Progress
+
+Delete this section before landing: the ticket lint refuses it in a done
+ticket. The work is done; what is left is the landing.
+
+- **Stands:** pull request #1219, ready for review, pushed at ef0eb2cb8.
+  Merge 13913fc85 (`origin/main` at 72d276069, no conflicts, `main`'s
+  shorter `run` kept) is local and not pushed. CodeRabbit was asked once
+  and its six points are answered: never ask again.
+- **CI at ef0eb2cb8:** `clippy`, `wasm`, `sound-parity-linux-core` and
+  `eval (2/3)` failed, and `ci-result` with them. All are `main`'s old
+  clippy error (`run` in `crates/app/src/lib.rs`, 104/100 lines), which
+  the merge brings the fix for. For `eval (2/3)` it was the snake's
+  clippy gate; its other 13 checks passed.
+- **Checked at 13913fc85:** clippy of `shuyi-ui`, `shuyi-platform`,
+  `shuyi-app` and `shuyi-cli`, all targets and features: passed. The
+  tests were stopped part way, with no result.
+- **Next:**
+  1. With `nice -n 15`, `-j 2`, one build at a time: those four crates'
+     tests, `gates --fast`, `pr-size`, `check-merges`, `check-book`,
+     `check-context`, `docs-rules`, `contract`.
+  2. The pull request's body still says clippy stays red until #1233 is
+     on `main`: say the fix is merged in, put in the new fast gates'
+     output, check it with `cargo xtask pr-body`.
+  3. The Crew report still says `sound-parity`'s Windows cells are to be
+     measured again: they have passed since (e5097529a, c07adfef7).
+  4. `land` once, wait for CI in the background, then `journal finish`
+     with `--waits merge`.
+- Failures of `main`'s own, to run again and leave:
+  `a_file_refused_in_play_fails_each_part_that_plays_to_it` (4743) and
+  `a_close_from_the_server_is_closed` (2665).
+
 ## Completion notes
 
 Done 2026-12-30, by two sessions on one branch. `GameSettings::REST` (a
