@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3230"]
 nick_input: none
 completed:
@@ -95,6 +95,10 @@ None.
   `Style`'s docs say so;
 - moving every screen at once.
 
+**Estimated size:** about 1,500 lines (code 750, tests 600, docs 150).
+**Split:** `TextLabel` as a widget and the two screens can follow the
+solver.
+
 ## Implementation steps
 
 1. Write the layout types and the solver, rows first, then columns,
@@ -121,6 +125,21 @@ None.
 - Unit: each `Style` field on a small tree; overflow listing.
 - Property: the two above, and that layout is the same twice.
 - Snapshot: the moved screens.
+
+## Progress
+
+- Steps 1–3 done: `shuyi_ui::layout`, `TextLabel` as a `Widget`, the
+  options screen and the level select on a layout, their snapshots
+  unchanged. ADR-0272, the book, the skill and the guide are written.
+  Next: clippy, the snippets' tests, the no-std build, the fast gates,
+  then the completion notes and the pull request.
+- Files shared with runs that have no worker now (for their next ones):
+  3848: `tools/exhaustive.ron` (I add two paths under `shuyi-ui`'s
+  `plain`; it adds its own) and a folder, `site/snippets/src/` (I change
+  `frame.rs`, it `assets.rs`). 3811: none (it has
+  `crates/ui/src/basic.rs`). 2323: no code; its ticket is about the
+  console sizes the options screen is painted at, whose painter
+  (`crates/ui/src/screens/options/glyph.rs`) now goes through a layout.
 
 ## Completion notes
 

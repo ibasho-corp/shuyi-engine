@@ -48,7 +48,8 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 
 **The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
 that flips to stay in the frame), `ListCursor`,
-`Ask`, `NameEntry` and the wrapping and column helpers (the
+`Ask`, `NameEntry` and the wrapping and column helpers, and a `layout`
+places them in rows and columns (the
 `shuyi-screen` skill, *The engine's own screens and widgets*). The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
@@ -56,7 +57,6 @@ records a `Hit` for each area the pointer can press:
 
 | What | Ticket |
 | ---- | ------ |
-| Rows and columns that place every widget | 2329 |
 | Grids of tracks, and nodes anchored to a corner | 3266 |
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
 | Button and pressable card | 4130 |

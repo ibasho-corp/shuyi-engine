@@ -36,6 +36,8 @@
 //!   floats.
 //!
 //! - [`widgets`] screens are built from (that module lists them);
+//! - a [`layout`] of rows and columns that places them, in whole cells or
+//!   pixels;
 //! - [`screens`] any game can use, with the game's rows (that module
 //!   lists them);
 //! - one-time [`tips`] and which have been shown;
@@ -97,6 +99,7 @@ pub mod game;
 pub mod grid;
 pub mod hurry;
 pub mod input;
+pub mod layout;
 pub mod log;
 pub mod module;
 pub mod perf;

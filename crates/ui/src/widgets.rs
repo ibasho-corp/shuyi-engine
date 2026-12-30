@@ -8,8 +8,9 @@
 //! [`pad_cells`], [`pad_cells_left`], [`clip_cells`] and [`column_width`]
 //! for text in columns measured in cells. Each widget says what it shows as
 //! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
-//! for glyphs). The menus, the question and the name boxes, and a game's
-//! own widgets, implement one contract, [`Widget`] ([`contract`]).
+//! for glyphs). The menus, the question, the name boxes and the label, and a
+//! game's own widgets, implement one contract, [`Widget`] ([`contract`]). A
+//! [layout](crate::layout) places them in rows and columns.
 
 pub mod ask;
 pub mod contract;

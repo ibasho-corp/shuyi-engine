@@ -6,10 +6,14 @@
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::{GlyphBuffer, PxRect, Rect, TextRunId};
-use crate::frame::text::TextStyle;
+use crate::frame::text::{TextStyle, measure};
 use crate::text::Label;
+use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetInput};
 
 /// A label drawn as a text run in a rectangle ([`TextLabel::paint`]).
+///
+/// It is a [`Widget`] that uses no input, measured and painted in console
+/// pixels, not cells: a [layout](crate::layout) of labels is in pixels.
 ///
 /// Kind 3 of ADR-0039: build it with [`TextLabel::new`] and assign the
 /// rest.
@@ -49,34 +53,84 @@ impl TextLabel {
     ) -> Option<TextRunId> {
         let face = ctx.game.fonts().get(self.style.font)?;
         let inner = inside(rect, &self.style)?;
-        let line_height = i32::from(face.font.line_height);
-        let fit = |v: i32| u16::try_from(v.max(0)).unwrap_or(u16::MAX);
-        let mut style = self.style;
-        let width = fit(inner.w);
-        style.max_width = Some(style.max_width.map_or(width, |own| own.min(width)));
-        if line_height > 0 {
-            let lines = fit(inner.h / line_height);
-            if lines == 0 {
-                return None;
-            }
-            style.max_lines = Some(style.max_lines.map_or(lines, |own| own.min(lines)));
+        let style = held(&self.style, (inner.w, inner.h), face.font.line_height);
+        if style.max_lines == Some(0) {
+            return None;
         }
         let text = ctx.label(&self.label);
         buf.add_text_in(face, &text, (inner.x, inner.y), &style, rect)
     }
 }
 
-/// What of `rect` the glyphs take: `rect` less what an outline and a
-/// shadow reach past them, or `None` if nothing is left.
-fn inside(rect: PxRect, style: &TextStyle) -> Option<PxRect> {
+impl<G: GameData> Widget<G> for TextLabel {
+    fn kind(&self) -> &'static str {
+        "text_label"
+    }
+
+    /// The pixels its text covers in the player's language, wrapped to
+    /// `room`'s width and cut to the lines that fit its height (one at the
+    /// least), with its outline and its shadow. Nothing for a font
+    /// [`GameData::fonts`] lacks, or an empty text.
+    fn measure(&self, ctx: &Ctx<G>, room: Size) -> Size {
+        let text = ctx.label(&self.label);
+        let Some(face) = ctx.game.fonts().get(self.style.font) else {
+            return Size::default();
+        };
+        if text.is_empty() {
+            return Size::default();
+        }
+        let [left, top, right, bottom] = reach(&self.style);
+        let line_height = face.font.line_height;
+        let inner = (
+            room.w.saturating_sub(left + right).max(1),
+            room.h
+                .saturating_sub(top + bottom)
+                .max(i32::from(line_height)),
+        );
+        let covers = measure(face, &text, &held(&self.style, inner, line_height));
+        Size {
+            w: covers.w,
+            h: covers.h,
+        }
+    }
+
+    fn handle(&mut self, _: &mut Ctx<G>, _: &WidgetInput<'_, G::Action>) -> Handled {
+        Handled::Unused
+    }
+
+    fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
+        self.paint(paint.ctx, buf, paint.rect);
+    }
+}
+
+/// `style` held to a room of `(w, h)` pixels for its glyphs: its lines no
+/// wider and no more than fit, or fewer as it says itself.
+fn held(style: &TextStyle, (w, h): (i32, i32), line_height: u16) -> TextStyle {
+    let fit = |v: i32| u16::try_from(v.max(0)).unwrap_or(u16::MAX);
+    let mut style = *style;
+    let width = fit(w);
+    style.max_width = Some(style.max_width.map_or(width, |own| own.min(width)));
+    if line_height > 0 {
+        let lines = fit(h / i32::from(line_height));
+        style.max_lines = Some(style.max_lines.map_or(lines, |own| own.min(lines)));
+    }
+    style
+}
+
+/// How far an outline and a shadow reach past the glyphs: to the left,
+/// above, to the right and below.
+fn reach(style: &TextStyle) -> [i32; 4] {
     let outline = i32::from(style.outline.is_some());
     let (dx, dy) = style
         .shadow
         .map_or((0, 0), |s| (i32::from(s.dx), i32::from(s.dy)));
-    let left = outline + (-dx).max(0);
-    let top = outline + (-dy).max(0);
-    let right = outline + dx.max(0);
-    let bottom = outline + dy.max(0);
+    [-dx, -dy, dx, dy].map(|by| outline + by.max(0))
+}
+
+/// What of `rect` the glyphs take: `rect` less what an outline and a
+/// shadow reach past them, or `None` if nothing is left.
+fn inside(rect: PxRect, style: &TextStyle) -> Option<PxRect> {
+    let [left, top, right, bottom] = reach(style);
     let w = rect.w.saturating_sub(left + right);
     let h = rect.h.saturating_sub(top + bottom);
     (w > 0 && h > 0).then(|| {

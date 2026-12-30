@@ -430,6 +430,36 @@ a file's arguments:
 
 {{ snippet(file="src/frame.rs", anchor="test_widget") }}
 
+## Rows and columns
+
+`paint_row` above adds up where each widget goes. With a title, a list, a panel and a
+help line that gets long, and it changes with every console size. A **layout** does it
+for you: you describe boxes in boxes, and it gives each one its rectangle.
+
+{{ snippet(file="src/frame.rs", anchor="layout") }}
+
+A `Node` is a box. Its `Style` says whether its children go in a row or a column, the
+`gap` between them and the `padding` around them, and how long the box itself is:
+
+- `Length::Fit`, the default, is as big as what it holds. `layout_widgets` asks each
+  widget to measure itself;
+- `Length::Fixed(12)` is 12 units;
+- `Length::Percent(50)` is half of its parent;
+- `Length::Fill` is a share of what the others leave. `with_grow(2)` takes two shares.
+
+`align` and `justify` say where the children go when there is room to spare: at the
+start, in the middle or at the end, and `justify` can also put the spare room between
+them. With `wrap`, children that don't fit start another line.
+
+Everything is in whole units, and they're yours to choose: cells for menus, pixels for
+`TextLabel`s. Three `Fill`s in 10 cells are 4, 3 and 3.
+
+The skin then paints each widget in `places.rect(GOODS)`, and so on. Nothing shrinks to
+fit. A box that is too big is cut at its parent's edge, and `overflows` lists it, so a
+test can say that a screen fits:
+
+{{ snippet(file="src/frame.rs", anchor="test_layout") }}
+
 ## Why tests read the view
 
 A test of what happened reads the view, or the state behind it:
