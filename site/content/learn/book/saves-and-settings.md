@@ -335,27 +335,16 @@ hears `SystemEvent::FilesDropped` ([chapter 9](@/learn/book/targets-and-export.m
 the player: `ctx.platform.storage_place` is a folder on a desktop
 (`StoragePlace::Folder`), or the browser's storage under the game's prefix on the web
 (`StoragePlace::Browser`). `ctx.open_storage_folder(Folder::Exports)` opens the exports
-folder in the system's file manager, on a desktop.
+folder on a desktop. For a whole profile,
+`ProfilesScreen` has `.exporting`, `.importing` and `.with_place`.
 
 A browser opens its picker only just after the player pressed something, so ask in the
-frame of the press, as a menu does when its row is chosen.
+frame of the press.
 
 A test reads what was offered with `Harness::offered`, and picks a file for the next ask
 with `Harness::answer_next_ask`:
 
 {{ snippet(file="src/saves.rs", anchor="test_files") }}
-
-### A profile as a file
-
-The engine's profiles screen can do this for a whole profile, so a player can copy their
-garden to another computer. Each part is off until the game turns it on:
-`ProfilesScreen::new(ctx).exporting("my-game")` offers the profile under the cursor as
-`my-game-<name>-<n>.ron`, a [bundle](#bundles) of its saves and settings;
-`.importing(open)` pushes the game's own import screen; and `.with_place()` says which
-folder the saves are in and opens it. The player presses actions of the game's mapped to
-`UiAction::Export`, `Import` and `OpenFolder`, and the game's system hook hands the
-screen's `heard` the answer to an export, so it can say where the file went. All of it
-stays off on a platform with no files a player reaches.
 
 ## Bundles
 

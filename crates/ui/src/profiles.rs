@@ -525,6 +525,7 @@ fn own_keys(profile: ProfileId, keys: &[String]) -> Vec<String> {
 /// A [`ProfileStore`] that borrows the computer's storage
 /// ([`ProfileStore::of`]).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct ProfileKeys<'a> {
     computer: &'a mut dyn Storage,
     profile: ProfileId,

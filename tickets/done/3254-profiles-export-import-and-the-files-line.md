@@ -187,20 +187,9 @@ Deviations:
   `ProfileKeys::entries`; 4330 moves it to `bundle::export`.
 
 Game: game#1415
-Book: none needed beyond the *Saves and settings* subsection this adds
+Book: none needed beyond the sentence this adds to *Saves and settings* (at its cap; the skill says the rest)
 Guides: none, no direction, module or move
 Behaviour: shuyi-assets: the sample action set maps `Info`, `EndTurn` and `ZoomMap` to `UiAction::Export`, `Import` and `OpenFolder`
 Behaviour: shuyi-ui: `FormatCheck` reads only its format's version unless `reading` says otherwise, as before
 
 Follow-ups: 2440, 4642
-
-## Progress
-
-(Delete this section before the push: the lint fails a done ticket that keeps it.)
-
-- Done and committed: the code and tests, ADR-0277, the skill and book text, the completion notes, the ticket in done/, follow-ups 2440 and 4642, notes in 2110 and 4330, `cargo fmt`.
-- Passed at 8157283c4: `gates --fast`; clippy `--all-targets --all-features -D warnings` and rustdoc `-D warnings` for shuyi-ui, shuyi-assets, shuyi-platform; `docs-rules`; `check-docs`. Tests of shuyi-assets, shuyi-ui, shuyi-platform, shuyi-cli ran; one shuyi-cli test (`a_file_refused_in_play_fails_each_part_that_plays_to_it`, not this diff's code) failed once, then passed alone and in a second full run.
-- Failing: `cargo xtask api` (slow here, over 30 min): `shuyi_ui::profiles::ProfileKeys` is an exhaustive public type `tools/exhaustive.ron` doesn't list. Next: list it under shuyi-ui's `private` with a `//` comment (or make it `#[non_exhaustive]`; `ProfileStore::of` is its constructor) and add `tools/exhaustive.ron` to the claims and the shared files.
-- Then: rerun `gates --fast`, the report file, `shuyi-crew report`, `land`, the PR (body: `Game: game#1415`, `Follow-ups: 2440, 4642`, the Coordinated lines below), auto-fix, one `@coderabbitai review` comment (in backticks only here; post it as the command), checks, `journal finish --waits merge`.
-- Shared files: `skills/shuyi-screen/SKILL.md` (3205, 2766, 2314, 4630), `saves-and-settings.md` (2794, 3283, 3387, 2314, 4630), `toy/en.ron` (2314, 4630); each only adds.
-- Coordinated: told 2766, 2794, 3205, 3207, 3251 before the first edit; replied to 3283 and 3387 (saves-and-settings.md only) and 3444; agreed with 3205, 2766, 2794, 3283 that each only adds and whoever lands second merges.
