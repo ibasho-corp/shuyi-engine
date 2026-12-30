@@ -99,9 +99,8 @@ lends a list of pairs, each a **tuple**, values side by side: here the placehold
 name, and what to put there.
 {% end %}
 
-A key's name reads like a word when it is printed like one ("Enter plant"). To make it
-stand out, a screen asks for the text with `ctx.text_styled` instead: the same words, but
-each key's name marked as a key. Its skin prints it with `print_styled`, which takes the
+To make a key's name stand out, a screen asks for the text with `ctx.text_styled`: the
+same words, each key's name marked as a key. Its skin prints it with `print_styled`, in the
 colours of each part from the palette:
 
 {{ snippet(file="src/actions.rs", anchor="styled") }}
@@ -109,25 +108,17 @@ colours of each part from the palette:
 The palette decides how a key looks: a colour named `"key"` in `files/palette.ron` is the
 keys' text, and `"key_bg"` the cells behind them. A palette with neither prints the keys
 like the words around them. A game made with `shuyi new` has a `"key"` colour already,
-and its title and stage print their help with `print_styled`, so their keys stand out
-from the first run; change the colour, or add a `"key_bg"`, in `files/palette.ron`. A key's name passed in as an argument, as `plant_hint` does,
+used by its title and stage. A key's name passed in as an argument, as `plant_hint` does,
 is marked too when it goes to `ctx.text_styled_with_keys` as one of its key arguments.
-Keys your code has already made into styled text, such as two keys as `w/s`, go in with
-`ctx.text_styled_with_spans("shop.hint.move", &[("keys", &pair)])`.
 
-A help line usually depends on the state of the screen: there is no "plant" without seeds.
-Write one text for each hint and let a `HelpBar` (`shuyi::ui::input::help_keys`) join the
-ones that apply:
+For a help line that follows the screen's state, give each hint its own text and join
+them with a `HelpBar`:
 
 {{ snippet(file="files/en.ron", anchor="garden_hints", language="ron") }}
 
 {{ snippet(file="src/actions.rs", anchor="help_bar") }}
 
-On a controller the bar shows the pad's button names as plain text. When the line is too
-long for the screen, `text::wrap_styled` breaks it into rows without cutting a key, using
-`ctx.frame_widths()` to measure it the way the frame draws it, and `text::styled_lines`
-splits a text at its line breaks. `hint_column` and `pad_last_hint` line a last hint up in
-a column.
+`text::wrap_styled` breaks a long one without cutting a key.
 
 A game can draw each key as a key cap instead: its name in a small rounded box, in bold, a
 single letter as its capital (`F`, not `f`). It turns them on in its `GameData`, with
@@ -138,11 +129,10 @@ hint printed with `print_styled` gets caps, the engine's own screens' too. A cap
 cell more than its name, so a hint with caps is wider: a skin that fits one by measuring it
 with the frame's widths, `help.width(buf.widths())`, fits it with caps.
 
-The cursor's keys can be a picture: when the four cursor actions are on the arrow keys,
-`{Cursor}` is one span in the role `TextRole::Arrows`, and a style with
-`.with_arrows(image, part)` draws it as that part of an image (the arrow cluster your game
-draws), one line tall, in the cells its width needs. Any other four keys are four caps,
-`w a s d`. Without a picture, the arrows are a cap of the language's word for them.
+The cursor's keys can be a picture: with the four cursor actions on the arrow keys,
+`{Cursor}` is one span, `TextRole::Arrows`, which a style with `.with_arrows(image, part)`
+draws as that part of your image of the arrow cluster, one line tall. Any other four keys
+are four caps, `w a s d`. Without a picture, the arrows are a cap of the language's word.
 
 Bold is the font's own bold face when the atlas has one, made with `font-atlas --bold`
 from a bold font of the same cell size (Terminus Bold, `ter-u16b.bdf`, beside Terminus):
