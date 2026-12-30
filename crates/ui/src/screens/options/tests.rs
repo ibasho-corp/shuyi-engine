@@ -23,11 +23,12 @@ type OptionsScreen = super::OptionsScreen<Toy>;
 type FrameInput = crate::screen::FrameInput<Action>;
 
 /// The rows' keys, top to bottom (without the toy's level).
-const ROWS: [&str; 15] = [
+const ROWS: [&str; 16] = [
     "options.row.text_speed",
     "toy.speed",
     "options.row.fullscreen",
     "options.row.frame_cap",
+    "options.row.show_frame_rate",
     "options.row.theme",
     "options.row.music_volume",
     "options.row.sound_volume",
@@ -358,6 +359,7 @@ fn rows_show_their_values() {
             "Calm*",
             "Off*",
             "60 FPS*",
+            "Off*",
             "Day*",
             "<97/100>",
             "<97/100>",
@@ -389,6 +391,7 @@ fn rows_show_their_values() {
             "Wild*",
             "On*",
             "Unlimited*",
+            "Off*",
             "Night*",
             "<0/100>",
             "<100/100>",
@@ -414,7 +417,7 @@ fn rows_show_their_values() {
     assert_eq!(OptionsScreen::value(&c, &empty), ValueView::None);
     // Before a layout is chosen, the layout row shows nothing.
     let c = toy::first_launch();
-    assert_eq!(shown(&c)[10], "");
+    assert_eq!(shown(&c)[11], "");
 }
 
 /// The language row offers the languages by their own names, the debug
