@@ -1,5 +1,6 @@
 //! Tests of the names table, name tokens and the literal-name check.
 
+use crate::error::messages;
 use alloc::borrow::Cow;
 
 use proptest::prelude::*;
@@ -28,12 +29,7 @@ fn story() -> Names {
 
 /// Every error message for names `src`, as `file:line: message`.
 fn errors(src: &str) -> Vec<String> {
-    from_source("n.ron", src)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(&from_source("n.ron", src).err().unwrap_or_default())
 }
 
 #[test]
@@ -398,12 +394,11 @@ fn only_a_latin_first_letter_is_capitalised() {
 /// Every error message for adding names `src` (file `t.ron`) to the
 /// story's (file `n.ron`).
 fn part_errors(src: &str) -> Vec<String> {
-    with_part(story(), "n.ron", "t.ron", src)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(
+        &with_part(story(), "n.ron", "t.ron", src)
+            .err()
+            .unwrap_or_default(),
+    )
 }
 
 /// A second file's names are added to the story's, by id.

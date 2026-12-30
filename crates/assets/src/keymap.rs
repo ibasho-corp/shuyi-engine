@@ -17,7 +17,7 @@ use core::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
@@ -1131,8 +1131,8 @@ impl<A: ActionSet> KeymapDef<A> {
                 line_of_quoted(source, 0, "crank"),
             ));
         }
-        if errors.is_empty() {
-            Ok(Self {
+        all_ok(
+            Self {
                 layouts,
                 layout_names,
                 layout_picker,
@@ -1144,10 +1144,9 @@ impl<A: ActionSet> KeymapDef<A> {
                 layer_buttons,
                 stick: raw.stick,
                 crank: raw.crank,
-            })
-        } else {
-            Err(errors)
-        }
+            },
+            errors,
+        )
     }
 }
 
@@ -1461,11 +1460,7 @@ fn validate_bindings<A: ActionSet, T: Bound>(
             ));
         }
     }
-    if errors.is_empty() {
-        Ok(keys)
-    } else {
-        Err(errors)
-    }
+    all_ok(keys, errors)
 }
 
 /// `error` at `line`, if known.
