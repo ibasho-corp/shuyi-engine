@@ -540,6 +540,15 @@
             ],
         ),
         "shuyi-procgen": (
+            plain: [
+                // A room is its corner and its size: its fields are its whole meaning.
+                "shuyi_procgen::Room", "shuyi_procgen::carve::Room",
+            ],
+            closed: [
+                // A generated tile is solid or open: the set is closed (a game's
+                // terrains are its own, made from the two with `Grid::map`).
+                "shuyi_procgen::Cell", "shuyi_procgen::carve::Cell",
+            ],
             private: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_procgen::Noise", "shuyi_procgen::noise::Noise",

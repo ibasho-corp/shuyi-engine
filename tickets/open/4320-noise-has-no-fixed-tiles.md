@@ -56,10 +56,10 @@ None.
 - **If 0.1.0 is out** when this starts, the old values are a promise.
   Add a new `NoiseKind` beside `Gradient` instead, as ADR-0185 §4 says,
   and leave the old one.
-- **Either order with 2119, 2735 and 4311:** if one is done, its maps and
+- **Either order with 2735 and 4311:** if one is done, its maps and
   golden tables move with this ticket and are written again here; if
   not, nothing to do (each builds on the noise this ticket leaves). It is
-  less work before them.
+  less work before them. 2119's rooms read no noise.
 
 **Out (do not do):**
 - New kinds of noise for their own sake.

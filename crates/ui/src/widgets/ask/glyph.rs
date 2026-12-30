@@ -17,9 +17,10 @@ use super::view::AskView;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Palette};
 use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
-use crate::frame::glyph_buffer::{BoxStyle, GlyphBuffer, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::frame::hit::Hit;
 use crate::prelude::*;
+use crate::widgets::look::WidgetLook;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
@@ -68,25 +69,21 @@ pub fn rect<T>(view: &AskView<T>, buf: &GlyphBuffer) -> Rect {
 /// The look [`paint`] gives the box: double lines in the palette's focus
 /// colour, its text colour on its panel colour.
 pub fn look(palette: &Palette) -> PanelLook {
-    let c = |e| palette.engine(e);
-    PanelLook::new(
-        BoxStyle::Double,
-        c(EngineColor::Text),
-        c(EngineColor::Panel),
-    )
-    .with_border(c(EngineColor::Focus))
+    WidgetLook::GLYPH.over(palette)
 }
 
 /// Paints `view` in its box ([`rect`]) in the middle of `buf`, and
 /// records its hit areas (the module's docs say which). The box is in
-/// [`look`]: the engine's screens paint with [`paint_in`], which asks the
-/// game.
+/// [`look`], for a screen with colours: the engine's screens paint with
+/// [`paint_in`], which asks the game and the screen.
 pub fn paint<T>(palette: &Palette, view: &AskView<T>, buf: &mut GlyphBuffer) {
-    paint_looking(palette, view, buf, (rect(view, buf), &look(palette)));
+    let at = (rect(view, buf), &look(palette));
+    paint_looking(palette, view, buf, at, &WidgetLook::GLYPH);
 }
 
-/// [`paint`] in the look the game gives a [`PanelKind::Question`] from
-/// [`look`] ([`Ctx::panel_look`]).
+/// [`paint`] in the look of the screen ([`Ctx::widget_look`]), its box in
+/// the one the game gives a [`PanelKind::Question`] from it
+/// ([`Ctx::panel_look`]).
 pub fn paint_in<G: GameData, T>(ctx: &Ctx<G>, view: &AskView<T>, buf: &mut GlyphBuffer) {
     let rect = rect(view, buf);
     paint_at(ctx, view, buf, rect);
@@ -100,34 +97,46 @@ pub fn paint_at<G: GameData, T>(
     buf: &mut GlyphBuffer,
     rect: Rect,
 ) {
-    let look = ctx.panel_look(PanelKind::Question, look(&ctx.palette));
-    if let Some(cells) = paint_looking(&ctx.palette, view, buf, (rect, &look)) {
-        ctx.focus_row(buf, &FocusRow::new(PanelKind::Question, cells, look.bg));
+    paint_in_look(ctx, view, buf, rect, &ctx.widget_look());
+}
+
+/// [`paint_at`] in `look`.
+pub fn paint_in_look<G: GameData, T>(
+    ctx: &Ctx<G>,
+    view: &AskView<T>,
+    buf: &mut GlyphBuffer,
+    rect: Rect,
+    look: &WidgetLook,
+) {
+    let boxed = look.asked(ctx, PanelKind::Question, look.over(&ctx.palette));
+    if let Some(cells) = paint_looking(&ctx.palette, view, buf, (rect, &boxed), look) {
+        ctx.focus_row(buf, &FocusRow::new(PanelKind::Question, cells, boxed.bg));
     }
 }
 
-/// [`paint`] with its box at `rect` in `look`; the text keeps the palette's colours
-/// on `look.bg`. Returns the focused answer's cells, painted as a bar, for
+/// [`paint`] with its box at `rect` in `boxed`; the text is in `look`'s
+/// colours on `boxed.bg`. Returns the focused answer's cells, painted as a bar, for
 /// the game ([`Ctx::focus_row`]).
 fn paint_looking<T>(
     palette: &Palette,
     view: &AskView<T>,
     buf: &mut GlyphBuffer,
-    (rect, look): (Rect, &PanelLook),
+    (rect, boxed): (Rect, &PanelLook),
+    look: &WidgetLook,
 ) -> Option<Rect> {
     let c = |e| palette.engine(e);
-    let (bg, text) = (look.bg, c(EngineColor::Text));
-    buf.panel(rect, look, None);
+    let (bg, text) = (boxed.bg, c(EngineColor::Text));
+    buf.panel(rect, boxed, None);
     buf.hit_cells(rect, view.widget, Hit::AREA);
     let (x, y) = (rect.x + 2, rect.y + 2);
     buf.print(x, y, &view.text, text, bg);
     if let Some(keys) = &view.keys {
-        let colors = palette.text_colors_on(c(EngineColor::TextDim), bg);
+        let colors = palette.text_colors_on(c(look.hint), bg);
         buf.print_styled(x, y + 1, keys, colors);
         return None;
     }
     let mut focused = None;
-    let bar = c(EngineColor::Focus);
+    let bar = c(look.bar);
     let (_, starts) = answers_line(view, buf.widths());
     for ((i, answer), start) in (0..).zip(&view.answers).zip(starts) {
         let x = x + i32::try_from(start).unwrap_or(0);

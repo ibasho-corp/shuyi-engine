@@ -22,8 +22,26 @@
 //! # Ok::<(), ron::error::SpannedError>(())
 //! ```
 //!
-//! Level generators and weighted tables are to come (2119), and the field
-//! of view is the core's (`shuyi_core::sight`, 2120).
+//! [`carve`] makes floors: [`rooms`] splits the map and joins a room in each
+//! part with corridors, and [`repair`](fn@repair) makes a map's open tiles
+//! reach one another (see [`regions`](mod@regions)). A generated map is the
+//! same for the same draws in every version, too:
+//!
+//! ```
+//! use shuyi_core::{SimRng, TerrainId};
+//! use shuyi_procgen::{Cell, Repair, RoomRules, repair, rooms};
+//!
+//! let mut floor = rooms(48, 32, &RoomRules::default(), &mut SimRng::new(5));
+//! repair(&mut floor.cells, Repair::KeepLargest);
+//! let terrain = floor.cells.map(|&c| match c {
+//!     Cell::Open => TerrainId(0),
+//!     Cell::Solid => TerrainId(1),
+//! });
+//! assert_eq!((terrain.width(), terrain.height()), (48, 32));
+//! ```
+//!
+//! Cellular caves, the drunkard's walk and weighted tables are to come, and
+//! the field of view is the core's (`shuyi_core::sight`, 2120).
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
@@ -32,6 +50,10 @@
 
 extern crate alloc;
 
+pub mod carve;
 pub mod noise;
+pub mod regions;
 
+pub use carve::{Cell, Room, RoomRules, Rooms, RulesError, rooms};
 pub use noise::{Noise, NoiseError, NoiseKind};
+pub use regions::{Repair, regions, repair};
