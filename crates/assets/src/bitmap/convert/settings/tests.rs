@@ -38,9 +38,9 @@ fn every_field_has_a_default_and_a_typo_is_refused() {
     assert_eq!(lined.methods(), [Method::BAYER.with_lines(dark)]);
     for typo in [
         "(scales: (2, 1))",
-        "(styles: [(nam: \"a\")])",
-        "(lift: Some((flor: 3)))",
-        "(styles: [(lines: Some((drak: 3)))])",
+        "(styles: [(title: \"a\")])",
+        "(lift: Some((level: 3)))",
+        "(styles: [(lines: Some((black: 3)))])",
         // Whole numbers only.
         "(styles: [(curve: 0.8)])",
     ] {

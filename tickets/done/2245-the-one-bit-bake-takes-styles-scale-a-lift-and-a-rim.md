@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2245 — The one-bit bake takes styles, scale, a lift and a rim
@@ -128,24 +128,24 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `methods()` of `curve: 800, stretch: 30, lines: Some((contrast:
+- [x] `methods()` of `curve: 800, stretch: 30, lines: Some((contrast:
       300, dark: 150))` equals the `Method` built from the literals 0.8,
       0.03, 0.3 and 0.15 (a test: the f32s are equal, not near).
-- [ ] `lift(_, 600, 120)` equals `0.6 × v + (120.0 / 255.0) × 255.0`
+- [x] `lift(_, 600, 120)` equals `0.6 × v + (120.0 / 255.0) × 255.0`
       rounded, for every byte `v` (a test).
-- [ ] A rim of 2 round a one-pixel figure gives the brush's 21 pixels,
+- [x] A rim of 2 round a one-pixel figure gives the brush's 21 pixels,
       white in every style; a picture with no mask comes back unchanged.
-- [ ] A PNG under an `_folder.meta` with `(convert: (scale: (2, 1),
+- [x] A PNG under an `_folder.meta` with `(convert: (scale: (2, 1),
       styles: [(name: "a"), (name: "b", curve: 800)]))` bakes to a
       two-style file at twice its size, equal to `convert` with those
       methods; `(convert: ())` beside one file turns it off (tests).
-- [ ] A golden row for the `convert` fixture (`shuyi_assets::golden`),
+- [x] A golden row for the `convert` fixture (`shuyi_assets::golden`),
       with `curve: 800`, a stretch, a rounding to levels and a scale that
       isn't whole. It passes natively and on wasm32 (CI's `determinism`
       job).
-- [ ] No `powf` of std is left in `bitmap/convert.rs`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] No `powf` of std is left in `bitmap/convert.rs`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -157,12 +157,43 @@ None.
 Expected size: about 250 production lines (about 65 of them the game's
 `Lift` and `with_rim`, moved), about 250 of tests.
 
-## Progress
-
-- Steps 2–5 done with their tests, golden `tests/golden/convert.ron`,
-  `docs/formats.md` and the book. Next: the gates, the completion notes, the PR.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+A picture's `.meta` file, or its folder's, can now hold a `convert`
+section: a scale, named styles, a lift and a rim. The one-bit bake makes
+the picture by it when it names a style, else by `onebit` as before. The
+types and `make` are in `crates/assets/src/bitmap/convert/settings.rs`.
+`lift`, `with_rim` and `import_settings::nearest` are public.
+
+Deviations:
+
+- `lift` computes in whole numbers, not the game's floats. A test holds it
+  equal to the game's formula for every byte at the game's 600 and 120.
+- `DecodeCx::import_settings` and `nearest` share a private
+  `nearest_in`, which takes the registry's size limit and the layer's name
+  for a file: the public one takes a path and a lookup only.
+- `make` refuses a scale whose file would pass the 16 MiB a one-bit file
+  is read up to, before making any of it, so a mistyped scale is an error
+  and not a full memory.
+- The section is registered with `std` only, as `bitmap::convert` is: the
+  bake and `shuyi check`, which read it, always have `std`.
+- A style's `name` isn't in the picture's file, whose layout has no place
+  for one: the order is what a game picks by. `docs/formats.md` says so.
+- `lines: Some(())` is a contrast of 300 and a dark of 150, which the
+  ticket left open.
+
+The sheet (`bake --sheet`) draws each picture's first style, as it did.
+
+Behaviour: shuyi-assets: `bitmap::convert::convert` with a curve other than 1 takes its power from `libm`, so a few dots of a picture may differ from the last build's; every platform now makes the same file
+Behaviour: shuyi-assets: `Formats::standard()` registers a second import settings section, so `import_settings_sections()` gives `["convert", "onebit"]`, and an unknown section's error lists both
+
+Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi`)
+for `bitmap::convert`, `import_settings_sections` and `OneBitSettings`:
+its build script and its preview tool call `convert`, and nothing lists
+the sections.
+
+Skills: none, `shuyi-ship` is at its size cap and says only where a picture's one-bit settings are written; the book's chapter and `docs/formats.md`, which `shuyi docs` searches, have the `convert` section
+
+Game: game#1221
+
+Follow-ups: none
