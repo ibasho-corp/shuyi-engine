@@ -985,7 +985,7 @@ Research 3236 gained a question on anti-aliasing in the smooth tier.
 | Fighting games | No | 2756, 2123, 2406, 1147, 2793 (moves, motion inputs) | parked |
 | Racing | No | 2795 (a top-down racer), on 1119, 1122, 2335, 2122, 2124, 2158 | parked |
 | Tower defense | No | 2796 (on the grid), on 2776's flow fields | parked |
-| Idle and incremental games | No | 2794 (big numbers, time away) | parked |
+| Idle and incremental games | No | 2794 (time away), 2798 (big numbers, an example) | 2798 parked |
 | ECS simulations, colony games, rules that react | No ECS yet (chosen: ADR-0189) | 2107, 2108, 2221, 2153 (relations), 2154 (observers), 2155 (states), 2294 (prefabs); 2166 (an event queue) and 2167 (states with enter and exit hooks), for any stage; 2168 (transforms) | 0.2.0 (D-2026-12-21.8) |
 | Moddable, data-driven games | Scripts (2101) | 2145, 2156 (script systems), 2146 | after MVP; 2146 parked |
 | Skeletal 2D characters that blend, layer and deform | No | 2105, 2134, 2159 (layers, blend spaces), 2160 (mesh deform), 3262 (textured triangles) | parked; 3262 after MVP |
@@ -1972,7 +1972,7 @@ What the same game, now Tarrowby Idle
 | 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
 | 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
-| 4630 | The player can turn on a line with the frame rate, in any build |
+| 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
 | 4632 | The log of every build says how the run ended, and the next start says when one didn't |
 | 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |

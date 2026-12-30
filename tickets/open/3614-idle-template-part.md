@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2794", "3616", "4132", "4130", "2894"]
+blocked_by: ["3616", "2798", "4132", "4130"]
 nick_input: none
 completed:
 ---
@@ -29,9 +29,9 @@ completed:
 4. **The generic shape:** the engine's template
    (`templates/shuyi-default/template.ron`) writes a stage part per
    perspective (`Picked("perspective", "top-down-grid")`) and nothing
-   per `kind`; `blank` is "one screen, ready for the rest". 2794 builds
-   the idle kit (`BigNum`, `AwayFor`, an example in the gallery) and its
-   Out leaves "an idle template part" to this ticket. 2894 adds the
+   per `kind`; `blank` is "one screen, ready for the rest". 2794 and
+   2798 build the idle kit (`AwayFor`; `BigNum` and an example in the
+   gallery), and 2798's Out leaves "an idle template part" to this ticket. 2894 adds the
    `kind/idle` answer, `planned`, and the guide; 4132 builds `PageHost`
    (pages that swap inside a frame whose side menu and header stay);
    4130 builds `Button` and `Card`.
@@ -60,7 +60,7 @@ None.
 - Tests in the written game: a Harness test that buys a generator by a
   click and sees the number grow; a save written, a time away, and the
   gains on load; a bot playtest reporting the time to a first milestone
-  (2794's example's measure).
+  (2798's example's measure).
 - `kind/idle` in `docs/modules.ron` becomes `ready`, and 2894's guide
   `docs/guides/idle.md` is written in full (its *What starts it*,
   kits, what to leave alone, the example).
@@ -83,8 +83,7 @@ None.
     screen after the title.
 
 **Out (do not do):**
-- The kit, `BigNum` and time away: 2794. Its split makes `BigNum` and
-  the example a ticket of their own; this one waits for both halves.
+- The kit: the time away (2794), `BigNum` and the example (2798).
 - `TimedTurns`: 3616. A bounded history, if the part keeps one, is
   3613's `BoundedHistory` (done).
 - The widgets: 4130, 4131, 4132.
@@ -100,7 +99,7 @@ Harness test stay here.
 
 1. Read `templates/shuyi-default/template.ron`, the grid part
    (`templates/shuyi-default/stages/top-down-grid`), `docs/templates.md`,
-   2794's example, 4132's `PageHost` and 4130's widgets.
+   2798's example, 4132's `PageHost` and 4130's widgets.
 2. Write the part: the rules crate, the shell and the pages.
 3. Its tests in the written game, and the template's CI for it.
 4. `kind/idle` ready; the guide in full; the `shuyi-new-game` skill.
