@@ -201,9 +201,7 @@ fn look_id(look: &Look<'_>) -> [usize; 5] {
 /// focus has ([`FrameCap::Off`] is no limit).
 pub(super) fn lower(cap: FrameCap, background: Option<FrameCap>) -> FrameCap {
     let limit = |cap: &FrameCap| cap.limit().unwrap_or(u16::MAX);
-    background
-        .into_iter()
-        .fold(cap, |a, b| core::cmp::min_by_key(a, b, limit))
+    background.map_or(cap, |b| core::cmp::min_by_key(cap, b, limit))
 }
 
 /// The most frames of the last `after` that may change the picture of a

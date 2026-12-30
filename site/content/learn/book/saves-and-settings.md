@@ -307,7 +307,7 @@ screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` h
 `OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build (20 at
 rest).
 
-What the game does while its window has no focus is the game's choice. It runs on, with
+A game chooses what it does while its window has no focus. It runs on, with
 sound, unless its `impl GameSettings` says to pause or go quiet:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
 Paused, the game shows its last frame and makes no

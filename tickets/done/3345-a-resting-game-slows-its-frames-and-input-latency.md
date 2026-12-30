@@ -332,7 +332,7 @@ rest alone: a window without focus goes back to the background's cap.
 of the browser's frames in three, paints on no other, and a key wakes it.
 CI's `web-render` job runs it (Playwright isn't installed on this machine).
 
-Size: 1,647 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+Size: 2,240 counted lines, about 400 of them 4627's until #1210 merges, and the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 
@@ -347,8 +347,3 @@ Guard: `a_rest_starts_and_ends_exactly_as_the_rule_says` (a property over any fr
 Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (this ticket builds on its branch and lands after it); 2558 (told, no answer).
 
 Follow-ups: none
-
-## Progress
-
-- Merged 4627's branch, combined the three rates with tests, cut the book.
-  Next: the gates, the PR's body (draft, `Waits on: #1210`), push, CI.
