@@ -27,6 +27,11 @@ Example(
             replace: "    \"title.help\": \"{Cancel} leave\",\n\n    // The intro's lines.\n    \"intro.dawn\": \"Dawn, over the north road.\",\n    \"intro.gate\": \"The gate stands open.\",\n",
         ),
         Shuyi(args: ["check"], expect: [Is("/result/errors", "[]")]),
+        // `import` reads the file by the game's own kind (`stages::tools`).
+        Shuyi(args: ["import", "crates/game/files/intro.ron"], expect: [
+            Is("/result/read_as/0/kind", "cinematic"),
+            Is("/result/read_as/0/summary", "cinematic: 2 shot(s)"),
+        ]),
         // Confirm starts it: the first shot.
         Shuyi(args: ["run", "--script", "Enter", "--frames", "1"], expect: [
             Is("/result/top_screen", "intro"),
@@ -63,6 +68,10 @@ Example(
         // A syntax error names its line and its code.
         Edit(file: "crates/game/files/intro.ron", find: "    length: Seconds(6.0),\n", replace: "    length: Seconds(6.0)\n"),
         Shuyi(args: ["check"], ok: false, expect: [
+            Is("/result/errors/0/code", "SH2001"),
+            Is("/result/errors/0/line", "8"),
+        ]),
+        Shuyi(args: ["import", "crates/game/files/intro.ron", "--kind", "cinematic"], ok: false, expect: [
             Is("/result/errors/0/code", "SH2001"),
             Is("/result/errors/0/line", "8"),
         ]),

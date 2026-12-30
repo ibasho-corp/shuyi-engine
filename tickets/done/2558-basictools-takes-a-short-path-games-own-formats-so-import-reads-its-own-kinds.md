@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2558 — `import` and `patch` read a short-path game's files as the game loads them
@@ -149,25 +149,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On `BasicTools`, `patch` refuses each of these with the file
+- [x] On `BasicTools`, `patch` refuses each of these with the file
       unchanged on disk: a keymap naming an unknown action, and one
       naming an unknown key (both `SH2008`, with file and line); an
       `en.ron` value that is a number; a `palette.ron` without
       `background`.
-- [ ] The first of them is refused in a game made from the grid template
+- [x] The first of them is refused in a game made from the grid template
       too (its own test).
-- [ ] A palette under another file name, without the engine's colours,
+- [x] A palette under another file name, without the engine's colours,
       still reads as a palette with `import`, and `import` of
       `palette.ron` lists no `english`.
-- [ ] A short-path game that adds its cinematic kind with
+- [x] A short-path game that adds its cinematic kind with
       `BasicTools::with_importers` reads its file with `cargo shuyi import`,
       and a broken one fails with its errors (the cinematic skill's
       worked example).
-- [ ] **Guard:** a test loads each of the short path's `en.ron`,
+- [x] **Guard:** a test loads each of the short path's `en.ron`,
       `keymap.ron` and `palette.ron` through `BasicTools`' importers and
       fails when no kind reads one of them.
-- [ ] `check` still reports the game's own part's problems (a test).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `check` still reports the game's own part's problems (a test).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -180,5 +180,43 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`BasicTools` now gives `import` and `patch` the short path's importers:
+the engine's standard kinds, the keymap of the game's actions, the English
+of `en.ron` and the engine's colours required of `palette.ron`, each by a
+small format by file name (`ByName` in `basic.rs`), with
+`BasicTools::with_importers` for the game's own. The grid stage starts from
+them. The cinematic skill has the step and its worked example runs
+`import`.
+
+Deviations:
+
+- `shuyi_cli::prelude` now re-exports `patch`, `PatchInput`, `PatchOp` and
+  `PatchOutput`: the grid template's test of the refused keymap may name
+  only the preludes (`check-imports`).
+- `import` of a file every claiming kind refuses without a word (`--kind
+  english` on another file) says so (`SH2005`): a format by file name lists
+  no error of its own, or every broken `.ron` file would list it.
+- The tests are in `crates/cli/src/basic/tests/importers.rs`, beside
+  `tests.rs`, which 4162 changes too.
+- 2517, 3808 and 3811 aren't done, so their clauses change nothing here.
+
+Behaviour: shuyi-cli: `patch` refuses an edit of a short-path game's
+keymap, English or `palette.ron` that the game couldn't load, and `import`
+reads the first two as `keymap` and `english`; a game that registers its own
+keymap format or kind on `BasicTools`' importers now finds one there.
+
+Contract: none, no operation, field or schema changed: `importers` is what
+a game gives, and `docs/contract.md` says what the short path's read.
+
+Game: nothing to adopt, the game writes its own `GameTools` and builds its
+importers from `Importers::standard()` (`gh search code` for `BasicTools`
+and `importers` in its repository).
+
+Coordinated: 4162 (agreed: it adds a type parameter to `BasicTools`; this
+adds a field and two methods, and lands second or merges it).
+Coordinated: told 3852 (no overlap), 4132, 4628, 4632 and 4640 before the
+first edit. 2323, 3811 and 3848 have no live worker and 4637 only waits, so
+they weren't told; 3811's own clause already covers
+`BasicTools::importers`.
+
+Follow-ups: none
