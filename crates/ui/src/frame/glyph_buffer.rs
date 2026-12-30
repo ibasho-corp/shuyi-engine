@@ -845,14 +845,9 @@ pub struct GlyphBuffer {
     /// Boxed, and `None` when there are none: most frames have none, and
     /// every frame is moved about.
     runs: Option<Box<Runs>>,
-    /// The veil and the transition note, if either is set. Boxed: few
-    /// frames have them, and every frame is moved about.
-    whole: Option<Box<veil::WholeFrame>>,
-    /// How many console pixels a pixel of the font is
-    /// ([`glyph_scale`](Self::glyph_scale)), 1 or more.
-    glyph_scale: u8,
-    /// The text that didn't fit, while something watches for it.
-    lost: lost::Lost,
+    /// What few frames have: a veil, a transition note, a shake, a glyph
+    /// scale over 1 and the text that didn't fit while something watches.
+    whole: veil::Whole,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -957,8 +952,6 @@ impl Clone for GlyphBuffer {
             text_caret: self.text_caret,
             runs: self.runs.clone(),
             whole: self.whole.clone(),
-            glyph_scale: self.glyph_scale,
-            lost: self.lost.clone(),
         }
     }
 
@@ -984,8 +977,6 @@ impl Clone for GlyphBuffer {
         self.text_caret = source.text_caret;
         self.runs.clone_from(&source.runs);
         self.whole.clone_from(&source.whole);
-        self.glyph_scale = source.glyph_scale;
-        self.lost.clone_from(&source.lost);
     }
 }
 
@@ -1019,9 +1010,7 @@ impl GlyphBuffer {
             hits: Hits::default(),
             text_caret: None,
             runs: None,
-            whole: None,
-            glyph_scale: 1,
-            lost: lost::Lost::default(),
+            whole: veil::Whole::default(),
         }
     }
 
@@ -1031,7 +1020,7 @@ impl GlyphBuffer {
     /// both).
     #[must_use]
     pub fn with_glyph_scale(mut self, scale: u8) -> Self {
-        self.glyph_scale = scale.max(1);
+        self.whole.change(|whole| whole.glyph_scale = scale.max(1));
         self
     }
 
@@ -1041,7 +1030,7 @@ impl GlyphBuffer {
     /// font's pixels: the bold strikes' distance, a key cap's margin and
     /// edge, and a text run ([`add_text`](Self::add_text)).
     pub fn glyph_scale(&self) -> u8 {
-        self.glyph_scale
+        self.whole.get().map_or(1, |whole| whole.glyph_scale)
     }
 
     /// The same buffer, printing the characters `widths` has wide in two
@@ -1726,7 +1715,7 @@ impl GlyphBuffer {
         text: &StyledText,
         colors: impl Fn(Option<TextRole>) -> (Rgb, Option<Rgb>),
     ) -> u16 {
-        if self.lost.is_watched() {
+        if self.watches_lost_text() {
             self.note_past_edges((x, y), &text.plain(), text.width(&self.widths));
         }
         let mut cx = i64::from(x);
@@ -1756,7 +1745,7 @@ impl GlyphBuffer {
     }
 
     fn print_with(&mut self, x: i32, y: i32, text: &str, f: impl FnMut(&mut Cell, char)) -> u16 {
-        if self.lost.is_watched() {
+        if self.watches_lost_text() {
             let cells = shuyi_assets::lang::text_width(text, &self.widths);
             self.note_past_edges((x, y), text, cells);
         }
@@ -1837,7 +1826,7 @@ impl GlyphBuffer {
         }
         if !cell.see_through && whole {
             self.backdrop = None;
-            self.whole = None;
+            self.whole.clear();
             self.hits.0.clear();
             self.text_caret = None;
         }

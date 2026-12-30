@@ -24,29 +24,6 @@ pub struct LostText {
     pub y: i32,
 }
 
-/// What a buffer noted, or `None` while nothing watches. Never part of what
-/// the frame shows, so two frames that look the same are equal whatever
-/// theirs. Boxed, as every frame is moved about.
-#[derive(Clone, Debug, Default)]
-#[expect(
-    clippy::box_collection,
-    reason = "a pointer in a buffer that is moved about, and none in a game"
-)]
-pub(super) struct Lost(Option<Box<Vec<LostText>>>);
-
-impl PartialEq for Lost {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
-
-impl Lost {
-    /// Whether something watches.
-    pub(super) fn is_watched(&self) -> bool {
-        self.0.is_some()
-    }
-}
-
 /// Whether `text` says something: a frame's lines and marks past an edge
 /// are no text lost.
 fn has_words(text: &str) -> bool {
@@ -58,12 +35,12 @@ impl GlyphBuffer {
     /// ([`lost_text`](Self::lost_text)), forgetting what it noted, or no
     /// longer does. A new buffer doesn't.
     pub fn watch_lost_text(&mut self, on: bool) {
-        self.lost = Lost(on.then(Box::default));
+        self.whole.change(|whole| whole.lost = on.then(Vec::new));
     }
 
     /// Whether it notes the text it has no room for.
     pub fn watches_lost_text(&self) -> bool {
-        self.lost.is_watched()
+        self.whole.get().is_some_and(|whole| whole.lost.is_some())
     }
 
     /// The text noted since [`watch_lost_text`](Self::watch_lost_text), in
@@ -84,7 +61,8 @@ impl GlyphBuffer {
     /// assert_eq!(buf.lost_text()[0].text, "Options");
     /// ```
     pub fn lost_text(&self) -> &[LostText] {
-        self.lost.0.as_deref().map_or(&[], Vec::as_slice)
+        let noted = self.whole.get().and_then(|whole| whole.lost.as_deref());
+        noted.unwrap_or_default()
     }
 
     /// `text`, to be printed from `(x, y)`, in at most `width` cells
@@ -104,7 +82,7 @@ impl GlyphBuffer {
         text: &StyledText,
         width: usize,
     ) -> StyledText {
-        if self.lost.is_watched() && text.width(&self.widths) > width {
+        if self.watches_lost_text() && text.width(&self.widths) > width {
             self.note_lost((x, y), &text.plain());
         }
         text.cut(width, &self.widths)
@@ -122,7 +100,7 @@ impl GlyphBuffer {
 
     /// Notes `text` if something watches.
     fn note_lost(&mut self, (x, y): (i32, i32), text: &str) {
-        if let Some(lost) = &mut self.lost.0
+        if let Some(lost) = self.whole.lost_mut()
             && has_words(text)
         {
             lost.push(LostText {
@@ -216,5 +194,14 @@ mod tests {
         assert_eq!(buf, plain);
         plain.clone_from(&buf);
         assert_eq!(noted(&plain), [("abc", 0, 0)]);
+        // Clearing the frame keeps the notes and the glyph scale, and
+        // what is left over the frame goes.
+        let mut big = watched(2, 1).with_glyph_scale(2);
+        big.print(0, 0, "abc", INK, PAPER);
+        big.set_shake(1, 0);
+        big.fill_rect(big.bounds(), Cell::new(' ', INK, PAPER));
+        assert_eq!((big.glyph_scale(), big.shake()), (2, (0, 0)));
+        assert_eq!(noted(&big), [("abc", 0, 0)]);
+        assert_ne!(big, watched(2, 1));
     }
 }
