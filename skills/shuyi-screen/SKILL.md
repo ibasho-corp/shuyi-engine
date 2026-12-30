@@ -350,6 +350,12 @@ Before writing one, look for it in the engine:
   `update`, and act on the `Handled` it answers (`Unused`: the input is
   the screen's). `GameData::widget_kinds` names a game's own. The book's
   *Writing a widget* (*The frame and skins*) has a whole one.
+- **Where they go** (`shuyi::ui::layout`): don't add up columns and rows
+  by hand. Build a tree of `Node`s (`Style::row()`, `Style::column()`,
+  `with_gap`, `with_padding`, `Length::Fill` for what is left), and
+  `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
+  `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
+  test checks `overflows()` is empty: nothing shrinks to fit.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).

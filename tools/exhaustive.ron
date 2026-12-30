@@ -174,6 +174,10 @@
                 // field and built by `new`: nothing to add, and no game
                 // builds it by literal (2178).
                 "shuyi_assets::sequence::SequenceRon",
+                // A format of a game's table, its fields private and built
+                // by `new`, `ods` or `named`: no game builds one by literal
+                // (3852).
+                "shuyi_assets::sheet::Workbook",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
@@ -206,6 +210,10 @@
 
                 // A width and a height, and nothing else (3230).
                 "shuyi_ui::widgets::Size", "shuyi_ui::widgets::contract::Size",
+
+                // The units on a box's four sides, and a node's number: each
+                // the fields' whole meaning (2329).
+                "shuyi_ui::layout::Edges", "shuyi_ui::layout::NodeKey",
 
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
