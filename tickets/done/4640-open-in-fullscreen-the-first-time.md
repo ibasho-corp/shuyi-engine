@@ -89,7 +89,7 @@ None.
 
 `Window::fullscreen` and `Window::with_fullscreen`, `conf_from` taking what
 the system may do with the wish (`Unrecorded`), and the mode the window
-opened in handed to the game as `PlatformFacts::opens_fullscreen`, which
+opened in handed to the game as `PlatformFacts::window_mode`, which
 the Fullscreen setting starts at where none is saved.
 
 Deviations:

@@ -103,13 +103,13 @@ pub struct PlatformFacts {
     /// as tags; one that no longer reads as a tag is dropped.
     #[serde(default, skip_serializing_if = "Vec::is_empty", with = "tags")]
     pub languages: Vec<LangCode>,
-    /// Whether the game's window opened filling the screen: what the
-    /// Fullscreen setting is where none is saved. The backend says it
-    /// ([`with_opens_fullscreen`](Self::with_opens_fullscreen)); a profile
-    /// doesn't, and [`from_profile`](Self::from_profile) and the default give
-    /// `false`, as a session record made before it does.
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    pub opens_fullscreen: bool,
+    /// How the game's window opened: what the Fullscreen setting is where
+    /// none is saved. The backend says it
+    /// ([`with_window_mode`](Self::with_window_mode)); a profile doesn't, and
+    /// [`from_profile`](Self::from_profile) and the default give
+    /// [`WindowMode::Windowed`], as a session record made before it does.
+    #[serde(default, skip_serializing_if = "WindowMode::is_windowed")]
+    pub window_mode: WindowMode,
 }
 
 /// [`PlatformFacts::languages`] as text: each tag as it is written.
@@ -196,6 +196,24 @@ impl StoragePlace {
     }
 }
 
+/// How a game's window opened ([`PlatformFacts::window_mode`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub enum WindowMode {
+    /// In a window, or on a device with none.
+    #[default]
+    Windowed,
+    /// Filling the screen.
+    Fullscreen,
+}
+
+impl WindowMode {
+    /// Whether it opened in a window ([`Windowed`](Self::Windowed)).
+    pub fn is_windowed(&self) -> bool {
+        *self == Self::Windowed
+    }
+}
+
 /// Whether a file dropped on the game's window reaches it
 /// ([`PlatformFacts::file_drops`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -237,15 +255,15 @@ impl PlatformFacts {
             },
             graphics: profile.graphics,
             languages: Vec::new(),
-            opens_fullscreen: false,
+            window_mode: WindowMode::Windowed,
         }
     }
 
-    /// The same facts with the window opened filling the screen, or not
-    /// ([`opens_fullscreen`](Self::opens_fullscreen)).
+    /// The same facts with the window opened as `mode`
+    /// ([`window_mode`](Self::window_mode)).
     #[must_use]
-    pub fn with_opens_fullscreen(mut self, opens_fullscreen: bool) -> Self {
-        self.opens_fullscreen = opens_fullscreen;
+    pub fn with_window_mode(mut self, mode: WindowMode) -> Self {
+        self.window_mode = mode;
         self
     }
 
@@ -347,7 +365,7 @@ impl Default for PlatformFacts {
             screen: ScreenColor::Color,
             graphics: GraphicsTier::Full,
             languages: Vec::new(),
-            opens_fullscreen: false,
+            window_mode: WindowMode::Windowed,
         }
     }
 }

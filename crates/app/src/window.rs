@@ -17,8 +17,8 @@ use macroquad::miniquad::CursorIcon;
 use macroquad::window::Conf;
 use serde::{Deserialize, Serialize};
 use shuyi_platform::{Frame, Millis, Show};
-use shuyi_ui::PlatformFacts;
 use shuyi_ui::input::CursorShape;
+use shuyi_ui::{PlatformFacts, WindowMode};
 
 use crate::Window;
 
@@ -171,7 +171,11 @@ pub(crate) fn kept_windowed(
 /// `facts` with the mode the window `opened` in, which the Fullscreen setting
 /// starts at.
 pub(crate) fn facts_of(facts: PlatformFacts, opened: &Opened) -> PlatformFacts {
-    facts.with_opens_fullscreen(opened.fullscreen)
+    facts.with_window_mode(if opened.fullscreen {
+        WindowMode::Fullscreen
+    } else {
+        WindowMode::Windowed
+    })
 }
 
 /// The settings macroquad opens `window` with, as the record `record` (its
@@ -563,7 +567,7 @@ mod tests {
 
     #[test]
     fn a_window_that_asks_to_fill_the_screen_does_so_with_no_record() {
-        assert!(!WINDOW.fullscreen && FILLING.fullscreen);
+        assert_eq!([WINDOW, FILLING].map(|w| w.fullscreen), [false, true]);
         assert_eq!(filling(None, Unrecorded::AsAsked), (true, None));
         assert_eq!(filling(None, Unrecorded::Linux), (false, None));
         assert_eq!(filling(None, Unrecorded::Windowed), (false, None));
@@ -598,13 +602,15 @@ mod tests {
     fn a_first_fullscreen_start_says_so_to_the_game_and_comes_back_at_its_size() {
         let (conf, _) = conf_from(&FILLING, None, Unrecorded::AsAsked);
         let opened = Opened::new(&conf, None, None);
-        assert!(facts_of(PlatformFacts::default(), &opened).opens_fullscreen);
+        let facts = facts_of(PlatformFacts::default(), &opened);
+        assert_eq!(facts.window_mode, WindowMode::Fullscreen);
         assert_eq!(WindowMemory::new(&opened).windowed(), (784, 784));
         // Centred in the screen, on Windows.
         let at = Place::default().leaving((784, 784), (1384, 984));
         assert_eq!(at, (300, 100));
         let plain = Opened::unkept(&conf_from(&WINDOW, None, Unrecorded::AsAsked).0);
-        assert!(!facts_of(PlatformFacts::default(), &plain).opens_fullscreen);
+        let facts = facts_of(PlatformFacts::default(), &plain);
+        assert_eq!(facts.window_mode, WindowMode::Windowed);
     }
 
     #[test]

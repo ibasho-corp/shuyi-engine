@@ -656,7 +656,7 @@ fn change_settings_cant_change_the_layout() {
 /// A launch over `storage` whose window opened filling the screen.
 fn launch_fullscreen(storage: impl Storage + 'static) -> ToyCtx {
     let mut ctx = first_launch();
-    ctx.platform = PlatformFacts::default().with_opens_fullscreen(true);
+    ctx.platform = PlatformFacts::default().with_window_mode(crate::WindowMode::Fullscreen);
     ctx.with_storage(Box::new(storage))
 }
 

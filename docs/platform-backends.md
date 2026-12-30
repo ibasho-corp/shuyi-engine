@@ -583,8 +583,8 @@ debug build when `SHUYI_GRAPHICS` names one, with `with_graphics`), and the
 system's preferred languages, most preferred first (`languages`, with
 `with_languages`, as the system writes them: each read as a tag, what
 doesn't read dropped; a profile has none), and whether the window opened
-filling the screen (`opens_fullscreen`, with `with_opens_fullscreen`: the
-Fullscreen setting where none is saved; `false` otherwise). A game picks its first language
+filling the screen (`window_mode`, with `with_window_mode`: the Fullscreen
+setting where none is saved; `Windowed` otherwise). A game picks its first language
 from them (`FirstLanguage::System`), so a backend that can ask the system
 says them: `shuyi-app` reads `sys-locale` on a desktop (its
 `system-languages` feature, on by default) and `navigator.languages` on the
@@ -735,7 +735,7 @@ computer's `profiles`), one RON value,
 - Without a record it opens at the game's `Window` size, windowed, or
   filling the screen where the game asks (`Window::with_fullscreen`, off by
   default). The player's Fullscreen setting, where none is saved, starts at
-  the mode the window opened in (`PlatformFacts::opens_fullscreen`), so the
+  the mode the window opened in (`PlatformFacts::window_mode`), so the
   options screen tells the truth; leaving fullscreen then gives the game's
   size, centred. Linux keeps a window and logs one line at the debug level,
   since under X11 miniquad can't leave fullscreen again. The web, a capture
