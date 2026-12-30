@@ -125,8 +125,9 @@ fn cancel_pops_and_options_opens_the_options_screen_with_the_rows_given() {
     let options = screen
         .as_any()
         .and_then(|a| a.downcast_ref::<OptionsScreen<Toy>>());
-    let given = options.map(|o| o.rows(&c).len());
-    assert_eq!(given, Some(option_rows(&c).len()));
+    let shown = options.map(|o| o.rows(&c).len());
+    // Each row given but the text size's: the toy has one size.
+    assert_eq!(shown, Some(option_rows(&c).len() - 1));
 }
 
 #[test]

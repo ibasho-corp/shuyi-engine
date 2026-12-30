@@ -1687,4 +1687,6 @@ mod restart_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod text_size_tests;
+#[cfg(test)]
 mod transition_tests;

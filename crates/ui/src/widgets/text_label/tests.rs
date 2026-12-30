@@ -195,3 +195,22 @@ fn a_shadow_to_the_right_takes_its_columns() {
     let narrow = painted("AV", Rect::new(0, 0, 12, 11), style);
     assert!(narrow.texts()[0].cut);
 }
+
+#[test]
+fn at_a_bigger_text_size_fewer_lines_fit_and_the_outline_takes_more_room() {
+    let (ctx, id) = ctx();
+    let mut style = TextStyle::new(id);
+    style.outline = Some(Rgb::new(9, 9, 9));
+    style.shadow = Some(Shadow::new(Rgb::new(9, 9, 9), 3, 0));
+    let label = TextLabel::new(Label::Text("A A".into()), style);
+    let mut buf = buf().with_glyph_scale(2);
+    // An `A` is 8 pixels of a pen of 10, and 10 more go to the outline and
+    // the shadow: each in a line of its own, 16 high, so 36 hold two.
+    let run = label.paint(&ctx, &mut buf, Rect::new(4, 2, 20, 36));
+    let run = &buf.texts()[run.unwrap().index()];
+    assert!(!run.cut);
+    assert_eq!(run.rect, Rect::new(4, 2, 20, 36));
+    // A row of pixels less holds one.
+    let run = label.paint(&ctx, &mut buf, Rect::new(4, 2, 20, 35));
+    assert!(buf.texts()[run.unwrap().index()].cut);
+}
