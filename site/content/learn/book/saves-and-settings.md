@@ -18,8 +18,7 @@ On a computer, you'd write a file. But a browser has no files for you to write, 
 console has its own system, and a test shouldn't touch your disk at all. So a game never
 opens a file. Its saves and the player's settings go through **storage**, which the
 platform hands it: files on desktop, the browser's `localStorage` on the web, a
-console's own save files, and memory in tests. The same code saves on every target,
-and a test needs no disk.
+console's own save files, and memory in tests.
 
 ## Storage
 
@@ -199,9 +198,8 @@ The player's settings are the engine's (text speed, full screen, the color theme
 volume for each sound group, whether voices play, the frame cap, the layout of keys, the
 language) and the game's own. The sound groups are `master` over everything, `music`, `sfx` and
 `voice` under it, and `ui`, the menus' sounds, under `sfx`; each volume goes from 0 to
-100 on a loudness curve, so every step sounds like the same change. `ctx.volume(MUSIC)`
-reads one. With `volume_curve: Linear` in the audio manifest, the number is a share of
-full volume instead: 20 plays at 20%.
+100 on a loudness curve. `ctx.volume(MUSIC)` reads one. With `volume_curve: Linear` in the audio manifest, the number is a share of
+full volume instead.
 
 A game adds groups of its own in its audio manifest (`audio.ron`), each under a parent
 (`master` if it names none) and with the volume a new player starts at; an entry may set
@@ -255,8 +253,8 @@ the profile:
 
 {% newcomer(to="rust", topic="a closure and `.unwrap()`") %}
 `|settings| settings.volumes.set(MUSIC, 40)` is a small nameless function:
-`change_settings` hands it the settings to change, and then saves them. So you can't
-forget the save. `.unwrap()` stops the test if the save failed.
+`change_settings` hands it the settings to change, and then saves them. `.unwrap()`
+stops the test if the save failed.
 {% end %}
 
 `ctx.preview_settings` changes them without saving, for an options screen that shows a
@@ -306,24 +304,25 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 `OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
-`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
+`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build (20 at
+rest).
 
 What the game does while its window has no focus is the game's choice, not the player's.
 By default it runs on, with sound. To pause or go quiet, it says so in its
 `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
-Paused, the game shows its last frame, and
-the time away makes no steps. Muted, its music keeps its place. `Background` is in the prelude. A game on the short path, whose
-settings are `()`, says it on its `BasicGame`:
+Paused, the game shows its last frame and makes no
+steps. Muted, its music keeps its place. `Background` is in the prelude. A game on
+the short path, whose settings are `()`, says it on its `BasicGame`:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
-(`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
+(`Start::pause_on_focus_lost` off the short path).
 To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
 
 Left alone a second, its picture almost still, a game *rests*: 20 frames a second
-until input or steady motion. Its clock runs on. A screen with an exact timer or slow
-smooth motion calls `ctx.keep_awake()` each frame. In its `GameSettings`,
-`const REST: Rest = Rest::NEVER;` ends it.
+until input or steady motion. An exact timer or slow smooth motion calls
+`ctx.keep_awake()` each frame; `const REST: Rest = Rest::NEVER;` in its `GameSettings`
+ends the rest.
 
 ## Files the player keeps
 
