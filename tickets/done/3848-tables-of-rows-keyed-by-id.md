@@ -218,6 +218,10 @@ rows give no places, so a wrong reference, an empty id, a repeated id and
 `Table::place` name the file alone, with no sheet, row or column (3890).
 What `Workbook` itself refuses (a bad cell) names all three.
 
+**Also, a failure of `main`:** `saves-and-settings.md` was 5 words over its cap
+after the merges (`check-book`), so 5 words went from it here (claimed with
+`cargo xtask fix`, `check-book-37da5158ad34`).
+
 Size: 3,476 counted lines: the types, the load, the walk and the places can't
 land apart, as a table without its checks promises what it doesn't do, and a
 third is their tests; all of it was written and tested when it was measured.
