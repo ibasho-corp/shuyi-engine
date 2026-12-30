@@ -188,115 +188,85 @@ None.
 ## Progress
 
 - `origin/main` (with 4161 and 3230) and 4630's branch are merged in. The
-  PR opens as a draft, `Waits on: #1182 (builds-on)` in its body.
-- Step 1 (reading) is done, and Q3 to Q6 are settled.
-- Step 2 is begun, its first two parts written with their tests, which
-  pass, as do all of `cargo test -p shuyi-ui --lib` and the ticket lint.
-  No other crate's tests and no gate have run.
-  - **Clippy fails, fix first:** `large_enum_variant` on
-    `shuyi_platform::headless::Presented`. `GlyphBuffer`'s two new fields
-    (`glyph_scale`, `lost`) make its `Game` variant 247 bytes against 32,
-    past the lint's difference of 200, and there was next to no room
-    before. The buffer must not grow: put both behind a pointer it already
-    has (`whole` or `runs`), keeping `lost` out of `PartialEq`, a watched
-    buffer's notes across `clear`, and no allocation at scale 1 unwatched.
-    Don't allow the lint. `cargo clippy -p shuyi-platform` shows it;
-    `shuyi-ui` itself has no warning.
-  - `frame/console/text_size.rs`: `TextSize::new(label, glyph_scale)`, and
-    `TextSize::on(first) -> (ConsoleSpec, u8)`, the one place that works
-    out the scaled console. It lowers a scale at which no cell fits.
-  - `GlyphBuffer::with_glyph_scale` and `glyph_scale()`. **Nothing reads
-    the scale yet**, though its doc comment says what it scales.
-  - `glyph_buffer/lost.rs`: `watch_lost_text`, `lost_text() ->
-    &[LostText]`, `cut_text` and `cut_styled`, for the check.
-    `print_with` and `print_styled` note text past an edge. **No caller
-    of `draw::cut` or `StyledText::cut` uses `cut_text` or `cut_styled`
-    yet**: `draw.rs` (`panel`, `print_centered`, `print_cut`),
-    `screens.rs` (two), `key_bindings/glyph.rs`,
-    `dialogue/preview/glyph.rs`.
-- **Next:** the rest of step 2: `GameData::text_sizes`,
-  `Settings::text_size` (the field, `Default`, `Record`, `write`, `read`
-  in `settings/saved.rs`), `OptionRow::text_size()`, `Ctx::glyph_scale()`.
-  Then step 3 (`Game`, the renderers, caps, runs), 4, 5 and 6.
-- Not run yet: `cargo xtask adrs-for` on the files edited, and
-  `cargo xtask api` (`TextSize::new` and `LostText` are public). Not read
-  yet: 2314's `RowValue` on `origin/t2314-option-rows-for-an-enum-setting`,
-  for the note on what the second to land changes.
+  PR opens as a draft, `Waits on: #1182 (builds-on)` in its body, unless
+  #1182 has merged. Nothing is pushed yet.
+- **Done, committed and tested:** steps 1 to 3 without the check. The
+  setting (`text_size`, saved after `show_frame_rate`),
+  `GameData::text_sizes`, `Ctx::text_sizes()` and `glyph_scale()`,
+  `OptionRow::text_size()`, `Game::sync_text_size`, the bold strikes, key
+  caps, text runs (`layout_scaled`, `measure_scaled`), the toy's
+  `with_two_text_sizes()`, the large render card (`card::build_large`,
+  captured by `render_card.rs`), and `game/text_size_tests.rs` with two
+  snapshots, of which only the large one has been read.
+- **Checks run:** clippy and all tests of `shuyi-ui` pass, `check-context`
+  and `check-book` too. **Not run:** clippy and tests of `shuyi-app`,
+  `shuyi-platform` and `shuyi-cli` since the switch was written, the
+  render card's example, hello-grid, `gates --fast`, and `cargo xtask api`
+  (started, its answer not read), `api-text --check`, `docs-rules`,
+  `check-links`, `check-imports`, `check-pins`, rustdoc.
+- **Next, in this order:**
+  1. The split: the check goes to a new ticket, **4643**, which `next-id`
+     reserved for this branch (block 23 is full). `pr-size` measures 1,562
+     lines, 4630's among them, so a `Size:` line is needed too unless
+     #1182 merges first. 4643 holds `check_text_sizes` (below) and the
+     callers of `cut_text` and `cut_styled`, which has none yet: `draw.rs`
+     (`panel`, `print_centered`, `print_cut`), `screens.rs` (two),
+     `key_bindings/glyph.rs`, `dialogue/preview/glyph.rs`. `lost.rs` is
+     finished and tested, so it stays here. 2376 needs both tickets: add
+     4643 to its `blocked_by`, and point its lines on `check_text_sizes`
+     there. 2353's clause on 2323 (`Stop`, the cut finding) names 4643
+     instead. Drop the check from this ticket's title and heading, and
+     strike its criteria as moved.
+  2. Q5: a small test in `crates/cli/src/contract/target/tests.rs` and the
+     doc line on `text_px` (the smallest size the game offers).
+  3. The guide `docs/accessibility.md`: lay screens out from `buf.cols()`
+     and `buf.rows()`, never a constant. Its row in `docs/README.md` has
+     2 bytes of room under the cap (43,498 of 43,500), so words must be cut
+     there; 3852 shortens its formats row too. `AGENTS.md` (2 bytes) and
+     `write-ticket` (none) are full as well.
+  4. A sentence beside `OptionRow::show_frame_rate()` in the book's
+     `saves-and-settings.md` and in `skills/shuyi-screen/SKILL.md`.
+  5. `cargo xtask api`, for `tools/exhaustive.ron` and
+     `tools/constructors.ron` (`TextSize::new`, `LostText`).
+  6. The clauses naming this ticket: 2322, 2324, 2366 (the guide exists),
+     2351 (the row's English is in the toy's `en.ron`), 2110 (the field is
+     in version 1), 2353, 2376.
+  7. The gates, the notes, the archive, the pull request.
+- **For the notes:** 2314 (#1189) and 4162 (#1213) also edit the options
+  rows or `settings/saved/tests.rs`. Whoever lands second takes in the
+  `text_size` field of the saved text and the Text size row, which
+  `OptionsScreen::rows` drops when a game offers fewer than two sizes or
+  the screen is one-bit.
 
-**The toy** (Q3, Q4; not yet tried in code): the toy's console is 40x20,
-so scale 2 would leave 20x10, and hello-grid's 48x24 leaves 24x12: both
-too small for the engine's options and key bindings screens. A knob of
-the toy gives it an 80x40 console with sizes 1 and 2, whose second size
-is the 40x20 its screens are laid out for. Without the knob it offers one
-size, so no snapshot changes; hello-grid isn't touched.
+**Settled in code:** the toy's knob gives it 80x40 with sizes 1 and 2, the
+second being the 40x20 its screens are laid out for; hello-grid isn't
+touched. An index past the list is the first size. A one-bit screen keeps
+the game's console. The scale and the lost text sit in the frame's boxed
+`Whole`, so the buffer doesn't grow (clippy's `large_enum_variant`).
 
-**The check:** `check_text_sizes(start: impl Fn() -> Harness<G>, stops:
-&[Stop<G>])`, not the Scope's `&mut Harness` (a deviation, to share
-2353's `Stop` and its fresh start for each walk). For each stop and size:
-a fresh Harness, the size set, `reach`, a finding if another screen is on
-top, then the frame's `lost_text` and its runs with `TextRun::cut`. The
-key comes from matching the text with `Lang::texts`, whose messages have
-placeholders. `lines_at_longest` needs a box width the screens keep
-private, so a text box too wide shows as text past an edge instead: a
-second deviation.
+**The check (for 4643):** `check_text_sizes(start: impl Fn() ->
+Harness<G>, stops: &[Stop<G>])`, not the Scope's `&mut Harness` (a
+deviation, to share 2353's `Stop { screen, reach, skip }` and its fresh
+start for each walk). For each stop and size: a fresh Harness, the size
+set, `reach`, a finding if another screen is on top, then the frame's
+`lost_text` and its runs with `TextRun::cut`. The key comes from matching
+the text with `Lang::texts`, whose messages have placeholders.
+`lines_at_longest` needs a box width the screens keep private, so a text
+box too wide shows as text past an edge instead: a second deviation.
 
-**Design** (from the reading; only the parts named above are in code):
-
-- `GlyphBuffer` gets `glyph_scale: u8` (1 by default; 0 counts as 1), a
-  builder and a getter, carried in its hand-written `Clone` and
-  `clone_from`. `Ctx` gives the same scale (a getter, set by `Game` with
-  `ctx.console`), as 3230's `Widget::measure` sees no buffer. `blit` expects both buffers' cells to be the same size.
-- The scaled spec: `cols = base.cols * cell_w / (cell_w * scale)`, rows
-  the same way, each at least 1, and the cell sides times the scale. The
-  frame can be up to a cell smaller than the first size's: say so in the
-  docs.
-- `raster.rs` and the app's `render.rs` (`draw_layers`) already stretch a
-  glyph over its whole cell with nearest sampling, so cell glyphs grow by
-  themselves. What doesn't: `GlyphStyle`'s `dx` and `dy`, the bold
-  strikes' 1 px offset, and key caps (`frame/key_cap.rs`,
-  `glyph_buffer/caps.rs`: ink, margin, 1 px edges).
-- Text runs: `text::layout` and `measure` keep their signatures and get
-  scaled forms (advances, kerning, offsets, line height, glyph sizes, the
-  1 px outline, the shadow); `max_width` stays in pixels. Callers to
-  move: `add_text_in`, `widgets/menu/text.rs` (`width`, `line_height`)
-  and `widgets/text_label.rs` (`inside`'s 1 px outline and shadow, and
-  `line_height`).
-- `Game` keeps the console it started with (a front end may set
-  `ctx.console` first: `crates/cli/src/toy.rs`,
-  `game/onebit_flash_tests.rs`) and the size it applied. At the start and
-  in `redraw`, only when the setting differs, it makes the new buffer
-  (spec, scale, widths, key caps), sets `ctx.console`, and drops `look`
-  and `stack_frame`, which hold frames of the old size. An index past the
-  list is the first size. A frame that changes nothing must still
-  allocate nothing (4119).
-- One-bit: always the first console at scale 1; `OptionsScreen::rows`
-  drops the row beside Fullscreen.
-- `Settings` has a `pub(crate)` field, so a new field breaks no game. The
-  engine saves its own settings since 4161, in `settings/saved.rs`.
-- The capture: one more entry in the loop of
-  `crates/app/examples/render_card.rs`, which CI's `render` job already
-  runs, so `ci.yml` needs no change.
-- The check: 2353 plans to share `Stop { screen, reach, skip }` and the
-  cut finding with it (its clause on 2323): write that shape here.
-
-**Coordinated:** told 2874, 4166, 4167, 4173 and 4603 before the first
-edit. 4603 owns `crates/ui/src/input/`; this ticket has
-`examples/hello-grid`. 4166 shares no file. 2874 also edits
-`docs/README.md` (one row), where this ticket adds a row for
-`docs/accessibility.md`. 4167 and 4173 edit other files of `crates/app`.
-3230 (one widget contract) owns `crates/ui/src/widgets/**` and also edits
-`crates/ui/src/ctx.rs` and `tools/exhaustive.ron`: 2323 lands after it and
-writes against its contract. Its `Widget::measure(&self, ctx: &Ctx<G>, room:
-Size) -> Size` gets only the `Ctx` and answers in the frame's units (cells
-for the glyph skin); `paint` gets the buffer.
-4161 (the engine saves its own settings) was told that it owns
-`settings.rs`, `screens/options.rs` and `toy.rs` in `crates/ui/src/`, and
-`examples/hello-grid/`, and lands first: 2323 writes against its saved
-form. It was asked where a new engine setting is saved after its change:
-read its ticket and its PR body before step 2, as the *Design* line on the
-saved forms describes the code before it.
-4630 (a frame rate line) edits `crates/ui/src/game.rs` and
-`examples/hello-grid/` and lands first: its line must fit the second size.
+**Coordinated:** 2874, 4166, 4167, 4173 and 4603 were told before the first
+edit; 3345, 3447, 3811, 3848 and 3852 of the files edited since, but not
+yet of `docs/accessibility.md`, `docs/README.md`, the book's and the
+skill's page, and `crates/cli/src/contract/target/tests.rs`. Every overlap
+is additive, and whoever lands second merges:
+- 3345: `ctx.rs`, `game.rs`, `settings.rs`. 3848: `tools/exhaustive.ron`.
+  3852: `tools/exhaustive.ron` and `docs/README.md`. 2874: one row of
+  `docs/README.md`.
+- 4185: `crates/app/src/render.rs`. Told that the bold strikes stay
+  `buf.glyph_scale()` console pixels apart.
+- 4163: `skills/shuyi-screen/SKILL.md`.
+- 3230 and 4161 landed first, and this is written against them. 4630 lands
+  first too.
 
 ## Completion notes
 
