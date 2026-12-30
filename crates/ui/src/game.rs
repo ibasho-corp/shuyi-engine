@@ -9,6 +9,7 @@
 //! with [`Game::with_module`] ([`crate::module`]).
 
 use crate::prelude::*;
+use alloc::borrow::Cow;
 use core::any::Any;
 use core::fmt;
 
@@ -749,6 +750,17 @@ impl<G: GameData> Game<G> {
         (self.gains).update_ducked(&self.ctx.sound_groups, volumes, &self.duck);
     }
 
+    /// What of `events` the game hears: all of them, but for a game that
+    /// takes no pointer ([`GameData::takes_pointer`]) none of the pointer's,
+    /// left out before anything reads them.
+    fn heard<'a>(&self, events: &'a [RawInputEvent]) -> Cow<'a, [RawInputEvent]> {
+        if self.ctx.game.takes_pointer() {
+            Cow::Borrowed(events)
+        } else {
+            Cow::Owned(without_pointer(events))
+        }
+    }
+
     /// One frame's update: `events` in order, `dt` seconds, and the fixed
     /// steps due with whether the game just resumed, as the debug pause
     /// and slow motion let it ([`Pace`]). Returns the time the game's
@@ -756,6 +768,8 @@ impl<G: GameData> Game<G> {
     fn step(&mut self, events: &[RawInputEvent], dt: f32, (ticks, resumed): (u32, bool)) -> f32 {
         // Bindings changed between frames (a test rebinding keys).
         self.sync_keymap();
+        let events = self.heard(events);
+        let events = events.as_ref();
         let pace = self.pace(events);
         let Some((kept, dt, ticks)) = self.paced(pace, events, (dt, ticks), resumed) else {
             return 0.0;
@@ -1521,6 +1535,26 @@ const CRANK_HINT_ENGLISH: &str = "Unfold the crank to go on";
 /// and no modifier alone (ADR-0213), which never open the first-key screen.
 fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
+}
+
+/// `events` without the pointer's: its moves, its primary button, the
+/// wheel and the mouse buttons that arrive as keys (ADR-0213).
+fn without_pointer(events: &[RawInputEvent]) -> Vec<RawInputEvent> {
+    let of_pointer = |event: &RawInputEvent| match *event {
+        RawInputEvent::Down(chord) => chord.key.is_mouse(),
+        RawInputEvent::Up(key) => key.is_mouse(),
+        RawInputEvent::PointerMoved { .. }
+        | RawInputEvent::PointerLeft
+        | RawInputEvent::PointerDown
+        | RawInputEvent::PointerUp
+        | RawInputEvent::Wheel(_)
+        | RawInputEvent::WheelX(_) => true,
+        RawInputEvent::Text(_)
+        | RawInputEvent::PadDown(..)
+        | RawInputEvent::PadUp(..)
+        | RawInputEvent::PadRemoved(_) => false,
+    };
+    events.iter().copied().filter(|e| !of_pointer(e)).collect()
 }
 
 /// Drops the presses from `events` (a key's, a button's, the pointer's,

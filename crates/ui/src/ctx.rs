@@ -163,6 +163,19 @@ pub trait GameData: Debug + Sized + 'static {
         true
     }
 
+    /// Whether the game takes a pointer (a mouse, or a finger on a touch
+    /// screen): `true` by default. A game played with keys or a controller
+    /// alone answers `false` (on the short path, `BasicGame::no_pointer`
+    /// says it). [`Game`](crate::Game) then leaves every pointer event out
+    /// before anything reads it: moves, the primary button, the wheel and
+    /// the other mouse buttons' keys. A click ends no wait for a key,
+    /// picks nothing and shows no hand. `shuyi check --target` refuses such
+    /// a game a touch-screen target that has neither a keyboard nor a table
+    /// of buttons (ADR-0288).
+    fn takes_pointer(&self) -> bool {
+        true
+    }
+
     /// How the frame fills the window while the player hasn't picked
     /// ([`Settings::scale`] is `None`): by default the settings'
     /// [`GameSettings::DEFAULT_SCALE`]. A game whose settings aren't its own

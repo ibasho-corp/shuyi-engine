@@ -475,14 +475,18 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
     }
 
     /// Its keymap and every screen it can show (`BasicGame::screens`), and
-    /// whether it takes a controller (`BasicGame::no_controller`).
+    /// whether it takes a controller (`BasicGame::no_controller`) and a
+    /// pointer (`BasicGame::no_pointer`).
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         let controls = self.game.ctx().map(|mut ctx| {
             let keymap = ctx.game.keymap_def().clone();
             let takes = ctx.game.takes_controller();
+            let pointer = ctx.game.takes_pointer();
             let screens = self.game.every_screen(&mut ctx);
             let game = screens.iter().fold(
-                GameControls::new(keymap).with_controller(takes),
+                GameControls::new(keymap)
+                    .with_controller(takes)
+                    .with_pointer(pointer),
                 |game, screen| game.with(ScreenActions::of(screen.as_ref())),
             );
             Box::new(game) as Box<dyn Controls>
