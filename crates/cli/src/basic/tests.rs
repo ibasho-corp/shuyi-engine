@@ -150,9 +150,9 @@ static BROKEN_FOLDERS: &[(&str, &[u8])] = &[
     ("font/atlas.ron", ATLAS_RON),
     (
         "fonts/title.fnt",
-        b"info face=x\ncommon lineHeight=9 base=7 scaleW=8 packed=1\n\
+        b"info face=x\ncommon lineHeight=9 base=7 scaleW=8\n\
           page id=0 file=title.png\nchars count=1\n\
-          char id=65 x=0 y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1\n",
+          char id=65 x=left y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1\n",
     ),
     ("fonts/title.png", ATLAS_PNG),
     ("keymap.ron", KEYMAP),
@@ -172,7 +172,7 @@ fn check_fails_on_a_broken_theme_and_a_broken_font_with_their_lines() {
         places,
         [
             ("files/themes/night.ron", Some(2)),
-            ("files/fonts/title.fnt", Some(2)),
+            ("files/fonts/title.fnt", Some(5)),
         ],
         "{errors:?}"
     );
