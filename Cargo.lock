@@ -2498,6 +2498,7 @@ dependencies = [
  "shuyi-core",
  "shuyi-embed",
  "shuyi-platform",
+ "shuyi-sound",
  "shuyi-ui",
  "skrifa",
  "socket2",
