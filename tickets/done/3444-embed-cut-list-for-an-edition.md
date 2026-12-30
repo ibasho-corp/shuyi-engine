@@ -143,6 +143,8 @@ Deviations:
   game's `Rule` could reach a `Plan` but no table.
 - The plan a `Rule` is handed is the list without its rules, so a rule may
   ask about another file and never comes back to itself.
+- `Rule`'s two methods have no default: a default that says nothing is
+  code no test can tell from its mutant.
 - Leave-out and `+` lines take the patterns of `matches` (`*.tmp`) too.
 - Raw strings (`r#"…"#`), names as keys (`[Red, Blue]`) and `#![enable(…)]`
   lines are read, which the game's version doesn't do.

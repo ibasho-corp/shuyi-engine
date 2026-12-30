@@ -114,12 +114,9 @@ Ship only what `check --target` passes.
      its `content` folder by the tool program built with it (`cargo shuyi
      bake --content <folder>`), and the edition says
      `default_features: false`.
-   - Rather than copy files into the demo's folder, put a cut list there
-     and cut `files/` with it in `build.rs` (the `shuyi-embed` crate's
-     `Table::new("files").cut(<list>)`): `maps/` leaves out,
-     `+ maps/a.ron` keeps back, `keep crops.ron: turnip` keeps those
-     entries, `swap a.ron: x => y` replaces. A line that matches nothing
-     fails the build. The crate's `cut` module has every rule.
+   - In place of copies, the demo's folder can hold a cut list that
+     `build.rs` applies to `files/` (the `shuyi-embed` crate's
+     `Table::cut`; its `cut` module has the lines).
 
    A release build on Windows opens no console window.
 

@@ -106,18 +106,12 @@ impl std::error::Error for Error {}
 pub trait Rule: fmt::Debug + Send + Sync + UnwindSafe + RefUnwindSafe {
     /// Whether the file at `path` is left out: `None` leaves it to the next
     /// rule, then to the list.
-    fn left_out(&self, path: &str, list: &Plan) -> Option<bool> {
-        let _ = (path, list);
-        None
-    }
+    fn left_out(&self, path: &str, list: &Plan) -> Option<bool>;
 
     /// The file at `path` cut further: `text` is without its comments if it
     /// is RON, and holds what the `keep` lines keep. `None` leaves it as it
     /// is; an error, in words, fails the build.
-    fn rewrite(&self, path: &str, text: &str, list: &Plan) -> Result<Option<String>, String> {
-        let _ = (path, text, list);
-        Ok(None)
-    }
+    fn rewrite(&self, path: &str, text: &str, list: &Plan) -> Result<Option<String>, String>;
 }
 
 /// What one line of a list does.

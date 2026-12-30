@@ -483,6 +483,15 @@ fn a_games_rule_cuts_a_table_on_top_of_its_list() {
         fn left_out(&self, path: &str, _: &super::cut::Plan) -> Option<bool> {
             path.starts_with("sky").then_some(true)
         }
+
+        fn rewrite(
+            &self,
+            _: &str,
+            _: &str,
+            _: &super::cut::Plan,
+        ) -> Result<Option<String>, String> {
+            Ok(None)
+        }
     }
     let game = farm("cut-rule", "maps/");
     let table = Table::new("files").cut_with("demo.cut", NoPictures);

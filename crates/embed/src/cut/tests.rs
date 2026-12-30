@@ -282,7 +282,15 @@ impl Rule for Translations {
 #[derive(Debug)]
 struct Silent;
 
-impl Rule for Silent {}
+impl Rule for Silent {
+    fn left_out(&self, _: &str, _: &Plan) -> Option<bool> {
+        None
+    }
+
+    fn rewrite(&self, _: &str, _: &str, _: &Plan) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+}
 
 #[test]
 fn a_rule_goes_before_the_list_and_asks_the_list_alone() {
