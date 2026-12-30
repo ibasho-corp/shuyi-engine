@@ -219,4 +219,4 @@ first edit. 2323, 3811 and 3848 have no live worker and 4637 only waits, so
 they weren't told; 3811's own clause already covers
 `BasicTools::importers`.
 
-Follow-ups: none
+Follow-ups: 4090
