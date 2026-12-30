@@ -182,7 +182,7 @@ impl SceneInput {
 // (ADR-0039).
 #[non_exhaustive]
 pub struct StartInput {
-    /// The game's folder (the one holding its `shuyi.ron`, or one below
+    /// The game's folder (its `shuyi.ron`'s, or one below
     /// it), from the session's folder; the session folder's own project
     /// if none. Not needed with `link`.
     pub project: Option<String>,
@@ -621,9 +621,9 @@ pub struct FramePngInput {
     /// With `count` above 1, the seconds between two frames, in whole
     /// frames of 1/60 s.
     pub every: Option<f32>,
-    /// How many frames to paint, 1 to 64, the first now: the session runs
-    /// `every` idle frames between two, and stays after the last. More
-    /// than 1 answers one sheet of them, each labelled with its time.
+    /// How many frames to paint, 1 to 64, the first now, with `every` idle
+    /// frames between two: the session stays after the last. More than 1
+    /// answers one sheet of them, each labelled with its time.
     pub count: Option<u32>,
     /// The sheet's cells in a row, 1 to `count`; as square as it can be
     /// if none.

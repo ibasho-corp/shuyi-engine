@@ -17,7 +17,7 @@
       "default": null
     },
     "project": {
-      "description": "The game's folder (the one holding its `shuyi.ron`, or one below\nit), from the session's folder; the session folder's own project\nif none. Not needed with `link`.",
+      "description": "The game's folder (its `shuyi.ron`'s, or one below\nit), from the session's folder; the session folder's own project\nif none. Not needed with `link`.",
       "type": [
         "string",
         "null"

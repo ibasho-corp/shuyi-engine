@@ -312,8 +312,8 @@ Deviations:
   frames a second passed for a still picture, rested, woke and rested again.
 - **A pointer press held as a game is suspended is let go at the resume**, as
   a key is: its release can come unheard, and the game would never rest.
-- **The contract's tool list was at its budget**, so eight descriptions of
-  `attach`, `run`, `start`, `bake` and `new` fields are shorter; none lost a
+- **The contract's tool list was at its budget**, so some descriptions of
+  fields (`attach`, `run`, `start`, `bake`, `export`) are shorter; none lost a
   rule.
 - **A load never rests.** The errors of a failed one do, and a game paused
   without focus.
@@ -340,7 +340,7 @@ background's cap.
 of the browser's frames in three, paints on no other, and a key wakes it.
 CI's `web-render` job runs it (Playwright isn't installed on this machine).
 
-Size: 1,960 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+Size: 1,990 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 
