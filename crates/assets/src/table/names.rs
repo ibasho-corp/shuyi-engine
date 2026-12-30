@@ -14,7 +14,7 @@ struct Scope {
     walk: bool,
 }
 
-/// Runs `f` with each [`RowId`] written and read by name in a text format,
+/// Runs `f` with each [`RowId`](super::RowId) written and read by name in a text format,
 /// as the rows of `set` are called: around a game's save, both ways.
 /// Nested, the inner set's names count.
 ///
