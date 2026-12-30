@@ -328,7 +328,7 @@ The ones a game registers with its own types or rules:
 | quest | `quest::QuestFile`: a list of quests as written | `quest::QuestRon` | `quest` | `ron` | nothing; `quest::check` takes its English text, sequence ids and story declarations |
 | dialogue | `dialogue::DialogueFile<D>` | `dialogue::Dlg<D>` | `dlg` | `dlg` | its directives |
 | language pack | `lang::LangPack` | `lang::LangPackRon` | `lang-pack` | `ron` | its limits, tokens, variants, data-text rules and data text |
-| english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it | `ron::Ron<English>` | `ron` | `ron` | nothing |
+| english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it, each text checked as a message | `lang::EnglishRon` | `ron` | `ron` | nothing |
 | its own | any type serde reads | `ron::Ron<T>` | `ron`, or its own | `ron`, or its own | the type |
 | its own | any type serde reads, from JSON (behind the `json` feature, [below](#tables-in-json-and-csv)) | `json::Json<T>` (and `Encode`) | `json`, or its own | `json`, or its own | the type |
 | its own | a type made from a list of rows, from CSV (behind the `csv` feature, [below](#tables-in-json-and-csv)) | `csv::Csv<T, R>` | `csv`, `tsv`, or its own | `csv`, `tsv`, or its own | the type, its row type and the delimiter |
@@ -606,7 +606,8 @@ What each one reads:
   language; extensions (`-u-`) and grandfathered tags aren't taken. With
   it come its `ui.ron`, checked against the source language's beside it
   (`lang/en/ui.ron`, or the folder of the source a game declares:
-  `lang::from_files_in`, `LangPackRon::source_lang`), and its `data.ron`
+  `lang::from_files_in`, `LangPackRon::source_lang`; or one file, a
+  short-path game's `en.ron`: `LangPackRon::source_file`), and its `data.ron`
   and `dialogue/*.ron`, checked against the game's data text when the
   format has it (`LangPackRon::with_data`) and left out otherwise. Its
   `files/` holds its copies of the game's files, each at the game's path
@@ -1192,9 +1193,14 @@ The engine's other kinds: `palette::PaletteDef`, `onebit::PatternMapDef`,
 A game on the short path ([ADR-0036](adr/0036-the-short-path-ready-made-parts-beside-the-long-form.md))
 reads its files with `shuyi_ui::basic::BasicData::formats()`: the standard
 formats, the palette with the engine's colours, the font atlas with
-`BASIC_GLYPHS`, its keymap and its English. `BasicData::load` reads
-`en.ron`, `keymap.ron`, `palette.ron`, `font/atlas.ron` (with
-`font/atlas.png` beside it) and every other picture.
+`BASIC_GLYPHS`, its keymap, its English and its language packs.
+`BasicData::load` reads `en.ron`, every pack in `lang/`, `keymap.ron`,
+`palette.ron`, `font/atlas.ron` (with `font/atlas.png` beside it) and
+every other picture. The languages are read together
+(`lang::from_bundle`): the source once, then each pack against it, with
+no limits for dialogue text. `BasicGame::written_in` says the language of
+`en.ron` when it isn't English. `BasicGame::bake` bakes each pack too, and
+a changed or new file in `lang/` reloads as the game runs.
 
 ### Checks after loading
 
@@ -1245,7 +1251,7 @@ assets loaded, with the functions that were there before the registry:
   show a picture of a name, as `SceneRules::expression_problem` asks, is
   `picture_set::name_problem(&sets, name, without_a_set)`;
 - every language at once, with its directory's other rules:
-  `lang::from_files`.
+  `lang::from_files`, or `lang::from_bundle` from a bundle's folder.
 
 ## A game at start-up
 

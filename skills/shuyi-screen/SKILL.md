@@ -41,6 +41,16 @@ look can change, or be another device's, without touching the logic.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
+
+   **Another language** is a folder in `files/lang/` named by its tag,
+   with no code: `lang/ja/lang.ron` (`(name: "日本語", made_by: Machine)`)
+   and `lang/ja/ui.ron`, a list of `(key: "title.name", source: "Moon",
+   text: "月")`, `source` the English it was made from. `cargo shuyi
+   lang-status ja` lists what is missing or stale, which shows in
+   English, and `check` fails on a broken file.
+   `OptionRow::language()` lets the player pick. The font's characters
+   and a language's own picture: `shuyi-import-art`, its table's *a font
+   atlas* and *a language's own picture* rows.
 4. **Open it** from another screen: `Transition::Push(Box::new(MyScreen))`.
 5. **Run it and look at it:**
 

@@ -308,8 +308,9 @@ pub struct MissingForms {
 }
 
 /// A game's English screen text by key, as one file (`en.ron`) holds it:
-/// a kind ([`AssetKind`]) read with `Ron::<English>::new()`
-/// ([`Ron`](crate::ron::Ron)). [`Lang::new`] takes its map.
+/// a kind ([`AssetKind`]) read with [`EnglishRon`], which checks each text
+/// as a message, or `Ron::<English>::new()` ([`Ron`](crate::ron::Ron)),
+/// which doesn't. [`Lang::new`] takes its map.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct English(pub BTreeMap<String, String>);

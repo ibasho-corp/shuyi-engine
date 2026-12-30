@@ -322,6 +322,32 @@ have, such as a tip's, is filled the same way by `ctx.fill_text(text, lang, args
 lends an empty list, for a line with only actions to fill in.
 {% end %}
 
+## Add a language
+
+A game on the short path gains a language by a folder in `files/lang/`, named by the
+language's tag, with no code changed. For Japanese, `files/lang/ja/lang.ron` says what the
+language is called and who translated it:
+
+```ron
+(name: "日本語", made_by: Machine)
+```
+
+`files/lang/ja/ui.ron` has the text: each key, the English it was made from, and its
+translation.
+
+```ron
+[
+    (key: "title.name", source: "Moon", text: "月"),
+]
+```
+
+The game starts in the player's system language if it has it, and `OptionRow::language()`
+in your options screen lets them pick. `cargo shuyi check` fails on a broken file, naming
+its line, and `cargo shuyi lang-status ja` lists the keys with no translation or whose
+English has changed since: those show in English. The new letters must be in the game's
+font ([chapter 3](@/learn/book/assets-and-formats.md)). A game not written in English says so with
+`BasicGame::written_in`, and its `en.ron` holds that language.
+
 ## Every screen, on a list
 
 `game()` names every screen the game can show (its `.screens(…)`, as [A new

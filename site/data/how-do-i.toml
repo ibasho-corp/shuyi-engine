@@ -37,8 +37,12 @@ ask = ["open a screen", "close a screen", "screen stack", "push a screen"]
 go = "learn/book/games-and-screens.md#the-stack"
 
 [[row]]
-ask = ["show text", "translate text", "language file", "localize"]
+ask = ["show text"]
 go = "learn/book/games-and-screens.md#text-by-key"
+
+[[row]]
+ask = ["translate my game", "translate text", "language file", "localize", "add a language"]
+go = "learn/book/games-and-screens.md#add-a-language"
 
 [[row]]
 ask = ["react to a key", "read input", "handle input", "key press", "button press"]
