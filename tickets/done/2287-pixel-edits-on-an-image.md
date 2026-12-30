@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2287 — Pixel edits on an Image
@@ -122,21 +122,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Each edit has a unit test on a small picture built in the test,
+- [x] Each edit has a unit test on a small picture built in the test,
       checked pixel for pixel.
-- [ ] `crop` or `cell` outside the picture is an error (or `None`), not
+- [x] `crop` or `cell` outside the picture is an error (or `None`), not
       a panic; `blit`/`over` past the edge clip.
-- [ ] `halve` of a 2×2 block with one transparent pixel weights the
+- [x] `halve` of a 2×2 block with one transparent pixel weights the
       mean by alpha.
-- [ ] The atlas, corner and frame-sheet tests pass with no golden or
+- [x] The atlas, corner and frame-sheet tests pass with no golden or
       checked-in picture changed.
-- [ ] No other whole-picture or rectangle copy of an `Image`, and no
+- [x] No other whole-picture or rectangle copy of an `Image`, and no
       other alpha over, is left in `crates/assets/src` or
       `frame_png/sheet.rs`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -147,5 +147,26 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+The edits are methods on `Image` in `shuyi_assets::image::edit`, with `CellGrid`
+(a sheet's cell size, margin and spacing) and `Hsv`, `to_hsv`, `from_hsv`. The
+engine's private copies call them.
+
+Deviations (the signatures the ticket sketched):
+- The names are spelled `map_colors` and `recolor_hues`: the API's text is US
+  English (ADR-0170).
+- `crop` and `cell` return `Option<Image>`; places are `(x, y)` tuples.
+- `cell` takes `(column, row)` and `impl Into<CellGrid>`, so a plain size works and
+  no call takes two neighbouring numbers (ADR-0151).
+- The hue-range recolour is `recolor_hues((from, to), f)`, `f` changing each
+  `Hsv` in the range. A hue is in hundredths of a degree, so every colour goes to
+  HSV and back unchanged.
+- `map_colors`, `tint_by_brightness` and `recolor_hues` leave clear pixels as
+  they are, as the game's importers do. `halve` rounds an odd side up.
+- `Recipe::inside` holds `cut`'s check, for `quarters`, which copies straight from
+  the picture. The Tiled recipe's clear colour is now `key_out`.
+
+Book: none, the edits are for a tool of a game's own, which no chapter follows, and the assets chapter is at its word cap; the `image::edit` docs list them with examples.
+Skills: none, no schema, template, format or problem code changes.
+No break and no behaviour change: every item is new. The corner, atlas and frame-sheet pictures are unchanged.
+Game: game#1406 moves the pin and its importers onto these.
+Follow-ups: none
