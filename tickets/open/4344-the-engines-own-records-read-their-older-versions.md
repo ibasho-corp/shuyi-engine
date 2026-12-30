@@ -77,7 +77,11 @@ None.
   `profiles-refused`, `progress-refused`) before anything writes the key,
   with a warning naming the copy. A later refusal replaces the copy. The
   keys are valid `Storage` keys, and the ones kept per profile pass
-  `fits_every_profile`. The copy is a plain `Storage::write`.
+  `fits_every_profile`. The copy is a plain `Storage::write`, so no game
+  key may name one: `LevelSelect::kept_as` documents and `debug_assert`s
+  that its key is at most 44 bytes, so that `<key>-refused` still fits
+  every profile, and doesn't end in `-refused`. That is a `Breaking:`
+  line.
 - **Fixtures of every version**, checked by `check_saved_forms` in the
   unit tests of the module that owns each type:
   `crates/ui/tests/saves/keybindings/` (`v1_keys_only.ron`;
@@ -147,7 +151,9 @@ fixtures aside.
 ## Tests required
 
 - Unit: the copy for each of the four records, newer, damaged and too old;
-  a second refusal replacing the first copy; `PlayerKeys::read` telling a
+  a second refusal replacing the first copy; a 44-byte progress key's
+  copy under the largest profile; a `kept_as` key too long or ending in
+  `-refused`; `PlayerKeys::read` telling a
   refusal from a repair.
 - Fixtures: the four folders.
 

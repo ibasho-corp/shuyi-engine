@@ -339,15 +339,6 @@ pub fn write_bundle(
 pub enum Verdict {
     /// This build reads it: [`apply`] may write it.
     Ready,
-    /// A save of an older version that its format still reads
-    /// ([`SaveFormat::upgrade`]): [`apply`] may write it, as it is. The game
-    /// reads it as it reads a save an older build left on this computer.
-    Migratable {
-        /// The version the save names.
-        from: u32,
-        /// The version this build reads it as.
-        to: u32,
-    },
     /// A save of a version of its format this build doesn't read.
     Incompatible {
         /// The version the save names.
@@ -359,6 +350,15 @@ pub enum Verdict {
     Unreadable,
     /// A key the game doesn't know.
     Unknown,
+    /// A save of an older version that its format still reads
+    /// ([`SaveFormat::upgrade`]): [`apply`] may write it, as it is. The game
+    /// reads it as it reads a save an older build left on this computer.
+    Migratable {
+        /// The version the save names.
+        from: u32,
+        /// The version this build reads it as.
+        to: u32,
+    },
 }
 
 /// Gives each entry of a bundle its [`Verdict`]: the game's knowledge of

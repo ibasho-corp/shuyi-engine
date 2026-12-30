@@ -136,7 +136,9 @@ None.
 - [ ] Three slots and an autosave written, then `list()` answers four headers
       without reading a save body.
 - [ ] A slot with a damaged header is `Unreadable` and the others still list.
-- [ ] A slot of another version is listed and refused on load with its version.
+- [ ] A slot of a version its format doesn't read is listed and refused on
+      load with its version; one of an older version it reads is listed as
+      `Migratable` and loads.
 - [ ] Slot 1 written at 100,000 played steps and then slot 2 at 500:
       `newest()` is slot 2. Slot 1 written again: it is slot 1.
 - [ ] A power cut between a slot's two writes: a first write leaves a slot
