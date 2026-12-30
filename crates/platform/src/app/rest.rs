@@ -24,7 +24,7 @@ const WAKING_CHANGES: u8 = 3;
 /// The frames a second no cap counts as, for the changes a rest allows.
 const UNCAPPED_FPS: u32 = 60;
 
-/// What a frame counts towards a rest, in [`Counter`]'s units.
+/// What a whole frame weighs in [`Counter`].
 const WHOLE_FRAME: u64 = 1_000;
 
 /// The game's rest, a frame at a time.
@@ -240,7 +240,7 @@ fn weight(time: Duration, cap: FrameCap) -> u64 {
 /// or on the third changed frame in a row shown at rest.
 #[derive(Debug, Default)]
 struct Counter {
-    /// The quiet frames since the last wake, in [`WHOLE_FRAME`]ths.
+    /// The quiet frames since the last wake, each counting its weight.
     quiet: u64,
     /// Which of the last of them changed, by their count.
     changes: VecDeque<u64>,

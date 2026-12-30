@@ -337,7 +337,7 @@ rest alone: a window without focus goes back to the background's cap.
 of the browser's frames in three, paints on no other, and a key wakes it.
 CI's `web-render` job runs it (Playwright isn't installed on this machine).
 
-Size: 2,240 counted lines, about 400 of them 4627's until #1210 merges, and the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+Size: 2,342 counted lines, about 400 of them 4627's until #1210 merges, and the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 
