@@ -48,40 +48,41 @@ impl StyledText {
             let Some(whole) = next(most) else {
                 return lines;
             };
-            let fits = |(line, _): &(StyledText, usize)| line.width(widths) <= most;
-            let (line, used) = if fits(&whole) {
+            let fits = |(line, _): &(StyledText, &[_])| line.width(widths) <= most;
+            let (line, left) = if fits(&whole) {
                 whole
             } else {
                 let mut narrower = (1..most).rev().filter_map(next);
                 narrower.find(fits).unwrap_or(whole)
             };
             lines.push(line);
-            rest = &rest[used..];
+            rest = left;
         }
     }
 }
 
 /// `line`, wrapped from the start of `chars`, each character in its role,
-/// and how many of `chars` it takes: a line is those characters with each
-/// run of spaces as one space or none.
-fn restyled(chars: &[(char, Option<TextRole>)], line: &str) -> (StyledText, usize) {
-    let mut at = 0;
+/// and those of `chars` it leaves: a line is the characters it takes with
+/// each run of spaces as one space or none.
+fn restyled<'a>(
+    chars: &'a [(char, Option<TextRole>)],
+    line: &str,
+) -> (StyledText, &'a [(char, Option<TextRole>)]) {
+    // An iterator, not an index: every step through it moves on.
+    let mut left = chars.iter();
     let mut out = StyledText::new();
     for c in line.chars() {
         let role = if c == ' ' {
             // The next character's search skips the rest of the run.
-            chars.get(at).and_then(|&(_, role)| role)
+            left.as_slice().first().and_then(|&(_, role)| role)
         } else {
-            while chars.get(at).is_some_and(|&(from, _)| from != c) {
-                at += 1;
-            }
-            at += 1;
-            chars.get(at - 1).and_then(|&(_, role)| role)
+            left.find(|&&(from, _)| from == c)
+                .and_then(|&(_, role)| role)
         };
         let mut buf = [0; 4];
         out.push(c.encode_utf8(&mut buf), role);
     }
-    (out, at.min(chars.len()))
+    (out, left.as_slice())
 }
 
 #[cfg(test)]
