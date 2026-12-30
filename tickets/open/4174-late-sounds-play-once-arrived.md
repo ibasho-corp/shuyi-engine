@@ -48,11 +48,10 @@ doc). 3318 then made the pack stream, and sounds got no such handling.
 A game on the short path can't lose a sound today: `BasicData::load` reads
 every sound through the manifest's check, or fails.
 
-**Why it needs 3373:** today every sound is in the bank before the first
-play, while the mixer is still on the game's thread. A late sound goes
+**Why it needed 3373 (done):** today every sound is in the bank before the
+first play, while the mixer is still on the game's thread. A late sound goes
 through the 64 boxes of the hand-over, and while the audio device sleeps
-`InHouse::effect` refuses it with "the sound queue is full". 3373 keeps such
-a job. **Why it needs 4173:** it gives a sound file's browser check that is
+the backend's outbox (`in_house/outbox.rs`) keeps it. **Why it needs 4173:** it gives a sound file's browser check that is
 asked in one frame and answered in a later one, without an await in the
 game's loop.
 

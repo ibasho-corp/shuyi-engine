@@ -101,6 +101,7 @@ impl Runner for Fake {
 
 fn ran(ok: bool, stdout: &str) -> Ran {
     Ran {
+        code: None,
         ok,
         stdout: stdout.to_string(),
         stderr: String::new(),

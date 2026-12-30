@@ -680,13 +680,13 @@ impl Screen<Toy> for Field {
         }
         for &action in &input.actions {
             match action.ui() {
-                Some(UiAction::Up) => self.step(Dir::Up),
-                Some(UiAction::Down) => self.step(Dir::Down),
-                Some(UiAction::Left) => self.step(Dir::Left),
-                Some(UiAction::Right) => self.step(Dir::Right),
                 Some(UiAction::Confirm) => self.confirm(),
                 Some(UiAction::Cancel) => self.selected = None,
-                _ => {}
+                ui => {
+                    if let Some(dir) = ui.and_then(UiAction::dir) {
+                        self.step(dir);
+                    }
+                }
             }
         }
         Transition::None

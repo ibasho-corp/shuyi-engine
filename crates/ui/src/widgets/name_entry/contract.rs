@@ -110,9 +110,9 @@ impl Titled<NameEntry> {
         used: bool,
         step: impl FnOnce(&mut NameEntry, &mut Ctx<G>) -> NameEvent,
     ) -> Handled {
-        let (name, at) = (self.widget.name.clone(), self.widget.at);
+        let (name, at) = (self.widget.name.clone(), self.widget.focus());
         let event = step(&mut self.widget, ctx);
-        let moved = self.widget.at != at;
+        let moved = self.widget.focus() != at;
         told(event, self.widget.name != name, used || moved)
     }
 }

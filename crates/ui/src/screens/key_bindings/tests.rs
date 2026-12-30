@@ -898,7 +898,7 @@ fn the_switch_row_shows_the_keyboard_or_the_controller() {
     assert_eq!(s.side(), Side::Keyboard);
     assert!(!s.is_capturing() && !s.is_asking_restore() && s.choice().is_none());
     // The slot is kept for the way back down.
-    assert_eq!(s.slot, 0);
+    assert_eq!(s.cursor.goal(), 0);
     s.update(&mut c, &act(&[CursorDown]));
     assert_eq!(s.focus(), Some((CursorUp, 0)));
     // On the controller too, where Confirm doesn't open the choices.

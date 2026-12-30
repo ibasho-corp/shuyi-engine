@@ -35,7 +35,7 @@ None of them checks that every widget can be reached.
 **What Shuyi has today.**
 - Focus inside one widget only: `ListCursor` (2307) under `Menu`
   (`crates/ui/src/widgets/menu.rs`), the question widget's answers
-  (2309), and 2354's `GridCursor` (planned).
+  (2309), and 2354's `GridCursor`.
 - `Menu::step` always wraps (`self.cursor.step(down, true, …)`, line
   310), so a menu never gives Up or Down away. `Menu::handle` reads only
   Up, Down, Confirm and Cancel (lines 260 to 270), so Left and Right
@@ -187,9 +187,9 @@ None.
    `Focus::at()` names, and a menu with `MenuView::active` false has
    none, with a test; if not, nothing to do (2322 does it, its clause
    says so).
-5. **`UiAction::dir`.** **Either order with 2354:** whichever lands
-   first adds `UiAction::dir(self) -> Option<Dir>` to
-   `crates/assets/src/keymap/action_set.rs`, and the other uses it.
+5. **`UiAction::dir`. From 2354 (done):** `UiAction::dir(self) ->
+   Option<Dir>` exists in `crates/assets/src/keymap/action_set.rs`:
+   use it.
    **Either order with 3206:** if 3206 is done, `UiAction::dir`
    exists: use it; if not, add it here (3206 then uses it).
 6. **The pointer. From 2405 (done):** `PointerInput`
@@ -254,13 +254,12 @@ None.
    `Layout`, its rectangle type), `widgets/menu.rs`, `menu/view.rs` and
    `menu/glyph.rs`, `menu/text.rs`, `screen.rs`, `game.rs`,
    `crates/platform/src/harness.rs` and `crates/ui/tests/it/main.rs`.
-   Read 2405's `input/pointer.rs` and `frame/hit.rs`. Check whether
-   2354 is done.
+   Read 2405's `input/pointer.rs` and `frame/hit.rs`.
 2. Write `FocusNode`, `FocusMap` and `FocusError` in
    `crates/ui/src/focus.rs`, declare the module in `lib.rs`, with unit
    and property tests.
 3. Write `Focus`: `pass`, the way back, `set` and `rebuild`.
-4. Add `UiAction::dir` (unless 2354 added it), `Menu::without_wrap`,
+4. Add `Menu::without_wrap`,
    `MenuView::active` and the inactive look, with a snapshot.
 5. Add `Screen::widget_focus`, the stack's, the game's and the Harness's
    methods. Write the integration test in `crates/ui/tests/it/focus.rs`

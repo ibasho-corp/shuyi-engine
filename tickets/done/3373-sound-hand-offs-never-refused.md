@@ -6,10 +6,10 @@ milestone: "Engine: in-house platform"
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-28
 ---
 
 # 3373 — No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour
@@ -236,26 +236,26 @@ stream-slot case moves with it.
 
 ## Acceptance criteria
 
-- [ ] With the command ring full, with every box away, and with every
+- [x] With the command ring full, with every box away, and with every
   slot's stream waiting, every `Backend` call that reaches the engine
   answers as it would with room, and what it asked is done once the
   callback runs, in order, by test.
-- [ ] `effect` and `start_stream` no longer answer "the sound queue is
+- [x] `effect` and `start_stream` no longer answer "the sound queue is
   full", and no play is refused because a command waits.
-- [ ] A play kept in the outbox has its `VoiceId` at once; `reached` is
+- [x] A play kept in the outbox has its `VoiceId` at once; `reached` is
   false for it until the callback takes it, by test.
-- [ ] Seven track changes during one wake (no callback) leave the last
+- [x] Seven track changes during one wake (no callback) leave the last
   track playing once callbacks resume, by test.
-- [ ] A full ring is never said as "no voice is free"; every voice busy
+- [x] A full ring is never said as "no voice is free"; every voice busy
   still is, by test.
-- [ ] Only the outbox module holds the `Remote`'s sending side and the
+- [x] Only the outbox module holds the `Remote`'s sending side and the
   `HandTo<Job>`; the two `include_str!` guards are gone.
-- [ ] The outbox's bound holds: a test fills it with each kind of item
+- [x] The outbox's bound holds: a test fills it with each kind of item
   past its limit and it holds no more than the Scope's sum.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -268,9 +268,48 @@ stream-slot case moves with it.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket. A `Guard:` line
-names step 1's tests and the outbox's privacy. `Behaviour:` lines for
-shuyi-app: a load or a play while the output isn't
-calling back is kept instead of refused; "the sound queue is full" and
-its "a sound was skipped" are no longer said. `shuyi-sound`'s new
-`Remote` methods are additive: no `Breaking:` line.)*
+Every hand-off to the audio thread goes through one `Outbox`
+(`crates/app/src/audio/in_house/outbox.rs`, which takes over `kept.rs`): a
+command, a play, a track's start, a job, the mixer's own box. What has no
+room waits there, in the order asked, and goes at any call that reaches the
+engine and at each frame's close (`Engine::turn`). `Remote` names a voice
+before its play is sent (`reserve_voice`, `play_reserved`, `release_voice`,
+and `Playable`, what a reserved voice plays).
+
+On `main` as it stood, `everything_asked_while_full` fails for each of the
+three: the queue ("no voice is free" six times), the boxes (a load refused),
+the slots ("no stream is free" twice).
+
+Deviations:
+
+- **A stream taken out of its slot goes ahead of what waits.** In strict order
+  a track's start that waits for a slot would hold back the very take that
+  empties it. It is safe: the take's voice is over, so nothing that waits is
+  about it. All else keeps its order.
+- **A real limit is counted by the tracks that go on playing**, not by the
+  slots free: a start is kept only if fewer than `STREAMS` tracks play or
+  wait, so each slot on its way back is promised once, and "no stream is free"
+  is said when it would be with callbacks.
+- **No command is ever pushed out past `KEPT`**, as `kept.rs` did: a command
+  to a voice that is over isn't kept, and what waited for one goes when its
+  place is given again, so the voices bound it.
+- **The removal of a sound whose load still waits drops the load**, so the
+  sounds and their removals hold to `SOUNDS` together.
+- The `Remote` is reached from the tests alone, by a method built for them, to
+  fill the queue and count the places free.
+
+3374 isn't done, so there was no `known` mark to remove; its text, 4174's,
+4177's and 4178's now say what holds.
+
+Searched the game for `sound was skipped`, `sound queue is full` and
+`voice is free`: it reads and tests none of these lines.
+
+Size: 1,931 counted lines, the outbox replaces `kept.rs` whole (about 290 of them removed lines), and step 5, the split point, is one arm of the outbox's `deliver` and one count in the engine, finished and tested with it.
+Guard: `whatever_has_no_room_nothing_asked_is_refused_and_all_of_it_happens` asks everything of the backend with the queue, the boxes and the slots each full, and hears it all done after; and the outbox owns the `Remote` and the boxes' `HandTo` in private fields, so a new hand-off can't go round it. 3379 adds the model test.
+Behaviour: shuyi-app: a load, a play or a track's start while the output isn't calling back (a device waking, the output held) is kept and happens once it does, in the order asked, where before it was refused.
+Behaviour: shuyi-app: "the sound queue is full" and "the sound queue is full: a sound was skipped" are no longer said, and "no voice is free" and "no stream is free" are said only of voices all busy and slots all needed by tracks that go on playing.
+Book: none, `shuyi-sound`'s `Remote` is the backend's own side of the mixer, which no chapter teaches, and a game calls nothing new.
+Skills: none, no schema, template, format or problem code changed.
+Game: nothing to adopt, no API the game calls changed; its next pin move brings the outbox.
+Coordinated: told 2323, 2354, 3230, 3848, 4161, 4167, 4630 and 4740 before the first edit; no file in common.
+Follow-ups: none

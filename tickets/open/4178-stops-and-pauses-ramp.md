@@ -29,8 +29,8 @@ same way. A step like that is heard as a click.
 The backend knows this for volumes: "A volume change's ramp, in
 milliseconds: a step in a mix's level clicks" (`VOLUME_RAMP_MS = 8`,
 `crates/app/src/audio/in_house.rs` line 71), and every volume change goes
-as a fade. A stop, a pause and a resume go as `Kept::Stop`, `Kept::Pause`
-and `Kept::Resume` (lines 1415–1439), with no ramp.
+as a fade. A stop, a pause and a resume go as `Command::Stop`,
+`Command::Pause` and `Command::Resume` (`in_house/outbox.rs`), with no ramp.
 
 These are common moments: a dialogue line skipped while its clip plays
 (`Voices::stop`); each copy the cue rules cut, `StopOldest`'s footstep
@@ -61,8 +61,9 @@ None.
   `stop_over` of a voice that is held or already silent ends it at once. A
   `stop_over` during a pause's ramp ends the voice at the ramp's end. A
   `resume_over` during a pause's ramp turns round from where the gate is.
-- **The in-house backend sends them** with `VOLUME_RAMP_MS`, in `deliver`
-  (line 705). `Kept`'s variants and their replacing rules don't change.
+- **The in-house backend sends them** with `VOLUME_RAMP_MS`, in
+  `Outbox::deliver` (`in_house/outbox.rs`). `Command`'s variants there and
+  their replacing rules don't change.
 - **A sound removed at run time** leaves the bank when the voices on it
   have ended: `InHouse::remove_sound` stops them, and `Engine::sweep`
   gives the `Job::Unsound` once `is_playing` is false for each, as it does
@@ -73,9 +74,9 @@ None.
   the ramp back up. That is at most 8 ms of quiet sound and no step. Say
   it in a comment.
 - **An ADR** (`write-adr`) amending ADR-0073: the gate and its commands.
-- **Either order with 3373:** if 3373 is done, its outbox sends the ramped
-  stop, pause and resume by its own replacing rules; if not, nothing to do
-  (3373 keeps whatever `deliver` sends).
+- **From 3373 (done):** the outbox is the only way to the audio thread, and
+  sends the ramped stop, pause and resume by its own replacing rules. A
+  sound's `Job::Unsound` goes through `Engine::give`.
 - **Either order with 4177:** if 4177 is done, nothing to do: its spare
   voices hold the ones still in their ramp; if not, a stopped voice is
   busy 8 ms longer, which only matters with all 32 busy (4177 adds room).
@@ -94,15 +95,14 @@ None.
    2,050 for the tone alone at 44.1 kHz (2π × 440 / 44,100 × 32,767).
 2. The gate in `Voice`, `Mixer`'s three methods, the `Command`s and their
    encoding.
-3. `deliver`, and `remove_sound` with `sweep`.
+3. `Outbox::deliver`, and `remove_sound` with `sweep`.
 4. The tests that expect silence, or a voice's next frame, right after a
    stop or a pause: `copies_stop_alone_and_volumes_reach_one`,
    `a_pause_holds_where_it_is_and_a_resume_goes_on_from_there`,
    `a_frames_plays_reach_the_mix_together_when_it_closes`,
    `playing_a_track_again_starts_it_over_alone`,
-   `a_sound_removed_stops_and_gives_its_place_back`, those of the full
-   queue, and `every_command_to_a_voice_goes_through_what_keeps_it`, which
-   counts `remote.stop(` in the source.
+   `a_sound_removed_stops_and_gives_its_place_back`, and those of the full
+   queue.
 5. The ADR and the `mix` module's doc.
 
 ## Acceptance criteria
