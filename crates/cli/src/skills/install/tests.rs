@@ -195,7 +195,10 @@ fn a_game_with_examples_gets_a_new_skill_whole() {
 fn a_game_that_keeps_no_skills_is_left_alone() {
     let dir = game("no-skills");
     fs::remove_dir_all(dir.join(".claude")).unwrap();
-    assert_eq!(write(&dir, &pack(), &catalog()).unwrap(), no_skills());
+    assert_eq!(
+        write(&dir, &pack(), &catalog()).unwrap(),
+        "skills: this game keeps no skills (.claude/skills isn't there): nothing to do\n"
+    );
     assert_eq!(problems(&dir, &pack(), &catalog()), Vec::<String>::new());
     assert!(!dir.join(".claude").exists());
     assert_eq!(main(&dir, &[], "shuyi"), 0);

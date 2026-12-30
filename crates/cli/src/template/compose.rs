@@ -1120,7 +1120,7 @@ fn answered_modules(concerns: &Concerns, answers: &Answers) -> Vec<(String, Stri
 /// each with every file of its folder (its worked examples only if
 /// `examples`, [`crate::skills::Skill::without_examples`]), and their
 /// names: all but the skill of a module not among `modules` (those turned
-/// on, which `shuyi skills --check` wants, ticket 2578), and a skill whose
+/// on, which `shuyi skills --check` wants), and a skill whose
 /// folder a part already writes.
 fn with_skills(
     catalog: &Catalog,

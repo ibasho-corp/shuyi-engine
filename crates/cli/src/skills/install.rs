@@ -1,7 +1,7 @@
-//! A game's copy of the skill pack, in its `.claude/skills/` (ticket 2578):
-//! which skills it holds ([`wanted`]), how it differs from this `shuyi`'s
+//! A game's copy of the skill pack, in its `.claude/skills/`: which
+//! skills it holds ([`wanted`]), how it differs from this `shuyi`'s
 //! pack ([`problems`], `shuyi skills --check`) and writing it again
-//! ([`write`], `shuyi skills`).
+//! ([`write()`], `shuyi skills`).
 //!
 //! `shuyi new` and `shuyi add` copy the pack once; this keeps the copy
 //! current when the game's engine moves. Only the folders named `shuyi-*`

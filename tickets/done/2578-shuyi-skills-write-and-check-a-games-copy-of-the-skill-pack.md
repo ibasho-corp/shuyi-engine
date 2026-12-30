@@ -188,6 +188,7 @@ Deviations:
   `skills/install.rs`.
 
 Follow-ups: none
+Templates: none, the composer copies one more skill; no rule of a template changes
 Game: game#1224
 Behaviour: shuyi-cli: `shuyi new` copies the skill of each module it turns on into the game's `.claude/skills/`; a new game's CI runs `cargo shuyi skills --check`
 Coordinated: told 2110, 2119, 2245, 2287, 2371, 2438 and 3345 before the first edit
