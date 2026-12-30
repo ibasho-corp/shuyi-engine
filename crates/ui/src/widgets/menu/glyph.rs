@@ -11,7 +11,7 @@
 use super::view::{MenuItemView, MenuView, SuffixKind};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::EngineColor;
-use crate::frame::draw::{FocusRow, PanelKind, PanelLook, TITLE_FRAME, cut};
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook, TITLE_FRAME};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::Hit;
 use crate::prelude::*;
@@ -256,8 +256,8 @@ fn paint_rows<G: GameData>(
     let rect = Rect::new(x, y, w, h);
     buf.panel(rect, boxed, frame.title.as_deref());
     if let Some(footer) = &frame.footer {
-        let room = usize::try_from(w - TITLE_FRAME).unwrap_or(0);
-        let text = format!(" {} ", cut(footer, room, buf.widths()));
+        // The box is wide enough for it (`size_with`).
+        let text = format!(" {footer} ");
         let at = Rect::centered_in(rect, buf.text_cells(&text), 1).x;
         buf.print(at, y + h - 1, &text, color(EngineColor::Text), bg);
     }
