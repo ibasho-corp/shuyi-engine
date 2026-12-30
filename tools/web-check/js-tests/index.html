@@ -783,6 +783,38 @@
       same(page.get("game/a") + page.get("game/b"), "23", "both written");
     });
 
+    // The save is made while a transaction runs, whose end a closed page
+    // never hears: it must go in one of its own, before the event is over.
+    await test_saves("storage: a save in the frame of a hidden page is on its way when the event returns", async function () {
+      // The cases before this one left the page.
+      show("visible");
+      codes();
+      var page = await open_page();
+      page.move("game/a");
+      page.set("game/a", "1");
+      await until(function () { return localStorage.getItem("game/.moved") === "1"; }, "the move");
+      var put_so_far = [];
+      var put_save = IDBObjectStore.prototype.put;
+      await with_stub(IDBObjectStore.prototype, "put", function (value, key) {
+        put_so_far.push(key + "=" + value);
+        return put_save.call(this, value, key);
+      }, async function () {
+        page.set("game/a", "2");
+        wasm_exports = {
+          frame: function () {
+            codes();
+            page.set("game/a", "3");
+          }
+        };
+        show("hidden");
+        same(put_so_far.indexOf("game/a=3") >= 0, true, "the save, put inside the event");
+      });
+      show("visible");
+      codes();
+      page = await open_page();
+      same(page.get("game/a"), "3", "on the next page");
+    });
+
     await test_saves("storage: the game starts though IndexedDB never answers", async function () {
       var wait = window.setTimeout;
       await with_stub(window, "setTimeout", function (then) { return wait(then, 20); }, async function () {

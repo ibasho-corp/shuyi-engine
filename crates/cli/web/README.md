@@ -404,9 +404,10 @@ version of the crate and update this note. It comes in Dependabot's
   frame, and the browser may drop it without another event, so a suspend
   left for the next frame would come too late. The game's hook saves in
   that frame, before the event returns.
-- **So a save must stay synchronous.** `storage.js` writes `localStorage`
-  inside the call. A store that answers later must start its write inside
-  this event, and may still lose it.
+- **So a save must start inside the event.** `storage.js` writes
+  `localStorage` inside the call. Once the saves are in IndexedDB, it puts
+  what waits in a transaction of its own on the same event, after this
+  frame, and the browser finishes that one unless it is killed.
 - While the game loads, the frame may not reach the game: the code waits
   for the first that does. A game that stopped on an error
   (`data-shuyi="error"`) gets no frame, so it saves nothing broken. What

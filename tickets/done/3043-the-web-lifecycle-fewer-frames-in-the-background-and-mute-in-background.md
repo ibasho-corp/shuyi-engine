@@ -302,17 +302,18 @@ Deviations:
   leaves the wasm where it was, and a frame after it could run the game's
   hook on a broken game and save it. On native the hook isn't called then
   either. The plugin reads `shell.js`'s `data-shuyi="error"`.
-- **`lifecycle.js` loads before `storage.js`**, not among the last: the
-  page's listeners run in the order they were added, so the flush 3387 adds
-  to `storage.js` on the same two events runs after the game's save and
-  takes it along. A `shuyi-cli` test holds the order; no test runs the two
-  together. 3387's own note in this ticket asked `lifecycle.js` to call the
-  flush: the order does the same with no call between the two files.
+- **`lifecycle.js` loads before `storage.js`**, not among the last. 3387
+  landed first and asked `lifecycle.js` to call its flush. The page's
+  listeners run in the order they were added, so the flush `storage.js`
+  makes on the same two events runs after the game's save and takes it
+  along, with no call between the two files. A `shuyi-cli` test holds the
+  order, and a js-test that a save made in the frame, while a transaction
+  runs, is put before the event returns.
 - The plugin has cases in `tools/web-check/js-tests`, and the codes, not
   only the version, are compared between the two sides.
 - The order tests of `App` play each case under a background policy that
   pauses too.
-- 3386, 3387, 3452 and 4160 weren't done on `main`; their clauses now say
+- 3386, 3452 and 4160 weren't done on `main`; their clauses now say
   what holds. 4167's forced-frame test
   (`a_forced_frame_moves_the_deadline_as_a_due_one_does`) stands for the
   pacer's criterion, as the Scope says.

@@ -118,8 +118,8 @@ and becomes a `Garden` only if they fit:
 
 Else the save is `Damaged`, as one that doesn't parse is.
 
-Save the rest in `.on_system(hook)`: it hears `SystemEvent::QuitRequested` as the
-window closes, `SystemEvent::Suspend` as a web tab hides or closes.
+Save the rest in `.on_system(hook)`, at `SystemEvent::QuitRequested` (window closes) and
+`SystemEvent::Suspend` (web tab hides or closes).
 
 {% newcomer(to="rust", topic="`TryFrom`") %}
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`

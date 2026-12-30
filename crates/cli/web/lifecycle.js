@@ -11,8 +11,8 @@
 // A hidden tab gets no animation frame, and the browser may drop it without
 // another event. So a suspend isn't left for the next frame: the plugin runs
 // one frame itself, inside the browser's event. The game's hook saves in it,
-// and a save is synchronous (storage.js), so it is kept when the event
-// returns.
+// and storage.js has written the save, or started IndexedDB's write of it,
+// when the event returns.
 (function () {
     "use strict";
 
