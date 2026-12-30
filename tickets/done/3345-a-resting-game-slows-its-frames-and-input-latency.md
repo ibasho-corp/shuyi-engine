@@ -31,7 +31,7 @@ What exists now:
   waits to it. Nothing lowers the rate when the game is at rest.
 - **The background** ([ADR-0077](../../docs/adr/0077-a-background-policy-in-the-games-settings-paused-or-muted-without-focus-applied-by-app.md), `GameSettings::BACKGROUND`,
   `crates/ui/src/settings.rs`) says what a game does without the focus.
-  4627 adds fewer frames without the focus. Neither covers a focused
+  4627 added fewer frames without the focus. Neither covers a focused
   window that shows the same picture frame after frame.
 - **The web already skips frames.** Under a cap the browser's
   `requestAnimationFrame` sets the rate, and the page asks
@@ -138,10 +138,10 @@ None.
   paints (none on a browser frame that isn't due), as `check.py due` does.
   `Pacer::web_frame`, which step 5 names, is gone: `pacing/web.rs` has it as
   its export.
-- **Either order with 4627** (a lower rate without the focus): if 4627 is
-  done, the lowest of the player's cap, the background's and the rest rate
-  holds, with a test of the three; if not, nothing to do (4627 takes the
-  lowest too).
+- **From 4627 (done):** the pacer's `set_cap` takes the background's cap
+  beside the player's and applies the lower (`Off` is no limit). The rest
+  rate joins it as a third, so the lowest of the three holds, with a test of
+  the three.
 - At rest the game still runs a frame at the rest rate: its time, its
   tick steps and its timers go on, so a session record replays the same
   (only `dt` differs, which the record already holds).

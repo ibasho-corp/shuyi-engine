@@ -287,13 +287,14 @@ pub enum CapStatus {
 
 /// What the platform reports of its pacing, before each frame
 /// ([`Game::set_pacing`](crate::Game::set_pacing)): the cap it applied and
-/// its serial, whether it asked for vsync, and the frames a second it
-/// measured. Built with [`Pacing::new`]; the rest is assigned.
+/// its serial, whether it asked for vsync, the frames a second it
+/// measured, and whether the cap is the background's. Built with [`Pacing::new`]; the rest is assigned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Pacing {
-    /// The cap applied.
+    /// The cap applied: the player's, or the background's while the window
+    /// has no focus ([`background`](Self::background)).
     pub cap: FrameCap,
     /// The serial the cap came with: the latest the platform was handed.
     pub serial: u32,
@@ -369,6 +370,19 @@ mod tests {
     fn a_cap_is_saved_by_name() {
         assert_eq!(ron::to_string(&FrameCap::Fps(60)).unwrap(), "Fps(60)");
         assert_eq!(ron::from_str::<FrameCap>("Off"), Ok(FrameCap::Off));
+    }
+
+    /// A session record written before `Pacing` said `background` reads.
+    #[test]
+    fn a_report_written_before_the_background_reads() {
+        let old = "(cap:Fps(30),serial:2,vsync:true,fps:29)";
+        let mut want = Pacing::new(FrameCap::Fps(30), 2);
+        want.vsync = true;
+        want.fps = 29;
+        assert_eq!(ron::from_str::<Pacing>(old), Ok(want));
+        want.background = true;
+        let new = ron::to_string(&want).unwrap();
+        assert_eq!(ron::from_str::<Pacing>(&new), Ok(want));
     }
 
     #[test]

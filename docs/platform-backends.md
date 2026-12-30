@@ -151,6 +151,14 @@ frame after the rest without waiting out the rest's period.
   runs is never refused: one the page forces (the canvas was resized, and
   so cleared) runs the game early and moves the deadline.
 
+While the window has no focus, a game's frame also carries the game's cap
+for that (`frame.background_cap`, `None` with the focus). A backend that
+paces takes the lower of the two (`Off` is no limit), keeps the player's
+serial, sets `Pacing::background` where the background's is the cap
+applied, and makes the next frame due at once when the field is `None`
+again
+([ADR-0285](adr/0285-a-background-frame-cap-beside-the-players.md)).
+
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
 confirmed, and ignores `frame.rest`. A backend that never reports leaves every request pending.

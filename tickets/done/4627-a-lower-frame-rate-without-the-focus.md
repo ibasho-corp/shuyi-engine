@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["4167"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 4627 — A game shows fewer frames while its window hasn't the focus
@@ -87,19 +87,19 @@ of the three; if not, nothing to do (3345 adds the rest rate as a third).
 
 ## Acceptance criteria
 
-- [ ] On the pacer's fake clock, a background cap of 30 and a player's cap
+- [x] On the pacer's fake clock, a background cap of 30 and a player's cap
       of 60: without the focus frames come about 33.3 ms apart, and once it
       is back the next is due at once.
-- [ ] With the player's cap at 15, 15 holds. With it `Off`, 30 holds. With
+- [x] With the player's cap at 15, 15 holds. With it `Off`, 30 holds. With
       no background cap nothing changes.
-- [ ] On the web's pacer the same, for a 60 Hz and a 144 Hz display.
-- [ ] A game that asked for a cap of its own sees its request `Applied`
+- [x] On the web's pacer the same, for a 60 Hz and a 144 Hz display.
+- [x] A game that asked for a cap of its own sees its request `Applied`
       once, not again as the focus goes and comes.
-- [ ] A session record written before the change loads and plays the same.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A session record written before the change loads and plays the same.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -110,10 +110,35 @@ of the three; if not, nothing to do (3345 adds the rest rate as a third).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+- `Background::frame_cap` and `with_frame_cap`; `()` sets 30. `App` puts the
+  cap in the new `Frame::background_cap` on game frames without the focus,
+  and `shuyi-app`'s pacer takes the lower of it and the player's, under the
+  player's serial. `Pacing::background` says when the background's cap is the
+  one applied. ADR-0285 amends ADR-0077 and ADR-0050.
+- `FrameCap` joins `shuyi::prelude` beside `Background`, so the policy is
+  written with no path (`check-imports`). `HeadlessPlatform::background_cap`
+  lets a test read the frame's field.
+- No template has settings of its own, so none changed. The `snake` and
+  `trails` examples set their own policy with `BasicGame::background`, which
+  replaces `()`'s whole, so they keep the player's cap without the focus, as
+  the scope's "a policy of its own" reads. No ticket: theirs to say.
+- 3345 is not done, so there is no rest rate to combine.
+- The game's `ShuyiSettings` sets `BACKGROUND` itself
+  (`gh search code --repo ibasho-corp/visions-of-shuyi` for `BACKGROUND`,
+  `Background::`, `Pacing`, `frame_cap`), so it sees no change; adding
+  `with_frame_cap` there is its own choice.
+- Not run on a real window or browser: the pacers are tested on fake clocks.
+
+Behaviour: shuyi-ui, shuyi-platform, shuyi-app: a game whose settings are `()` with no policy of its own shows at most 30 frames a second while its window hasn't the focus
+Behaviour: shuyi-ui: `Pacing` in a session record has a `background` field, which an older engine doesn't read
+
+Skills: none, no schema, template, format or problem code changed; `shuyi-screen` names no frame rate without the focus
+
+Follow-ups: none
+
+Coordinated: told 3852 (`aea4123e3b6d7c3b5`), 4132 (`a61cc40a931ad39c8`) and 4162 (`a35850e4682b8677f`) before the first edit; the other open starts of the journal were not told, by the conductor's word that they have no live worker or only wait
+Coordinated: 4162 (no shared piece in `settings.rs`, `app/src/lib.rs`, `basic.rs`; the second to land merges)
+Coordinated: 4628 (`docs/platform-backends.md` and the book, separate paragraphs; the second to land merges)
+Coordinated: 4632 (`app/src/lib.rs` and `platform/src/app.rs`, separate places; the second to land merges)
+Coordinated: 4637 and 4640 (`platform-backends.md` and the book, separate paragraphs; 4637 also `app/src/lib.rs` and `platform/src/app.rs`, separate places; the second to land merges)
+Coordinated: 2314 only waits: its `settings.rs` and book changes are in other places, read on its branch

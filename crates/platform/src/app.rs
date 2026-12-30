@@ -1424,6 +1424,7 @@ impl<G: GameData> App<G> {
         let mut loading = None;
         let paused = self.is_paused();
         let muted = self.is_muted();
+        let background_cap = self.background_cap();
         match &mut self.phase {
             Phase::Loading { card, load, shown } => {
                 // A load never rests: its frames count towards none.
@@ -1734,6 +1735,12 @@ impl<G: GameData> App<G> {
     /// has no focus and its [`GameSettings::BACKGROUND`] mutes it.
     fn is_muted(&self) -> bool {
         !self.focused && self.background.audio == BackgroundAudio::Mute
+    }
+
+    /// The frame cap a backend applies beside the player's while the window
+    /// has no focus ([`Frame::background_cap`]): `None` with the focus.
+    fn background_cap(&self) -> Option<FrameCap> {
+        self.background.frame_cap.filter(|_| !self.focused)
     }
 
     /// Whether the game has quit.

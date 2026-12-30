@@ -607,6 +607,7 @@ mod tests {
             (frame.frame_cap, frame.frame_cap_serial),
             (FrameCap::Fps(60), 0)
         );
+        assert_eq!(frame.background_cap, None);
     }
 
     #[test]

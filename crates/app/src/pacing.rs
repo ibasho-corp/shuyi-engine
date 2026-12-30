@@ -120,9 +120,17 @@ impl Pacer {
         }
     }
 
-    /// Applies `cap`, which came with `serial`, from the next frame.
-    pub(crate) fn set_cap(&mut self, cap: FrameCap, serial: u32) {
-        self.cap = cap;
+    /// Applies `cap`, the player's, which came with `serial`, from the next
+    /// frame; or `background`, the game's cap for a window without focus,
+    /// if that is lower. `None` once the focus is back: the next frame after
+    /// a background cap is then due at once.
+    pub(crate) fn set_cap(&mut self, cap: FrameCap, serial: u32, background: Option<FrameCap>) {
+        let lower = background.filter(|&background| below(background, cap));
+        if self.background && background.is_none() {
+            self.due = None;
+        }
+        self.background = lower.is_some();
+        self.cap = lower.unwrap_or(cap);
         self.serial = serial;
     }
 
@@ -225,6 +233,12 @@ impl Pacer {
         pacing.resting = self.rest.is_some();
         pacing
     }
+}
+
+/// Whether `a` allows fewer frames a second than `b`: [`FrameCap::Off`]
+/// allows the most.
+fn below(a: FrameCap, b: FrameCap) -> bool {
+    a.limit().is_some_and(|a| b.limit().is_none_or(|b| a < b))
 }
 
 /// Frames a second, rounded, from the time between them in seconds: 0 for
@@ -426,7 +440,7 @@ mod tests {
 
     fn pacer(cap: FrameCap) -> Pacer {
         let mut pacer = Pacer::new(true);
-        pacer.set_cap(cap, 0);
+        pacer.set_cap(cap, 0, None);
         pacer
     }
 
@@ -573,7 +587,7 @@ mod tests {
         let mut machine = Machine::new(2.0 * MS, Display::NoVsync);
         machine.frames(&mut pacer, 30);
         assert_eq!(pacer.pacing().cap, FrameCap::Fps(60));
-        pacer.set_cap(FrameCap::Fps(30), 7);
+        pacer.set_cap(FrameCap::Fps(30), 7, None);
         let frames = machine.frames(&mut pacer, 120);
         for interval in intervals(&frames[2..]) {
             assert!(near(interval, 1.0 / 30.0, 0.01 * MS), "{interval}");
@@ -584,6 +598,112 @@ mod tests {
         assert_eq!(report.fps, 30);
         assert_eq!(Pacer::new(true).pacing().fps, 0);
         assert!(Pacer::new(true).pacing().vsync);
+    }
+
+    #[test]
+    fn the_lower_of_the_two_caps_is_applied() {
+        let off = FrameCap::Off;
+        let [c15, c30, c60] = [15, 30, 60].map(FrameCap::Fps);
+        for (player, background, cap, is_background) in [
+            (c60, Some(c30), c30, true),
+            (c15, Some(c30), c15, false),
+            (off, Some(c30), c30, true),
+            (c30, Some(c30), c30, false),
+            (c60, Some(off), c60, false),
+            (off, Some(off), off, false),
+            (c60, None, c60, false),
+            (off, None, off, false),
+        ] {
+            let mut pacer = Pacer::new(true);
+            pacer.set_cap(player, 4, background);
+            let report = pacer.pacing();
+            assert_eq!(
+                (report.cap, report.serial, report.background),
+                (cap, 4, is_background),
+                "{player:?} {background:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn without_the_focus_frames_come_at_the_background_cap_and_at_once_with_it_back() {
+        for display in [Display::NoVsync, Display::Vsync(60.0)] {
+            let mut pacer = pacer(FrameCap::Fps(60));
+            let mut machine = Machine::new(2.0 * MS, display);
+            machine.frames(&mut pacer, 30);
+            pacer.set_cap(FrameCap::Fps(60), 0, Some(FrameCap::Fps(30)));
+            let frames = machine.frames(&mut pacer, 60);
+            for interval in intervals(&frames[2..]) {
+                assert!(near(interval, 1.0 / 30.0, 0.01 * MS), "{interval}");
+            }
+            assert!(pacer.pacing().background);
+            // Back: no wait after the frame that hears of it.
+            pacer.set_cap(FrameCap::Fps(60), 0, None);
+            assert_eq!(pacer.due(), None);
+            assert_eq!(pacer.wait(machine.now), 0.0);
+            let frames = machine.frames(&mut pacer, 60);
+            for interval in intervals(&frames[2..]) {
+                assert!(near(interval, 1.0 / 60.0, 0.01 * MS), "{interval}");
+            }
+            assert!(!pacer.pacing().background);
+        }
+    }
+
+    /// A game's request for a cap stays the one in force, `Applied`, as the
+    /// focus goes and comes: the serial doesn't move.
+    #[test]
+    fn the_focus_going_and_coming_takes_no_serial_from_the_games_request() {
+        use shuyi_platform::headless::HeadlessPlatform;
+        use shuyi_platform::{App, Millis};
+        use shuyi_ui::frame_cap::CapStatus;
+        use shuyi_ui::settings::Background;
+
+        let mut app = App::running(shuyi_ui::toy::game());
+        app.set_background(Background::KEEP_RUNNING.with_frame_cap(FrameCap::Fps(30)));
+        let mut platform = HeadlessPlatform::new();
+        let mut pacer = Pacer::new(true);
+        let mut now = 0;
+        let mut frame = |app: &mut App<_>, platform: &mut HeadlessPlatform| {
+            now += 16;
+            let _ = app.frame(platform, Millis(now));
+            let (cap, serial) = platform.frame_cap().unwrap_or_default();
+            pacer.set_cap(cap, serial, platform.background_cap());
+            app.set_pacing(pacer.pacing());
+            (platform.background_cap(), pacer.pacing())
+        };
+        frame(&mut app, &mut platform);
+        let request = app
+            .game_mut()
+            .map(|g| g.ctx_mut().request_frame_cap(FrameCap::Fps(60)));
+        let mut reports = Vec::new();
+        for event in [
+            None,
+            Some(SystemEvent::FocusLost),
+            Some(SystemEvent::FocusGained),
+        ] {
+            if let Some(event) = event {
+                platform.push_system(event);
+            }
+            frame(&mut app, &mut platform);
+            let (background_cap, report) = frame(&mut app, &mut platform);
+            let status = app
+                .game()
+                .zip(request)
+                .map(|(g, r)| g.ctx().frame_cap_status(r));
+            // The frame's report reaches the game in the next frame.
+            assert_eq!(status, Some(CapStatus::Applied(report)));
+            reports.push((background_cap, report.cap, report.serial, report.background));
+        }
+        let c30 = FrameCap::Fps(30);
+        let c60 = FrameCap::Fps(60);
+        assert_eq!(
+            reports,
+            [
+                (None, c60, 1, false),
+                (Some(c30), c30, 1, true),
+                (None, c60, 1, false)
+            ]
+        );
     }
 
     /// A key pressed and released in frames without the game reaches the next

@@ -845,6 +845,7 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
 /// paces to `app` (on the web the report goes before each frame that runs).
 fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) {
     let (cap, serial) = platform.frame_cap();
+    let background = platform.background_cap();
     #[cfg(target_arch = "wasm32")]
     pacing::web::set_cap(cap, serial);
     #[cfg(target_arch = "wasm32")]

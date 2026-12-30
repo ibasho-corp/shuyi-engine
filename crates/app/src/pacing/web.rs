@@ -51,11 +51,12 @@ pub(crate) fn ran(now: f64) -> Option<Pacing> {
     })
 }
 
-/// Applies `cap`, which came with `serial`, from the next frame.
-pub(crate) fn set_cap(cap: FrameCap, serial: u32) {
+/// Applies `cap`, which came with `serial`, or the lower `background`
+/// ([`Pacer::set_cap`]), from the next frame.
+pub(crate) fn set_cap(cap: FrameCap, serial: u32, background: Option<FrameCap>) {
     PACER.with_borrow_mut(|pacer| {
         if let Some(pacer) = pacer {
-            pacer.pacer.set_cap(cap, serial);
+            pacer.pacer.set_cap(cap, serial, background);
         }
     });
 }
@@ -114,7 +115,7 @@ mod tests {
     /// A pacer at a cap of `fps`.
     fn web_pacer(cap: FrameCap) -> WebPacer {
         let mut web = WebPacer::new(true);
-        web.pacer.set_cap(cap, 0);
+        web.pacer.set_cap(cap, 0, None);
         web
     }
 
@@ -225,9 +226,9 @@ mod tests {
     fn every_frame_is_due_until_a_loop_starts() {
         assert!((0..10).all(|i| due(f64::from(i) * 0.001)));
         assert_eq!(ran(0.01), None);
-        set_cap(FrameCap::Fps(30), 1);
+        set_cap(FrameCap::Fps(30), 1, None);
         start(true);
-        set_cap(FrameCap::Fps(30), 7);
+        set_cap(FrameCap::Fps(30), 7, None);
         assert!(due(0.0));
         let report = ran(0.0);
         assert_eq!(
