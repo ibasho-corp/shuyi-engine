@@ -723,16 +723,16 @@ mod tests {
     #[test]
     fn a_run_of_items_alike_binds_once_and_sets_its_uniforms_once() {
         let mut told = Told::default();
-        let added = [(Way::Blended(Meet::Added), inputs(0)); 1000];
+        let added = vec![(Way::Blended(Meet::Added), inputs(0)); 1000];
         assert_eq!(binds_and_sets(&mut told, &added), (1, 0));
-        let inside = [(Way::Masked(mask(0), Meet::Over), inputs(0)); 1000];
+        let inside = vec![(Way::Masked(mask(0), Meet::Over), inputs(0)); 1000];
         assert_eq!(binds_and_sets(&mut told, &inside), (1, 1));
         // Still told, until the buffer ends.
         assert_eq!(binds_and_sets(&mut told, &inside), (1, 0));
         told.forget();
         assert_eq!(binds_and_sets(&mut told, &inside), (1, 1));
         // The default material needs no bind of its own.
-        let plain = [(Way::Plain, inputs(0)); 1000];
+        let plain = vec![(Way::Plain, inputs(0)); 1000];
         assert_eq!(binds_and_sets(&mut told, &plain), (0, 0));
     }
 
