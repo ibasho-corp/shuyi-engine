@@ -23,13 +23,11 @@ fn yaml(path: &str) -> Yaml {
 }
 
 fn keys(map: &Yaml) -> Vec<String> {
-    map.as_mapping()
-        .map(|map| {
-            map.keys()
-                .filter_map(|key| key.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default()
+    map.as_mapping().map_or_default(|map| {
+        map.keys()
+            .filter_map(|key| key.as_str().map(str::to_owned))
+            .collect()
+    })
 }
 
 fn declared(kind: &str) -> Yaml {

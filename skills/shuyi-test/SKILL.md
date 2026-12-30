@@ -363,8 +363,9 @@ jobs:
       save-outcomes: true
 ```
 
-Every input, and the private files' secret, are in the engine's
-[contract](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/contract.md#mutation-testing-in-ci).
+Every input, and the private files' secret, are in the engine's contract,
+*Mutation testing in CI* (the project's `AGENTS.md` names the engine's
+docs at its version).
 
 ## When it fails
 
