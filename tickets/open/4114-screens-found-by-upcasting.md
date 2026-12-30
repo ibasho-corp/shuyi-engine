@@ -98,9 +98,10 @@ None.
 - **Either order with 3295:** if 3295 is done, the pause on focus loss
   compares types down the `held` chain and the method that told a
   screen's type goes; if not, nothing to do (3295 reads the chain).
-- **Either order with 4132:** if 4132 is done, its `PageHost`'s `as_any`
-  pair becomes `held` and `held_mut`, returning the page shown; if not,
-  nothing to do (4132 writes them).
+- **From 4132 (done):** `PageHost`'s `as_any` pair
+  (`crates/ui/src/screens/pages.rs`) returns the page shown's: it becomes
+  `held` and `held_mut`, so the host itself is found too, and its test's
+  list of `Screen`'s methods changes with it.
 
 **Out (do not do):**
 - Any change to the `Screen` trait but these four methods.

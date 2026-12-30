@@ -173,7 +173,40 @@ merge (steps 4–5) into a new ticket.
 
 ## Progress
 
-- Steps 1–5 started: `blit_window` in the frame's buffer, `PageHost` in `crates/ui/src/screens/pages.rs`. Next: its tests, then the book and the skill.
+- Done, with passing tests: `GlyphBuffer::blit_window`
+  (`glyph_buffer/window_tests.rs`), `PageHost` (`screens/pages.rs`, its
+  unit tests in `pages/tests.rs`: the probe screen and the listing of
+  `Screen`'s methods), the Harness tests and two snapshots
+  (`crates/ui/tests/it/pages.rs`), and `Toy::console` for them.
+- Done, unmerged neighbours: the clauses in 3234, 3294, 4114 and 4130 say
+  what holds from this ticket. 3614 needs none (it only names it).
+- Written: the `shuyi-screen` skill's bullet, `docs/guides/idle.md`, and a
+  passage in the book's `games-and-screens.md`.
+- **Failing: `cargo xtask check-book`**: that page is 4,410 words, its cap
+  4,400. Cut ten words more; don't raise the cap.
+- The passage's code is a bare `rust` block, the book's only one. Move it
+  to `site/snippets/src/screens.rs` between anchors, compiled and tested
+  there (its text keys in `site/snippets/files/en.ron`), and show it with
+  the `snippet` shortcode. An import new there may need its file listed in
+  `tools/imports.ron`.
+- Passed on this tree: `check-context`, `check-links`, `check-imports`,
+  `check-pins`. `pr-size`: 1,952 lines (code 772, tests 1,124, docs 56),
+  so the notes need a `Size:` line (code finished and tested past the
+  split point) with the number measured at the end.
+- Not run yet, or not seen to finish: `api-text --check`, `docs-rules`,
+  `api` (it may ask for `PageLayout` in `tools/exhaustive.ron` or
+  `tools/constructors.ron`), clippy with `--all-targets`, the crate's
+  whole test run and doctests after the last edits, rustdoc with
+  `-D warnings`, `gates --fast`.
+- Next: the two book points, those checks, the acceptance criteria ticked,
+  the completion notes (deviations: the layout is in cells and a function
+  of the console; Cancel on the first page goes to the nav, then leaves;
+  the hook gets no keys), the move to `done/`, then the brief's report,
+  `land` and the pull request.
+- Shared files: `games-and-screens.md` with 2436, 3205, 3251 (waiting to
+  merge) and 4162 (told: a paragraph on `PageHost` here, one bullet in
+  `shuyi-screen`; whoever lands second merges). 3613, 3784 and 3852 were
+  told at the start; no answer. For the `Coordinated:` lines.
 
 ## Completion notes
 

@@ -71,9 +71,9 @@ None.
 - **Either order with 2330:** if 2330 is done, add `Button` and `Card`
   nodes to `.ui.ron`; if not, nothing to do (2330 adds both nodes when
   it lands).
-- **Either order with 4132:** if 4132 is done, its nav menu shows each
-  page's picture through `MenuItem::with_picture`; if not, nothing to do
-  (4132 uses the pictures when it lands).
+- **From 4132 (done):** `PageHost`'s nav is a `Menu` of labels alone
+  (`PageHost::with_page`, `crates/ui/src/screens/pages.rs`): give a page a
+  picture there too, shown through `MenuItem::with_picture`.
 
 - **Settled by the cold read:**
   - `Button` and `Card` take plain data in and give a result out, as `menu` does.

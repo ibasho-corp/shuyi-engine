@@ -325,6 +325,13 @@ Before writing one, look for it in the engine:
   hand. Its text keys go in `files/en.ron`: `levels.title`,
   `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
   help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
+- **Pages in a frame that stays** (`shuyi::ui::screens::pages`):
+  `PageHost::new(layout, "key", page)`, `.with_page("key", page)`: a side
+  menu of pages, each an ordinary `Screen` drawn in the `PageLayout`'s
+  region, sized by its buffer. `.with_header(..)` paints what stays, and
+  `.every_frame(..)` runs the simulation whatever page is shown. A page's
+  `Pop` goes back to the page before. Declare each page's `actions`, or
+  the host counts as undeclared.
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
   `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write

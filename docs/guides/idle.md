@@ -49,7 +49,10 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 **The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
 that flips to stay in the frame), `ListCursor`,
 `Ask`, `NameEntry` and the wrapping and column helpers (the
-`shuyi-screen` skill, *The engine's own screens and widgets*). The rest
+`shuyi-screen` skill, *The engine's own screens and widgets*). The frame
+itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
+header that stay while the page beside them, an ordinary screen, swaps,
+with a hook run every frame for the rules' time. The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
 records a `Hit` for each area the pointer can press:
@@ -61,7 +64,6 @@ records a `Hit` for each area the pointer can press:
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
 | Button and pressable card | 4130 |
 | A slot grid for a long list | 4131 |
-| Pages that swap inside a frame whose side menu and header stay | 4132 |
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |

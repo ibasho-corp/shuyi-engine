@@ -330,14 +330,14 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 
 ## The engine's own screens and widgets
 
-Before writing a screen, look for it in the engine. The options screen, key rebinding,
-the layout picker and player profiles are in `shuyi::ui::screens`, and a menu, a list's
-focus, a question box, name entry and word wrap are in `shuyi::ui::widgets`.
+Before writing a screen, look for it in the engine. Options, key rebinding, the layout
+picker and player profiles are in `shuyi::ui::screens`; a menu, a list's focus, a question
+box, name entry and word wrap are in `shuyi::ui::widgets`.
 
 So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
-prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
+prelude. A `PauseMenu` offers Resume and back to the title. A
 `RunOver` says how the run ended, in a title and the lines you give it, and offers play
-again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
+again and back to the title. The stage pushes one when the run ends:
 `RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
 such as `Label::key("over.score").with_arg("score", 12)`.
 
@@ -355,16 +355,32 @@ and the options' rows if it should offer them, `.with_options(option_rows)`; wit
 after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
 ([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
 
-It lists every level, those past the furthest reached dim and not yet open, and Options
-under them when you give the options' rows. Confirm opens a level, and Cancel goes back
-to the screen below. A level's screen pops with `LevelWon(n)` when it's won, and the
-select opens the next level, moves to it, and keeps it in the player's storage
+Levels past the furthest reached are dim and not yet open. A level's screen pops with
+`LevelWon(n)` when it's won, and the select opens the next one and keeps it in the
+player's storage
 ([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
 the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
 and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
-`{Cancel}`). A long list scrolls where the screen has few rows.
+`{Cancel}`).
 
-A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+A side menu and a header that stay while the page beside them changes are a `PageHost`, in
+`shuyi::ui::screens::pages`. Each page is an ordinary screen, drawn in the cells you give:
+
+```rust
+PageHost::new(
+    |console| PageLayout::new((0, 2), Rect::new(14, 2, i32::from(console.cols) - 14, 20)),
+    "hub.farm",
+    Box::new(Farm::new()),
+)
+.with_page("hub.options", Box::new(OptionsScreen::new(option_rows)))
+.with_header(|ctx, buf| paint_totals(ctx, buf))
+.every_frame(|ctx, input| ctx.game.own.advance(input.ticks()))
+```
+
+Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes back
+to the page before, unless the page shown declares it.
+
+A context menu is a `PopupMenu`. Your own action opens it, by a right click or a key: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
@@ -373,9 +389,8 @@ A **widget** is a part of a screen, as a menu is.
 Each takes the game's rows or text, and says what it shows as a view.
 
 Word wrap measures in cells of the screen, with `ctx.widths()`: a Japanese character
-takes two. English breaks at spaces. Japanese has none, so it breaks between any two
-characters, but never before `。` or `、` and never after `「`, as a reader of Japanese
-expects. A key's name filled into a text, such as `Left Shift`, is never split across
+takes two. Japanese has no spaces, so it breaks between any two characters, but never
+before `。` or `、` and never after `「`. A key's name filled into a text, such as `Left Shift`, is never split across
 two lines.
 
 ## A preview for your writer
