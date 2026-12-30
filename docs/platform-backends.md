@@ -583,7 +583,9 @@ prefix) and whether a file picker opens (`file_picker`, with
 debug build when `SHUYI_GRAPHICS` names one, with `with_graphics`), and the
 system's preferred languages, most preferred first (`languages`, with
 `with_languages`, as the system writes them: each read as a tag, what
-doesn't read dropped; a profile has none). A game picks its first language
+doesn't read dropped; a profile has none), and whether the window opened
+filling the screen (`window_mode`, with `with_window_mode`: the Fullscreen
+setting where none is saved; `Windowed` otherwise). A game picks its first language
 from them (`FirstLanguage::System`), so a backend that can ask the system
 says them: `shuyi-app` reads `sys-locale` on a desktop (its
 `system-languages` feature, on by default) and `navigator.languages` on the
@@ -741,9 +743,17 @@ computer's `profiles`), one RON value,
 - At the next launch the window opens at the record's size, clamped to
   320 × 200 and 16384 a side, and in its mode, with no windowed frame
   before fullscreen: the backend starts in that mode, and the loading
-  card's and the errors' frames don't change it. Without a record it
-  opens at the game's `Window` size, windowed. A record that doesn't
-  parse, or of another version, is ignored with one warning.
+  card's and the errors' frames don't change it. A record that doesn't
+  parse, or of another version, is ignored with one warning and counts as
+  none.
+- Without a record it opens at the game's `Window` size, windowed, or
+  filling the screen where the game asks (`Window::with_fullscreen`, off by
+  default). The player's Fullscreen setting, where none is saved, starts at
+  the mode the window opened in (`PlatformFacts::window_mode`), so the
+  options screen tells the truth; leaving fullscreen then gives the game's
+  size, centred. Linux keeps a window and logs one line at the debug level,
+  since under X11 miniquad can't leave fullscreen again. The web, a capture
+  run and `open_window` ignore the wish.
 - Leaving fullscreen puts the window back at its windowed size and where
   it was (on Windows; centred in the screen if it opened fullscreen).
 - The web keeps no record (the page sizes the canvas), and neither does a

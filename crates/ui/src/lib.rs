@@ -126,7 +126,7 @@ pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
 pub use game::{FrameOutput, Game, GameHooks, RawInputEvent, STEP_DT, ScreenHook};
 pub use hurry::HurryClock;
 pub use platform_facts::{
-    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace,
+    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace, WindowMode,
 };
 pub use screen::{FrameInput, Screen, ScreenResult, ScreenStack, Transition};
 

@@ -59,7 +59,7 @@ use crate::watch::{Poller, RealDisk};
 #[cfg(windows)]
 use crate::window::Place;
 use crate::window::{
-    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory,
+    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory, facts_of,
     wanted_fullscreen,
 };
 use crate::{AppConfig, keys, storage};
@@ -157,7 +157,10 @@ impl Macroquad {
         }
         Self {
             player_files: PlayerFiles::new(&storage_at),
-            facts: player_files::facts(facts, &storage_at).with_languages(&languages::system()),
+            facts: facts_of(
+                player_files::facts(facts, &storage_at).with_languages(&languages::system()),
+                opened,
+            ),
             storage_at,
             files: config.files,
             font_png: config.font_png,
