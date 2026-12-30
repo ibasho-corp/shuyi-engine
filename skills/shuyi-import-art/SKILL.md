@@ -61,9 +61,9 @@ and every terrain name the game lacks. The `tileset` module's docs have
 a file.
 
 A tool of the game's own that draws a picture, a placeholder card face
-say, stamps the font's glyphs on it with
-`shuyi_cli::glyph_tiles::stamp_glyphs`: glyphs side by side from any
-pixel, `centred` placing them in a square, and `Clear::Cover` or
+say, stamps the font's glyphs on it with `stamp_glyphs`, of `shuyi-cli`'s
+`glyph_tiles` module: glyphs side by side from any pixel, `centred`
+placing them in a square, and `Clear::Cover` or
 `Clear::Keep` saying whether a clear pixel under one takes its colour or
 stays clear. `Image::set_pixel` writes one pixel.
 
