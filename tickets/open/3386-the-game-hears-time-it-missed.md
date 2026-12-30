@@ -127,9 +127,10 @@ None.
   `Suspend` gives one `Away`, tested on the backend's own gap rule; if
   not, nothing to do (`App` already reports a bare `Resume` when 3012
   lands).
-- **Either order with 2794:** if 2794 is done, the docs page "Time the
-  game missed" covers both facts (`AwayFor` at load, `Away` while
-  running); if not, nothing to do (2794 links this page when it lands).
+- **From 2794 (done):** `AwayFor` at a load is in the book's *The time
+  away* (`site/content/learn/book/saves-and-settings.md`, ADR-0275). The
+  docs page "Time the game missed" covers both facts (`AwayFor` at load,
+  `Away` while running), and the two link each other.
 - **Either order with 2798:** if 2798 is done, its example adds `Away` to
   its gains; if not, nothing to do (2798 uses `Away` when it lands).
 - Session records: the `Away` value is written in the frame's record

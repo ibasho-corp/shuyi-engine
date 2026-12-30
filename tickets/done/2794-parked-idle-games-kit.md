@@ -6,10 +6,10 @@ milestone: "Engine: examples"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2794 — Time away: the seconds a game was closed, as one command
@@ -88,14 +88,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A save loaded 3,600 seconds later gives `AwayFor` of 3,600, capped
+- [x] A save loaded 3,600 seconds later gives `AwayFor` of 3,600, capped
   at the game's limit; one loaded on a clock set back gives 0.
-- [ ] A session record of a load after a time away replays to the same
+- [x] A session record of a load after a time away replays to the same
   hashes, with no clock on the platform that plays it.
-- [ ] A game with no clock (the Harness, the tools) gets 0 seconds.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] A game with no clock (the Harness, the tools) gets 0 seconds.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
@@ -105,69 +105,49 @@ None.
 - Integration: a save written in one run and loaded in the next; the
   record's replay.
 
-## Progress
-
-For the worker that takes this over (E2211's chat was compacted). ADR
-number 0275 and ticket id 2798 are reserved for this branch.
-
-Done:
-
-- The split: this ticket is *Time away*; 2798 (new, parked) is the large
-  number and the example. 3386, 3614, 4129 and 4287 point at it.
-- The code: `crates/core/src/away.rs`; `Ctx::wall_time` and `away_since`;
-  `Platform::wall_time`, `App`'s count (`Wall` in `app.rs`),
-  `FrameRecord.wall`, the headless platform and the Harness; the
-  macroquad and Playdate backends. `shuyi-platform` re-exports `WallTime`,
-  as the backends don't depend on `shuyi-core`.
-- The tests: `crates/platform/src/session/tests/wall.rs`, `away.rs`'s
-  own, the Playdate's `the_time_of_day_is_counted_from_1970`, and the
-  snippets in `site/snippets/src/away.rs`.
-- ADR-0275, `docs/platform-backends.md`, the book's *The time away*,
-  `docs/guides/idle.md`, `docs/modules.*`, a paragraph in the shipped
-  skill `shuyi-test`, `tools/exhaustive.ron`.
-- Run on this commit's code: the tests of `shuyi-core`, `-ui`,
-  `-platform`, `-app` and `-playdate`. One failed, `schemas.rs` (the two
-  types had no JSON Schema); they have it now, and that test alone was run
-  again and passes. Clippy of those five crates, the snippets' tests and
-  clippy, and `cargo fmt` pass.
-
-Next:
-
-1. Look at two edits again: `docs/ROADMAP.md` (the row naming this ticket
-   was changed by hand to name 2798: undo it if `check-docs` or the
-   ticket lint says the bot writes it), and the length of
-   `docs/platform-backends.md`'s lines.
-2. A test that `shuyi-app`'s `wall_time` is after 2020, if one fits
-   (`crates/app/src/backend.rs`); none is written.
-3. Not run yet: `cargo xtask gates --fast`, `docs-rules`, `ticket-lint`,
-   `check-links`, `check-docs`, `check-context` (the skills' byte caps),
-   `api`, `pr-size`, `cargo doc` with `-D warnings`.
-4. The search of the game for the rule touched, then §5 (archive, notes,
-   criteria), the report, `land`, the PR, its Auto-fix, and one
-   CodeRabbit request (it adds an ADR and changes `crates/`).
-
-Say in the notes and the report:
-
-- The Playdate line in `crates/playdate/shim/shim.c` is compiled by
-  nothing here or in CI (no SDK). It follows the SDK's page, which
-  doesn't say if the time is UTC or local.
-
-Coordinated so far:
-
-- 2580: no overlap (its PR #1195 adds to `shuyi-import-art`).
-- 3251: adds `Ctx::frame_widths` and `text_styled_with_spans` to
-  `crates/ui/src/ctx.rs`, away from this ticket's methods; whoever lands
-  second merges `main`.
-- 3205: overlaps only if `skills/shuyi-screen/SKILL.md` is touched: it
-  isn't.
-- 3207: tests only, no overlap. 2766 was told and hasn't answered.
-- Not told, as the conductor asked: 2323, 3811, 3848, 2329, 2152, 2247,
-  2314, 2437, 4630. This ticket adds a module, re-exports and prelude
-  entries to `crates/core/src/lib.rs`, a method to
-  `crates/platform/src/platform.rs` and a field to `session.rs`'s
-  `FrameRecord`.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done as the scope says; the choices are in ADR-0275.
+
+- `shuyi-core` has `WallTime` and `AwayFor` (`away.rs`), in its prelude
+  too. `Platform::wall_time` is a provided method; `App` counts on from its
+  answer by the frame clock and starts anew when the two part by more than
+  a second, and only those readings are in a session record
+  (`FrameRecord::wall`). A game has `Ctx::wall_time` and
+  `Ctx::away_since`; a test, `Harness::set_wall_time`.
+- **Unverified:** the Playdate's line in `crates/playdate/shim/shim.c`
+  (`pd_epoch`) and its call in `src/device/mod.rs` are compiled by nothing
+  here or in CI (no SDK). They follow the SDK's page, which doesn't say
+  whether the time is UTC or local; only differences are used. The rest of
+  the crate is tested on its fake.
+- Not tried: Wurmvor Idle itself. `away_since` gives its load what
+  `clock.rs` reads there, and it keeps its own slices.
+
+Deviations:
+
+- The ticket held the whole idle kit. `BigNum` and the example are 2798,
+  parked (`D-2026-12-16.3`), and 3614, 4129, 4287 and 3386 now name the
+  half they mean.
+- The book's page was at its word cap, so sentences elsewhere on it were
+  tightened to make room, and the cap stays. The advice on slices is in
+  `docs/guides/idle.md` in full.
+
+Follow-ups: 2798
+
+The game: searched for `SystemTime`, `UNIX_EPOCH`, `Date.now`, `wall_time`,
+`WallTime`, `FrameRecord` and `Setup {` in its code. Its clocks are its
+tools' and its music's; it builds neither engine type, so nothing there
+changes.
+
+Behaviour: shuyi-platform: a session record may hold a frame's `wall`, the system's time, which an engine from before it refuses to read
+Behaviour: shuyi-app, shuyi-playdate: a debug build's session record holds the system's time at its start
+
+Playdate: none, a game there does nothing of its own for the time away; `docs/platform-backends.md` says what the backend answers
+
+Coordinated: 3254 (it also edits `site/content/learn/book/saves-and-settings.md`; whoever lands second merges `main`)
+Coordinated: 3251 (it adds other methods to `crates/ui/src/ctx.rs`; whoever lands second merges `main`)
+Coordinated: 3283 (it also edits `crates/ui/src/ctx.rs` and may edit the book; whoever lands second merges `main`)
+Coordinated: 2580 (no overlap)
+Coordinated: 3205 (no overlap: `skills/shuyi-screen` isn't touched)
+Coordinated: 3207 (no overlap: tests only)
+Coordinated: 2766 (told, no answer)

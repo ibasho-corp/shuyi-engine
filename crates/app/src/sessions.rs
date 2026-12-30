@@ -106,6 +106,13 @@ mod tests {
     }
 
     #[test]
+    fn the_systems_time_counts_milliseconds_from_1970() {
+        // The start of 2020 and of 2200: seconds or microseconds are neither.
+        let now = unix_ms();
+        assert!((1_577_836_800_000..7_258_118_400_000).contains(&now));
+    }
+
+    #[test]
     fn a_sessions_file_is_named_for_its_start() {
         assert_eq!(file_name(1_700), "1700.session.ron");
     }

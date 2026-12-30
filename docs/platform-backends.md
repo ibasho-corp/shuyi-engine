@@ -44,8 +44,8 @@ about frames, input, storage and sound don't apply to it.
   is never merged here, not even behind a feature. The engine's part is
   to keep `Platform` small, stable and documented.
 - **`Platform` stays small** (ADR-0040 §7). A backend implements the
-  eight methods below without a default, and may give the rest (`clock`, `wall_time`,
-  `memory` and the heap's), which have defaults. Every method added to
+  eight methods below without a default, and may give the rest (`clock`,
+  `wall_time`, `memory` and the heap's), which have defaults. Every method added to
   `Platform` later has a default, and a device service a backend may lack
   returns an `Option`, as `text_input` does, so a backend written today (a
   private console's) keeps building. The one exception is `facts`

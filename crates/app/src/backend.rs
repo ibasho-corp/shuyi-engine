@@ -757,13 +757,14 @@ impl Platform for Macroquad {
         Some(PerfClock::Real(now_us))
     }
 
-    /// The global heap counter's reading (`shuyi_alloc_count::global`):
-    /// `None` in a release build, or one built with `--cfg
-    /// shuyi_no_heap_count`.
+    /// The system's own time, `Date.now()` on the web.
     fn wall_time(&mut self) -> Option<WallTime> {
         Some(WallTime(crate::sessions::unix_ms()))
     }
 
+    /// The global heap counter's reading (`shuyi_alloc_count::global`):
+    /// `None` in a release build, or one built with `--cfg
+    /// shuyi_no_heap_count`.
     fn memory(&mut self) -> Option<MemoryReading> {
         let counts = global::reading()?;
         let heap = HeapCounts::new(counts.live_bytes)
