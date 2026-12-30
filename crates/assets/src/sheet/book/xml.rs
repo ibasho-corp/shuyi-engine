@@ -58,8 +58,9 @@ impl<'x> Xml<'x> {
                 Event::Eof if self.depth > 0 => {
                     return Err(bad("an element of it is left open"));
                 }
-                Event::Eof => return Ok(None),
-                _ => continue,
+                // No element is given as empty: the reader expands them.
+                Event::Eof | Event::Empty(_) => return Ok(None),
+                Event::Comment(_) | Event::Decl(_) | Event::PI(_) => continue,
             };
             return Ok(Some(item));
         }
@@ -77,7 +78,11 @@ impl<'x> Xml<'x> {
 
     /// Goes on past the end of the element opened at `depth`.
     pub(super) fn leave(&mut self, depth: usize) -> Result<(), Refused> {
-        while !self.left(depth) && self.next()?.is_some() {}
+        while !self.left(depth) {
+            if self.next()?.is_none() {
+                break;
+            }
+        }
         Ok(())
     }
 
