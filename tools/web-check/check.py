@@ -1049,11 +1049,13 @@ def resting(page: Page) -> list[str]:
     frames = step(page, 60)
     ran = [index for index, frame in enumerate(frames) if frame["ran"]]
     failures = []
-    if ran != list(range(ran[0] if ran else 0, 60, 3)):
+    if not ran or ran[0] > 2 or ran != list(range(ran[0], 60, 3)):
         failures.append(f"{len(ran)} of 60 frames ran the game at rest, not one in three")
     early = [frame["paints"] for frame in frames if not frame["ran"] and frame["paints"]]
     if early:
         failures.append(f"{len(early)} frames painted with the resting game not due")
+    if any(frame["ran"] and not frame["paints"] for frame in frames):
+        failures.append("a frame that ran the resting game painted nothing")
     before = picture(page)
     page.keyboard.press("ArrowDown")
     # The rest's next frame reads the key, and the one after it is due at once.
@@ -1061,7 +1063,9 @@ def resting(page: Page) -> list[str]:
     first = woken.index(True) if True in woken else len(woken)
     if first > 2 or not all(woken[first:first + 2]):
         failures.append("the frame after a key pressed at rest waited for the rest's rate")
-    if sum(woken) < 15:
+    # Then the player's cap of 30 holds.
+    after = woken[first + 2:]
+    if not after or any(a == b for a, b in zip(after, after[1:])):
         failures.append(f"{sum(woken)} of 33 frames ran after a key pressed at rest, not every other one")
     if picture(page) == before:
         failures.append("a key pressed at rest changed nothing")

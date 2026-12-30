@@ -44,7 +44,8 @@ A turn game sits still most of the time, and still ran, drew and painted
      not the last frame's: `App` keeps a copy and compares;
    - the game **rests** once the last `after_frames` frames were quiet and
      at most half as many of them changed as the rest shows in that time
-     (10 of 60 by default);
+     (10 of 60 by default). With no cap a frame counts for its time at 60 a
+     second, so a faster display neither rests sooner nor swings;
    - it **wakes** on a frame that isn't quiet, or on the third changed
      frame in a row, and the count starts again.
 3. **Half, so the rate can't swing.** Motion in every frame of the rest

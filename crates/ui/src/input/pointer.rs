@@ -497,6 +497,14 @@ impl Pointer {
         self.at
     }
 
+    /// Forgets the press held and the press a double click waits on, but not
+    /// the pointer's place: for a game resumed from a suspend, in which the
+    /// release may have come unheard.
+    pub(crate) fn let_go(&mut self) {
+        self.press = None;
+        self.first = None;
+    }
+
     /// Forgets the press held (its release is then no click), the press a
     /// double click waits on and the pointer's place: until it moves again
     /// there is no pointer. For a window that lost the focus, which hears

@@ -89,6 +89,8 @@ struct Run {
     platform: HeadlessPlatform,
     controls: Rc<Controls>,
     now: f64,
+    /// The frames a second while it isn't at rest.
+    fps: u16,
 }
 
 impl Run {
@@ -121,16 +123,22 @@ impl Run {
             platform: HeadlessPlatform::new(),
             controls,
             now: 0.0,
+            fps: 60,
         }
     }
 
     /// One frame: the rate it rests at.
     fn frame(&mut self) -> Option<u16> {
-        self.now += 1.0 / f64::from(self.platform.rest().unwrap_or(60));
+        self.now += 1.0 / f64::from(self.platform.rest().unwrap_or(self.fps));
         let _ = self
             .app
             .frame(&mut self.platform, Millis::from_secs_f64(self.now));
         self.platform.rest()
+    }
+
+    fn set_cap(&mut self, cap: FrameCap) {
+        let game = self.app.game_mut().unwrap_or_else(|| panic!("no game"));
+        let _ = game.ctx_mut().request_frame_cap(cap);
     }
 
     fn frames(&mut self, count: usize) -> Vec<Option<u16>> {
@@ -332,6 +340,35 @@ fn a_clip_of_twenty_frames_a_second_never_rests() {
     assert_eq!(run.frames(600), [None; 600]);
 }
 
+/// With no cap a display of 144 frames a second, or a machine of 1,000,
+/// changes neither how long a game is left alone nor what counts as moving.
+#[test]
+fn with_no_cap_a_rest_takes_as_long_at_any_rate() {
+    for fps in [60, 144, 1000] {
+        let mut run = Run::new(Rest::DEFAULT);
+        run.fps = fps;
+        run.set_cap(FrameCap::Off);
+        run.controls.every_ms.set(Some(50));
+        assert_eq!(run.frames(3000), vec![None; 3000], "{fps}");
+        run.controls.every_ms.set(None);
+        let mut run = Run::new(Rest::DEFAULT);
+        run.fps = fps;
+        run.set_cap(FrameCap::Off);
+        run.until_rest();
+        assert!((0.95..1.1).contains(&run.now), "{fps}: {}", run.now);
+    }
+}
+
+/// A frame shown again rests no faster than a cap set since.
+#[test]
+fn a_frame_shown_again_rests_under_the_cap_of_now() {
+    let mut run = Run::new(Rest::DEFAULT);
+    run.until_rest();
+    run.set_cap(FrameCap::Fps(15));
+    run.app.present_again(&mut run.platform);
+    assert_eq!(run.platform.rest(), Some(15));
+}
+
 #[test]
 fn a_game_left_alone_slows_though_it_moves_until_the_next_input() {
     let policy = Rest::DEFAULT.with_idle(Duration::from_secs(30), 30);
@@ -525,7 +562,7 @@ proptest! {
         let mut counter = Counter::default();
         let rests: Vec<bool> = frames
             .iter()
-            .map(|&(quiet, changed)| counter.frame(quiet, changed, after, limit))
+            .map(|&(quiet, changed)| counter.frame(quiet, changed, WHOLE_FRAME, after, limit))
             .collect();
         prop_assert_eq!(rests, by_the_rule(&frames, usize::from(after), limit));
     }

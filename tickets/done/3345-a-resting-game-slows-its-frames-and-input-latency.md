@@ -307,6 +307,11 @@ Deviations:
   two neighbouring numbers. `with_after_frames` sets the count.
 - **A key, button or pointer press held keeps the game awake**
   (`Game::holds_input`): its repeats give no event of their own.
+- **With no cap a frame counts for its time at 60 a second**, not as one of
+  60: at 144 frames a second 60 frames are 0.4 s, in which a clip of 20
+  frames a second passed for a still picture, rested, woke and rested again.
+- **A pointer press held as a game is suspended is let go at the resume**, as
+  a key is: its release can come unheard, and the game would never rest.
 - **A load never rests.** The errors of a failed one do, and a game paused
   without focus.
 - **`input_us` ends at the start of the next frame**, when the swap is over,
@@ -337,6 +342,8 @@ Size: 2,240 counted lines, about 400 of them 4627's until #1210 merges, and the 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 
 Behaviour: shuyi-ui, shuyi-platform, shuyi-app: a game rests by default: after 60 frames with no input and a picture that hardly changes it shows 20 frames a second until input, a system event or steady motion, so its `dt` is about 50 ms there and an idle clip may show 50 ms late. `const REST: Rest = Rest::NEVER;` in its `GameSettings` turns it off.
+
+Behaviour: shuyi-ui: a pointer press held as the game is suspended is let go at the resume, so its release after it is no click.
 
 Behaviour: shuyi-cli: a frame's perf line has `input_us` after a frame that read input, and `run --perf`'s summary has `input` (null with none) and names it in its line for people.
 

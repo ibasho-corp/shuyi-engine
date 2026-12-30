@@ -52,7 +52,7 @@ changes what the game does, so a run plays the same with them on.
    `paint` (the window), `present` (waiting for the next frame: a
    high one is a frame that was early). `input` spreads how long a press
    took from the frame that read it to the screen, null with no input in
-   the run. `spans` names the five spans
+   the frames kept. `spans` names the five spans
    with the most time. `perf.jsonl` has every frame as a line, oldest
    first; `file` is its path.
 
@@ -109,7 +109,7 @@ counts the rest in `spans_dropped`. `heap` is left out where the heap
 isn't counted, and `input_us` (the latency of what the frame before
 read) where that frame read no input. In its window a game at rest shows
 20 frames a second (`GameSettings::REST`), so there a `present_us` near
-50,000 with no input is a rest, not a stutter.
+50,000 with no input may be a rest (`Pacing::resting`), not a stutter.
 
 ## A running build
 

@@ -1038,13 +1038,9 @@ impl<G: GameData> App<G> {
             Phase::Loading { .. } => {}
             Phase::Running(game) => {
                 let background_cap = self.background_cap();
-                present_tagged(
-                    platform,
-                    game,
-                    self.look,
-                    self.resting.rate(),
-                    background_cap,
-                );
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.rate_under(cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
             Phase::Failed(errors) => platform.present(&errors_frame(errors, self.resting.rate())),
         }

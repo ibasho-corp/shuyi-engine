@@ -24,6 +24,9 @@ const WAKING_CHANGES: u8 = 3;
 /// The frames a second no cap counts as, for the changes a rest allows.
 const UNCAPPED_FPS: u32 = 60;
 
+/// What a frame counts towards a rest, in [`Counter`]'s units.
+const WHOLE_FRAME: u64 = 1_000;
+
 /// The game's rest, a frame at a time.
 #[derive(Debug)]
 pub(super) struct Resting {
@@ -62,6 +65,11 @@ impl Resting {
     /// it again.
     pub(super) fn rate(&self) -> Option<u16> {
         self.rate
+    }
+
+    /// The same under `cap`, which may have changed since that frame.
+    pub(super) fn rate_under(&self, cap: FrameCap) -> Option<u16> {
+        self.rate.map(|fps| Rest::held(fps, cap))
     }
 
     /// A frame that shows what the last did, whatever happens in it (a
@@ -154,7 +162,10 @@ impl Resting {
         if let Some(fps) = self.policy.fps {
             let fps = Rest::held(fps, cap);
             let limit = most_changes(after, fps, cap);
-            if self.counter.frame(quiet, changed, after, limit) {
+            if self
+                .counter
+                .frame(quiet, changed, weight(time, cap), after, limit)
+            {
                 rates[0] = Some(fps);
             }
         }
@@ -213,12 +224,23 @@ fn most_changes(after: u16, fps: u16, cap: FrameCap) -> usize {
     usize::try_from(most).unwrap_or(usize::MAX)
 }
 
+/// What a frame that came `time` after the last counts under `cap`: one
+/// frame, or with no cap its part of one at 60 a second, so a rest starts
+/// no sooner on a faster display, nor takes quick motion for a still picture.
+fn weight(time: Duration, cap: FrameCap) -> u64 {
+    if cap.limit().is_some() {
+        return WHOLE_FRAME;
+    }
+    let part = time.as_micros() * u128::from(UNCAPPED_FPS) / 1_000;
+    u64::try_from(part).map_or(WHOLE_FRAME, |part| part.min(WHOLE_FRAME))
+}
+
 /// The rule: a rest starts once the last `after` frames since the last wake
 /// were quiet and few of them changed, and ends on a frame that isn't quiet
 /// or on the third changed frame in a row shown at rest.
 #[derive(Debug, Default)]
 struct Counter {
-    /// The quiet frames since the last wake.
+    /// The quiet frames since the last wake, in [`WHOLE_FRAME`]ths.
     quiet: u64,
     /// Which of the last of them changed, by their count.
     changes: VecDeque<u64>,
@@ -227,10 +249,10 @@ struct Counter {
 }
 
 impl Counter {
-    /// A frame, `quiet` or not, whose picture `changed` or not: whether the
-    /// game is at rest in it, resting after `after` frames of which at most
-    /// `limit` changed.
-    fn frame(&mut self, quiet: bool, changed: bool, after: u16, limit: usize) -> bool {
+    /// A frame, `quiet` or not, whose picture `changed` or not, that counts
+    /// `weight` ([`weight`]): whether the game is at rest in it, resting after
+    /// `after` frames of which at most `limit` changed.
+    fn frame(&mut self, quiet: bool, changed: bool, weight: u64, after: u16, limit: usize) -> bool {
         if !quiet {
             *self = Self::default();
             return false;
@@ -243,15 +265,16 @@ impl Counter {
             *self = Self::default();
             return false;
         }
-        self.quiet += 1;
+        self.quiet += weight;
         if changed {
             self.changes.push_back(self.quiet);
         }
-        let before = self.quiet.saturating_sub(u64::from(after));
+        let after = u64::from(after) * WHOLE_FRAME;
+        let before = self.quiet.saturating_sub(after);
         while self.changes.front().is_some_and(|&frame| frame <= before) {
             self.changes.pop_front();
         }
-        let rests = self.quiet >= u64::from(after) && self.changes.len() <= limit;
+        let rests = self.quiet >= after && self.changes.len() <= limit;
         if rests {
             self.changes.clear();
             self.resting = Some(0);
