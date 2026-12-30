@@ -275,6 +275,10 @@ fn it_measures_at_the_players_text_size() {
     large.preview_settings(|s| s.text_size = 1);
     large.use_text_size(large.game.console());
     assert_eq!((small.glyph_scale(), large.glyph_scale()), (1, 2));
+    // Three lines of 16 in a room a pixel too short: cut to two.
+    let lines = TextLabel::new(Label::Text("AB AB AB".into()), TextStyle::new(id));
+    assert_eq!(measured(&large, &lines, (20, 48)), (20, 48));
+    assert_eq!(measured(&large, &lines, (20, 47)), (20, 32));
     let black = Rgb::new(0, 0, 0);
     let mut label = TextLabel::new(Label::Text("AB AV A".into()), TextStyle::new(id));
     label.style.outline = Some(black);
