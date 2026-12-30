@@ -242,6 +242,9 @@
                 // Its fields are private, set by `LevelSelect::new`, `with_options`
                 // and `kept_as`: no game builds one by literal (4123).
                 "shuyi_ui::screens::levels::LevelSelect",
+                // Its fields are private, set by `PageHost::new` and its `with_`
+                // methods: no game builds one by literal (4132).
+                "shuyi_ui::screens::pages::PageHost",
                 // Its one field is private, set only by the frame that drew the
                 // run: no game builds one by literal (2334).
                 "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",
