@@ -146,6 +146,34 @@ as they are, and add v2_first.ron:
 Its last line is the new file, ready to copy. Never change an old file: it stands for the
 saves players have.
 
+### The time away
+
+{% newcomer(to="games", topic="time while the game is closed") %}
+In some games things go on while the player is gone: herbs grow, a mine digs. The
+program isn't running then, so nothing counts. At the next start the game looks at how
+long it was closed, and adds what was made in that time.
+{% end %}
+
+Rules never read a clock, so the time away reaches them as a command with the seconds in
+it:
+
+{{ snippet(file="src/away.rs", anchor="away_rules") }}
+
+The game keeps `ctx.wall_time()`, the system's time, in its save. At the load,
+`ctx.away_since(written, limit)` gives the whole seconds since as an `AwayFor`: at most
+your limit, and 0 if the clock was set back:
+
+{{ snippet(file="src/away.rs", anchor="away") }}
+
+{{ snippet(file="src/away.rs", anchor="test_away") }}
+
+- Apply the command once, then save again, or the next load counts the hours twice.
+- A test has no clock, so 0 seconds away, until `h.set_wall_time(...)`. A [session
+  record](@/learn/book/testing.md#recording-a-session) holds the time and plays back the
+  same.
+- Work the gains out from the count, as `Bed` does, or spend the hours in slices over
+  several frames: all in one frame would stop the picture.
+
 ### What made it
 
 A record or a save may also say what made it, with `shuyi_core::Made`: the engine's
@@ -160,12 +188,10 @@ A game with levels needn't write that save at all. The engine's level select,
 from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
 second list of levels under a key of its own.
 
-It writes when a level is won, and only a level further than the one kept. A save of
-another version, or one that doesn't parse, reads as no progress: the first level open.
-A read that fails writes nothing, as the save it couldn't read may hold a further level.
-A write that fails loses only the progress, and the select logs it as a warning in the
-`storage` category. To read it yourself, for a title that says how far the player got,
-`LevelProgress::furthest(&ctx.storage, "progress")`.
+It writes when a level is won, and only a further one. A save of another version, or one
+that doesn't parse, reads as no progress. After a failed read it writes nothing, as the
+save may hold a further level; a failed write is a warning in the log's `storage`
+category. A title reads it with `LevelProgress::furthest(&ctx.storage, "progress")`.
 
 ## Settings
 
@@ -174,9 +200,8 @@ volume for each sound group, whether voices play, the frame cap, the layout of k
 language) and the game's own. The sound groups are `master` over everything, `music`, `sfx` and
 `voice` under it, and `ui`, the menus' sounds, under `sfx`; each volume goes from 0 to
 100 on a loudness curve, so every step sounds like the same change. `ctx.volume(MUSIC)`
-reads one. A game whose players read the number as a share of full volume says
-`volume_curve: Linear` in its audio manifest: then 20 plays at 20% of full, 1 at 1%,
-and 100 at full, for every group.
+reads one. With `volume_curve: Linear` in the audio manifest, the number is a share of
+full volume instead: 20 plays at 20%.
 
 A game adds groups of its own in its audio manifest (`audio.ron`), each under a parent
 (`master` if it names none) and with the volume a new player starts at; an entry may set
@@ -264,13 +289,12 @@ them in `GameSettings::from_old_ron`. A game with its own settings also writes a
 ### The language, motion and the window
 
 The language the player reads is a setting of the profile too: `settings.language`,
-which is `None` until they pick one. Until then, each start shows the game's language
-that fits the system's, else the language the game is written in. That is the default
-answer of `GameData::first_language`, `FirstLanguage::System`; `FirstLanguage::Source`
-always starts in the game's own language, and `FirstLanguage::Fixed(tag)` in one
-language (a build that ships one). `OptionRow::language()` is its row, each language
-shown by its own name ("Português"), and every screen changes at once. Restore defaults
-keeps it, so nobody is switched to a language they can't read.
+`None` until they pick one. Until then, each start shows the game's language that fits
+the system's, else the one the game is written in: `GameData::first_language` answers
+`FirstLanguage::System`. `FirstLanguage::Source` always starts in the game's own
+language, and `FirstLanguage::Fixed(tag)` in one. `OptionRow::language()` is its row,
+each language shown by its own name ("Português"), and every screen changes at once.
+Restore defaults keeps it, so nobody is switched to a language they can't read.
 
 Three settings are for players who need the screen to move or flash less:
 `settings.motion` (`Motion::Full` or `Reduced`), `settings.shake_strength` (0 to 100)
@@ -282,13 +306,14 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 `OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
+`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
 
-What the game does while its window has no focus is the game's choice, not the player's:
-a constant of its `GameSettings`. By default it runs on, with sound. A game that
-pauses or goes quiet says so in its `impl GameSettings`:
+What the game does while its window has no focus is the game's choice, not the player's.
+By default it runs on, with sound. To pause or go quiet, it says so in its
+`impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
-Paused, the game shows its last frame until
-the player comes back, and the time away makes no steps. Muted, its music keeps its
+Paused, the game shows its last frame and makes no
+steps. Muted, its music keeps its
 place. `Background` is in the prelude. A game on the short path, whose
 settings are `()`, says it on its `BasicGame`:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
@@ -354,8 +379,7 @@ this build can read, and which it would write over.
 {% end %}
 
 A **save bundle** packs several entries of the storage into one text file, stamped with
-what made it (`Made`), and reads one back with a verdict per entry before anything is
-written. It is in `shuyi::ui::storage::bundle`:
+its `Made`, and reads one back with a verdict per entry. It is in `shuyi::ui::storage::bundle`:
 
 - `write_bundle(storage, made, keep)` writes the keys `keep` keeps, in key order, so the
   same saves always give the same text;
@@ -410,9 +434,8 @@ SaveBundle(
 )
 ```
 
-Reading it back gives each save as the game wrote it, byte for byte. A save the player
-changed by hand, with spaces or `// comments`, comes back as the same value written
-compactly, and its `FormatCheck` reads it as any other.
+Reading it back gives each save byte for byte. One the player changed by hand, with
+spaces or `// comments`, comes back as the same value written compactly.
 
 `shuyi import backup.ron` reads a bundle file and says what it holds, or where a broken
 one is broken.
@@ -438,19 +461,18 @@ for each saved type with a test of its own ([above](#a-changed-save)).
 earlier read failed and the game began afresh: then it writes over the save. Keep the one
 you read with.
 
-**A bad key.** A storage key takes only lowercase letters, digits, `_` and `-`, at most
-64 long. `storage.write` answers with an error for any other. So a player's name is no
-key: name your keys in code, and keep the name inside the save.
+**A bad key.** `storage.write` answers with an error for a key that isn't
+[one](#storage). So a player's name is no key: keep it inside the save.
 
 **Two games with one id.** The player's saves are kept under the game's id
 ([chapter 9](@/learn/book/targets-and-export.md#who-the-game-is)), so two games left on
 the placeholder `com.example.…` id share them. `cargo shuyi check --target` warns of it.
 
 **On the web.** A player who clears their browser's site data loses their saves, as
-`localStorage` belongs to the browser. So on the web, as anywhere, a game must handle
+`localStorage` belongs to the browser. So a game must handle
 `Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
-play on, as on a full disk.
+play on.
 
 ## Check yourself
 

@@ -54,6 +54,7 @@ void pd_error(const char* text)
 // --- time -------------------------------------------------------------------
 
 unsigned int pd_millis(void) { return pd->system->getCurrentTimeMilliseconds(); }
+unsigned int pd_epoch(unsigned int *millis) { return pd->system->getSecondsSinceEpoch(millis); }
 float pd_elapsed(void) { return pd->system->getElapsedTime(); }
 
 // --- buttons ----------------------------------------------------------------

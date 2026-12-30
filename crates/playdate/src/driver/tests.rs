@@ -242,6 +242,15 @@ fn the_facts_hold_the_devices_language_japanese_english_or_none() {
 }
 
 #[test]
+fn the_time_of_day_is_counted_from_1970() {
+    let sdk = FakeSdk::default();
+    sdk.set_epoch_millis(86_400_250);
+    // The second day of 2000, at a quarter of a second past midnight.
+    let day_two = shuyi_platform::WallTime(946_771_200_250);
+    assert_eq!(Playdate::new(sdk).wall_time(), Some(day_two));
+}
+
+#[test]
 fn the_facts_are_the_profiles() {
     let platform = Playdate::new(FakeSdk::default());
     let facts = platform.facts();

@@ -382,6 +382,10 @@ impl GameSettings for () {
 /// Everything an options screen sets: the engine's settings and the
 /// game's. The defaults are a new player's.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting the player turns on or off by itself: no state they make up together"
+)]
 pub struct Settings<S: GameSettings> {
     /// How fast dialogue text is revealed.
     pub text_speed: TextSpeed,
@@ -430,6 +434,11 @@ pub struct Settings<S: GameSettings> {
     /// [`GENTLE_FLASH`](crate::frame::flash::GENTLE_FLASH) strong. On or
     /// off, no more than three flashes start in any one second.
     pub flashing: bool,
+    /// Whether the frame's top-right corner shows the frames a second the
+    /// platform measured (`60 fps`), for a player who reports that the game
+    /// runs badly. Off until the player turns it on
+    /// ([`OptionRow::show_frame_rate`](crate::screens::options::OptionRow::show_frame_rate)).
+    pub show_frame_rate: bool,
     /// The game's own settings.
     pub game: S,
 }
@@ -449,6 +458,7 @@ impl<S: GameSettings> Default for Settings<S> {
             motion: Motion::Full,
             shake_strength: MAX_SHAKE_STRENGTH,
             flashing: true,
+            show_frame_rate: false,
             game: S::default(),
         }
     }
@@ -539,6 +549,7 @@ mod tests {
         assert_eq!(s.motion, Motion::Full);
         assert_eq!(s.shake_strength, 100);
         assert!(s.flashing);
+        assert!(!s.show_frame_rate);
         assert_eq!(s.game, Prefs::default());
     }
 

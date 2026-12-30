@@ -17,9 +17,9 @@ type FrameInput = crate::screen::FrameInput<Action>;
 const PC: ConsoleSpec = ConsoleSpec::text(100, 32);
 
 /// The place of the music volume among the toy's rows.
-const MUSIC_ROW: usize = 5;
+const MUSIC_ROW: usize = 6;
 /// Restore defaults: the last of the toy's rows.
-const RESTORE_ROW: usize = 14;
+const RESTORE_ROW: usize = 15;
 
 /// `s` painted on [`PC`].
 fn painted(s: &OptionsScreen, c: &ToyCtx) -> GlyphBuffer {
@@ -135,7 +135,7 @@ fn the_question_on_leaving_takes_the_pointer_and_the_rows_under_it_none() {
     let buf = painted(&s, &c);
     // Colors, clicked: changed as Confirm changes it.
     let theme = c.settings().theme;
-    s.update(&mut c, &pointer(&buf, ROWS, grid_item(4, 0), How::Click));
+    s.update(&mut c, &pointer(&buf, ROWS, grid_item(5, 0), How::Click));
     assert_ne!(c.settings().theme, theme);
     s.update(&mut c, &FrameInput::new(vec![Action::Cancel], 0.0, vec![]));
     assert_eq!(s.leaving(), Some(LeaveChoice::Back));
@@ -205,8 +205,8 @@ fn a_click_that_opens_a_question_or_a_screen_ends_the_frames_input() {
     s.update(&mut c, &clicked_row(&buf, 0, &[]));
     assert_eq!(c.settings().text_speed, speed);
     assert_eq!(s.asking(), Some("options.question.restore"));
-    // The Key bindings row, the twelfth, opens its screen.
+    // The Key bindings row, the thirteenth, opens its screen.
     let mut s = OptionsScreen::new(toy::option_rows);
-    let t = s.update(&mut c, &clicked_row(&buf, 11, &[]));
+    let t = s.update(&mut c, &clicked_row(&buf, 12, &[]));
     assert!(matches!(t, Transition::Push(_)), "{t:?}");
 }

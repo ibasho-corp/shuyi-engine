@@ -92,9 +92,9 @@ None.
   suffix table for a compact style), and a separator or suffix glyph the
   font lacks; the pack may write an ASCII fallback.
 - No floats anywhere (the formatter works on `i64` and scaled `i64`).
-- **Either order with 2794:** if 2794 is done, `BigNum` passes through
+- **Either order with 2798:** if 2798 is done, `BigNum` passes through
   `::compact-short` and scientific notation as an `Arg` of its own; if
-  not, nothing to do (2794 adds its `BigNum` argument to this path when
+  not, nothing to do (2798 adds its `BigNum` argument to this path when
   it lands).
 
 - **Settled by the cold read:**
