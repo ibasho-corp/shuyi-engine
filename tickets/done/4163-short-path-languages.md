@@ -195,7 +195,7 @@ by `check` and `lang-status`.
   paragraphs lose words said elsewhere.
 - No ADR: this follows ADR-0036 (the short path's parts) and ADR-0007.
 
-**For the merges with three finished branches.** None has this ticket's code.
+**For the merges with three finished branches**, read and not built. None has this ticket's code.
 
 - 4162 (#1213) gives `BasicData`, `BasicGame` and `BasicTools` a settings type
   `P`. Git conflicts in `crates/ui/src/basic.rs`, `crates/platform/src/basic.rs`
@@ -207,7 +207,7 @@ by `check` and `lang-status`.
   parts that grow in *When a game outgrows the short path* needs no line for
   languages: the page has *Add a language*. The page's word cap has 2 words
   left here: the merge has to cut some.
-- 2558 (#1218) merges with no conflict and compiles, but its
+- 2558 (#1218) merges with no conflict (read, not built), but its
   `BasicTools::importers` reads `en.ron` with `Ron::<English>`: `import` would
   pass a broken message that the game refuses. Make it `EnglishRon::new()`.
 - 3811 (#1224) conflicts in `crates/ui/src/basic.rs` and
