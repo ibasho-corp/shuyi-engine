@@ -69,6 +69,10 @@ use shuyi_platform::Millis;
 /// the game has loaded there is nothing to play.
 type Sound = PlayerDevice<InHouse>;
 
+/// The most sound files that arrived late loaded in one frame, as each is decoded
+/// whole on the game's thread.
+const LATE_SOUNDS: usize = 2;
+
 /// The macroquad backend.
 pub(crate) struct Macroquad {
     /// Where the storage is.
@@ -115,10 +119,14 @@ pub(crate) struct Macroquad {
     text_input: Option<Box<dyn TextInput>>,
     /// Whether [`start`](Self::start) has run.
     started: bool,
+    /// How many of the game's sound files are still on their way.
+    sounds_waiting: usize,
     /// Where the game runs: this build's target's facts.
     facts: PlatformFacts,
     /// The frame cap the last frame presented asked for, and its serial.
     frame_cap: (FrameCap, u32),
+    /// Its cap for a window without focus, if it had none.
+    background_cap: Option<FrameCap>,
     /// The input of frames that didn't run the game, for the next that
     /// does (`hold_input`, on the web).
     held: Held,
@@ -183,7 +191,9 @@ impl Macroquad {
             sound: Sound::new(InHouse::default()),
             text_input: config.text_input.take(),
             started: false,
+            sounds_waiting: 0,
             frame_cap: (FrameCap::DEFAULT, 0),
+            background_cap: None,
             held: Held::default(),
             #[cfg(feature = "link")]
             link_input: Vec::new(),
@@ -209,6 +219,12 @@ impl Macroquad {
     /// The frame cap the last frame presented asked for, and its serial.
     pub(crate) fn frame_cap(&self) -> (FrameCap, u32) {
         self.frame_cap
+    }
+
+    /// The last frame presented's cap for a window without focus: `None`
+    /// with the focus, or with no such cap.
+    pub(crate) fn background_cap(&self) -> Option<FrameCap> {
+        self.background_cap
     }
 
     /// Reads the input and the system's events of a frame that doesn't run
@@ -245,8 +261,18 @@ impl Macroquad {
         )
         .await;
         self.sound.set_player(player);
+        self.sounds_waiting = self.sound.load_waiting(sounds, 0).await;
         self.pads = Some(PadInput::new(data.keymap_def().stick));
         self.started = true;
+    }
+
+    /// Loads the sound files that have arrived since [`start`](Self::start),
+    /// at most [`LATE_SOUNDS`] a call, which `run_app` makes once a frame:
+    /// nothing once none is waited for, as where every file is there at the start.
+    pub(crate) async fn load_waiting(&mut self, sounds: &Files<'static>) {
+        if self.sounds_waiting > 0 {
+            self.sounds_waiting = self.sound.load_waiting(sounds, LATE_SOUNDS).await;
+        }
     }
 
     /// Asks the browser about every sound file the loaded `game` names that
@@ -654,6 +680,7 @@ impl Platform for Macroquad {
 
     fn present(&mut self, frame: &Frame<'_>) {
         self.frame_cap = (frame.frame_cap, frame.frame_cap_serial);
+        self.background_cap = frame.background_cap;
         self.pointed.0 = Pointed::of(frame);
         if let Some(wanted) = wanted_fullscreen(frame)
             && wanted != self.fullscreen

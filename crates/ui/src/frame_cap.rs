@@ -173,13 +173,14 @@ pub enum CapStatus {
 
 /// What the platform reports of its pacing, before each frame
 /// ([`Game::set_pacing`](crate::Game::set_pacing)): the cap it applied and
-/// its serial, whether it asked for vsync, and the frames a second it
-/// measured. Built with [`Pacing::new`]; the rest is assigned.
+/// its serial, whether it asked for vsync, the frames a second it
+/// measured, and whether the cap is the background's. Built with [`Pacing::new`]; the rest is assigned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Pacing {
-    /// The cap applied.
+    /// The cap applied: the player's, or the background's while the window
+    /// has no focus ([`background`](Self::background)).
     pub cap: FrameCap,
     /// The serial the cap came with: the latest the platform was handed.
     pub serial: u32,
@@ -189,6 +190,11 @@ pub struct Pacing {
     /// The frames a second it measured: a rolling average, 0 before it has
     /// measured.
     pub fps: u16,
+    /// Whether [`cap`](Self::cap) is the background's
+    /// ([`Background::frame_cap`](crate::settings::Background::frame_cap)),
+    /// in place of the player's higher one, as the window has no focus.
+    #[serde(default)]
+    pub background: bool,
 }
 
 impl Pacing {
@@ -200,6 +206,7 @@ impl Pacing {
             serial,
             vsync: false,
             fps: 0,
+            background: false,
         }
     }
 }
@@ -252,12 +259,26 @@ mod tests {
         assert_eq!(ron::from_str::<FrameCap>("Off"), Ok(FrameCap::Off));
     }
 
+    /// A session record written before `Pacing` said `background` reads.
+    #[test]
+    fn a_report_written_before_the_background_reads() {
+        let old = "(cap:Fps(30),serial:2,vsync:true,fps:29)";
+        let mut want = Pacing::new(FrameCap::Fps(30), 2);
+        want.vsync = true;
+        want.fps = 29;
+        assert_eq!(ron::from_str::<Pacing>(old), Ok(want));
+        want.background = true;
+        let new = ron::to_string(&want).unwrap();
+        assert_eq!(ron::from_str::<Pacing>(&new), Ok(want));
+    }
+
     #[test]
     fn a_report_starts_unmeasured() {
         let pacing = Pacing::new(FrameCap::Off, 3);
         assert_eq!((pacing.cap, pacing.serial), (FrameCap::Off, 3));
         assert!(!pacing.vsync);
         assert_eq!(pacing.fps, 0);
+        assert!(!pacing.background);
         assert_eq!(CapRequest::new(4).serial(), 4);
     }
 }

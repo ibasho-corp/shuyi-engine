@@ -19,7 +19,8 @@
 //! A shipped build reads its files from the pack a release export bakes
 //! beside the program, [`pack_beside_program`] (ADR-0110): on the web the
 //! page streams it, the game started once its index has arrived (ADR-0128
-//! §2), and the backend hands the game the rest between frames.
+//! §2), and the backend hands the game the rest between frames. A sound that
+//! arrives after the game has started plays from then on.
 //!
 //! Every program reserves a field a closed build's overlay writes its
 //! recipient's code into (`shuyi export --recipient`, ADR-0118), which
@@ -691,6 +692,8 @@ async fn run<G: GameData>(
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
     backend::tag_decodes();
+    // Dropped after everything below, so after what it logs on the way out.
+    let mut last_line = LastLine(None);
     let crash_storage = storage_at.clone();
     crash::install(config.crash, move || crash_storage.open());
     let panic_at = crash::panic_at_frame(config.crash);
@@ -750,7 +753,10 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
-        if !platform.started() {
+        if platform.started() {
+            // The sounds the page brought since (the web).
+            platform.load_waiting(&config.sounds).await;
+        } else {
             let voice_dir = voice_dir.as_deref().unwrap_or_default();
             start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
         }
@@ -759,10 +765,25 @@ async fn run<G: GameData>(
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
             kept.save_at_quit(&app);
             platform.save_window();
+            last_line.0 = app.quit_cause().map(log_sink::End::from);
             break;
         }
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
+    }
+}
+
+/// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
+/// it: why it ended, once it is set.
+struct LastLine(Option<log_sink::End>);
+
+impl Drop for LastLine {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            log_sink::end(log_sink::End::Panic);
+        } else if let Some(why) = self.0 {
+            log_sink::end(why);
+        }
     }
 }
 
@@ -831,6 +852,7 @@ fn frame_or_crash<G: GameData>(
         });
         crash::add_record(record.ok().flatten());
     }
+    log_sink::end(log_sink::End::Panic);
     std::process::exit(101);
 }
 
@@ -850,11 +872,13 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
         (None, None::<String>)
     };
     let no_folder = dir.is_none() && !cfg!(target_arch = "wasm32");
-    let in_use = log_sink::install(
+    // A capture run writes no last line: it isn't a player's run.
+    let in_use = log_sink::install_for_run(
         config.storage_name,
         config.crash.game_version,
         dir,
         filter.as_deref(),
+        keeps_window_record(),
     );
     if no_folder {
         log::warn!(target: "platform", "no data folder, so no log file");
@@ -871,9 +895,10 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
 /// paces to `app` (on the web the report goes before each frame that runs).
 fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) {
     let (cap, serial) = platform.frame_cap();
+    let background = platform.background_cap();
     #[cfg(target_arch = "wasm32")]
-    pacing::web::set_cap(cap, serial);
-    pacer.set_cap(cap, serial);
+    pacing::web::set_cap(cap, serial, background);
+    pacer.set_cap(cap, serial, background);
     if cfg!(target_arch = "wasm32") {
         return;
     }
