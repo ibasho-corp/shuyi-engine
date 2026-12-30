@@ -195,6 +195,7 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         ),
         OptionRow::fullscreen(),
         OptionRow::frame_cap(),
+        OptionRow::show_frame_rate(),
         OptionRow::new(
             "options.row.theme",
             RowValue::choice(

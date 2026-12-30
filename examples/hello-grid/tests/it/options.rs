@@ -32,6 +32,7 @@ fn the_options_have_the_settings_key_bindings_and_restore() {
         [
             "options.row.text_speed",
             "options.row.frame_cap",
+            "options.row.show_frame_rate",
             "options.row.look",
             "options.row.scale",
             "options.row.key_bindings",
@@ -70,7 +71,7 @@ fn the_frame_rate_is_kept_on_leaving_and_saved() {
 #[test]
 fn the_map_look_is_kept_on_leaving_saved_and_drawn_with() {
     let mut h = title(0);
-    h.keys("Down Enter Down Down Right");
+    h.keys("Down Enter Down Down Down Right");
     assert_eq!(h.ctx().settings().game.look, MapLook::Tiles);
     assert!(h.snapshot().contains("Tiles"));
     // Not saved yet: leaving asks; Keep keeps it.
@@ -105,7 +106,7 @@ fn the_text_speed_is_the_engines_own_row() {
 #[test]
 fn a_key_rebound_on_the_key_bindings_screen_works_once_it_is_left() {
     let mut h = title(0);
-    h.keys("Down Enter Down Down Down Down Enter");
+    h.keys("Down Enter Down Down Down Down Down Enter");
     assert_eq!(h.screens(), ["title", "options", "key_bindings"]);
     // Confirm's first key, the fifth row: capture, then `c`.
     h.keys("Down Down Down Down Enter c");
