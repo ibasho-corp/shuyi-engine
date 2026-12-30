@@ -103,28 +103,6 @@ the current turn (`set_turn`).
 - Integration: the Harness test.
 - Snapshot: widget and screen.
 
-## Progress
-
-- Code, tests, pictures, book, skill and completion notes are done and
-  committed; the ticket is already in `tickets/done/`. Delete this section
-  before the next push (the ticket lint fails a done ticket that keeps it).
-- Passed: `gates --fast` on the archive commit; clippy of `shuyi-ui` and
-  `shuyi-cli` with `toy`; `cargo test -p shuyi-ui`; `check-book`,
-  `check-links`, `docs-rules`.
-- Next: `cargo test -p shuyi-cli` (only the two `message_log` pictures
-  ran); `cargo xtask api` (not finished; run it alone, it takes long, and
-  add a `Breaking:` line if it asks); `RUSTDOCFLAGS="-D warnings" cargo doc
-  -p shuyi-ui --no-deps` (after the `wrap.rs` link fix, expect only the
-  `raster` links in `frame.rs` and `frame/blend.rs`, not touched here:
-  check they also fail on main, or pass with features).
-- Then push (explicit refspec; origin has 479e986a0, the later commits are
-  local), report, `shuyi-crew land 2766`, open the PR, set its auto-fix,
-  watch the checks, journal `ended-unfinished --waits merge`.
-- 3251 rewrites the body of `text/wrap.rs` and lands after this: don't edit
-  `wrap.rs` further. 2329 (PR #1194) lands first: merge main after it.
-  Keep both sides with 3205, 3254, 3283 and 3387 (skill, book, budgets).
-  Add 3283 and 3387 to the `Coordinated:` lines.
-
 ## Completion notes
 
 Done: `shuyi_ui::message_log` (`MessageLog`, `LogLine`, `LogEntry`,
@@ -163,3 +141,5 @@ skill and the chapter; whichever lands second merges).
 Coordinated: 3251 (this builds `StyledText::wrap`; 3251 rewrites its body
 so keys are never split, and lands after).
 Coordinated: 3254 (separate bullets in `shuyi-screen`).
+Coordinated: 3283 and 3387 (separate additions in the skill, the chapter and
+the book budgets; whichever lands second merges and keeps both sides).
