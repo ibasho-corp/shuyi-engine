@@ -744,3 +744,81 @@ proptest! {
         let _ = SaveBundleRon.decode(&AssetPath::new("x.ron"), &bytes, &DecodeCx::new());
     }
 }
+
+#[test]
+fn the_engines_keys_read_as_this_build_writes_them() {
+    use crate::ctx::GameData;
+    let mut c = crate::toy::ctx();
+    c.change_settings(|s| s.fullscreen = true)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let checks = engine_checks(c.game.keymap_def());
+    let settings = c.settings().to_ron();
+    let keys = crate::input::PlayerKeys::<crate::toy::Action>::default().to_ron();
+    let layout = c.game.keymap_def().first_layout().unwrap_or_else(|| panic!("a layout"));
+    for (key, text) in [
+        ("settings", settings.as_str()),
+        // A record with the game's name before it, as an older one.
+        ("settings", "Settings(fullscreen:true)"),
+        ("keybindings", keys.as_str()),
+        ("layout", layout.name()),
+        ("tips_seen", "one\ntwo"),
+    ] {
+        assert_eq!(checks.check(key, text), Verdict::Ready, "{key}: {text}");
+    }
+    assert_eq!(checks.check("garden", "()"), Verdict::Unknown);
+}
+
+#[test]
+fn the_engines_keys_of_another_version_or_broken_are_told_apart() {
+    use crate::ctx::GameData;
+    let c = crate::toy::ctx();
+    let checks = engine_checks(c.game.keymap_def());
+    for (key, text, verdict) in [
+        ("settings", "(version:9)", incompatible(9, 1)),
+        ("settings", "(version:1)", Verdict::Ready),
+        ("settings", "(fullscreen:3)", Verdict::Unreadable),
+        ("settings", "broken", Verdict::Unreadable),
+        ("keybindings", "(version:9,layouts:{})", incompatible(9, 2)),
+        ("keybindings", "(version:0,layouts:{})", incompatible(0, 2)),
+        ("keybindings", "(layouts:{})", Verdict::Unreadable),
+        ("keybindings", "broken", Verdict::Unreadable),
+        ("keybindings", "(version:2,layouts:5)", Verdict::Unreadable),
+        ("layout", "Sideways", Verdict::Unreadable),
+    ] {
+        assert_eq!(checks.check(key, text), verdict, "{key}: {text}");
+    }
+}
+
+fn incompatible(found: u32, wants: u32) -> Verdict {
+    Verdict::Incompatible { found, wants }
+}
+
+/// A save whose older version this build still reads.
+#[derive(Deserialize)]
+#[expect(dead_code, reason = "read by serde")]
+struct Garden {
+    version: u32,
+    #[serde(default)]
+    rows: u32,
+}
+
+impl SaveFormat for Garden {
+    const NAME: &str = "Garden";
+    const VERSION: u32 = 3;
+}
+
+#[test]
+fn a_format_check_reads_each_version_in_its_range() {
+    let check = FormatCheck::<Garden>::new(|_| true).reading(2..=3);
+    for (text, verdict) in [
+        ("(version:2)", Verdict::Ready),
+        ("(version:3,rows:4)", Verdict::Ready),
+        ("(version:1)", incompatible(1, 3)),
+        ("(version:4)", incompatible(4, 3)),
+        ("(version:2,rows:\"x\")", Verdict::Unreadable),
+    ] {
+        assert_eq!(check.check("garden", text), verdict, "{text}");
+    }
+    let only = FormatCheck::<Garden>::new(|_| true);
+    assert_eq!(only.check("garden", "(version:2)"), incompatible(2, 3));
+}

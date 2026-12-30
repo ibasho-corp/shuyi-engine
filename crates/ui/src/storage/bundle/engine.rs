@@ -16,13 +16,12 @@ use crate::tips::TIPS_SEEN_KEY;
 const LAYOUT_KEY: &str = "layout";
 
 /// The newest version of the engine's settings record this build reads.
-/// Today's record names none, which is version 0.
+/// Today's record names none.
 const SETTINGS_RECORD_VERSION: u32 = 1;
 
 /// The version a record names, whatever else it holds.
 #[derive(Deserialize)]
 struct Version {
-    #[serde(default)]
     version: u32,
 }
 
@@ -76,7 +75,8 @@ fn ready_if(reads: bool) -> Verdict {
 }
 
 /// The version `text` names before anything else is read of it: a record,
-/// with a name before it or none.
+/// with a name before it or none. `None` for one that names none, or
+/// isn't a record.
 fn version(text: &str) -> Option<u32> {
     let named = |c: char| c.is_ascii_alphanumeric() || c == '_';
     let record = text.trim_start().trim_start_matches(named).trim_start();
@@ -104,7 +104,7 @@ fn keys<A: ActionSet>(keymap: &KeymapDef<A>, text: &str) -> Verdict {
             wants: PLAYER_KEYS_VERSION,
         },
         // A file of key bindings always names its version.
-        Some(0) | None => Verdict::Unreadable,
+        None => Verdict::Unreadable,
         Some(_) => {
             let (keys, warnings) = PlayerKeys::<A>::from_ron(text, keymap);
             ready_if(warnings.is_empty() || keys != PlayerKeys::default())

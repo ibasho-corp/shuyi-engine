@@ -160,7 +160,7 @@ None.
 
 ## Progress
 
-- Steps 1-3 done (`ProfileStore::of`/`entries`, `storage/export.rs`, `engine_checks`, `FormatCheck::reading`, `Offered` moved into `shuyi_ui`, `UiAction::{Export, Import, OpenFolder}` with ADR-0277 to write). Next: the screen (step 4), tests, ADR, docs.
+- Steps 1-4 done with tests (screen builders, place line, help, snapshot). Next: ADR-0277, docs (skill, book), completion notes, gates, report, land.
 - Shared files (other runs): `skills/shuyi-screen/SKILL.md` (3205, 2766), `saves-and-settings.md` (2794, 3283); each only adds.
 
 ## Completion notes
