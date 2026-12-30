@@ -348,9 +348,9 @@ dependencies = [
 
 [[package]]
 name = "shuyi-crew"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59ed2419002d8ba32782bcbe92bf1c5106d4535a1a5fa4f4e643b02f8f073ef6"
+checksum = "9a1a0dfbee934295615576b6d328e1a688e73a26ef8d882d40a9cbe622c74a78"
 dependencies = [
  "ctrlc",
  "ron",
@@ -365,9 +365,9 @@ dependencies = [
 
 [[package]]
 name = "shuyi-crew-plan"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7a456f93faa7e9ec8eec84e15ddf14be0a5df454d412612f07b15fd571f23e8"
+checksum = "3d36a13dcb85a1b8dce09704009b378c9186aa9dba4682394bee5e84d782d62d"
 dependencies = [
  "serde",
 ]

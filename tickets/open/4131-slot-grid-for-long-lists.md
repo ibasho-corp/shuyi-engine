@@ -26,7 +26,7 @@ completed:
 3. *(No friction review: a missing feature.)*
 4. **The generic shape:** no widget lays out a long list of one-cell
    entries in columns. `ListCursor` (`crates/ui/src/widgets/list.rs:38`)
-   is one column; 2354 plans a two-dimensional cursor; 2759 (parked
+   is one column; 2354's `GridCursor` is the two-dimensional cursor; 2759 (parked
    behind 2746 and 2142) is about items that take several cells in a
    fixed bag. `grid_item(row, col)` (`crates/ui/src/frame/hit.rs:87`)
    names a grid's hits already. The scroll marks are painted by
@@ -63,10 +63,8 @@ None.
   on the slot that had it, if it is still shown.
 - `paint_scroll_marks` becomes public, with its doc.
 - New public types follow ADR-0039.
-- **Either order with 2354:** if 2354 is done, `SlotGrid` moves its
-  focus with 2354's grid cursor; if not, it keeps a row-and-column
-  cursor of its own, and 2354 moves it onto the grid cursor with the
-  name grid and the key bindings screen.
+- **From 2354 (done):** `SlotGrid` moves its focus with `GridCursor`
+  (`crates/ui/src/widgets/grid_cursor.rs`).
 - **Either order with 3614:** if 3614 is done, its idle part's second
   page lists its upgrades in a `SlotGrid`; if not, nothing to do (3614
   uses the grid when it lands).
@@ -91,7 +89,7 @@ into a new ticket.
 
 ## Implementation steps
 
-1. Read `ListCursor`, 2354's plan, `grid_item`, `paint_scroll_marks`
+1. Read `ListCursor`, `GridCursor`, `grid_item`, `paint_scroll_marks`
    and the menu's painter.
 2. Write `SlotGrid`, `SlotView` and the glyph painter, painting the rows
    in view only.

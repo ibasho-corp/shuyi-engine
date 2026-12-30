@@ -4547,6 +4547,18 @@ release and putting it back after:
   `shuyi-server` say what a client can do, and that a server isn't for the
   open internet.
 
+## 2026-12-23: finished tickets run their CI side by side
+
+Source: Nick, on a course of several tickets:
+
+> "make this a standing rule idc about landing one at a time that part is
+> fine-ish but the checks should at least be able to run in parallel"
+
+**Rule:** `D-2026-12-23.4` (process, crew) Finished tickets of a course run
+their CI side by side, one pull request each. Only the merge may go one at a
+time. `shuyi-crew.ron` lands with `host_checks` (ticket 4740), and `cargo
+xtask crew-pin --check` fails without it.
+
 ## 2026-12-24: a new game's lock file and the release's own text join 0.1.0
 
 Source: Nick. Asked "Add 4055 and 4704 before the release?":
@@ -4710,3 +4722,18 @@ named.
 **Rule:** `D-2026-12-27.1` (releases, networking) 2654 is in 0.1.1, and the
 release (4727) waits for it. `D-2026-12-26.1`'s condition holds for it: a
 game made on 0.1.0 still works with no edit.
+
+## 2026-12-28: every pull request is watched by Shuyi Crew
+
+Source: Nick, on the watch of pull requests, beside the rule of 2026-12-23
+that finished tickets run their CI side by side:
+
+> "Update your project settings to enforce the crew watcher and in crew
+> 0.4.0 it will be default on."
+
+**Rule:** `D-2026-12-28.1` (process, crew) Every pull request of the engine's
+is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and
+`pr_wait`, by which it hears each change, and `pr_ready`, whose answer alone
+calls one ready (ticket 4740). `cargo xtask crew-pin --check` fails without
+any of them. Shuyi Crew turning its watcher on by default is planned for its
+0.4.0, which isn't released; the engine's profile doesn't wait for it.

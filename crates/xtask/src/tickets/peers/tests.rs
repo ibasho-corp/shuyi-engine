@@ -572,6 +572,7 @@ struct Fake {
 
 fn ok(stdout: &str) -> Ran {
     Ran {
+        code: None,
         ok: true,
         stdout: stdout.to_string(),
         stderr: String::new(),
@@ -580,6 +581,7 @@ fn ok(stdout: &str) -> Ran {
 
 fn failed(stderr: &str) -> Ran {
     Ran {
+        code: None,
         ok: false,
         stdout: String::new(),
         stderr: stderr.to_string(),
