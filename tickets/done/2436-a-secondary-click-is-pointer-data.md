@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2436 — The pointer reports a right click on a hit area as data, as it does the primary click, with no action bound
@@ -90,21 +90,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `Harness::right_click` on an entry gives `secondary_clicked` that
+- [x] `Harness::right_click` on an entry gives `secondary_clicked` that
       entry's hit on the frame of the release, and `clicked` stays `None`.
-- [ ] A right press on one row let go on another gives `None`, and so does
+- [x] A right press on one row let go on another gives `None`, and so does
       one let go outside the frame.
-- [ ] A press and a release in one frame still give the click.
-- [ ] A middle click gives neither.
-- [ ] A primary press held during a whole right click still ends in its own
+- [x] A press and a release in one frame still give the click.
+- [x] A middle click gives neither.
+- [x] A primary press held during a whole right click still ends in its own
       `clicked`, with the repeats it has today.
-- [ ] A screen that declares no action opens a `PopupMenu` with a right
+- [x] A screen that declares no action opens a `PopupMenu` with a right
       click (a Harness test).
-- [ ] A game that binds `Cancel` to `MouseRight` still cancels.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A game that binds `Cancel` to `MouseRight` still cancels.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -115,10 +115,29 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`PointerInput::secondary_clicked` is read by `Pointer::frame_after` from
+`Down` and `Up` of `Key::MouseRight`, with a press of its own beside the
+primary's (ADR-0274, amending ADR-0213 §1). The book's `actions.md` and
+`games-and-screens.md`, the `shuyi-input` skill and the doc of
+`Harness::right_click` say so. No guide changes: no direction, module or
+move is added.
+
+Deviations:
+
+- `PointerInput::held` is the primary press's alone, as the Scope's "apart"
+  asks. So the docs say a shift-click is read from it, and a modifier with a
+  secondary click from the frame's held actions.
+- A frame whose pointer has left still answers when it has a secondary
+  click, as a tap's frame keeps its `clicked`. The property test names that
+  one case.
+- The backend changes after all: a right press whose release `shuyi-app`
+  makes up on a focus loss would count as a click, so it sends
+  `PointerLeft` before that release.
+- `pointer.rs` joins `shuyi.ron`'s `key_files`: reading the right button's
+  events is part of the key pipeline, and the gesture it gives names no key.
+
+Behaviour: shuyi-ui: a frame with a secondary click whose pointer has left answers a `PointerInput` from `Pointer`, where it answered none.
+
+Behaviour: shuyi-app: a window that loses focus with the right button held sends `PointerLeft` before the key's release, so that release is no click.
+
+Follow-ups: none
