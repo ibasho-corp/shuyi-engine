@@ -257,7 +257,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// What [`formats`](Self::formats) was given, to add to a set that
     /// starts from other formats than [`format_set`](Self::format_set)'s.
-    pub fn added_formats(&self) -> Option<fn(&mut Formats) -> Result<(), RegisterError>> {
+    pub fn added_formats(&self) -> Option<AddFormats> {
         self.formats
     }
 
