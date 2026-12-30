@@ -1564,7 +1564,7 @@ already. In each table the tickets the audit valued most come first.
 | 4171 | A game paused without focus still takes the files changed on disk, so a hot reload shows beside the editor |
 | 4172 | run --watch reloads a short-path game's sounds: a saved .sfx.ron, sound file or audio.ron is heard at its next play |
 | 4173 (done) | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
-| 4174 | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
+| 4174 (done) | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
 | 4175 | A web game's music starts without the browser decoding the whole track first: the release build proves each track and voice clip, and the page compares a checksum |
 | 4176 | A voice clip a screen keeps is loaded once: one that fails isn't loaded again each frame, and one that is stopped or said again stays loaded |
 | 4177 | However many sound effects play, music and voice lines find a mixer voice, and the least important effect is dropped, not the newest |
@@ -1968,12 +1968,12 @@ What the same game, now Tarrowby Idle
 | --- | --- |
 | 2436 (done) | The pointer reports a right click on a hit area as data, with no action bound |
 | 3885 | A game's text may be split over several files, each replaced alone |
-| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
 | 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
-| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |
 | 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
 | 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
 | 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
