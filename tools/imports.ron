@@ -104,6 +104,10 @@
             why: "a table of the game's own kind read from CSV or TSV rows (`Csv<T, R>`), behind the assets' `csv` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
+            path: "shuyi::assets::sheet",
+            why: "a table of the game's own kind read from a sheet of an XLSX or ODS workbook (`Workbook<T, R>`), behind the assets' `workbook` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
+        ),
+        (
             path: "shuyi::assets::palette",
             in: ["examples/hello-grid", "site/snippets/src/screens.rs"],
             why: "the palette file, which a game's loading and its tools read: no screen names it",
@@ -252,6 +256,11 @@
                 "skills/shuyi-screen",
             ],
             why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, and the contract a widget of the game's own implements (the book's seed ring), named by their module in the screens that show them and the pages that list them",
+        ),
+        (
+            path: "shuyi::ui::layout",
+            in: ["site/snippets/src/frame.rs", "skills/shuyi-screen"],
+            why: "the rows and columns that place a screen's widgets, named by their module in a screen that lays itself out, as the widgets are: `Node`, `Style` and `Length` are too general for a prelude",
         ),
         (
             path: "shuyi::ui::screens",

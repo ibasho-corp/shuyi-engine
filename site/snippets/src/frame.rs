@@ -9,6 +9,7 @@
 //! its shore, by a mask. And one white seed picture drawn in each plot's
 //! colour, a spark added over it and a shadow multiplied under it. And a
 //! widget of the game's own, a ring of seed bags, beside the engine's menu.
+//! And a shop laid out in rows and columns.
 
 use shuyi::assets::font::FontTable;
 use shuyi::assets::image::{ImageId, Picture};
@@ -25,6 +26,7 @@ use shuyi::ui::frame::{
     Blend, Layer, MaskId, Masking, Overlay, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
     TextRunId,
 };
+use shuyi::ui::layout::{Edges, Layout, Length, Node, NodeKey, Style, layout_widgets};
 use shuyi::ui::widgets::{
     Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput, WidgetKindError,
     WidgetKinds,
@@ -408,6 +410,34 @@ pub fn paint_row<G: GameData>(widgets: &[Box<dyn Widget<G>>], ctx: &Ctx<G>, buf:
 }
 // ANCHOR_END: widget_kinds
 
+// ANCHOR: layout
+/// The shop's sign.
+const SIGN: NodeKey = NodeKey(0);
+/// The menu of what it sells.
+const GOODS: NodeKey = NodeKey(1);
+/// The ring of seed bags.
+const BAGS: NodeKey = NodeKey(2);
+
+/// Where the shop's parts go in `room`: a sign over the goods, and the
+/// bags beside them in all the width that is left.
+pub fn shop<G: GameData>(
+    ctx: &Ctx<G>,
+    room: Size,
+    goods: &dyn Widget<G>,
+    bags: &dyn Widget<G>,
+) -> Layout {
+    let rest = Style::row().with_width(Length::Fill);
+    let shelf = Node::new(
+        Style::row().with_gap(2),
+        vec![Node::widget(GOODS), Node::widget(BAGS).styled(rest)],
+    );
+    let sign = Node::leaf(Size { w: 9, h: 1 }).keyed(SIGN);
+    let page = Style::column().with_padding(Edges::all(1)).with_gap(1);
+    let tree = Node::new(page, vec![sign, shelf]);
+    layout_widgets(ctx, &tree, room, &[(GOODS, goods), (BAGS, bags)])
+}
+// ANCHOR_END: layout
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
@@ -470,6 +500,22 @@ mod tests {
         assert_eq!(row(2), " │ Buy   │                            ");
     }
     // ANCHOR_END: test_widget
+
+    // ANCHOR: test_layout
+    #[test]
+    fn the_shop_fits_its_console_and_a_narrow_one_cuts_the_bags() {
+        let h = game().harness();
+        let goods = Menu::new(vec![MenuItem::new("Buy"), MenuItem::new("Leave")]);
+        let places = shop(h.ctx(), Size { w: 48, h: 8 }, &goods, &ring());
+        assert_eq!(places.rect(SIGN), Rect::new(1, 1, 46, 1));
+        assert_eq!(places.rect(GOODS), Rect::new(1, 3, 9, 4));
+        assert_eq!(places.rect(BAGS), Rect::new(12, 3, 35, 4));
+        assert_eq!(places.overflows(), []);
+
+        let narrow = shop(h.ctx(), Size { w: 30, h: 8 }, &goods, &ring());
+        assert_eq!(narrow.overflows(), [BAGS]);
+    }
+    // ANCHOR_END: test_layout
 
     /// A ring of three bags, the first in front.
     fn ring() -> SeedRing {

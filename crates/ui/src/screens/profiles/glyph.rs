@@ -15,7 +15,7 @@
 //! them. A game's own painter records the same.
 
 use super::RowKind;
-use super::view::{ActionsView, ProfilesView, RowView};
+use super::view::{ActionsView, PlaceView, ProfilesView, RowView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
@@ -27,6 +27,8 @@ use crate::widgets::ask;
 use crate::widgets::name_entry::glyph::{
     TYPING_HEIGHT, grid_height, paint_grid_in, paint_typing_in,
 };
+use shuyi_assets::font::CellWidths;
+use shuyi_assets::lang::text_width;
 
 /// The panel's top and width, in cells; it is centred on the buffer's
 /// width (and no wider than it) and as tall as its rows ([`panel`]).
@@ -39,6 +41,32 @@ const LABEL_DX: i32 = 4;
 const MARK_DX: i32 = 24;
 /// Width of the name boxes (no wider than the buffer).
 const NAME_BOX_W: i32 = 46;
+
+/// Cells kept clear beside the place line, both ends together.
+const PLACE_SIDES: usize = 4;
+
+/// The place line on at most `width` cells: the label and the path, the
+/// path losing characters from its start (`…` in their place) if they
+/// don't fit.
+fn place_line(place: &PlaceView, width: usize, widths: &CellWidths) -> String {
+    let PlaceView { label, path } = place;
+    let room = width.saturating_sub(text_width(label, widths) + 1);
+    if text_width(path, widths) <= room {
+        return format!("{label} {path}");
+    }
+    // From the path's end back, each character measured once, in the
+    // cells the `…` leaves (one or two of them).
+    let room = room.saturating_sub(widths.of_char('…'));
+    let (mut start, mut used) = (path.len(), 0);
+    for (i, c) in path.char_indices().rev() {
+        used += widths.of_char(c);
+        if used > room {
+            break;
+        }
+        start = i;
+    }
+    format!("{label} …{}", &path[start..])
+}
 
 /// The panel for `rows` rows on `buf`: the border, a blank row above and
 /// below them, and one between the profiles and the row that adds one.
@@ -88,6 +116,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         let width = Rect::new(panel.x + 1, y, panel.w - 2, 1);
         buf.hit_cells(width, WidgetKey::default(), i);
         y += 1;
+    }
+
+    if let Some(place) = &view.place {
+        // Two rows over the help line, under any box that is open.
+        let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
+        let line = place_line(place, width, buf.widths());
+        print_centered(buf, i32::from(buf.height()) - 3, &line, dim, black);
     }
 
     if let Some(message) = &view.message {
@@ -228,6 +263,7 @@ mod tests {
             deleting: None,
             message: None,
             help: "help".into(),
+            place: None,
         }
     }
 
@@ -357,5 +393,44 @@ mod tests {
         // Its title is the panel's, as before.
         let top = panel(1, &buf).y;
         assert!(row(&buf, top).contains("Profile"), "{}", row(&buf, top));
+    }
+
+    #[test]
+    fn a_wide_ellipsis_leaves_the_line_in_its_cells() {
+        let widths = CellWidths::wide(['…']);
+        let place = PlaceView::new("Saves:", "abcdefghij".repeat(3));
+        // 20 cells: the label and a space take 7, the `…` 2.
+        let line = place_line(&place, 20, &widths);
+        assert_eq!(line, "Saves: …jabcdefghij");
+        assert_eq!(text_width(&line, &widths), 20);
+    }
+
+    #[test]
+    fn a_box_over_the_folder_line_covers_it() {
+        let c = ctx();
+        let mut v = view(vec![profile("Mei", true, true)]);
+        v.place = Some(PlaceView::new("Saves:", "C:/farm".repeat(20)));
+        let items = (0..26).map(|_| MenuItem::keyed("profile.action.rename"));
+        v.actions = Some(ActionsView {
+            title: "Mei".to_owned(),
+            menu: Menu::new(items.collect::<Vec<MenuItem<()>>>()).view(),
+        });
+        let line = row(&painted(&c, &v), 29);
+        assert!(line.contains("║          ║"), "{line}");
+    }
+
+    #[test]
+    fn a_long_folder_is_cut_from_the_left_to_fit() {
+        let c = ctx();
+        let mut v = view(vec![profile("Mei", true, true)]);
+        let path = format!("C:/{}/farm", "deep".repeat(40));
+        v.place = Some(PlaceView::new("Saves:", path));
+        let buf = painted(&c, &v);
+        let line = row(&buf, 29);
+        assert!(line.starts_with("Saves: …"), "{line}");
+        assert!(line.ends_with("/farm"), "{line}");
+        assert_eq!(line.chars().count(), 96);
+        v.place = Some(PlaceView::new("Saves:", "C:/farm"));
+        assert_eq!(row(&painted(&c, &v), 29), "Saves: C:/farm");
     }
 }

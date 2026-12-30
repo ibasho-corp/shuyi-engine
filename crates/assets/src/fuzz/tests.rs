@@ -32,6 +32,8 @@ const GAMES: &[(&str, &str)] = &[
     ("table", "ron"),
     ("table", "json"),
     ("table", "csv"),
+    ("table", "xlsx"),
+    ("table", "ods"),
     ("terrain tiles", "terrain-tiles"),
     ("picture set", "picture-set"),
     ("part set", "parts"),

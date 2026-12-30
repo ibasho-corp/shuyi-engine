@@ -51,7 +51,7 @@ None of them checks that every widget can be reached.
   (`crates/ui/src/screen.rs`), focus included: Hello, Grid's controls
   test says so (`examples/hello-grid/tests/it/controls.rs`, line 49).
   Giving the focus back after an overlay needs nothing new.
-- **Planned:** 2329 solves a tree of `Node`s into a `Layout`, a map from
+- **From 2329 (done):** `shuyi_ui::layout` solves a tree of `Node`s into a `Layout`, a map from
   each `NodeKey` to its rectangle, in whole cells or pixels, `no_std`;
   it says nothing about focus. 2330 builds a `DocScreen` from a
   `.ui.ron` that "hands focus between menus with the UI actions", with
@@ -59,7 +59,7 @@ None of them checks that every widget can be reached.
 
 **Why it matters.** On a pad, the Steam Deck and the Playdate there is
 no pointer to fall back on, and ADR-0008 §3 wants the default controls
-to reach all content. Once 2329 and 2330 put widgets side by side (a
+to reach all content. Once 2330 puts widgets side by side (a
 shop's list and its buy panel, an inventory beside a
 character's stats, tabs over a page), each direction must pick the next
 widget, and without this each screen hand-codes it. A list beside a

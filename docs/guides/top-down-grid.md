@@ -58,6 +58,11 @@ All of it is in the default engine: no module to turn on.
 - **Zones of control.** `reachable_with_stops` takes which tiles end a
   move when entered, and `walk_cost` checks a path the player draws tile
   by tile: its cost, or the step where it goes wrong and why.
+- **Who could strike here.** `ThreatPlanner` answers it for a piece on
+  each tile the cursor visits, and `ThreatAreas` for every piece where it
+  stands, with all the danger in one `union`. Each foe is searched once,
+  and again only when the piece would be in its way. The game's own search
+  says how a foe moves.
 - **Timers in turns**, `Countdown` and `Every` (`timer`): a foe that waits
   two turns, a door that opens every third.
 - **Bots** that play the rules to the end (`bots`): a random one, a
