@@ -84,7 +84,7 @@ pub mod tick;
 
 pub use app::{
     App, Card, CrashRecord, FrameOutcome, GameHash, Load, LoadInSteps, LoadStep, Loader, LookOf,
-    Progress, Setup, Start, SystemHook,
+    Progress, QuitCause, Setup, Start, SystemHook,
 };
 pub use app_info::{AppInfo, WindowIcon};
 pub use arrivals::Arrivals;

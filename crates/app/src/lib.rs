@@ -691,6 +691,8 @@ async fn run<G: GameData>(
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
     backend::tag_decodes();
+    // Dropped after everything below, so after what it logs on the way out.
+    let mut last_line = LastLine(None);
     let crash_storage = storage_at.clone();
     crash::install(config.crash, move || crash_storage.open());
     let panic_at = crash::panic_at_frame(config.crash);
@@ -759,10 +761,25 @@ async fn run<G: GameData>(
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
             kept.save_at_quit(&app);
             platform.save_window();
+            last_line.0 = app.quit_cause().map(log_sink::End::from);
             break;
         }
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
+    }
+}
+
+/// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
+/// it: why it ended, once it is set.
+struct LastLine(Option<log_sink::End>);
+
+impl Drop for LastLine {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            log_sink::end(log_sink::End::Panic);
+        } else if let Some(why) = self.0 {
+            log_sink::end(why);
+        }
     }
 }
 
@@ -831,6 +848,7 @@ fn frame_or_crash<G: GameData>(
         });
         crash::add_record(record.ok().flatten());
     }
+    log_sink::end(log_sink::End::Panic);
     std::process::exit(101);
 }
 
@@ -850,11 +868,13 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
         (None, None::<String>)
     };
     let no_folder = dir.is_none() && !cfg!(target_arch = "wasm32");
-    let in_use = log_sink::install(
+    // A capture run writes no last line: it isn't a player's run.
+    let in_use = log_sink::install_for_run(
         config.storage_name,
         config.crash.game_version,
         dir,
         filter.as_deref(),
+        keeps_window_record(),
     );
     if no_folder {
         log::warn!(target: "platform", "no data folder, so no log file");

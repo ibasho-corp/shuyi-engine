@@ -1620,3 +1620,137 @@ fn the_crank_being_docked_reaches_the_games_context() {
     let _ = app.frame(&mut p, Millis(17));
     assert!(!running(&app).ctx().crank_docked);
 }
+
+#[test]
+fn the_quit_says_whether_the_game_asked_or_the_window_closed() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    assert_eq!(app.quit_cause(), None);
+    p.push_system(SystemEvent::QuitRequested);
+    assert_eq!(app.frame(&mut p, Millis(16)), FrameOutcome::Quit);
+    assert_eq!(app.quit_cause(), Some(QuitCause::Window));
+    assert!(app.has_quit());
+
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = HeadlessPlatform::new();
+    p.push_input(&press(Key::Escape));
+    assert_eq!(app.frame(&mut p, Millis(0)), FrameOutcome::Quit);
+    assert_eq!(app.quit_cause(), Some(QuitCause::Game));
+    // A close that comes after changes nothing.
+    p.push_system(SystemEvent::QuitRequested);
+    let _ = app.frame(&mut p, Millis(16));
+    assert_eq!(app.quit_cause(), Some(QuitCause::Game));
+}
+
+/// The warnings of a stop `app` has logged, each as its frame and text.
+fn stops(app: &App<Toy>) -> Vec<(u32, String)> {
+    app.log()
+        .lines()
+        .filter(|line| line.text.starts_with("the game stopped"))
+        .inspect(|line| {
+            assert_eq!(
+                (line.level, line.category),
+                (LogLevel::Warn, LogCategory::Platform)
+            );
+        })
+        .map(|line| (line.frame, line.text.clone()))
+        .collect()
+}
+
+#[test]
+fn a_frame_more_than_two_seconds_late_warns_at_most_once_a_minute() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = HeadlessPlatform::new();
+    let mut at = |app: &mut App<Toy>, ms| {
+        let _ = app.frame(&mut p, Millis(ms));
+    };
+    at(&mut app, 0);
+    at(&mut app, 2_000);
+    assert_eq!(stops(&app), []);
+    at(&mut app, 5_000);
+    let first = (
+        3,
+        "the game stopped: 3.0 seconds between two frames".to_owned(),
+    );
+    assert_eq!(stops(&app), core::slice::from_ref(&first));
+    // Ten more in the minute say nothing.
+    for n in 1..=10 {
+        at(&mut app, 5_000 + n * 3_000);
+    }
+    assert_eq!(stops(&app), [first]);
+    at(&mut app, 64_999);
+    assert_eq!(stops(&app).len(), 1);
+    at(&mut app, 68_000);
+    assert_eq!(stops(&app).len(), 2);
+}
+
+#[test]
+fn a_stop_counts_from_a_minute_after_the_last_warning_and_past_two_seconds() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = HeadlessPlatform::new();
+    let mut at = |app: &mut App<Toy>, ms| {
+        let _ = app.frame(&mut p, Millis(ms));
+    };
+    at(&mut app, 0);
+    at(&mut app, 2_001);
+    assert_eq!(stops(&app).len(), 1);
+    // A second short of a minute after that warning, then the minute.
+    at(&mut app, 59_000);
+    assert_eq!(stops(&app).len(), 1);
+    at(&mut app, 62_001);
+    assert_eq!(stops(&app).len(), 2);
+}
+
+#[test]
+fn a_stop_without_focus_or_over_a_resume_says_nothing() {
+    for away in [
+        [SystemEvent::FocusLost, SystemEvent::FocusGained],
+        [SystemEvent::Suspend, SystemEvent::Resume],
+    ] {
+        let [leave, back] = away;
+        let (game, _) = steps_game();
+        let mut app = App::running(game);
+        let mut p = HeadlessPlatform::new();
+        let _ = app.frame(&mut p, Millis(0));
+        p.push_system(leave.clone());
+        let _ = app.frame(&mut p, Millis(16));
+        let _ = app.frame(&mut p, Millis(3_016));
+        p.push_system(back.clone());
+        let _ = app.frame(&mut p, Millis(6_016));
+        assert_eq!(stops(&app), [], "{leave:?}");
+        let _ = app.frame(&mut p, Millis(9_016));
+        assert_eq!(stops(&app).len(), 1, "{back:?}");
+    }
+    // Both between two frames: the frame just after counts none.
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    p.push_system(SystemEvent::FocusLost);
+    p.push_system(SystemEvent::FocusGained);
+    let _ = app.frame(&mut p, Millis(3_000));
+    assert_eq!(stops(&app), []);
+}
+
+#[test]
+fn the_load_is_no_stop() {
+    let start: Start<Toy> = Start::new(
+        Card::text("A toy"),
+        |toy: &Toy| toy.look(),
+        |setup| Ok(toy::game_on(setup.ctx(toy::first_launch()))),
+    );
+    let mut app = App::new(start);
+    let mut p = HeadlessPlatform::new();
+    for ms in [0, 3_000, 6_000] {
+        let _ = app.frame(&mut p, Millis(ms));
+    }
+    assert!(app.game().is_some());
+    assert_eq!(stops(&app), []);
+    let _ = app.frame(&mut p, Millis(9_000));
+    assert_eq!(stops(&app).len(), 1);
+}

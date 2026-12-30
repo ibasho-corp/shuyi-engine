@@ -977,6 +977,25 @@ the level, the target and the text. It goes to:
   `console.warn`, `console.info` and `console.debug`;
 - **a crash report's last lines** ([Panics](#panics)).
 
+A run of `run_app` ends its file with a line of its own, written past the
+filter and the caps (a capture run writes none):
+
+```text
+   83.400 f4980 INFO  platform: the run ended: the window was asked to close
+```
+
+Its seconds and frame are how long the run was. The reason is `the game
+quit` (`App::quit_cause`), `the window was asked to close` or `a panic`.
+Its first line ends with `, says how it ends`, and the next start, finding
+such a file without the last line, logs one warning: that run was killed,
+lost its power or stopped in a way the engine can't see, or is still open in
+another window.
+
+A frame that starts more than 2 s after the one before it, while the game
+runs with focus and hasn't just resumed or loaded, logs a warning with the
+time (`App::frame`, at most one a minute). On the web, with no file and no
+last line, the console still gets it.
+
 The files are where the saves are:
 
 | System | `latest.log` |
