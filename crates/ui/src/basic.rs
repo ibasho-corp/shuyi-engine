@@ -24,6 +24,7 @@ use core::marker::PhantomData;
 use shuyi_assets::ContentError;
 use shuyi_assets::audio::AudioManifest;
 use shuyi_assets::bundle::Bundle;
+use shuyi_assets::error::codes;
 use shuyi_assets::font::{FontAtlasDef, FontAtlasRon, FontTable, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, Formats};
 use shuyi_assets::hot::Reload;
@@ -215,14 +216,31 @@ fn read_fonts(
     bundle: &Bundle,
     images: &ImageTable,
 ) -> Result<FontTable, Vec<ContentError>> {
-    let ids: BTreeSet<&'static str> = bundle
-        .files_under(FONTS_DIR)
-        .into_iter()
-        .filter(|path| formats.claims::<ProportionalFont>(path))
-        .map(|path| path.rsplit_once('.').map_or(path, |(id, _)| id))
-        .collect();
-    let ids: Vec<&'static str> = ids.into_iter().collect();
-    FontTable::load(bundle, formats, images, &ids)
+    let mut files: BTreeMap<&'static str, &'static str> = BTreeMap::new();
+    let mut table = FontTable::new();
+    let mut errors = Vec::new();
+    for path in bundle.files_under(FONTS_DIR) {
+        if !formats.claims::<ProportionalFont>(path) {
+            continue;
+        }
+        let id = path.rsplit_once('.').map_or(path, |(id, _)| id);
+        if let Some(other) = files.insert(id, path) {
+            // check-text: not player text, an error for the game's author
+            let why = format!("is the font \"{id}\", as {other} is; rename one");
+            let error = ContentError::new(bundle.display_path(path), why);
+            errors.push(error.with_code(codes::AMBIGUOUS_FILE));
+            continue;
+        }
+        // By its path, as its extension may be in capitals.
+        if let Some(font) = gather(&mut errors, formats.load::<ProportionalFont>(bundle, path)) {
+            errors.extend(table.insert(id, font, images).err());
+        }
+    }
+    if errors.is_empty() {
+        Ok(table)
+    } else {
+        Err(errors)
+    }
 }
 
 /// What `loaded` gives, or `None` with its problems added to `errors`.

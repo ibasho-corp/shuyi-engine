@@ -147,19 +147,6 @@ Notes:
 
 Size: 1,450 counted lines, one PR because the parts were finished and tested together: the settings, themes and fonts share the same signatures, the example uses all three, and a split would leave the first PR with no example
 
-Breaking: shuyi-ui: Settings: a literal that names every field, with no `..`, names `named_theme` too
-
-```migration
-since: 0.1.1
-what: The engine's settings hold the color theme picked by name.
-old: Settings without named_theme
-new: Settings with named_theme
-before: |
-  let Settings { text_speed, theme, game } = settings;
-after: |
-  let Settings { text_speed, theme, named_theme, game } = settings;
-```
-
 Breaking: shuyi-app, shuyi-platform, shuyi-cli, shuyi-ui: run_game, BasicGame, BasicData, BasicReload, BasicTools: code that writes out every type of `run_game` names a third, the settings (`()` for none)
 
 ```migration
@@ -177,8 +164,8 @@ find: ["run_game::<UiAction, Own>"]
 Behaviour: shuyi-ui: a short-path game that has palettes in `themes/` or proportional fonts in `fonts/` has them read as it starts, and a broken one stops it and fails `check`
 
 Searched the game's repository for `BasicData` and `BasicGame`: Visions of
-Shuyi is on neither, so only the `Settings` line can touch it, where it
-builds one whole.
+Shuyi is on neither. `Settings` has a field of the crate's own (`layout`),
+so no game builds or matches one whole, and `named_theme` breaks none.
 
 Follow-ups: none
 

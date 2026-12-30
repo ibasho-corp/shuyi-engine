@@ -37,7 +37,9 @@ as well as a palette. `()`'s has one value, so it can't hold a pick.
    Option<String>`, written only once picked. `GameData::named_themes` and
    `named_theme` give the themes, with defaults of none, so a long-form
    game may have them too. It goes before `Settings::theme`. A name the
-   game no longer has draws the first palette and stays saved.
+   game no longer has stays saved, and draws the palette `Settings::theme`
+   gives (`GameData::theme_def`), else the first one, which is always the
+   short path's.
    `OptionRow::theme()` is the Colors row. It shows the text
    `theme.<name>`, or the bare name.
 4. **A font is a file anywhere under `fonts/`** that a proportional font's
@@ -55,8 +57,7 @@ as well as a palette. `()`'s has one value, so it can't hold a pick.
 
 - A setting on the short path is its type, its default and its row; a
   theme or a font is a file, with no Rust.
-- Code that writes out every type of `run_game::<A, T>` names a third, and
-  a `Settings` literal without `..` names `named_theme`.
+- Code that writes out every type of `run_game::<A, T>` names a third.
 - A short-path game that already kept palettes in `themes/` or fonts in
   `fonts/` for its own use has them read and checked now.
 - A theme can't leave a colour out to keep the first palette's.

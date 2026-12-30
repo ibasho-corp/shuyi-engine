@@ -113,8 +113,11 @@ fn a_font_under_the_fonts_folder_is_in_the_table_by_its_path() {
         (TITLE_PNG, ATLAS_PNG),
         ("fonts/small/tiny.fnt", TITLE_FNT),
         ("fonts/small/title.png", ATLAS_PNG),
+        // An extension in capitals is claimed too.
+        ("fonts/small/loud.FNT", TITLE_FNT),
         ("fonts/LICENSE.txt", b"free"),
     ]);
+    assert_eq!(line_height(&data, "fonts/small/loud"), Some(9));
     assert_eq!(line_height(&data, "fonts/title"), Some(9));
     assert_eq!(line_height(&data, "fonts/small/tiny"), Some(9));
     assert_eq!(line_height(&data, "fonts/LICENSE"), None);
