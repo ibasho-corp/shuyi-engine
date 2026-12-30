@@ -496,30 +496,14 @@ when the game bakes or runs for that target (`ctx.platform.target`), and leaves 
 other target's out.
 
 On a black-and-white screen a game bakes every picture once as a one-bit picture
-(`Bake::under_as` with `OneBitFile`), so the device never **dithers**, the job of
-turning colors into patterns of black and white dots. Each PNG is dithered by its
-`onebit` settings: `atkinson` for pictures, `bayer` for flat art and anything that
-moves, `threshold(N)` for line art, or `none` for art already black and white, unless
-the target's folder has its own. `cargo shuyi bake --target playdate --sheet sheet.png`
-names the pictures it dithered and draws each beside its source, so you see which ones
-are worth drawing by hand. The formats page says [what each dither
-does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-onebit-section).
-
-A picture shown bigger than its PNG looks best enlarged first, so each dot is one screen
-pixel. Its `convert` settings do that in place of `onebit`. This
-`assets/portraits/_folder.meta` makes every portrait twice as big, in two styles the
-game can pick from, with a white rim one pixel wide:
-
-```ron
-(convert: (
-    scale: (2, 1),
-    styles: [(name: "plain"), (name: "light", curve: 800)],
-    rim: 1,
-))
-```
-
-`(convert: ())` beside one picture turns it off there. The formats page lists [every
-field](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-convert-section).
+(`Bake::under_as` with `OneBitFile`), so the device never **dithers**: turns colors into
+patterns of black and white dots. Each PNG is dithered by its `onebit` settings:
+`atkinson` for pictures, `bayer` for flat art and anything that moves, `threshold(N)`
+for line art, or `none` for art already black and white. A picture shown bigger than its
+PNG has `convert` settings instead: a scale, one or more styles, a lighter picture, a
+white rim. `cargo shuyi bake --target playdate --sheet sheet.png` draws each picture
+beside its source, so you see which to draw by hand. The formats page has [both
+sections](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-convert-section).
 
 ## A tool that edits a file
 
