@@ -159,7 +159,7 @@ feature brings `wasm-bindgen` into a web build. The reader is ours, in
 - **Deviation:** the reader in place of `calamine`, the conductor's
   technical choice after a first build with it failed CI (Scope).
 
-Size: 2,658 counted lines, over 1,500: half are the tests a reader of untrusted files needs, and neither format, nor the reader without its limits, is of use alone.
+Size: 2,659 counted lines, over 1,500: half are the tests a reader of untrusted files needs, and neither format, nor the reader without its limits, is of use alone.
 
 Behaviour: none. A new format behind a new feature.
 Skills: none, no skill lists the formats a game's table may be in but the
