@@ -1,6 +1,6 @@
 ---
 name: shuyi-private-files
-description: Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files not on the private main yet, or when a pin file (`private.d/`, `private.rev`) conflicts or won't fold. Covers the private checkout, its pull request, and the change's own pin file. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
+description: Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files not on the private main yet, or when a pin file (`private.d/`, `private.rev`) conflicts or won't fold. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

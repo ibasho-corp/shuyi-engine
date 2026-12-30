@@ -38,13 +38,13 @@ pub(crate) mod pins;
 /// embeds it, and `run --watch` watches it.
 pub const PRIVATE_FILES: &str = "files";
 
+/// The flags of a project with pin files, as the usage line ends.
+pub(crate) const PIN_FLAGS: &str = " | --add | --resolve | --check [--base <ref>] | --fold";
+
 /// The usage line, with `command` as the tool's name.
 pub fn usage(rules: &PrivateAssets, command: &str) -> String {
     let library = rules.library.as_ref().map_or("", |_| "--library | ");
-    let pins = rules.pin_dir.as_ref().map_or(
-        "",
-        |_| " | --add | --resolve | --check [--base <ref>] | --fold",
-    );
+    let pins = rules.pin_dir.as_ref().map_or("", |_| PIN_FLAGS);
     format!("usage: {command} private-assets [{library}--pin{pins}]")
 }
 

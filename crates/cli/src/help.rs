@@ -89,7 +89,12 @@ fn text(
         "private-assets" => project
             .and_then(|p| p.config.private_assets.as_ref())
             .map_or_else(
-                || part("private-assets [--library | --pin]"),
+                || {
+                    part(&format!(
+                        "private-assets [--library | --pin{}]",
+                        crate::private_assets::PIN_FLAGS
+                    ))
+                },
                 |rules| crate::private_assets::usage(rules, command),
             ),
         "repos" => crate::repos::help(command),
