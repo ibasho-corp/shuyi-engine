@@ -18,7 +18,7 @@ const CLOSING: &str = ",.:;?!)]}、。，．：；？！）》〉」』】〕";
 impl StyledText {
     /// Its lines of at most `width` cells, as `widths` measure them, each
     /// character in the role it had. It breaks where
-    /// [`word_wrap`](crate::widgets::word_wrap) breaks text (at spaces;
+    /// [`word_wrap`] breaks text (at spaces;
     /// Chinese and Japanese between characters), and a space a line is
     /// joined at takes the role of the first space it stands for.
     ///
