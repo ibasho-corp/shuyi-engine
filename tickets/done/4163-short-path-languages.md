@@ -195,7 +195,7 @@ by `check` and `lang-status`.
   paragraphs lose words said elsewhere.
 - No ADR: this follows ADR-0036 (the short path's parts) and ADR-0007.
 
-**For the merges with two finished branches.** Neither has this ticket's code.
+**For the merges with three finished branches.** None has this ticket's code.
 
 - 4162 (#1213) gives `BasicData`, `BasicGame` and `BasicTools` a settings type
   `P`. Git conflicts in `crates/ui/src/basic.rs`, `crates/platform/src/basic.rs`
@@ -210,6 +210,11 @@ by `check` and `lang-status`.
 - 2558 (#1218) merges with no conflict and compiles, but its
   `BasicTools::importers` reads `en.ron` with `Ron::<English>`: `import` would
   pass a broken message that the game refuses. Make it `EnglishRon::new()`.
+- 3811 (#1224) conflicts in `crates/ui/src/basic.rs` and
+  `crates/platform/src/basic.rs`: its `load_with` takes the game's formats as
+  `load_in` takes the language it is written in, and `BasicGame::data` has to
+  hand over both. Make one body with the two, `load`, `load_in` and `load_with`
+  calling it; `reload` reads the languages with its kept formats.
 
 Size: 1,576 counted lines, the reader, its use and their tests are one change: a
 part alone would bake packs no game reads, or read packs no release bakes.
@@ -224,7 +229,7 @@ the game isn't on `BasicData`.
 
 No break.
 Nick input: None.
-Coordinated: 3811 (it owns `load_with` and the kept formats in `ui/src/basic.rs`; if this lands second, `load_in` folds into it)
+Coordinated: 3811 (it owns `load_with` and the kept formats in `ui/src/basic.rs`; whoever lands second joins `load_in` and it, as above)
 Coordinated: 3848, 3852 (`docs/formats.md`), 2323 (`skills/shuyi-screen/SKILL.md`): whoever lands second keeps both
 Coordinated: 3345, 3447, 4185 told, no overlap answered
 Follow-ups: none
