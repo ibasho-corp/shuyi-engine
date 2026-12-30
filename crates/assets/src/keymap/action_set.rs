@@ -8,6 +8,8 @@
 use core::fmt::Debug;
 use core::hash::Hash;
 
+use shuyi_core::Dir;
+
 use super::{Chord, Key};
 
 /// What the generic widgets (a menu), the Key bindings screen and the debug
@@ -50,6 +52,18 @@ impl UiAction {
     /// [`DebugStep`]: Self::DebugStep
     pub fn is_debug(self) -> bool {
         matches!(self, Self::Debug | Self::DebugPause | Self::DebugStep)
+    }
+
+    /// The direction it moves: of [`Up`](Self::Up), [`Down`](Self::Down),
+    /// [`Left`](Self::Left) and [`Right`](Self::Right), else `None`.
+    pub fn dir(self) -> Option<Dir> {
+        match self {
+            Self::Up => Some(Dir::Up),
+            Self::Down => Some(Dir::Down),
+            Self::Left => Some(Dir::Left),
+            Self::Right => Some(Dir::Right),
+            _ => None,
+        }
     }
 }
 
@@ -269,6 +283,17 @@ mod tests {
     stick: (press_percent: 50, release_percent: 35),
 )"#
         )
+    }
+
+    #[test]
+    fn only_the_four_directions_have_one() {
+        assert_eq!(UiAction::Up.dir(), Some(Dir::Up));
+        assert_eq!(UiAction::Down.dir(), Some(Dir::Down));
+        assert_eq!(UiAction::Left.dir(), Some(Dir::Left));
+        assert_eq!(UiAction::Right.dir(), Some(Dir::Right));
+        for action in [UiAction::Confirm, UiAction::Cancel, UiAction::Debug] {
+            assert_eq!(action.dir(), None, "{action:?}");
+        }
     }
 
     #[test]

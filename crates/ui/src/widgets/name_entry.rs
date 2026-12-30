@@ -55,6 +55,7 @@ use crate::frame::hit::{Hit, WidgetKey, grid_cell};
 use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
 use crate::screen::FrameInput;
+use crate::widgets::grid_cursor::GridCursor;
 
 /// The text key of the name grid's cell that types a space.
 pub const SPACE: &str = "name_entry.grid.blank";
@@ -316,8 +317,9 @@ fn page_grid(
 pub struct NameEntry {
     /// The name being spelled.
     name: String,
-    /// The focused cell: row, column.
-    at: (usize, usize),
+    /// The focus over the grid's cells: its widths are those of the rows
+    /// last handled, set again before each use.
+    cursor: GridCursor,
     rules: NameRules,
     /// The key its skin records its hit areas under.
     widget: WidgetKey,
@@ -337,7 +339,7 @@ impl NameEntry {
     pub fn new(name: &str, rules: NameRules) -> Self {
         Self {
             name: name.to_owned(),
-            at: (0, 0),
+            cursor: GridCursor::new(widths(&grid(rules))),
             rules,
             widget: WidgetKey::default(),
             pages: vec![GridPage::Latin],
@@ -392,7 +394,7 @@ impl NameEntry {
 
     /// The focused cell: row, column.
     pub fn focus(&self) -> (usize, usize) {
-        self.at
+        self.cursor.focus()
     }
 
     /// Handles `action`: the cursor keys move over the grid (wrapping along
@@ -402,21 +404,12 @@ impl NameEntry {
     /// closing one: that is the screen's.
     pub fn handle<G: GameData>(&mut self, action: G::Action, ctx: &mut Ctx<G>) -> NameEvent {
         let rows = self.rows(ctx);
-        self.at = focus_in(self.at, &rows);
-        let (row, col) = self.at;
-        let width = |r: usize| rows[r].len();
-        let moved = match action.ui() {
-            Some(UiAction::Left) => (row, (col + width(row) - 1) % width(row)),
-            Some(UiAction::Right) => (row, (col + 1) % width(row)),
-            Some(UiAction::Up) => {
-                let r = (row + rows.len() - 1) % rows.len();
-                (r, col.min(width(r) - 1))
+        self.cursor.set_widths(widths(&rows));
+        let dir = match action.ui() {
+            Some(UiAction::Confirm) => {
+                let (row, col) = self.cursor.focus();
+                return self.confirm(rows[row][col], ctx);
             }
-            Some(UiAction::Down) => {
-                let r = (row + 1) % rows.len();
-                (r, col.min(width(r) - 1))
-            }
-            Some(UiAction::Confirm) => return self.confirm(rows[row][col], ctx),
             Some(UiAction::Cancel) => {
                 if self.name.pop().is_some() {
                     ctx.audio.menu(MenuSound::Cancel);
@@ -424,10 +417,11 @@ impl NameEntry {
                 }
                 return NameEvent::Cancel;
             }
-            _ => return NameEvent::Open,
+            ui => ui.and_then(UiAction::dir),
         };
-        if moved != self.at {
-            self.at = moved;
+        if let Some(dir) = dir
+            && self.cursor.step(dir, true, |_, _| true)
+        {
             ctx.audio.menu(MenuSound::Move);
         }
         NameEvent::Open
@@ -450,20 +444,21 @@ impl NameEntry {
             return NameEvent::Open;
         };
         let rows = self.rows(ctx);
+        self.cursor.set_widths(widths(&rows));
         let cell_at = |hit: Option<Hit>| {
             let hit = hit.filter(|h| h.widget == self.widget)?;
             let (row, col) = grid_cell(hit.item)?;
             rows.get(row)?.get(col).map(|&cell| ((row, col), cell))
         };
-        if let Some((at, cell)) = cell_at(pointer.clicked) {
-            self.at = at;
+        if let Some(((row, col), cell)) = cell_at(pointer.clicked) {
+            self.cursor.set_focus(row, col);
             return self.confirm(cell, ctx);
         }
         if pointer.moved
             && let Some((at, _)) = cell_at(pointer.over)
-            && at != self.at
+            && at != self.cursor.focus()
         {
-            self.at = at;
+            self.cursor.set_focus(at.0, at.1);
             ctx.audio.menu(MenuSound::Move);
         }
         NameEvent::Open
@@ -506,7 +501,8 @@ impl NameEntry {
         let rows = self.rows(ctx);
         let last = rows.len() - 1;
         let col = rows[last].iter().position(|&c| c == GridCell::Page);
-        self.at = (last, col.unwrap_or(0));
+        self.cursor.set_widths(widths(&rows));
+        self.cursor.set_focus(last, col.unwrap_or(0));
     }
 
     /// What the grid shows, titled `title`, for a skin to paint.
@@ -519,10 +515,15 @@ impl NameEntry {
                 .iter()
                 .map(|row| row.iter().map(|g| g.label(ctx)).collect())
                 .collect(),
-            focus: focus_in(self.at, &rows),
+            focus: focus_in(self.cursor.focus(), &rows),
             widget: self.widget,
         }
     }
+}
+
+/// The cells of each of `rows`.
+fn widths(rows: &[Vec<GridCell>]) -> Vec<usize> {
+    rows.iter().map(Vec::len).collect()
 }
 
 /// `at` kept inside `rows` (none empty): a focus past them, when a font

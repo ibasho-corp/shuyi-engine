@@ -69,6 +69,9 @@ pub use view::{
 use alloc::borrow::Cow;
 use core::fmt;
 
+use shuyi_core::Dir;
+
+use crate::widgets::grid_cursor::{GoalColumn, GridCursor};
 use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Key, Layout, SLOTS, UiAction};
 
 use super::layout_picker;
@@ -284,12 +287,11 @@ pub struct KeyBindingsScreen<G: GameData> {
     bindings: LayoutBindings<G::Action>,
     /// The edited copy of the controller's buttons, saved on leaving.
     pad: PadBindings<G::Action>,
-    /// Focused row: an index into `rows`, then Restore defaults
-    /// ([`restore_row`](Self::restore_row)) and the switch
-    /// ([`switch_row`](Self::switch_row)).
-    row: usize,
-    /// Focused slot (kept while on a row that has none).
-    slot: usize,
+    /// The focus: a row per entry of `rows`, [`SLOTS`] wide, then Restore
+    /// defaults ([`restore_row`](Self::restore_row)) and the switch
+    /// ([`switch_row`](Self::switch_row)), a cell each. The column chosen
+    /// is kept while on a row without slots.
+    cursor: GridCursor,
     /// Whether the focused slot is waiting for a key or button.
     capturing: bool,
     /// The controller buttons held since they went down during a capture.
@@ -322,8 +324,7 @@ impl<G: GameData> fmt::Debug for KeyBindingsScreen<G> {
         f.debug_struct("KeyBindingsScreen")
             .field("layout", &self.layout)
             .field("side", &self.side)
-            .field("row", &self.row)
-            .field("slot", &self.slot)
+            .field("cursor", &self.cursor)
             .field("capturing", &self.capturing)
             .field("choice", &self.choice)
             .field("restoring", &self.restoring.as_ref().map(Ask::key))
@@ -343,8 +344,7 @@ impl<G: GameData> Clone for KeyBindingsScreen<G> {
             side: self.side,
             bindings: self.bindings.clone(),
             pad: self.pad.clone(),
-            row: self.row,
-            slot: self.slot,
+            cursor: self.cursor.clone(),
             capturing: self.capturing,
             held: self.held,
             releasing: self.releasing.clone(),
@@ -395,7 +395,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             Device::Keyboard => Side::Keyboard,
             Device::Pad(_) => Side::Controller,
         };
-        Self {
+        let mut screen = Self {
             rows,
             paint: glyph::paint,
             keyboard: ctx.platform.keyboard,
@@ -405,8 +405,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             side,
             bindings: ctx.layout_bindings(layout),
             pad: ctx.pad_bindings(),
-            row: 0,
-            slot: 0,
+            cursor: GridCursor::default(),
             capturing: false,
             held: None,
             releasing: Vec::new(),
@@ -416,7 +415,14 @@ impl<G: GameData> KeyBindingsScreen<G> {
             restoring: None,
             await_release: false,
             modifier: None,
-        }
+        };
+        // One cell each under the actions: Restore defaults, and the
+        // switch where there is one.
+        let under = 1 + usize::from(screen.has_switch());
+        let mut widths = alloc::vec![SLOTS; screen.rows.len()];
+        widths.resize(screen.rows.len() + under, 1);
+        screen.cursor = GridCursor::new(widths).goal_column(GoalColumn::Keep);
+        screen
     }
 
     /// The same screen with its view painted by `paint` instead of
@@ -471,22 +477,21 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// The focused action and slot; `None` on Restore defaults and on the
     /// keyboard / controller switch.
     pub fn focus(&self) -> Option<(G::Action, usize)> {
-        self.rows
-            .get(self.row)
-            .map(|&(action, ..)| (action, self.slot))
+        let (row, slot) = self.cursor.focus();
+        self.rows.get(row).map(|&(action, ..)| (action, slot))
     }
 
     /// Whether the focus is on the keyboard / controller switch.
     pub fn is_on_switch(&self) -> bool {
-        self.has_switch() && self.row == self.switch_row()
+        self.has_switch() && self.cursor.focus().0 == self.switch_row()
     }
 
-    /// [`row`](Self::row) on Restore defaults, the row after the actions.
+    /// The cursor's row of Restore defaults, the row after the actions.
     fn restore_row(&self) -> usize {
         self.rows.len()
     }
 
-    /// [`row`](Self::row) on the keyboard / controller switch: above the
+    /// The cursor's row of the keyboard / controller switch: above the
     /// first action, so one up from it and one down from Restore defaults.
     fn switch_row(&self) -> usize {
         self.rows.len() + 1
@@ -598,12 +603,8 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// defaults, the switch (unless there is none), and the first action
     /// again.
     fn move_row(&mut self, ctx: &mut Ctx<G>, down: bool) {
-        let rows = self.rows.len() + if self.has_switch() { 2 } else { 1 };
-        self.row = if down {
-            (self.row + 1) % rows
-        } else {
-            (self.row + rows - 1) % rows
-        };
+        let dir = if down { Dir::Down } else { Dir::Up };
+        self.cursor.step(dir, true, |_, _| true);
         self.message = None;
         ctx.audio.menu(MenuSound::Move);
     }
@@ -621,16 +622,8 @@ impl<G: GameData> KeyBindingsScreen<G> {
             self.show(ctx, side);
             return;
         }
-        if self.focus().is_none() {
-            return;
-        }
-        let to = if right {
-            (self.slot + 1).min(SLOTS - 1)
-        } else {
-            self.slot.saturating_sub(1)
-        };
-        if to != self.slot {
-            self.slot = to;
+        let dir = if right { Dir::Right } else { Dir::Left };
+        if self.cursor.step(dir, false, |_, _| true) {
             self.message = None;
             ctx.audio.menu(MenuSound::Move);
         }
@@ -754,7 +747,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             fits.then_some((row, col))
         };
         if let Some((row, col)) = target(pointer.clicked) {
-            self.row = row;
+            self.focus_hit(row, col);
             if row == self.switch_row() {
                 let side = if col == 0 {
                     Side::Keyboard
@@ -764,24 +757,30 @@ impl<G: GameData> KeyBindingsScreen<G> {
                 self.show(ctx, side);
                 return false;
             }
-            if row < n {
-                self.slot = col;
-            }
             self.confirm(ctx);
             return self.capturing || self.restoring.is_some() || self.choice.is_some();
         }
         if pointer.moved
             && let Some((row, col)) = target(pointer.over)
         {
-            let slot = if row < n { col } else { self.slot };
-            if (row, slot) != (self.row, self.slot) {
-                self.row = row;
-                self.slot = slot;
+            let before = self.cursor.focus();
+            self.focus_hit(row, col);
+            if self.cursor.focus() != before {
                 self.message = None;
                 ctx.audio.menu(MenuSound::Move);
             }
         }
         false
+    }
+
+    /// Puts the focus where the pointer hit the table: on the slot `col`
+    /// of an action's `row`, else on the row, the chosen slot kept.
+    fn focus_hit(&mut self, row: usize, col: usize) {
+        if row < self.rows.len() {
+            self.cursor.set_focus(row, col);
+        } else {
+            self.cursor.enter_row(row);
+        }
     }
 
     /// An action while the restore question is open: Confirm restores the
@@ -1083,7 +1082,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             groups,
             restore: RestoreView {
                 label: ctx.text(RESTORE_DEFAULTS).to_owned(),
-                focused: self.row == self.restore_row(),
+                focused: self.cursor.focus().0 == self.restore_row(),
             },
             not_mapped: ctx.help_keys().not_mapped().to_owned(),
             message: self.message.clone(),
@@ -1094,7 +1093,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             choices: self.choice.map(|focused| ChoicesView {
                 lines: CHOICES.map(|key| ctx.text(key).to_owned()).to_vec(),
                 focused,
-                slot: self.slot,
+                slot: self.cursor.focus().1,
             }),
             help: self.help(ctx),
         }
@@ -1115,7 +1114,8 @@ impl<G: GameData> KeyBindingsScreen<G> {
     fn row_view(&self, ctx: &Ctx<G>, i: usize) -> RowView<G::Action> {
         let (action, label, _) = self.rows[i];
         let label = ctx.text(label);
-        let focused = self.row == i;
+        let (row, slot) = self.cursor.focus();
+        let focused = row == i;
         let fixed = match self.side {
             Side::Keyboard => Keymap::fixed_chords_for(action)
                 .iter()
@@ -1125,7 +1125,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         };
         let slots = self.slot_names(ctx, action).into_iter().enumerate();
         let slots = slots.map(|(j, name)| match name {
-            _ if focused && self.slot == j && self.capturing => {
+            _ if focused && slot == j && self.capturing => {
                 SlotView::Capturing(ctx.text(self.side.prompt()).to_owned())
             }
             Some(name) => SlotView::Bound(name),
@@ -1137,7 +1137,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             label: label.to_owned(),
             fixed,
             slots: slots.collect(),
-            focus: focused.then_some(self.slot),
+            focus: focused.then_some(slot),
             unmapped,
             blocks_leaving: unmapped && action.is_required(),
             lost_key: self.moved.is_some_and(|(lost, _)| lost == action),
