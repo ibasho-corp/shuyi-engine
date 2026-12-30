@@ -17,14 +17,12 @@ use shuyi::assets::bitmap::Bitmap;
 use shuyi::assets::onebit::Pattern;
 use shuyi::assets::pack::Pack;
 use shuyi::prelude::test::Harness;
-use shuyi::prelude::text::Font;
+use shuyi::prelude::text::{Font, Label};
 use shuyi::prelude::{Bundle, Ctx, Game, GameHooks};
 use shuyi::ui::frame::onebit::{Images, PatternMap, to_one_bit};
 use shuyi::ui::frame::{Cell, EngineColor, GlyphBuffer};
-use shuyi::ui::text::Label;
 use shuyi::ui::widgets::menu::glyph::{MenuFrame, paint_in};
 use shuyi::ui::widgets::{MenuItemView, MenuView};
-use shuyi_cli::codec::encode_png;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
     BakeInput, Config, GameTools, Level, Project, Script, bake, engine_profiles, one_bit,
