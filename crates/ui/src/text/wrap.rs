@@ -8,7 +8,7 @@ use super::{StyledText, TextRole};
 
 impl StyledText {
     /// Its lines of at most `width` cells, broken where
-    /// [`word_wrap`](crate::widgets::word_wrap) breaks its
+    /// [`word_wrap`] breaks its
     /// [`plain`](Self::plain) text, each character in the role it had. A
     /// space a line is joined at takes the role of the first space it
     /// stands for.
