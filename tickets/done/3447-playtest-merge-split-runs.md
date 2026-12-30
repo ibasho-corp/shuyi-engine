@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3447 — `shuyi playtest --merge`
@@ -123,22 +123,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Seeds 0–49 and 50–99, merged, give the same checks, `blocked` and
+- [x] Seeds 0–49 and 50–99, merged, give the same checks, `blocked` and
       counts as one run of seeds 0–99 (fixture game).
-- [ ] Parts with different stages, checks, turn caps, start options or
+- [x] Parts with different stages, checks, turn caps, start options or
       commits are refused with the name of what differs and the part's
       number.
-- [ ] The same file given twice is refused, naming a seed. 0–49 with
+- [x] The same file given twice is refused, naming a seed. 0–49 with
       60–99 is refused, naming 50–59.
-- [ ] A part of 10 tries at 1 s each and one of 90 at 2 s each give
+- [x] A part of 10 tries at 1 s each and one of 90 at 2 s each give
       1.9 s a try.
-- [ ] A report written with `--no-history` has its date and commit.
-- [ ] The exit code is non-zero when the merged run is blocked.
-- [ ] The book's chapter is updated (2802), or the completion notes
+- [x] A report written with `--no-history` has its date and commit.
+- [x] The exit code is non-zero when the merged run is blocked.
+- [x] The book's chapter is updated (2802), or the completion notes
       have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated, or the completion notes
+- [x] The skill pack (`skills/`) is updated, or the completion notes
       have a `Skills:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -149,5 +149,43 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi playtest --merge <report>...` and the `playtest` operation's `merge`
+input join the parts of one stage's run (`contract/playtest/merge.rs`), and
+every run's answer and history line say how it was asked for (`asked`,
+`PlaytestAsked`). The contract's version stays 62: the change is additive.
+
+Evidence, one test each in `merge/tests.rs` unless said: two halves of 100
+tries against one run, a merged report merged again; a `--no-history`
+report's date and commit; each refusal; 1.9 s a try; a blocked merged run's
+exit code; a part cut by `--time` in the middle and at the end. On a real
+game, `two_halves_of_the_run_merge_into_the_run_of_both`
+(`examples/hello-grid/tests/it/playtest.rs`).
+
+Deviations:
+- The integration test is on Hello, Grid, the template's `grid` game checked
+  in, not on a game generated for the test.
+- `playtest()` refuses `merge`: the files are read from the project's folder,
+  which only `kept` has. The CLI and the MCP server both go through `kept`.
+- Also refused: a flag that says how to play beside `--merge`, and a report
+  whose tries aren't the seeds it says it ran.
+- A merged `asked.tries` counts from the first seed to the furthest one any
+  part asked for, so a run cut by `--time` and resumed from its cut adds no
+  tries twice.
+- The MCP server reads a `merge` file only from inside the project, as it
+  does every path it reads.
+- Room in the MCP `tools/list` budget was made by shortening `playtest`'s
+  input descriptions.
+
+Behaviour: shuyi-cli: `playtest`'s report and history lines carry `asked`;
+a report written before this has none and `--merge` refuses it: run it again.
+
+Game: game#1404
+
+Follow-ups: none
+
+Coordinated: told 2558, 3345 and 3852 before the first edit. 3852: no
+overlap. 3345: both add a line to `crates/cli/schemas/versions.json` and
+edit other sections of `docs/contract.md`; the second to land merges and
+runs `cargo shuyi schema --out crates/cli/schemas` again. 2323, 3811 and
+3848 have no live worker, and the runs only waiting on checks or merges were
+not told: this change edits none of the files they were listed for.

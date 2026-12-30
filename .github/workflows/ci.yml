@@ -1368,6 +1368,17 @@ jobs:
           cd "$RUNNER_TEMP/demo"
           git init -q
           "$RUNNER_TEMP/actionlint/actionlint" -verbose
+      # Ticket 3547: a game's call of the mutants workflow names inputs and
+      # secrets it declares.
+      - name: A caller of the mutants workflow passes actionlint
+        if: matrix.template == 'blank'
+        run: |
+          mkdir -p "$RUNNER_TEMP/caller/.github/workflows"
+          cp .github/workflows/mutants.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cp tools/mutants-caller/caller.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cd "$RUNNER_TEMP/caller"
+          git init -q
+          "$RUNNER_TEMP/actionlint/actionlint" -verbose .github/workflows/caller.yml
       - name: Its release plan names its version
         run: |
           cd "$RUNNER_TEMP/demo"
@@ -2649,6 +2660,7 @@ jobs:
     uses: ./.github/workflows/mutants.yml
     with:
       code: ${{ needs.changes.outputs.code }}
+      adapters: true
 
   codeql:
     name: codeql

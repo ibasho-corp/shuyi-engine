@@ -89,7 +89,7 @@ None.
 **Out (do not do):**
 
 - Other sample rates (2272 does it).
-- The Playdate bake's reader (3393 does it).
+- The Playdate bake's reader (3393 did it: it is `shuyi-sound`'s).
 - WAV music tracks: a track is `.ogg`, `.flac` or `.mp3`.
 - Reading a sound's header once instead of twice in `Check::sound`: it
   saves about 3 ms for a 10-minute MP3 and nothing for a WAV.

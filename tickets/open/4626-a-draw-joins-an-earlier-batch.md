@@ -34,7 +34,7 @@ draws a layer's items strictly in order (ADR-0196), and macroquad starts a
 new draw call at each change of texture or material. Each font page,
 outline page, recolored copy and additive glow is a texture or a material
 of its own, so a grid painted entry by entry changes several times an
-entry. 4185 joins only neighbors, and leaves reordering out.
+entry. 4185 (done) joins only neighbors, and leaves reordering out.
 
 **What was measured** with `shuyi-app` 0.1.0: the draw calls of a whole
 frame, a page with a grid of 48 trays (a back, a picture, a name of one or

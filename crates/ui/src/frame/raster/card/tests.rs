@@ -154,6 +154,44 @@ fn its_sprites_take_every_setting() {
 }
 
 #[test]
+fn it_holds_runs_a_backend_must_part() {
+    // An added rectangle between two added sprites, and sprites in two
+    // masks in turn, no mark between them.
+    let card = build();
+    let over: Vec<Item> = items(&card)
+        .into_iter()
+        .filter(|item| item.layer() == Layer::Over)
+        .collect();
+    let added = |item: &Item| match item {
+        Item::Sprite(sprite) => sprite.blend == Blend::Add,
+        _ => false,
+    };
+    assert!(over.windows(3).any(|run| {
+        let between = matches!(&run[1], Item::Rect(rect) if rect.blend == Blend::Add);
+        added(&run[0]) && between && added(&run[2])
+    }));
+    let inside = |item: &Item| match item {
+        Item::Sprite(sprite) => match sprite.masking {
+            Masking::Inside(mask) => Some(mask.index()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let in_turn = [Some(0), Some(1), Some(0), Some(1)];
+    assert!(
+        over.windows(4)
+            .any(|run| run.iter().map(inside).eq(in_turn))
+    );
+    // Each bar shows in its own mask, gold.
+    let image = card.painter().render(&card.buffer, 1);
+    let gold = Some([250, 200, 60, 255]);
+    for (x, y) in [(46, 203), (94, 203), (46, 211), (94, 211)] {
+        let shown = (y..y + 5).any(|y| (x..x + 32).any(|x| image.pixel(x, y) == gold));
+        assert!(shown, "no gold from ({x}, {y})");
+    }
+}
+
+#[test]
 fn its_cells_take_every_setting() {
     let card = build();
     let buf = &card.buffer;

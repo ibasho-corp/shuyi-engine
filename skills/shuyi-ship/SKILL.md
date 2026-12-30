@@ -114,6 +114,9 @@ Ship only what `check --target` passes.
      its `content` folder by the tool program built with it (`cargo shuyi
      bake --content <folder>`), and the edition says
      `default_features: false`.
+   - In place of copies, the demo's folder can hold a cut list that
+     `build.rs` applies to `files/` (the `shuyi-embed` crate's
+     `Table::cut`; its `cut` module has the lines).
 
    Windows release builds open no console. Fullscreen at
    first: `Window::with_fullscreen(true)` (not Linux).

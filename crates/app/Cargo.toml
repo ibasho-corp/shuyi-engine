@@ -198,6 +198,8 @@ shuyi-assets = { path = "../assets", features = ["jpeg", "webp", "qoi", "jpeg-xl
 # and on the web it needs `wasm-bindgen`.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3"
+# Ticket 2437: any list of a pad's presses and releases.
+proptest = { workspace = true }
 # The WebSocket client's tests (`tests/net.rs`): an echo server on
 # 127.0.0.1, plain and over TLS with an `rcgen` certificate, ring only.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
