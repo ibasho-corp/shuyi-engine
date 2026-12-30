@@ -92,7 +92,8 @@ the dialogue text box, the question and name entry widgets and the menu) ask the
 how to look: `GameData::panel_look(kind, look)` gets which box it is (a `PanelKind`) and
 the look the engine built, and gives back the look to draw. Give back
 `look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
-`PanelKind::TextBox` to put the speaker's name on a plate. By default it frames each box
+`PanelKind::TextBox` to put the speaker's name on a plate. To follow a setting, keep
+it in `apply_settings`. By default it frames each box
 in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
 single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
 which wear `"panel"` when there is no `"focus"`. A game that names none keeps the
@@ -112,7 +113,7 @@ the graphics tier and the clock. By default it paints nothing, and the bar stays
 menu the game paints itself with `menu::glyph::paint_with` is not handed over: its
 skin paints its own focus.
 
-Three more helpers serve your skin as they do the engine's screens.
+Three more helpers serve your skin too.
 `Rect::centered_in(outer, w, h)` places a box `w` by `h` in the middle of another, for
 example a question in the middle of `buf.bounds()`. `buf.bar_label(x, y, label, fg, bar)`
 prints the focused row of a list as a bar, with a space on each side of the label.
@@ -429,6 +430,26 @@ a file's arguments:
 {{ snippet(file="src/frame.rs", anchor="widget_kinds") }}
 
 {{ snippet(file="src/frame.rs", anchor="test_widget") }}
+
+## Rows and columns
+
+`paint_row` adds up where each widget goes, which gets long on a full screen and changes
+with the console's size. A **layout** does it for you, from boxes in boxes:
+
+{{ snippet(file="src/frame.rs", anchor="layout") }}
+
+A `Node` is a box, and its `Style` says how it places its children (a row or a column,
+`gap`, `padding`, `align`, `justify`, `wrap`) and how long it is itself:
+
+- `Length::Fit`, the default: as big as what it holds, a widget by its `measure`;
+- `Length::Fixed(12)`: 12 units, cells for menus or pixels for `TextLabel`s;
+- `Length::Percent(50)`: half of its parent;
+- `Length::Fill`: a share of what the others leave, two with `with_grow(2)`.
+
+The skin paints each widget in its rectangle, `places.rect(GOODS)`. Nothing shrinks to
+fit: a box too big is cut at its parent's edge, and `overflows` lists it for a test:
+
+{{ snippet(file="src/frame.rs", anchor="test_layout") }}
 
 ## Why tests read the view
 

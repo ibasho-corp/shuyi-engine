@@ -230,8 +230,9 @@ them into a row.
 also makes each picture's next upload a whole one, whatever rectangle it
 recorded; if not, nothing to do (clearing the entries is enough).
 
-**Either order with 4185:** if 4185 is done, `forget_textures` also clears
-the renderer's remembered last texture; if not, nothing to do.
+**From 4185 (done):** `ImageTextures` holds the recoloured copies too, and
+remembers the last texture it gave (`last`): its `forget_all` clears both,
+as `replace` does for one image.
 
 ## Implementation steps
 

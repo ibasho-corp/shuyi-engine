@@ -306,6 +306,7 @@ screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` h
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
 `OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build (20 at
 rest).
+`OptionRow::choice` is the row for your own few-valued setting.
 
 A game chooses what it does while its window has no focus. It runs on, with
 sound, unless its `impl GameSettings` says to pause or go quiet:
@@ -364,10 +365,11 @@ hears `SystemEvent::FilesDropped` ([chapter 9](@/learn/book/targets-and-export.m
 the player: `ctx.platform.storage_place` is a folder on a desktop
 (`StoragePlace::Folder`), or the browser's storage under the game's prefix on the web
 (`StoragePlace::Browser`). `ctx.open_storage_folder(Folder::Exports)` opens the exports
-folder in the system's file manager, on a desktop.
+folder on a desktop. For a whole profile,
+`ProfilesScreen` has `.exporting`, `.importing` and `.with_place`.
 
 A browser opens its picker only just after the player pressed something, so ask in the
-frame of the press, as a menu does when its row is chosen.
+frame of the press.
 
 A test reads what was offered with `Harness::offered`, and picks a file for the next ask
 with `Harness::answer_next_ask`:
@@ -477,6 +479,13 @@ the placeholder `com.example.…` id share them. `cargo shuyi check --target` wa
 `Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
 play on.
+
+**Web saves that last.** You do nothing for these. At its first save, a web build asks
+the browser once never to clear the site's storage when the disk runs low. Firefox puts
+that to the player: `const PERSIST_STORAGE: bool = false;` in your `GameData` turns it
+off. And a save over 1 MB, or a full `localStorage`, moves the game's saves to the
+browser's larger IndexedDB, once. `ctx.platform.storage_used` and `storage_quota` say how
+many bytes the site held at the start, and may hold.
 
 ## Check yourself
 

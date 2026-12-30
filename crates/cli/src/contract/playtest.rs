@@ -39,6 +39,7 @@ use crate::pool;
 use crate::progress::{self, Step};
 
 mod history;
+mod merge;
 mod summary;
 
 pub use summary::Summary;
@@ -54,42 +55,38 @@ pub const DEFAULT_TRIES: Tries = Tries::new(100);
 /// The most tries of each entrant one `playtest` plays.
 pub const MAX_TRIES: u32 = 10_000;
 
-/// What `playtest` plays. A number left out is the game's default
-/// ([`GameTools::playtest_defaults`]).
+/// What `playtest` plays; numbers left out are the game's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 // An input: built with `default()` and its fields assigned, it may grow
 // (ADR-0039).
 #[non_exhaustive]
 pub struct PlaytestInput {
-    /// The stage, one of the game's; needed when it has several, unless
-    /// `every_stage`.
+    /// The stage; needed if there are several, unless `every_stage`.
     pub stage: Option<String>,
-    /// Every stage of the game, in its order, a report each.
+    /// Every stage, in order, a report each.
     pub every_stage: bool,
-    /// The entrants that play, by name or by a group's name; the game's
-    /// default ones if empty.
+    /// Entrants or groups; the game's default ones if empty.
     pub entrants: Vec<String>,
-    /// How many tries of each entrant.
+    /// Tries of each entrant.
     pub tries: Option<u32>,
-    /// The first try's seed; each next try takes the next.
+    /// The first try's seed; the next take the next.
     pub seed: Option<u64>,
-    /// The turn a try stops at if it hasn't ended; in a game that steps in
-    /// time, the steps it stops after.
+    /// The turn (tick game: step) a try stops at.
     pub turns: Option<u32>,
-    /// The threads to play on; one a core if left out. The report never
-    /// depends on it.
+    /// Threads, one a core if unset; reports don't change.
     pub threads: Option<u32>,
-    /// Stop after this many seconds, with the tries of the seeds every
-    /// entrant finished.
+    /// Stop after these seconds, keeping seeds all finished.
     pub time: Option<u64>,
-    /// The game's own options, in the order given.
+    /// The game's options, in order.
     pub start: Vec<GameArg>,
-    /// The folder the history is kept in, from the project's
-    /// ([`DEFAULT_HISTORY`] if left out); only [`kept`] keeps one.
+    /// History folder ([`DEFAULT_HISTORY`] if unset).
     pub history: Option<String>,
-    /// Keep no history, and compare with none.
+    /// Keep and compare no history.
     pub no_history: bool,
+    /// `--report` files of one run split by seed, judged as one instead of
+    /// playing.
+    pub merge: Vec<String>,
 }
 
 impl PlaytestInput {
@@ -143,6 +140,33 @@ pub struct Played {
     /// Each try's commands and record, in seed order.
     #[serde(default)]
     pub tries: Vec<TryKept>,
+}
+
+impl Played {
+    /// The entrant `name` over its `tries`, their records in `kept`, a try
+    /// taking `seconds` on average.
+    fn over(
+        name: String,
+        label: Option<String>,
+        seconds: f64,
+        kept: Vec<TryKept>,
+        tries: &[Tried],
+    ) -> Self {
+        let mut played = Self {
+            name,
+            label,
+            seconds_per_try: rounded(seconds, 6),
+            summary: Vec::new(),
+            was: None,
+            outcomes: BTreeMap::new(),
+            turns: None,
+            measures: BTreeMap::new(),
+            quantiles: BTreeMap::new(),
+            tries: kept,
+        };
+        tally(&mut played, tries);
+        played
+    }
 }
 
 /// What the answer keeps of one try besides the report's line: how many
@@ -202,6 +226,26 @@ pub struct Previous {
     pub commit: String,
 }
 
+/// How a run was asked for, which a merge of its report checks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct PlaytestAsked {
+    /// The turn a try stopped at if it hadn't ended.
+    pub turns: u32,
+    /// The first try's seed.
+    pub seed: u64,
+    /// The tries of each entrant asked for; `tries_played` says how many
+    /// ran.
+    pub tries: u32,
+    /// The game's own options, as given.
+    pub start: Vec<GameArg>,
+    /// When it ran: `2026-10-22 14:05 UTC`.
+    pub date: String,
+    /// The short hash of the commit the project was on, or `unknown`.
+    pub commit: String,
+}
+
 /// What `playtest` found on one stage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -215,6 +259,10 @@ pub struct PlaytestOutput {
     pub report: PlaytestReport,
     /// Every entrant that played, in report order.
     pub entrants: Vec<Played>,
+    /// How it was asked for, as [`kept`] ran it: a report without it
+    /// can't be merged.
+    #[serde(default)]
+    pub asked: Option<PlaytestAsked>,
     /// The last run of the same stage, entrants and game options, if the
     /// history has one.
     #[serde(default)]
@@ -235,6 +283,10 @@ pub struct PlaytestOutput {
 /// history: [`kept`] does.
 pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<PlaytestOutput>> {
     let failed = |code: Code, error: String| Answer::failed(Op::Playtest, code, error);
+    if !input.merge.is_empty() {
+        let why = "merge: reads files of the project's folder, which `kept` has";
+        return failed(codes::WRONG_ARGUMENTS, why.to_owned());
+    }
     if let Err(e) = check_start(game.frame_options(), &input.start) {
         return failed(codes::WRONG_ARGUMENTS, e);
     }
@@ -307,24 +359,13 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
                 output.played, tries.count, output.played
             ));
         }
-        let unfinished = output
-            .report
-            .entrants
-            .iter()
-            .flat_map(|e| &e.tries)
-            .filter(|t| t.outcome.is_none())
-            .count();
-        if unfinished > 0 {
-            limits.push(format!(
-                "{on}{unfinished} of the tries reached turn {} without an end: their outcome is unknown",
-                tries.turns
-            ));
-        }
+        limits.extend(unfinished_limit(&on, &output.report, tries.turns));
         outputs.push(PlaytestOutput {
             stage,
             title: plan.title,
             report: output.report,
             entrants: output.entrants,
+            asked: None,
             previous: None,
             tries_played: output.played,
             seconds: rounded(started.elapsed().as_secs_f64(), 3),
@@ -332,6 +373,22 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     }
     let ok = outputs.iter().all(|o| !o.report.blocked);
     Answer::new(Op::Playtest, ok, outputs, limits)
+}
+
+/// The limit of the tries of `report` that reached turn `turns` without an
+/// end, if any did; `on` starts it with the stage.
+fn unfinished_limit(on: &str, report: &PlaytestReport, turns: u32) -> Option<String> {
+    let unfinished = report
+        .entrants
+        .iter()
+        .flat_map(|e| &e.tries)
+        .filter(|t| t.outcome.is_none())
+        .count();
+    (unfinished > 0).then(|| {
+        format!(
+            "{on}{unfinished} of the tries reached turn {turns} without an end: their outcome is unknown"
+        )
+    })
 }
 
 /// Says how many of a stage's tries have ended, of how many, to whoever
@@ -359,9 +416,10 @@ fn summarize(plan: &PlaytestPlan, stage: &mut StagePlayed) {
     }
 }
 
-/// [`playtest`], each stage's run kept in the history under `root`
-/// (unless `no_history`) and compared with the last one kept there: each
-/// entrant's [`was`](Played::was) and the stage's
+/// [`playtest`], or with `merge` the parts' reports joined into one run,
+/// each stage's run saying how it was asked for, then kept in the history
+/// under `root` (unless `no_history`) and compared with the last one kept
+/// there: each entrant's [`was`](Played::was) and the stage's
 /// [`previous`](PlaytestOutput::previous). A history that can't be
 /// written fails the answer, naming the file.
 pub fn kept(
@@ -369,20 +427,51 @@ pub fn kept(
     root: &Path,
     input: &PlaytestInput,
 ) -> Answer<Vec<PlaytestOutput>> {
-    let mut answer = playtest(game, input);
+    let answer = if input.merge.is_empty() {
+        let mut answer = playtest(game, input);
+        let tries = input.tries(&game.playtest_defaults());
+        let date = history::utc_stamp(history::now());
+        let commit = history::git_commit(root);
+        for output in answer.result.iter_mut().flatten() {
+            output.asked = Some(PlaytestAsked {
+                turns: tries.turns,
+                seed: tries.seed,
+                tries: tries.count,
+                start: input.start.clone(),
+                date: date.clone(),
+                commit: commit.clone(),
+            });
+        }
+        answer
+    } else {
+        merge::merged(game, root, input)
+    };
     if input.no_history {
         return answer;
     }
+    recorded(game, root, input.history.as_deref(), answer)
+}
+
+/// `answer`'s runs compared with the last ones kept in `history` under
+/// `root`, then added to it.
+fn recorded(
+    game: &dyn GameTools,
+    root: &Path,
+    history: Option<&str>,
+    mut answer: Answer<Vec<PlaytestOutput>>,
+) -> Answer<Vec<PlaytestOutput>> {
     let Some(outputs) = answer.result.as_mut() else {
         return answer;
     };
-    let dir = root.join(input.history.as_deref().unwrap_or(DEFAULT_HISTORY));
-    let date = history::utc_stamp(history::now());
-    let commit = history::git_commit(root);
-    let options: Vec<String> = input.start.iter().map(history::option).collect();
+    let dir = root.join(history.unwrap_or(DEFAULT_HISTORY));
     let made = game.made();
     let mut unwritten = None;
     for output in outputs.iter_mut() {
+        // Every run here says how it was asked for.
+        let Some(asked) = output.asked.clone() else {
+            continue;
+        };
+        let options: Vec<String> = asked.start.iter().map(history::option).collect();
         let names: Vec<String> = output.entrants.iter().map(|p| p.name.clone()).collect();
         let file = dir.join(history::file_name(
             output.stage.as_deref(),
@@ -393,12 +482,12 @@ pub fn kept(
             compare(output, &last);
         }
         let record = history::Record {
-            date: date.clone(),
-            commit: commit.clone(),
+            date: asked.date,
+            commit: asked.commit,
             title: output.title.clone(),
             stage: output.stage.clone(),
             entrants: names,
-            options: options.clone(),
+            options,
             made: made.clone(),
             output: without_tries(output),
         };
@@ -748,20 +837,13 @@ pub(crate) fn played(
         .zip(kept)
         .zip(&report.entrants)
         .map(|(((&e, took), kept), judged)| {
-            let mut played = Played {
-                name: entrants[e].0.clone(),
-                label: entrants[e].1.clone(),
-                seconds_per_try: rounded(took.as_secs_f64() / f64::from(played.max(1)), 6),
-                summary: Vec::new(),
-                was: None,
-                outcomes: BTreeMap::new(),
-                turns: None,
-                measures: BTreeMap::new(),
-                quantiles: BTreeMap::new(),
-                tries: kept,
-            };
-            tally(&mut played, &judged.tries);
-            played
+            Played::over(
+                entrants[e].0.clone(),
+                entrants[e].1.clone(),
+                took.as_secs_f64() / f64::from(played.max(1)),
+                kept,
+                &judged.tries,
+            )
         })
         .collect();
     Ok(StagePlayed {
@@ -804,7 +886,7 @@ fn tally(played: &mut Played, tries: &[Tried]) {
 }
 
 /// `playtest`'s own options, for its usage.
-const OWN: [GameOption; 12] = [
+const OWN: [GameOption; 13] = [
     GameOption {
         flag: "--stage",
         value: Some("ID"),
@@ -865,6 +947,11 @@ const OWN: [GameOption; 12] = [
         value: None,
         help: "leave out the line per try",
     },
+    GameOption {
+        flag: "--merge",
+        value: Some("FILE..."),
+        help: "play nothing: join these --report files of one run split by seed",
+    },
 ];
 
 /// The game's start `options`, a line each, for a usage.
@@ -890,7 +977,8 @@ pub fn usage(command: &str, options: &[GameOption]) -> String {
     let mut out = format!(
         "usage: {command} playtest [--stage ID | --every-stage] [--entrant NAME]... [--tries N]\n\
          \x20      [--seed N] [--turns N] [--threads N] [--report FILE]\n\
-         \x20      [--history DIR | --no-history] [--brief] [options] [--json]\n\n\
+         \x20      [--history DIR | --no-history] [--brief] [options] [--json]\n\
+         \x20      {command} playtest --merge FILE... [--report FILE] [--brief] [--json]\n\n\
          Each of the game's bots (its entrants) plays --tries tries, seeded N, N + 1, …,\n\
          each stopped at turn --turns, and the game's checks judge them. A number not\n\
          given is the game's: {} tries from seed {} to turn {} unless it says. It fails\n\
@@ -924,8 +1012,18 @@ pub struct PlaytestArgs {
 pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<PlaytestArgs, String> {
     let mut out = PlaytestArgs::default();
     let input = &mut out.input;
-    let mut iter = args.iter();
+    let mut iter = args.iter().peekable();
     while let Some(arg) = iter.next() {
+        if arg == "--merge" {
+            let before = input.merge.len();
+            while let Some(file) = iter.next_if(|a| !a.starts_with("--")) {
+                input.merge.push(file.clone());
+            }
+            if input.merge.len() == before {
+                return Err("--merge needs a value".to_owned());
+            }
+            continue;
+        }
         let mut value = || {
             iter.next()
                 .ok_or_else(|| format!("{arg} needs a value"))

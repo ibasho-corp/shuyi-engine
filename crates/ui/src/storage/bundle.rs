@@ -29,6 +29,7 @@ use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::fmt;
 use core::marker::PhantomData;
+use core::ops::RangeInclusive;
 
 use ron::value::RawValue;
 use serde::de::DeserializeOwned;
@@ -41,7 +42,10 @@ use shuyi_core::save::{SaveFormat, SaveHeader};
 
 use super::{Storage, StorageError, is_valid_key};
 
+mod engine;
 mod layout;
+
+pub use engine::engine_checks;
 
 /// The version of the bundle format this build reads and writes.
 pub const SAVE_BUNDLE_VERSION: u32 = 2;
@@ -320,6 +324,15 @@ pub fn write_bundle(
     made: &Made,
     keep: impl Fn(&str) -> bool,
 ) -> Result<String, StorageError> {
+    let entries = entries_of(storage, keep)?;
+    Ok(SaveBundle::new(made.clone(), entries).to_text())
+}
+
+/// Every entry of `storage` that `keep` keeps, but the bundle's own keys.
+pub(crate) fn entries_of(
+    storage: &dyn Storage,
+    keep: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<String, String>, StorageError> {
     let mut entries = BTreeMap::new();
     for key in storage.list()? {
         if is_reserved(&key) || !keep(&key) {
@@ -329,7 +342,7 @@ pub fn write_bundle(
             entries.insert(key, value);
         }
     }
-    Ok(SaveBundle::new(made.clone(), entries).to_text())
+    Ok(entries)
 }
 
 /// What this build can do with one entry of a bundle ([`EntryCheck`]).
@@ -369,10 +382,12 @@ impl<F: Fn(&str, &str) -> Verdict> EntryCheck for F {
 /// `F`: [`Verdict::Unknown`] for another key; [`Verdict::Unreadable`] for
 /// a text whose version doesn't read ([`SaveHeader`]);
 /// [`Verdict::Incompatible`] for another version than
-/// [`F::VERSION`](SaveFormat::VERSION); [`Verdict::Unreadable`] for one
+/// [`F::VERSION`](SaveFormat::VERSION) (or outside those
+/// [`reading`](Self::reading) names); [`Verdict::Unreadable`] for one
 /// of that version that doesn't read as `F`; else [`Verdict::Ready`].
 pub struct FormatCheck<F> {
     matches: Box<dyn Fn(&str) -> bool>,
+    reads: RangeInclusive<u32>,
     format: PhantomData<fn() -> F>,
 }
 
@@ -381,8 +396,19 @@ impl<F: SaveFormat + DeserializeOwned> FormatCheck<F> {
     pub fn new(matches: impl Fn(&str) -> bool + 'static) -> Self {
         Self {
             matches: Box::new(matches),
+            reads: F::VERSION..=F::VERSION,
             format: PhantomData,
         }
+    }
+
+    /// The same check reading each version in `versions`, not only
+    /// [`F::VERSION`](SaveFormat::VERSION): for a game whose `F` still
+    /// reads an older form. A version outside them is
+    /// [`Verdict::Incompatible`], its `wants` still `F::VERSION`.
+    #[must_use]
+    pub fn reading(mut self, versions: RangeInclusive<u32>) -> Self {
+        self.reads = versions;
+        self
     }
 }
 
@@ -402,7 +428,7 @@ impl<F: SaveFormat + DeserializeOwned> EntryCheck for FormatCheck<F> {
         let Ok(header) = ron::from_str::<SaveHeader<F>>(text) else {
             return Verdict::Unreadable;
         };
-        if !header.is_current() {
+        if !self.reads.contains(&header.version) {
             return Verdict::Incompatible {
                 found: header.version,
                 wants: F::VERSION,

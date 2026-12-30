@@ -537,7 +537,13 @@ impl<S: GameSettings> Settings<S> {
     /// its default. A record from before the engine wrote its own
     /// settings reads too ([`GameSettings::from_old_ron`]).
     pub fn read(text: &str) -> (Self, Vec<String>) {
-        saved::read(text)
+        saved::read(text, false)
+    }
+
+    /// [`read`](Self::read) for a window that opened filling the screen or
+    /// not: what the Fullscreen setting is where the text holds none.
+    pub(crate) fn read_over(text: &str, fullscreen: bool) -> (Self, Vec<String>) {
+        saved::read(text, fullscreen)
     }
 
     /// Reads the saved form whole ([`read`](Self::read)): `Err` says why
@@ -549,6 +555,12 @@ impl<S: GameSettings> Settings<S> {
             (_, why) => Err(why.join("; ")),
         }
     }
+}
+
+/// Why `text` isn't a record of the engine's settings, if it isn't: the
+/// engine's own fields only, whatever the game's theme and settings hold.
+pub(crate) fn check_record(text: &str) -> Result<(), String> {
+    saved::check(text)
 }
 
 #[cfg(test)]

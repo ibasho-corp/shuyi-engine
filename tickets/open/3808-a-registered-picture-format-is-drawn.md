@@ -66,10 +66,9 @@ None.
   (`Painter::new` stays as it is, over `Formats::standard()`), so no
   game's tools break. A long-path game's own tools use it with their
   formats.
-- **Either order with 2558:** if 2558 is done, `BasicTools::picture`
-  paints with the game's own formats that `with_importers` gave it,
-  through this ticket's constructor; if not, nothing to do there (2558
-  does it, by its own clause).
+- **From 2558 (done):** `BasicTools::with_importers` gives the tools the
+  game's own formats. `BasicTools::picture` paints with them, those of
+  `importers().formats`, through this ticket's constructor.
 - **Either order with 3811:** if 3811 is done, `basic_config`
   (`crates/app/src/lib.rs`) gives `AppConfig` the game's formats through
   this ticket's hook, and `BasicTools::picture` paints with the same ones,
@@ -101,7 +100,7 @@ None.
    each building `Formats::standard()`.
 3. Add `Painter`'s constructor that takes the formats; keep `Painter::new`
    calling it with `Formats::standard()`.
-4. If 2558 is done, use it in `BasicTools::picture` (the clause above).
+4. Use it in `BasicTools::picture` (the clause above).
 5. Write the docs.
 
 ## Acceptance criteria

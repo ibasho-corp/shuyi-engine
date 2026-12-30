@@ -286,17 +286,19 @@ impl GameTools for Tools {
     }
 
     fn importers(&self) -> Importers {
-        // The `.map` format and kind: `patch` edits a map through its
-        // value, keeping its comments.
+        // The short path's, and the `.map` format and kind: `patch` edits a
+        // map through its value, keeping its comments.
         let terrain = |n: &str| rules::TERRAIN_NAMES.named(n);
-        Importers::standard().map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
-            format!(
-                "{} tiles by {}, {} piece(s)",
-                map.tiles.width(),
-                map.tiles.height(),
-                map.features.len()
-            )
-        })
+        self.basic()
+            .importers()
+            .map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
+                format!(
+                    "{} tiles by {}, {} piece(s)",
+                    map.tiles.width(),
+                    map.tiles.height(),
+                    map.features.len()
+                )
+            })
     }
 
     /// Its keymap and every screen it can show (`game::game`'s screens).

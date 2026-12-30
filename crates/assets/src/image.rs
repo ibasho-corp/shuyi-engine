@@ -28,7 +28,7 @@ use alloc::collections::BTreeMap;
 
 use crate::bitmap::Bitmap;
 use crate::bundle::Bundle;
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok};
 use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, read_now};
 
 #[cfg(any(
@@ -133,6 +133,18 @@ impl Image {
         }
         let i = (y as usize * self.width as usize + x as usize) * 4;
         self.rgba.get(i..i + 4)?.try_into().ok()
+    }
+
+    /// Makes the pixel at `(x, y)` the color `rgba` (red, green, blue,
+    /// alpha). Outside the picture it changes nothing.
+    pub fn set_pixel(&mut self, x: u32, y: u32, rgba: [u8; 4]) {
+        if x >= self.width || y >= self.height {
+            return;
+        }
+        let i = (y as usize * self.width as usize + x as usize) * 4;
+        if let Some(pixel) = self.rgba.get_mut(i..i + 4) {
+            pixel.copy_from_slice(&rgba);
+        }
     }
 
     /// Its size.
@@ -393,11 +405,7 @@ impl ImageTable {
                 Err(e) => errors.extend(e),
             }
         }
-        if errors.is_empty() {
-            Ok(Self { images })
-        } else {
-            Err(errors)
-        }
+        all_ok(Self { images }, errors)
     }
 
     /// The table of `files` (bundle path and contents), or every problem
@@ -420,11 +428,7 @@ impl ImageTable {
                 }
             }
         }
-        if errors.is_empty() {
-            Ok(Self { images })
-        } else {
-            Err(errors)
-        }
+        all_ok(Self { images }, errors)
     }
 
     /// The id of the image at `path`, or `None` if the table lacks it.
@@ -501,12 +505,7 @@ mod tests {
     }
 
     fn messages(result: Result<ImageTable, Vec<ContentError>>) -> Vec<String> {
-        result
-            .err()
-            .unwrap_or_default()
-            .iter()
-            .map(ToString::to_string)
-            .collect()
+        crate::error::messages(&result.err().unwrap_or_default())
     }
 
     #[test]
@@ -686,6 +685,27 @@ mod tests {
         // Bytes short of the size read as nothing, never a panic.
         image.rgba.truncate(20);
         assert_eq!(image.pixel(2, 1), None);
+    }
+
+    #[test]
+    fn set_pixel_writes_inside_and_nothing_outside() {
+        let mut image = Image::filled(3, 2, [0; 4]);
+        image.set_pixel(1, 0, [1, 2, 3, 4]);
+        // The last pixel.
+        image.set_pixel(2, 1, [5, 6, 7, 8]);
+        let mut want = [0; 24];
+        want[4..8].copy_from_slice(&[1, 2, 3, 4]);
+        want[20..].copy_from_slice(&[5, 6, 7, 8]);
+        assert_eq!(image.rgba, want);
+        // One past each side; past the left and top wraps in a `u32`.
+        for (x, y) in [(3, 0), (0, 2), (u32::MAX, 0), (0, u32::MAX)] {
+            image.set_pixel(x, y, [9; 4]);
+        }
+        assert_eq!(image.rgba, want);
+        // Bytes short of the size are left alone, never a panic.
+        image.rgba.truncate(20);
+        image.set_pixel(2, 1, [9; 4]);
+        assert_eq!(image.rgba, want[..20]);
     }
 
     /// A size and a table as games build theirs, in `const` items.
