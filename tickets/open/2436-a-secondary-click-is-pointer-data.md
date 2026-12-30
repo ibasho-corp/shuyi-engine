@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -122,3 +122,12 @@ line: what now fails if the problem comes back, or `Guard: none, <why>`.
 A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
 moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
 heading drop what it moved out.)*
+
+## Progress
+
+- Code, tests, ADR-0274 and docs written; next: clippy, tests, gates, completion notes.
+- Shared files with runs that have no live worker (2323, 3811, 3848):
+  `crates/ui/src/input/pointer.rs`, `crates/platform/src/harness/pointer.rs`
+  (a doc comment), `site/content/learn/book/actions.md` (the mouse's
+  buttons), `games-and-screens.md` (the `PopupMenu` paragraph),
+  `skills/shuyi-input/SKILL.md`.

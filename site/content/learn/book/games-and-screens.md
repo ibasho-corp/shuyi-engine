@@ -364,7 +364,7 @@ the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.op
 and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
 `{Cancel}`). A long list scrolls where the screen has few rows.
 
-A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+A context menu is a `PopupMenu`. A right click opens it, with nothing bound: open at `pointer.secondary_clicked`, the entry clicked. Your own action on a key opens it on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
