@@ -1,5 +1,7 @@
-//! [`LocalStorage`]: a [`Storage`] over the five calls of the browser's
-//! `localStorage` that `crates/cli/web/storage.js` makes ([`Plugin`]),
+//! [`LocalStorage`]: a [`Storage`] over the calls that
+//! `crates/cli/web/storage.js` makes ([`Plugin`]) to the browser's
+//! `localStorage`, and to IndexedDB once the saves outgrow it (a write asks
+//! for the move),
 //! namespaced under a prefix ([`super::web_prefix`]) so the game doesn't
 //! collide with other pages sharing the origin. The web build runs it over
 //! the plugin ([`super::WebStorage`]); the tests run it over a fake.
@@ -14,13 +16,23 @@ use shuyi_ui::storage::{Storage, StorageError, is_valid_key};
 /// No value under the key (`get`), or no key at the index (`key`). The codes
 /// equal the ones in `crates/cli/web/storage.js`.
 pub(crate) const ABSENT: i32 = -1;
-/// The page may not use `localStorage`: storage turned off, or a sandboxed
-/// frame.
+/// The page may not use its storage: turned off, or a sandboxed frame.
 pub(crate) const BLOCKED: i32 = -2;
-/// `localStorage` is full.
+/// The storage is full.
 pub(crate) const FULL: i32 = -3;
-/// `localStorage` threw something else.
+/// The browser's storage threw something else.
 pub(crate) const FAILED: i32 = -4;
+/// The value is too large for `localStorage` (`LIMIT` in `storage.js`): the
+/// saves move to IndexedDB, and the write is asked again.
+pub(crate) const LARGE: i32 = -5;
+/// The saves are in IndexedDB, and this page didn't read them: it couldn't
+/// open it, or another tab moved them since.
+pub(crate) const ELSEWHERE: i32 = -6;
+
+/// The name, after a game's prefix, of the key that says its saves are in
+/// IndexedDB. No valid key has a dot. `storage.js` writes it, and lists it
+/// only when this page couldn't read those saves.
+const MARKER: &str = ".moved";
 
 /// The buffer a read lends first, in bytes: most keys and small saves fit,
 /// and a bigger one is lent once the plugin says how big.
@@ -36,19 +48,23 @@ const ASKS: usize = 3;
 /// length of what it gives, in bytes, and wrote it into `buffer` only when
 /// it fits.
 pub(crate) trait Plugin: std::fmt::Debug {
-    /// `localStorage.getItem(key)`, into `buffer`.
+    /// The value under `key`, into `buffer`.
     fn get(&self, key: &[u8], buffer: &mut [u8]) -> i32;
-    /// `localStorage.setItem(key, value)`; 0 once it is stored.
+    /// Stores `value` under `key`: 0 once it is stored, [`FULL`] or
+    /// [`LARGE`] where a move to IndexedDB may help.
     fn set(&self, key: &[u8], value: &[u8]) -> i32;
-    /// `localStorage.removeItem(key)`; 0 once it is gone.
+    /// Removes `key`; 0 once it is gone.
     fn remove(&self, key: &[u8]) -> i32;
-    /// `localStorage.length`: every key of the origin, other games' too.
+    /// Moves every key of `key`'s prefix to IndexedDB; 0 once a write goes
+    /// there, [`FULL`] where the page has none.
+    fn move_saves(&self, key: &[u8]) -> i32;
+    /// How many keys there are: every one of the origin, other games' too.
     fn len(&self) -> i32;
-    /// `localStorage.key(index)`, into `buffer`.
+    /// The key at `index` of those, into `buffer`.
     fn key(&self, index: u32, buffer: &mut [u8]) -> i32;
 }
 
-/// A [`Storage`] in `localStorage`, through `plugin`, under one game's
+/// A [`Storage`] in the browser, through `plugin`, under one game's
 /// prefix.
 #[derive(Debug)]
 pub(crate) struct LocalStorage<P> {
@@ -81,10 +97,12 @@ impl<P: Plugin> Storage for LocalStorage<P> {
 
     fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
         check_key(key)?;
-        done(
-            self.plugin
-                .set(self.prefixed(key).as_bytes(), value.as_bytes()),
-        )
+        let key = self.prefixed(key);
+        let mut code = self.plugin.set(key.as_bytes(), value.as_bytes());
+        if matches!(code, FULL | LARGE) && self.plugin.move_saves(key.as_bytes()) == 0 {
+            code = self.plugin.set(key.as_bytes(), value.as_bytes());
+        }
+        done(code)
     }
 
     fn delete(&mut self, key: &str) -> Result<(), StorageError> {
@@ -101,6 +119,9 @@ impl<P: Plugin> Storage for LocalStorage<P> {
                 continue;
             };
             if let Some(ours) = key.strip_prefix(self.prefix.as_str()) {
+                if ours == MARKER {
+                    return Err(error(ELSEWHERE));
+                }
                 keys.push(ours.to_owned());
             }
         }
@@ -124,13 +145,13 @@ pub(crate) fn read_into(
         if len <= buffer.len() {
             buffer.truncate(len);
             return String::from_utf8(buffer).map(Some).map_err(|_| {
-                StorageError::Backend("localStorage gave text that isn't UTF-8".to_owned())
+                StorageError::Backend("the browser's storage gave text that isn't UTF-8".to_owned())
             });
         }
         buffer.resize(len, 0);
     }
     Err(StorageError::Backend(
-        "localStorage kept growing the value it gave".to_owned(),
+        "the browser's storage kept growing the value it gave".to_owned(),
     ))
 }
 
@@ -142,10 +163,13 @@ fn done(code: i32) -> Result<(), StorageError> {
 /// The error for a code below 0 (or one the plugin should never answer).
 pub(crate) fn error(code: i32) -> StorageError {
     let message = match code {
-        BLOCKED => "localStorage is turned off or blocked in this browser".to_owned(),
-        FULL => "localStorage is full".to_owned(),
-        FAILED => "localStorage failed".to_owned(),
-        other => format!("localStorage answered the unknown code {other}"),
+        BLOCKED => "the browser's storage is turned off or blocked".to_owned(),
+        FULL | LARGE => "the browser's storage is full".to_owned(),
+        FAILED => "the browser's storage failed".to_owned(),
+        ELSEWHERE => {
+            "the saves are in IndexedDB, which this page couldn't read: reload the page".to_owned()
+        }
+        other => format!("the browser's storage answered the unknown code {other}"),
     };
     StorageError::Backend(message)
 }
@@ -166,11 +190,19 @@ mod tests {
 
     use super::*;
 
-    /// `localStorage` in memory, kept as the browser keeps it: keys in the
-    /// order they were first set. `fail` makes every call answer that code.
+    /// The plugin in memory: `localStorage` as the browser keeps it, keys in
+    /// the order they were first set, and the database `storage.js` moves
+    /// one game's saves to. `fail` makes every call answer that code.
     #[derive(Debug, Default)]
     struct Fake {
         items: RefCell<Vec<(String, String)>>,
+        /// The database, once the saves moved.
+        database: RefCell<Option<Vec<(String, String)>>>,
+        /// How many values `localStorage` takes, and the longest.
+        room: Option<(usize, usize)>,
+        /// Whether the page has IndexedDB.
+        has_database: bool,
+        moves: Cell<usize>,
         fail: Option<i32>,
         /// How many reads were asked, retries counted.
         asks: Cell<usize>,
@@ -214,7 +246,8 @@ mod tests {
                 return code;
             }
             let key = text(key);
-            let items = self.items.borrow();
+            let (items, database) = (self.items.borrow(), self.database.borrow());
+            let items = database.as_ref().unwrap_or(&items);
             match items.iter().find(|(k, _)| *k == key) {
                 Some((_, value)) => give(value, buffer),
                 None => ABSENT,
@@ -226,7 +259,16 @@ mod tests {
                 return code;
             }
             let (key, value) = (text(key), text(value));
-            let mut items = self.items.borrow_mut();
+            let (mut items, mut database) = (self.items.borrow_mut(), self.database.borrow_mut());
+            if let (Some((count, longest)), None) = (self.room, database.as_ref()) {
+                if value.len() > longest && self.has_database {
+                    return LARGE;
+                }
+                if items.len() >= count || value.len() > longest {
+                    return FULL;
+                }
+            }
+            let items = database.as_mut().unwrap_or(&mut items);
             match items.iter_mut().find(|(k, _)| *k == key) {
                 Some(item) => item.1 = value,
                 None => items.push((key, value)),
@@ -240,12 +282,30 @@ mod tests {
             }
             let key = text(key);
             self.items.borrow_mut().retain(|(k, _)| *k != key);
+            if let Some(database) = self.database.borrow_mut().as_mut() {
+                database.retain(|(k, _)| *k != key);
+            }
+            0
+        }
+
+        fn move_saves(&self, key: &[u8]) -> i32 {
+            if !self.has_database {
+                return FULL;
+            }
+            self.moves.set(self.moves.get() + 1);
+            let key = text(key);
+            let prefix = &key[..=key.rfind('/').unwrap()];
+            let mut items = self.items.borrow_mut();
+            let (ours, theirs) = items.drain(..).partition(|(k, _)| k.starts_with(prefix));
+            *items = theirs;
+            *self.database.borrow_mut() = Some(ours);
             0
         }
 
         fn len(&self) -> i32 {
+            let database = self.database.borrow().as_ref().map_or(0, Vec::len);
             self.fail
-                .unwrap_or_else(|| i32::try_from(self.items.borrow().len()).unwrap())
+                .unwrap_or_else(|| i32::try_from(self.items.borrow().len() + database).unwrap())
         }
 
         fn key(&self, index: u32, buffer: &mut [u8]) -> i32 {
@@ -254,7 +314,9 @@ mod tests {
                 return code;
             }
             let items = self.items.borrow();
-            match items.get(usize::try_from(index).unwrap()) {
+            let database = self.database.borrow();
+            let mut all = items.iter().chain(database.iter().flatten());
+            match all.nth(usize::try_from(index).unwrap()) {
                 Some((key, _)) => give(key, buffer),
                 None => ABSENT,
             }
@@ -320,13 +382,14 @@ mod tests {
     #[test]
     fn each_code_becomes_its_error() {
         for (code, message) in [
+            (BLOCKED, "the browser's storage is turned off or blocked"),
+            (FULL, "the browser's storage is full"),
+            (FAILED, "the browser's storage failed"),
             (
-                BLOCKED,
-                "localStorage is turned off or blocked in this browser",
+                ELSEWHERE,
+                "the saves are in IndexedDB, which this page couldn't read: reload the page",
             ),
-            (FULL, "localStorage is full"),
-            (FAILED, "localStorage failed"),
-            (-9, "localStorage answered the unknown code -9"),
+            (-9, "the browser's storage answered the unknown code -9"),
         ] {
             let mut storage = LocalStorage::new(Fake::failing(code), "the-game");
             let backend = |result: Result<(), StorageError>| match result {
@@ -338,6 +401,75 @@ mod tests {
             assert_eq!(backend(storage.read("save").map(drop)), message);
             assert_eq!(backend(storage.list().map(drop)), message);
         }
+    }
+
+    /// A browser with IndexedDB whose `localStorage` takes `count` values of
+    /// at most 10 bytes, one of them another game's.
+    fn small(count: usize) -> LocalStorage<Fake> {
+        let mut fake = Fake::holding(&[("another-game/save", "theirs"), ("the-game/a", "1")]);
+        fake.has_database = true;
+        fake.room = Some((count, 10));
+        LocalStorage::new(fake, "the-game")
+    }
+
+    #[test]
+    fn a_full_storage_moves_the_saves_once_and_the_write_succeeds() {
+        let mut storage = small(3);
+        storage.write("b", "2").unwrap();
+        assert_eq!(storage.plugin.moves.get(), 0);
+        storage.write("c", "3").unwrap();
+        storage.write("d", "4").unwrap();
+        storage.write("e", &"-".repeat(100)).unwrap();
+        assert_eq!(storage.plugin.moves.get(), 1);
+        assert_eq!(storage.list().unwrap(), ["a", "b", "c", "d", "e"]);
+        assert_eq!(storage.read("a").unwrap().as_deref(), Some("1"));
+        assert_eq!(storage.read("c").unwrap().as_deref(), Some("3"));
+        let left = storage.plugin.items.borrow();
+        assert_eq!(
+            *left,
+            [("another-game/save".to_owned(), "theirs".to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_value_too_large_moves_the_saves_and_is_written() {
+        let mut storage = small(9);
+        let large = "-".repeat(11);
+        storage.write("map", &large).unwrap();
+        assert_eq!(storage.plugin.moves.get(), 1);
+        assert_eq!(storage.read("map").unwrap(), Some(large));
+        storage.delete("map").unwrap();
+        assert_eq!(storage.list().unwrap(), ["a"]);
+    }
+
+    #[test]
+    fn without_a_database_a_full_storage_stays_full() {
+        let mut storage = small(2);
+        storage.plugin.has_database = false;
+        for value in ["2".to_owned(), "-".repeat(11)] {
+            assert_eq!(storage.write("b", &value), Err(error(FULL)));
+        }
+        assert_eq!(storage.list().unwrap(), ["a"]);
+    }
+
+    #[test]
+    fn a_failure_that_isnt_about_room_moves_nothing() {
+        for code in [BLOCKED, FAILED, ELSEWHERE] {
+            let mut fake = Fake::failing(code);
+            fake.has_database = true;
+            let mut storage = LocalStorage::new(fake, "the-game");
+            assert_eq!(storage.write("save", "value"), Err(error(code)));
+            assert_eq!(storage.plugin.moves.get(), 0);
+        }
+    }
+
+    #[test]
+    fn saves_this_page_cannot_read_are_never_listed_as_none() {
+        let fake = Fake::holding(&[("another-game/.moved", "1")]);
+        assert_eq!(LocalStorage::new(fake, "the-game").list(), Ok(vec![]));
+        let fake = Fake::holding(&[("the-game/.moved", "1")]);
+        let storage = LocalStorage::new(fake, "the-game");
+        assert_eq!(storage.list(), Err(error(ELSEWHERE)));
     }
 
     #[test]
