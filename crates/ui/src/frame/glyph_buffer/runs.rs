@@ -403,8 +403,8 @@ struct Source {
     outline: Option<(ImageId, PxRect)>,
 }
 
-/// `r` two pixels wider and higher, saturating: where a glyph's outline
-/// goes, from a pixel up and left of the glyph.
+/// `r` made `by` wider and higher, saturating: where a glyph's outline
+/// goes, from a pixel of the font up and left of the glyph.
 fn grown(r: PxRect, by: i32) -> PxRect {
     Rect::new(r.x, r.y, r.w.saturating_add(by), r.h.saturating_add(by))
 }

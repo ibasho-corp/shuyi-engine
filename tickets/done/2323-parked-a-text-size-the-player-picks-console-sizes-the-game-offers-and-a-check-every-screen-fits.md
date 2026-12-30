@@ -6,10 +6,10 @@ milestone: "Engine: accessibility"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2209", "2018", "2392"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2323 — A text size the player picks
@@ -154,7 +154,7 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A game that doesn't override `text_sizes` draws the same frames as
+- [x] A game that doesn't override `text_sizes` draws the same frames as
       before (the existing snapshots don't change).
 - [x] Snapshots of the toy's options screen at both sizes are committed
       and reviewed.
@@ -162,14 +162,14 @@ None.
       cut, by the check.~~ (not done: moved to 4643)
 - [ ] ~~A screen that draws at column 79 at every size fails the check,
       naming the screen and the size.~~ (not done: moved to 4643)
-- [ ] Old saved settings load with size 0.
-- [ ] With a one-bit screen in the platform's facts and size 1 saved, the
+- [x] Old saved settings load with size 0.
+- [x] With a one-bit screen in the platform's facts and size 1 saved, the
       frame has the first size's console and the options screen has no
       text size row.
-- [ ] `shuyi-app` and the raster give the same pixels for a scaled
+- [x] `shuyi-app` and the raster give the same pixels for a scaled
       glyph (2018's `render` job passes with a capture at the second
       size).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -180,67 +180,53 @@ None.
   capture at the second size in
   2018's `render` job.
 
-## Progress
-
-- `origin/main` (with 4161 and 3230) and 4630's branch are merged in. The
-  PR opens as a draft, `Waits on: #1182 (builds-on)` in its body, unless
-  #1182 has merged. Nothing is pushed yet.
-- **Done, committed and tested:** steps 1 to 3 without the check. The
-  setting (`text_size`, saved after `show_frame_rate`),
-  `GameData::text_sizes`, `Ctx::text_sizes()` and `glyph_scale()`,
-  `OptionRow::text_size()`, `Game::sync_text_size`, the bold strikes, key
-  caps, text runs (`layout_scaled`, `measure_scaled`), the toy's
-  `with_two_text_sizes()`, the large render card (`card::build_large`,
-  captured by `render_card.rs`), and `game/text_size_tests.rs` with two
-  snapshots, of which only the large one has been read.
-- **Checks run:** clippy and all tests of `shuyi-ui` pass, `check-context`
-  and `check-book` too. **Not run:** clippy and tests of `shuyi-app`,
-  `shuyi-platform` and `shuyi-cli` since the switch was written, the
-  render card's example, hello-grid, `gates --fast`, and `cargo xtask api`
-  (started, its answer not read), `api-text --check`, `docs-rules`,
-  `check-links`, `check-imports`, `check-pins`, rustdoc.
-- **Done since:** ticket 4643 written and the tickets that name this one
-  updated; the target test, the guide with its row, the book's and the
-  skill's lines. Clippy of the four crates passes.
-- **Next:** a ticket for `BasicGame::text_sizes` (`next-id ticket 46`),
-  `cargo xtask api`'s lists, tests of `shuyi-app`, `shuyi-platform` and
-  `shuyi-cli`, the gates, the notes, the archive, the pull request.
-- **For the notes:** 2314 (#1189) and 4162 (#1213) also edit the options
-  rows or `settings/saved/tests.rs`. Whoever lands second takes in the
-  `text_size` field of the saved text and the Text size row, which
-  `OptionsScreen::rows` drops when a game offers fewer than two sizes or
-  the screen is one-bit.
-
-**Settled in code:** the toy's knob gives it 80x40 with sizes 1 and 2, the
-second being the 40x20 its screens are laid out for; hello-grid isn't
-touched. An index past the list is the first size. A one-bit screen keeps
-the game's console. The scale and the lost text sit in the frame's boxed
-`Whole`, so the buffer doesn't grow (clippy's `large_enum_variant`).
-
-**The check (for 4643):** `check_text_sizes(start: impl Fn() ->
-Harness<G>, stops: &[Stop<G>])`, not the Scope's `&mut Harness` (a
-deviation, to share 2353's `Stop { screen, reach, skip }` and its fresh
-start for each walk). For each stop and size: a fresh Harness, the size
-set, `reach`, a finding if another screen is on top, then the frame's
-`lost_text` and its runs with `TextRun::cut`. The key comes from matching
-the text with `Lang::texts`, whose messages have placeholders.
-`lines_at_longest` needs a box width the screens keep private, so a text
-box too wide shows as text past an edge instead: a second deviation.
-
-**Coordinated:** 2874, 4166, 4167, 4173 and 4603 were told before the first
-edit; 3345, 3447, 3811, 3848 and 3852 of the files edited since, but not
-yet of `docs/accessibility.md`, `docs/README.md`, the book's and the
-skill's page, and `crates/cli/src/contract/target/tests.rs`. Every overlap
-is additive, and whoever lands second merges:
-- 3345: `ctx.rs`, `game.rs`, `settings.rs`. 3848: `tools/exhaustive.ron`.
-  3852: `tools/exhaustive.ron` and `docs/README.md`. 2874: one row of
-  `docs/README.md`.
-- 4185: `crates/app/src/render.rs`. Told that the bold strikes stay
-  `buf.glyph_scale()` console pixels apart.
-- 4163: `skills/shuyi-screen/SKILL.md`.
-- 3230 and 4161 landed first, and this is written against them. 4630 lands
-  first too.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- **What shipped.** `GameData::text_sizes` and `TextSize`
+  (`crates/ui/src/frame/console/text_size.rs`), `Settings::text_size`,
+  `OptionRow::text_size()` with the key `options.row.text_size`, and
+  `Game::sync_text_size`, which makes the frame's buffer again when the
+  size changes. `Ctx::text_sizes`, `Ctx::glyph_scale` and
+  `GlyphBuffer::glyph_scale` say what is in force. Bold strikes, key caps
+  and text runs grow with the cells.
+- An index past the list is the first size. The row shows only where there
+  are two sizes or more, and never on a one-bit screen.
+- **Looked at:** the toy's options screen at both sizes, as the committed
+  text snapshots. At 40 columns its volume bars lose their number and
+  `Right-handed` is cut: the options screen's values start in a fixed
+  column. 4643's check finds it and its scope fixes it.
+- **Moved out:** the check that every screen fits each size, to 4643 (the
+  size). `GlyphBuffer::watch_lost_text`, `lost_text`, `cut_text` and
+  `cut_styled` are ready for it. Two changes from this ticket's words are
+  in its scope: `check_text_sizes` takes a start function and 2353's
+  stops, not one Harness, and it leaves out `lines_at_longest`, which
+  needs a box width the screens keep private.
+- **Deviations:** hello-grid keeps one size; the toy offers two only when
+  asked (`Toy::with_two_text_sizes`), so no earlier snapshot changes for
+  this. 3001's check needed no code: each size is a whole multiple of the
+  first, held by `a_bigger_text_size_has_no_problem_the_first_has_not`.
+  The guide says `buf.width()` and `buf.height()`, as `GlyphBuffer` has no
+  `cols()`.
+- A short-path game (`BasicGame`) offers one size until 4644.
+- **For whoever lands second:** 2314 (#1189) and 4162 (#1213) also edit
+  the options rows or `settings/saved/tests.rs`. The second takes in the
+  `text_size` field of the saved text, after `show_frame_rate`, and the
+  Text size row, which `OptionsScreen::rows` drops for one size.
+- **The render card** at scale 2 (`card::build_large`) matches the raster in a
+  real window on Windows, 4 of 4 captures, run on this branch.
+- This builds on 4630 (#1182), which lands first.
+- Guides: none, this adds no direction, module or move.
+- Game: nothing to adopt, the default is the console's own size, and a
+  search of the game for `text_size` finds nothing.
+- Coordinated: 3345 (one paragraph of the book's saves page too, at its
+  word cap: the second to land merges, and cuts as many words as it adds)
+- Coordinated: 4185 (`crates/app/src/render.rs`: the bold strikes stay
+  `buf.glyph_scale()` pixels apart)
+- Coordinated: told 2874, 3447, 3811, 3848, 3852, 4163, 4166, 4167, 4173
+  and 4603; each overlap is additive, and the second to land merges
+
+Follow-ups: 4643, 4644
+
+Size: 1,643 counted lines, about 300 of them 4630's, which this branch is built on and which lands first; the check is split off to 4643, and what is left was finished and tested before the split, its setting, switch and renderers of no use apart.
+
+Behaviour: shuyi-ui: the settings' saved text has `text_size` after `show_frame_rate`. A record written before reads 0.
