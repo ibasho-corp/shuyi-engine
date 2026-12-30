@@ -9,6 +9,7 @@ use core::time::Duration;
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::image::ImageTable;
 pub use shuyi_assets::target::Color;
+use shuyi_core::WallTime;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
@@ -445,6 +446,17 @@ pub trait Platform {
     /// with [`DEBUG_TOOLS`](shuyi_ui::DEBUG_TOOLS) on. `None` (the
     /// default) for a backend without one: nothing is measured.
     fn clock(&self) -> Option<PerfClock> {
+        None
+    }
+
+    /// The system's time now (ADR-0275): what a save holds of when it was
+    /// written, and a load works out the time away from. `App` asks at each
+    /// frame's start, but while a load waits, and goes on counting by the
+    /// frame clock until an answer is more than a second from its count (the
+    /// device slept, the player set the clock). So `None` says nothing new,
+    /// and a backend that always answers it (the default) has no such time:
+    /// a game on it was away for 0 seconds.
+    fn wall_time(&mut self) -> Option<WallTime> {
         None
     }
 

@@ -14,7 +14,7 @@
 //! piece can strike, the danger at a tile and bots that play a game to its
 //! end), a hash of a state that replays
 //! compare ([`hash`]), the stamp of what made a record or a save ([`made`]), the
-//! version every [`save`] names, and what text and stories need below the
+//! version every [`save`] names, the time a player was [`away`], and what text and stories need below the
 //! assets: character ids ([`character`]), the `{token}` splitter
 //! ([`text`]), and a story's variables
 //! ([`story`]: [`StoryDecls`] and the [`StoryState`] a game keeps in its
@@ -87,6 +87,7 @@ extern crate alloc;
 
 pub mod angle;
 pub mod arena;
+pub mod away;
 #[cfg(feature = "bots")]
 pub mod bots;
 pub mod character;
@@ -115,6 +116,7 @@ pub mod turn;
 
 pub use angle::Angle;
 pub use arena::{Arena, Id};
+pub use away::{AwayFor, WallTime};
 #[cfg(feature = "bots")]
 pub use bots::{
     BalanceSettings, Balanced, Bot, Determinize, Evaluate, Horizon, Knob, Order, Persona,
@@ -160,7 +162,7 @@ pub use turn::TurnRules;
 /// the timers, the grid's positions and paths, the arena a tick stage
 /// keeps its things in and its ids ([`arena`]), fixed-point numbers,
 /// vectors, rectangles and angles ([`fx`], [`angle`]), the ease and tween types, a
-/// state's hash, a save's header and its error, a story's variables, the runner of
+/// state's hash, a save's header and its error, the time away, a story's variables, the runner of
 /// its event sequences and its quest log, the bots that
 /// play a turn game and the pilots that play a tick game (with the `bots`
 /// feature) and the level solver that proves a level winnable
@@ -174,15 +176,15 @@ pub mod prelude {
     pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
-        ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
-        Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness, Made, Move,
-        PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader,
+        ActionId, Angle, Arena, AwayFor, Bag, ContentHash, Corners, Countdown, Diagonals, Dir,
+        Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness, Made,
+        Move, PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader,
         ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError, Solver,
         StateHash, StepError, StepErrorKind, StoryDecls, StoryState, TerrainId, TerrainNames,
-        TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween, check_no_dead_ends,
-        check_no_dead_ends_keyed, find_path, flow_field, flow_field_on, reachable, reachable_on,
-        reachable_with_stops, reachable_with_stops_on, solve, solve_keyed, state_hash, walk_cost,
-        walk_cost_on,
+        TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween, WallTime,
+        check_no_dead_ends, check_no_dead_ends_keyed, find_path, flow_field, flow_field_on,
+        reachable, reachable_on, reachable_with_stops, reachable_with_stops_on, solve, solve_keyed,
+        state_hash, walk_cost, walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

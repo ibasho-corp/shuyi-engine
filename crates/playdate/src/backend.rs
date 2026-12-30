@@ -9,6 +9,7 @@ use shuyi_assets::target::{TargetProfile, builtin};
 use shuyi_platform::audio::player::PlayerDevice;
 use shuyi_platform::{
     Audio, DisplayInfo, Frame, LoadSlice, Millis, Platform, Storage, SystemEvent, TextInput,
+    WallTime,
 };
 use shuyi_ui::frame_cap::{FrameCap, Pacing};
 use shuyi_ui::input::pad::PadKind;
@@ -26,6 +27,10 @@ use crate::storage::SdkStorage;
 /// The text key of a system menu item's title: this, then the name of the
 /// action on it (`system_menu.Map`). Without it, the action's name.
 pub const MENU_TITLE: &str = "system_menu.";
+
+/// The start of 2000, where the SDK's time of day counts from, in
+/// milliseconds since the start of 1970.
+const EPOCH_2000_MS: u64 = 946_684_800_000;
 
 /// The profile of the target, `shuyi-assets`' own: the numbers here are
 /// its, never typed twice.
@@ -278,6 +283,11 @@ impl<S: Sdk> Platform for Playdate<S> {
 
     fn clock(&self) -> Option<PerfClock> {
         cfg!(debug_assertions).then_some(PerfClock::Real(S::clock_us))
+    }
+
+    fn wall_time(&mut self) -> Option<WallTime> {
+        let since_2000 = self.sdk.epoch_millis()?;
+        Some(WallTime(EPOCH_2000_MS.saturating_add(since_2000)))
     }
 
     fn load_slice(&self) -> Option<LoadSlice> {

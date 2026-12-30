@@ -18,6 +18,7 @@ use alloc::{format, vec};
 
 #[cfg(feature = "std")]
 use shuyi_assets::bundle::Layer;
+use shuyi_core::WallTime;
 use shuyi_ui::audio::{Gain, MusicCommand, SharedSamples, SoundId};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
@@ -574,6 +575,8 @@ pub struct HeadlessPlatform {
     facts: PlatformFacts,
     /// The clock it gives to measure frames with, if a test set one.
     clock: Option<PerfClock>,
+    /// The system's time, until `App` has read it.
+    wall_time: Option<WallTime>,
     /// The slice a frame runs a load in steps for, if a test set one.
     load_slice: Option<LoadSlice>,
     /// Where its memory readings come from.
@@ -669,6 +672,7 @@ impl HeadlessPlatform {
             facts: PlatformFacts::default()
                 .with_storage_place(StoragePlace::Folder(MEMORY_FOLDER.to_owned())),
             clock: None,
+            wall_time: None,
             load_slice: None,
             memory: Memory::None,
             memory_calls: 0,
@@ -706,11 +710,13 @@ impl HeadlessPlatform {
     }
 
     /// Queues one frame of a session record: its system events, its input,
+    /// the system's time if the game's count of it starts there,
     /// and what the sound device and the system keyboard answer in it.
     pub fn push_frame(&mut self, frame: &FrameRecord) {
         self.files.playing = true;
         self.system.extend_from_slice(&frame.system);
         self.push_input(&frame.input);
+        self.wall_time = frame.wall;
         self.speaker.play_recorded(frame);
         self.recorded_keyboard
             .get_or_insert_default()
@@ -800,6 +806,12 @@ impl HeadlessPlatform {
     pub fn with_load_slice(mut self, slice: LoadSlice) -> Self {
         self.load_slice = Some(slice);
         self
+    }
+
+    /// The system's time is `now` at the next frame, and goes on with the
+    /// frames ([`Platform::wall_time`]). Until it is set, there is none.
+    pub fn set_wall_time(&mut self, now: WallTime) {
+        self.wall_time = Some(now);
     }
 
     /// Gives `clock` to measure frames with from now on, or none. `App`
@@ -1007,6 +1019,10 @@ impl Platform for HeadlessPlatform {
 
     fn clock(&self) -> Option<PerfClock> {
         self.clock
+    }
+
+    fn wall_time(&mut self) -> Option<WallTime> {
+        self.wall_time.take()
     }
 
     fn load_slice(&self) -> Option<LoadSlice> {
