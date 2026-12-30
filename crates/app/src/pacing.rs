@@ -542,6 +542,60 @@ mod tests {
         assert_eq!(pacer.period(), None);
     }
 
+    /// The lowest of the player's cap, the background's and the rest's holds,
+    /// whichever pair it is lower than; the report names each that applies.
+    #[test]
+    fn the_lowest_of_the_three_rates_paces() {
+        let off = FrameCap::Off;
+        let [c15, c30, c60] = [15, 30, 60].map(FrameCap::Fps);
+        for (player, background, rest, fps) in [
+            // The player's and the background's.
+            (c60, Some(c30), None, Some(30)),
+            (c15, Some(c30), None, Some(15)),
+            // The player's and the rest's.
+            (c60, None, Some(20), Some(20)),
+            (c15, None, Some(20), Some(15)),
+            // The background's and the rest's.
+            (off, Some(c30), Some(20), Some(20)),
+            (off, Some(c15), Some(20), Some(15)),
+            // All three, each the lowest once.
+            (c60, Some(c30), Some(20), Some(20)),
+            (c60, Some(c15), Some(20), Some(15)),
+            (c15, Some(c30), Some(20), Some(15)),
+            (off, Some(off), Some(20), Some(20)),
+            (off, Some(off), None, None),
+        ] {
+            let mut pacer = Pacer::new(true);
+            pacer.set_cap(player, 0, background);
+            pacer.set_rest(rest);
+            let period = fps.map(|fps: u16| 1.0 / f64::from(fps));
+            assert_eq!(pacer.period(), period, "{player:?} {background:?} {rest:?}");
+            assert_eq!(pacer.pacing().resting, rest.is_some());
+        }
+    }
+
+    /// Without the focus, the end of a rest goes back to the background's
+    /// cap, and the focus back during one leaves the rest's rate.
+    #[test]
+    fn the_rest_and_the_background_end_apart() {
+        let (c30, c60) = (FrameCap::Fps(30), FrameCap::Fps(60));
+        let mut pacer = pacer(c60);
+        let mut machine = Machine::new(2.0 * MS, Display::NoVsync);
+        machine.frames(&mut pacer, 30);
+        let mut paced = |pacer: &mut Pacer, background, rest, ms: f64| {
+            pacer.set_cap(c60, 0, background);
+            pacer.set_rest(rest);
+            for interval in intervals(&machine.frames(pacer, 30)[2..]) {
+                assert!(near(interval, ms * MS, 0.01 * MS), "{interval} {ms}");
+            }
+        };
+        paced(&mut pacer, Some(c30), Some(20), 50.0);
+        paced(&mut pacer, Some(c30), None, 1000.0 / 30.0);
+        paced(&mut pacer, Some(c30), Some(20), 50.0);
+        paced(&mut pacer, None, Some(20), 50.0);
+        paced(&mut pacer, None, None, 1000.0 / 60.0);
+    }
+
     #[test]
     fn off_never_waits() {
         let mut pacer = pacer(FrameCap::Off);

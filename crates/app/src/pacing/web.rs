@@ -232,6 +232,27 @@ mod tests {
         }
     }
 
+    /// The lowest of the three rates holds on a 60 Hz and a 144 Hz display.
+    #[test]
+    fn at_rest_without_the_focus_the_lowest_rate_runs() {
+        let [c15, c60] = [15, 60].map(FrameCap::Fps);
+        for (hz, ticks) in [(60.0, 600), (144.0, 1440)] {
+            for (player, background, rest, fps) in [
+                (c60, 30, Some(20), 20),
+                (c60, 15, Some(20), 15),
+                (c15, 30, Some(20), 15),
+                (c60, 30, None, 30),
+            ] {
+                let mut web = web_pacer(player);
+                web.pacer
+                    .set_cap(player, 0, Some(FrameCap::Fps(background)));
+                web.pacer.set_rest(rest);
+                let ran = browser(&mut web, hz, ticks).iter().filter(|f| f.1).count();
+                assert!(ran.abs_diff(10 * fps) <= 2, "{hz} {fps}: {ran}");
+            }
+        }
+    }
+
     /// The page's pacer takes the background cap.
     #[test]
     fn the_pages_pacer_is_given_the_background_cap() {

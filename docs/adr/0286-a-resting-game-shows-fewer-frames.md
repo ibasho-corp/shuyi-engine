@@ -50,8 +50,9 @@ A turn game sits still most of the time, and still ran, drew and painted
 3. **Half, so the rate can't swing.** Motion in every frame of the rest
    rate would otherwise rest, wake and rest again.
 4. **The rate is on the frame.** `Frame::rest` is the rate while at rest,
-   never over the cap. The pacer paces to the lower of the two, and once
-   it is `None` the next frame is due at once. `Pacing::resting` reports it.
+   never over the cap, the player's or a window without focus's
+   (ADR-0285), whichever is lower. The pacer paces to the lowest of the
+   three, and once it is `None` the next frame is due at once. `Pacing::resting` reports it.
    On the web `shuyi_frame_due` answers by the same pacer (ADR-0269).
 5. **The game runs on at rest**, in fewer and longer frames: its clock, its
    fixed steps and its timers. The rest changes only when frames come, and a

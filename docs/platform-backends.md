@@ -128,7 +128,7 @@ report has that serial, the game's request for the cap is pending.
 `frame.rest` is the frames a second to show until it is `None` again
 ([ADR-0286](adr/0286-a-resting-game-shows-fewer-frames.md)). `App` finds
 it, by the game's `GameSettings::REST`; the backend paces the next frames
-to the lower of it and the cap, sets the report's `resting`, and shows the
+to the lowest of it, the cap and the background's (below), sets the report's `resting`, and shows the
 frame after the rest without waiting out the rest's period.
 
 `shuyi-app`'s pacer (`crates/app/src/pacing.rs`) is the one to read:

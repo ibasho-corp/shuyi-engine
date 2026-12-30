@@ -1453,7 +1453,7 @@ impl<G: GameData> App<G> {
                         .play(&silent(&[], &[], game.gains()), elapsed.now);
                 }
                 let read = !self.lists.input.is_empty();
-                let cap = game.ctx().settings().frame_cap;
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
                 let rest = self.resting.still(read, elapsed.time, cap);
                 present_tagged(platform, game, self.look, rest, background_cap);
             }
@@ -1489,7 +1489,9 @@ impl<G: GameData> App<G> {
                     self.quit = true;
                 }
                 let read = !self.lists.input.is_empty();
-                let rest = self.resting.game(game, self.look, read, elapsed.time);
+                let rest = self
+                    .resting
+                    .game(game, self.look, read, elapsed.time, background_cap);
                 let painting = self.perf.now(game);
                 present_tagged(platform, game, self.look, rest, background_cap);
                 let painted = self.perf.now(game);
@@ -1499,7 +1501,7 @@ impl<G: GameData> App<G> {
                 // The game has quit: its last frame, in silence.
                 drain(platform, &mut self.lists.input);
                 let read = !self.lists.input.is_empty();
-                let cap = game.ctx().settings().frame_cap;
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
                 let rest = self.resting.still(read, elapsed.time, cap);
                 present_tagged(platform, game, self.look, rest, background_cap);
             }

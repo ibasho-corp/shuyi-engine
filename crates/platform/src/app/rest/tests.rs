@@ -428,6 +428,62 @@ fn paused_without_focus_or_quit_a_game_rests_and_shows_it_again_so() {
     assert_eq!(run.until_rest(), 60);
 }
 
+/// A window without focus rests too, never over the background's cap,
+/// running or paused, and input ends the rest alone.
+#[test]
+fn without_the_focus_a_rest_is_held_to_the_lower_cap() {
+    use shuyi_ui::settings::Background;
+    for (cap, rest) in [(FrameCap::Fps(30), 20), (FrameCap::Fps(15), 15)] {
+        let running = Background::KEEP_RUNNING.with_frame_cap(cap);
+        for policy in [running, running.paused()] {
+            let mut run = Run::new(Rest::DEFAULT);
+            run.app.set_background(policy);
+            run.until_rest();
+            assert_eq!(run.platform.rest(), Some(20));
+            run.platform.push_system(SystemEvent::FocusLost);
+            assert_eq!(run.frame(), None);
+            assert_eq!(run.until_rest(), 60);
+            assert_eq!(run.platform.rest(), Some(rest), "{policy:?}");
+            assert_eq!(run.platform.background_cap(), Some(cap));
+            let moved = RawInputEvent::PointerMoved { x: 1, y: 1 };
+            run.platform.push_input(&[moved]);
+            assert_eq!(run.frame(), None);
+            assert_eq!(run.platform.background_cap(), Some(cap));
+        }
+    }
+}
+
+/// A picture that changes in 15 of 60 frames may rest where the background
+/// shows 30 a second, and not where the player's 60 holds.
+#[test]
+fn the_changes_a_rest_allows_are_counted_at_the_lower_cap() {
+    use shuyi_ui::settings::Background;
+    let rests = |background: Background| {
+        let mut run = Run::new(Rest::DEFAULT);
+        run.app.set_background(background);
+        run.platform.push_system(SystemEvent::FocusLost);
+        run.frame();
+        (0..120u32).any(|n| {
+            let glyph = if n / 4 % 2 == 0 { 'a' } else { 'b' };
+            run.controls.glyph.set(Some(glyph));
+            run.frame().is_some()
+        })
+    };
+    let keep = Background::KEEP_RUNNING;
+    assert!(rests(keep.with_frame_cap(FrameCap::Fps(30))));
+    assert!(!rests(keep));
+}
+
+#[test]
+fn the_lower_cap_holds_and_off_is_no_limit() {
+    let (off, c30, c60) = (FrameCap::Off, FrameCap::Fps(30), FrameCap::Fps(60));
+    assert_eq!(lower(c60, Some(c30)), c30);
+    assert_eq!(lower(c30, Some(c60)), c30);
+    assert_eq!(lower(off, Some(c30)), c30);
+    assert_eq!(lower(c30, Some(off)), c30);
+    assert_eq!(lower(off, None), off);
+}
+
 #[test]
 fn a_rest_allows_half_as_many_changes_as_it_shows_frames() {
     assert_eq!(most_changes(60, 20, FrameCap::Fps(60)), 10);

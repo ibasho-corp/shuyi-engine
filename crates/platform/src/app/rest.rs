@@ -73,13 +73,15 @@ impl Resting {
 
     /// `game`'s frame, about to be shown with `look`: the rate it rests at,
     /// if it rests. `read` says whether it read input, and `time` how long
-    /// after the last it came.
+    /// after the last it came, and `background` is the cap of a window
+    /// without focus.
     pub(super) fn game<G: GameData>(
         &mut self,
         game: &mut Game<G>,
         look: Option<LookOf<G>>,
         read: bool,
         time: Duration,
+        background: Option<FrameCap>,
     ) -> Option<u16> {
         let awake = game.ctx_mut().take_keep_awake();
         if self.policy.fps.is_none() && self.policy.idle_fps.is_none() {
@@ -88,7 +90,8 @@ impl Resting {
         }
         let (same_state, changed) = self.compare(game, look);
         let quiet = same_state && !(read || awake || game.holds_input());
-        self.end_frame(quiet, changed, time, game.ctx().settings().frame_cap)
+        let cap = lower(game.ctx().settings().frame_cap, background);
+        self.end_frame(quiet, changed, time, cap)
     }
 
     /// Whether what `game` shows around its picture is as the last frame's,
@@ -192,6 +195,15 @@ fn look_id(look: &Look<'_>) -> [usize; 5] {
         one_bit.map_or(0, |o| at(o.font)),
         one_bit.map_or(0, |o| at(o.images)),
     ]
+}
+
+/// The cap that holds: the player's `cap`, or the lower one a window without
+/// focus has ([`FrameCap::Off`] is no limit).
+pub(super) fn lower(cap: FrameCap, background: Option<FrameCap>) -> FrameCap {
+    let limit = |cap: &FrameCap| cap.limit().unwrap_or(u16::MAX);
+    background
+        .into_iter()
+        .fold(cap, |a, b| core::cmp::min_by_key(a, b, limit))
 }
 
 /// The most frames of the last `after` that may change the picture of a

@@ -237,7 +237,8 @@ pub struct Frame<'a> {
     pub frame_cap_serial: u32,
     /// The frames a second to show while the game is at rest
     /// ([`Rest`](shuyi_ui::frame_cap::Rest)), never over
-    /// [`frame_cap`](Self::frame_cap): `None` while it isn't. A backend that
+    /// [`frame_cap`](Self::frame_cap) or
+    /// [`background_cap`](Self::background_cap): `None` while it isn't. A backend that
     /// paces its frames paces the next ones to this rate, says so in its
     /// report ([`Pacing::resting`](shuyi_ui::frame_cap::Pacing::resting)),
     /// and once it is `None` again shows the next frame without waiting for

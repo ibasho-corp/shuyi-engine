@@ -322,12 +322,11 @@ Deviations:
 - 3013 is open, so the Deck's page needs nothing; its clause now says what
   to measure.
 
-**With 4627 (#1210), not merged when this was pushed:** whichever lands
-second takes the lowest of the player's cap, the background's rate and the
-rest's in `Pacer::period`, with a test of the three beside
-`a_cap_under_the_rest_rate_holds` (`crates/app/src/pacing.rs`), and hands
-`Resting` the lower of the cap and the background's rate for its count of
-changes.
+**With 4627 (#1210):** this branch is built on its branch, and lands after
+it. The lowest of the player's cap, the background's and the rest's holds
+(`the_lowest_of_the_three_rates_paces` has each pair and the three), the rest
+is held to and counted at the lower cap (`rest::lower`), and input ends the
+rest alone: a window without focus goes back to the background's cap.
 
 `check.py due` has a `resting` case: Hello, Grid's title left alone runs one
 of the browser's frames in three, paints on no other, and a key wakes it.
@@ -345,31 +344,11 @@ Game: game#1619. The game's code was searched (`gh search code`) for `BACKGROUND
 
 Guard: `a_rest_starts_and_ends_exactly_as_the_rule_says` (a property over any frames) and `check.py due`'s `resting` case.
 
-Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (as above); 2558 (told, no answer).
+Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (this ticket builds on its branch and lands after it); 2558 (told, no answer).
 
 Follow-ups: none
 
 ## Progress
 
-A checkpoint for the worker that takes this over. This commit is local, not
-pushed; the ticket lint fails a done ticket with this section, so delete it
-before any push.
-
-- Done: the ticket, and `main` at 569ae9217 merged (4630 and 2794). #1219 is at
-  523deb173. The fast gates, the brief's extra checks, and clippy and the tests
-  of the four crates passed here.
-- CI run 52784589141 on 523deb173: `sound-parity` failed on two Windows cells,
-  `own:cpu_ms` (0.541 of the reference's, limit 0.5) and `own:latency_ms`
-  (inconclusive, spread 0.353, limit 0.3). `coverage` was still pending; no
-  other check had failed. The run on 43f172066, before the merge, passed.
-- Not known: whether the sound failure is the runner's noise. This branch
-  changes no sound file, but it changes `crates/app/src/{backend,lib,pacing}.rs`.
-- Next: record the Windows sound anew with `gh run rerun --job 163382434508`
-  (it runs `sound-parity` after it). It answered "cannot be rerun" six times
-  while the run was in progress; try once the run has ended. If the same cells
-  fail again, look for a cause here.
-- Next, once green: post the one CodeRabbit review request (not posted yet),
-  and try to bind #1219 for Auto-fix (`bind_pr` failed four times: "could not
-  read it as an open pull request").
-- 4627 (#1210) was open at the last look: the notes above say what the second
-  to land combines.
+- Merged 4627's branch, combined the three rates with tests, cut the book.
+  Next: the gates, the PR's body (draft, `Waits on: #1210`), push, CI.
