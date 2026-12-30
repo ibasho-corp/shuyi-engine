@@ -308,6 +308,11 @@ pub struct Pacing {
     /// rate where that is under [`cap`](Self::cap).
     #[serde(default)]
     pub resting: bool,
+    /// Whether [`cap`](Self::cap) is the background's
+    /// ([`Background::frame_cap`](crate::settings::Background::frame_cap)),
+    /// in place of the player's higher one, as the window has no focus.
+    #[serde(default)]
+    pub background: bool,
 }
 
 impl Pacing {
@@ -320,6 +325,7 @@ impl Pacing {
             vsync: false,
             fps: 0,
             resting: false,
+            background: false,
         }
     }
 }
@@ -392,6 +398,7 @@ mod tests {
         assert!(!pacing.vsync);
         assert_eq!(pacing.fps, 0);
         assert!(!pacing.resting);
+        assert!(!pacing.background);
         assert_eq!(CapRequest::new(4).serial(), 4);
     }
 

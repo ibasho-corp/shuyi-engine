@@ -20,6 +20,9 @@
 //! - **Off** never waits, but at rest.
 //! - **At rest** the rest rate paces where it is lower than the cap, and
 //!   once the rest is over the next frame is due at once.
+//! - **Without the focus** the game's background cap holds where it is
+//!   lower than the player's, with the player's serial, and once the focus
+//!   is back the next frame is due at once.
 //! - **The web** can't sleep, and the browser's `requestAnimationFrame`
 //!   sets the rate: the page asks before each of the browser's frames
 //!   whether the game's is due, and runs nothing when it isn't (`web`).
@@ -79,6 +82,8 @@ pub(crate) struct Pacer {
     serial: u32,
     /// The frames a second to show while the game is at rest.
     rest: Option<u16>,
+    /// Whether the cap applied is the background's.
+    background: bool,
     /// Whether the window asked for vsync.
     vsync: bool,
     /// When the next frame is due to start; `None` while nothing paces
@@ -108,6 +113,7 @@ impl Pacer {
             cap: FrameCap::DEFAULT,
             serial: 0,
             rest: None,
+            background: false,
             vsync,
             due: None,
             start: None,
@@ -231,6 +237,7 @@ impl Pacer {
         pacing.vsync = self.vsync;
         pacing.fps = self.interval.get().map_or(0, fps);
         pacing.resting = self.rest.is_some();
+        pacing.background = self.background;
         pacing
     }
 }
@@ -529,7 +536,7 @@ mod tests {
         let mut pacer = pacer(FrameCap::Fps(15));
         pacer.set_rest(Some(20));
         assert_eq!(pacer.period(), Some(1.0 / 15.0));
-        pacer.set_cap(FrameCap::Off, 0);
+        pacer.set_cap(FrameCap::Off, 0, None);
         assert_eq!(pacer.period(), Some(1.0 / 20.0));
         pacer.set_rest(None);
         assert_eq!(pacer.period(), None);

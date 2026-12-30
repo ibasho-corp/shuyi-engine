@@ -312,12 +312,14 @@ By default it runs on, with sound. To pause or go quiet, it says so in its
 `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
 Paused, the game shows its last frame and makes no
-steps. Muted, its music keeps its place. `Background` is in the prelude. A game on
-the short path, whose settings are `()`, says it on its `BasicGame`:
+steps. Muted, its music keeps its place. `.with_frame_cap(FrameCap::Fps(30))` shows
+fewer frames there, if the player's cap isn't lower; both types are in the prelude.
+On the short path, whose settings are `()`, that cap is 30, and the `BasicGame` says
+another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
-(`Start::pause_on_focus_lost` off the short path).
-To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
+(`Start::pause_on_focus_lost` off the short path). Over other screens nothing opens.
+To do more, `.on_system(hook)` hears `SystemEvent::FocusLost`.
 
 Left alone a second, its picture almost still, a game *rests*: 20 frames a second
 until input or steady motion. An exact timer or slow smooth motion calls

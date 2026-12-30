@@ -243,6 +243,17 @@ pub struct Frame<'a> {
     /// and once it is `None` again shows the next frame without waiting for
     /// the rest's. One that runs at a fixed rate ignores it.
     pub rest: Option<u16>,
+    /// The game's cap for a window without focus
+    /// ([`Background::frame_cap`](shuyi_ui::settings::Background::frame_cap)),
+    /// on a game's frame while the window has none; else `None`. A backend
+    /// that paces takes the lower of this and
+    /// [`frame_cap`](Self::frame_cap), where
+    /// [`FrameCap::Off`] is no limit, and keeps the serial: it reports the
+    /// cap it applied with
+    /// [`Pacing::background`](shuyi_ui::frame_cap::Pacing::background) set
+    /// if that is this one. When this is `None` again, the next frame is
+    /// due at once.
+    pub background_cap: Option<FrameCap>,
     /// The errors of the hot reloads that failed, each with its file and
     /// line ([`Ctx::reload_errors`](shuyi_ui::Ctx::reload_errors)): a
     /// backend with a debug overlay shows them at the top of the frame. In
@@ -293,6 +304,7 @@ impl<'a> Frame<'a> {
             frame_cap: FrameCap::DEFAULT,
             frame_cap_serial: 0,
             rest: None,
+            background_cap: None,
             reload_errors: &[],
             loading: None,
             scale: ScaleMode::Integer,

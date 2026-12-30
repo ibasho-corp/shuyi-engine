@@ -1037,7 +1037,14 @@ impl<G: GameData> App<G> {
             } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
             Phase::Running(game) => {
-                present_tagged(platform, game, self.look, self.resting.rate());
+                let background_cap = self.background_cap();
+                present_tagged(
+                    platform,
+                    game,
+                    self.look,
+                    self.resting.rate(),
+                    background_cap,
+                );
             }
             Phase::Failed(errors) => platform.present(&errors_frame(errors, self.resting.rate())),
         }
@@ -1448,7 +1455,7 @@ impl<G: GameData> App<G> {
                 let read = !self.lists.input.is_empty();
                 let cap = game.ctx().settings().frame_cap;
                 let rest = self.resting.still(read, elapsed.time, cap);
-                present_tagged(platform, game, self.look, rest);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
             Phase::Running(game) if !self.quit => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
@@ -1484,7 +1491,7 @@ impl<G: GameData> App<G> {
                 let read = !self.lists.input.is_empty();
                 let rest = self.resting.game(game, self.look, read, elapsed.time);
                 let painting = self.perf.now(game);
-                present_tagged(platform, game, self.look, rest);
+                present_tagged(platform, game, self.look, rest, background_cap);
                 let painted = self.perf.now(game);
                 self.perf.paint_us = painting.zip(painted).map(|(from, to)| micros(from, to));
             }
@@ -1494,7 +1501,7 @@ impl<G: GameData> App<G> {
                 let read = !self.lists.input.is_empty();
                 let cap = game.ctx().settings().frame_cap;
                 let rest = self.resting.still(read, elapsed.time, cap);
-                present_tagged(platform, game, self.look, rest);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
             Phase::Failed(errors) => {
                 drain(platform, &mut self.lists.input);
@@ -1590,7 +1597,7 @@ impl<G: GameData> App<G> {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
-                present_game(platform, &game, self.look, None);
+                present_game(platform, &game, self.look, None, self.background_cap());
                 self.cues = Cues::new(game.ctx().music_seed);
                 self.phase = Phase::Running(game);
                 self.give_clock();
@@ -2020,6 +2027,7 @@ fn present_game<G: GameData>(
     game: &Game<G>,
     look: Option<LookOf<G>>,
     rest: Option<u16>,
+    background_cap: Option<FrameCap>,
 ) {
     let ctx = game.ctx();
     let show = Show::Game {
@@ -2032,6 +2040,7 @@ fn present_game<G: GameData>(
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
     frame.rest = rest;
+    frame.background_cap = background_cap;
     frame.reload_errors = ctx.reload_errors();
     frame.scale = ctx.scale_mode();
     frame.typing = ctx.is_taking_text();
@@ -2045,9 +2054,10 @@ fn present_tagged<G: GameData>(
     game: &Game<G>,
     look: Option<LookOf<G>>,
     rest: Option<u16>,
+    background_cap: Option<FrameCap>,
 ) {
     let tagged = enter(game.ctx().memory_scopes(), "paint");
-    present_game(platform, game, look, rest);
+    present_game(platform, game, look, rest, background_cap);
     leave(tagged);
 }
 
