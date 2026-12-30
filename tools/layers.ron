@@ -94,6 +94,12 @@
                 // feature (ticket 2230).
                 "serde_json",
                 "csv",
+                // A sheet of a workbook, behind `workbook` (ticket 3852):
+                // the reader, and its own `zip` and `quick-xml`, to bound
+                // what it unpacks.
+                "calamine",
+                "zip",
+                "quick-xml",
             ]),
             devices: false,
             floats: true,

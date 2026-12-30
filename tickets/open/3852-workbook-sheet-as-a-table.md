@@ -117,6 +117,55 @@ None.
 - Fuzz-style: decode of arbitrary bytes (ADR-0007).
 - Golden: both fixtures' hashes, on wasm32 too.
 
+## Progress
+
+**Done (committed as work in progress):** `sheet::Workbook` and
+`SheetSettings` behind `workbook`, its tests, fixtures (`make.py`; no real
+spreadsheet program saved them), golden rows, fuzz entries, docs, the book
+paragraph, ADR-0283, a CI step in `ci.yml`'s `wasm` job (no `wasm-bindgen`
+in a web build), and the move to `calamine` 0.38.0, `zip` 9.0.5,
+`quick-xml` 0.42 with new XML checks (`part` in `sheet/book.rs`).
+
+**State:** clippy of `shuyi-assets` (all features) is clean; its lib tests
+give 1441 passed, **1 failed**:
+`an_ods_cell_reads_and_refuses_as_an_xlsx_cell_does`. `calamine` 0.38
+reads an ODS error cell as the text `#N/A` (`ods.rs`, about line 732), so
+it isn't refused. The `it` and doc tests weren't reached.
+
+**Next:**
+1. Refuse ODS error cells: in `walk`, note the (row, column) of each cell
+   whose `calcext:value-type` or `office:value-type` is `error`, per table
+   that has a `table:name` (of two of one name, `calamine` keeps the
+   last), and in `ods()` `keep` each as `DataRef::Error` after the values.
+   Test it with repeated rows and columns.
+2. Rerun the broken-XML proptest with about 100,000 cases under a
+   `timeout`, for hangs and panics (only 0.41 was stressed cleanly).
+3. Measure the size again (on 0.36 it was +535,781 bytes of wasm), then
+   `cargo deny check`, and `cargo tree` without the feature.
+4. ADR-0283 and the comment in `crates/assets/Cargo.toml` still say
+   0.41 or nothing: say why 0.38 (below), and check ADR-0283's claims
+   about `calamine`'s limits against 0.38.
+5. Then the `work-ticket` steps: completion notes, `gates --fast`, the
+   `check-*` commands, `api`, `api-text --check`, `docs-rules`, rustdoc,
+   the pull request.
+
+**Versions, which the branch doesn't show:**
+- 0.39 and up add `cfb` (so `web-time`), and `zip` 9.1 and up makes
+  `getrandom` (`wasm_js`) a hard dependency: either puts `wasm-bindgen`
+  imports in the web build, which the macroquad loader can't supply.
+- 0.36.1 (`zip` 8.6) looped for ever on ODS XML with an element left
+  open, and panicked on overflow in a cell reference (`xlsx/mod.rs`,
+  `get_row_and_optional_column`; 0.38 has the same code, which `in_grid`
+  guards). The `proptest-regressions` file is that case.
+
+**Other runs:**
+- Lands after 2247 (`csv.rs`, the book page, which is near its size cap).
+- 3784 (PR 1208) has `ci.yml`'s templates job; this adds a `wasm` step.
+  3613 (PR 1209) has `tests/it/main.rs`; this edits `tables.rs` only.
+  Both were told. 4628 was told this edits `assets-and-formats.md`.
+- 3848, 4174 (the book page) and 2437, 3393 (`Cargo.lock`) also touch
+  shared files and weren't told (finished or no live worker).
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done,

@@ -428,6 +428,16 @@ jobs:
       # web build (2102) is what shows the loader runs it.
       - name: The script runtime for the web
         run: cargo clippy --target wasm32-unknown-unknown -p shuyi-script --lib --locked -- -D warnings
+      # The web loader supplies no wasm-bindgen imports, and the workbook
+      # reader's newer releases bring them (ticket 3852, ADR-0283).
+      - name: A workbook's reader brings no wasm-bindgen
+        run: |
+          tree="$(cargo tree -p shuyi-assets --features workbook --target wasm32-unknown-unknown -e normal --prefix none --locked)"
+          grep -q '^calamine ' <<< "$tree"
+          if grep -E '^(wasm-bindgen|js-sys) ' <<< "$tree"; then
+            echo "::error::the workbook feature brings wasm-bindgen into a web build (ADR-0283)"
+            exit 1
+          fi
       # The notices each build owes (ticket 3039): a crate, the font and a
       # vendored script of the shell. Each build is copied to
       # `target/web-builds/<example>` for one artifact of them all.
