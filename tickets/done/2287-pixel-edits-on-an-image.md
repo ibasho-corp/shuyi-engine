@@ -163,6 +163,7 @@ Deviations (the signatures the ticket sketched):
 - `Recipe::inside` holds `cut`'s check, for `quarters`, which copies straight from
   the picture. The Tiled recipe's clear colour is now `key_out`.
 
+Book: none, the edits are for a tool of a game's own, which no chapter follows, and the assets chapter is at its word cap; the `image::edit` docs list them with examples.
 Skills: none, no schema, template, format or problem code changes.
 No break and no behaviour change: every item is new. The corner, atlas and frame-sheet pictures are unchanged.
 Game: game#1406 moves the pin and its importers onto these.

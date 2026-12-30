@@ -505,13 +505,6 @@ names the pictures it dithered and draws each beside its source, so you see whic
 are worth drawing by hand. The formats page says [what each dither
 does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-onebit-section).
 
-## A tool that edits a picture
-
-A bought sheet rarely comes as your game wants it. A tool of your own reads it as an
-`Image` and cuts it with `cell`, clears its background with `key_out`, mirrors a walk
-with `flip_x` or recolours a crop with `recolour_hues`, then writes the picture the game
-ships. The other edits are listed in the `shuyi_assets::image::edit` docs.
-
 ## A tool that edits a file
 
 A tool of your game (a level editor, a price tuner) that writes a RON file back keeps
