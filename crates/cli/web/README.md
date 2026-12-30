@@ -57,6 +57,10 @@ itself, so a game needs no copy of its own.
 - `mouse.js`: the mouse's back and forward buttons, a miniquad JS plugin
   over the canvas's mouse events, which miniquad's bundle reads as one
   button. The engine's own code, not vendored. See below.
+- `lifecycle.js`: the page hidden, left and shown again, a miniquad JS
+  plugin over the browser's `visibilitychange`, `pagehide` and `pageshow`,
+  which suspends the game so its save lands. The engine's own code, not
+  vendored. See below.
 - `languages.js`: the system's languages, a miniquad JS plugin over the
   browser's `navigator.languages`, which a game picks its first language
   from. The engine's own code, not vendored. See below.
@@ -373,6 +377,35 @@ version of the crate and update this note. It comes in Dependabot's
   browser's history step on their release over the canvas.
 - `index.html` loads it after `mq_js_bundle.js` and before `load(...)`.
 
+## The engine's own `lifecycle.js`
+
+- Queues a code for `crates/app/src/lifecycle/web.rs`, which takes them
+  with `shuyi_lifecycle_poll()` (0 when none waits) and gives the game
+  `SystemEvent::Suspend` (1: the tab is hidden, or the page is left) and
+  `SystemEvent::Resume` (2: it is shown again, or is back from the
+  back-forward cache). Leaving a page fires both `pagehide` and
+  `visibilitychange`: only the first counts. The two files must list the
+  same functions, codes and plugin version: `shuyi-cli`'s tests fail
+  otherwise.
+- **A suspend runs one frame inside the browser's event**
+  (`wasm_exports.frame()`), due or not. A hidden tab gets no animation
+  frame, and the browser may drop it without another event, so a suspend
+  left for the next frame would come too late. The game's hook saves in
+  that frame, before the event returns.
+- **So a save must stay synchronous.** `storage.js` writes `localStorage`
+  inside the call. A store that answers later must start its write inside
+  this event, and may still lose it.
+- While the game loads, the frame may not reach the game: the code waits
+  for the first that does. A game that stopped on an error
+  (`data-shuyi="error"`) gets no frame, so it saves nothing broken. What
+  the frame throws is logged with `console.error`.
+- A tab closed by the system without `pagehide` or `visibilitychange` (a
+  crash, the power) saves nothing.
+- `index.html` loads it after `mq_js_bundle.js`, before `load(...)`, and
+  before `storage.js`: a page's listeners run in the order they were
+  added, so what `storage.js` does on the same events comes after the
+  game's save.
+
 ## The engine's own `net.js`
 
 - Exposes the browser's `WebSocket` to `crates/app/src/web_socket.rs` as
@@ -584,8 +617,8 @@ more, `/favicon.ico` aside). In order:
    `wasm_memory`, a fake `WebSocket`) and logs a line a case, `js-test: ok
    <name>` or `js-test: FAIL <name>: <why>`, then `js-test: done`. A
    `FAIL`, a console error, a page error, a failed request or no `done`
-   fails it. Only `net.js` has cases so far; a plugin gets its own when a
-   ticket changes it. Plain JS, with no npm and no framework. The job runs
+   fails it. `net.js`, `mouse.js` and `lifecycle.js` have cases so far; a
+   plugin gets its own when a ticket changes it. Plain JS, with no npm and no framework. The job runs
    the checker's `unittest`s first: `test_js_coverage.py` (V8's ranges to
    lines, and lcov) and `test_check.py` (no request leaves the folders the
    page is served from).
@@ -636,6 +669,11 @@ more, `/favicon.ico` aside). In order:
    every frame. A copy whose loop doesn't ask must fail. It picks the
    cap, and a button for Confirm, in the game's saved settings and keys
    (`DUE_SAVED`), so a change of their saved form changes it.
+8. `check.py lifecycle` on Hello, Grid's debug build (ticket 3043), which
+   logs the system's events. It hides the page and shows it, then leaves it
+   and comes back, with the browser's own events made by hand: the game
+   must hear `Suspend` before each event returns, and `Resume` once after.
+   A copy whose plugin runs no frame must fail.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))

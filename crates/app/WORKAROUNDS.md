@@ -66,6 +66,7 @@ until it does).
 | `crates/cli/web/storage.js` | `crates/app/src/storage/web.rs` | no |
 | `crates/cli/web/gamepad.js` | `crates/app/src/pads/web.rs` | no |
 | `crates/cli/web/mouse.js` | `crates/app/src/pointer/web.rs` | no |
+| `crates/cli/web/lifecycle.js` | `crates/app/src/lifecycle/web.rs` | no |
 | `crates/cli/web/languages.js` | `crates/app/src/languages/web.rs` | no |
 | `crates/cli/web/sound.js` | `crates/sound-out/src/sys.rs` | no |
 | `crates/cli/web/player-files.js` | `crates/app/src/player_files/web.rs` | yes |

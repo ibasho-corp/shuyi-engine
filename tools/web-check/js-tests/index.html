@@ -119,6 +119,11 @@
 <!-- mouse.js listens to the shell's canvas, found by its id. -->
 <canvas id="glcanvas"></canvas>
 <script src="../mouse.js"></script>
+<!-- lifecycle.js runs a frame of the game: `wasm_exports` is the stub below. -->
+<script>
+  var wasm_exports;
+</script>
+<script src="../lifecycle.js"></script>
 <script>
   "use strict";
 
@@ -423,6 +428,113 @@
     same(mouse.shuyi_mouse_down(), 0, "nothing down");
     mouse_event(document.body, "mouseup", 0);
     same(mouse.shuyi_mouse_released(), 0, "nothing released");
+  });
+
+  var lifecycle = imports_of("shuyi_lifecycle");
+  var html = document.documentElement;
+
+  // Makes the page read as `state`, "hidden" or "visible", and says so.
+  function show(state) {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+
+  function page_event(name, persisted) {
+    window.dispatchEvent(new PageTransitionEvent(name, { persisted: persisted }));
+  }
+
+  // The codes queued, taken, as Rust reads them.
+  function codes() {
+    var taken = [];
+    for (var code = lifecycle.shuyi_lifecycle_poll(); code !== 0; code = lifecycle.shuyi_lifecycle_poll()) {
+      taken.push(code);
+    }
+    return taken.join(",");
+  }
+
+  // The game started: what each of its frames reads is in `frames`.
+  function started() {
+    var frames = [];
+    wasm_exports = {
+      frame: function () {
+        frames.push(codes());
+      }
+    };
+    return frames;
+  }
+
+  test("lifecycle: the plugin is shuyi_lifecycle, version 1", function () {
+    same(plugins.shuyi_lifecycle.version, 1, "the version");
+    same(codes(), "", "nothing queued");
+  });
+
+  test("lifecycle: before the game starts the codes wait", function () {
+    show("hidden");
+    show("visible");
+    same(codes(), "1,2", "both wait, in order");
+  });
+
+  test("lifecycle: hiding the page runs a frame inside the event", function () {
+    var frames = started();
+    show("hidden");
+    same(frames.join("|"), "1", "one frame, which read the suspend");
+    show("hidden");
+    page_event("pagehide", false);
+    same(frames.length, 1, "no second suspend");
+    show("visible");
+    same(frames.length, 1, "no frame for a resume");
+    same(codes(), "2", "the resume waits for the next");
+    show("visible");
+    same(codes(), "", "one resume");
+  });
+
+  test("lifecycle: leaving a page that shows suspends it, and coming back resumes it", function () {
+    var frames = started();
+    page_event("pagehide", true);
+    same(frames.join("|"), "1", "the suspend");
+    page_event("pageshow", false);
+    same(codes(), "", "a page loaded afresh wasn't left");
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    page_event("pageshow", true);
+    same(codes(), "", "back, but hidden");
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    page_event("pageshow", true);
+    same(codes(), "2", "back and shown");
+    page_event("pageshow", true);
+    same(codes(), "", "one resume");
+  });
+
+  test("lifecycle: a frame that throws is logged, and the event goes on", function () {
+    var logged = [];
+    var log = console.error;
+    var thrown = new Error("the frame's");
+    wasm_exports = {
+      frame: function () {
+        throw thrown;
+      }
+    };
+    console.error = function (error) {
+      logged.push(error);
+    };
+    try {
+      show("hidden");
+    } finally {
+      console.error = log;
+    }
+    same(logged.length, 1, "one line");
+    same(logged[0], thrown, "the error");
+    show("visible");
+    same(codes(), "1,2", "the code nobody read waits");
+  });
+
+  test("lifecycle: a game that stopped on an error runs no frame", function () {
+    var frames = started();
+    html.setAttribute("data-shuyi", "error");
+    show("hidden");
+    html.removeAttribute("data-shuyi");
+    same(frames.length, 0, "no frame");
+    show("visible");
+    same(codes(), "1,2", "the codes wait");
   });
 
   console.log("js-test: done");

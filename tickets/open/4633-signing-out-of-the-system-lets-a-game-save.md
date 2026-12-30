@@ -89,7 +89,7 @@ nothing to do (4632 adds it).
   cancels the close to let it (`quit_requested_event`), so miniquad answers
   `NSTerminateCancel` and macOS probably stops the logout too. Nothing is
   lost. If a Mac shows it, that is a bug ticket of its own.
-- The web's closing tab (3043), and a console's or phone's suspend.
+- The web's closing tab (3043, done), and a console's or phone's suspend.
 - The winit backend: 3327 hands its events over.
 
 **Estimated size:** about 550 lines (code 260, tests 210, docs 80).

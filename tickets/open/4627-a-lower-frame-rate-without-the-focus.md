@@ -33,7 +33,7 @@ completed:
    management game whose day runs on behind a browser.
 
 The plan was the first half of 3043's *The second ticket*, moved here. The
-other half, the player's *Mute in background* row, stays there.
+other half, the player's *Mute in background* row, is 4645.
 
 **From 4167 (done):** the web's pacer is behind `shuyi_frame_due`
 (`crates/app/src/pacing/web.rs`), and the path of skipped frames is gone.
@@ -71,7 +71,7 @@ lowest of the player's cap, this one and the rest rate holds, with a test
 of the three; if not, nothing to do (3345 adds the rest rate as a third).
 
 **Out (do not do):**
-- The player's *Mute in background* row (3043's *The second ticket*).
+- The player's *Mute in background* row (4645).
 - A row for the player to set the background's rate.
 - Fewer simulation steps: the steps follow the time, as at any cap.
 - A minimized window, beyond what having no focus does.

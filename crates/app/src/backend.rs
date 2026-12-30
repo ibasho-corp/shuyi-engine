@@ -698,6 +698,8 @@ impl Platform for Macroquad {
         self.held.take_system(out);
         let start = out.len();
         self.focus.events(out);
+        #[cfg(target_arch = "wasm32")]
+        crate::lifecycle::events(out);
         if keys::fullscreen_shortcut() {
             out.push(SystemEvent::ToggleFullscreen);
         }

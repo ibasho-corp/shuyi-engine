@@ -178,7 +178,8 @@
 //!
 //! On the web the game's binary must link with `--allow-undefined`: the
 //! JS plugins' functions (`crates/cli/web/gamepad.js`'s, `mouse.js`'s, `player-files.js`'s,
-//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s) are
+//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s,
+//! `lifecycle.js`'s) are
 //! imports the page provides, not link errors. A link argument only
 //! reaches the binary from its own build script
 //! (`crates/cli/web/README.md` shows how).
@@ -206,6 +207,8 @@ mod image_textures;
 mod ime;
 pub mod keys;
 mod languages;
+#[cfg(any(target_arch = "wasm32", test))]
+mod lifecycle;
 #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
 mod link;
 pub mod log_sink;

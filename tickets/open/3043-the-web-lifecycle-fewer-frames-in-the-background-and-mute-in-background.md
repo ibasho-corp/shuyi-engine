@@ -5,7 +5,7 @@ type: bug
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3042", "3093", "2321", "2511"]
 nick_input: none
 completed:
@@ -86,7 +86,7 @@ Why it matters:
 
 Two player features were planned here too: fewer frames in the background
 (4627 now), and a Mute in background setting. Neither needs the plugin, and
-they held up the fix. *The second ticket* below keeps the setting's plan.
+they held up the fix: the setting is 4645.
 
 Amended 2026-12-22 (audit): this ticket is now the lost save alone, a bug;
 the background's frame cap and the Mute row go to tickets of their own.
@@ -216,7 +216,7 @@ None.
 
 **Out (do not do):**
 - fewer frames in the background (4627), and the player's Mute in
-  background (*The second ticket*, below);
+  background (4645);
 - a "Leave site?" prompt (`beforeunload`): it blocks the back-forward
   cache and phones ignore it;
 - the Page Lifecycle API's `freeze` and `resume` events: a frozen page
@@ -240,40 +240,9 @@ them into a row.
 
 **Estimated size:** about 500 lines (code 200, tests 220, docs 80).
 
-### The second ticket
-
-The plan of the player's Mute in background, kept here so that nothing is
-lost (its other half, fewer frames in the background, is 4627). If no
-ticket has taken it when this one starts, write it first (the
-`write-ticket` skill: After MVP, a feature, `blocked_by: []`, since it
-doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
-2351 and 3358 that name 3043 then name it instead.
-
-- **The player's Mute in background:**
-  - `Settings::mute_in_background: bool`, whose default is the game's
-    `GameSettings::BACKGROUND.audio == BackgroundAudio::Mute`, so Restore
-    defaults returns to it. `App` mutes while unfocused when it is true,
-    in place of reading the game's policy (`is_muted()`).
-  - `OptionRow::mute_in_background()`, a toggle through
-    `preview_settings` like `OptionRow::fullscreen()`, with the text key
-    `options.row.mute_in_background` ("Mute in background").
-  - The toy (`crates/ui/src/toy.rs`) shows the row after the sound volume.
-    An older record loads the game's default.
-- **Its clauses with other tickets:**
-  - 2110: if done, the `()` form raises its `VERSION` for the field and
-    adds a fixture; if not, the field is in 2110's version 1.
-  - 2351: if done, the row's English goes in the engine's built-in text;
-    if not, in the toy's `en.ron`, and 2351 moves it.
-  - 3358: if done, a game paused and muted while unfocused holds its audio
-    with `Audio::suspend`, so the player's field decides that too, and
-    3358's tests keep holding; if not, 3358 checks the row.
-  - From 4161 (done): the setting is one field of `Settings` and one of
-    the engine's saved record (`crates/ui/src/settings/saved.rs`). No game
-    writes it.
-
 ## Implementation steps
 
-0. Write the second ticket, if nobody has.
+0. Write the Mute in background ticket (4645).
 1. Read 3042's ADR and code, 2321's pacer and its web skip,
    `gamepad.js`, `pads/web.rs`,
    `crates/cli/src/web.rs` and its tests, `index.html`, the web README,
@@ -320,6 +289,11 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
 - Integration: `App` order tests and the hook's write through
   `HeadlessPlatform`.
 - Browser: the lifecycle check (2019's job, as above).
+
+## Progress
+
+- Steps 0 to 6 done: 4645 written and the clauses moved; the plugin, its Rust side, the shell, the tests, the browser check (passed locally, its negative copy fails) and the docs. `lifecycle.js` loads before `storage.js`, for 3387's flush. Next: the gates, the notes, the pull request.
+- Shared with finished branches, read on `origin`: 3387 (`index.html`, `README.md`, js-tests, this ticket's clause), 4627 and 4632 (`crates/app/src/lib.rs`, `docs/platform-backends.md`), 3345 (`check.py`, `backend.rs`), 2110 (this ticket's clause).
 
 ## Completion notes
 

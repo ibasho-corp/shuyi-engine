@@ -320,6 +320,8 @@ settings are `()`, says it on its `BasicGame`:
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
 To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
+On the web it also hears `SystemEvent::Suspend` as the player hides the tab or closes
+it: a game saves there, as it may get no later frame.
 
 ## Files the player keeps
 

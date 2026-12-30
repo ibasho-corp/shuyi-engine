@@ -67,10 +67,10 @@ None.
   the move.
 - The plugin's `VERSION` goes up by one in both files, as 3033's pattern
   does.
-- **Either order with 3043:** if 3043 is done, the flush runs inside its
-  hide and close event; if not, the flush listens to `pagehide` and
-  `visibilitychange` itself, and 3043 moves it into its event when it
-  lands.
+- **From 3043 (done):** `lifecycle.js` runs a frame of the game, its save
+  included, inside `pagehide` and `visibilitychange`. It loads before
+  `storage.js`, so a flush `storage.js` hangs on the same two events runs
+  after that save and takes it along.
 - **Either order with 2607:** if 2607 is done, its `persist()` request
   and `shuyi_storage_persisted` are there: keep them and add only the
   setting and `estimate()`; if not, this ticket adds the request, and

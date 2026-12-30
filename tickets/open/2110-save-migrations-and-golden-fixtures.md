@@ -269,7 +269,7 @@ players keep after a patch.
   form), written from `LangCode::as_str` and read with
   `language_from_text`: it is in version 1 of each form here, and in
   the `()` form's version 0. A missing `language` reads as `None`.
-- **Either order with the settings fields of 3240, 2340, 3043 and 4630,
+- **Either order with the settings fields of 3240, 2340, 4645 and 4630,
   and of the parked 2323, 2404 and 2408:** one that
   lands first is in version 1 of each form here, and in the `()`
   form's version 0. One that lands after raises the `VERSION` of each
