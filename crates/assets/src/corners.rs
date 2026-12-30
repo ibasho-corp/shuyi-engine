@@ -326,12 +326,7 @@ pub fn rotated(pieces: [&Image; 5]) -> Result<Image, CornersError> {
             if let Some(done) = filled.get_mut(usize::from(m)).filter(|done| !**done) {
                 *done = true;
                 let at = sheet_rect((0, 0), first, m);
-                for y in 0..first.1 {
-                    for x in 0..first.0 {
-                        let pixel = picture.pixel(x, y).unwrap_or([0; 4]);
-                        put(&mut sheet, (at.x + x, at.y + y), pixel);
-                    }
-                }
+                sheet.blit(&picture, (at.x, at.y));
             }
             (m, picture) = (turn_mix(m), turn(&picture));
         }
