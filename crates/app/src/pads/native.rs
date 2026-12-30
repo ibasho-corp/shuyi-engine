@@ -2,13 +2,16 @@
 //! controller database makes Sony, Nintendo and generic pads report the
 //! same buttons, by position, as an Xbox pad.
 
-use gilrs::{Axis, Gilrs};
-use shuyi_ui::input::{Button, PadId, PadKind, PadState};
+use gilrs::{Axis, EventType, Gilrs};
+use shuyi_ui::input::{Button, PadKind, PadState};
+
+use super::Connected;
+use super::taps::{Change, Edge};
 
 /// The game's button for each gilrs button it reads. gilrs calls the
 /// shoulder buttons `LeftTrigger` / `RightTrigger` and the triggers
 /// `…Trigger2`; its `C`, `Z` and `Mode` (the logo button) aren't used.
-const BUTTONS: [(gilrs::Button, Button); 16] = [
+pub(super) const BUTTONS: [(gilrs::Button, Button); 16] = [
     (gilrs::Button::South, Button::South),
     (gilrs::Button::East, Button::East),
     (gilrs::Button::West, Button::West),
@@ -46,15 +49,33 @@ impl Source {
         Self { gilrs }
     }
 
-    /// Every connected pad's kind and state right now.
-    pub fn read(&mut self) -> Vec<(PadId, PadKind, PadState)> {
+    /// Every connected pad's kind and state right now, and the buttons that
+    /// went down or up since the last read, in order.
+    pub fn read(&mut self) -> (Connected, Vec<Change>) {
         let Some(gilrs) = &mut self.gilrs else {
-            return Vec::new();
+            return (Connected::new(), Vec::new());
         };
         // gilrs updates its picture of each pad, and notices pads plugged
         // in or removed, as its events are taken.
-        while gilrs.next_event().is_some() {}
-        gilrs
+        let mut changes = Vec::new();
+        while let Some(event) = gilrs.next_event() {
+            let (theirs, edge) = match event.event {
+                EventType::ButtonPressed(button, _) => (button, Edge::Down),
+                EventType::ButtonReleased(button, _) => (button, Edge::Up),
+                _ => continue,
+            };
+            changes.extend(
+                BUTTONS
+                    .iter()
+                    .filter(|&&(button, _)| button == theirs)
+                    .map(|&(_, button)| Change {
+                        pad: event.id.into(),
+                        button,
+                        edge,
+                    }),
+            );
+        }
+        let connected = gilrs
             .gamepads()
             .map(|(id, pad)| {
                 let held = BUTTONS.iter().filter(|(theirs, _)| pad.is_pressed(*theirs));
@@ -69,7 +90,8 @@ impl Source {
                     PadKind::from_ids(pad.vendor_id().unwrap_or(0), pad.product_id().unwrap_or(0));
                 (id.into(), kind, state)
             })
-            .collect()
+            .collect();
+        (connected, changes)
     }
 }
 
@@ -97,7 +119,7 @@ mod tests {
     fn starting_and_reading_never_panics() {
         let mut source = Source::new();
         for _ in 0..3 {
-            for (_, _, state) in source.read() {
+            for (_, _, state) in source.read().0 {
                 assert!(state.left_stick.0.abs() <= 1.0 && state.left_stick.1.abs() <= 1.0);
             }
         }

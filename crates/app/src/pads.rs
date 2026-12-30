@@ -5,20 +5,34 @@
 //! and gives each pad's events with its id (`Game` merges them into one).
 //! Like `keys.rs`, this only translates, and ignores
 //! the pads while the window has no focus (`pad_events`).
+//!
+//! What a frame hears differs by platform. On desktop, gilrs says each
+//! press and release since the last frame, so a button tapped inside one
+//! long frame is heard (`taps`). The browser's Gamepad API gives only what
+//! is held now, so a press and release between two frames can't be
+//! recovered there.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
+#[cfg(not(target_arch = "wasm32"))]
+mod taps;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
 use shuyi_ui::RawInputEvent;
 use shuyi_ui::input::{PadId, PadKind, PadState, Pads, StickDef};
 
+/// Each connected pad, with its kind and state.
+type Connected = Vec<(PadId, PadKind, PadState)>;
+
 /// Every connected controller, polled once per frame.
 pub struct PadInput {
     /// gilrs; the browser needs nothing kept.
     #[cfg(not(target_arch = "wasm32"))]
     source: native::Source,
+    /// What the pads held at the last read.
+    #[cfg(not(target_arch = "wasm32"))]
+    held: taps::Held,
     pads: Pads,
     /// Whether the window had focus at the last poll.
     focused: bool,
@@ -32,23 +46,53 @@ impl PadInput {
         Self {
             #[cfg(not(target_arch = "wasm32"))]
             source: native::Source::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            held: taps::Held::new(),
             pads: Pads::new(stick),
             focused: true,
         }
     }
 
-    /// This frame's controller button releases, then presses, while the
-    /// window has focus if `focused` (`pad_events`). Pads plugged in or
-    /// removed since the last frame are picked up here.
+    /// This frame's controller events, while the window has focus if
+    /// `focused` (`frame_events`). Pads plugged in or removed since the last
+    /// frame are picked up here.
     pub fn poll(&mut self, focused: bool) -> Vec<RawInputEvent> {
         // Read whatever the focus, so gilrs's queue keeps draining.
         #[cfg(not(target_arch = "wasm32"))]
-        let connected = self.source.read();
+        let (connected, between) = {
+            let (connected, changes) = self.source.read();
+            let between = taps::states(&self.held, &changes, &connected);
+            self.held = taps::held(&connected);
+            (connected, between)
+        };
         #[cfg(target_arch = "wasm32")]
-        let connected = web::read();
+        let (connected, between) = (web::read(), Vec::new());
         let was = core::mem::replace(&mut self.focused, focused);
-        pad_events(&mut self.pads, &connected, (was, focused))
+        frame_events(&mut self.pads, &between, &connected, (was, focused))
     }
+}
+
+/// The controller events of a frame: those of each state it went `between`
+/// its last read and this one, in order, then those of the pads `connected`
+/// now (`pad_events`). The states in between are heard only with the focus
+/// at both frames: without it, or as it comes back, no press is.
+fn frame_events(
+    pads: &mut Pads,
+    between: &[Connected],
+    connected: &[(PadId, PadKind, PadState)],
+    focus: (bool, bool),
+) -> Vec<RawInputEvent> {
+    let between = if focus == (true, true) {
+        between
+    } else {
+        &[]
+    };
+    let mut events: Vec<_> = between
+        .iter()
+        .flat_map(|state| pad_events(pads, state, focus))
+        .collect();
+    events.extend(pad_events(pads, connected, focus));
+    events
 }
 
 /// The controller events of a frame `connected` describes, the window's
