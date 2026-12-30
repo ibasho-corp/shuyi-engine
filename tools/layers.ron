@@ -96,7 +96,7 @@
                 "csv",
                 // A sheet of a workbook, behind `workbook` (ticket 3852):
                 // its zip and its XML, and `flate2` only to give `zip` the
-                // backend PNGs use.
+                // backend of the PNG writer.
                 "zip",
                 "quick-xml",
                 "flate2",
