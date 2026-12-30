@@ -6,10 +6,10 @@ milestone: "Engine: roguelikes"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2766 — A message log widget
@@ -90,12 +90,12 @@ the current turn (`set_turn`).
 
 ## Acceptance criteria
 
-- [ ] Repeats fold with a count; a different line between them breaks
+- [x] Repeats fold with a count; a different line between them breaks
       the fold (tests).
-- [ ] The log keeps at most its cap.
-- [ ] A Harness test opens the history and scrolls to the oldest line.
-- [ ] `frame-png` snapshots of the widget and the screen.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The log keeps at most its cap.
+- [x] A Harness test opens the history and scrolls to the oldest line.
+- [x] `frame-png` snapshots of the widget and the screen.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -103,20 +103,43 @@ the current turn (`set_turn`).
 - Integration: the Harness test.
 - Snapshot: widget and screen.
 
-## Progress
-
-- Code and tests of steps 1-3 are in `shuyi-ui` (`message_log`,
-  `widgets::LogBox`, `screens::log_history`, `text/wrap.rs`); next: the
-  `frame-png` pictures, the book and skill, the gates.
-- Shared files, for the runs with no live worker or waiting on a merge
-  (2323, 3811, 3848; 4630, 2247, 2152, 2314, 2437):
-  `crates/ui/src/{lib,widgets,screens,text}.rs`,
-  `crates/ui/src/toy/en.ron` (new `log.*` and `toy.log.*` keys),
-  `crates/ui/src/frame/color.rs` (serde derives on `EngineColor`),
-  `crates/ui/tests/it/main.rs` (one `mod` line), `skills/shuyi-screen`,
-  `site/content/learn/book/games-and-screens.md`.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done: `shuyi_ui::message_log` (`MessageLog`, `LogLine`, `LogEntry`,
+`LogArg`, `LogColor`, `LogRow`), the `widgets::LogBox` widget (ADR-0266's
+contract), the `screens::log_history::LogHistory` screen with their glyph
+looks, and `StyledText::wrap`. The log serializes; a saved log over its
+cap is cut as it loads, and its saved form is held by a test. Tests: unit
+and property, a Harness test that opens the history and scrolls to the
+oldest line, text snapshots, and two `frame-png` pictures
+(`crates/cli/tests/it/message_log.rs`, in the template's font). `EngineColor`
+serializes now.
+
+Deviations: none in what ships. A game's language files give the words:
+`log.title`, `log.help`, `log.empty`, `log.repeat`. The box's last column
+is for its scroll marks.
+
+Size: 1,502 counted lines, the log, its box and its history screen are one
+feature, finished and tested together.
+
+Follow-ups: none
+
+Book: the games-and-screens chapter's widgets section gains a paragraph,
+and its cap in `tools/book-budget.ron` goes up for it.
+
+Skills: `shuyi-screen` names `MessageLog`, `LogBox` and `LogHistory`.
+
+Contract: none, no contract operation or field changed.
+
+Coordinated: 2323, 2329, 2436, 2580, 3393, 3811, 3848 and 4174 told before
+the first edit; 2152, 2247, 2314, 2437 and 4630 only waited, not told.
+Coordinated: 2329 (lands first; this one merges after it).
+Coordinated: 2436 (no shared file but `tests/it/main.rs` and a book page,
+separate lines).
+Coordinated: 3205 (separate additions in `toy/en.ron`, `widgets.rs`, the
+skill and the chapter; whichever lands second merges).
+Coordinated: 3251 (this builds `StyledText::wrap`; 3251 rewrites its body
+so keys are never split, and lands after).
+Coordinated: 3254 (separate bullets in `shuyi-screen`).
+Coordinated: 3283 and 3387 (separate additions in the skill, the chapter and
+the book budgets; whichever lands second merges and keeps both sides).

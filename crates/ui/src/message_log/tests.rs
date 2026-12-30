@@ -25,6 +25,7 @@ fn a_line_that_repeats_the_one_before_is_folded_with_a_count() {
     log.push(bite());
     log.push(bite());
     assert_eq!(said(&log), ["The rat bites you. ×3"]);
+    assert_eq!((log.turn(), log.is_empty()), (2, false));
     assert_eq!(
         log.entries().next().map(|e| (e.turn, e.count)),
         Some((2, 3))

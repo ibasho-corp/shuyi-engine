@@ -37,6 +37,10 @@ A hit shakes and flashes through `Ctx::shake` and `Ctx::flash` (4153,
 done), within the player's settings, with a Harness test (idle motion
 on) that reads the snapshot's `shake` and `veil` lines.
 
+**From 2766 (done):** the player's log across battles is
+`shuyi_ui::message_log::MessageLog` (`LogBox`, `LogHistory`); this
+screen's paced log may push its lines there too.
+
 `shuyi-rpg` never depends on `shuyi-crawl` (ADR-0033 §1), so the
 labyrinth behind the enemies is drawn by the game: `Backdrop::Picture`
 is a picture, and `Backdrop::Below` leaves the frame's world layers as

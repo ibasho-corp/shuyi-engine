@@ -189,7 +189,7 @@ None.
 - The backend's own lines that never reach `App` (render, audio, pads):
   3041 sends them to its sinks.
 - Timing spans and the frame profiler: 2325 (parked).
-- A message log for players: 2766 (parked). This view is for
+- A message log for players: 2766 (done). This view is for
   developers, and English only.
 - New keys or actions. The channel is turned on from the debug menu,
   and the console keeps 2356's keys.
