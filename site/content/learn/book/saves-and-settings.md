@@ -288,30 +288,30 @@ them in `GameSettings::from_old_ron`. A game with its own settings also writes a
 
 ### The language, motion and the window
 
-The player's language is a profile setting too: `settings.language`,
-`None` until they pick. Until then, each start shows the game's language that fits
+The language the player reads is a setting of the profile too: `settings.language`,
+`None` until they pick one. Until then, each start shows the game's language that fits
 the system's, else the one the game is written in: `GameData::first_language` answers
 `FirstLanguage::System`. `FirstLanguage::Source` always starts in the game's own
 language, and `FirstLanguage::Fixed(tag)` in one. `OptionRow::language()` is its row,
 each language shown by its own name ("Português"), and every screen changes at once.
 Restore defaults keeps it, so nobody is switched to a language they can't read.
 
-Three settings make the screen move or flash less:
+Three settings are for players who need the screen to move or flash less:
 `settings.motion` (`Motion::Full` or `Reduced`), `settings.shake_strength` (0 to 100)
 and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` and
 `OptionRow::flashing()` are their rows. A screen's idle decoration asks
-`ctx.shows_idle_motion()`, false while the motion is `Reduced`. They rule
+`ctx.shows_idle_motion()`, which is false while the motion is `Reduced`. They rule
 [`ctx.shake`](@/learn/book/games-and-screens.md) too.
 
 `OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
-screen" (`settings.scale`). Until one is picked, the game's `DEFAULT_SCALE` holds, or
+screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
-`OptionRow::show_frame_rate()` shows `60 fps` in a corner, in any build.
+`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
 `OptionRow::text_size()` offers the game's `text_sizes()`. Bigger text leaves fewer
 cells: size screens from `buf.width()`.
 `OptionRow::choice` is the row for your own few-valued setting.
 
-What the game does without the focus is its choice, not the player's.
+What the game does while its window has no focus is the game's choice, not the player's.
 By default it runs on, with sound. To pause or go quiet, it says so in its
 `impl GameSettings`:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
