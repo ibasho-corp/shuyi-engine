@@ -1655,7 +1655,7 @@ already. In each table the tickets the audit valued most come first.
 | 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
 | 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
-| 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
+| 3393 (done) | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
 | 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
 | 3395 | A web build that can't replace web.dist leaves the last build whole, and the tools' file moves wait out a short Windows hold |
 | 3396 | CI fails a PR that grows Hello, Grid's .wasm past a cap in the repository, and the growth since November is accounted for |
@@ -2115,7 +2115,7 @@ pin moves past its engine ticket:
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
-| 3207 | The dialogue player's tests cover what the game's copy tests | game#1218 |
+| 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
 | 2244 (done) | A public comment-keeping RON editor (from 2517) | game#1220 |
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
@@ -2123,7 +2123,7 @@ pin moves past its engine ticket:
 | 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
 | 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
-| 2580 | Glyph stamping onto a picture, public | game#1226 |
+| 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
 | 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
 
 It also added notes to 2109 (game#1228), 2371, 2517, 2544
