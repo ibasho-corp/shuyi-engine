@@ -919,6 +919,14 @@ impl<G: GameData> Ctx<G> {
         written
     }
 
+    /// [`widths`](Self::widths) as a frame with this context's
+    /// [key caps](Self::key_caps) measures text: with a cap's extra cells
+    /// and the arrow cluster's picture's. What a screen wraps or lines up
+    /// styled text with before it has the frame.
+    pub fn frame_widths(&self) -> CellWidths {
+        KeyCaps::frame_widths(self.widths().clone(), self.key_caps().as_ref())
+    }
+
     /// How the frame draws a key's name in styled text: as the game's key
     /// caps ([`GameData::key_caps`]) in the palette's colours, placed by
     /// the font's ink ([`widths`](Self::widths)); `None` where the game
@@ -1105,7 +1113,7 @@ impl<G: GameData> Ctx<G> {
     /// rules, with `device`, `target` and the player's keys.
     pub fn fill_text(&self, text: &str, lang: &str, args: &Args<'_>) -> String {
         let form = message::Form::of(text);
-        self.fill_styled(&form, lang, self.help_keys(), args, &[])
+        self.fill_styled(&form, lang, self.help_keys(), args, &[], &[])
             .plain()
     }
 
@@ -1162,13 +1170,30 @@ impl<G: GameData> Ctx<G> {
         let lang = self.game.lang();
         debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, keys, args, key_args)
+        self.fill_styled(&form, code, keys, args, key_args, &[])
+    }
+
+    /// [`text_styled`](Self::text_styled), with each value of `key_spans`
+    /// put in as its spans, roles kept: keys a screen built itself, such as
+    /// two actions' keys as `w/s`. A name `key_spans` has is filled from it
+    /// before the game's own
+    /// ([`key_text_styled`](crate::GameData::key_text_styled)); a space in
+    /// a span becomes a no-break space, so it stays on one line.
+    pub fn text_styled_with_spans(
+        &self,
+        key: &str,
+        key_spans: &[(&str, &StyledText)],
+    ) -> StyledText {
+        let lang = self.game.lang();
+        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        let (form, code) = lang.form_in(self.effective_lang(), key);
+        self.fill_styled(&form, code, self.help_keys(), &[], &[], key_spans)
     }
 
     /// `form`, a text in language `lang`, filled as
     /// [`text_styled_with_keys`](Self::text_styled_with_keys) fills a
     /// key's: `args`, then the built-in `device` and `target`, then
-    /// `key_args` and the names `keys` has.
+    /// `key_args`, `key_spans` and the names `keys` has.
     fn fill_styled(
         &self,
         form: &message::Form<'_>,
@@ -1176,6 +1201,7 @@ impl<G: GameData> Ctx<G> {
         keys: HelpKeys<'_, G::Action>,
         args: &Args<'_>,
         key_args: &Args<'_>,
+        key_spans: &[(&str, &StyledText)],
     ) -> StyledText {
         let device = self.device.message_value();
         let target = self.platform.target.as_str();
@@ -1187,7 +1213,12 @@ impl<G: GameData> Ctx<G> {
                 _ => None,
             })
         };
-        let lookup = |name: &str| self.game.key_text_styled(name, keys);
+        let lookup = |name: &str| {
+            let given = key_spans.iter().find(|(arg, _)| *arg == name);
+            given
+                .map(|&(_, spans)| spans.clone())
+                .or_else(|| self.game.key_text_styled(name, keys))
+        };
         crate::text::fill_form(form, lang, value, key_args, lookup)
     }
 

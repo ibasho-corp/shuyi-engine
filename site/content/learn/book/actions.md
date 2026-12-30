@@ -112,6 +112,22 @@ like the words around them. A game made with `shuyi new` has a `"key"` colour al
 and its title and stage print their help with `print_styled`, so their keys stand out
 from the first run; change the colour, or add a `"key_bg"`, in `files/palette.ron`. A key's name passed in as an argument, as `plant_hint` does,
 is marked too when it goes to `ctx.text_styled_with_keys` as one of its key arguments.
+Keys your code has already made into styled text, such as two keys as `w/s`, go in with
+`ctx.text_styled_with_spans("shop.hint.move", &[("keys", &pair)])`.
+
+A help line usually depends on the state of the screen: there is no "plant" without seeds.
+Write one text for each hint and let a `HelpBar` (`shuyi::ui::input::help_keys`) join the
+ones that apply:
+
+{{ snippet(file="files/en.ron", anchor="garden_hints", language="ron") }}
+
+{{ snippet(file="src/actions.rs", anchor="help_bar") }}
+
+On a controller the bar shows the pad's button names as plain text. When the line is too
+long for the screen, `text::wrap_styled` breaks it into rows without cutting a key, using
+`ctx.frame_widths()` to measure it the way the frame draws it, and `text::styled_lines`
+splits a text at its line breaks. `hint_column` and `pad_last_hint` line a last hint up in
+a column.
 
 A game can draw each key as a key cap instead: its name in a small rounded box, in bold, a
 single letter as its capital (`F`, not `f`). It turns them on in its `GameData`, with
