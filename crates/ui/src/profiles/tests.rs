@@ -391,3 +391,83 @@ proptest! {
         prop_assert_eq!(ProfileId::of_key(&full), Some(ProfileId(id)));
     }
 }
+
+#[test]
+fn another_profiles_keys_are_read_and_written_without_the_one_in_use_seeing_them() {
+    let mut computer = MemoryStorage::new();
+    for (key, value) in [
+        ("p1-settings", "one"),
+        ("p2-settings", "two"),
+        ("p2-slot_01", "save"),
+        ("p2-_bundle-journal", "the bundle's own"),
+        ("p20-slot_01", "not 2's"),
+        ("profiles", "the list"),
+    ] {
+        computer.write(key, value).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let two = ProfileId(2);
+    let mut keys = ProfileStore::of(&mut computer, two);
+    assert_eq!(keys.profile(), two);
+    assert_eq!(keys.read("settings"), Ok(Some("two".to_owned())));
+    let entries = keys.entries(|_| true).unwrap_or_else(|e| panic!("{e}"));
+    let held: Vec<&str> = entries.keys().map(String::as_str).collect();
+    assert_eq!(held, ["settings", "slot_01"]);
+    let kept = keys
+        .entries(|k| k == "slot_01")
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(kept.len(), 1);
+    assert!(keys.write("new", "n").is_ok() && keys.delete("slot_01").is_ok());
+    assert!(matches!(
+        keys.read("Bad Key"),
+        Err(StorageError::InvalidKey(_))
+    ));
+    assert_eq!(computer.read("p2-new"), Ok(Some("n".to_owned())));
+    assert_eq!(computer.read("p2-slot_01"), Ok(None));
+    // The same entries through the storage of the profile in use.
+    let store = ProfileStore::new(Box::new(computer), two);
+    let entries = store.entries(|_| true).unwrap_or_else(|e| panic!("{e}"));
+    let held: Vec<&str> = entries.keys().map(String::as_str).collect();
+    assert_eq!(held, ["new", "settings"]);
+}
+
+#[test]
+fn another_profiles_keys_keep_the_storages_promises() {
+    let mut computer = MemoryStorage::new();
+    crate::storage::conformance_suite(&mut ProfileStore::of(&mut computer, ProfileId(3)));
+}
+
+#[test]
+fn another_profiles_previous_save_is_read_and_no_other_ones() {
+    let mut computer = MemoryStorage::new();
+    for (key, value) in [
+        ("p2-slot", "two before"),
+        ("p2-slot", "two now"),
+        ("p3-slot", "three before"),
+        ("p3-slot", "three now"),
+    ] {
+        computer.write(key, value).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let keys = ProfileStore::of(&mut computer, ProfileId(2));
+    assert_eq!(
+        keys.read_previous("slot"),
+        Ok(Some("two before".to_owned()))
+    );
+    assert_eq!(keys.read_previous("other"), Ok(None));
+}
+
+#[test]
+fn another_profiles_previous_save_is_restored_under_its_own_key() {
+    let mut computer = MemoryStorage::new();
+    for (key, value) in [
+        ("p2-slot", "two before"),
+        ("p2-slot", "two now"),
+        ("p3-slot", "three before"),
+        ("p3-slot", "three now"),
+    ] {
+        computer.write(key, value).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let mut keys = ProfileStore::of(&mut computer, ProfileId(2));
+    assert_eq!(keys.restore_previous("slot"), Ok(()));
+    assert_eq!(keys.read("slot"), Ok(Some("two before".to_owned())));
+    assert_eq!(computer.read("p3-slot"), Ok(Some("three now".to_owned())));
+}

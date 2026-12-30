@@ -361,10 +361,11 @@ hears `SystemEvent::FilesDropped` ([chapter 9](@/learn/book/targets-and-export.m
 the player: `ctx.platform.storage_place` is a folder on a desktop
 (`StoragePlace::Folder`), or the browser's storage under the game's prefix on the web
 (`StoragePlace::Browser`). `ctx.open_storage_folder(Folder::Exports)` opens the exports
-folder in the system's file manager, on a desktop.
+folder on a desktop. For a whole profile,
+`ProfilesScreen` has `.exporting`, `.importing` and `.with_place`.
 
 A browser opens its picker only just after the player pressed something, so ask in the
-frame of the press, as a menu does when its row is chosen.
+frame of the press.
 
 A test reads what was offered with `Harness::offered`, and picks a file for the next ask
 with `Harness::answer_next_ask`:
