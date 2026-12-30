@@ -435,3 +435,22 @@ fn another_profiles_keys_keep_the_storages_promises() {
     let mut computer = MemoryStorage::new();
     crate::storage::conformance_suite(&mut ProfileStore::of(&mut computer, ProfileId(3)));
 }
+
+#[test]
+fn another_profiles_previous_save_is_read_and_no_other_ones() {
+    let mut computer = MemoryStorage::new();
+    for (key, value) in [
+        ("p2-slot", "two before"),
+        ("p2-slot", "two now"),
+        ("p3-slot", "three before"),
+        ("p3-slot", "three now"),
+    ] {
+        computer.write(key, value).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let keys = ProfileStore::of(&mut computer, ProfileId(2));
+    assert_eq!(
+        keys.read_previous("slot"),
+        Ok(Some("two before".to_owned()))
+    );
+    assert_eq!(keys.read_previous("other"), Ok(None));
+}

@@ -175,6 +175,14 @@ fn import_opens_the_games_screen_from_a_profile_and_the_add_row() {
 }
 
 #[test]
+fn the_folder_is_opened_only_where_one_is_shown() {
+    let mut c = desktop();
+    let mut s = ProfilesScreen::new(&c).exporting("g");
+    press(&mut s, &mut c, &[ZoomMap]);
+    assert_eq!(c.take_file_requests(), []);
+}
+
+#[test]
 fn the_actions_do_nothing_while_a_menu_is_open() {
     let mut c = desktop();
     let mut s = everything(&c);

@@ -35,6 +35,8 @@ fn the_name_reads_back_out_of_the_files_name() {
         ("g-odo-kai-2-slot-04 (3).ron", "Odo Kai"),
         ("g-player-1-1.ron", "Player 1"),
         ("g-1.ron", ""),
+        // Four words and a slot: only the slot and the number go.
+        ("g-ab-cd-ef-gh-2-slot-04.ron", "Ab Cd Ef Gh"),
         ("g-abcdefghij-klmnop-4.ron", "Abcdefghij K"),
         ("g-abcdefghijk-lm-4.ron", "Abcdefghijk"),
         ("other-odo-2.ron", ""),
@@ -95,6 +97,10 @@ fn the_notice_says_where_the_file_went_and_clears() {
     notice.offered("c.ron");
     notice.heard(&Offered::Failed("no".to_owned()));
     assert_eq!(notice.shown(), Some(&Exported::Failed));
+    // A file that couldn't be made says so, and waits for no answer.
+    notice.offered("d.ron");
+    notice.clear();
     notice.failed();
+    notice.heard(&Offered::Downloaded);
     assert_eq!(notice.shown(), Some(&Exported::Failed));
 }
