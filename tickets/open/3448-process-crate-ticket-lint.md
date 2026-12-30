@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: decision
 completed:
@@ -113,6 +113,32 @@ the `ask-nick` skill before step 2. The options:
 
 *Recommended:* 2. Both repositories run Shuyi Crew already, so one lint
 replaces three, and the engine ships nothing its games don't play with.
+
+## Open questions
+
+- Q1 [product] May the engine ship its repository-process tools (the
+  ticket lint here, pr-size and the gates runner in 3449) to every game?
+  Or do they go to Shuyi Crew, or stay the engine's own?
+  | default: Shuyi Crew (option 2) | open
+- Q2 [fact] Does Shuyi Crew already offer a ticket lint to the projects
+  that use it? | default: yes, as option 2 says | settled by doc:
+  Shuyi Crew's `xtask/src/ticket_lint.rs`: no. It is that repository's
+  own development tool, and the `shuyi-crew` program has no command for
+  it, so option 2 is new work there
+- Q3 [fact] Does the game mark a parked ticket with `status: parked`?
+  | default: yes, as Scope says | settled by doc: game#1423: no. It uses
+  a `Parked:` title with `status: blocked`, as the engine does
+
+## Progress
+
+- Orientation done (2026-12-30), no code written. Every branch of the
+  work depends on Q1 (option 2 deletes this ticket), so it waits for
+  Nick. Next: record his answer in `docs/decisions.md` (`ask-nick`),
+  then for 1 or 3 size the move again (the lint is 3,910 lines in
+  `crates/xtask/src/tickets.rs` with its tests, and more in `tickets/*.rs`;
+  the 1,400 estimate looks low), run `shuyi-crew announce 3448 --json`,
+  and start step 1. For 2, write the Shuyi Crew ticket and follow 3449's
+  note on deleting both.
 
 ## Scope
 
