@@ -4,9 +4,9 @@
 //! by hand, the long form.
 
 use shuyi::assets::keymap::Chord;
+use shuyi::prelude::text::StyledText;
 use shuyi::prelude::*;
 use shuyi::ui::input::help_keys::{HelpBar, key_name};
-use shuyi::ui::text::StyledText;
 
 use crate::Data;
 use crate::assets::Plan;

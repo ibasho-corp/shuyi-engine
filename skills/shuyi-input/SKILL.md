@@ -96,7 +96,7 @@ the player's keymap.
    `key_name(ctx.help_keys(), action)` (`shuyi::ui::input::help_keys`),
    and a help bar of such keys is `help_line_styled`; hints that depend on
    the screen's state are a `HelpBar`, one text key a hint
-   (`bar.line(ctx)`), and `shuyi::ui::text::wrap_styled` breaks a long
+   (`bar.line(ctx)`), and `shuyi::prelude::text::wrap_styled` breaks a long
    line without cutting a key. All follow the
    device the player pressed last: keys on the keyboard, the pad's own
    button names on a controller. To draw each key as a key cap (boxed,
