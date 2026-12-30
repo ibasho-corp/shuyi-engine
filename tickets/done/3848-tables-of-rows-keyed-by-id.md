@@ -171,7 +171,10 @@ into a new ticket.
 `TableLoader`, `Place` and `with_names`. RON, JSON and CSV note where each
 row is (`crates/assets/src/lines.rs`), so every problem of a load comes at
 once with its file and line, and its column in RON and JSON; a CSV cell's
-names its column's header, as every error of a cell does (ADR-0180 §4).
+names its column's header, as every error of a cell does (ADR-0180 §4). A
+wrong id that its field holds more often than it is wrong (a name that is
+the same word), or for two kinds, is at its row's line alone: the text
+doesn't tell which one it is.
 
 **Deviations.**
 
@@ -212,7 +215,7 @@ branch. The merge combines:
 - `csv.rs`: 2247's `all_ok` over this ticket's `(rows, lines)`, and
   `to_u32` gone, as here;
 - `json.rs`, `ron.rs`: both sides' lines; `ron::to_u32` goes for
-  `error::line_u32`, which `lines.rs` and `table/places.rs` then call;
+  `error::line_u32`, which `lines.rs` then calls;
 - `format.rs`: 2247's `all_ok`, this ticket's `read_in` and `read_rows`;
 - the book's assets page: both additions, under 2247's cap of 4,500.
 
@@ -220,7 +223,7 @@ With 3852 (#1216): both keep their lines in `csv.rs`, `lib.rs`,
 `docs/formats.md`, `tools/exhaustive.ron` and `tools/imports.ron`. A sheet's
 rows are then placed by their file alone, until 3890.
 
-Size: 3,248 counted lines: the types, the load, the walk and the places can't
+Size: 3,476 counted lines: the types, the load, the walk and the places can't
 land apart, as a table without its checks promises what it doesn't do, and a
 third is their tests; all of it was written and tested when it was measured.
 
@@ -236,39 +239,3 @@ builds by literal.
 Game: nothing to adopt, no ticket of Visions of Shuyi asks for it.
 Nick input: None.
 Follow-ups: 3888, 3889, 3890
-
-## Progress
-
-For the worker who takes this over (the run was compacted). Delete this
-section before the next `land`: the ticket lint fails a done ticket with one.
-
-- Done: everything above, landed at 0c69381f1 as #1221 (open, not a draft,
-  mergeable). `gates --fast`, `api`, rustdoc, clippy and the crates' tests
-  passed here. This section's commit is local, not pushed.
-- CI at 0c69381f1: 65 checks pass, `coverage` and `bench` still running (so
-  `resolves-10000-rows` isn't confirmed yet), and `mutants` fails on one
-  missed mutant, in shard 2: `crates/assets/src/table/set.rs:344`, `replace
-  match guard !source.cells with true in <impl Kind for
-  Filled<T>>::check_references`. Next: a test that fails with that guard
-  always true (a wrong reference in a CSV file, against one in RON or JSON).
-- CodeRabbit's one review is in (asked for once; never again). None of its
-  nine comments is checked against the code, answered or resolved yet:
-  1. `table.rs:325`: a field serializer that clones its `RowRef` resolves
-     only the clone, and `finish` still says `Ok`.
-  2. `table/places.rs:68`: two references of one row with the same wrong
-     text, in fields written in another order than declared, may swap places.
-  3. `table/places.rs:108`: `place()` rescans the line for each wrong
-     reference, quadratic on a one-line file.
-  4. `crates/cli/src/toy/rows.rs:52`: `.ok()` hides a failed `finish`, so
-     the bench could pass with no table.
-  5. The book's assets page, line 144: say `with_names` is for text formats
-     only (the page is near its cap of 4,400 words: cut as much as is added).
-  6. 3859, lines 71 and 107: claims about good files are stale, and
-     `repeated` still calls `line`.
-  7. 3889, line 53: say which of its public types may grow.
-  8. 3890, line 49: it names ADR-0283, which isn't in the repository.
-- The app could not bind #1221 (`bind_pr` failed twice: "could not read it as
-  an open pull request"), so Auto-fix is not on for it. Try again.
-- 2110 was told once that `crates/assets/src/ron.rs` is shared.
-- After the fixes: `gates --fast`, a new `Size:` number if it moved by a
-  tenth, the report, `land`, the PR body's gates block, its checks.

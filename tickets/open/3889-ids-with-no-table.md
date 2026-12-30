@@ -50,7 +50,9 @@ None.
 - The set gives the rows of a kind that carry a tag, in order.
 - An empty tag is an error, as an empty id is.
 - ADR-0270 is extended by a new ADR.
-- New public types follow ADR-0039.
+- New public types follow ADR-0039: `Tag` and `TagRef` may grow
+  (`#[non_exhaustive]`, as `RowRef` is), and `TagId` is a closed newtype in
+  `tools/exhaustive.ron`, as `RowId` is.
 
 **Out (do not do):**
 - A tag with data of its own: that is a row, in a table.

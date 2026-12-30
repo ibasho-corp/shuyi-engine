@@ -140,8 +140,9 @@ has (`no crop "tomatto"`, at its line and column). `BasicGame::with_own` takes t
 function, so `cargo shuyi check` lists them.
 
 The rules keep a row's number, the `RowId<Crop>` that `RowRef::row` gives, and read it
-with `set.get(id)`. Numbers move when rows do, so write and read a save inside
-`with_names(&set, || ...)`, which puts the ids in it.
+with `set.get(id)`. Numbers move when rows do, so write and read a RON or
+JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary save
+must keep ids of its own.
 
 ## When a file is wrong
 

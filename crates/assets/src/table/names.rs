@@ -10,8 +10,18 @@ use super::set::{Found, TableSet, Tables};
 #[derive(Clone)]
 struct Scope {
     tables: Arc<Tables>,
-    /// Whether a [`TableSet`] is looking for its rows' references.
-    walk: bool,
+    job: Job,
+}
+
+/// What a scope's tables are current for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Job {
+    /// A game's save, in [`with_names`].
+    Names,
+    /// Finding the row of each reference, in [`walking`].
+    Walk,
+    /// Checking that each reference kept its row, in [`checking`].
+    Check,
 }
 
 /// Runs `f` with each [`RowId`](super::RowId) written and read by name in a text format,
@@ -40,16 +50,22 @@ struct Scope {
 /// assert_eq!(read, bag);
 /// ```
 pub fn with_names<R>(set: &TableSet, f: impl FnOnce() -> R) -> R {
-    scoped(&set.0, false, f)
+    scoped(&set.0, Job::Names, f)
 }
 
 /// Runs `f` with each reference written looked up in `tables`
 /// ([`walked`]).
 pub(super) fn walking<R>(tables: &Arc<Tables>, f: impl FnOnce() -> R) -> R {
-    scoped(tables, true, f)
+    scoped(tables, Job::Walk, f)
 }
 
-fn scoped<R>(tables: &Arc<Tables>, walk: bool, f: impl FnOnce() -> R) -> R {
+/// Runs `f`, after [`walking`] found every row, with each reference written
+/// asked whether it kept its own ([`Found::Kept`]).
+pub(super) fn checking<R>(tables: &Arc<Tables>, f: impl FnOnce() -> R) -> R {
+    scoped(tables, Job::Check, f)
+}
+
+fn scoped<R>(tables: &Arc<Tables>, job: Job, f: impl FnOnce() -> R) -> R {
     /// Puts the outer scope back, also when `f` panics.
     struct Restore(Option<Scope>);
     impl Drop for Restore {
@@ -60,7 +76,7 @@ fn scoped<R>(tables: &Arc<Tables>, walk: bool, f: impl FnOnce() -> R) -> R {
     let _outer = Restore(now::get());
     now::set(Some(Scope {
         tables: Arc::clone(tables),
-        walk,
+        job,
     }));
     f()
 }
@@ -68,16 +84,20 @@ fn scoped<R>(tables: &Arc<Tables>, walk: bool, f: impl FnOnce() -> R) -> R {
 /// The tables of [`with_names`], inside it.
 pub(super) fn current() -> Option<Arc<Tables>> {
     now::get()
-        .filter(|scope| !scope.walk)
+        .filter(|scope| scope.job == Job::Names)
         .map(|scope| scope.tables)
 }
 
-/// What `id` is among the rows of kind `T`, inside [`walking`]; `None`
-/// outside it.
+/// What `id` is among the rows of kind `T`, inside [`walking`] and
+/// [`checking`]; `None` outside them.
 pub(super) fn walked<T: Row>(id: &str) -> Option<Found<T>> {
     now::with(|scope| {
-        let scope = scope.filter(|scope| scope.walk)?;
-        Some(scope.tables.look_up(id))
+        let scope = scope?;
+        match scope.job {
+            Job::Names => None,
+            Job::Walk => Some(scope.tables.look_up(id)),
+            Job::Check => Some(Found::Kept),
+        }
     })
 }
 
@@ -123,7 +143,7 @@ mod one_thread {
 
     use once_cell::race::OnceBox;
 
-    use super::{Scope, Tables};
+    use super::{Job, Scope, Tables};
 
     /// Tables kept, and the next.
     struct Kept {
@@ -133,20 +153,24 @@ mod one_thread {
 
     static FIRST: OnceBox<Kept> = OnceBox::new();
 
-    /// 0 outside a scope; else twice the place of its tables among those
-    /// kept, counted from 1, and one more in a walk.
+    /// 0 outside a scope; else three times the place of its tables among
+    /// those kept, counted from 1, and its job's number.
     static NOW: AtomicU32 = AtomicU32::new(0);
 
     pub(super) fn get() -> Option<Scope> {
         let now = NOW.load(Relaxed);
         let mut kept = FIRST.get();
-        for _ in 1..(now / 2) {
+        for _ in 1..(now / 3) {
             kept = kept?.next.get();
         }
         let tables = Arc::clone(&kept.filter(|_| now > 0)?.tables);
         Some(Scope {
             tables,
-            walk: now % 2 == 1,
+            job: match now % 3 {
+                0 => Job::Names,
+                1 => Job::Walk,
+                _ => Job::Check,
+            },
         })
     }
 
@@ -155,7 +179,7 @@ mod one_thread {
     }
 
     pub(super) fn set(scope: Option<Scope>) {
-        let now = scope.map_or(0, |scope| place(&scope.tables) * 2 + u32::from(scope.walk));
+        let now = scope.map_or(0, |scope| place(&scope.tables) * 3 + scope.job as u32);
         NOW.store(now, Relaxed);
     }
 
@@ -187,28 +211,28 @@ mod tests {
     #[test]
     fn a_build_without_std_keeps_each_scope_and_puts_the_outer_one_back() {
         let (a, b) = (Arc::new(Tables::default()), Arc::new(Tables::default()));
-        let scope = |tables: &Arc<Tables>, walk| Scope {
+        let scope = |tables: &Arc<Tables>, job| Scope {
             tables: Arc::clone(tables),
-            walk,
+            job,
         };
         let now = || {
             let scope = one_thread::get()?;
             Some((
                 Arc::ptr_eq(&scope.tables, &a),
                 Arc::ptr_eq(&scope.tables, &b),
-                scope.walk,
+                scope.job,
             ))
         };
         assert_eq!(now(), None);
-        one_thread::set(Some(scope(&a, true)));
-        assert_eq!(now(), Some((true, false, true)));
-        one_thread::set(Some(scope(&b, false)));
-        assert_eq!(now(), Some((false, true, false)));
-        one_thread::set(Some(scope(&b, true)));
-        assert_eq!(now(), Some((false, true, true)));
+        one_thread::set(Some(scope(&a, Job::Walk)));
+        assert_eq!(now(), Some((true, false, Job::Walk)));
+        one_thread::set(Some(scope(&b, Job::Names)));
+        assert_eq!(now(), Some((false, true, Job::Names)));
+        one_thread::set(Some(scope(&b, Job::Check)));
+        assert_eq!(now(), Some((false, true, Job::Check)));
         // Tables kept already are found again, not kept twice.
-        one_thread::set(Some(scope(&a, false)));
-        assert_eq!(now(), Some((true, false, false)));
+        one_thread::set(Some(scope(&a, Job::Names)));
+        assert_eq!(now(), Some((true, false, Job::Names)));
         assert_eq!(Arc::strong_count(&a), 2);
         one_thread::set(None);
         assert_eq!(now(), None);

@@ -61,8 +61,11 @@ when there is none. So a reference is found wherever a row can hold one (a
 list, a map's key, an enum's data, a flattened struct), in a baked table as
 in a text one, with no list kept while files decode.
 
-A field that the row's `Serialize` skips is not looked at. `RowRef`'s docs
-say so.
+A field that the row's `Serialize` skips, or writes as something else, is
+not looked at. `RowRef`'s docs say so. A field that writes a *copy* of its
+`RowRef` would leave the row's own unresolved, so once a walk found every
+row, a second one checks that each reference kept its own, and that field is
+an error.
 
 ### 3. Numbers count in the order read, and mean one build
 
@@ -84,10 +87,11 @@ own note nothing, and `place` gives the file alone. The lines are no part
 of a table's equality or of its binary form (`Lines<T>`).
 
 A wrong reference in RON or JSON is looked for in the text only once there
-is one to report: in the row's field, the text literals equal to the id are
-matched to the references from the last back, since a name that is the same
-word comes before them. When none matches (an escape of JSON's), the error
-is at the row's line. In CSV it is at the row's line and names the column
+is one to report: in the row's field, the text literals equal to the id are the
+references, in order, when there are as many of them and all name one kind.
+Otherwise the text doesn't tell which is which (a name that is the same
+word, one wrong id of two kinds, an escape of JSON's), and the error is at
+the row's line. In CSV it is at the row's line and names the column
 (ADR-0180 §4).
 
 ### 5. Rows are searched by a hash of the id

@@ -219,6 +219,76 @@ fn a_wrong_cell_names_its_column_at_its_row() {
 }
 
 #[test]
+fn a_wrong_cell_is_never_looked_for_as_ron() {
+    // A CSV text that is a list of RON's too, whose first item is the id.
+    let csv = "[\"oz\",id,good,from,\n1,a,rye,oz,]";
+    let goods = ("goods.ron", r#"[(id: "rye")]"#);
+    assert!(crate::ron_text::parse(csv).is_ok());
+    assert_eq!(
+        errors(&[goods, TOWNS, ("trades.csv", csv)]),
+        ["base/trades.csv:2: column `from`: no town \"oz\""]
+    );
+}
+
+#[test]
+fn a_reference_the_text_doesnt_tell_apart_is_reported_at_its_row() {
+    // One wrong id of two kinds, written in another order than declared; one
+    // that is a town, and no good; and one kind twice, told apart by none.
+    let towns = r#"[
+    (id: "york", gate: Toll(at: (1, "lost"), pays: "lost")),
+    (id: "bath", gate: Toll(at: (1, "york"), pays: "york")),
+    (id: "deal", stock: {"lost": 1, "rye": 2}, gate: To("lost")),
+]"#;
+    let goods = ("goods.ron", r#"[(id: "rye", made_from: ["oat", "oat"])]"#);
+    assert_eq!(
+        errors(&[goods, ("towns.ron", towns)]),
+        [
+            "base/goods.ron:1:26: no good \"oat\"",
+            "base/goods.ron:1:33: no good \"oat\"",
+            "base/towns.ron:2: no good \"lost\"",
+            "base/towns.ron:2: no town \"lost\"",
+            "base/towns.ron:3: no good \"york\"",
+            "base/towns.ron:4:26: no good \"lost\"",
+            "base/towns.ron:4:57: no town \"lost\"",
+        ]
+    );
+}
+
+#[test]
+fn a_file_given_twice_has_its_places_twice() {
+    let goods = r#"[(id: "a"), (id: "b", made_from: ["x", "y"])]"#;
+    let (formats, bundle) = (formats(), bundle(&[("goods.ron", goods)]));
+    let load = TableSet::load(&formats, &bundle)
+        .file::<Good>("goods")
+        .file::<Good>("goods");
+    let errors = load.finish().err().unwrap_or_default();
+    let columns: Vec<_> = errors.iter().filter_map(|e| e.column).collect();
+    assert_eq!(columns, [35, 40, 35, 40]);
+}
+
+/// Many wrong references on one line, in many rows and in one: a search that
+/// goes through the line or the row again for each can't finish.
+#[test]
+fn many_wrong_references_on_one_line_are_each_placed() {
+    const MANY: usize = 20_000;
+    let rows = (0..MANY).map(|at| format!(r#"(id:"{at}",made_from:["é{at}"])"#));
+    let ids: Vec<_> = (0..MANY).map(|at| format!("\"all{at}\"")).collect();
+    let last = format!(r#"(id:"all",made_from:[{}])"#, ids.join(","));
+    let rows: Vec<_> = rows.chain([last]).collect();
+    let text = format!("[{}]", rows.join(","));
+    let (formats, bundle) = (formats(), bundle(&[("goods.ron", &text)]));
+    let load = TableSet::load(&formats, &bundle).file::<Good>("goods");
+    let errors = load.finish().err().unwrap_or_default();
+    assert_eq!(errors.len(), 2 * MANY);
+    let column = |literal: &str| {
+        let before = text.split(literal).next().unwrap_or_default();
+        u32::try_from(before.chars().count() + 1).ok()
+    };
+    assert_eq!(errors[MANY - 1].column, column("\"é19999\""));
+    assert_eq!(errors[2 * MANY - 1].column, column("\"all19999\""));
+}
+
+#[test]
 fn an_id_written_with_escapes_is_reported_at_its_row_at_least() {
     // JSON's own escape, which the search in the text doesn't read.
     let json = "[\n  {\"id\": \"cake\", \"made_from\": [\"\\u0065gg\"]}\n]";
@@ -601,6 +671,36 @@ fn a_reference_in_a_type_around_it_is_found_beside_a_number_that_needs_no_name()
     assert_eq!(
         load(r#"[(id: "a", to: ("b"))]"#),
         Err(vec!["base/links.ron:1:17: no link \"b\"".to_owned()])
+    );
+}
+
+/// A row that writes a copy of its reference.
+#[derive(Debug, Serialize, Deserialize)]
+struct Copied {
+    id: String,
+    #[serde(serialize_with = "copy_of")]
+    to: RowRef<Self>,
+}
+
+rows! { Copied: "copied row", }
+
+fn copy_of<S: Serializer>(to: &RowRef<Copied>, serializer: S) -> Result<S::Ok, S::Error> {
+    to.clone().serialize(serializer)
+}
+
+#[test]
+fn a_row_that_writes_a_copy_of_its_reference_is_an_error() {
+    let bundle = bundle(&[("copied.ron", "[\n(id: \"a\", to: \"a\")]")]);
+    let mut formats = Formats::new();
+    assert_eq!(formats.register(Ron::<Table<Copied>>::new()), Ok(()));
+    let load = TableSet::load(&formats, &bundle).file::<Copied>("copied");
+    let errors = load.finish().err().unwrap_or_default();
+    let shown: Vec<_> = errors.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        shown,
+        [
+            "base/copied.ron:2: the references of a row (copied row) can't be read, as its `Serialize` fails: it writes a copy of the reference to \"a\", so the row's own finds no row: write the reference itself"
+        ]
     );
 }
 

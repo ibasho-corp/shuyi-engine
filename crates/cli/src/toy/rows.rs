@@ -47,9 +47,14 @@ impl Ring {
     }
 
     /// Frame `frame` is presented: the rows are resolved in [`FRAME`].
+    ///
+    /// # Panics
+    ///
+    /// If the load fails, so that no bench passes without its table.
     pub(super) fn present(&mut self, frame: u64) {
         if frame == FRAME {
-            self.set = self.load.take().and_then(|load| load.finish().ok());
+            let set = self.load.take().map(TableLoader::finish).transpose();
+            self.set = set.unwrap_or_else(|errors| panic!("the rows don't load: {errors:?}"));
         }
     }
 }
@@ -98,5 +103,16 @@ mod tests {
             .collect();
         let row = |before, after| [Some(before), Some(after)];
         assert_eq!(beside, [row(2, 1), row(0, 2), row(1, 0)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the rows don't load: [")]
+    fn a_ring_that_doesnt_load_stops_the_bench() {
+        let load = stops(3).unwrap().file::<Stop>("gone");
+        let mut ring = Ring {
+            load: Some(load),
+            set: None,
+        };
+        ring.present(FRAME);
     }
 }

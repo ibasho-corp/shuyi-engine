@@ -46,7 +46,7 @@ None.
 ## Implementation steps
 
 1. Read `crates/assets/src/sheet.rs`, `table/set.rs` (`unanswered`) and
-   ADR-0283.
+   the ADR that 3852 adds for the workbook, which extends ADR-0180.
 2. Note the rows, and show their places.
 
 ## Acceptance criteria

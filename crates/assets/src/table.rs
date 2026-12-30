@@ -265,7 +265,7 @@ impl<T> RowRef<T> {
 
     /// The row it names: `None` until its [`TableSet`] is loaded, `Some`
     /// in every row of one that is, but in a field the row's `Serialize`
-    /// skips, where no load looks.
+    /// skips or writes as something else, where no load looks.
     #[must_use]
     pub fn row(&self) -> Option<RowId<T>> {
         let row = self.row.load(Relaxed);
@@ -328,6 +328,12 @@ impl<T: Row> Serialize for RowRef<T> {
                 Found::Unsure => serializer.serialize_unit(),
                 Found::NoRow => walk::tell(serializer, T::NAME, true, &self.id),
                 Found::NoTable => walk::tell(serializer, T::NAME, false, &self.id),
+                Found::Kept if self.row().is_some() => serializer.serialize_unit(),
+                Found::Kept => Err(S::Error::custom(format!(
+                    "it writes a copy of the reference to \"{}\", so the row's own finds no row: \
+                     write the reference itself",
+                    excerpt(&self.id)
+                ))),
             };
         }
         serializer.serialize_str(&self.id)

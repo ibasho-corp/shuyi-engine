@@ -139,6 +139,15 @@ impl TableLoader<'_> {
                 kind.check_references(self.bundle, &mut self.errors);
             }
         });
+        // Every reference has a row by now, but in a field that writes a copy
+        // of its reference the copy got it.
+        if self.errors.is_empty() {
+            names::checking(&tables, || {
+                for kind in &tables.0 {
+                    kind.check_references(self.bundle, &mut self.errors);
+                }
+            });
+        }
         if self.errors.is_empty() {
             Ok(TableSet(tables))
         } else {
@@ -161,6 +170,9 @@ pub(super) enum Found<T> {
     Unsure,
     /// No table of its kind was loaded.
     NoTable,
+    /// Looked up before: the reference has its row, or isn't the one that
+    /// was given it.
+    Kept,
 }
 
 impl Tables {
@@ -231,7 +243,8 @@ trait Kind: Any + fmt::Debug + Send + Sync {
     fn check_ids(&self, errors: &mut Vec<ContentError>);
 
     /// Resolves each row's references, in [`names::walking`], and reports
-    /// those no row answers.
+    /// those no row answers; in [`names::checking`], those that didn't keep
+    /// their row.
     fn check_references(&self, bundle: &Bundle, errors: &mut Vec<ContentError>);
 }
 
@@ -341,9 +354,8 @@ impl<T: Row> Kind for Filled<T> {
             match wrong {
                 Ok(wrong) => {
                     let places = match place.line {
-                        Some(line) if !source.cells => {
-                            let item = id.place() - source.first;
-                            texts.places(&source.path, (item, line), &wrong)
+                        Some(_) if !source.cells => {
+                            texts.places(&source.path, id.place() - source.first, &wrong)
                         }
                         _ => vec![None; wrong.len()],
                     };
