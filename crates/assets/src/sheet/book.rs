@@ -99,7 +99,9 @@ fn unpack(bytes: &[u8], max: u64) -> Result<Option<Vec<u8>>, Refused> {
 /// Whether `text`, a cell or a row as `B7`, `7` or a range `A1:B7`, is
 /// within a spreadsheet's grid, its range's end not before its start.
 fn in_grid(text: &str) -> bool {
-    let mut last = (0, 0);
+    // A column is after another when it has more letters, or as many and
+    // later ones.
+    let mut last = ((0, String::new()), 0);
     let mut parts = 0;
     text.split(':').all(|part| {
         let digits = part.trim_start_matches(|c: char| c.is_ascii_alphabetic());
@@ -107,9 +109,7 @@ fn in_grid(text: &str) -> bool {
         if letters.len() > 3 || digits.len() > 7 || !digits.bytes().all(|b| b.is_ascii_digit()) {
             return false;
         }
-        let column = letters.bytes().fold(0_u32, |n, b| {
-            n * 26 + u32::from(b.to_ascii_uppercase() - b'A') + 1
-        });
+        let column = (letters.len(), letters.to_ascii_uppercase());
         let row = digits.parse::<u32>().unwrap_or(0);
         let ordered = column >= last.0 && row >= last.1;
         last = (column, row);

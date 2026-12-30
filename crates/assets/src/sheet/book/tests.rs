@@ -201,7 +201,16 @@ fn a_cell_within_a_cell_is_refused() {
 
 #[test]
 fn a_reference_is_within_the_grid() {
-    for text in ["A1", "7", "XFD1048576", "a1:b2", "A1:A1", "ZZZ9999999", "B"] {
+    for text in [
+        "A1",
+        "7",
+        "XFD1048576",
+        "a1:b2",
+        "A1:A1",
+        "ZZZ9999999",
+        "B",
+        "Z1:aa1",
+    ] {
         assert!(in_grid(text), "{text}");
     }
     for text in [
@@ -211,6 +220,8 @@ fn a_reference_is_within_the_grid() {
         "A1B",
         "B1:A1",
         "A2:A1",
+        "AA1:Z1",
+        "b1:A1",
         "A1:B2:C3",
         "4294967296",
     ] {
