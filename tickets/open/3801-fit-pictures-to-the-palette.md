@@ -28,7 +28,7 @@ What Shuyi has:
 - `PaletteDef` (colours by name, `crates/assets/src/palette.rs`) and theme checks (`theme_problems`);
 - one-bit role distinctness (3006, `onebit::check`);
 - import settings beside any file (2229).
-- 2287 (open) adds pixel edits, and says colour quantising is out (its amendment points here).
+- the pixel edits of `shuyi_assets::image::edit` (2287), which leave colour quantising to this ticket.
 
 Nothing maps a picture's colours onto the palette, and nothing says a
 picture is off it.
@@ -59,7 +59,7 @@ None.
   - `off_palette(&Image, &PaletteDef) -> OffPalette`, a `#[non_exhaustive]` struct `{ first: Vec<(u32, u32)>, count: u32 }`: the places of the first 16 pixels whose colour is no palette colour, and how many there are. A pixel of alpha 0 is never one.
 - An import-settings section `palette` (2229): `(file: "files/palette.ron", strict: bool)`. With `strict`, `cargo shuyi check` reports every picture under it with pixels off the palette, naming the first few with their places.
 - `cargo shuyi palette fit <png…> --palette <file> [--dither ordered] [--out <dir>]` and `cargo shuyi palette extract <png> --colours N [--out palette.ron]`. One MCP op, `palette`, whose answer has the before and after images side by side as an image block.
-- **Either order with 2287:** if 2287 is done, `fit` is built on `Image::map_pixels`. If not, it walks `rgba` itself, and 2287 needs nothing (its amendment).
+- **From 2287 (done):** `fit` is built on `Image::map_pixels`.
 
 - **Either order with 3494** (Does the art read? cargo shuyi art-sheet lays every picture at its shown size, on each palette background and baked one-bit for each target, in one PNG an agent looks at, and reports pictures that vanish, merge or crowd; written 2026-11-28 from the analysis of other engines): 3494 builds beside this ticket and its scope says what it takes from here. If 3494 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3494 does its part when it lands).
 

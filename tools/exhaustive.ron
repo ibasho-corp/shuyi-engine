@@ -131,6 +131,9 @@
         ),
         "shuyi-assets": (
             plain: [
+                // 2287: a colour as hue, saturation and value is those three
+                // numbers, its whole meaning.
+                "shuyi_assets::image::edit::Hsv",
                 // 2231: a frame is what it shows and for how long, its whole
                 // meaning; the set's format is a unit struct.
                 "shuyi_assets::anim::AnimationSetRon", "shuyi_assets::anim::ClipFrame",
