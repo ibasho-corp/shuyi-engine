@@ -711,14 +711,14 @@ release ([crash-reports.md](https://github.com/ibasho-corp/shuyi-engine/blob/mai
 
 Beside the reports, in the `logs` folder, the game keeps its log: `latest.log` of the last run
 and `previous-1.log` to `previous-3.log` of the three before, a line each for its warnings, its errors
-and a panic's message. A Windows release build has no console, so this is where they go: ask a player
+and a panic's message. Each ends saying why
+the run did: one that doesn't was killed, or is still open. A Windows release build has no console, so this is where they go: ask a player
 for the folder along with the report. Chasing a bug yourself, set `SHUYI_LOG` before you start the game
 for more detail: `SHUYI_LOG=debug` keeps every line of the engine's, and
 `SHUYI_LOG=warn,audio=debug,gilrs=info` the audio's and the controller library's, and they go to
 the terminal too ([the filter](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
-A log names files, and a file's path may name the player's
-account, so a game asks before it sends one anywhere ([the
-logs](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/platform-backends.md#logs)).
+A path in a log may name the player's account, so a game
+asks before it sends one anywhere.
 
 At the next start the game's load hears of it once, in `Setup::last_crash`: whether the player sees
 anything, and in what words, is up to the game. A panic the game survived, like one on a
@@ -726,8 +726,7 @@ thread of its own, keeps its report but isn't offered as a crash. A game that gi
 writing its record of play (the record its `replay` reads) gets that in the report too, on a computer,
 so a crash can be replayed to the panic; a game on the short path gives it to `BasicGame::crash_record`.
 A release build adds the record only if the game asks, with `CrashReports::with_record_in_release` or
-`BasicGame::crash_record_in_release`: a record anyone can make a shipped game write is a picture of its
-state for anyone who wants one.
+`BasicGame::crash_record_in_release`, as a record shows the game's state.
 A game made with `shuyi new --template grid` already does: its report holds the open stage's record,
 the command its rules were applying included. To try it, run a debug build of the game with
 `SHUYI_PANIC_AT_FRAME=3`: it panics at its third frame on purpose and exits with code 101.

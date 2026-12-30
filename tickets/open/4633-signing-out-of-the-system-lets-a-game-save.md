@@ -76,9 +76,9 @@ None.
 is done, a test shows it called for this event; if not, nothing to do
 (4160 calls it for every `QuitRequested`).
 
-**Either order with 4632** (the log says how a run ended): if 4632 is done,
-add "the system ended the session" as a cause of its last line; if not,
-nothing to do (4632 adds it).
+**From 4632 (done):** add "the system ended the session" as a cause of the
+log's last line: a variant of `shuyi_platform::QuitCause` (or of the app's
+`log_sink::End` if `App` doesn't hear of it) with its words there.
 
 **Out (do not do):**
 - Holding or cancelling a shutdown, or a message on Windows' "this app is
