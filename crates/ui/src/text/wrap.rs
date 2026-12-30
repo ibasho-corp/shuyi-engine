@@ -130,7 +130,8 @@ mod tests {
         let plain: Vec<String> = lines.iter().map(StyledText::plain).collect();
         assert_eq!(plain, ["abc", "def", "g"]);
         assert!(lines.iter().all(|line| line.spans()[0].role == WARN));
-        assert!(StyledText::new().wrap(0, &CellWidths::NARROW).is_empty());
+        let nothing = StyledText::new().wrap(0, &CellWidths::NARROW);
+        assert_eq!(nothing, []);
     }
 
     #[test]
