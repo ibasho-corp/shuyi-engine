@@ -92,7 +92,10 @@ the dialogue text box, the question and name entry widgets and the menu) ask the
 how to look: `GameData::panel_look(kind, look)` gets which box it is (a `PanelKind`) and
 the look the engine built, and gives back the look to draw. Give back
 `look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
-`PanelKind::TextBox` to put the speaker's name on a plate. By default it frames each box
+`PanelKind::TextBox` to put the speaker's name on a plate. To follow one of the
+player's settings (a "framed windows" option), keep it in `GameData::apply_settings`
+and read it in `panel_look`; a value from elsewhere, such as your skin set, is read
+there itself. By default it frames each box
 in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
 single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
 which wear `"panel"` when there is no `"focus"`. A game that names none keeps the

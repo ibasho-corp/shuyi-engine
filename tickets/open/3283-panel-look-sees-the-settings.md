@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -96,6 +96,11 @@ None.
 - Unit: the flag kept by `apply_settings` reaches `panel_look`, after a
   change and after a load.
 - Snapshot / integration: the toy's box framed by a setting.
+
+## Progress
+
+- Test, toy hook, `panel_look`'s doc and the book's paragraph done; tests and clippy of `shuyi-ui` pass. Next: archive.
+- Shared with runs not messaged: `site/content/learn/book/frame-and-skins.md` with 2329 (finished; it adds a "Rows and columns" section far from this paragraph). None with 2323, 3811 or 3848 that this run knows of.
 
 ## Completion notes
 

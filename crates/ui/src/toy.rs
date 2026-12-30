@@ -529,6 +529,18 @@ pub fn framed_by_kind(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook 
     }
 }
 
+/// [`framed_by_kind`] while the toy's speed is past its slowest, the
+/// engine's lines otherwise: a look that follows a setting, kept by
+/// [`GameData::apply_settings`] ([`Toy::applied`]). A hook for
+/// [`Toy::with_panel_look`].
+pub fn framed_when_fast(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+    if toy.applied.last().is_some_and(|&(speed, _)| speed > 0) {
+        framed_by_kind(toy, kind, look)
+    } else {
+        look
+    }
+}
+
 /// The sprites of [`CARD`] in `buf` that show over any of the cells
 /// `cells`: none over a framed panel's inside cells, whatever its frame.
 pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
