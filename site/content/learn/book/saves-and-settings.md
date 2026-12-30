@@ -15,7 +15,7 @@ stops.
 {% end %}
 
 On a computer, you'd write a file. But a browser has no files to write, a
-console has its own system, and a test shouldn't touch your disk at all. So a game never
+console has its own system, and a test shouldn't touch your disk. So a game never
 opens a file. Its saves and the player's settings go through **storage**, which the
 platform hands it: files on desktop, the browser's `localStorage` on the web, a
 console's own save files, and memory in tests. The same code saves on every target,
@@ -93,7 +93,7 @@ say so with `allow_overwrite`:
 
 {{ snippet(file="src/saves.rs", anchor="test_kept") }}
 
-A write can fail too: `KeepError::Storage` on a full disk, or `KeepError::Save` for a
+A write can fail too: `KeepError::Storage` on a full disk, say, or `KeepError::Save` for a
 save whose text your own build couldn't read back, which never replaces a good one.
 
 ### A whole game
@@ -182,7 +182,7 @@ version, the game's word for its build, and a fingerprint of the files it ships.
 
 ### How far the player got
 
-A game with levels needn't write that save. The engine's level select,
+A game with levels needn't write that save at all. The engine's level select,
 `LevelSelect` in `shuyi::ui::screens::levels`, keeps the furthest level reached as a
 `LevelProgress`, a save of the shape above (its `version` and its `furthest`, counted
 from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
