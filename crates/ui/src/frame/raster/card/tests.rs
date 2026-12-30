@@ -462,6 +462,13 @@ fn the_large_card_is_its_frame_at_the_first_size_drawn_twice_as_big() {
     let large = build_large();
     assert_eq!(large.buffer.glyph_scale(), 2);
     assert_eq!(large.buffer.pixel_bounds(), build().buffer.pixel_bounds());
+    // The first row: each glyph on each background, 16 cells.
+    for (x, bg) in (0..16).zip(BACKGROUNDS.iter().flat_map(|bg| [bg; 4])) {
+        let cell = large.buffer.get(x, 0).unwrap();
+        let i = nth(x);
+        assert_eq!((cell.glyph, cell.bg), (GLYPHS[i % 4], *bg), "{x}");
+        assert_eq!(cell.fg, FOREGROUNDS[i % 5], "{x}");
+    }
     let painter = large.painter();
     // Every pixel is a pixel of the same frame at the font's own size: the
     // caps' boxes, the second strike, the run's outline and shadow too.

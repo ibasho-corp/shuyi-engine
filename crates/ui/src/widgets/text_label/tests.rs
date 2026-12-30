@@ -197,6 +197,21 @@ fn a_shadow_to_the_right_takes_its_columns() {
 }
 
 #[test]
+fn the_room_an_outline_and_a_shadow_take_grows_with_the_text() {
+    let (_, id) = ctx();
+    let mut style = TextStyle::new(id);
+    style.outline = Some(Rgb::new(9, 9, 9));
+    let room = |(dx, dy), px| {
+        let mut style = style;
+        style.shadow = Some(Shadow::new(Rgb::new(9, 9, 9), dx, dy));
+        inside(Rect::new(10, 20, 40, 40), &style, px)
+    };
+    assert_eq!(room((3, 2), 1), Some(Rect::new(11, 21, 35, 36)));
+    assert_eq!(room((3, 2), 2), Some(Rect::new(12, 22, 30, 32)));
+    assert_eq!(room((-3, -2), 2), Some(Rect::new(18, 26, 30, 32)));
+}
+
+#[test]
 fn at_a_bigger_text_size_fewer_lines_fit_and_the_outline_takes_more_room() {
     let (ctx, id) = ctx();
     let mut style = TextStyle::new(id);

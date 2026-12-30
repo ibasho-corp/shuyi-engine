@@ -176,6 +176,7 @@ mod tests {
         assert_eq!(buf.cut_text((2, 1), "Enter", 4), "Ent…");
         let styled = StyledText::from("Backspace".to_owned());
         assert_eq!(buf.cut_styled((0, 2), &styled, 9), styled);
+        assert_eq!(noted(&buf), [("Enter", 2, 1)]);
         let cut = buf.cut_styled((0, 2), &styled, 8);
         assert_eq!(cut, styled.cut(8, &CellWidths::NARROW));
         assert_eq!(noted(&buf), [("Enter", 2, 1), ("Backspace", 0, 2)]);

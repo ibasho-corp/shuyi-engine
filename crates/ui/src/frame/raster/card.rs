@@ -249,10 +249,10 @@ fn large_frame(spec: ConsoleSpec, scale: u8, table: &ImageTable) -> GlyphBuffer 
     let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', FOREGROUNDS[0], CLEAR))
         .with_glyph_scale(scale)
         .with_widths(CellWidths::of(&atlas().0));
-    for x in 0..16 {
-        let i = nth(x);
-        let (fg, bg) = (FOREGROUNDS[i % 5], BACKGROUNDS[i / 4 % 4]);
-        buf.set(x, 0, Cell::new(GLYPHS[i % GLYPHS.len()], fg, bg));
+    // Each background under every glyph, the glyphs' colours in turn.
+    let cells = BACKGROUNDS.iter().flat_map(|bg| GLYPHS.map(|c| (c, *bg)));
+    for ((x, (c, bg)), fg) in (0..).zip(cells).zip(FOREGROUNDS.iter().cycle()) {
+        buf.set(x, 0, Cell::new(c, *fg, bg));
     }
     let wide = WIDE_GLYPH.to_string();
     buf.print(12, 2, &wide, FOREGROUNDS[2], BACKGROUNDS[1]);

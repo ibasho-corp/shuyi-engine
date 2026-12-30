@@ -106,8 +106,10 @@ fn the_row_shows_the_first_size_for_one_past_the_list() {
         let view = game.screen::<OptionsScreen<Toy>>().unwrap();
         format!("{:?}", view.view(game.ctx()))
     };
-    let first = shown(&game);
-    assert!(!first.contains("\"Large\""), "{first}");
+    let mut at_first = game_on(two_sizes(0));
+    options(&mut at_first);
+    assert_eq!(shown(&game), shown(&at_first));
+    assert!(!shown(&game).contains("\"Large\""));
     game.act(Action::CursorRight);
     assert_eq!(game.ctx().settings().text_size, 1);
     assert!(shown(&game).contains("\"Large\""));

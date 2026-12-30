@@ -42,6 +42,9 @@ fn the_standard_files_load_into_the_games_data() {
     let found = &data.audio_manifest().sounds;
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(data.console(), CONSOLE);
+    // One text size, the console's own.
+    let own = crate::frame::TextSize::new("options.value.normal", 1);
+    assert_eq!(data.text_sizes(), [own]);
     assert!(data.font.glyphs.len() >= BASIC_GLYPHS.chars().count());
     // The font's picture is the font's, not a picture of the game's.
     assert!(data.images.images.is_empty(), "{:?}", data.images.images);

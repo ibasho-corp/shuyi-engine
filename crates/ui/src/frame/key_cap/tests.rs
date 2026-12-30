@@ -239,7 +239,11 @@ fn a_bold_face_counts_no_extra_column_and_plain_names_keep_the_regular_ink() {
 #[test]
 fn a_cap_at_a_bigger_glyph_scale_is_the_same_cap_bigger() {
     let widths = terminus();
-    let spec = ConsoleSpec::text(1, 1);
+    // Cells higher than the cap, which is centred in the line.
+    let spec = ConsoleSpec {
+        cell_h: 24,
+        ..ConsoleSpec::text(1, 1)
+    };
     let made = |by: u16| {
         let spec = ConsoleSpec {
             cell_w: spec.cell_w * by,
@@ -260,6 +264,7 @@ fn a_cap_at_a_bigger_glyph_scale_is_the_same_cap_bigger() {
         for name in ["F", "Enter"] {
             let (big, small) = (caps.layout(name, &widths), one.layout(name, &widths));
             let f = small.frame;
+            assert!(f.y > 0);
             assert_eq!(big.frame, Rect::new(f.x * by, f.y * by, f.w * by, f.h * by));
             let nudge = |v: i8| i32::from(v);
             assert_eq!(nudge(big.style.dx), nudge(small.style.dx) * by);
