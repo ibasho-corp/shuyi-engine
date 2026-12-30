@@ -527,6 +527,13 @@ included. The part adds the rest: what fetches the checkout, ignores
 it, checks it out in CI before the gates (failing a run on the game's
 own repository without the secret `PRIVATE_ASSETS_KEY`, warning on a
 fork's or Dependabot's pull request) and tells the game's agent of it.
+While a change is in flight (a pin file in `private.d/`), the action
+merges it with the engine's own `shuyi`, installed at the version
+`Cargo.lock` pins, since the game's program can't build before its private
+files are there; `private-fold.yml` folds the merged ones into
+`private.rev`
+([ADR-0280](adr/0280-pin-files-per-change-merged-by-private-assets.md);
+`crates/cli/tests/it/private_pins.rs` runs the action's steps).
 The action installs `openssh-client` first when the job's image has no
 `ssh`, which the keyed checkout runs: Valve's sniper image, which
 `export.yml` builds the Linux package in, has none (ticket 3504;

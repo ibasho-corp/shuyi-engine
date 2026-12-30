@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3445 — Each change's own private pin file
@@ -110,26 +110,26 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With two pin files of two branches, the effective pin holds both
+- [x] With two pin files of two branches, the effective pin holds both
       heads, merged in file-name order (tested on a temporary
       repository).
-- [ ] `--check` fails a base pin that moves back, sideways or off
+- [x] `--check` fails a base pin that moves back, sideways or off
       `main`, and a pin file whose branch isn't its name's.
-- [ ] On a branch begun before `main` moved its base pin, `--check --base
+- [x] On a branch begun before `main` moved its base pin, `--check --base
       main` passes; the same branch with its own pin moved back fails.
-- [ ] The template's action resolves the effective pin in a checkout whose
+- [x] The template's action resolves the effective pin in a checkout whose
       game program can't be built.
-- [ ] `--fold` after a merge moves the base and deletes the landed pin
+- [x] `--fold` after a merge moves the base and deletes the landed pin
       files, and leaves unlanded ones.
-- [ ] A project without `pin_dir` behaves exactly as before (the
+- [x] A project without `pin_dir` behaves exactly as before (the
       existing tests pass unchanged: the tests as they are when this
       ticket starts, since 4527 moves the last case of
       `a_fetch_says_why_it_failed`).
-- [ ] The book's chapter is updated (2802), or the completion notes
+- [x] The book's chapter is updated (2802), or the completion notes
       have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated (`shuyi-private-files`), or
+- [x] The skill pack (`skills/`) is updated (`shuyi-private-files`), or
       the completion notes have a `Skills:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -139,5 +139,34 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi private-assets` reads `private_assets.pin_dir`: `--add`,
+`--resolve`, `--check [--base <ref>]` and `--fold`, and a plain fetch puts
+the checkout at the base pin merged with each pin file
+(`crates/cli/src/private_assets/pins.rs`, ADR-0280). The template's action
+merges the pin files with the engine's own `shuyi`, which it installs from
+what `Cargo.lock` pins, and only while there are some. `private-fold.yml`
+folds after a merge to `main`.
+
+Deviations:
+
+- **The fold stops before a commit no pin file holds.** The game's folds to
+  the private `main`'s head, which can bring in a change whose code isn't
+  merged. So the game's fold, whose workflow commits a packed tileset on the
+  private `main`, stays its own, as game#1402 allows.
+- **The existing tests** pass with one line added: `rules()` lists every
+  field, so it gained `pin_dir: None`.
+- `History` is in `private_assets/pins.rs`, not `private_assets.rs`, to keep
+  the pin files apart.
+- `private_assets::Mode` is public and can't grow without a break, so the
+  new flags are read by a type of the crate's own.
+
+Not verified: the action and the fold workflow haven't run on GitHub. Tests
+run the action's two new steps with bash, and `cargo install --locked
+--debug --git … --rev … shuyi-cli` was run by hand on Windows at 8868937ee.
+
+For Nick: with a change to a game's private files in flight, each CI job
+that reads them takes some minutes more, to build `shuyi`.
+
+Follow-ups: 4744
+Game: game#1402
+Behaviour: shuyi-cli: a new game with private files has `pin_dir: "private.d"` and the workflow `private-fold.yml`, and its skill pins a change in its own file; a game with no `pin_dir` sees no change.
