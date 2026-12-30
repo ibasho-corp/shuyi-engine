@@ -1014,7 +1014,7 @@ impl<G: GameData> App<G> {
                 LogLevel::Warn,
                 LogCategory::Platform,
                 format!(
-                    "the game stopped: {:.1} s between two frames",
+                    "the game stopped: {:.1} seconds between two frames",
                     gap.as_secs_f64()
                 ),
             );
