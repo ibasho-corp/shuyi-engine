@@ -425,6 +425,8 @@ pub struct Toy {
     /// Whether it takes a controller ([`GameData::takes_controller`]): it
     /// does, until a test says otherwise.
     pub controller: bool,
+    /// Its console ([`GameData::console`]): 40 by 20 cells.
+    pub console: ConsoleSpec,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
     /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
@@ -725,6 +727,7 @@ impl Toy {
             old_keys: Vec::new(),
             default_layout: None,
             controller: true,
+            console: ConsoleSpec::text(40, 20),
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
             fonts: FontTable::new(),
             lights: grid::lights(),
@@ -887,7 +890,7 @@ impl GameData for Toy {
     }
 
     fn console(&self) -> ConsoleSpec {
-        ConsoleSpec::text(40, 20)
+        self.console
     }
 
     fn takes_controller(&self) -> bool {

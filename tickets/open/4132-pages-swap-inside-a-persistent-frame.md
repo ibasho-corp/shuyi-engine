@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -57,7 +57,7 @@ None.
 - Q2 [technical] (needs Q1) How does focus move between the nav and a page? | default: Confirm or Right enters; Cancel goes back | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] (needs Q1) What are the history's rules? | default: each change, no repeat, 32 kept | settled by agent: Scope, *Settled by the cold read*
 - Q4 [fact] What are `Screen::actions` and `blit_window`'s shapes? | default: as written there | settled by doc: `crates/ui/src/screen.rs`, `tickets/open/3234-toggle-slider-choice-scroll-tabs-tooltip-widgets.md`
-- Q5 [look] Where do the nav and the header sit, and how big? | default: a left nav of fixed width, a top header, from a layout the game gives | open
+- Q5 [look] Where do the nav and the header sit, and how big? | default: a left nav of fixed width, a top header, from a layout the game gives | settled by agent: Scope, *Settled before the code*: the game gives the layout and paints its header, so the engine fixes no look
 
 ## Scope
 
@@ -115,6 +115,14 @@ None.
   - A page learns its size from the buffer it draws in. `Screen::update` has no rectangle, so a page that moves by the rows it shows asks the function that gives the region, which is the game's own.
   - The history pushes each change of page, never the same page twice in a row, and keeps the last 32.
 
+- **Settled before the code:**
+  - The layout is a function of the console (`fn(ConsoleSpec) -> PageLayout`): the cell the nav's box starts at, and the region in **cells**, not a `PxRect`, as a frame is copied by whole cells. The header is a painter the game gives, drawn before the nav and the page, so the game decides where everything sits.
+  - Choosing an entry (Confirm, Right or a click) shows its page and enters it; a press in the region enters the page too. Going back gives the focus to the nav.
+  - Cancel the host takes on the first page, with the page focused, gives the focus back to the nav, and leaves the host from there: without it, a player who entered the first page by keys could never reach the others.
+  - The per-frame hook gets the frame's time, fixed steps and pointer, and no keys: keys are a page's or the nav's.
+  - The page's pointer is `None` while it is outside the region, unless its press began inside, as a frame's is outside the frame.
+  - A page's backdrop comes along. Its veil, shake and transition note, which are a whole frame's, don't.
+
 **Out (do not do):**
 - A region placed by a layout (2329): the host takes a `PxRect` or a
   function of the frame's size.
@@ -162,6 +170,10 @@ merge (steps 4–5) into a new ticket.
 - Integration: Harness tests of swapping, Back, the per-frame hook and
   Options as a page.
 - Snapshot: a host with two pages; a page that draws past its rect.
+
+## Progress
+
+- Steps 1–5 started: `blit_window` in the frame's buffer, `PageHost` in `crates/ui/src/screens/pages.rs`. Next: its tests, then the book and the skill.
 
 ## Completion notes
 

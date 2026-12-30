@@ -15,6 +15,7 @@ mod layout_picker;
 mod memory_tags;
 mod modules;
 mod mouse_buttons;
+mod pages;
 mod parses;
 mod perf;
 mod plasma;
