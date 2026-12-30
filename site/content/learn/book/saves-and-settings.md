@@ -284,6 +284,12 @@ screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` h
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
 `OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
 
+A setting of the game's own with a few values is one row too:
+`OptionRow::choice(key, values, get, set)`, where `values` pairs each value with the
+text key it shows, and `get` and `set` are closures that read and write it. Inside a
+`vec!`, name the game (`OptionRow::<MyGame>::choice`) if a closure reads the game's own
+fields.
+
 What the game does while its window has no focus is the game's choice, not the player's:
 a constant of its `GameSettings`. By default it runs on, with sound. A game that
 pauses or goes quiet says so in its `impl GameSettings`:

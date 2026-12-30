@@ -43,6 +43,7 @@ pub mod view;
 
 use crate::prelude::*;
 use crate::text::StyledText;
+use alloc::rc::Rc;
 use core::fmt;
 pub use view::{OptionsView, RowView, ValueView};
 
@@ -111,6 +112,25 @@ const ROWS_WIDGET: WidgetKey = WidgetKey(0);
 /// another than the rows'.
 pub const LEAVE_WIDGET: WidgetKey = WidgetKey(1);
 
+/// [`TextSpeed::ALL`] with their text keys, as [`OptionRow::choice`] takes
+/// them.
+const TEXT_SPEEDS: [(TextSpeed, &str); 4] = [
+    (TextSpeed::Slow, TextSpeed::Slow.key()),
+    (TextSpeed::Normal, TextSpeed::Normal.key()),
+    (TextSpeed::Fast, TextSpeed::Fast.key()),
+    (TextSpeed::Instant, TextSpeed::Instant.key()),
+];
+/// [`Motion::ALL`] with their text keys.
+const MOTIONS: [(Motion, &str); 2] = [
+    (Motion::Full, Motion::Full.key()),
+    (Motion::Reduced, Motion::Reduced.key()),
+];
+/// [`ScaleMode::ALL`] with their text keys.
+const SCALE_MODES: [(ScaleMode, &str); 2] = [
+    (ScaleMode::Integer, ScaleMode::Integer.key()),
+    (ScaleMode::Fit, ScaleMode::Fit.key()),
+];
+
 /// One row of an options screen, as the game gives it.
 #[non_exhaustive]
 pub struct OptionRow<G: GameData> {
@@ -125,6 +145,13 @@ pub struct OptionRow<G: GameData> {
     pub unsaved: bool,
 }
 
+/// A row's function that reads something.
+type Read<G, T> = Rc<dyn Fn(&Ctx<G>) -> T>;
+/// A row's function that puts a value in, and says whether anything changed.
+type Write<G, T> = Rc<dyn Fn(&mut Ctx<G>, T) -> bool>;
+/// A row's function that does something.
+type Run<G, T> = Rc<dyn Fn(&mut Ctx<G>) -> T>;
+
 /// What a row shows beside its label, and what changes it. Build it with
 /// [`RowValue::toggle`], [`choice`](RowValue::choice),
 /// [`names`](RowValue::names), [`volume`](RowValue::volume) or
@@ -137,23 +164,23 @@ pub enum RowValue<G: GameData> {
     #[non_exhaustive]
     Toggle {
         /// Whether it is on.
-        get: fn(&Ctx<G>) -> bool,
+        get: Read<G, bool>,
         /// Turns it on or off; whether anything changed.
-        set: fn(&mut Ctx<G>, bool) -> bool,
+        set: Write<G, bool>,
     },
     /// One of several values: the cursor's keys step through them,
     /// stopping at the ends, and Confirm goes round.
     #[non_exhaustive]
     Choice {
         /// The text keys of the values offered, in the order they step.
-        values: fn(&Ctx<G>) -> Vec<&'static str>,
+        values: Read<G, Vec<&'static str>>,
         /// Which of them the row shows.
-        get: fn(&Ctx<G>) -> usize,
+        get: Read<G, usize>,
         /// Puts value `i` in; whether anything changed.
-        set: fn(&mut Ctx<G>, usize) -> bool,
+        set: Write<G, usize>,
         /// What the row shows, if not the text of its value's key: a value
         /// with a number in it (the frame cap's "60 FPS").
-        shown: Option<fn(&Ctx<G>) -> String>,
+        shown: Option<Read<G, String>>,
     },
     /// One of several names, shown as written rather than looked up as
     /// text keys (ADR-0020: a label that is text, not a key): a language's
@@ -162,52 +189,58 @@ pub enum RowValue<G: GameData> {
     #[non_exhaustive]
     Names {
         /// The names offered, in the order they step.
-        values: fn(&Ctx<G>) -> Vec<String>,
+        values: Read<G, Vec<String>>,
         /// Which of them the row shows.
-        get: fn(&Ctx<G>) -> usize,
+        get: Read<G, usize>,
         /// Puts value `i` in; whether anything changed.
-        set: fn(&mut Ctx<G>, usize) -> bool,
+        set: Write<G, usize>,
     },
     /// A volume, 0 to [`MAX_VOLUME`]: the keys move its slider by
     /// [`VOLUME_STEP`], Confirm opens a box to type the number.
     #[non_exhaustive]
     Volume {
         /// The volume.
-        get: fn(&Ctx<G>) -> u8,
+        get: Read<G, u8>,
         /// Sets it; whether anything changed.
-        set: fn(&mut Ctx<G>, u8) -> bool,
+        set: Write<G, u8>,
     },
     /// Something Confirm does.
     #[non_exhaustive]
     Action {
         /// What the row shows beside its label, if anything (the layout
         /// in use, say).
-        value: fn(&Ctx<G>) -> Option<String>,
+        value: Read<G, Option<String>>,
         /// What Confirm on it does.
-        confirm: fn(&mut Ctx<G>) -> RowAction<G>,
+        confirm: Run<G, RowAction<G>>,
         /// The text key of the help line while it has the focus.
-        help: fn(&Ctx<G>) -> &'static str,
+        help: Read<G, &'static str>,
     },
 }
 
 impl<G: GameData> RowValue<G> {
     /// An on-or-off row: `get` says whether it is on, `set` turns it on or
     /// off.
-    pub const fn toggle(get: fn(&Ctx<G>) -> bool, set: fn(&mut Ctx<G>, bool) -> bool) -> Self {
-        RowValue::Toggle { get, set }
+    pub fn toggle(
+        get: impl Fn(&Ctx<G>) -> bool + 'static,
+        set: impl Fn(&mut Ctx<G>, bool) -> bool + 'static,
+    ) -> Self {
+        RowValue::Toggle {
+            get: Rc::new(get),
+            set: Rc::new(set),
+        }
     }
 
     /// A row of one of `values`: `get` says which it shows, `set` puts one
     /// in.
-    pub const fn choice(
-        values: fn(&Ctx<G>) -> Vec<&'static str>,
-        get: fn(&Ctx<G>) -> usize,
-        set: fn(&mut Ctx<G>, usize) -> bool,
+    pub fn choice(
+        values: impl Fn(&Ctx<G>) -> Vec<&'static str> + 'static,
+        get: impl Fn(&Ctx<G>) -> usize + 'static,
+        set: impl Fn(&mut Ctx<G>, usize) -> bool + 'static,
     ) -> Self {
         RowValue::Choice {
-            values,
-            get,
-            set,
+            values: Rc::new(values),
+            get: Rc::new(get),
+            set: Rc::new(set),
             shown: None,
         }
     }
@@ -215,17 +248,17 @@ impl<G: GameData> RowValue<G> {
     /// A row of one of `values`, as [`choice`](Self::choice) is, that
     /// shows what `shown` says rather than the text of its value's key: a
     /// value with a number in it.
-    pub const fn choice_shown(
-        values: fn(&Ctx<G>) -> Vec<&'static str>,
-        get: fn(&Ctx<G>) -> usize,
-        set: fn(&mut Ctx<G>, usize) -> bool,
-        shown: fn(&Ctx<G>) -> String,
+    pub fn choice_shown(
+        values: impl Fn(&Ctx<G>) -> Vec<&'static str> + 'static,
+        get: impl Fn(&Ctx<G>) -> usize + 'static,
+        set: impl Fn(&mut Ctx<G>, usize) -> bool + 'static,
+        shown: impl Fn(&Ctx<G>) -> String + 'static,
     ) -> Self {
         RowValue::Choice {
-            values,
-            get,
-            set,
-            shown: Some(shown),
+            values: Rc::new(values),
+            get: Rc::new(get),
+            set: Rc::new(set),
+            shown: Some(Rc::new(shown)),
         }
     }
 
@@ -233,30 +266,40 @@ impl<G: GameData> RowValue<G> {
     /// says which it shows, `set` puts one in. A game that labels a
     /// machine translation builds its own language row with it, on
     /// [`Ctx::languages_offered`].
-    pub const fn names(
-        values: fn(&Ctx<G>) -> Vec<String>,
-        get: fn(&Ctx<G>) -> usize,
-        set: fn(&mut Ctx<G>, usize) -> bool,
+    pub fn names(
+        values: impl Fn(&Ctx<G>) -> Vec<String> + 'static,
+        get: impl Fn(&Ctx<G>) -> usize + 'static,
+        set: impl Fn(&mut Ctx<G>, usize) -> bool + 'static,
     ) -> Self {
-        RowValue::Names { values, get, set }
+        RowValue::Names {
+            values: Rc::new(values),
+            get: Rc::new(get),
+            set: Rc::new(set),
+        }
     }
 
     /// A volume row: `get` reads the volume, `set` sets it.
-    pub const fn volume(get: fn(&Ctx<G>) -> u8, set: fn(&mut Ctx<G>, u8) -> bool) -> Self {
-        RowValue::Volume { get, set }
+    pub fn volume(
+        get: impl Fn(&Ctx<G>) -> u8 + 'static,
+        set: impl Fn(&mut Ctx<G>, u8) -> bool + 'static,
+    ) -> Self {
+        RowValue::Volume {
+            get: Rc::new(get),
+            set: Rc::new(set),
+        }
     }
 
     /// A row Confirm does `confirm` on, showing `value` beside its label
     /// and `help` while it has the focus.
-    pub const fn action(
-        value: fn(&Ctx<G>) -> Option<String>,
-        confirm: fn(&mut Ctx<G>) -> RowAction<G>,
-        help: fn(&Ctx<G>) -> &'static str,
+    pub fn action(
+        value: impl Fn(&Ctx<G>) -> Option<String> + 'static,
+        confirm: impl Fn(&mut Ctx<G>) -> RowAction<G> + 'static,
+        help: impl Fn(&Ctx<G>) -> &'static str + 'static,
     ) -> Self {
         RowValue::Action {
-            value,
-            confirm,
-            help,
+            value: Rc::new(value),
+            confirm: Rc::new(confirm),
+            help: Rc::new(help),
         }
     }
 }
@@ -281,16 +324,17 @@ pub struct Question<G: GameData> {
     /// ([`OptionsScreen::asking`]).
     pub key: &'static str,
     /// Does it, on a yes: the text key of the message to show.
-    pub yes: fn(&mut Ctx<G>) -> &'static str,
+    pub yes: Run<G, &'static str>,
 }
 
 impl<G: GameData> Clone for Question<G> {
     fn clone(&self) -> Self {
-        *self
+        Self {
+            key: self.key,
+            yes: Rc::clone(&self.yes),
+        }
     }
 }
-
-impl<G: GameData> Copy for Question<G> {}
 
 impl<G: GameData> fmt::Debug for Question<G> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -301,8 +345,11 @@ impl<G: GameData> fmt::Debug for Question<G> {
 
 impl<G: GameData> Question<G> {
     /// The question of the text key `key`, doing `yes` on a yes.
-    pub const fn new(key: &'static str, yes: fn(&mut Ctx<G>) -> &'static str) -> Self {
-        Self { key, yes }
+    pub fn new(key: &'static str, yes: impl Fn(&mut Ctx<G>) -> &'static str + 'static) -> Self {
+        Self {
+            key,
+            yes: Rc::new(yes),
+        }
     }
 
     /// The question as it is asked: yes on Confirm, no on Cancel, its keys
@@ -338,21 +385,64 @@ impl<G: GameData> OptionRow<G> {
         self
     }
 
+    /// A row labelled by the text key `key` of one of `values`, each a
+    /// value of a setting and the text key it shows: `get` reads the value
+    /// in use, `set` puts one in and says whether anything changed. The
+    /// cursor's keys step through them in order, stopping at the ends, and
+    /// Confirm goes round. A value `get` gives that isn't among them shows
+    /// as the first.
+    ///
+    /// ```
+    /// # use shuyi_ui::screens::options::OptionRow;
+    /// # use shuyi_ui::toy::Toy;
+    /// #[derive(Debug, Clone, Copy, PartialEq)]
+    /// enum Pace {
+    ///     Calm,
+    ///     Steady,
+    ///     Brisk,
+    /// }
+    /// const PACES: &[(Pace, &str)] = &[
+    ///     (Pace::Calm, "options.value.calm"),
+    ///     (Pace::Steady, "options.value.steady"),
+    ///     (Pace::Brisk, "options.value.brisk"),
+    /// ];
+    /// let row = OptionRow::<Toy>::choice(
+    ///     "options.row.pace",
+    ///     PACES,
+    ///     |ctx| {
+    ///         let speed = usize::from(ctx.settings().game.speed);
+    ///         PACES.get(speed).map_or(Pace::Steady, |&(pace, _)| pace)
+    ///     },
+    ///     |ctx, pace| ctx.preview_settings(|s| s.game.speed = pace as u8),
+    /// );
+    /// # let _ = row;
+    /// ```
+    pub fn choice<T: Copy + PartialEq + 'static>(
+        key: &'static str,
+        values: &'static [(T, &'static str)],
+        get: impl Fn(&Ctx<G>) -> T + 'static,
+        set: impl Fn(&mut Ctx<G>, T) -> bool + 'static,
+    ) -> Self {
+        Self::new(
+            key,
+            RowValue::choice(
+                move |_| values.iter().map(|&(_, text)| text).collect(),
+                move |ctx| {
+                    let now = get(ctx);
+                    values.iter().position(|&(v, _)| v == now).unwrap_or(0)
+                },
+                move |ctx, i| values.get(i).is_some_and(|&(v, _)| set(ctx, v)),
+            ),
+        )
+    }
+
     /// The speed text is revealed at ([`TextSpeed`], in the settings).
     pub fn text_speed() -> Self {
-        Self::new(
+        Self::choice(
             "options.row.text_speed",
-            RowValue::choice(
-                |_| TextSpeed::ALL.map(TextSpeed::key).to_vec(),
-                |ctx| {
-                    let speed = ctx.settings().text_speed;
-                    TextSpeed::ALL.iter().position(|&s| s == speed).unwrap_or(0)
-                },
-                |ctx, i| {
-                    let speed = TextSpeed::ALL.get(i).copied();
-                    ctx.preview_settings(|s| s.text_speed = speed.unwrap_or(s.text_speed))
-                },
-            ),
+            &TEXT_SPEEDS,
+            |ctx| ctx.settings().text_speed,
+            |ctx, speed| ctx.preview_settings(|s| s.text_speed = speed),
         )
     }
 
@@ -397,21 +487,10 @@ impl<G: GameData> OptionRow<G> {
     /// is `None`). A device that shows its display 1:1 has no use for the
     /// row.
     pub fn scale() -> Self {
-        Self::new(
-            SCALE_ROW,
-            RowValue::choice(
-                |_| ScaleMode::ALL.map(ScaleMode::key).to_vec(),
-                |ctx| {
-                    let mode = ctx.scale_mode();
-                    ScaleMode::ALL.iter().position(|&m| m == mode).unwrap_or(0)
-                },
-                |ctx, i| {
-                    let own = ctx.game.default_scale();
-                    let picked = ScaleMode::ALL.get(i).copied();
-                    ctx.preview_settings(|s| s.scale = picked.filter(|&m| m != own))
-                },
-            ),
-        )
+        Self::choice(SCALE_ROW, &SCALE_MODES, Ctx::scale_mode, |ctx, picked| {
+            let own = ctx.game.default_scale();
+            ctx.preview_settings(|s| s.scale = Some(picked).filter(|&m| m != own))
+        })
     }
 
     /// The language screen text is shown in (in the settings), labelled
@@ -425,7 +504,7 @@ impl<G: GameData> OptionRow<G> {
     pub fn language() -> Self {
         Self::new(
             LANGUAGE_ROW,
-            RowValue::names(
+            RowValue::<G>::names(
                 |ctx| {
                     let offered = ctx.languages_offered().into_iter();
                     offered.map(|(_, name)| name).collect()
@@ -454,10 +533,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn fullscreen() -> Self {
         Self::new(
             FULLSCREEN_ROW,
-            RowValue::Toggle {
-                get: |ctx| ctx.settings().fullscreen,
-                set: |ctx, on| ctx.preview_settings(|s| s.fullscreen = on),
-            },
+            RowValue::toggle(
+                |ctx| ctx.settings().fullscreen,
+                |ctx, on| ctx.preview_settings(|s| s.fullscreen = on),
+            ),
         )
     }
 
@@ -467,10 +546,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn show_frame_rate() -> Self {
         Self::new(
             SHOW_FRAME_RATE_ROW,
-            RowValue::Toggle {
-                get: |ctx| ctx.settings().show_frame_rate,
-                set: |ctx, on| ctx.preview_settings(|s| s.show_frame_rate = on),
-            },
+            RowValue::toggle(
+                |ctx| ctx.settings().show_frame_rate,
+                |ctx, on| ctx.preview_settings(|s| s.show_frame_rate = on),
+            ),
         )
     }
 
@@ -479,10 +558,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn master_volume() -> Self {
         Self::new(
             "options.row.master_volume",
-            RowValue::Volume {
-                get: |ctx| ctx.volume(MASTER),
-                set: |ctx, v| ctx.preview_volume(MASTER, v),
-            },
+            RowValue::volume(
+                |ctx| ctx.volume(MASTER),
+                |ctx, v| ctx.preview_volume(MASTER, v),
+            ),
         )
     }
 
@@ -505,10 +584,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn music_volume() -> Self {
         Self::new(
             "options.row.music_volume",
-            RowValue::Volume {
-                get: |ctx| ctx.volume(MUSIC),
-                set: |ctx, v| ctx.preview_volume(MUSIC, v),
-            },
+            RowValue::volume(
+                |ctx| ctx.volume(MUSIC),
+                |ctx, v| ctx.preview_volume(MUSIC, v),
+            ),
         )
     }
 
@@ -517,10 +596,7 @@ impl<G: GameData> OptionRow<G> {
     pub fn sound_volume() -> Self {
         Self::new(
             "options.row.sound_volume",
-            RowValue::Volume {
-                get: |ctx| ctx.volume(SFX),
-                set: |ctx, v| ctx.preview_volume(SFX, v),
-            },
+            RowValue::volume(|ctx| ctx.volume(SFX), |ctx, v| ctx.preview_volume(SFX, v)),
         )
     }
 
@@ -529,10 +605,7 @@ impl<G: GameData> OptionRow<G> {
     pub fn ui_volume() -> Self {
         Self::new(
             "options.row.ui_volume",
-            RowValue::Volume {
-                get: |ctx| ctx.volume(UI),
-                set: |ctx, v| ctx.preview_volume(UI, v),
-            },
+            RowValue::volume(|ctx| ctx.volume(UI), |ctx, v| ctx.preview_volume(UI, v)),
         )
     }
 
@@ -552,10 +625,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn voices() -> Self {
         Self::new(
             "options.row.voices",
-            RowValue::Toggle {
-                get: |ctx| ctx.settings().voices,
-                set: |ctx, on| ctx.preview_settings(|s| s.voices = on),
-            },
+            RowValue::toggle(
+                |ctx| ctx.settings().voices,
+                |ctx, on| ctx.preview_settings(|s| s.voices = on),
+            ),
         )
     }
 
@@ -564,29 +637,21 @@ impl<G: GameData> OptionRow<G> {
     pub fn voice_volume() -> Self {
         Self::new(
             "options.row.voice_volume",
-            RowValue::Volume {
-                get: |ctx| ctx.volume(VOICE),
-                set: |ctx, v| ctx.preview_volume(VOICE, v),
-            },
+            RowValue::volume(
+                |ctx| ctx.volume(VOICE),
+                |ctx, v| ctx.preview_volume(VOICE, v),
+            ),
         )
     }
 
     /// How much the frame moves on its own ([`Motion`], in the settings):
     /// Full or Reduced.
     pub fn motion() -> Self {
-        Self::new(
+        Self::choice(
             "options.row.motion",
-            RowValue::choice(
-                |_| Motion::ALL.map(Motion::key).to_vec(),
-                |ctx| {
-                    let motion = ctx.settings().motion;
-                    Motion::ALL.iter().position(|&m| m == motion).unwrap_or(0)
-                },
-                |ctx, i| {
-                    let motion = Motion::ALL.get(i).copied();
-                    ctx.preview_settings(|s| s.motion = motion.unwrap_or(s.motion))
-                },
-            ),
+            &MOTIONS,
+            |ctx| ctx.settings().motion,
+            |ctx, motion| ctx.preview_settings(|s| s.motion = motion),
         )
     }
 
@@ -595,12 +660,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn shake_strength() -> Self {
         Self::new(
             "options.row.shake_strength",
-            RowValue::Volume {
-                get: |ctx| ctx.settings().shake_strength,
-                set: |ctx, v| {
-                    ctx.preview_settings(|s| s.shake_strength = v.min(MAX_SHAKE_STRENGTH))
-                },
-            },
+            RowValue::volume(
+                |ctx| ctx.settings().shake_strength,
+                |ctx, v| ctx.preview_settings(|s| s.shake_strength = v.min(MAX_SHAKE_STRENGTH)),
+            ),
         )
     }
 
@@ -608,10 +671,10 @@ impl<G: GameData> OptionRow<G> {
     pub fn flashing() -> Self {
         Self::new(
             "options.row.flashing",
-            RowValue::Toggle {
-                get: |ctx| ctx.settings().flashing,
-                set: |ctx, on| ctx.preview_settings(|s| s.flashing = on),
-            },
+            RowValue::toggle(
+                |ctx| ctx.settings().flashing,
+                |ctx, on| ctx.preview_settings(|s| s.flashing = on),
+            ),
         )
     }
 
@@ -620,19 +683,16 @@ impl<G: GameData> OptionRow<G> {
     pub fn restore_defaults() -> Self {
         Self::new(
             "options.row.restore_defaults",
-            RowValue::Action {
-                value: |_| None,
-                confirm: |_| {
-                    RowAction::Ask(Question {
-                        key: "options.question.restore",
-                        yes: |ctx| {
-                            ctx.preview_settings(|s| *s = s.restored());
-                            RESTORED_MESSAGE
-                        },
-                    })
+            RowValue::action(
+                |_| None,
+                |_| {
+                    RowAction::Ask(Question::new("options.question.restore", |ctx| {
+                        ctx.preview_settings(|s| *s = s.restored());
+                        RESTORED_MESSAGE
+                    }))
                 },
-                help: |_| "options.help.restore",
-            },
+                |_| "options.help.restore",
+            ),
         )
     }
 
@@ -686,8 +746,8 @@ impl<G: GameData> OptionRow<G> {
 fn step_values<G: GameData>(
     ctx: &mut Ctx<G>,
     n: usize,
-    get: fn(&Ctx<G>) -> usize,
-    set: fn(&mut Ctx<G>, usize) -> bool,
+    get: &dyn Fn(&Ctx<G>) -> usize,
+    set: &dyn Fn(&mut Ctx<G>, usize) -> bool,
     forward: bool,
     wrap: bool,
 ) -> bool {
@@ -788,7 +848,7 @@ impl LeaveChoice {
 }
 
 /// The game's rows, as they are now: the ones `ctx` shows, top to bottom.
-pub type Rows<G> = fn(&Ctx<G>) -> Vec<OptionRow<G>>;
+pub type Rows<G> = Rc<dyn Fn(&Ctx<G>) -> Vec<OptionRow<G>>>;
 
 /// What paints the screen's view: [`glyph::paint`], or the game's own
 /// ([`OptionsScreen::painted_by`]).
@@ -838,9 +898,9 @@ impl<G: GameData> OptionsScreen<G> {
     pub const NAME: &str = "options";
 
     /// The screen of `rows`, its first row focused.
-    pub fn new(rows: Rows<G>) -> Self {
+    pub fn new(rows: impl Fn(&Ctx<G>) -> Vec<OptionRow<G>> + 'static) -> Self {
         Self {
-            rows,
+            rows: Rc::new(rows),
             paint: glyph::paint,
             row: None,
             opened_with: None,
@@ -900,7 +960,7 @@ impl<G: GameData> OptionsScreen<G> {
 
     /// The key of the question open, if any.
     pub fn asking(&self) -> Option<&'static str> {
-        self.asking.map(|q| q.key)
+        self.asking.as_ref().map(|q| q.key)
     }
 
     /// The answer in focus while the question asked on leaving with
@@ -1002,7 +1062,10 @@ impl<G: GameData> OptionsScreen<G> {
             title: ctx.text(TITLE).to_owned(),
             rows: rows.collect(),
             message: self.message.map(|key| ctx.text(key).to_owned()),
-            question: self.asking.map(|question| question.ask().view(ctx)),
+            question: self
+                .asking
+                .as_ref()
+                .map(|question| question.ask().view(ctx)),
             leaving: self.leaving.as_ref().map(|ask| ask.view(ctx)),
             help: self.help(ctx),
         }
@@ -1032,11 +1095,11 @@ impl<G: GameData> OptionsScreen<G> {
                 values, get, set, ..
             } => {
                 let n = values(ctx).len();
-                step_values(ctx, n, get, set, forward, wrap)
+                step_values(ctx, n, get.as_ref(), set.as_ref(), forward, wrap)
             }
             RowValue::Names { values, get, set } => {
                 let n = values(ctx).len();
-                step_values(ctx, n, get, set, forward, wrap)
+                step_values(ctx, n, get.as_ref(), set.as_ref(), forward, wrap)
             }
             RowValue::Volume { get, set } => {
                 let to = stepped_volume(get(ctx), forward);
@@ -1163,7 +1226,7 @@ impl<G: GameData> OptionsScreen<G> {
     /// An action while `question` is open: Confirm does it, Cancel backs
     /// out; either closes the question (and returns `true`). Nothing else
     /// does anything.
-    fn answer(&mut self, ctx: &mut Ctx<G>, question: Question<G>, action: G::Action) -> bool {
+    fn answer(&mut self, ctx: &mut Ctx<G>, question: &Question<G>, action: G::Action) -> bool {
         match question.ask().handle(action, &mut ctx.audio) {
             Some(true) => {
                 self.message = Some((question.yes)(ctx));
@@ -1358,9 +1421,9 @@ impl<G: GameData> Screen<G> for OptionsScreen<G> {
                 }
                 continue;
             }
-            if let Some(question) = self.asking {
+            if let Some(question) = self.asking.clone() {
                 // The answer ends this frame's keys.
-                if self.answer(ctx, question, action) {
+                if self.answer(ctx, &question, action) {
                     break;
                 }
                 continue;
