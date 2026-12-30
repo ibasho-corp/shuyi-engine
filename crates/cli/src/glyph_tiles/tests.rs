@@ -186,10 +186,10 @@ fn a_clear_pixel_takes_the_cover_or_stays_clear_as_the_rule_says() {
 #[test]
 fn stamped_glyphs_are_side_by_side_and_clipped_at_the_edges() {
     let mut image = Image::filled(5, 3, CLEAR);
-    stamp_ink(&mut image, (1, 0), "ba", Clear::Cover).unwrap();
+    stamp_ink(&mut image, (1, 0), "ab", Clear::Cover).unwrap();
     for y in 0..3 {
         for x in 0..5 {
-            let on = (x, y) == (1, 0) || (3..5).contains(&x);
+            let on = (x, y) == (3, 0) || (1..3).contains(&x);
             let want = if on { INK } else { CLEAR };
             assert_eq!(image.pixel(x, y), Some(want), "({x}, {y})");
         }
