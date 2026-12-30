@@ -1,4 +1,3 @@
-use crate::error::messages;
 use std::collections::BTreeMap;
 
 use shuyi_core::quest::{ObjectiveDef, QuestDef, QuestEvent, QuestLog, QuestState};
@@ -81,7 +80,7 @@ fn problems_of(files: &[(&str, &str)]) -> Vec<String> {
     let sources: Vec<(&str, &QuestFile)> = read.iter().map(|(f, q)| (*f, q)).collect();
     match check(&sources, &english(), SEQUENCES, &decls()) {
         Ok(_) => Vec::new(),
-        Err(e) => messages(&e),
+        Err(e) => e.iter().map(ToString::to_string).collect(),
     }
 }
 
@@ -236,7 +235,7 @@ fn a_second_quest_built_in_code_names_the_first_by_its_file() {
         vec![ObjectiveEntry::new("a", "quest.bread.bake", "true")],
     )]);
     let got = check(&[("a", &file), ("b", &file)], &english(), &[], &decls());
-    let got: Vec<String> = messages(&got.unwrap_err());
+    let got: Vec<String> = got.unwrap_err().iter().map(ToString::to_string).collect();
     assert_eq!(got, ["b: a second quest \"x\"; the first is at a"]);
 }
 
@@ -384,7 +383,7 @@ fn a_problem_of_a_quest_built_in_code_names_no_line() {
         .with_sequence("wolves_done"),
     ]);
     let got = check(&[("quests/x.ron", &file)], &english(), SEQUENCES, &decls());
-    let got: Vec<String> = messages(&got.unwrap_err());
+    let got: Vec<String> = got.unwrap_err().iter().map(ToString::to_string).collect();
     assert_eq!(
         got,
         ["quests/x.ron: quest \"x\": objectives: a quest needs at least one objective"]

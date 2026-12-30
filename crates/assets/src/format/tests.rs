@@ -1,7 +1,6 @@
 //! The registry's tests: registering and replacing, the lookup order, the
 //! limits, finding an asset by id, and paths. Its formats are made up:
 //! words read from text.
-use crate::error::messages;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -144,7 +143,7 @@ fn read(formats: &Formats, path: &str, bytes: &str) -> Result<String, Vec<String
     formats
         .decode::<Word>(&AssetPath::new(path), bytes.as_bytes(), &DecodeCx::new())
         .map(|Word(word)| word)
-        .map_err(|errors| messages(&errors))
+        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
 }
 
 #[test]
@@ -509,7 +508,7 @@ fn an_asset_is_loaded_by_id_from_the_bundle_with_the_limits_of_the_registry() {
         formats
             .load::<Word>(&bundle, id)
             .map(|Word(word)| word)
-            .map_err(|errors| messages(&errors))
+            .map_err(|errors| errors.iter().map(ToString::to_string).collect::<Vec<_>>())
     };
     assert_eq!(load(&formats, "words/a"), Ok("lower:hi".to_owned()));
     assert_eq!(load(&formats, "words/c"), Ok("upper:UP plain".to_owned()));
@@ -552,7 +551,7 @@ fn versions(
                 .map(|(copy, Word(word))| (copy.shown, word))
                 .collect()
         })
-        .map_err(|errors| messages(&errors))
+        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
 }
 
 #[test]
@@ -650,7 +649,7 @@ fn every_asset_of_a_kind_under_a_directory_loads_together() {
         .load_under::<Word>(&broken, "")
         .err()
         .unwrap_or_default();
-    let shown: Vec<String> = messages(&errors);
+    let shown: Vec<String> = errors.iter().map(ToString::to_string).collect();
     assert_eq!(
         shown,
         [
@@ -677,7 +676,7 @@ fn each_asset_of_a_kind_directly_in_a_folder_loads_on_its_own() {
         .map(|(path, read)| {
             let read = read
                 .map(|Word(word)| word)
-                .map_err(|errors| messages(&errors));
+                .map_err(|errors| errors.iter().map(ToString::to_string).collect());
             (path, read)
         })
         .collect();
@@ -1000,7 +999,7 @@ fn word_and_number(
     formats
         .load_all::<(Word, Number)>(&bundle, ["w", "n"])
         .map(|(Word(word), Number(number))| (word, number))
-        .map_err(|errors| messages(&errors))
+        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
 }
 
 #[test]

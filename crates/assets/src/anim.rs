@@ -76,7 +76,7 @@ use alloc::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{ContentError, all_ok};
+use crate::error::ContentError;
 use crate::format::{self, AssetKind, AssetPath, DecodeCx, Encode, TextFormat, join};
 use crate::image::{ImageInfo, ImageRect, read_info};
 use crate::ron::{parse_ron, pretty_config, to_string_pretty};
@@ -345,7 +345,11 @@ impl TextFormat for AnimationSetRon {
                 Err(e) => errors.push(e),
             },
         }
-        all_ok(set, errors)
+        if errors.is_empty() {
+            Ok(set)
+        } else {
+            Err(errors)
+        }
     }
 }
 

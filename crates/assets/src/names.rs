@@ -13,7 +13,7 @@ use core::cmp::Reverse;
 use shuyi_core::text::{Part, split_tokens};
 
 use crate::dialogue::char_problem;
-use crate::error::{ContentError, all_ok, codes};
+use crate::error::{ContentError, codes, line_of};
 use crate::font::CellWidths;
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::lang::text_width;
@@ -269,7 +269,10 @@ pub fn with_part(
     for (id, name) in part.names {
         let mut err = |message: String| {
             let e = ContentError::new(file, message);
-            errors.push(e.near(source, &format!("\"{id}\":")));
+            errors.push(match line_of(source, &format!("\"{id}\":")) {
+                Some(l) => e.at(l, None),
+                None => e,
+            });
         };
         if names.names.contains_key(&id) {
             err(format!("name id \"{id}\" is already in {story}"));
@@ -281,7 +284,11 @@ pub fn with_part(
             names.names.insert(id, name);
         }
     }
-    all_ok(names, errors)
+    if errors.is_empty() {
+        Ok(names)
+    } else {
+        Err(errors)
+    }
 }
 
 /// Parses and validates names `source`, attributing errors to `file`:
@@ -304,7 +311,10 @@ pub fn from_source(file: &str, source: &str) -> Result<Names, Vec<ContentError>>
         .collect();
     let mut err = |id: &str, message: String| {
         let e = ContentError::new(file, message);
-        errors.push(e.near(source, &format!("\"{id}\":")));
+        errors.push(match line_of(source, &format!("\"{id}\":")) {
+            Some(l) => e.at(l, None),
+            None => e,
+        });
     };
     let mut first_with: BTreeMap<&str, &str> = BTreeMap::new();
     for (id, name) in &names {
@@ -335,7 +345,11 @@ pub fn from_source(file: &str, source: &str) -> Result<Names, Vec<ContentError>>
             );
         }
     }
-    all_ok(Names { names }, errors)
+    if errors.is_empty() {
+        Ok(Names { names })
+    } else {
+        Err(errors)
+    }
 }
 
 #[cfg(test)]

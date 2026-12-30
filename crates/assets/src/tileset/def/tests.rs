@@ -1,6 +1,5 @@
 use super::*;
 use crate::error::Code;
-use crate::error::messages;
 use crate::format::Format;
 use crate::format::builtin_tests::{
     TERRAIN_TILES as FARM, TILE_LOOKS as LOOKS, TILE_RULES as RULES,
@@ -35,7 +34,7 @@ fn layer_problems(layers: &str) -> Vec<String> {
 fn resolved(source: &str) -> Result<TerrainTiles, Vec<String>> {
     read(source)
         .resolve("farm.ron", &images(), &terrains())
-        .map_err(|errors| messages(&errors))
+        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
 }
 
 /// The errors of `source` resolved, as shown.
@@ -809,7 +808,12 @@ fn the_format_reads_a_file_and_reports_its_problems() {
         |bytes: &[u8]| format.decode(&AssetPath::new("t/farm.ron"), bytes, &DecodeCx::new());
     assert_eq!(decode(FARM.as_bytes()), Ok(read(FARM)));
     let bad = file("(7, 16)", "Tiles(of: [], at: (0, 0))", "");
-    let shown: Vec<String> = messages(&decode(bad.as_bytes()).err().unwrap_or_default());
+    let shown: Vec<String> = decode(bad.as_bytes())
+        .err()
+        .unwrap_or_default()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(
         shown,
         [

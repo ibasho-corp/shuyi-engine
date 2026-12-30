@@ -1,7 +1,6 @@
 //! The story's variables in `.dlg`: `@var`, `@set` and `@if <test>` read,
 //! written back, checked, and walked through as a scene plays.
 
-use crate::error::messages;
 use shuyi_core::story::{Cmp, Expr, StoryState, Test, Value, VarName};
 
 use super::*;
@@ -81,7 +80,7 @@ fn each_line_error_has_its_line() {
                @scene s\n@var $d 1\n@left guide neutral\n> Hi.\n@set $c 2\n@set $c == 2\n\
                @set $Bad = 1\n@set $c = 1 +\n@if $c ==\n@endif\n@end\n";
     let (_, errors) = parse_dlg_file::<Cue>("t.dlg", src);
-    let errors: Vec<String> = messages(&errors);
+    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
     assert_eq!(
         errors,
         [
@@ -150,9 +149,12 @@ fn a_test_may_be_sixteen_levels_deep_and_no_more() {
 fn a_variable_declared_twice_across_files_names_both() {
     let a = "# The first file.\n@var $x 0\n";
     let b = format!("@var $y true\n@var $x false\n{}", scene("> Hi."));
-    let errors: Vec<String> = messages(
-        &scripts_from_sources(&[("a.dlg", a), ("b.dlg", &b)], &Rules::default()).unwrap_err(),
-    );
+    let errors: Vec<String> =
+        scripts_from_sources(&[("a.dlg", a), ("b.dlg", &b)], &Rules::default())
+            .unwrap_err()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
     assert_eq!(
         errors,
         ["b.dlg:2: $x is declared here as false and at a.dlg:2 as 0; declare it with one default"]
@@ -244,8 +246,11 @@ fn text_boxes_follow_the_sets_on_the_way() {
 #[test]
 fn a_set_needs_a_declaration_and_a_scene_needs_text() {
     let src = "@scene s\n@set $x = 1\n@end\n";
-    let errors: Vec<String> =
-        messages(&scripts_from_sources(&[("t.dlg", src)], &Rules::default()).unwrap_err());
+    let errors: Vec<String> = scripts_from_sources(&[("t.dlg", src)], &Rules::default())
+        .unwrap_err()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(
         errors,
         [
@@ -377,7 +382,7 @@ fn a_var_after_the_first_scene_is_an_error() {
         scene("> Hi.")
     );
     let (file, errors) = parse_dlg_file::<Cue>("t.dlg", &src);
-    let errors: Vec<String> = messages(&errors);
+    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
     assert_eq!(
         errors,
         ["t.dlg:9: @var goes at the file's top, before its first @scene"]

@@ -69,7 +69,7 @@ impl<'t> LineCounter<'t> {
         let passed = self.text.get(self.byte..at).unwrap_or_default();
         // One piece more than line ends.
         let ends = passed.split(|&b| b == b'\n').count() - 1;
-        self.line = self.line.saturating_add(crate::error::line_u32(ends));
+        self.line = self.line.saturating_add(crate::ron::to_u32(ends));
         self.byte = at.max(self.byte);
         self.line
     }

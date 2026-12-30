@@ -7,8 +7,7 @@ use core::ops::Range;
 
 use super::walk::Wrong;
 use crate::bundle::Bundle;
-use crate::error::line_u32;
-use crate::ron::TextPlace;
+use crate::ron::{TextPlace, to_u32};
 use crate::ron_text::{self, Node};
 
 /// The text of a file, and the value it holds.
@@ -105,7 +104,7 @@ fn place(text: &str, (row, line): (usize, u32), at: usize) -> TextPlace {
     let start = text.get(..at).and_then(|before| before.rfind('\n'));
     let before = text.get(start.map_or(0, |end| end + 1)..at);
     TextPlace {
-        line: line.saturating_add(line_u32(ends)),
-        column: line_u32(before.unwrap_or_default().chars().count()).saturating_add(1),
+        line: line.saturating_add(to_u32(ends)),
+        column: to_u32(before.unwrap_or_default().chars().count()).saturating_add(1),
     }
 }

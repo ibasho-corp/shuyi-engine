@@ -13,7 +13,7 @@ use core::fmt::Debug;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use crate::error::{ContentError, all_ok};
+use crate::error::ContentError;
 use crate::font::CellWidths;
 use crate::lang::text_width;
 use crate::message::{DEVICE, Message, TARGET};
@@ -268,7 +268,11 @@ pub fn from_source<T: DeserializeOwned + Debug + Ord>(
             err(problem);
         }
     }
-    all_ok(TipTable { tips: raw.tips }, errors)
+    if errors.is_empty() {
+        Ok(TipTable { tips: raw.tips })
+    } else {
+        Err(errors)
+    }
 }
 
 /// The names of the arguments of the message `text`

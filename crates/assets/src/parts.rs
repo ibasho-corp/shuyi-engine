@@ -84,7 +84,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use shuyi_core::rng::SimRng;
 
-use crate::error::{ContentError, all_ok, codes};
+use crate::error::{ContentError, codes};
 use crate::fnv::Hasher;
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat, join};
 use crate::image::{Image, ImageId, ImageInfo, ImageRect, ImageTable};
@@ -196,7 +196,11 @@ impl PartsDef {
         let (def, repeats): (Self, _) =
             parse_ron_repeats_implicit_some(file, source).map_err(|e| vec![e])?;
         let errors = check::problems(&def, file, source, &repeats);
-        all_ok(def, errors)
+        if errors.is_empty() {
+            Ok(def)
+        } else {
+            Err(errors)
+        }
     }
 
     /// The set a skin paints from: each part's image, relative to `dir`

@@ -1,5 +1,4 @@
 use super::*;
-use crate::error::messages;
 
 /// The names these tests require.
 const REQUIRED: &[&str] = &["neutral", "happy", "upset"];
@@ -43,6 +42,10 @@ fn images() -> ImageTable {
     )
 }
 
+fn texts(errors: &[ContentError]) -> Vec<String> {
+    errors.iter().map(ToString::to_string).collect()
+}
+
 fn ana() -> PictureSet {
     PictureSetDef::from_source("portraits/ana.ron", "ana", ANA, &RULES)
         .and_then(|def| def.resolve("portraits/ana.ron", "portraits", &images(), None, &RULES))
@@ -71,7 +74,7 @@ fn a_bad_set_reports_each_problem_the_images_at_their_lines() {
     let file = "portraits/ana.ron";
     let errors = PictureSetDef::from_source(file, "ana", BAD, &RULES).err();
     assert_eq!(
-        messages(&errors.unwrap_or_default()),
+        texts(&errors.unwrap_or_default()),
         [
             "portraits/ana.ron: id \"bo\" isn't the file's name \"ana\"",
             "portraits/ana.ron: missing required picture \"upset\"",
@@ -85,7 +88,7 @@ fn a_bad_set_reports_each_problem_the_images_at_their_lines() {
         .err();
     let errors = errors.unwrap_or_default();
     assert_eq!(
-        messages(&errors),
+        texts(&errors),
         [
             "portraits/ana.ron:5: picture \"happy\": portraits/ana/gone.png is not an image in the assets",
             "portraits/ana.ron:4: picture \"neutral\": portraits/ana/huge.png is 64×49 px; a picture must fit 64×48 px",
@@ -104,7 +107,7 @@ fn a_bundle_names_the_images_as_it_shows_them() {
         .unwrap_or_else(|e| panic!("{e:?}"));
     let bundle = crate::format::builtin_tests::bundle(vec![]);
     let errors = def.resolve("a.ron", "portraits", &images(), Some(bundle), &RULES);
-    let text = messages(&errors.err().unwrap_or_default());
+    let text = texts(&errors.err().unwrap_or_default());
     assert!(
         text[0].contains(" base/portraits/ana/gone.png "),
         "{text:?}"

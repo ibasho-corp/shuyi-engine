@@ -1,7 +1,6 @@
 //! The `BMFont` reader's tests: each tag it reads, quoted values, the pairs
 //! it drops, and each file it refuses, naming the line.
 use super::*;
-use crate::error::messages;
 use crate::format::builtin_tests::{TINY_FNT, bundle, tiny_font_files};
 
 /// The font in `source`, read alone (its pages unread), or its errors as
@@ -9,7 +8,7 @@ use crate::format::builtin_tests::{TINY_FNT, bundle, tiny_font_files};
 fn read(source: &str) -> Result<ProportionalFont, Vec<String>> {
     parse("a.fnt", source)
         .map(|(font, _)| font)
-        .map_err(|errors| messages(&errors))
+        .map_err(|errors| errors.iter().map(ToString::to_string).collect())
 }
 
 /// The errors of `source`.
@@ -177,11 +176,12 @@ fn each_file_it_refuses_names_the_line() {
 fn the_binary_and_xml_forms_are_refused_with_what_to_do() {
     let file = AssetPath::new("fonts/a.fnt");
     let shown = |bytes: &[u8]| {
-        messages(
-            &BmFont::default()
-                .decode(&file, bytes, &DecodeCx::new())
-                .unwrap_err(),
-        )
+        BmFont::default()
+            .decode(&file, bytes, &DecodeCx::new())
+            .unwrap_err()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
     };
     let text = "export the text form (in BMFont's export options, the file format \"Text\")";
     assert_eq!(

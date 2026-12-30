@@ -1,5 +1,4 @@
 use super::*;
-use crate::error::messages;
 use crate::format::{Format, TEXT_MAX_BYTES};
 
 /// Every pattern: each base, plain and inverted.
@@ -224,11 +223,12 @@ fn a_pattern_map_reads_roles_groups_and_text_roles() {
 #[test]
 fn a_bad_pattern_map_is_refused_with_every_error() {
     let errors = |source| {
-        messages(
-            &PatternMapDef::from_source("p@onebit.ron", source)
-                .err()
-                .unwrap_or_default(),
-        )
+        PatternMapDef::from_source("p@onebit.ron", source)
+            .err()
+            .unwrap_or_default()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
     };
     assert_eq!(
         errors(r#"(roles: {}, distinct: [["a"], ["b", "c", "b", "b"]])"#),

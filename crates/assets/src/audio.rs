@@ -59,8 +59,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::credits::third_party_problems;
-use crate::error::{ContentError, Entries, all_ok};
+use crate::error::{ContentError, line_of};
 use crate::ron::parse_ron_implicit_some;
 
 pub use decode::{MAX_DECODED_BYTES, decode_to_wav, decodes_to_wav, pcm16_wav, track_length_ms};
@@ -1031,8 +1030,6 @@ pub fn from_source(
         file,
         source,
         files,
-        entries: Entries::new(file, source, "groups", "group"),
-        at: 0,
         errors: Vec::new(),
         cue_ids: BTreeSet::new(),
         manifest: AudioManifest {
@@ -1052,27 +1049,23 @@ pub fn from_source(
     }
     check.groups(raw.groups);
     check.ducks(raw.ducks);
-    check.entries = Entries::new(file, source, "credits", "credit");
-    for (at, c) in raw.credits.into_iter().enumerate() {
-        check.at = at;
+    for c in raw.credits {
         check.credit(c);
     }
-    check.entries = Entries::new(file, source, "sounds", "cue");
-    for (at, s) in raw.sounds.into_iter().enumerate() {
-        check.at = at;
+    for s in raw.sounds {
         check.sound(s);
     }
-    check.entries = Entries::new(file, source, "music", "cue");
-    for (at, m) in raw.music.into_iter().enumerate() {
-        check.at = at;
+    for m in raw.music {
         check.music(m);
     }
-    check.entries = Entries::new(file, source, "pools", "cue");
-    for (at, p) in raw.pools.into_iter().enumerate() {
-        check.at = at;
+    for p in raw.pools {
         check.pool(p);
     }
-    all_ok(check.manifest, check.errors)
+    if check.errors.is_empty() {
+        Ok(check.manifest)
+    } else {
+        Err(check.errors)
+    }
 }
 
 /// Validation state: the manifest built so far and the problems found.
@@ -1080,9 +1073,6 @@ struct Check<'a> {
     file: &'a str,
     source: &'a str,
     files: &'a Files<'a>,
-    /// The list being checked, and the place in it of the entry at hand.
-    entries: Entries<'a>,
-    at: usize,
     errors: Vec<ContentError>,
     /// Sound, music and pool ids seen (one namespace).
     cue_ids: BTreeSet<String>,
@@ -1090,49 +1080,51 @@ struct Check<'a> {
 }
 
 impl Check<'_> {
-    /// Records a problem with the entry at hand.
-    fn err(&mut self, message: String) {
-        let e = self.entries.err(self.at, message);
-        self.errors.push(e);
+    /// Records a problem with entry `id`, at the line that names it.
+    fn err(&mut self, id: &str, message: String) {
+        let e = ContentError::new(self.file, message);
+        self.errors
+            .push(match line_of(self.source, &format!("id: \"{id}\"")) {
+                Some(l) => e.at(l, None),
+                None => e,
+            });
     }
 
     /// Records a problem at the first line that has `key` (one of the
     /// file's own fields), or with no line.
     fn err_at(&mut self, key: &str, message: String) {
         let e = ContentError::new(self.file, message);
-        self.errors.push(e.near(self.source, key));
-    }
-
-    /// Records that the entry at hand repeats `id`.
-    fn duplicate(&mut self, id: &str) {
-        let e = self.entries.duplicate(self.at, id);
-        self.errors.push(e);
+        self.errors.push(match line_of(self.source, key) {
+            Some(l) => e.at(l, None),
+            None => e,
+        });
     }
 
     fn new_cue(&mut self, id: &str) {
         if id.is_empty() {
-            self.err("a cue id is empty".into());
+            self.err(id, "a cue id is empty".into());
         }
         if !self.cue_ids.insert(id.to_owned()) {
-            self.duplicate(id);
+            self.err(id, format!("duplicate cue id \"{id}\""));
         }
     }
 
     fn volume(&mut self, id: &str, volume: u8) {
         if volume > MAX_VOLUME {
-            self.err(format!(
-                "\"{id}\": volume {volume} is over {MAX_VOLUME} (percent)"
-            ));
+            self.err(
+                id,
+                format!("\"{id}\": volume {volume} is over {MAX_VOLUME} (percent)"),
+            );
         }
     }
 
     fn credit_ref(&mut self, id: &str, credit: &CreditRef) {
         if matches!(credit, CreditRef::Credits(ids) if ids.is_empty()) {
-            self.err(format!("\"{id}\" has an empty credit list"));
+            self.err(id, format!("\"{id}\" has an empty credit list"));
         }
         for c in credit.ids() {
             if !self.manifest.credits.contains_key(c) {
-                self.err(format!("\"{id}\" names unknown credit \"{c}\""));
+                self.err(id, format!("\"{id}\" names unknown credit \"{c}\""));
             }
         }
     }
@@ -1148,10 +1140,10 @@ impl Check<'_> {
             note: c.note,
         };
         if self.manifest.credits.contains_key(&id) {
-            self.duplicate(&id);
+            self.err(&id, format!("duplicate credit id \"{id}\""));
         }
         for problem in credit_problems(&entry) {
-            self.err(format!("credit \"{id}\": {problem}"));
+            self.err(&id, format!("credit \"{id}\": {problem}"));
         }
         self.manifest.credits.insert(id, entry);
     }
@@ -1160,7 +1152,7 @@ impl Check<'_> {
         let id = s.id;
         self.new_cue(&id);
         if s.files.is_empty() {
-            self.err(format!("sound \"{id}\" has no files"));
+            self.err(&id, format!("sound \"{id}\" has no files"));
         }
         let mut lengths_ms = Vec::with_capacity(s.files.len());
         for f in &s.files {
@@ -1168,19 +1160,19 @@ impl Check<'_> {
             let mut length = None;
             if !has_extension(f, &SOUND_EXTENSIONS) && !is_sfx(f) {
                 let why = "must be .ogg, .wav, .flac, .mp3 or .sfx.ron";
-                self.err(format!("sound \"{id}\": \"{f}\" {why}"));
+                self.err(&id, format!("sound \"{id}\": \"{f}\" {why}"));
             } else if !(self.files.sound_left_out)(f) {
                 match (self.files.sound)(f) {
-                    None => self.err(format!("sound \"{id}\": file {path} not found")),
+                    None => self.err(&id, format!("sound \"{id}\": file {path} not found")),
                     Some(bytes) => {
                         if let Some(why) = format_problem(f, &bytes) {
-                            self.err(format!("sound \"{id}\": {path}: {why}"));
+                            self.err(&id, format!("sound \"{id}\": {path}: {why}"));
                         }
                         length = sound_length_ms(f, &bytes);
                         let counted = s.max_copies.is_some() || self.manifest.max_voices.is_some();
                         if length.is_none() && counted {
                             let why = "its length can't be measured, and max_copies or max_voices counts its copies";
-                            self.err(format!("sound \"{id}\": {path}: {why}"));
+                            self.err(&id, format!("sound \"{id}\": {path}: {why}"));
                         }
                     }
                 }
@@ -1189,13 +1181,13 @@ impl Check<'_> {
         }
         if s.max_copies == Some(0) {
             let why = "max_copies is 0: leave it out for no cap";
-            self.err(format!("sound \"{id}\": {why}"));
+            self.err(&id, format!("sound \"{id}\": {why}"));
         }
         self.volume(&id, s.volume);
         if let Some(min) = s.volume_min.filter(|&min| min > s.volume) {
             let volume = s.volume;
             let why = format!("volume_min {min} is over its volume {volume}");
-            self.err(format!("sound \"{id}\": {why}"));
+            self.err(&id, format!("sound \"{id}\": {why}"));
         }
         self.credit_ref(&id, &s.credit);
         self.cue_group("sound", &id, s.group.as_deref());
@@ -1225,26 +1217,26 @@ impl Check<'_> {
         let f = &m.file;
         if !has_extension(f, &TRACK_EXTENSIONS) {
             let why = "must be .ogg, .flac or .mp3";
-            self.err(format!("music \"{id}\": \"{f}\" {why}"));
+            self.err(&id, format!("music \"{id}\": \"{f}\" {why}"));
         } else if let Some(read) = self.files.music {
             let dir = self.files.music_dir;
             match read(f) {
-                None => self.err(format!("music \"{id}\": file {dir}/{f} not found")),
+                None => self.err(&id, format!("music \"{id}\": file {dir}/{f} not found")),
                 Some(bytes) => {
                     let problem = format_problem(f, &bytes)
                         .or_else(|| length_problem(f, m.length_ms, track_length_ms(f, &bytes)));
                     if let Some(why) = problem {
-                        self.err(format!("music \"{id}\": {dir}/{f}: {why}"));
+                        self.err(&id, format!("music \"{id}\": {dir}/{f}: {why}"));
                     }
                 }
             }
         }
         if m.length_ms == 0 {
             let why = "length_ms is 0; it is the track's length in milliseconds";
-            self.err(format!("music \"{id}\": {why}"));
+            self.err(&id, format!("music \"{id}\": {why}"));
         }
         if let Some(why) = loop_problem(m.loop_start_ms, m.loop_end_ms, m.length_ms, m.looped) {
-            self.err(format!("music \"{id}\": {why}"));
+            self.err(&id, format!("music \"{id}\": {why}"));
         }
         self.volume(&id, m.volume);
         self.credit_ref(&id, &m.credit);
@@ -1265,14 +1257,17 @@ impl Check<'_> {
     fn pool(&mut self, RawPool { id, music }: RawPool) {
         self.new_cue(&id);
         if music.is_empty() {
-            self.err(format!("pool \"{id}\" is empty"));
+            self.err(&id, format!("pool \"{id}\" is empty"));
         }
         for m in &music {
             if self.manifest.sounds.contains_key(m) {
                 let why = format!("pool \"{id}\" names \"{m}\", a sound; pools hold music cues");
-                self.err(why);
+                self.err(&id, why);
             } else if !self.manifest.music.contains_key(m) {
-                self.err(format!("pool \"{id}\" names unknown music cue \"{m}\""));
+                self.err(
+                    &id,
+                    format!("pool \"{id}\" names unknown music cue \"{m}\""),
+                );
             }
         }
         self.manifest.pools.insert(id, music);
@@ -1347,7 +1342,14 @@ fn credit_problems(c: &Credit) -> Vec<String> {
         ));
     }
     if c.license != OWN {
-        problems.extend(third_party_problems(&c.title, &c.author, &c.source));
+        for (field, value) in [("title", &c.title), ("author", &c.author)] {
+            if value.trim().is_empty() {
+                problems.push(format!("{field} is missing"));
+            }
+        }
+        if !c.source.starts_with("https://") && !c.source.starts_with("http://") {
+            problems.push("source must be a web link (http:// or https://)".into());
+        }
     }
     problems
 }
@@ -1359,11 +1361,9 @@ fn has_extension(file: &str, allowed: &[&str]) -> bool {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use crate::error::messages;
     use alloc::borrow::Cow;
 
     use super::*;
-    use crate::error::codes;
     use crate::format::codec_tests::{FLAC, MP3};
 
     #[test]
@@ -1572,7 +1572,7 @@ pub(crate) mod tests {
     fn errors_with(source: &str, files: &Files<'_>) -> Vec<String> {
         match from_source("a.ron", source, files) {
             Ok(_) => vec![],
-            Err(e) => messages(&e),
+            Err(e) => e.iter().map(ToString::to_string).collect(),
         }
     }
 
@@ -1843,66 +1843,17 @@ pub(crate) mod tests {
         let dup = FULL.replace(r#"(id: "sting""#, r#"(id: "ui_tick""#);
         assert_eq!(
             errors(&dup.replace(r#""title", "sting""#, r#""title""#)),
-            ["a.ron:9: duplicate cue id \"ui_tick\""]
+            ["a.ron:4: duplicate cue id \"ui_tick\""]
         );
         let pool = FULL.replace(r#"(id: "skirmish""#, r#"(id: "title""#);
-        assert_eq!(errors(&pool), ["a.ron:12: duplicate cue id \"title\""]);
+        assert_eq!(errors(&pool), ["a.ron:8: duplicate cue id \"title\""]);
         let credit = FULL.replace(r#"(id: "ours""#, r#"(id: "steps""#);
-        assert_eq!(errors(&credit), ["a.ron:20: duplicate credit id \"steps\""]);
+        assert_eq!(errors(&credit), ["a.ron:18: duplicate credit id \"steps\""]);
         let empty = FULL.replace(r#"(id: "sting""#, r#"(id: """#);
         assert_eq!(
             errors(&empty.replace(r#""title", "sting""#, r#""title""#)),
             ["a.ron:9: a cue id is empty"]
         );
-    }
-
-    /// Groups, cues and credits each have ids of their own, so one id may
-    /// be in two lists: each error is at its own entry, found by its place,
-    /// however the id is written and whatever a comment says.
-    #[test]
-    fn an_error_is_at_its_own_entry_when_another_list_has_the_id() {
-        let source = r#"(music_fade_ms: 500, music: [], pools: [],
-    groups: [
-        (id: "rain", volume: 101),
-    ],
-    sounds: [
-        // (id: "rain") is the next one
-        (id:"rain", files: [], volume: 100, credit: Own),
-        (
-            // id: "drip"
-            id: "drip", files: [], volume: 100, credit: Own),
-    ],
-    credits: [
-        (id: "rain", license: "GPL-3.0"),
-    ],
-)"#;
-        let lines: Vec<_> = errors(source)
-            .iter()
-            .filter_map(|e| e.split(':').nth(1).map(ToOwned::to_owned))
-            .collect();
-        assert_eq!(lines[0], "3");
-        assert_eq!(lines.last().map(String::as_str), Some("10"));
-        assert!(lines.contains(&"13".to_owned()));
-        assert!(lines.contains(&"7".to_owned()));
-        assert!(
-            lines
-                .iter()
-                .all(|l| ["3", "7", "10", "13"].contains(&l.as_str()))
-        );
-    }
-
-    #[test]
-    fn a_duplicate_id_is_coded() {
-        let credit = FULL.replace(r#"(id: "ours""#, r#"(id: "steps""#);
-        let group = with_groups("        (id: \"rain\"),\n        (id: \"rain\"),");
-        let cue = FULL.replace(r#"(id: "skirmish""#, r#"(id: "title""#);
-        for source in [credit, group, cue] {
-            let errors = from_source("a.ron", &source, &all_files()).unwrap_err();
-            assert_eq!(
-                errors.iter().map(|e| e.code).collect::<Vec<_>>(),
-                [Some(codes::DUPLICATE)]
-            );
-        }
     }
 
     #[test]
@@ -2688,7 +2639,7 @@ pub(crate) mod tests {
             r#"        (id: "ambience"),
         (id: "ambience", volume: 50),"#,
         );
-        assert_eq!(errors(&dup), ["a.ron:5: duplicate group id \"ambience\""]);
+        assert_eq!(errors(&dup), ["a.ron:4: duplicate group id \"ambience\""]);
         let unknown = with_groups(
             r#"        (id: "ambience"),
         (id: "rain", parent: "weather"),"#,

@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_core::sequence::{EventSequence, EventStep, MAX_DEPTH};
 use shuyi_core::story::{Expr, StoryDecls, StoryError, Test, VarName};
 
-use crate::error::{ContentError, all_ok, excerpt};
+use crate::error::{ContentError, excerpt};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 use crate::ron_text::{self, Item};
@@ -334,7 +334,11 @@ pub fn check<A: Clone>(
     let graph = Graph::new(files, &ids, runs);
     graph.cycles(&mut problems);
     graph.depths(&mut problems);
-    all_ok(built, problems)
+    if problems.is_empty() {
+        Ok(built)
+    } else {
+        Err(problems)
+    }
 }
 
 /// The error `message` in `file`, at `line` if known.

@@ -1,6 +1,5 @@
 //! The keymap format's tests, over the [`sample`](super::sample) game's
 //! actions and keymap file.
-use crate::error::messages;
 use proptest::prelude::*;
 
 use super::sample::{Action, KeyGroup, LEFT_HANDED, RIGHT_HANDED};
@@ -174,11 +173,12 @@ fn codes_of(src: &str) -> Vec<Option<crate::error::Code>> {
 }
 
 fn errors(src: &str) -> Vec<String> {
-    messages(
-        &KeymapDef::from_source("k.ron", src)
-            .err()
-            .unwrap_or_default(),
-    )
+    KeymapDef::from_source("k.ron", src)
+        .err()
+        .unwrap_or_default()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
 }
 
 fn left(k: &KeymapDef) -> Bindings {
@@ -1137,7 +1137,7 @@ fn an_unknown_or_repeated_layer_button_is_an_error_at_its_line() {
     let errors = KeymapDef::from_source("k.ron", &src)
         .err()
         .unwrap_or_default();
-    let text: Vec<String> = messages(&errors);
+    let text: Vec<String> = errors.iter().map(ToString::to_string).collect();
     assert_eq!(errors.len(), 2, "{text:?}");
     assert!(text[0].contains("unknown button \"Trigger3\""), "{text:?}");
     assert!(text[1].contains("\"Start\" is listed twice"), "{text:?}");

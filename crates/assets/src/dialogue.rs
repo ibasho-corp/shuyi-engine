@@ -92,7 +92,7 @@ pub use present::{Present, TextBoxAt};
 pub use walk::StepAt;
 pub use write::{WriteError, remove_scene, write_scene};
 
-use crate::error::{ContentError, all_ok, codes};
+use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 
 /// How much text a game's dialogue box and reply menu hold: the limits the
@@ -728,7 +728,11 @@ impl<D: Directive + 'static> TextFormat for Dlg<D> {
         _cx: &DecodeCx<'_>,
     ) -> Result<DialogueFile<D>, Vec<ContentError>> {
         let (parsed, errors) = parse_dlg_file_with(file.shown(), text, self.text_chars);
-        all_ok(parsed, errors)
+        if errors.is_empty() {
+            Ok(parsed)
+        } else {
+            Err(errors)
+        }
     }
 }
 

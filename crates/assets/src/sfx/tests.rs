@@ -3,7 +3,6 @@
 //! tests that nothing panics and every render stays in its bounds; and the
 //! presets' golden WAV hashes.
 
-use crate::error::messages;
 use alloc::borrow::Cow;
 
 use proptest::prelude::*;
@@ -523,8 +522,11 @@ fn a_manifest_names_its_sound_effects_and_checks_them() {
     let read_ok = crate::audio::from_source("audio.ron", manifest, &read);
     assert!(read_ok.is_ok(), "{read_ok:?}");
     let manifest = "(music_fade_ms: 0, music: [], pools: [], credits: [], sounds: [\n(id: \"bad\", files: [\"sfx/bad.sfx.ron\"], volume: 80, credit: Own),\n(id: \"odd\", files: [\"sfx/odd.ron\"], volume: 80, credit: Own),\n])";
-    let errors: Vec<String> =
-        messages(&crate::audio::from_source("audio.ron", manifest, &read).unwrap_err());
+    let errors: Vec<String> = crate::audio::from_source("audio.ron", manifest, &read)
+        .unwrap_err()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(
         errors,
         [

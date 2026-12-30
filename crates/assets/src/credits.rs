@@ -16,7 +16,7 @@ use alloc::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::audio::{self, AudioManifest};
-use crate::error::{ContentError, Entries, all_ok};
+use crate::error::{ContentError, line_of};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
@@ -313,21 +313,6 @@ impl<'a> Places<'a> {
     }
 }
 
-/// What a third-party work's credit lacks: a title, an author or a source
-/// link. The audio manifest's credits and the credits file's keep it.
-pub(crate) fn third_party_problems(title: &str, author: &str, source: &str) -> Vec<String> {
-    let mut problems = Vec::new();
-    for (field, value) in [("title", title), ("author", author)] {
-        if value.trim().is_empty() {
-            problems.push(format!("{field} is missing"));
-        }
-    }
-    if !source.starts_with("https://") && !source.starts_with("http://") {
-        problems.push("source must be a web link (http:// or https://)".into());
-    }
-    problems
-}
-
 /// Parses and validates credits `source`, attributing errors to `file`
 /// and naming the game's other files by `places`. Reports every problem
 /// found.
@@ -339,10 +324,13 @@ pub fn from_source(
     let raw: RawFile = parse_ron(file, source).map_err(|e| vec![e])?;
     let mut errors = Vec::new();
     let mut ids = BTreeSet::new();
-    let entries = Entries::new(file, source, "credits", "credit");
-    for (at, c) in raw.credits.iter().enumerate() {
+    for c in &raw.credits {
         let mut err = |message: String| {
-            errors.push(entries.err(at, format!("credit \"{}\": {message}", c.id)));
+            let e = ContentError::new(file, format!("credit \"{}\": {message}", c.id));
+            errors.push(match line_of(source, &format!("id: \"{}\"", c.id)) {
+                Some(l) => e.at(l, None),
+                None => e,
+            });
         };
         if c.id.is_empty() {
             err("the id is empty".into());
@@ -356,8 +344,13 @@ pub fn from_source(
                 c.group, places.audio_manifest
             ));
         }
-        for problem in third_party_problems(&c.title, &c.author, &c.source) {
-            err(problem);
+        for (field, value) in [("title", &c.title), ("author", &c.author)] {
+            if value.trim().is_empty() {
+                err(format!("{field} is missing"));
+            }
+        }
+        if !c.source.starts_with("https://") && !c.source.starts_with("http://") {
+            err("source must be a web link (http:// or https://)".into());
         }
         if !c.private.is_empty() {
             if !is_custom(&c.license) {
@@ -382,12 +375,13 @@ pub fn from_source(
             }
         }
     }
-    all_ok(
-        CreditsFile {
+    if errors.is_empty() {
+        Ok(CreditsFile {
             credits: raw.credits,
-        },
-        errors,
-    )
+        })
+    } else {
+        Err(errors)
+    }
 }
 
 /// The credits the screen shows: the third-party works `audio`'s music
@@ -440,7 +434,6 @@ pub fn merge(file: &CreditsFile, audio: &AudioManifest, bought: &[&str]) -> Cred
 mod tests {
     use super::*;
     use crate::audio::{Credit, CreditRef, CueRules, MusicCue, SoundCue};
-    use crate::error::messages;
 
     const FILE: &str = r#"(credits: [
     (id: "font", group: Fonts, title: "A Font", author: "Ann",
@@ -461,23 +454,12 @@ mod tests {
     }
 
     fn errors(source: &str) -> Vec<String> {
-        messages(&from_source("c.ron", source).err().unwrap_or_default())
-    }
-
-    #[test]
-    fn a_third_party_credit_is_told_each_field_it_lacks() {
-        let link = "https://example.org/a";
-        assert_eq!(third_party_problems("A", "B", link), [""; 0]);
-        assert_eq!(
-            third_party_problems("A", "B", "http://example.org/a"),
-            [""; 0]
-        );
-        assert_eq!(third_party_problems(" ", "B", link), ["title is missing"]);
-        assert_eq!(third_party_problems("A", "", link), ["author is missing"]);
-        assert_eq!(
-            third_party_problems("A", "B", "example.org/a"),
-            ["source must be a web link (http:// or https://)"]
-        );
+        from_source("c.ron", source)
+            .err()
+            .unwrap_or_default()
+            .iter()
+            .map(ToString::to_string)
+            .collect()
     }
 
     fn credit(title: &str, license: &str) -> Credit {
@@ -572,7 +554,7 @@ mod tests {
         let dup = FILE.replace(r#"id: "table""#, r#"id: "font""#);
         assert_eq!(
             errors(&dup),
-            ["c.ron:6: credit \"font\": the id is used twice"]
+            ["c.ron:2: credit \"font\": the id is used twice"]
         );
         let empty = FILE.replace(r#"id: "table""#, r#"id: """#);
         assert_eq!(errors(&empty), ["c.ron:6: credit \"\": the id is empty"]);

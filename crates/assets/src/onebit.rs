@@ -33,7 +33,7 @@ use core::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::error::{ContentError, all_ok};
+use crate::error::ContentError;
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::palette::{PaletteDef, format_hex};
 use crate::ron::parse_ron_implicit_some;
@@ -470,7 +470,11 @@ impl PatternMapDef {
                 ));
             }
         }
-        all_ok(map, errors)
+        if errors.is_empty() {
+            Ok(map)
+        } else {
+            Err(errors)
+        }
     }
 }
 

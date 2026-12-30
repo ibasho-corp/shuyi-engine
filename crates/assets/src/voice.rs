@@ -35,7 +35,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
 use crate::dialogue::{DialogueTable, LineId, NARRATION_SPEAKER, Scene};
-use crate::error::{ContentError, all_ok};
+use crate::error::{ContentError, line_of};
 use crate::ron::parse_ron;
 
 pub mod plan;
@@ -302,7 +302,10 @@ pub fn from_source<V: ClipVariant, D>(
     let mut errors = Vec::new();
     let mut err = |line: &str, message: String| {
         let e = ContentError::new(file, message);
-        errors.push(e.near(source, &format!("\"{line}\"")));
+        errors.push(match line_of(source, &format!("\"{line}\"")) {
+            Some(l) => e.at(l, None),
+            None => e,
+        });
     };
     let mut variants: BTreeMap<&str, Vec<V>> = BTreeMap::new();
     for clip in &raw.clips {
@@ -376,7 +379,10 @@ pub fn cast_from_source<S: DeserializeOwned, V: ClipVariant>(
     for (key, entry) in &raw.voices {
         let mut err = |message: String| {
             let e = ContentError::new(file, message);
-            errors.push(e.near(source, &format!("\"{key}\"")));
+            errors.push(match line_of(source, &format!("\"{key}\"")) {
+                Some(l) => e.at(l, None),
+                None => e,
+            });
         };
         if entry.voice.trim().is_empty() {
             err(format!("\"{key}\" has no voice"));
@@ -405,7 +411,11 @@ pub fn cast_from_source<S: DeserializeOwned, V: ClipVariant>(
             err(format!("\"{key}\" is not a character that speaks"));
         }
     }
-    all_ok(Cast { voices: raw.voices }, errors)
+    if errors.is_empty() {
+        Ok(Cast { voices: raw.voices })
+    } else {
+        Err(errors)
+    }
 }
 
 /// The clips that may be played: those that say what their line says

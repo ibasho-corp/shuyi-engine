@@ -4,7 +4,6 @@
 //! or changed, is refused and never panics; and the binary form of every
 //! engine kind is pinned, so a change to one makes [`VERSION`] the next
 //! number.
-use crate::error::messages;
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::sync::OnceLock;
@@ -353,7 +352,7 @@ fn a_source_with_errors_is_refused_with_every_error() {
         .asset::<Names>("data/names")
         .asset::<Lighting>("data/lights");
     let errors = bake.bake(&formats(), files, None).unwrap_err();
-    let errors: Vec<String> = messages(&errors);
+    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
     assert_eq!(errors.len(), 3, "{errors:?}");
     assert!(
         errors[0].starts_with("base/data/lights: file not found"),
@@ -401,7 +400,7 @@ fn settings_files_are_checked_and_kept_as_their_own_bytes() {
     assert_eq!(bake.check(&pack_formats(&bake), good, &pack), []);
     let bad = files(("data/b.ron.meta", b"(nope: ())".to_vec()));
     let refused = bake.bake(&formats(), bad, None).err().unwrap_or_default();
-    let refused: Vec<String> = messages(&refused);
+    let refused: Vec<String> = refused.iter().map(ToString::to_string).collect();
     assert_eq!(refused.len(), 2, "{refused:?}");
     assert!(
         refused[0].starts_with("base/data/b.ron.meta: these are the settings of base/data/b.ron")

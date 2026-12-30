@@ -28,7 +28,7 @@ use alloc::collections::BTreeMap;
 
 use crate::bitmap::Bitmap;
 use crate::bundle::Bundle;
-use crate::error::{ContentError, all_ok};
+use crate::error::ContentError;
 use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, read_now};
 
 #[cfg(any(
@@ -393,7 +393,11 @@ impl ImageTable {
                 Err(e) => errors.extend(e),
             }
         }
-        all_ok(Self { images }, errors)
+        if errors.is_empty() {
+            Ok(Self { images })
+        } else {
+            Err(errors)
+        }
     }
 
     /// The table of `files` (bundle path and contents), or every problem
@@ -416,7 +420,11 @@ impl ImageTable {
                 }
             }
         }
-        all_ok(Self { images }, errors)
+        if errors.is_empty() {
+            Ok(Self { images })
+        } else {
+            Err(errors)
+        }
     }
 
     /// The id of the image at `path`, or `None` if the table lacks it.
@@ -493,7 +501,12 @@ mod tests {
     }
 
     fn messages(result: Result<ImageTable, Vec<ContentError>>) -> Vec<String> {
-        crate::error::messages(&result.err().unwrap_or_default())
+        result
+            .err()
+            .unwrap_or_default()
+            .iter()
+            .map(ToString::to_string)
+            .collect()
     }
 
     #[test]
