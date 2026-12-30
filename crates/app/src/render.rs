@@ -250,7 +250,7 @@ impl Renderer {
     /// (a render target kept between frames), then stretched into its rectangle.
     ///
     /// No rectangle is painted for the clear colour: at a whole scale the
-    /// window is cleared to it and the [`bars`] around the console are
+    /// window is cleared to it and the bars around the console are
     /// painted black; at a fraction the texture is cleared to it, and the
     /// window black.
     ///
