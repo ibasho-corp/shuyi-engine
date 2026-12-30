@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -148,6 +148,17 @@ not, 4620 uses the frame number put there here.
 - Property: for any sequence of draws and replacements, the texture given
   is the one the maps hold.
 - Integration: the render card, desktop and web.
+
+## Progress
+
+- Steps 1–6 written with their unit tests (`image_textures.rs`,
+  `painted.rs`, `render.rs`, `render/masks.rs`), and the render card's runs
+  (`raster/card.rs`). The recoloured copies moved into `ImageTextures`, so
+  one place forgets the remembered texture. Next: the card in a window, the
+  measurements, the docs, the gates.
+- Shared: 2323 changes two lines of `draw_layers`' glyph loop and adds a
+  card to `render_card.rs`; 4628 changes `draw` and `draw_frame`. This
+  ticket touches none of those lines.
 
 ## Completion notes
 

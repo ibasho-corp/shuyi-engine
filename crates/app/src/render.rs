@@ -34,7 +34,6 @@ use macroquad::prelude::*;
 use shuyi_assets::font::{FALLBACK_GLYPH, FontAtlasDef};
 use shuyi_assets::format::{AssetPath, DecodeCx, Formats};
 use shuyi_assets::image::{self as assets_image, ImageId, ImageRect, PNG_SIGNATURE};
-use shuyi_assets::lighting::Light;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, Layout, Placement, ScaleMode, frame_of, place};
 use shuyi_ui::frame::glyph_buffer::{
@@ -42,14 +41,14 @@ use shuyi_ui::frame::glyph_buffer::{
 };
 use shuyi_ui::frame::painted::{PaintedSprite, PaintedTable};
 
-use crate::image_textures::{ImageTextures, Missing, Read};
+use crate::image_textures::{ImageTextures, Missing, Read, Recolour};
 use crate::painted::PaintedTextures;
 use crate::pictures::{Fresh, Remake, src_fits};
 
 mod masks;
 mod target;
 
-use masks::{Masks, Pass, Ready, edge_reach, material_for};
+use masks::{Masks, Pass, edge_reach, material_for};
 pub(crate) use target::Stretch;
 use target::Target;
 
@@ -57,19 +56,6 @@ use target::Target;
 /// atlas lacks, and the rectangle drawn for a sprite whose image has no
 /// texture.
 const MISSING_COLOR: Color = MAGENTA;
-
-/// A recoloured copy of an image, for a sprite that isn't painted in the
-/// image's own colours.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Recolour {
-    /// Every pixel white, as see-through as it was: drawn tinted, it is
-    /// the picture's silhouette in one colour ([`Paint::Solid`]).
-    Silhouette,
-    /// Every pixel grey and darker ([`Paint::Dimmed`]).
-    Dimmed,
-    /// Every pixel as it is in a light ([`Paint::Shaded`]).
-    Shaded(Light),
-}
 
 /// The recoloured copy a sprite painted `paint` is drawn from (`None`:
 /// the image's own texture), and the colour it is multiplied by, before
@@ -119,12 +105,9 @@ pub struct Renderer {
     clear: Rgb,
     /// Missing glyphs already logged, so each is reported once.
     warned: HashSet<char>,
-    /// The images' textures, each made the first frame a sprite draws it.
+    /// The images' textures and their recoloured copies, each made the
+    /// first frame a sprite draws it.
     images: ImageTextures<Texture2D>,
-    /// The recoloured copies made so far: each is made the first time a
-    /// sprite needs it, from its image's file. `None` if that can't be
-    /// decoded.
-    recoloured: HashMap<(ImageId, Recolour), Option<Texture2D>>,
     /// Images without a texture already logged, so each is reported once.
     warned_images: HashSet<ImageId>,
     /// The size of each image made again since the start, for what its
@@ -182,7 +165,6 @@ impl Renderer {
             clear,
             warned: HashSet::new(),
             images: ImageTextures::new(read),
-            recoloured: HashMap::new(),
             warned_images: HashSet::new(),
             remade: HashMap::new(),
             painted: PaintedTextures::new(),
@@ -220,7 +202,6 @@ impl Renderer {
                 Remake::Image(id) => {
                     self.images.replace(id, texture, bytes);
                     self.remade.insert(id, (decoded.width, decoded.height));
-                    self.recoloured.retain(|(image, _), _| *image != id);
                     self.warned_images.remove(&id);
                 }
             }
@@ -497,6 +478,12 @@ impl Renderer {
     /// size of one of its pixels, `unit` physical pixels to the camera's
     /// one. A half-step nine-slice's part is laid out in whole physical
     /// pixels ([`Sprite::on_screen`]), as `frame-png` lays it out.
+    ///
+    /// Each item binds the material that draws it, the default one
+    /// included, and none gives it back: macroquad ignores a bind of the
+    /// material in use, so neighbours alike share a draw call, where one
+    /// given back between them starts another. The default is given back
+    /// once, after the last, for what is drawn next.
     fn draw_items(
         &mut self,
         (buf, pictures): (&GlyphBuffer, &PaintedTable),
@@ -535,19 +522,23 @@ impl Renderer {
                 // One rectangle a run of whole console pixels, by
                 // `frame::shape`'s rules, so the window equals `frame-png`.
                 #[allow(clippy::cast_precision_loss)] // console pixels < 2^21
-                Item::Gizmo(gizmo) => gizmo.for_each_run(|row, x0, x1| {
-                    draw_rectangle(
-                        origin.0 + x0 as f32 * scale,
-                        origin.1 + row as f32 * scale,
-                        (x1 - x0) as f32 * scale,
-                        scale,
-                        color(gizmo.color),
-                    );
-                }),
+                Item::Gizmo(gizmo) => {
+                    gl_use_default_material();
+                    gizmo.for_each_run(|row, x0, x1| {
+                        draw_rectangle(
+                            origin.0 + x0 as f32 * scale,
+                            origin.1 + row as f32 * scale,
+                            (x1 - x0) as f32 * scale,
+                            scale,
+                            color(gizmo.color),
+                        );
+                    });
+                }
                 // A kind of item this backend doesn't know yet draws nothing.
                 _ => {}
             }
         }
+        gl_use_default_material();
     }
 
     /// Draws the visible part of `sprite` (its `clip`) at `(x, y)`, `size`
@@ -572,39 +563,31 @@ impl Renderer {
                     picture.1
                 );
             }
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
+            draw_missing((x, y), size);
             return;
         }
         let (recolour, tint) = paint_choice(sprite.paint);
         let path = sprite.image.path();
         let formats = &self.formats;
-        let upload = |bytes: &[u8]| decode(formats, path, bytes).map(|image| texture_of(&image));
-        if let Err(missing) = self.images.texture(sprite.image, upload) {
-            match missing {
-                Missing::Undecodable(Some(e)) => {
-                    log::warn!(target: "assets", "image {path}: {e}");
-                }
-                Missing::NotRead if self.warned_images.insert(sprite.image) => {
-                    log::warn!(target: "assets", "image {path}: nothing read yet");
-                }
-                _ => {}
-            }
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
-            return;
-        }
-        let texture = match recolour {
-            None => self.images.get(sprite.image),
-            Some(recolour) => {
-                let source = self.images.source(sprite.image);
-                self.recoloured
-                    .entry((sprite.image, recolour))
-                    .or_insert_with(|| recoloured(formats, path, source?, recolour))
-                    .as_ref()
-            }
+        let upload = |bytes: &[u8], recolour| match recolour {
+            None => upload(formats, path, bytes),
+            Some(recolour) => recoloured(formats, path, bytes, recolour),
         };
-        let Some(texture) = texture else {
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
-            return;
+        let texture = match self.images.texture(sprite.image, recolour, upload) {
+            Ok(texture) => texture,
+            Err(missing) => {
+                match missing {
+                    Missing::Undecodable(Some(e)) => {
+                        log::warn!(target: "assets", "image {path}: {e}");
+                    }
+                    Missing::NotRead if self.warned_images.insert(sprite.image) => {
+                        log::warn!(target: "assets", "image {path}: nothing read yet");
+                    }
+                    _ => {}
+                }
+                draw_missing((x, y), size);
+                return;
+            }
         };
         let [sx, sy, sw, sh] = sprite.clipped_src();
         // Darker as the sprite's brightness has it (game ADR-0075).
@@ -617,19 +600,11 @@ impl Renderer {
         };
         let way = material_for(sprite.blend, sprite.masking);
         let reach = edge_reach(sprite.masking, scale, unit);
-        let own = match self.masks.ready(way, &self.pass, reach) {
-            Ready::Skip => return,
-            Ready::Default => false,
-            Ready::With(material) => {
-                gl_use_material(material);
-                true
-            }
-        };
+        if !self.masks.ready(way, &self.pass, reach).bind() {
+            return;
+        }
         let tint = Color::from_rgba(tint.r, tint.g, tint.b, sprite.opacity);
         draw_texture_ex(texture, x, y, tint, params.clone());
-        if own {
-            gl_use_default_material();
-        }
         self.masks.leave(sprite.masking, texture, (x, y), &params);
     }
 
@@ -637,14 +612,9 @@ impl Renderer {
     /// at its opacity, meeting what is under it as its blend says.
     fn draw_rect(&mut self, rect: &Overlay, (x, y, size): (f32, f32, Vec2)) {
         let way = material_for(rect.blend, Masking::Free);
-        let own = match self.masks.ready(way, &self.pass, 0.0) {
-            Ready::With(material) => {
-                gl_use_material(material);
-                true
-            }
-            // A rectangle is never masked: nothing skips it.
-            Ready::Default | Ready::Skip => false,
-        };
+        if !self.masks.ready(way, &self.pass, 0.0).bind() {
+            return;
+        }
         let c = rect.color;
         draw_rectangle(
             x,
@@ -653,9 +623,6 @@ impl Renderer {
             size.y,
             Color::from_rgba(c.r, c.g, c.b, rect.opacity),
         );
-        if own {
-            gl_use_default_material();
-        }
     }
 
     /// Draws the visible part of `painted` (its `clip`) at `(x, y)`, `size`
@@ -671,7 +638,7 @@ impl Renderer {
         size: Vec2,
     ) {
         let Some(picture) = pictures.get(painted.picture) else {
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
+            draw_missing((x, y), size);
             return;
         };
         let (width, height) = picture.size();
@@ -685,6 +652,7 @@ impl Renderer {
             texture.update_from_bytes(width.into(), height.into(), rgba);
         };
         let texture = self.painted.texture(painted.picture, picture, make, update);
+        gl_use_default_material();
         let [sx, sy, sw, sh] = painted.clipped_src();
         let bright = painted.brightness;
         draw_texture_ex(
@@ -729,6 +697,14 @@ impl Renderer {
         }
         Some((self.atlas.glyph_rect(FALLBACK_GLYPH)?, MISSING_COLOR, 1.0))
     }
+}
+
+/// Draws what stands for an item whose picture is missing at `(x, y)`,
+/// `size` big: a [`MISSING_COLOR`] rectangle, laid over whatever the
+/// item's blend and masking.
+fn draw_missing((x, y): (f32, f32), size: Vec2) {
+    gl_use_default_material();
+    draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
 }
 
 /// Where a `spec` console goes, scaled as `mode`, in a window `logical`
@@ -826,14 +802,14 @@ pub(crate) fn upload(formats: &Formats, path: &str, bytes: &[u8]) -> Result<Text
 }
 
 /// A texture of the picture file at `path` ([`pixels`]) recoloured as
-/// `recolour`, or `None` if it can't be decoded.
+/// `recolour`, or why it can't be decoded.
 fn recoloured(
     formats: &Formats,
     path: &str,
     bytes: &[u8],
     recolour: Recolour,
-) -> Option<Texture2D> {
-    let mut picture = decode(formats, path, bytes).ok()?;
+) -> Result<Texture2D, String> {
+    let mut picture = decode(formats, path, bytes)?;
     for pixel in picture.bytes.as_chunks_mut::<4>().0 {
         let own = Rgb::new(pixel[0], pixel[1], pixel[2]);
         let rgb = match recolour {
@@ -843,7 +819,7 @@ fn recoloured(
         };
         pixel[..3].copy_from_slice(&[rgb.r, rgb.g, rgb.b]);
     }
-    Some(texture_of(&picture))
+    Ok(texture_of(&picture))
 }
 
 /// `c` as macroquad's colour.
@@ -858,6 +834,8 @@ fn source_rect(r: ImageRect) -> Rect {
 
 #[cfg(test)]
 mod tests {
+    use shuyi_assets::lighting::Light;
+
     use super::*;
 
     #[test]
