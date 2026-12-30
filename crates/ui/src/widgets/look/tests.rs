@@ -126,7 +126,7 @@ fn a_one_bit_box_wears_only_the_frame_its_caller_gives() {
     assert_eq!(asked(WidgetLook::ONE_BIT), None);
     assert_eq!(asked(WidgetLook::ONE_BIT.framed(frame)), Some(frame));
     let buf = painted(&c, &pause(), &WidgetLook::ONE_BIT, &MenuFrame::new());
-    assert!(buf.sprites().is_empty());
+    assert_eq!(buf.sprites().len(), 0);
 }
 
 /// A frame a game's own hook picks for a box is the game's choice on this

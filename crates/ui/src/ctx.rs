@@ -915,7 +915,7 @@ impl<G: GameData> Ctx<G> {
     /// // The toy's screen has colours.
     /// assert_eq!(shuyi_ui::toy::ctx().widget_look(), WidgetLook::GLYPH);
     /// ```
-    pub fn widget_look(&self) -> WidgetLook {
+    pub const fn widget_look(&self) -> WidgetLook {
         match self.platform.screen {
             ScreenColor::OneBit => WidgetLook::ONE_BIT,
             ScreenColor::Color => WidgetLook::GLYPH,

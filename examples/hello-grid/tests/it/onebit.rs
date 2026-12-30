@@ -25,7 +25,8 @@ use shuyi::ui::widgets::menu::glyph::{MenuFrame, paint_in};
 use shuyi::ui::widgets::{MenuItemView, MenuView};
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
-    BakeInput, Config, GameTools, Level, Project, Script, bake, engine_profiles, one_bit,
+    BakeInput, Config, GameTools, Level, Project, Script, bake, encode_png, engine_profiles,
+    one_bit,
 };
 
 #[test]

@@ -219,7 +219,7 @@ pub struct PaintCtx<'a, G: GameData> {
 impl<'a, G: GameData> PaintCtx<'a, G> {
     /// Painting in `rect`, in the look of the screen the game runs on
     /// ([`Ctx::widget_look`]).
-    pub fn new(ctx: &'a Ctx<G>, rect: Rect) -> Self {
+    pub const fn new(ctx: &'a Ctx<G>, rect: Rect) -> Self {
         let look = ctx.widget_look();
         Self { ctx, rect, look }
     }
