@@ -185,7 +185,7 @@ Deviations:
 The sheet (`bake --sheet`) draws each picture's first style, as it did.
 
 Behaviour: shuyi-assets: `bitmap::convert::convert` with a curve other than 1 takes its power from `libm`, so a few dots of a picture may differ from the last build's; every platform now makes the same file
-Behaviour: shuyi-assets: `Formats::standard()` registers a second import settings section, so `import_settings_sections()` gives `["convert", "onebit"]`, and an unknown section's error lists both
+Behaviour: shuyi-assets: `Formats::standard()` registers a second import settings section, so `import_settings_sections()` gives `"convert"` before `"onebit"`, and an unknown section's error lists it too
 
 Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi`)
 for `bitmap::convert`, `import_settings_sections` and `OneBitSettings`:
