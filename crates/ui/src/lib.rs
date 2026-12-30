@@ -29,6 +29,8 @@
 //!   for, and a folder of its own it opens ([`Ctx::offer_file`]);
 //! - the engine's [`log`]: lines with a level, a category and a frame,
 //!   given through [`Ctx::log`];
+//! - the player's [`message_log`]: what happened, in the player's
+//!   language, repeats folded;
 //! - [`perf`]: frame times and the spans a game marks
 //!   ([`Ctx::span`]), as data, in debug builds;
 //! - the float methods `core` lacks, for the `no_std` build ([`float`]);
@@ -101,6 +103,7 @@ pub mod hurry;
 pub mod input;
 pub mod layout;
 pub mod log;
+pub mod message_log;
 pub mod module;
 pub mod perf;
 pub mod platform_facts;

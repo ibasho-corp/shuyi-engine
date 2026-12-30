@@ -13,6 +13,7 @@ mod growing_types;
 mod key_bindings;
 mod layout_picker;
 mod memory_tags;
+mod message_log;
 mod modules;
 mod mouse_buttons;
 mod parses;

@@ -250,6 +250,11 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // The log, its box and its history screen: every field is
+                // private, so they are made only by `MessageLog::new` and
+                // `with_cap`, `LogBox::new` and `LogHistory::new` (2766).
+                "shuyi_ui::message_log::MessageLog", "shuyi_ui::screens::log_history::LogHistory",
+                "shuyi_ui::widgets::LogBox", "shuyi_ui::widgets::log_box::LogBox",
                 // 4316: what the last read found is private, so a game builds
                 // one only by `KeptSave::new`.
                 "shuyi_ui::storage::KeptSave",
