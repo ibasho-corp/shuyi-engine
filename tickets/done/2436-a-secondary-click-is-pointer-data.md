@@ -130,12 +130,14 @@ Deviations:
 - A frame whose pointer has left still answers when it has a secondary
   click, as a tap's frame keeps its `clicked`. The property test names that
   one case.
-- A right press in the very poll that loses the focus is still let go as a
-  key is (the platform's `release_all`), so it can count if the pointer
-  moved in that poll. No ticket: it lasts one poll, and an action bound to
-  `MouseRight` already behaves so.
-
+- The backend changes after all: a right press whose release `shuyi-app`
+  makes up on a focus loss would count as a click, so it sends
+  `PointerLeft` before that release.
 - `pointer.rs` joins `shuyi.ron`'s `key_files`: reading the right button's
   events is part of the key pipeline, and the gesture it gives names no key.
+
+Behaviour: shuyi-ui: a frame with a secondary click whose pointer has left answers a `PointerInput` from `Pointer`, where it answered none.
+
+Behaviour: shuyi-app: a window that loses focus with the right button held sends `PointerLeft` before the key's release, so that release is no click.
 
 Follow-ups: none

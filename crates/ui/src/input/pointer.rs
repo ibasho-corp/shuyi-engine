@@ -10,7 +10,7 @@
 //! A press keeps the actions held as it went down
 //! ([`PointerInput::held`]): a shift-click is a click with a game's
 //! Shift-like action held (ADR-0213). The other mouse buttons are keys
-//! ([`Key::MouseRight`](shuyi_assets::keymap::Key::MouseRight)), bound to
+//! ([`Key::MouseRight`]), bound to
 //! actions in the keymap. The right button is also the pointer's secondary
 //! click, a press and a release on the same hit area with no action bound
 //! ([`PointerInput::secondary_clicked`], ADR-0274).
@@ -1065,15 +1065,12 @@ mod tests {
     fn the_middle_button_gives_no_click() {
         let mut p = Pointer::default();
         let middle = Chord::plain(Key::MouseMiddle);
-        let got = p.frame(
-            &[
-                moved(5, 2),
-                RawInputEvent::Down(middle),
-                RawInputEvent::Up(middle.key),
-            ],
-            rows,
-        );
+        let down = RawInputEvent::Down(middle);
+        let got = p.frame(&[moved(5, 2), down, RawInputEvent::Up(middle.key)], rows);
         assert_eq!(clicks(got), (None, None));
+        // Its press is no right press: the right button's release after it
+        // clicks nothing.
+        assert_eq!(clicks(p.frame(&[down, RIGHT_UP], rows)), (None, None));
     }
 
     #[test]
@@ -1114,6 +1111,7 @@ mod tests {
             Just(PointerUp),
             Just(RIGHT_DOWN),
             Just(RIGHT_UP),
+            Just(RawInputEvent::Down(Chord::plain(Key::MouseMiddle))),
             (-2..3_i32).prop_map(Wheel),
             (-2..3_i32).prop_map(RawInputEvent::WheelX),
         ]

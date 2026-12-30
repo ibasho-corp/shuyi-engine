@@ -207,7 +207,7 @@ screen asks for another shape for one frame in its update, each frame it wants i
 
 The right, middle, back and forward buttons are keys: a keymap binds `MouseRight`,
 `MouseMiddle`, `MouseBack` and `MouseForward` to actions as it binds `Escape`, and help text
-and the key bindings screen name them so. To cancel on a right click on a grid map, give
+and the key bindings screen name them so. To cancel on a right click, give
 Cancel the button beside its key in each layout:
 
 ```text
@@ -215,23 +215,16 @@ Cancel the button beside its key in each layout:
 ```
 
 The screen reacts to Cancel as before, and reads where the click was from
-`input.pointer()`, as for the primary button.
+`input.pointer()`.
 
-The right button is also the pointer's secondary click, with nothing bound:
-`pointer.secondary_clicked` is the hit area it was pressed and let go on, as
-`pointer.clicked` is for the primary button. Open an item's menu on it, or give a unit its
-order, in a game played with the pointer alone. A press let go on another row, or outside
-the game, is none, and a touch has none. The two buttons don't disturb each other: a
-primary press held through a right click still clicks and repeats. The key is pressed all
-the same: if your keymap binds `MouseRight` to Cancel, a right click cancels as the button
-goes down and also gives `secondary_clicked` as it comes up, so a screen reads one or the
-other. `Shift`, `Ctrl` and `Alt` are keys of their
+The right button is also the pointer's secondary click:
+`pointer.secondary_clicked` is the hit area it was pressed and let go on.
+
+`Shift`, `Ctrl` and `Alt` are keys of their
 own too, never shifted. Bind one to an action of your game's (a `Split` that moves half a
 stack) and a click keeps the actions held as it went down: `pointer.held.contains(Split)`
-is a shift-click, read as data, and the player can move `Split` to another key. The keys
-and the mouse are read in the order they happened, so a Shift let go just after the click,
-before the next frame, still makes it a shift-click. `pointer.held` is the primary
-button's: beside a secondary click, ask the frame, `input.is_held(Split)`. Your
+is a shift-click, read as data, and the player can move `Split` to another key. Keys and mouse are read in order,
+so a Shift let go just after the click still makes it a shift-click. Your
 desktop and web builds read the right and middle buttons. The back and forward buttons are
 read on the web and on Windows; on Linux and macOS they can be bound but never go down, so
 give an action bound to one another key too. The web page keeps the browser's menu off a

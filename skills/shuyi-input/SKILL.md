@@ -163,7 +163,8 @@ the player's keymap.
     pointer's secondary click, with nothing bound:
     `PointerInput::secondary_clicked` is the hit area it was pressed and
     let go on (an item's menu). A game that binds `MouseRight` hears
-    both, the action on the press. A shift-click is a click whose
+    both, the action on the press. `held` is the primary press's: with
+    a secondary click, ask `FrameInput::is_held`. A shift-click is a click whose
     `PointerInput::held` has the game's own Shift-like action, never
     a check of the Shift key. `MouseBack` and `MouseForward` go down
     only on the web and on Windows: an action bound to one has another

@@ -5,7 +5,7 @@
 - **Related tickets:** 2436, 2415, 2421, 2416
 - **Amends:** ADR-0213 §1 (the right button is a key, and also the
   pointer's secondary click, with no action bound)
-- **Governs:** `crates/ui/src/input/pointer.rs`, `shuyi.ron`
+- **Governs:** `crates/ui/src/input/pointer.rs`, `crates/app/src/pointer.rs`, `shuyi.ron`
 
 ## Context
 
@@ -30,7 +30,10 @@ pointer's events (ticket 2421).
    events it is handed, and keeps a press of its own beside the
    primary's: neither changes the other's `clicked`, `repeats`,
    `double_clicked`, `down_at` or `held`. A press with no place is
-   dropped. A lost focus forgets it (`Pointer::forget`).
+   dropped. A lost focus forgets it (`Pointer::forget`), and `shuyi-app`
+   sends `PointerLeft` before the release it makes up for a right button
+   still held, so a press sent in that poll, or kept for the game, is no
+   click either (`crates/app/src/pointer.rs`).
 3. The key is unchanged. The keymap still binds `MouseRight`, a game that
    does still hears the action on the press, and a screen that reads both
    decides which it uses.
