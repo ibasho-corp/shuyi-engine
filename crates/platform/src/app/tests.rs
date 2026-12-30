@@ -1639,7 +1639,10 @@ fn a_frame_more_than_two_seconds_late_warns_at_most_once_a_minute() {
     at(&mut app, 2_000);
     assert_eq!(stops(&app), []);
     at(&mut app, 5_000);
-    let first = (3, "the game stopped: 3.0 seconds between two frames".to_owned());
+    let first = (
+        3,
+        "the game stopped: 3.0 seconds between two frames".to_owned(),
+    );
     assert_eq!(stops(&app), core::slice::from_ref(&first));
     // Ten more in the minute say nothing.
     for n in 1..=10 {
