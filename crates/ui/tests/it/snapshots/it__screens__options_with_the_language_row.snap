@@ -4,10 +4,10 @@ expression: h.snapshot()
 ---
 ┌─ Options ────────────────────────────┐
 │                                      │
-│   Text speed                Normal   │
-│   Speed                     Calm     │
+│   Speed                     Calm     ▲
 │   Fullscreen                Off      │
 │   Frame rate                60 FPS   │
+│   Show frame rate           Off      │
 │   Colors                    Day      │
 │   Music volume              █████████▒
 │   Sound volume              █████████▒

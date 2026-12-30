@@ -136,6 +136,15 @@ colours or the frame's text.
    `ctx.storage.write(key, "(")` and checks that. The book's chapter on
    saves shows both.
 
+   **The time away.** A game that gives gains for the time it was closed
+   keeps `written: Option<WallTime>` in its save, from `ctx.wall_time()`,
+   and at the load hands `ctx.away_since(save.written, limit)`, an
+   `AwayFor` in whole seconds, to its rules as one command. Never read the
+   system's clock in a game: a session record couldn't play it back. The
+   Harness has no time until a test sets it with
+   `h.set_wall_time(WallTime(ms))`: set one, write the save, set a later
+   one, then load. Test the limit and a clock set back (0 seconds) too.
+
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify
    --guide` first: what the game is, its controls by screen from its
    keymap, how it is won and lost, and its scenarios. Then add a scenario
