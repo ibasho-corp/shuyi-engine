@@ -346,6 +346,26 @@ end; `|_| true` as the goal checks for softlocks. A state whose luck or
 turn changes every step never repeats, so such a game only reaches
 `LimitReached`: check puzzles with a key and no luck.
 
+## Mutation testing in CI
+
+`cargo mutants` changes the code a line at a time and keeps each change
+no test catches: it finds the assertion a rule's test lacks. It is slow,
+so run it in CI, over a pull request's diff. A game calls the engine's
+workflow (the templates' games don't run it yet):
+
+```yaml
+jobs:
+  mutants:
+    uses: ibasho-corp/shuyi-engine/.github/workflows/mutants.yml@<engine commit>
+    with:
+      test-exclude: <your app crate>
+      outcome-cache: true
+      save-outcomes: true
+```
+
+Every input, and the private files' secret, are in the engine's
+[contract](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/contract.md#mutation-testing-in-ci).
+
 ## When it fails
 
 A test panics with its message. The contract's commands answer with a

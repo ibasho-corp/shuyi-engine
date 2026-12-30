@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -70,8 +70,8 @@ None.
 - **Work not needed isn't done,** for a caller with the outcome cache on:
   - the baseline tests only the packages with mutants left to try, and the
     `gate` and `baseline` jobs are skipped when none are left;
-  - the shards start from the build the baseline made (4267, done, makes
-    one build a shard);
+  - ~~the shards start from the build the baseline made~~ (4267, open,
+    makes one build a shard);
   - a mutant caught before is still known when lines above it moved: the
     cache's key holds the function's name and the mutation, and its text,
     never a line number.
@@ -120,13 +120,13 @@ of the inputs and the cache's key 180, docs 170).
 - [ ] The engine's `mutants` run on this PR has the same jobs and
       finds the same mutants as the last run on `main`.
 - [ ] zizmor passes on the changed workflow.
-- [ ] With the cache on, a run whose mutants were all caught before skips
+- [x] With the cache on, a run whose mutants were all caught before skips
       its baseline and gate, and passes; adding a blank line above a caught
       mutant doesn't bring it back, and changing its function does.
 - [ ] A test caller in the workflow lint (or a fixture repository)
       calls it with the game's inputs and passes the action lint.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
@@ -135,7 +135,42 @@ of the inputs and the cache's key 180, docs 170).
 - Unit: the cache's key, on a moved and on a changed function.
 - The engine's own run on the PR is the integration test.
 
+## Progress
+
+- Workflow, scripts, tests, ADR-0281 and docs written; fast gates next, then
+  the PR's run for the acceptance lines it alone shows. Coordinated: 3445
+  owns `cli/src/lib.rs`, `plans.golden`, `tests/it/main.rs`,
+  `targets-and-export.md` (none touched); 3254 shares nothing touched.
+
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- `mutants.yml`'s `workflow_call` takes the inputs `docs/contract.md`
+  (*Mutation testing in CI*) lists. It reads its own scripts from
+  `job.workflow_repository` at `job.workflow_sha`, so a caller needs none
+  of the engine's files.
+- The outcome cache: `.github/mutants-outcomes.py` keys a mutant on its
+  function's name and text and the mutation, no line number. It hands
+  `cargo mutants --iterate` the cached ones by their current names.
+- Saving that list on a pull request needed an exception in
+  `check-workflows` (ADR-0281): one `path` and `key` prefix.
+- Deviation: 4267 was not done (the ticket said it was). The shards build
+  as before, and 4267 carries the note.
+- Deviation: the cache is not trimmed by file after a merge of `main`, as
+  the game's was. A changed function brings its mutants back; a removed
+  test doesn't (ADR-0281).
+- Deviation: added `test-exclude`, `timeout-minutes`, `code` kept,
+  `adapters`, and the `PRIVATE_ASSETS_KEY` secret with the
+  `private-files` action, as `playtest.yml` has: a game could not be called
+  without them.
+- The engine's run lists two more jobs, `gate` and `save`, both skipped.
+- For game#1425: the game's action is `private-assets`, so it needs a
+  `private-files` one taking `key`. The engine's shard rule stops at 8
+  shards where the game's went to 20. The game's missed-mutants summary and
+  its pass for a run cancelled by a newer push are 2055's. A draft is
+  skipped by passing `code: 'false'`.
+- The action lint of the call runs in CI's `templates (blank)` job.
+
+Game: game#1425
+Follow-ups: none
+Book: none, the templates' games run no mutation testing, so no chapter teaches it.
+Sound parity: none, one count in a test of the mutants workflow's lines changed; no gate did.
