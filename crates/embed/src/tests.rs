@@ -381,3 +381,128 @@ fn a_failed_write_names_the_table_and_reports_nothing() {
     assert!(error.contains("files"), "{error}");
     assert_eq!(out, Vec::<u8>::new());
 }
+
+/// A game's folder with a cut list, for `Table::cut`.
+fn farm(name: &str, list: &str) -> PathBuf {
+    let game = scratch(name);
+    put(&game, "files/crops.ron", "[\"turnip\", \"melon\"]");
+    put(&game, "files/maps/farm.ron", "(size: 3) // small");
+    put(&game, "files/maps/town.ron", "(size: 9)");
+    put(&game, "files/readme.txt", "// a farm");
+    fs::write(game.join("files/sky.png"), b"\xff\x00").unwrap_or_else(|e| panic!("{e}"));
+    put(&game, "demo.cut", list);
+    game
+}
+
+/// Each path in a written table, and its file.
+fn table_of(written: &super::Written) -> Vec<(String, PathBuf)> {
+    let table = fs::read_to_string(&written.table).unwrap_or_default();
+    let entries = table.lines().filter_map(|line| {
+        let (path, file) = line.trim().split_once(", include_bytes!(\"")?;
+        let path = path.trim_matches(['(', '"']).to_owned();
+        let file = file.split_once("\")")?.0.replace("\\\\", "\\");
+        Some((path, PathBuf::from(file)))
+    });
+    entries.collect()
+}
+
+#[test]
+fn a_cut_table_differs_only_in_what_its_list_names() {
+    let list = "maps/\n+ maps/farm.ron\nkeep crops.ron: turnip\n";
+    let game = farm("cut", list);
+    let whole = Table::new("files").write_to(&game, &game);
+    let whole = whole.unwrap_or_else(|e| panic!("{e}"));
+    let table = Table::new("files").skip("readme.txt").cut("demo.cut");
+    let demo = table.write_to(&game, &game);
+    let demo = demo.unwrap_or_else(|e| panic!("{e}"));
+    let text = |file: &PathBuf| fs::read(file).unwrap_or_default();
+    let held: Vec<(String, Vec<u8>)> = table_of(&demo)
+        .iter()
+        .map(|(path, file)| (path.clone(), text(file)))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            ("crops.ron".to_owned(), b"[\n\"turnip\",\n]".to_vec()),
+            ("maps/farm.ron".to_owned(), b"(size: 3) ".to_vec()),
+            ("sky.png".to_owned(), b"\xff\x00".to_vec()),
+        ]
+    );
+    let sky = table_of(&demo).pop().map(|(_, file)| file);
+    assert_eq!(sky, Some(game.join("files/sky.png")), "no copy of it");
+    let skipped = fs::read_to_string(&demo.skipped).unwrap_or_default();
+    assert_eq!(
+        skipped,
+        "&[\n    \"maps/town.ron\",\n    \"readme.txt\",\n]"
+    );
+    let mut watched = whole.watched;
+    watched.push(game.join("demo.cut"));
+    watched.sort();
+    assert_eq!(demo.watched, watched, "the files, not their copies");
+}
+
+#[test]
+fn a_cut_list_at_fault_fails_the_build_with_its_lines() {
+    for (list, why) in [
+        ("x y\nkeep z", "line 1: not a path"),
+        ("x y\nkeep z", "demo.cut: line 2: no `:`"),
+        ("\nquests/", "demo.cut: line 2: `quests/` names no file"),
+        (
+            "maps/\nkeep maps/farm.ron: a",
+            "demo.cut: line 2: `maps/farm.ron` is cut",
+        ),
+        (
+            "keep crops.ron: corn",
+            "demo.cut: line 1: crops.ron: `corn` is no entry",
+        ),
+        (
+            "swap readme.txt: b => c",
+            "demo.cut: line 1: readme.txt: `b` is there 0",
+        ),
+    ] {
+        let game = farm("cut-fault", list);
+        let mut out = Vec::new();
+        let table = Table::new("files").cut("demo.cut");
+        let error = table.write_and_report(&game, &game, &mut out).err();
+        let error = error.unwrap_or_default();
+        assert!(error.contains(why), "{list}: {error}");
+        assert_eq!(out, Vec::<u8>::new());
+    }
+    let error = Table::new("files").cut("gone.cut");
+    let error = error
+        .write_to(&farm("cut-gone", ""), &scratch("cut-out"))
+        .err();
+    assert!(matches!(&error, Some(Error::Read { path, .. }) if path.ends_with("gone.cut")));
+}
+
+#[test]
+fn a_games_rule_cuts_a_table_on_top_of_its_list() {
+    #[derive(Debug)]
+    struct NoPictures;
+    impl super::cut::Rule for NoPictures {
+        fn left_out(&self, path: &str, _: &super::cut::Plan) -> Option<bool> {
+            path.starts_with("sky").then_some(true)
+        }
+    }
+    let game = farm("cut-rule", "maps/");
+    let table = Table::new("files").cut_with("demo.cut", NoPictures);
+    let written = table
+        .write_to(&game, &game)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let paths: Vec<String> = table_of(&written)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(paths, ["crops.ron", "readme.txt"]);
+}
+
+#[test]
+fn an_error_of_a_cut_file_has_a_source() {
+    use std::error::Error as _;
+    let game = farm("cut-source", "keep crops.ron: corn");
+    let error = Table::new("files")
+        .cut("demo.cut")
+        .write_to(&game, &game)
+        .err();
+    assert!(error.is_some_and(|e| e.source().is_some()));
+}

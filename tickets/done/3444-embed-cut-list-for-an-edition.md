@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3444 — An edition's cut list in `shuyi_embed`
@@ -71,7 +71,8 @@ None.
   and stripped comments.
 - `Plan::unused() -> Vec<LineError>`, the lines that matched nothing.
 - `Table::cut(list_path)`, which applies the plan while writing the
-  table, plus `rerun-if-changed` for the list.
+  table, plus `rerun-if-changed` for the list; `Table::cut_with(list_path,
+  rule)` takes the hook below too.
 - A RON comment stripper that leaves strings alone.
 - A hook for a game's own rules on top: `Plan::with(rule)`, a trait
   with `left_out(path, &Plan) -> Option<bool>` and
@@ -105,21 +106,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `keep data/names.ron: a b` keeps exactly `a`, `b`, `a.x` and
+- [x] `keep data/names.ron: a b` keeps exactly `a`, `b`, `a.x` and
       `b.y` of a map, and the rest of the file's text is byte-for-byte
       the same.
-- [ ] A `keep` or `swap` that matches nothing fails `Table::write` with
+- [x] A `keep` or `swap` that matches nothing fails `Table::write` with
       the list's line number.
-- [ ] Comments inside a RON string survive stripping. `//` and `/* */`
+- [x] Comments inside a RON string survive stripping. `//` and `/* */`
       comments elsewhere are gone.
-- [ ] `+ path` keeps a file whose folder is left out.
-- [ ] An embedded table built with a cut list differs from one without
+- [x] `+ path` keeps a file whose folder is left out.
+- [x] An embedded table built with a cut list differs from one without
       it only in what the list names.
-- [ ] The book's chapter is updated (2802), or the completion notes
+- [x] The book's chapter is updated (2802), or the completion notes
       have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated (`shuyi-ship`, editions),
+- [x] The skill pack (`skills/`) is updated (`shuyi-ship`, editions),
       or the completion notes have a `Skills:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -130,5 +131,45 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_embed::cut` reads a cut list and applies it to texts handed in;
+`Table::cut` and `Table::cut_with` apply it as they write a table. The
+rules and why: ADR-0279. The embed crate's fixture builds a table with a
+list (`crates/embed/fixture/demo.cut`), and the export chapter and the
+`shuyi-ship` skill show a demo made this way.
+
+Deviations:
+
+- `Table::cut_with(list, rule)` is added: with `Table::cut` alone, a
+  game's `Rule` could reach a `Plan` but no table.
+- The plan a `Rule` is handed is the list without its rules, so a rule may
+  ask about another file and never comes back to itself.
+- Leave-out and `+` lines take the patterns of `matches` (`*.tmp`) too.
+- Raw strings (`r#"…"#`), names as keys (`[Red, Blue]`) and `#![enable(…)]`
+  lines are read, which the game's version doesn't do.
+- Entries kept each start a line; their own text, and all outside the map
+  or list, is byte for byte the file's, as in the game's version.
+- The `keep file.ron field:` form stays in, past the ticket's split point:
+  it is a dozen lines of the entry filter, finished and tested with it.
+
+Size: 1,512 counted lines, the field form is about a dozen of them, and the
+list, its RON scanner and the table's use of it can't land apart.
+
+Not here: game#1401 also asks for a public filter of a RON file's entries
+by a game's own predicate, and for a file's kept keys to be readable on a
+plan. That text was added to the game's ticket after this one was written,
+and says it waits for Nick's OK. He is asked in this ticket's hand-back.
+
+Game: game#1401
+Follow-ups: none
+
+Checked in the game's code (`crates/content/src/demo_bundle.rs`, its tests
+and `crates/content/demo/bundle.txt`): it has its own cut and calls nothing
+that changed here. No break.
+
+Behaviour: shuyi-embed: `Written::watched` and the `rerun-if-changed` lines
+are the same without a cut list; with one, the list is watched too.
+
+Coordinated: told 2766, 3205, 3251, 3254 and 3387 before the first edit
+(2766: other parts of the book and other skills, no shared file). Not told,
+as the conductor said they have no live worker or are finished: 2323, 2580,
+2794, 3283, 3811, 3848. The rest only wait for their merges.
