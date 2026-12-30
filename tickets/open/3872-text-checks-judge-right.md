@@ -91,7 +91,7 @@ None.
   as unused instead. If not, nothing to do (2351 writes that test so).
 
 **Out (do not do):**
-- Loading packs on the short path (4163 does it).
+- Loading packs on the short path (4163, done).
 - Plural rules and their warnings (4156 does it).
 - Changing a pack's file for the translator.
 
