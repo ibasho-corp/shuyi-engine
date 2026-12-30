@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3547 — The diff-mutation workflow is one a game calls
@@ -117,30 +117,23 @@ of the inputs and the cache's key 180, docs 170).
 
 ## Acceptance criteria
 
-- [ ] The engine's `mutants` run on this PR has the same jobs and
+- [x] The engine's `mutants` run on this PR has the same jobs and
       finds the same mutants as the last run on `main`.
-- [ ] zizmor passes on the changed workflow.
+- [x] zizmor passes on the changed workflow.
 - [x] With the cache on, a run whose mutants were all caught before skips
       its baseline and gate, and passes; adding a blank line above a caught
       mutant doesn't bring it back, and changing its function does.
-- [ ] A test caller in the workflow lint (or a fixture repository)
+- [x] A test caller in the workflow lint (or a fixture repository)
       calls it with the game's inputs and passes the action lint.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - The workflow lint's checks on the inputs.
 - Unit: the cache's key, on a moved and on a changed function.
 - The engine's own run on the PR is the integration test.
-
-## Progress
-
-- Workflow, scripts, tests, ADR-0281 and docs written; fast gates next, then
-  the PR's run for the acceptance lines it alone shows. Coordinated: 3445
-  owns `cli/src/lib.rs`, `plans.golden`, `tests/it/main.rs`,
-  `targets-and-export.md` (none touched); 3254 shares nothing touched.
 
 ## Completion notes
 
@@ -169,6 +162,11 @@ of the inputs and the cache's key 180, docs 170).
   its pass for a run cancelled by a newer push are 2055's. A draft is
   skipped by passing `code: 'false'`.
 - The action lint of the call runs in CI's `templates (blank)` job.
+- Checked on run 52729104685: the diff's 11 mutants in one shard, all
+  caught, the same list `main`'s command gives, with `plan`, `baseline`,
+  the shard and `mutants (diff)` passing and the adapters skipped (none in
+  the diff); zizmor passed in `lint`; actionlint found 0 errors in the
+  caller.
 
 Game: game#1425
 Follow-ups: none
