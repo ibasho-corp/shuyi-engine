@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3393 — The Playdate export reads sounds with `shuyi-sound`
@@ -107,24 +107,24 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The one-page Ogg file bakes to exactly 22,050 samples, in `decode`'s
+- [x] The one-page Ogg file bakes to exactly 22,050 samples, in `decode`'s
       answer and in the baked file's `fact` chunk.
-- [ ] An 8-bit WAV and a 24-bit one with the plain PCM tag bake to the
+- [x] An 8-bit WAV and a 24-bit one with the plain PCM tag bake to the
       samples `WavSource` reads.
-- [ ] A 16-bit WAV and an Ogg file of several pages (`fmt_44k_s.ogg`) bake
+- [x] A 16-bit WAV and an Ogg file of several pages (`fmt_44k_s.ogg`) bake
       to the same bytes as before (a hash taken before the change).
-- [ ] `crates/cli/src` names neither `lewton` nor `hound` outside its
+- [x] `crates/cli/src` names neither `lewton` nor `hound` outside its
       tests.
-- [ ] Guard (AGENTS.md rule 14): a test bakes each kind of WAV and Ogg
+- [x] Guard (AGENTS.md rule 14): a test bakes each kind of WAV and Ogg
       file the corpus has at 44.1 kHz, and compares the samples with
       `read_all` over the source the desktop uses, so a second reader that
       differs fails.
-- [ ] A `Behaviour:` line for shuyi-cli: a short Ogg sound bakes without
+- [x] A `Behaviour:` line for shuyi-cli: a short Ogg sound bakes without
       extra samples, and 8, 24 and 32-bit integer WAVs export.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -133,4 +133,39 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`export::playdate::audio::decode` reads each sound with `shuyi-sound`'s
+`WavSource` or `VorbisSource` and `read_all` under `Limits::DEFAULT`
+(ADR-0273, amending ADR-0063 §9). `FORMAT` is 2. The CLI's own readers and
+`float_to_i16` are gone; `lewton` left its dependencies and `hound` is a
+dev-dependency.
+
+On the old code the one-page Ogg file baked to 22,144 samples (22,050 now),
+and an 8-bit WAV was refused. The CRC-32s of the 16-bit WAV's and
+`fmt_44k_s.ogg`'s baked bytes were taken on the old code and hold.
+
+`crates/cli/src/contract/lint.rs` still writes `lewton` and `hound`: it is
+the list of crates a game's rules may not reach, not a use of them.
+
+Deviations:
+
+- The export now refuses what `shuyi-sound` refuses: a WAV of more than two
+  channels (the old reader averaged them; the desktop doesn't play them) and
+  a file of more than 2^26 frames.
+- 3334, 4801 and 3871 are updated: 3334 now raises `FORMAT` to 3.
+
+The docs: `docs/targets/playdate.md` (*Sound*) says which WAVs.
+
+Guard: `every_wav_and_ogg_bakes_to_what_the_desktop_plays` compares each kind of WAV and each 44.1 kHz Ogg file of the corpus with `read_all` over the desktop's sources
+
+Follow-ups: none
+
+Behaviour: shuyi-cli: `shuyi export playdate` bakes a short Ogg sound without extra samples, and 8, 24 and 32-bit integer WAVs export
+Behaviour: shuyi-cli: `export::playdate::audio::decode`'s errors for a sound that doesn't read are `shuyi-sound`'s texts, a WAV of more than two channels is refused, and the cache folder is `audio-v2`, so every sound is baked again once
+
+Book: none, no chapter of the book says which sound files the Playdate export reads; `docs/targets/playdate.md` does
+
+Skills: none, no schema, template, format or problem code changed
+
+Guides: none, no direction, module or move is added
+
+Game: nothing to adopt, the game calls `jobs`, `bake` and `cache_dir` (`crates/tools/src/playdate_audio.rs`, read on 2026-12-30), whose signatures are unchanged, and its tests write 16-bit WAVs

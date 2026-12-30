@@ -5,6 +5,12 @@ use std::f64::consts::TAU;
 
 use shuyi_assets::audio::{AudioManifest, Bytes, CreditRef, Files, MusicCue, SoundCue};
 
+use std::io::Cursor;
+
+use shuyi_sound::vorbis::VorbisSource;
+use shuyi_sound::wav::WavSource;
+use shuyi_sound::{Limits, Source, read_all};
+
 use super::*;
 
 /// A 440 Hz tone, `len` samples at 44.1 kHz, at half volume.
@@ -244,8 +250,8 @@ fn a_file_it_cannot_play_is_an_error_naming_it() {
         .unwrap()
         .finalize()
         .unwrap();
-    let error = decode("byte.wav", &bytes.into_inner()).unwrap_err();
-    assert!(error.contains("8-bit"), "{error}");
+    // An 8-bit WAV is one the desktop plays, so it bakes (ticket 3393).
+    assert_eq!(decode("byte.wav", &bytes.into_inner()), Ok(Vec::new()));
     let not_ogg = decode("x.ogg", b"not ogg").unwrap_err();
     assert!(not_ogg.starts_with("x.ogg: "), "{not_ogg}");
     let not_wav = decode("x.wav", b"not wav").unwrap_err();
@@ -368,4 +374,150 @@ fn the_bake_is_cached_by_what_the_source_holds() {
     assert_eq!(fs::metadata(&out).unwrap().len(), 60 + BLOCK_BYTES as u64);
     assert!(bake(&[job(b"not wav".to_vec())], &cache, &into).is_err());
     let _ = fs::remove_dir_all(&dir);
+}
+
+/// The sound-parity corpus's Ogg files (ticket 3393).
+const ONE_PAGE: &[u8] =
+    include_bytes!("../../../../../../tools/sound-parity/corpus/fmt_22k_m.ogg");
+const PAGED: &[u8] = include_bytes!("../../../../../../tools/sound-parity/corpus/fmt_44k_s.ogg");
+
+/// The CRC-32 of an Ogg page: polynomial `0x04c11db7`, not reflected, over the
+/// page with its checksum field at 0.
+fn ogg_crc(page: &[u8]) -> u32 {
+    page.iter().fold(0, |crc, &byte| {
+        (0..8).fold(crc ^ (u32::from(byte) << 24), |crc, _| {
+            if crc & 0x8000_0000 == 0 {
+                crc << 1
+            } else {
+                (crc << 1) ^ 0x04c1_1db7
+            }
+        })
+    })
+}
+
+/// [`ONE_PAGE`] (22,050 frames, all on one page) saying it is at 44.1 kHz.
+fn one_page_at_44k() -> Vec<u8> {
+    let mut bytes = ONE_PAGE.to_vec();
+    // The identification header's rate, in the first page, which is its
+    // 27-byte header, one segment length and the 30-byte packet.
+    bytes[40..44].copy_from_slice(&SAMPLE_RATE.to_le_bytes());
+    let page = 28 + usize::from(bytes[27]);
+    bytes[22..26].fill(0);
+    let crc = ogg_crc(&bytes[..page]);
+    bytes[22..26].copy_from_slice(&crc.to_le_bytes());
+    bytes
+}
+
+/// What the desktop plays of `bytes`, mixed to mono: the adapters' own reading.
+fn played(mut source: impl Source) -> Vec<i16> {
+    let channels = source.format().channels.count();
+    let pcm = read_all(&mut source, &Limits::DEFAULT).unwrap();
+    mono(pcm.samples(), channels)
+}
+
+#[test]
+fn an_ogg_file_of_one_page_of_sound_bakes_to_where_it_ends() {
+    let bytes = one_page_at_44k();
+    let samples = decode("one.ogg", &bytes).unwrap();
+    assert_eq!(samples.len(), 22_050);
+    assert_eq!(u32_at(&adpcm_wav(&samples), 48), 22_050);
+}
+
+/// A WAV of `bits`-bit samples (`float` for 32-bit floats) at 44.1 kHz.
+fn wav_of(bits: u16, float: bool, channels: u16) -> Vec<u8> {
+    let spec = hound::WavSpec {
+        channels,
+        sample_rate: SAMPLE_RATE,
+        bits_per_sample: bits,
+        sample_format: if float {
+            hound::SampleFormat::Float
+        } else {
+            hound::SampleFormat::Int
+        },
+    };
+    let mut bytes = Cursor::new(Vec::new());
+    let mut writer = hound::WavWriter::new(&mut bytes, spec).unwrap();
+    // The whole range of the width, in steps that fill its low bits too.
+    let full = 1i64 << (bits - 1);
+    for i in 0..600i64 {
+        let value = (i * (full / 97 + 1)) % (2 * full) - full;
+        let value = i32::try_from(value).unwrap();
+        match (float, bits) {
+            (true, _) => {
+                #[allow(clippy::cast_precision_loss)]
+                let s = value as f32 / full as f32 * 1.5;
+                writer.write_sample(s).unwrap();
+            }
+            (false, 8) => writer.write_sample(i8::try_from(value).unwrap()).unwrap(),
+            (false, _) => writer.write_sample(value).unwrap(),
+        }
+    }
+    writer.finalize().unwrap();
+    bytes.into_inner()
+}
+
+/// The guard against a second reader (AGENTS.md rule 14): each kind of WAV, and
+/// each Ogg file of the corpus at 44.1 kHz, bakes to the samples the desktop's
+/// adapters read.
+#[test]
+fn every_wav_and_ogg_bakes_to_what_the_desktop_plays() {
+    for (bits, float) in [(8, false), (16, false), (24, false), (32, false), (32, true)] {
+        for channels in [1, 2] {
+            let bytes = wav_of(bits, float, channels);
+            let name = format!("{bits}-{float}-{channels}.wav");
+            let source = WavSource::new(&bytes[..], &Limits::DEFAULT).unwrap();
+            assert_eq!(decode(&name, &bytes), Ok(played(source)), "{name}");
+        }
+    }
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/sound-parity/corpus");
+    let mut seen = 0;
+    let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(corpus)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ogg" || ext == "wav"))
+        .map(|path| (path.display().to_string(), fs::read(&path).unwrap()))
+        .collect();
+    files.push(("one.ogg".to_owned(), one_page_at_44k()));
+    for (name, bytes) in files {
+        let want = if Path::new(&name).extension().is_some_and(|ext| ext == "wav") {
+            let source = WavSource::new(&bytes[..], &Limits::DEFAULT).unwrap();
+            (source.format().rate == SAMPLE_RATE).then(|| played(source))
+        } else {
+            let source = VorbisSource::new(&bytes[..], &Limits::DEFAULT).unwrap();
+            (source.format().rate == SAMPLE_RATE).then(|| played(source))
+        };
+        if let Some(want) = want {
+            assert_eq!(decode(&name, &bytes), Ok(want), "{name}");
+            seen += 1;
+        }
+    }
+    // `fmt_44k_s`, `intro_loop`, `long`, two music files and the one made here.
+    assert!(seen >= 6, "{seen}");
+}
+
+/// A 16-bit WAV and an Ogg file of several pages bake to the bytes they did
+/// before the export read them with the adapters: CRC-32s taken then.
+#[test]
+fn a_16_bit_wav_and_a_paged_ogg_bake_to_the_bytes_they_did() {
+    let samples: Vec<i16> = (0..10_000i32)
+        .map(|i| i16::try_from(i * 331 % 30_000 - 15_000).unwrap())
+        .collect();
+    let hash = |name, bytes: &[u8]| crc32fast::hash(&adpcm_wav(&decode(name, bytes).unwrap()));
+    assert_eq!(hash("a.wav", &pcm_wav(&samples, 2)), 0xe9b3_d7c4);
+    assert_eq!(hash("a.ogg", PAGED), 0xc726_c5f1);
+}
+
+#[test]
+fn a_damaged_ogg_file_is_an_error_never_a_panic() {
+    // Cut inside each header, and every byte of the setup header's page flipped.
+    for cut in [0, 4, 27, 60, 200, 1000] {
+        let error = decode("cut.ogg", &PAGED[..cut]).unwrap_err();
+        assert!(error.starts_with("cut.ogg: "), "{error}");
+    }
+    for at in (0..PAGED.len()).step_by(53) {
+        let mut bytes = PAGED.to_vec();
+        bytes[at] ^= 0xff;
+        // An error or samples; a panic fails the test.
+        let _ = decode("flipped.ogg", &bytes);
+    }
 }

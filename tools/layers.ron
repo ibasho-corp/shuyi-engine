@@ -282,11 +282,12 @@
             // The tools run headless, in CI and for agents (ADR-0005 §1):
             // never `shuyi-app`, and no device. The two audio readers are
             // on the list because a game's rules must never reach them; the
-            // export reads a game's files with them at build time, and
-            // plays nothing (ADR-0063).
+            // export reads a game's files at build time through
+            // `shuyi-sound`'s adapters, which reach them, and plays nothing
+            // (ADR-0063, ADR-0270).
             // `shuyi-embed` writes the template, the targets and the skill
             // pack it embeds (`build.rs`).
-            engine: ["shuyi-core", "shuyi-assets", "shuyi-ui", "shuyi-platform", "shuyi-alloc-count", "shuyi-embed"],
+            engine: ["shuyi-core", "shuyi-assets", "shuyi-ui", "shuyi-platform", "shuyi-alloc-count", "shuyi-embed", "shuyi-sound"],
             outside: Any,
             devices: false,
             readers: ["lewton", "hound"],
