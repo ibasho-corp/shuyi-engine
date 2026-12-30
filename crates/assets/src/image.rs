@@ -20,6 +20,9 @@
 //! its own feature (`jpeg`, `webp`, `qoi`, `jpeg-xl`):
 //! `Jpeg` and `JpegInfo`, and so on. [`Formats::standard`] registers
 //! those whose feature is on, so the table sizes their files.
+//!
+//! A tool that imports a picture cuts, copies, mirrors and recolours its
+//! pixels with the edits of [`edit`].
 use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +41,7 @@ use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, read_now};
     feature = "jpeg-xl"
 ))]
 mod codecs;
+pub mod edit;
 #[cfg(feature = "jpeg")]
 pub use codecs::{Jpeg, JpegInfo};
 #[cfg(feature = "jpeg-xl")]
