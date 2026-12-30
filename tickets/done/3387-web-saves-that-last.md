@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3387 — Web saves that last
@@ -47,7 +47,7 @@ None.
 - Q3 [technical] (needs Q1) How does the loader await IndexedDB? | default: it reads the store before starting the wasm | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] What are the setting's and the facts' names? | default: `PERSIST_STORAGE`, `storage_used`, `storage_quota` | settled by agent: Scope, *Settled by the cold read*
 - Q5 [technical] (needs Q3) How does an async write survive `pagehide`? | default: the transaction starts synchronously in the event | settled by agent: Scope, *Settled by the cold read*
-- Q6 [fact] Does CI have a headless browser for the 10 MB check? | default: no; a manual check | settled by agent: Scope, *Settled by the cold read*
+- Q6 [fact] Does CI have a headless browser for the 10 MB check? | default: no; a manual check | settled by doc: it does, `tools/web-check/js-tests` (3598, `crates/cli/web/README.md`, *Checked in CI*)
 
 ## Scope
 
@@ -85,7 +85,7 @@ None.
   - The page's loader opens and reads the whole IndexedDB store into the cache before it starts the wasm, so the first frame's reads are synchronous.
   - The setting is `GameData::PERSIST_STORAGE: bool = true`; the facts are `storage_used` and `storage_quota`, in bytes, in `ctx.platform` (ADR-0060).
   - The flush starts its IndexedDB transaction synchronously inside the event, writing the cached values; a browser that kills the page mid-write keeps the last committed transaction.
-  - CI has no headless browser for this: the 10 MB check is manual, and its result goes in the completion notes.
+  - The plugin's cases, the 10 MB one among them, run in CI's headless Chromium (`tools/web-check/js-tests`, 3598); a whole web build is checked by hand.
 
 **Out (do not do):**
 - Cloud sync (2607).
@@ -110,15 +110,15 @@ of the keys (steps 3–4) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] A 10 MB value saves and loads on the web build (a manual browser check in the completion notes, or a headless one if CI has one).
-- [ ] The keys move from `localStorage` once and only once (a test over a fake JS side).
-- [ ] A forced quota error from `localStorage` moves the store to IndexedDB and the write succeeds.
-- [ ] `persist()` is called at most once per profile, and never with the setting off.
-- [ ] The `shuyi-cli` test that keeps the JS plugin and Rust in step passes with the new `VERSION`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A 10 MB value saves and loads on the web build (a manual browser check in the completion notes, or a headless one if CI has one).
+- [x] The keys move from `localStorage` once and only once (a test over a fake JS side).
+- [x] A forced quota error from `localStorage` moves the store to IndexedDB and the write succeeds.
+- [x] `persist()` is called at most once per profile, and never with the setting off.
+- [x] The `shuyi-cli` test that keeps the JS plugin and Rust in step passes with the new `VERSION`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -129,6 +129,52 @@ of the keys (steps 3–4) into a new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- **`storage.js`** (version 2) keeps saves in `localStorage` until a value is
+  over 1 MB or `localStorage` is full, then moves the game's keys to
+  IndexedDB, once, in one transaction with a marker. Its cache is read before
+  the game starts, writes start their transaction in the call, and the page's
+  hide and close start what waits. The layout and the rules:
+  [ADR-0278](../../docs/adr/0278-web-saves-move-to-indexeddb-when-they-outgrow-localstorage.md).
+- **`LocalStorage::write`** (Rust) asks for the move and writes again.
+- **`navigator.storage.persist()`** is asked at the first write, once for the
+  site, and logged; `GameData::PERSIST_STORAGE = false` turns it off.
+  `PlatformFacts::storage_used` and `storage_quota` hold
+  `navigator.storage.estimate()`'s answer, also logged.
+- **Tests:** the move, its triggers and its failures over the fake
+  (`local_storage.rs`), and nine cases of `storage.js` in a real browser
+  (`tools/web-check/js-tests`): 10 MB written and loaded by the next page,
+  the move once and only once, a forced quota error, a page closed before
+  the old keys were cleared, a refused transaction told and tried again,
+  IndexedDB missing or never answering, and the persist question once.
+- **By hand**, on Hello, Grid's release web build (at 8868937ee) with a
+  throwaway 10 MB write in `main`, in the desktop app's browser: the first
+  page wrote it, the next read back 10,485,760 bytes, equal, and the game ran.
+  `localStorage` held only the marker, and the browser's answer to the persist
+  question ("refused", on localhost) was logged and kept. A release build
+  logs no `info` line of Rust's, so the storage's use shows in a debug build's
+  log.
+
+Deviations:
+- **Saves this page can't read are an error**, not in the ticket: when
+  IndexedDB doesn't open, or another tab moved the saves, a read answered "no
+  save" would have let a game start over and write over them. The marker is
+  therefore in `localStorage` too.
+- Q6's settled fact was wrong: CI has had a headless browser since 2019 and
+  JS tests since 3598, so the 10 MB check runs there as well as by hand.
+- `PERSIST_STORAGE` is a constant of `GameData`, as the ticket settled, so a
+  game on the short path (`BasicGame`), whose data is the engine's, always
+  asks. No ticket: no game has asked to turn it off.
+- Past the **Split:** point of 1,000 lines: the IndexedDB part was finished
+  and tested before the count passed it, and the setting, the version and the
+  error codes are shared by both halves.
+
+Behaviour: shuyi-app: a web game's saves move to IndexedDB, once, when a value is over 1 MB or `localStorage` is full, where the write failed before; a build made before this one no longer sees them
+Behaviour: shuyi-app: a web build asks the browser to keep the site's storage at its first write (Firefox asks the player), unless `GameData::PERSIST_STORAGE` is `false`
+Behaviour: shuyi-app: the web's storage errors say "the browser's storage is full" and "the browser's storage failed" for "localStorage is full" and "localStorage failed"; "localStorage is turned off or blocked in this browser" stays
+Behaviour: shuyi-app: the web shell's `index.html` starts the game through `shuyi_storage_ready`; a page of a game's own must do the same, or a moved game's first reads can answer an error
+No break: the constant, the two facts and `with_storage_usage` are additions. The game's code was searched for `localStorage is`, `localStorage` and `shuyi_fetch_pack`: its one constant of an error's text (`REFUSED`, `crates/ui/tests/it/save.rs`) is the text that stays.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: 3254, 2766, 2794, 3251, 3283 (each adds beside this one in `ctx.rs`, `saves-and-settings.md` or `book-budget.ron`; whoever lands second merges `main`)
+Coordinated: 3205 (told, no overlap named)
+Coordinated: 2314 and 4630 only wait, not told (one line each in `saves-and-settings.md`)
+Follow-ups: 4743 (a flaky test of `shuyi-cli` met on the way, not of this change)
