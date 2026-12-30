@@ -217,6 +217,24 @@ pub trait GameData: Debug + Sized + 'static {
         Self::Voice::default()
     }
 
+    /// The language whose voice clips play, from the player's settings and
+    /// the language text is shown in ([`Ctx::effective_lang`]): a game may
+    /// follow the text, or keep a setting of its own for the voices. The
+    /// platform asks each frame, and reads that language's voice folder
+    /// when the answer changes: the voice playing stops, and the clips
+    /// loaded ahead are let go. Without a folder for it the wider
+    /// language's is read (`pt` for `pt-BR`), never the source language's
+    /// unless the game names it; without any, the game has no voices.
+    /// `None`, the default, plays the one folder the game gives its
+    /// backend.
+    fn voice_lang(
+        &self,
+        _settings: &Settings<Self::Settings>,
+        _shown: &LangCode,
+    ) -> Option<LangCode> {
+        None
+    }
+
     /// The clips that may be played, from the text of the voice manifest
     /// the platform read: those whose line still says what they say. `Err`
     /// says why the manifest can't be used. By default the game has no
@@ -1342,6 +1360,30 @@ impl<G: GameData> Ctx<G> {
                 Playable::default()
             }
         };
+    }
+
+    /// Takes the voice manifest of another language in place of the one
+    /// there is, or `None` when it has no voices: the voice playing stops
+    /// and the clips loaded ahead or kept are let go, as they are the
+    /// other language's. A screen that keeps a set names it again
+    /// ([`keep_voices`](Self::keep_voices)).
+    pub fn replace_voice_manifest(&mut self, source: Option<&str>) {
+        if self.has_voices() {
+            self.audio.stop_voice();
+            self.audio.preload_voices(Vec::new());
+            self.audio.keep_voices(Vec::new());
+        }
+        self.voices = Playable::default();
+        if let Some(source) = source {
+            self.set_voice_manifest(source);
+        }
+    }
+
+    /// The language the game wants its voices in now
+    /// ([`GameData::voice_lang`]); `None` for the one folder it gives its
+    /// backend.
+    pub fn voice_lang(&self) -> Option<LangCode> {
+        self.game.voice_lang(&self.settings, self.effective_lang())
     }
 
     /// The clip `line` would play now, if voices are on and it has one

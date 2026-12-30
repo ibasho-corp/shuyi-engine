@@ -441,6 +441,15 @@ impl<G: GameData> Harness<G> {
         self
     }
 
+    /// Hands the game the text of a voice manifest from the next frame on,
+    /// or `None` for no voices, as a backend does when the language the game
+    /// wants its voices in ([`Ctx::voice_lang`]) changes: the voice playing
+    /// stops ([`App::set_voice_manifest`]).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) -> &mut Self {
+        self.app.set_voice_manifest(manifest);
+        self
+    }
+
     /// Makes no music ever sound, as when the music files are missing:
     /// [`Ctx::music_clock`] stays `None`.
     pub fn without_music(&mut self) -> &mut Self {

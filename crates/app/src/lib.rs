@@ -234,6 +234,7 @@ mod sessions;
 #[cfg(not(target_arch = "wasm32"))]
 mod start_check;
 pub mod storage;
+mod voice_folder;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
 #[cfg(all(
@@ -280,6 +281,7 @@ pub use crate::pack_file::{
     OpenedPack, PACK_EXTENSION, PackFileError, pack_beside_program, pack_file_name,
 };
 pub use crate::recipient::recipient;
+use crate::voice_folder::VoiceFolder;
 
 /// The web has no folders to watch.
 #[cfg(target_arch = "wasm32")]
@@ -429,7 +431,9 @@ pub use shuyi_platform::WindowIcon as Icon;
 pub struct VoiceFiles {
     /// The folder beside the game, e.g. `voice`.
     pub folder: &'static str,
-    /// The script's language, whose folder is read, e.g. `en`.
+    /// The language whose folder is read, e.g. `en`, for a game that names
+    /// none (`GameData::voice_lang`); one that does plays from that
+    /// language's folder in [`folder`](Self::folder) instead.
     pub lang: &'static str,
     /// The manifest's file name in that folder, e.g. `voice.ron`.
     pub manifest: &'static str,
@@ -669,6 +673,7 @@ async fn run<G: GameData>(
     crash::install(config.crash, move || crash_storage.open());
     let panic_at = crash::panic_at_frame(config.crash);
     let records_play = config.crash.records_play();
+    let mut voices = VoiceFolder::new(config.voices);
     let mut platform = Macroquad::new(&mut config, facts, storage_at.clone(), &opened);
     let mut app = App::new(start);
     app.set_log_filter(log_filter);
@@ -724,9 +729,11 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
+        if let Some(dir) = voices.follow(&mut app) {
+            platform.set_voice_dir(dir);
+        }
         if !platform.started() {
-            let voice_dir = voice_dir.as_deref().unwrap_or_default();
-            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
+            start_loaded(&mut app, &mut platform, &config.sounds, voices.dir()).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.

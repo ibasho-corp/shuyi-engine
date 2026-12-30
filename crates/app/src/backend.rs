@@ -246,6 +246,11 @@ impl Macroquad {
         self.started = true;
     }
 
+    /// Plays voice clips from the folder `dir` from now on.
+    pub(crate) fn set_voice_dir(&mut self, dir: &str) {
+        self.sound.set_voice_dir(dir.to_owned());
+    }
+
     /// Asks the browser about every sound file the loaded `game` names that
     /// needs its word before a library reads it, all together. The answers
     /// take frames: [`sounds_pending`](Self::sounds_pending) until they are in.

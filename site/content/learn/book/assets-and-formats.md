@@ -332,27 +332,29 @@ over the target's plain one, since the words matter more.
 
 A language's voice clips sit in its voice folder, one per dialogue line, listed in its
 manifest (`voice::from_source`), and its cast says which voice says each speaker's lines
-(`voice::cast_from_source`). Whatever makes the clips, a speech program or an actor in a
-booth, is the game's own tool, and the engine tells that tool what to do:
-`voice::plan::plan` takes the dialogue, the scenes to voice, the cast and the manifest's
-clips, with three answers only the game knows: which clips a line needs (one, one per
-variant, or none for a reply nobody says aloud), the words a clip says, and whether a
-generated clip's voice changed (its sample was redone, say). It gives back every clip
-wanted, with the line before it, and which to make and why (`Why::Missing`, `Words`,
-`Direction`, `Recast`, or the tool's own reason), which a person must record again, which
-to delete, and which lines no voice is cast to say. A clip of a scene that isn't voiced is
-kept while its line is there. `voice::plan::recording_script(&plan, "guide")` lists one
-voice's lines in script order, for a recording session. It reads and writes no file, so
-the tool loads the files, plans, and does the work.
+(`voice::cast_from_source`). The clips come from the game's own tool, and the engine tells
+that tool what to do: `voice::plan::plan` takes the dialogue, the scenes to voice, the cast
+and the manifest's clips, with three answers only the game knows: which clips a line needs
+(one, one per variant, or none), the words a clip says, and whether a generated clip's
+voice changed (its sample was redone, say). It gives back every clip wanted, with the line
+before it, and which to make and why (`Why::Missing`, `Words`, `Direction`, `Recast`, or
+the tool's own reason), which a person must record again, which to delete, and which lines
+no voice is cast to say. A clip of a scene that isn't voiced is kept while its line is
+there. `voice::plan::recording_script(&plan, "guide")` lists one voice's lines in script
+order. It reads and writes no file.
 
 The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
-separate program on your machine, once a clip, copying each voice from a sample. A cast
-for it is a `Cast<VoiceSettings>`, each voice's settings its sample and the sample's
-words. Your game's tools give it the folder, the cast and the plan's wanted clips
-(`GameTools::voices`, built with `GameVoices::from_plan`); it makes the clips whose words,
-direction or voice changed, keeps a record beside them (`made.ron`), and writes the
-manifest the game plays from. `shuyi voice setup` installs the model first, outside the
-game, once you say yes to its download; nothing of it goes into the game.
+separate program on your machine, copying each voice from a sample. A cast for it is a
+`Cast<VoiceSettings>`, each voice's settings its sample and the sample's words. Your
+game's tools give it its work (`GameTools::voices`, built with `GameVoices::from_plan`);
+it makes the clips that changed, keeps a record beside them (`made.ron`), and writes the
+manifest the game plays from. `shuyi voice setup` installs the model first, once you say
+yes to its download; nothing of it goes into the game.
+
+With a folder per language (`voice/en`, `voice/fr`), `GameData::voice_lang` says which one
+plays, from the settings and the language shown. A changed answer stops the voice, and the
+next line comes from the new folder. `pt-BR` falls back to `pt`; a language with no folder
+is silent.
 
 ## Models from Blender
 

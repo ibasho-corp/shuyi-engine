@@ -343,6 +343,43 @@ fn preload_lists_the_playable_clips_in_script_order() {
     assert!(c.audio.pending().is_empty(), "nothing playable: no request");
 }
 
+/// Another language's manifest in place of the one there is: the voice
+/// stops and what was loaded ahead is let go; with none, nothing had to.
+#[test]
+fn a_replaced_manifest_lets_the_old_languages_voices_go() {
+    let mut c = ctx();
+    let lines = c.game.lines();
+    let first = c.game.manifest(&[(0, "Only")]);
+    let second = c.game.manifest(&[(1, "Only")]);
+    c.replace_voice_manifest(Some(&first));
+    assert!(c.has_voice(&lines[0]));
+    assert!(c.audio.pending().is_empty(), "there were none");
+    let let_go = [
+        AudioRequest::StopVoice,
+        AudioRequest::PreloadVoices { lines: vec![] },
+        AudioRequest::KeepVoices { lines: vec![] },
+    ];
+    c.replace_voice_manifest(Some(&second));
+    assert_eq!(c.audio.take(), let_go);
+    assert!(!c.has_voice(&lines[0]) && c.has_voice(&lines[1]));
+    c.replace_voice_manifest(None);
+    assert_eq!(c.audio.take(), let_go);
+    assert!(!c.has_voices());
+    let found = c.take_warnings();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// The game answers from the settings and the language text is shown in.
+#[test]
+fn the_voices_language_is_the_games_answer() {
+    let mut c = ctx();
+    assert_eq!(c.voice_lang(), None);
+    c.game.voice_lang = |settings, shown| (settings.game.speed == 7).then(|| shown.clone());
+    assert_eq!(c.voice_lang(), None);
+    c.preview_settings(|s| s.game.speed = 7);
+    assert_eq!(c.voice_lang().as_ref(), Some(c.effective_lang()));
+}
+
 /// Acceptance (3213): the kept set leaves out unplayable lines, is sent
 /// even empty (it lets the clips go), and isn't sent with voices off.
 #[test]

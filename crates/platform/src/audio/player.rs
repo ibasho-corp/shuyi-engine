@@ -1064,6 +1064,12 @@ impl<B: Backend> Player<B> {
         self.voices.stop_all(backend, &mut self.abandoned);
     }
 
+    /// Looks for voice clips in `voice_dir` from now on (another language's
+    /// folder): the voice playing stops, and the clips loaded are let go.
+    pub fn set_voice_dir(&mut self, backend: &mut B, voice_dir: String) {
+        self.voices.set_dir(backend, voice_dir, &mut self.abandoned);
+    }
+
     /// Sets how fast sound `cue` plays from its next play, in 16.16 fixed
     /// point ([`RATE_ONE`] as recorded). On a backend without a rate it plays
     /// as recorded, and the log says so once.
@@ -1150,6 +1156,14 @@ impl<B: Backend> PlayerDevice<B> {
     /// The game has loaded: `player` plays from now on.
     pub fn set_player(&mut self, player: Player<B>) {
         self.player = Some(player);
+    }
+
+    /// Looks for voice clips in `voice_dir` from now on
+    /// ([`Player::set_voice_dir`]); nothing before the game has loaded.
+    pub fn set_voice_dir(&mut self, voice_dir: String) {
+        if let Some(player) = &mut self.player {
+            player.set_voice_dir(&mut self.backend, voice_dir);
+        }
     }
 
     /// Says the player's problems in the backend's log.
@@ -2662,6 +2676,8 @@ mod tests {
             Millis(2000),
         );
         assert_eq!(device.voice_playing(Millis(2000)), Some("a.ogg"));
+        device.set_voice_dir("voice/fr".to_owned());
+        assert_eq!(device.voice_playing(Millis(2000)), None, "let go");
         device.backend_mut().calls();
         device.suspend();
         let said = device.backend_mut().calls();
