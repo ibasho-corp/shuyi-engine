@@ -61,10 +61,10 @@ None.
 
 - Q1 [fact] Are 2110, 2351, 2353 and 3001 done? | default: only 3001 | settled by doc: tickets/open and tickets/done on 2026-12-28 (3001 is done, the other three are open: the *if not* branch of each clause holds)
 - Q2 [technical] Where does the glyph scale live, as `ConsoleSpec` is exhaustive and games build it by literal? | default: on `GlyphBuffer`, readable from `Ctx` too, with `ConsoleSpec` unchanged | settled by agent: *Progress*, *Design*
-- Q3 [technical] Which is "the toy game", `crates/ui/src/toy.rs` or `examples/hello-grid`? | default: hello-grid offers the two sizes a player sees (row, snapshots, capture), and the toy gets a knob for unit tests | open
-- Q4 [technical] (needs Q3) How do hello-grid's screens fit scale 2, where its 48x24 console leaves 24x12 cells? | default: lay them out from the buffer (wrapped or shorter help, a narrower text box), held by the check | open
-- Q5 [technical] What does "3001's text check runs at every offered size" need? | default: every size is a whole multiple of the first, so a doc line (`text_px` is the smallest size offered) and a small test in `crates/cli/src/contract/target/tests.rs`, recorded as a deviation | open
-- Q6 [technical] Does the options screen leave the row out when the game offers one size? | default: yes, as on a one-bit screen | open
+- Q3 [technical] Which is "the toy game", `crates/ui/src/toy.rs` or `examples/hello-grid`? | default: hello-grid offers the two sizes a player sees (row, snapshots, capture), and the toy gets a knob for unit tests | settled by agent: `crates/ui/src/toy.rs` (*Progress*, *The toy*); this ticket's Scope says "the toy's `en.ron`" for it
+- Q4 [technical] (needs Q3) How do hello-grid's screens fit scale 2, where its 48x24 console leaves 24x12 cells? | default: lay them out from the buffer (wrapped or shorter help, a narrower text box), held by the check | settled by agent: they don't have to, hello-grid keeps one size (*Progress*, *The toy*)
+- Q5 [technical] What does "3001's text check runs at every offered size" need? | default: every size is a whole multiple of the first, so a doc line (`text_px` is the smallest size offered) and a small test in `crates/cli/src/contract/target/tests.rs`, recorded as a deviation | settled by agent: the default
+- Q6 [technical] Does the options screen leave the row out when the game offers one size? | default: yes, as on a one-bit screen | settled by agent: the default
 
 ## Scope
 
@@ -140,6 +140,10 @@ None.
   comparison): 2376 (parked), after this ticket and 2333, reusing
   this ticket's new buffer for a new console size and 2333's `place`.
 
+**Estimated size:** about 1,900 lines (code 900, tests 750, docs 250).
+
+**Split:** past 1,000 lines, split off the check (step 4, with `glyph_buffer/lost.rs` and the toy's second size) into a new ticket; the setting, the switch and the renderers stay.
+
 ## Implementation steps
 
 1. Read `ConsoleSpec`, `GlyphBuffer::new`, `GameData`, `Settings` and the
@@ -183,12 +187,60 @@ None.
 
 ## Progress
 
-- Step 1 (reading) is done; no code is written, and no build, test or gate
-  has run. The branch holds only this file's change. **Next: step 2**,
-  after settling Q3 to Q6 and writing the size estimate (this ticket is
-  in `tools/unestimated-tickets.txt`: take it off with the estimate).
+- `origin/main` (with 4161 and 3230) and 4630's branch are merged in. The
+  PR opens as a draft, `Waits on: #1182 (builds-on)` in its body.
+- Step 1 (reading) is done, and Q3 to Q6 are settled.
+- Step 2 is begun, its first two parts written with their tests, which
+  pass, as do all of `cargo test -p shuyi-ui --lib` and the ticket lint.
+  No other crate's tests and no gate have run.
+  - **Clippy fails, fix first:** `large_enum_variant` on
+    `shuyi_platform::headless::Presented`. `GlyphBuffer`'s two new fields
+    (`glyph_scale`, `lost`) make its `Game` variant 247 bytes against 32,
+    past the lint's difference of 200, and there was next to no room
+    before. The buffer must not grow: put both behind a pointer it already
+    has (`whole` or `runs`), keeping `lost` out of `PartialEq`, a watched
+    buffer's notes across `clear`, and no allocation at scale 1 unwatched.
+    Don't allow the lint. `cargo clippy -p shuyi-platform` shows it;
+    `shuyi-ui` itself has no warning.
+  - `frame/console/text_size.rs`: `TextSize::new(label, glyph_scale)`, and
+    `TextSize::on(first) -> (ConsoleSpec, u8)`, the one place that works
+    out the scaled console. It lowers a scale at which no cell fits.
+  - `GlyphBuffer::with_glyph_scale` and `glyph_scale()`. **Nothing reads
+    the scale yet**, though its doc comment says what it scales.
+  - `glyph_buffer/lost.rs`: `watch_lost_text`, `lost_text() ->
+    &[LostText]`, `cut_text` and `cut_styled`, for the check.
+    `print_with` and `print_styled` note text past an edge. **No caller
+    of `draw::cut` or `StyledText::cut` uses `cut_text` or `cut_styled`
+    yet**: `draw.rs` (`panel`, `print_centered`, `print_cut`),
+    `screens.rs` (two), `key_bindings/glyph.rs`,
+    `dialogue/preview/glyph.rs`.
+- **Next:** the rest of step 2: `GameData::text_sizes`,
+  `Settings::text_size` (the field, `Default`, `Record`, `write`, `read`
+  in `settings/saved.rs`), `OptionRow::text_size()`, `Ctx::glyph_scale()`.
+  Then step 3 (`Game`, the renderers, caps, runs), 4, 5 and 6.
+- Not run yet: `cargo xtask adrs-for` on the files edited, and
+  `cargo xtask api` (`TextSize::new` and `LostText` are public). Not read
+  yet: 2314's `RowValue` on `origin/t2314-option-rows-for-an-enum-setting`,
+  for the note on what the second to land changes.
 
-**Design** (from the reading, not yet tried in code):
+**The toy** (Q3, Q4; not yet tried in code): the toy's console is 40x20,
+so scale 2 would leave 20x10, and hello-grid's 48x24 leaves 24x12: both
+too small for the engine's options and key bindings screens. A knob of
+the toy gives it an 80x40 console with sizes 1 and 2, whose second size
+is the 40x20 its screens are laid out for. Without the knob it offers one
+size, so no snapshot changes; hello-grid isn't touched.
+
+**The check:** `check_text_sizes(start: impl Fn() -> Harness<G>, stops:
+&[Stop<G>])`, not the Scope's `&mut Harness` (a deviation, to share
+2353's `Stop` and its fresh start for each walk). For each stop and size:
+a fresh Harness, the size set, `reach`, a finding if another screen is on
+top, then the frame's `lost_text` and its runs with `TextRun::cut`. The
+key comes from matching the text with `Lang::texts`, whose messages have
+placeholders. `lines_at_longest` needs a box width the screens keep
+private, so a text box too wide shows as text past an edge instead: a
+second deviation.
+
+**Design** (from the reading; only the parts named above are in code):
 
 - `GlyphBuffer` gets `glyph_scale: u8` (1 by default; 0 counts as 1), a
   builder and a getter, carried in its hand-written `Clone` and
@@ -219,9 +271,8 @@ None.
   allocate nothing (4119).
 - One-bit: always the first console at scale 1; `OptionsScreen::rows`
   drops the row beside Fullscreen.
-- `Settings` has a `pub(crate)` field, so a new field breaks no game. Its
-  `()` saved form is `EngineOnly` in `settings.rs`; the toy and
-  hello-grid each have their own (`File`).
+- `Settings` has a `pub(crate)` field, so a new field breaks no game. The
+  engine saves its own settings since 4161, in `settings/saved.rs`.
 - The capture: one more entry in the loop of
   `crates/app/examples/render_card.rs`, which CI's `render` job already
   runs, so `ci.yml` needs no change.

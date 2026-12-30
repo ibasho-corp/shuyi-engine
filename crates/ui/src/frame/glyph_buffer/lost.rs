@@ -1,0 +1,220 @@
+//! The text a frame had no room for ([`LostText`]): printed past the
+//! buffer's edge, or cut to its box. A buffer notes it only while something
+//! watches ([`GlyphBuffer::watch_lost_text`]), as a test that every screen
+//! fits does; a frame that is only shown notes nothing.
+
+use crate::prelude::*;
+
+use shuyi_assets::lang::text_width;
+
+use super::GlyphBuffer;
+use crate::frame::draw::cut;
+use crate::text::StyledText;
+
+/// Text some of which a frame doesn't show, because it was printed past
+/// the buffer's edge or cut to the cells it had.
+#[derive(Clone, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
+pub struct LostText {
+    /// The whole text, as it was printed or before it was cut.
+    pub text: String,
+    /// The column it starts in, past the buffer's edge too.
+    pub x: i32,
+    /// The row it is on, past the buffer's edge too.
+    pub y: i32,
+}
+
+/// What a buffer noted, or `None` while nothing watches. Never part of what
+/// the frame shows, so two frames that look the same are equal whatever
+/// theirs. Boxed, as every frame is moved about.
+#[derive(Clone, Debug, Default)]
+#[expect(
+    clippy::box_collection,
+    reason = "a pointer in a buffer that is moved about, and none in a game"
+)]
+pub(super) struct Lost(Option<Box<Vec<LostText>>>);
+
+impl PartialEq for Lost {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Lost {
+    /// Whether something watches.
+    pub(super) fn is_watched(&self) -> bool {
+        self.0.is_some()
+    }
+}
+
+/// Whether `text` says something: a frame's lines and marks past an edge
+/// are no text lost.
+fn has_words(text: &str) -> bool {
+    text.chars().any(char::is_alphanumeric)
+}
+
+impl GlyphBuffer {
+    /// Notes the text it has no room for from now on
+    /// ([`lost_text`](Self::lost_text)), forgetting what it noted, or no
+    /// longer does. A new buffer doesn't.
+    pub fn watch_lost_text(&mut self, on: bool) {
+        self.lost = Lost(on.then(Box::default));
+    }
+
+    /// Whether it notes the text it has no room for.
+    pub fn watches_lost_text(&self) -> bool {
+        self.lost.is_watched()
+    }
+
+    /// The text noted since [`watch_lost_text`](Self::watch_lost_text), in
+    /// the order it was drawn: printed past an edge
+    /// ([`print`](Self::print) and its like), or cut to its cells
+    /// ([`cut_text`](Self::cut_text) and what cuts with it). Only text with
+    /// a letter or a digit in it. A text run says itself whether it is
+    /// [cut](super::TextRun::cut).
+    ///
+    /// ```
+    /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rgb};
+    /// let (white, black) = (Rgb::new(255, 255, 255), Rgb::new(0, 0, 0));
+    /// let mut buf = GlyphBuffer::new(8, 1, Cell::new(' ', white, black));
+    /// buf.watch_lost_text(true);
+    /// buf.print(0, 0, "Options", white, black);
+    /// assert!(buf.lost_text().is_empty());
+    /// buf.print(4, 0, "Options", white, black);
+    /// assert_eq!(buf.lost_text()[0].text, "Options");
+    /// ```
+    pub fn lost_text(&self) -> &[LostText] {
+        self.lost.0.as_deref().map_or(&[], Vec::as_slice)
+    }
+
+    /// `text`, to be printed from `(x, y)`, in at most `width` cells
+    /// ([`cut`]), noted as lost if it is cut
+    /// ([`lost_text`](Self::lost_text)).
+    pub fn cut_text(&mut self, (x, y): (i32, i32), text: &str, width: usize) -> String {
+        if text_width(text, &self.widths) > width {
+            self.note_lost((x, y), text);
+        }
+        cut(text, width, &self.widths)
+    }
+
+    /// [`cut_text`](Self::cut_text) of styled text ([`StyledText::cut`]).
+    pub fn cut_styled(
+        &mut self,
+        (x, y): (i32, i32),
+        text: &StyledText,
+        width: usize,
+    ) -> StyledText {
+        if self.lost.is_watched() && text.width(&self.widths) > width {
+            self.note_lost((x, y), &text.plain());
+        }
+        text.cut(width, &self.widths)
+    }
+
+    /// Notes `text`, `cells` wide and printed from `(x, y)`, if some of it
+    /// is past an edge.
+    pub(super) fn note_past_edges(&mut self, (x, y): (i32, i32), text: &str, cells: usize) {
+        let end = i64::from(x).saturating_add(i64::try_from(cells).unwrap_or(i64::MAX));
+        let on_a_row = (0..i32::from(self.spec.rows)).contains(&y);
+        if !on_a_row || x < 0 || end > i64::from(self.spec.cols) {
+            self.note_lost((x, y), text);
+        }
+    }
+
+    /// Notes `text` if something watches.
+    fn note_lost(&mut self, (x, y): (i32, i32), text: &str) {
+        if let Some(lost) = &mut self.lost.0
+            && has_words(text)
+        {
+            lost.push(LostText {
+                text: text.to_owned(),
+                x,
+                y,
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frame::{Cell, Rgb};
+    use shuyi_assets::font::CellWidths;
+
+    const INK: Rgb = Rgb::new(200, 200, 200);
+    const PAPER: Rgb = Rgb::new(0, 0, 0);
+
+    fn watched(cols: u16, rows: u16) -> GlyphBuffer {
+        let mut buf = GlyphBuffer::new(cols, rows, Cell::new(' ', INK, PAPER));
+        buf.watch_lost_text(true);
+        buf
+    }
+
+    fn noted(buf: &GlyphBuffer) -> Vec<(&str, i32, i32)> {
+        let lost = buf.lost_text().iter();
+        lost.map(|l| (l.text.as_str(), l.x, l.y)).collect()
+    }
+
+    #[test]
+    fn text_is_lost_from_the_first_cell_past_an_edge() {
+        let mut buf = watched(5, 2);
+        // Up to each edge, all of it shows.
+        buf.print(0, 0, "exact", INK, PAPER);
+        buf.print_fg(1, 1, "four", INK);
+        assert_eq!(noted(&buf), []);
+        buf.print(1, 0, "right", INK, PAPER);
+        buf.print_fg(-1, 0, "left", INK);
+        buf.print(0, -1, "above", INK, PAPER);
+        buf.print(0, 2, "below", INK, PAPER);
+        let expected = [
+            ("right", 1, 0),
+            ("left", -1, 0),
+            ("above", 0, -1),
+            ("below", 0, 2),
+        ];
+        assert_eq!(noted(&buf), expected);
+        // Watching again starts over, and a frame's lines are no text.
+        buf.watch_lost_text(true);
+        buf.print(3, 0, "───", INK, PAPER);
+        assert_eq!(noted(&buf), []);
+        assert!(buf.watches_lost_text());
+    }
+
+    #[test]
+    fn styled_text_is_noted_whole_and_once() {
+        let mut buf = watched(6, 1);
+        let mut text = StyledText::new();
+        text.push_key("f").push_plain(" yes");
+        buf.print_styled(1, 0, &text, |_| (INK, None));
+        assert_eq!(noted(&buf), []);
+        buf.print_styled(2, 0, &text, |_| (INK, None));
+        assert_eq!(noted(&buf), [("f yes", 2, 0)]);
+    }
+
+    #[test]
+    fn a_text_cut_to_its_cells_is_noted_as_it_was() {
+        let mut buf = watched(20, 3);
+        assert_eq!(buf.cut_text((2, 1), "Enter", 5), "Enter");
+        assert_eq!(noted(&buf), []);
+        assert_eq!(buf.cut_text((2, 1), "Enter", 4), "Ent…");
+        let styled = StyledText::from("Backspace".to_owned());
+        assert_eq!(buf.cut_styled((0, 2), &styled, 9), styled);
+        let cut = buf.cut_styled((0, 2), &styled, 8);
+        assert_eq!(cut, styled.cut(8, &CellWidths::NARROW));
+        assert_eq!(noted(&buf), [("Enter", 2, 1), ("Backspace", 0, 2)]);
+    }
+
+    #[test]
+    fn a_buffer_notes_nothing_unless_watched_and_is_equal_whatever_it_noted() {
+        let mut buf = watched(2, 1);
+        let mut plain = buf.clone();
+        plain.watch_lost_text(false);
+        for buf in [&mut buf, &mut plain] {
+            buf.print(0, 0, "abc", INK, PAPER);
+        }
+        assert!(!plain.watches_lost_text());
+        assert_eq!((plain.lost_text().len(), buf.lost_text().len()), (0, 1));
+        assert_eq!(buf, plain);
+        plain.clone_from(&buf);
+        assert_eq!(noted(&plain), [("abc", 0, 0)]);
+    }
+}

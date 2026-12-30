@@ -42,6 +42,7 @@
 mod backdrop;
 mod caps;
 mod copy;
+mod lost;
 #[cfg(test)]
 pub(crate) mod rebuilds;
 mod runs;
@@ -54,6 +55,7 @@ use alloc::rc::Rc;
 use core::ops::Range;
 
 pub use backdrop::{Backdrop, BackdropScale, MAX_ZOOM};
+pub use lost::LostText;
 use runs::Runs;
 pub use runs::{TextRun, TextRunId};
 pub use sort::SortKey;
@@ -136,7 +138,8 @@ pub struct GlyphStyle {
     pub dx: i8,
     /// Console pixels down (negative: up).
     pub dy: i8,
-    /// In bold: from the atlas's bold face, else drawn twice, 1 px apart
+    /// In bold: from the atlas's bold face, else drawn twice, a pixel of
+    /// the font apart
     /// ([`FontAtlasDef::bold_strikes`](shuyi_assets::font::FontAtlasDef::bold_strikes)).
     pub bold: bool,
 }
@@ -845,6 +848,11 @@ pub struct GlyphBuffer {
     /// The veil and the transition note, if either is set. Boxed: few
     /// frames have them, and every frame is moved about.
     whole: Option<Box<veil::WholeFrame>>,
+    /// How many console pixels a pixel of the font is
+    /// ([`glyph_scale`](Self::glyph_scale)), 1 or more.
+    glyph_scale: u8,
+    /// The text that didn't fit, while something watches for it.
+    lost: lost::Lost,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -949,6 +957,8 @@ impl Clone for GlyphBuffer {
             text_caret: self.text_caret,
             runs: self.runs.clone(),
             whole: self.whole.clone(),
+            glyph_scale: self.glyph_scale,
+            lost: self.lost.clone(),
         }
     }
 
@@ -974,6 +984,8 @@ impl Clone for GlyphBuffer {
         self.text_caret = source.text_caret;
         self.runs.clone_from(&source.runs);
         self.whole.clone_from(&source.whole);
+        self.glyph_scale = source.glyph_scale;
+        self.lost.clone_from(&source.lost);
     }
 }
 
@@ -1008,7 +1020,28 @@ impl GlyphBuffer {
             text_caret: None,
             runs: None,
             whole: None,
+            glyph_scale: 1,
+            lost: lost::Lost::default(),
         }
+    }
+
+    /// The same buffer, whose cells hold the font's glyphs `scale` times
+    /// their size (0 counts as 1): the cells of its spec are that much
+    /// bigger already ([`TextSize::on`](crate::frame::TextSize::on) makes
+    /// both).
+    #[must_use]
+    pub fn with_glyph_scale(mut self, scale: u8) -> Self {
+        self.glyph_scale = scale.max(1);
+        self
+    }
+
+    /// How many console pixels wide and high a pixel of the font is: 1, or
+    /// the player's text size ([`TextSize`](crate::frame::TextSize)). A
+    /// cell's glyph fills its cell; this scales what is measured in the
+    /// font's pixels: the bold strikes' distance, a key cap's margin and
+    /// edge, and a text run ([`add_text`](Self::add_text)).
+    pub fn glyph_scale(&self) -> u8 {
+        self.glyph_scale
     }
 
     /// The same buffer, printing the characters `widths` has wide in two
@@ -1693,6 +1726,9 @@ impl GlyphBuffer {
         text: &StyledText,
         colors: impl Fn(Option<TextRole>) -> (Rgb, Option<Rgb>),
     ) -> u16 {
+        if self.lost.is_watched() {
+            self.note_past_edges((x, y), &text.plain(), text.width(&self.widths));
+        }
         let mut cx = i64::from(x);
         let mut written = 0;
         for span in text.spans() {
@@ -1720,6 +1756,10 @@ impl GlyphBuffer {
     }
 
     fn print_with(&mut self, x: i32, y: i32, text: &str, f: impl FnMut(&mut Cell, char)) -> u16 {
+        if self.lost.is_watched() {
+            let cells = shuyi_assets::lang::text_width(text, &self.widths);
+            self.note_past_edges((x, y), text, cells);
+        }
         self.print_from(&mut i64::from(x), y, text, f)
     }
 
