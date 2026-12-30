@@ -129,13 +129,61 @@ None.
       have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated (`shuyi-private-files`), or
       the completion notes have a `Skills:` line saying why not.
-- [x] All gates in the `run-gates` skill pass.
+- [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: the order, the checks, and the fold over a fake `History`.
 - Integration: temporary git repositories for a public and a private
   side.
+
+## Progress
+
+Handed over at a compaction, 2026-12-30. Nothing is pushed, and there is no
+PR and no report yet. Delete this section before landing: the ticket lint
+fails a done ticket that keeps it.
+
+**Done:** the code, the template, the tests, ADR-0280, the skill, the book,
+`docs/templates.md`, the follow-up 4744 and the hand-over to 4527.
+
+**Passed at 7cd3421ac:** `gates --fast`, `check-context`, `docs-rules`,
+`check-links`, `check-workflows`, `check-book`, `api-text --check`, clippy
+of `shuyi-cli` with `-D warnings`, and its `it` tests (89). Before the last
+commit: `check-imports`, `check-docs`, `check-paths`, rustdoc with `-D
+warnings`. By hand on a new game: actionlint on `private-fold.yml`, and
+zizmor, whose one finding on it is the low `self-repository` hint that
+`release.yml` has too.
+
+**One lib test fails, not from this branch, as far as read:** 1,819 pass,
+and `contract::verify::ship::tests::a_file_refused_in_play_fails_each_part_that_plays_to_it`
+fails beside its neighbours (5 runs of 5 of that module), and passes alone
+and with `--test-threads=1`. It fits ticket 4743 (written on 3387's branch):
+two tests share the scratch folder `refused`. Not run on `main` to compare.
+
+**Not done:**
+
+1. `cargo xtask api`: two tries never gave a result. The first was stopped
+   after some 30 minutes with no output, the cause not found. Run it in the
+   background. No break is expected: `PrivateAssets` is non-exhaustive.
+2. The acceptance boxes were ticked together, not walked one by one: check
+   each against `private_assets/pins/tests.rs` and `it/private_pins.rs`. The
+   gates' box is open.
+3. The notes lack a "No break" line with the search of the game behind it,
+   and the `Coordinated:` lines:
+   - told 2766, 3254, 3387 and 3444 before the first edit;
+   - 3444 lands first in `targets-and-export.md`, this ticket second, with
+     no net words: run `check-book` again after merging `main`;
+   - 3547 was told that `lib.rs`, `plans.golden`, `it/main.rs` and that book
+     page are shared, and asked to land after this. No answer yet.
+4. `cargo xtask pr-size` again: the `Size:` line's 1,857 was measured before
+   the last two commits.
+5. The report, `land`, the PR with Auto-fix on, and one CodeRabbit request
+   (an ADR and `crates/` change), as the brief says.
+
+**Learned:** `wrong` in `help/tests/named.rs` holds each flag a skill names
+to `help.rs`, so the pin flags are in `PIN_FLAGS`. A skill's description is
+at most 350 characters. After a template edit, bless `plans.golden` with
+`SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`.
 
 ## Completion notes
 
