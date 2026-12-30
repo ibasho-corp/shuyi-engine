@@ -54,9 +54,10 @@ None.
 - ADR-0077 §1 and §2 are amended (the `write-adr` skill). The book's
   `saves-and-settings.md` and `docs/platform-backends.md` say it.
 
-**Either order with 2110:** if 2110 is done, the engine's saved form raises
-its `VERSION` for the field and adds a fixture; if not, the field is in
-2110's version 1.
+**The saved form:** once the engine's own records are on the migration chain
+(2110, or the ticket it leaves them to), the form raises its `VERSION` for
+the field and adds a fixture. Before that, the field is in the form's first
+version there.
 
 **Either order with 2351:** if 2351 is done, the row's English goes in the
 engine's built-in text; if not, in the toy's `en.ron`, and 2351 moves it.
@@ -93,7 +94,7 @@ row.
 - [ ] A settings record written before the change loads the game's default.
 - [ ] The toy's Options shows the row after the sound volume, and it
       toggles.
-- [ ] The clauses with 2110, 2351 and 3358 are met.
+- [ ] The saved form's clause and those with 2351 and 3358 are met.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
