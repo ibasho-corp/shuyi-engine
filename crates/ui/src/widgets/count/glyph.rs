@@ -2,9 +2,10 @@
 //! a box over whatever is under it. From the second row inside, each line
 //! centred: the question, `▲`, the number of the most (`3 / 5`), `▼`, the
 //! note, if any, and Done and Cancel, if shown. An arrow dims at its end.
-//! The box is in the look the game gives a [`PanelKind::Question`], from a
-//! question's own ([`crate::widgets::ask::glyph::look`]). Another look is
-//! another painter of the same view.
+//! It is drawn in the look of the screen ([`Ctx::widget_look`]) as a question
+//! is, its box in the one the game gives a [`PanelKind::Question`] from that
+//! ([`Ctx::panel_look`]). A look with a mark for what can't be chosen puts it
+//! before a dim arrow. Another look is another painter of the same view.
 //!
 //! It records the pointer's hit areas under the view's key
 //! ([`CountView::widget`]), in this order, so the later win:
@@ -22,7 +23,7 @@ use crate::frame::draw::PanelKind;
 use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::frame::hit::Hit;
 use crate::prelude::*;
-use crate::widgets::ask::glyph as ask;
+use crate::widgets::look::WidgetLook;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
@@ -64,12 +65,23 @@ pub fn rect(view: &CountView, buf: &GlyphBuffer) -> Rect {
 /// screen places, at least as large or its text runs over the border), and
 /// records its hit areas (the module's docs say which).
 pub fn paint_in<G: GameData>(ctx: &Ctx<G>, view: &CountView, rect: Rect, buf: &mut GlyphBuffer) {
+    paint_in_look(ctx, view, rect, buf, &ctx.widget_look());
+}
+
+/// [`paint_in`] in `look`.
+pub fn paint_in_look<G: GameData>(
+    ctx: &Ctx<G>,
+    view: &CountView,
+    rect: Rect,
+    buf: &mut GlyphBuffer,
+    look: &WidgetLook,
+) {
     let c = |e| ctx.palette.engine(e);
-    let look = ctx.panel_look(PanelKind::Question, ask::look(&ctx.palette));
-    let (bg, text) = (look.bg, c(EngineColor::Text));
+    let boxed = look.asked(ctx, PanelKind::Question, look.over(&ctx.palette));
+    let (bg, text) = (boxed.bg, c(EngineColor::Text));
     let frame = buf.pixel_bounds();
     buf.hit(frame, view.widget, Count::OUTSIDE);
-    buf.panel(rect, &look, None);
+    buf.panel(rect, &boxed, None);
     buf.hit_cells(rect, view.widget, Hit::AREA);
 
     let number = format!("{} / {}", view.value, view.max);
@@ -79,16 +91,15 @@ pub fn paint_in<G: GameData>(ctx: &Ctx<G>, view: &CountView, rect: Rect, buf: &m
         buf.print(x, y, line, color, bg);
     };
     let mut y = rect.y + 2;
-    line(buf, y, &view.text, c(EngineColor::Highlight));
+    line(buf, y, &view.text, c(look.highlight));
     for (glyph, item, at_end) in [("▲", UP, view.at_max()), ("▼", DOWN, view.at_min())] {
         // The number stands between the two arrows.
         y += if item == UP { 1 } else { 2 };
-        let color = if at_end {
-            c(EngineColor::TextDim)
-        } else {
-            text
-        };
+        let color = if at_end { c(look.off) } else { text };
         line(buf, y, glyph, color);
+        if let Some(mark) = look.off_mark.filter(|_| at_end) {
+            buf.print(centred(1) - 1, y, &mark.to_string(), color, bg);
+        }
         buf.hit_cells(Rect::new(centred(1) - 1, y, 3, 1), view.widget, item);
     }
     line(buf, y - 1, &number, text);

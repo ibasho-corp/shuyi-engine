@@ -77,6 +77,7 @@ impl<G: GameData> Widget<G> for Count {
     }
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
-        glyph::paint_in(paint.ctx, &self.view(paint.ctx), paint.rect, buf);
+        let view = self.view(paint.ctx);
+        glyph::paint_in_look(paint.ctx, &view, paint.rect, buf, &paint.look);
     }
 }

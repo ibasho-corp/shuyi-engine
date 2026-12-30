@@ -4,8 +4,10 @@ use super::*;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::platform_facts::ScreenColor;
 use crate::toy::{Action, ToyCtx, Voice, ctx};
 use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetEvent, WidgetInput};
+use crate::widgets::look::WidgetLook;
 use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight, CursorUp, Info};
 
 /// How many of at most `max`, with a text of the toy's.
@@ -363,4 +365,35 @@ fn the_box_measures_its_widest_line_and_a_row_for_each_line() {
     // A note adds a row, and widens the box when it is the widest line.
     assert_eq!(noted("Costs 40"), (23, 10));
     assert_eq!(noted("Costs 40 of your 100 coins"), (30, 10));
+}
+
+#[test]
+fn a_one_bit_screen_gets_the_one_bit_look() {
+    let mut c = ctx();
+    c.platform.screen = ScreenColor::OneBit;
+    let view = count(5).view(&c);
+    // The box's corner, and the cell before each arrow.
+    let marked = |buf: &GlyphBuffer| {
+        let cells = (0..14).flat_map(|y| (0..30).map(move |x| (x, y)));
+        let glyph = |x, y| buf.get(x, y).map(|cell| cell.glyph);
+        let before = |arrow| {
+            let mut found = cells.clone().filter(|&(x, y)| glyph(x, y) == Some(arrow));
+            found.next().and_then(|(x, y)| glyph(x - 1, y))
+        };
+        let r = glyph::rect(&view, buf);
+        (glyph(r.x, r.y), before('▲'), before('▼'))
+    };
+    let buf = painted(&c, &view, None);
+    assert_eq!(marked(&buf), (Some('╔'), Some(' '), Some('×')));
+
+    // Through the contract, the look is the one the painter is handed.
+    let ask = count(5);
+    let rect = glyph::rect(&view, &buf);
+    let through = |look| {
+        let mut buf = painted(&c, &view, None);
+        Widget::paint(&ask, &PaintCtx::new(&c, rect).with_look(look), &mut buf);
+        marked(&buf)
+    };
+    assert_eq!(through(WidgetLook::ONE_BIT), marked(&buf));
+    assert_eq!(through(WidgetLook::GLYPH).2, Some(' '));
 }
