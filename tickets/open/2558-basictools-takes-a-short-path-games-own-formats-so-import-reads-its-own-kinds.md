@@ -120,10 +120,10 @@ None.
   paints the frame with the game's own formats that `with_importers`
   gives, through 3808's `frame_png::Painter` constructor that takes
   formats; if not, nothing to do (3808 does it, by its own clause).
-- **Either order with 3811:** if 3811 is done, `BasicTools::importers` runs
-  the function given to `BasicGame::formats` on the importers' `formats`
-  before `with_importers`' function, so a format registered there isn't
-  registered again; if not, nothing to do (3811 does it when it lands).
+- **From 3811 (done):** `BasicTools::importers` runs the function given to
+  `BasicGame::formats` (`BasicGame::added_formats`) on the importers'
+  `formats` before `with_importers`' function, so a format registered there
+  isn't registered again.
 
 **Out (do not do):**
 - giving `BasicGame` a formats hook (3811 does it);

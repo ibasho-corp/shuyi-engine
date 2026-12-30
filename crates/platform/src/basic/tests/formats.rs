@@ -86,12 +86,23 @@ fn the_data_loads_and_reloads_with_the_formats_the_game_adds() {
 }
 
 #[test]
+fn the_function_the_game_adds_is_handed_to_whoever_asks() {
+    assert!(game().added_formats().is_none());
+    let add = game().formats(module).added_formats().unwrap();
+    let mut set = BasicData::<UiAction>::formats();
+    add(&mut set).unwrap();
+    assert_eq!(set.import_settings_sections(), ["onebit", "shout"]);
+}
+
+#[test]
 fn formats_that_cant_be_added_are_a_problem_of_the_load() {
     let errors = game().formats(twice).data().unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(errors[0].file, "files");
     assert!(
-        errors[0].message.contains("\"shout\" is registered already"),
+        errors[0]
+            .message
+            .contains("\"shout\" is registered already"),
         "{errors:?}"
     );
     assert!(game().formats(twice).format_set().is_err());
@@ -147,8 +158,10 @@ fn iconed(text: &str) -> BasicGame<UiAction, Vec<String>> {
     let mut files = GOOD.to_vec();
     files.push(("icons.txt", text.as_bytes()));
     files.push(("ui/sword.png", ATLAS_PNG));
-    BasicGame::with_own(app(), Layer::table("files", &[]), icons, |_| Box::new(Icons))
-        .over(owned(&files))
+    BasicGame::with_own(app(), Layer::table("files", &[]), icons, |_| {
+        Box::new(Icons)
+    })
+    .over(owned(&files))
 }
 
 #[test]

@@ -59,7 +59,9 @@ fn module(formats: &mut Formats) -> Result<(), RegisterError> {
 
 /// A palette that needs one colour more than the engine's.
 fn accented(formats: &mut Formats) -> Result<(), RegisterError> {
-    formats.replace(PaletteRon::requiring(["accent2"])).map(drop)
+    formats
+        .replace(PaletteRon::requiring(["accent2"]))
+        .map(drop)
 }
 
 /// The blank template's files, a toy picture and its settings.

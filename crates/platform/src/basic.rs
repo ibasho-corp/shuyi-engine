@@ -255,6 +255,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self
     }
 
+    /// What [`formats`](Self::formats) was given, to add to a set that
+    /// starts from other formats than [`format_set`](Self::format_set)'s.
+    pub fn added_formats(&self) -> Option<fn(&mut Formats) -> Result<(), RegisterError>> {
+        self.formats
+    }
+
     /// The formats it reads with: [`BasicData::formats`], then what
     /// [`formats`](Self::formats) adds; or why that couldn't be added.
     pub fn format_set(&self) -> Result<Formats, Vec<ContentError>> {
