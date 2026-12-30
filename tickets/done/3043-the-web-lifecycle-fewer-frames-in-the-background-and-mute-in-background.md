@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["3042", "3093", "2321", "2511"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3043 — A hidden or closed web tab suspends the game, so its save lands
@@ -256,12 +256,12 @@ them into a row.
 
 ## Acceptance criteria
 
-- [ ] `shuyi-cli` tests: `lifecycle.js` provides exactly the functions
+- [x] `shuyi-cli` tests: `lifecycle.js` provides exactly the functions
       `lifecycle/web.rs` imports; the versions match; `index.html` loads
       it after the bundle and before `load(...)`; the package has it.
 - [x] `lifecycle.rs` tests: codes 1 and 2 give `Suspend` and `Resume`
       in the order queued; 0 and unknown codes give nothing.
-- [ ] Pacer on the web path: a frame with a lifecycle code waiting runs
+- [x] Pacer on the web path: a frame with a lifecycle code waiting runs
       before its due time, and the `dt` handed on after it counts from
       it.
 - [x] In a browser, hello-grid's debug web build logs `Suspend` between
@@ -277,7 +277,7 @@ them into a row.
       event returns.
 - [x] The Mute row has an open ticket, and the clauses that named 3043 for
       it name that one.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -287,53 +287,14 @@ them into a row.
   `HeadlessPlatform`.
 - Browser: the lifecycle check (2019's job, as above).
 
-## Progress
-
-The first worker's chat was compacted here (E4053); a fresh one goes on.
-No pull request is open and nothing is pushed.
-
-- **Done:** steps 0 to 6. Ticket 4645 is written and the clauses naming
-  3043 are moved. The plugin, its Rust side, the shell, the tests, the CI
-  step, the docs and the book's paragraph are written. The Completion
-  notes below are a full draft.
-- **Passed here:** the two `lifecycle` tests of `shuyi-app`; `app::tests`
-  of `shuyi-platform`; `check.py js-tests` before its lifecycle cases moved
-  ahead of the `mouse` ones; `check.py lifecycle` on hello-grid's debug
-  build, and its copy without the frame line failed as it should.
-  That page was built before `lifecycle.js` moved ahead of `storage.js`:
-  build it again and run both checks again.
-- **Passed before the last book edit:** `check-context`, `check-links`,
-  `check-imports`, `check-pins`, `docs-rules`, `pr-size`, `lint-copy`.
-- **Not run:** any `shuyi-cli` test (the load order test is new), the
-  forced-frame test in `crates/app/src/pacing/web.rs`, clippy of any
-  crate (`shuyi-app` for wasm32 too), `gates --fast`, `api`, `api-text
-  --check`, rustdoc with `-D warnings`.
-- **Passed on the last text:** `check-book`, `ticket-lint`. The book page
-  is at its cap of 2850 words, or a word under it.
-- **Next:** those checks; tick the three open criteria; delete this
-  section; `status: done`, `completed:`; `git mv` to `tickets/done/`;
-  report, land, open the pull request, CI.
-- **Finished branches that share files** (read on `origin`): 3387
-  (`index.html`, `README.md`, js-tests), 4627, 4632, 3345. A trial merge
-  with each is clean. 2110's conflicts in this ticket's text alone: it
-  renames 2110 to 4344 in the *second ticket* section, which is now 4645,
-  so whichever lands second changes 4645's 2110 clause to 4344.
-- 3387's version of this ticket asks `lifecycle.js` to call its flush.
-  The load order does that instead (Deviations). No test here runs the two
-  together: check it once 3387 is on `main`.
-- 2578 also writes one line of `ci.yml`, in the template job. Told of this
-  work: 2245, 2287, 2371 and 2578.
-- `check.py` wants a Chromium this machine lacks. The shared scratchpad's
-  `3043-run.py`, run with `3043-venv`, uses the installed one.
-
 ## Completion notes
 
 Done as planned, with `wasm_exports.frame()` run inside the browser's event:
 the fallback (`App` in a thread-local, with a method of its own) wasn't
 needed. The browser check showed no WebGL error, and the bundle's loop went
 on after it. `check.py lifecycle` passed on Hello, Grid's debug build in
-headless Chromium 159, and failed, as it should, on a copy whose plugin
-runs no frame. CI's `web-render` job runs both.
+headless Chromium 159 (the branch on `main` at 569ae9217), and failed, as it
+should, on a copy whose plugin runs no frame. CI's `web-render` job runs both.
 
 Deviations:
 
@@ -344,9 +305,9 @@ Deviations:
 - **`lifecycle.js` loads before `storage.js`**, not among the last: the
   page's listeners run in the order they were added, so the flush 3387 adds
   to `storage.js` on the same two events runs after the game's save and
-  takes it along. A `shuyi-cli` test holds the order. 3387's own note in
-  this ticket asked `lifecycle.js` to call the flush: the order does the
-  same with no call between the two files.
+  takes it along. A `shuyi-cli` test holds the order; no test runs the two
+  together. 3387's own note in this ticket asked `lifecycle.js` to call the
+  flush: the order does the same with no call between the two files.
 - The plugin has cases in `tools/web-check/js-tests`, and the codes, not
   only the version, are compared between the two sides.
 - The order tests of `App` play each case under a background policy that
