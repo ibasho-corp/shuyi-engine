@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["4173", "3373"]
 nick_input: none
 completed:
@@ -106,8 +106,9 @@ None.
      load it with `load_sound_file` (`Ready`, or `Failed` with today's
      warning), up to `most`. It answers how many still wait.
    - `start_sound` on a waiting file keeps the request by its `SoundId`:
-     `Stop` and `stop_all` drop it, `Volume` changes it, and one asked for
-     while `PauseSounds` holds starts at `ResumeSounds`.
+     `Stop` and `stop_all` drop it, `Volume` changes it, and one waiting when
+     `PauseSounds` comes starts at `ResumeSounds`. One asked for after it is a
+     menu's own, and isn't paused, as a loaded one isn't.
    - `set_rate` on a waiting slot is kept and applied when it is ready.
    - Update the doc of `play_sound` ("a file that failed to load").
 4. **`PlayerDevice::load_waiting(&mut self, files, most)`** forwards to the
@@ -154,6 +155,18 @@ None.
   started, stopped, paused and turned down while waiting; the rate kept;
   `most` held.
 - Integration (`pack_file/stream.rs`): step 6's two cases.
+
+## Open questions
+
+- [technical] A sound started after `PauseSounds`, its file still waiting:
+  paused, or a menu's own? settled by agent: a menu's own, as the player's
+  test `a_pause_mutes_the_sounds_playing_and_its_resume_restores_them` holds
+  for a loaded one (step 3).
+
+## Progress
+
+- Steps 2 to 5 and 7 written, the player's tests pass. Next: `shuyi-app`'s
+  tests, clippy on both targets, the notes, the gates.
 
 ## Completion notes
 

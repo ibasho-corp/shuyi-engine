@@ -96,6 +96,40 @@ impl Vets {
         !self.out.is_empty() || !self.queued.is_empty()
     }
 
+    /// Whether the file `name` can't be loaded yet and may be later: its answer is
+    /// out, or it waits to be asked about, or it isn't there while more files are
+    /// `coming`. It is asked about once it is there, and `false` says that
+    /// [`take`](Self::take) has the answer, or that it will never come.
+    pub(super) fn still_out(
+        &mut self,
+        name: &str,
+        coming: bool,
+        files: &Files<'_>,
+        browser: &mut impl Browser,
+    ) -> bool {
+        if self.answered.contains_key(name) {
+            return false;
+        }
+        if let Some(at) = self.out.iter().position(|(_, out, _)| out == name) {
+            let Some(read) = browser.answer(self.out[at].0) else {
+                return true;
+            };
+            let (_, name, bytes) = self.out.swap_remove(at);
+            self.answered.insert(name, read.then_some(bytes));
+            return false;
+        }
+        if self.out.len() >= MOST_OUT {
+            return true;
+        }
+        let Some(bytes) = (files.sound)(name) else {
+            return coming;
+        };
+        self.absent.retain(|absent| absent != name);
+        self.queued.retain(|queued| queued != name);
+        self.out.push((browser.ask(&bytes), name.to_owned(), bytes));
+        true
+    }
+
     /// What is known of the file `name`, its bytes given away: `None` if it wasn't
     /// asked about, or has no answer yet.
     pub(super) fn take(&mut self, name: &str) -> Option<Answer> {
@@ -264,5 +298,47 @@ mod tests {
         assert!(!vets.pending());
         assert_eq!(vets.take("late.wav"), Some(read()));
         assert_eq!(browser.asked.len(), 2);
+    }
+
+    #[test]
+    fn a_file_that_comes_after_the_start_is_asked_about_once_and_waited_for() {
+        let there = Cell::new(false);
+        let sound = |_: &str| there.get().then_some(b"sound".into());
+        let files = Files::new(&sound, &|name| name.to_owned(), &|_| false, "music");
+        let (mut vets, mut browser) = (Vets::default(), Slow::new(2));
+        vets.ask(["late.wav"], &files, &mut browser);
+        assert!(vets.still_out("late.wav", true, &files, &mut browser));
+        assert!(
+            !vets.still_out("late.wav", false, &files, &mut browser),
+            "nothing more comes"
+        );
+        assert_eq!(vets.take("late.wav"), Some(Answer::Absent));
+        there.set(true);
+        // Once it is there its answer is waited for, whatever still comes.
+        for now in 0..2 {
+            browser.now = now;
+            assert!(vets.still_out("late.wav", false, &files, &mut browser));
+        }
+        browser.now = 2;
+        assert!(!vets.still_out("late.wav", false, &files, &mut browser));
+        assert!(!vets.still_out("late.wav", false, &files, &mut browser));
+        assert_eq!(browser.asked.len(), 1);
+        assert_eq!(vets.take("late.wav"), Some(read()));
+    }
+
+    #[test]
+    fn no_more_than_sixteen_late_files_are_out_at_once() {
+        let names: Vec<String> = (0..MOST_OUT + 1).map(|n| format!("{n}.wav")).collect();
+        let (mut vets, mut browser) = (Vets::default(), Slow::new(1));
+        for _ in 0..2 {
+            for name in &names {
+                assert!(vets.still_out(name, false, &files(), &mut browser));
+            }
+            assert_eq!(browser.asked.len(), MOST_OUT);
+        }
+        browser.now = 1;
+        assert!(!vets.still_out(&names[0], false, &files(), &mut browser));
+        assert!(vets.still_out(&names[MOST_OUT], false, &files(), &mut browser));
+        assert_eq!(browser.asked.len(), MOST_OUT + 1);
     }
 }

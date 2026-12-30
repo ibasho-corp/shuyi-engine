@@ -19,7 +19,8 @@
 //! A shipped build reads its files from the pack a release export bakes
 //! beside the program, [`pack_beside_program`] (ADR-0110): on the web the
 //! page streams it, the game started once its index has arrived (ADR-0128
-//! §2), and the backend hands the game the rest between frames.
+//! §2), and the backend hands the game the rest between frames. A sound that
+//! arrives after the game has started plays from then on.
 //!
 //! Every program reserves a field a closed build's overlay writes its
 //! recipient's code into (`shuyi export --recipient`, ADR-0118), which
@@ -727,6 +728,9 @@ async fn run<G: GameData>(
         if !platform.started() {
             let voice_dir = voice_dir.as_deref().unwrap_or_default();
             start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
+        } else {
+            // The sounds the page brought since (the web).
+            platform.load_waiting(&config.sounds).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
