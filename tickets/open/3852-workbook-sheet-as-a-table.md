@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: done
+status: todo
 blocked_by: []
 nick_input: none
-completed: 2026-12-30
+completed:
 ---
 
 # 3852 — A game reads one sheet of a spreadsheet workbook as its table
@@ -100,15 +100,15 @@ None.
 
 ## Acceptance criteria
 
-- [x] A fixture `.xlsx` and a fixture `.ods` of the same rows read to the same values as the fixture's CSV.
-- [x] A cell of the wrong type is an error naming the sheet, the row and the column.
-- [x] A formula cell reads its cached value.
-- [x] A build without the `workbook` feature has no `calamine` in its tree (`cargo tree`).
-- [x] The completion notes give the license check and the size a game grows by with the feature on.
-- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [ ] A fixture `.xlsx` and a fixture `.ods` of the same rows read to the same values as the fixture's CSV.
+- [ ] A cell of the wrong type is an error naming the sheet, the row and the column.
+- [ ] A formula cell reads its cached value.
+- [ ] A build without the `workbook` feature has no `calamine` in its tree (`cargo tree`).
+- [ ] The completion notes give the license check and the size a game grows by with the feature on.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -117,43 +117,38 @@ None.
 - Fuzz-style: decode of arbitrary bytes (ADR-0007).
 - Golden: both fixtures' hashes, on wasm32 too.
 
+## Progress
+
+**Built, but not landable as this ticket is written.** PR 1216 (draft,
+red) holds the work at 508e805; 5f8ea35 (not pushed) fixes the two
+mutants CI missed in `in_grid`.
+
+**Blocker:** every `calamine` enables `zip`'s `deflate`, so `flate2`'s
+`zlib-rs` backend. In a workspace build that changes the bytes of every
+PNG the engine writes: 19 tests fail (18 `*.snap.png` and the PNG
+fixtures of `shuyi-cli`, `shuyi-ui` and the examples), in CI's `test`,
+`determinism` and `mutants` jobs. A test of one crate still passes, so
+blessing the snapshots can't work. A game with the feature on gets the
+new bytes too. With it, 0.39 and up don't run on the web, and 0.38 has
+RUSTSEC-2026-0628 (ignored in `deny.toml` on this branch).
+
+**Ways on, one to choose:**
+1. A reader of our own over `zip` (feature `deflate-flate2` only) and
+   `quick-xml`, in place of `calamine` (recommended: no backend switch,
+   no advisory, no web problem; the public API, tests, fixtures and docs
+   stay). It changes this ticket's Scope and ADR-0283.
+2. The engine's PNG encoders stop using `flate2` (`fdeflate`), and every
+   picture is blessed once. Keeps `calamine` and the advisory.
+3. `flate2`'s `zlib-rs` on for every build with PNGs: adds size to games
+   that don't turn the feature on (`AGENTS.md` rule 13).
+
+**After that:** `cargo nextest run --workspace` and `-p xtask` (the
+`run-gates` list missed both failures), then the completion notes (draft
+in 508e805's copy of this ticket under `tickets/done/`), the PR body,
+and `@coderabbitai review` once (ADR-0233).
+
 ## Completion notes
 
-`shuyi_assets::sheet::Workbook<T, R>` behind the `workbook` feature, off
-by default (ADR-0283), with `SheetSettings` (`sheet`, `header_row`), two
-golden rows, fuzz entries, fixtures and a CI step that fails if the
-feature brings `wasm-bindgen` into a web build.
-
-- **`calamine` 0.38.0**, default features off, with `zip` 9.0.5 and
-  `quick-xml` 0.42.0. Not newer: 0.39 and up add `cfb` (so `web-time`)
-  and `zip` 9.1 and up `getrandom` with `wasm_js`, and either puts
-  `wasm-bindgen` imports in a web build.
-- **Advisory, Nick should know:** 0.38.0 has RUSTSEC-2026-0628
-  (crafted `.xls`, `.xlsb` and `.ods` files panic or exhaust memory),
-  fixed in 0.39. `deny.toml` now ignores it: the two binary readers are
-  never called, and the `.ods` counts it names are bounded before
-  `calamine` reads. A game that turns the feature on sees it in its own
-  `cargo deny`.
-- **License check:** `cargo deny check` passes. `calamine`, `zip` and
-  `quick-xml` are MIT; the other new crates (`atoi_simd`, `codepage`,
-  `debug_unsafe`, `fast-float2`, `typed-path`) MIT or Apache-2.0, and
-  `zopfli` Apache-2.0. `tools/layers.ron` allows the three named ones.
-- **Size:** a game grows by 707,281 bytes with both formats registered:
-  a stripped release `wasm32-unknown-unknown` program that loads a CSV
-  table, built without and with them, uncompressed.
-- Without the feature `cargo tree -p shuyi-assets` has no `calamine`.
-- The fixtures are written by `make.py`; no spreadsheet program saved
-  them.
-- **Deviation:** the XML walk does more than count. It refuses what
-  `calamine` 0.38 can't read safely (a reference past the grid, an
-  element left open, a cell within a cell) and says where the ODS error
-  cells are, which `calamine` reads as their text.
-
-Size: 2,050 counted lines, over 1,500: the code (about 880) needs its tests, which are half, and neither format is of use without the other.
-
-Behaviour: none. A new format behind a new feature.
-Skills: none, no skill lists the formats a game's table may be in but the
-private files' leak check, which reads text files only.
-Guides: none, no direction, module or move.
-
-Follow-ups: none
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`.)*
