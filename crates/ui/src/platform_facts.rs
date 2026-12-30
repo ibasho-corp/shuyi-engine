@@ -496,6 +496,19 @@ mod tests {
     }
 
     #[test]
+    fn the_windows_mode_is_written_only_when_it_filled_the_screen() {
+        let facts = PlatformFacts::default();
+        assert!(facts.window_mode.is_windowed() && !WindowMode::Fullscreen.is_windowed());
+        let text = ron::to_string(&facts).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!text.contains("window_mode"), "{text}");
+        let filled = facts.with_window_mode(WindowMode::Fullscreen);
+        let text = ron::to_string(&filled).unwrap_or_else(|e| panic!("{e}"));
+        assert!(text.contains("window_mode:Fullscreen"), "{text}");
+        let back: PlatformFacts = ron::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(back, filled);
+    }
+
+    #[test]
     fn the_systems_languages_are_read_as_tags_and_written_as_text() {
         let facts = PlatformFacts::default();
         assert_eq!(facts.languages, Vec::<LangCode>::new());
