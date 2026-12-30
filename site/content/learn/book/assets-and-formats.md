@@ -500,10 +500,10 @@ On a black-and-white screen a game bakes every picture once as a one-bit picture
 patterns of black and white dots. Each PNG is dithered by its `onebit` settings:
 `atkinson` for pictures, `bayer` for flat art and anything that moves, `threshold(N)`
 for line art, or `none` for art already black and white. A picture shown bigger than its
-PNG has `convert` settings instead: a scale, one or more styles, a lighter picture, a
-white rim. `cargo shuyi bake --target playdate --sheet sheet.png` draws each picture
-beside its source, so you see which to draw by hand. The formats page has [both
-sections](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-convert-section).
+PNG has `convert` settings instead: a scale, its styles, a lighter picture, a white rim.
+([Both sections](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-convert-section).)
+`cargo shuyi bake --target playdate --sheet sheet.png` draws each picture beside its
+source, to show which to draw by hand.
 
 ## A tool that edits a file
 
