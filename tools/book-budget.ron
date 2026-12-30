@@ -32,7 +32,9 @@ Budget(
         // are what the pointer does on a screen, told beside the mouse and
         // taps, where a reader looks for `ctx.set_cursor`.
         (page: "actions.md", words: 2850),
-        (page: "assets-and-formats.md", words: 4400),
+        // Raised from 4,400 (ticket 2247): naming a line in a game's own
+        // check follows the loading it checks, ahead of `cargo shuyi check`.
+        (page: "assets-and-formats.md", words: 4500),
         (page: "box-pusher/01-new.md", words: 2500),
         (page: "box-pusher/02-board.md", words: 1900),
         (page: "box-pusher/03-walk.md", words: 800),

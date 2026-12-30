@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(line_u32(usize::MAX), u32::MAX);
     }
 
-    /// The guard of ticket 2247: an error finds its line by
+    /// The guard: an error finds its line by
     /// [`ContentError::near`] or [`Entries`], and a count becomes a line
     /// number by [`line_u32`] alone.
     #[test]
