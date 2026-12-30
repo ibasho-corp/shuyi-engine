@@ -1,5 +1,6 @@
 //! Unit and property tests of the rooms, the regions and their repair.
 
+use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -111,6 +112,8 @@ fn a_leaf_is_cut_only_when_both_parts_fit_and_depth_allows() {
     assert_eq!(count(11, rules(5, 2, 3, 1)), 1);
     assert_eq!(count(12, rules(5, 2, 3, 1)), 2);
     assert_eq!(count(12, rules(5, 2, 3, 0)), 1);
+    // The second part is a split deeper too: its 17 tiles aren't cut again.
+    assert_eq!(count(24, rules(5, 2, 3, 1)), 2);
 }
 
 /// A tall leaf takes a horizontal cut, a square one a vertical cut.
@@ -137,6 +140,9 @@ fn a_leaf_too_small_gets_no_room_and_no_draws() {
     assert_eq!(shuyi_core::rng::RandomSource::roll_below(&mut rng, 2), 1);
     let fits = rooms(7, 6, &rules(4, 2, 3, 0), &mut SimRng::new(1));
     assert_eq!(fits.rooms.len(), 1);
+    // Exactly `min_room + 2` across is enough.
+    let narrow = rooms(6, 10, &rules(4, 2, 3, 0), &mut SimRng::new(1));
+    assert_eq!(narrow.rooms.len(), 1);
 }
 
 /// The room is cut to its leaf less the margin.
