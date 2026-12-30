@@ -113,7 +113,8 @@ Done as the scope says; the choices are in ADR-0275.
   too. `Platform::wall_time` is a provided method; `App` counts on from its
   answer by the frame clock and starts anew when the two part by more than
   a second, and only those readings are in a session record
-  (`FrameRecord::wall`). A game has `Ctx::wall_time` and
+  (`FrameRecord::wall`). A time a test sets, and one a record holds, is
+  taken however near it is. A game has `Ctx::wall_time` and
   `Ctx::away_since`; a test, `Harness::set_wall_time`.
 - **Unverified:** the Playdate's line in `crates/playdate/shim/shim.c`
   (`pd_epoch`) and its call in `src/device/mod.rs` are compiled by nothing
@@ -138,6 +139,24 @@ The game: searched for `SystemTime`, `UNIX_EPOCH`, `Date.now`, `wall_time`,
 `WallTime`, `FrameRecord` and `Setup {` in its code. Its clocks are its
 tools' and its music's; it builds neither engine type, so nothing there
 changes.
+
+Breaking: shuyi-playdate: `Sdk`: a type implementing it adds `epoch_millis`, the time of day in milliseconds since 2000, or `None`; no game does
+
+```migration
+since: 0.1.1
+what: The Playdate's Sdk gives the device's time of day.
+old: shuyi_playdate::sdk::Sdk
+new: shuyi_playdate::sdk::Sdk::epoch_millis
+before: |
+  impl Sdk for MySdk {
+      fn millis(&self) -> u32 { 0 }
+  }
+after: |
+  impl Sdk for MySdk {
+      fn millis(&self) -> u32 { 0 }
+      fn epoch_millis(&self) -> Option<u64> { None }
+  }
+```
 
 Behaviour: shuyi-platform: a session record may hold a frame's `wall`, the system's time, which an engine from before it refuses to read
 Behaviour: shuyi-app, shuyi-playdate: a debug build's session record holds the system's time at its start

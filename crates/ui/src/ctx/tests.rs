@@ -1302,3 +1302,21 @@ fn idle_motion_shows_only_with_the_switch_on_and_the_players_motion_full() {
     }
     assert_eq!(seen, [false, false, true, false]);
 }
+
+#[test]
+fn the_time_away_runs_from_the_saves_time_to_the_systems() {
+    let mut c = ctx();
+    let written = Some(WallTime(1_000_000));
+    assert_eq!(c.wall_time(), None);
+    assert_eq!(c.away_since(written, 600), AwayFor(0), "no clock");
+
+    let now = Some(WallTime(1_090_000));
+    c.set_wall_time(now);
+    assert_eq!(c.wall_time(), now);
+    assert_eq!(c.away_since(written, 600), AwayFor(90));
+    assert_eq!(c.away_since(written, 60), AwayFor(60), "the limit");
+    assert_eq!(c.away_since(None, 600), AwayFor(0), "no time in the save");
+
+    c.set_wall_time(None);
+    assert_eq!(c.wall_time(), None);
+}

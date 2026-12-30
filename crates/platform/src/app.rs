@@ -649,25 +649,27 @@ const WALL_DRIFT_MS: u64 = 1000;
 /// [`WALL_DRIFT_MS`]. A record holds those readings alone.
 #[derive(Debug, Clone, Copy, Default)]
 struct Wall {
-    /// The reading the count starts from, and the frame clock's time then.
-    from: Option<(WallTime, Millis)>,
     /// The time at the last frame; `None` before a reading.
     now: Option<WallTime>,
+    /// The frame clock's time at the last frame. A frame before it counts
+    /// nothing, as for the game's own time ([`Clock::at`]).
+    last: Millis,
+    /// Whether the count starts anew from the next reading, however near.
+    anew: bool,
 }
 
 impl Wall {
     /// Moves it to a frame at `now`, where the platform answered `read`:
     /// that reading, if the count starts from it.
     fn at(&mut self, now: Millis, read: Option<WallTime>) -> Option<WallTime> {
-        let counted = self.from.map(|(from, at)| {
-            let passed = u64::try_from(now.since(at).as_millis()).unwrap_or(u64::MAX);
-            WallTime(from.0.saturating_add(passed))
-        });
+        let passed = u64::try_from(now.since(self.last).as_millis()).unwrap_or(u64::MAX);
+        self.last = now;
+        let counted = self.now.map(|last| WallTime(last.0.saturating_add(passed)));
         let anew = read.filter(|read| {
-            counted.is_none_or(|counted| counted.0.abs_diff(read.0) > WALL_DRIFT_MS)
+            self.anew || counted.is_none_or(|counted| counted.0.abs_diff(read.0) > WALL_DRIFT_MS)
         });
-        if let Some(read) = anew {
-            self.from = Some((read, now));
+        if anew.is_some() {
+            self.anew = false;
         }
         self.now = anew.or(counted);
         anew
@@ -1047,6 +1049,13 @@ impl<G: GameData> App<G> {
         self.begin_perf();
         self.read_wall_time(platform, now);
         self.system_events(platform);
+    }
+
+    /// Starts the count of the system's time anew from the platform's next
+    /// answer, however near it is to the count: one a test set, or one a
+    /// record holds.
+    pub(crate) fn take_next_wall_time(&mut self) {
+        self.wall.anew = true;
     }
 
     /// Moves the system's time to this frame, for the game's context, and

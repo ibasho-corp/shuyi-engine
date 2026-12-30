@@ -31,7 +31,10 @@ The system's time can jump: the player sets it, the network corrects it.
    answer, and starts anew only from an answer more than a second from its
    count: after a sleep, or a clock set by hand. Only those readings are
    written, in the frame's optional `wall`, so a record gains a field or
-   two and a playback, which has no clock, counts the same. A frame that
+   two and a playback, which has no clock, counts the same: it starts anew
+   from each reading the record holds, however near, as the Harness does
+   from a time a test sets. A frame clock that steps back adds nothing, as
+   for the game's own time, so the count never falls by it. A frame that
    goes on with a load that waited takes none, since the record counts it
    with the frame before.
 3. **The time a save was written is the game's own field**, a

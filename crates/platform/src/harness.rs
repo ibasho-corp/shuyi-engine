@@ -1086,6 +1086,7 @@ impl<G: GameData> Harness<G> {
     /// is set there is none, and a game was away for 0 seconds.
     pub fn set_wall_time(&mut self, now: WallTime) -> &mut Self {
         self.platform.set_wall_time(now);
+        self.app.take_next_wall_time();
         self.ctx_mut().set_wall_time(Some(now));
         self
     }

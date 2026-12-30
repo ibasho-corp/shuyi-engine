@@ -73,6 +73,9 @@ None. The rules are his and are already recorded.
       (rule: "D-2026-12-21.3", behind: ["2005"], tickets: ["1119", …]),
   ]
   ```
+  2798 (the large number) is held by this rule while 3614, a request of
+  the game Wurmvor Idle, waits on it. That hold is Nick's to lift: the
+  entry follows what he says, and until then 3614 waits.
   An empty `behind` means that only Nick lifts it. A range covers the open
   tickets in it; an id with no ticket inside a range is ignored.
 - **`check_holds`** in a new `crates/xtask/src/tickets/holds.rs`, called by
@@ -124,8 +127,9 @@ Ticket edits aren't counted.
 5. Before parking a ticket, search the open tickets and, with
    `--game-repo`, the game's for one blocked by it. One that a game waits
    on is excepted with that reason, or its needed half is split off first,
-   and never parked. 2794 was split so: its time away is done, and the
-   rest is 2798, parked.
+   and never parked. 2794 was split so, and its time away is done; but
+   3614, a game's request, waits on the rest too (2798, parked), whose
+   hold is Nick's to lift.
 6. Park the rest and run the lint again.
 7. A row in `docs/README.md` for the file, and the skill, then
    `pwsh -File scripts/sync-agent-skills.ps1`.

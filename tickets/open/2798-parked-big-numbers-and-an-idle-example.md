@@ -14,7 +14,7 @@ completed:
 
 # 2798 — Idle games: a large number and an example
 
-> **Parked** (Nick, 2026-12-16): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready (`D-2026-12-16.3`). Split from 2794, whose other half, the time away, a game waited for.
+> **Parked** (Nick, 2026-12-16): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready (`D-2026-12-16.3`). Split from 2794, whose other half, the time away, is done. 3614, a request of the game Wurmvor Idle, waits on this one; the hold is Nick's to lift.
 
 ## Context
 

@@ -324,9 +324,6 @@
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_platform::Millis", "shuyi_platform::Silent", "shuyi_platform::audio::Silent",
                 "shuyi_platform::audio::player::Unsupported", "shuyi_platform::platform::Millis",
-
-                // `shuyi_core::WallTime` by a second path: one number (ADR-0275).
-                "shuyi_platform::WallTime",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.

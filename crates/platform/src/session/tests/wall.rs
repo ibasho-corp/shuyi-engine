@@ -138,9 +138,16 @@ fn a_clock_set_back_and_a_sleep_start_the_count_anew() {
     let times = [T, T - 60_000, T - 59_990, T + 9_000].map(Some);
     assert_eq!(seen, times);
     assert_eq!(walls, [Some(T), Some(T - 60_000), None, Some(T + 9_000)]);
-    // The frame clock going back counts nothing.
+}
+
+/// A step back of the frame clock counts nothing, and the next step counts
+/// from there, as the game's own time does: the time never falls.
+#[test]
+fn a_frame_clock_that_goes_back_never_takes_the_time_back() {
+    let (seen, _) = counted(&[0, 5_000, 2_000], &[(0, T)]);
+    assert_eq!(seen, [T, T + 5_000, T + 5_000].map(Some));
     let (seen, _) = counted(&[50, 20, 60], &[(0, T)]);
-    assert_eq!(seen, [T, T, T + 10].map(Some));
+    assert_eq!(seen, [T, T, T + 40].map(Some));
 }
 
 #[test]
@@ -215,4 +222,53 @@ fn a_harness_is_given_the_time_and_has_none_before() {
     h.frame(&[], 0.5).frame(&[], 0.5);
     assert_eq!(h.ctx().wall_time(), Some(WallTime(T + 500)));
     assert_eq!(h.ctx().away_since(None, LIMIT), AwayFor(0));
+}
+
+/// A time a test sets holds in the frames after it, however near it is to
+/// the count, and its record plays back the same.
+#[test]
+fn a_time_set_within_a_second_of_the_count_holds_and_plays_back() {
+    let (start, _) = idle();
+    let mut h = crate::harness::Harness::start_recording(start).unwrap();
+    let mut seen = Vec::new();
+    for set in [Some(T), Some(T - 500), None] {
+        if let Some(at) = set {
+            h.set_wall_time(WallTime(at));
+            assert_eq!(h.ctx().wall_time(), Some(WallTime(at)));
+        }
+        h.frame(&[], 0.25);
+        seen.push(h.ctx().wall_time());
+    }
+    let times = [T, T - 500, T - 250].map(|at| Some(WallTime(at)));
+    assert_eq!(seen, times);
+    let record = h.session().unwrap().clone();
+    let mut app = App::new(idle().0);
+    let mut p = HeadlessPlatform::from_session(&record);
+    let mut playback = Playback::new(&record);
+    let mut played = Vec::new();
+    while let Some(answer) = playback.next(&mut app, &mut p) {
+        assert!(answer.is_ok(), "{answer:?}");
+        played.push(app.game().and_then(|game| game.ctx().wall_time()));
+    }
+    assert!(played.ends_with(&times), "{played:?}");
+}
+
+/// Only the next answer is taken so: a later one as near is no news, and a
+/// frame with no answer goes on waiting for one.
+#[test]
+fn one_reading_starts_the_count_anew_however_near() {
+    let mut app = App::running(toy::game());
+    let mut p = HeadlessPlatform::new();
+    let mut at = |app: &mut App<Toy>, now, read: Option<u64>| {
+        if let Some(read) = read {
+            p.set_wall_time(WallTime(read));
+        }
+        let _ = app.frame(&mut p, Millis(now));
+        app.game().and_then(|game| game.ctx().wall_time())
+    };
+    assert_eq!(at(&mut app, 0, Some(T)), Some(WallTime(T)));
+    app.take_next_wall_time();
+    assert_eq!(at(&mut app, 10, None), Some(WallTime(T + 10)));
+    assert_eq!(at(&mut app, 20, Some(T - 300)), Some(WallTime(T - 300)));
+    assert_eq!(at(&mut app, 30, Some(T)), Some(WallTime(T - 290)));
 }

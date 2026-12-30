@@ -38,11 +38,8 @@ impl WallTime {
     #[must_use]
     pub const fn away_since(self, written: WallTime, limit_seconds: u64) -> AwayFor {
         let seconds = self.0.saturating_sub(written.0) / 1000;
-        AwayFor(if seconds < limit_seconds {
-            seconds
-        } else {
-            limit_seconds
-        })
+        // The lesser of the two: `Ord::min` isn't `const`.
+        AwayFor(limit_seconds - limit_seconds.saturating_sub(seconds))
     }
 }
 

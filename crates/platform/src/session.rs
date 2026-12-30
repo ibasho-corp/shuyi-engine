@@ -368,6 +368,9 @@ impl Playback {
         if let Some(pacing) = frame.pacing {
             app.set_pacing(pacing);
         }
+        if frame.wall.is_some() {
+            app.take_next_wall_time();
+        }
         self.now = self.now.wrapping_add_signed(frame.dt);
         self.hash = frame.hash.or(self.hash);
         let _ = app.frame(platform, Millis(self.now));
