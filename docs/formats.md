@@ -332,6 +332,7 @@ The ones a game registers with its own types or rules:
 | its own | any type serde reads | `ron::Ron<T>` | `ron`, or its own | `ron`, or its own | the type |
 | its own | any type serde reads, from JSON (behind the `json` feature, [below](#tables-in-json-and-csv)) | `json::Json<T>` (and `Encode`) | `json`, or its own | `json`, or its own | the type |
 | its own | a type made from a list of rows, from CSV (behind the `csv` feature, [below](#tables-in-json-and-csv)) | `csv::Csv<T, R>` | `csv`, `tsv`, or its own | `csv`, `tsv`, or its own | the type, its row type and the delimiter |
+| its own | a type made from a list of rows, from one sheet of a workbook (behind the `workbook` feature, [below](#a-sheet-of-a-workbook)) | `sheet::Workbook<T, R>` | `xlsx`, `ods`, or its own | `xlsx`, `ods`, or its own | the type |
 
 A format of `shuyi-ui`, not of `Formats::standard()` (its kind needs the
 storage's keys): `shuyi import` reads it with the standard ones.
@@ -866,6 +867,41 @@ The format reads what the type says: a game's rules use integers
 (ADR-0002 §2), so its tables do too. A table read from JSON or CSV bakes
 into the pack like any kind ([*The pack*](#the-pack)), and `shuyi import`
 reads it once the game registers the format and the kind.
+
+### A sheet of a workbook
+
+`sheet::Workbook<T, R>` reads one sheet of an XLSX or ODS file as a table
+(the `workbook` feature, off by default,
+[ADR-0283](adr/0283-a-sheet-of-a-workbook-as-a-table.md)), for a game's own
+kinds only. `Workbook::new()` is the `xlsx` format and `Workbook::ods()`
+the `ods` one; a game registers each it uses, as it registers `Csv`.
+
+The file's import settings choose the sheet and the header row,
+`data/items.xlsx.meta`:
+
+```ron
+(table: (sheet: "Items", header_row: 2))
+```
+
+`sheet` is the first sheet when left out, and `header_row` counts from 0
+(0, the default, is the spreadsheet's row 1). Each row below it that has a
+value reads as a CSV row does, its cells becoming text first:
+
+- text is trimmed, a number is the shortest text that reads back to it
+  (`3`, `0.1`), a bool `true` or `false`, an empty cell empty;
+- a formula cell is the value the spreadsheet program cached; nothing is
+  evaluated;
+- a date, time or error cell is refused. Format a date as text;
+- a column whose header cell is empty is not part of the table, so notes
+  may sit beside it.
+
+An error names the sheet, the row as the spreadsheet numbers it and the
+column (``data/items.xlsx: sheet `Items`, row 3, column `price`: invalid
+digit found in string: `ten` ``). A file is read up to 16 MiB; it is
+refused if the files of its zip that hold the sheet unpack to more than
+64 MiB, or if more than 1,048,576 cells have a value, repeats counted.
+A control character Excel wrote as `_x000D_` stays as it is written.
+`.xls` and `.xlsb` are not read, and nothing writes a workbook.
 
 ### Formats behind a feature
 

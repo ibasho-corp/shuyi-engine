@@ -901,6 +901,10 @@ impl Formats {
         self.register(crate::atlas::AtlasRon::new())?;
         self.register(crate::anim::AnimationSetRon)?;
         self.register_import_settings::<bitmap::dither::OneBitSettings>()?;
+        // The sheet of a game's workbook (ticket 3852), whose format a
+        // game registers itself.
+        #[cfg(feature = "workbook")]
+        self.register_import_settings::<crate::sheet::SheetSettings>()?;
         Ok(())
     }
 

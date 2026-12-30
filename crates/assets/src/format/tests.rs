@@ -792,8 +792,8 @@ fn the_standard_formats_are_the_engines_that_need_nothing_of_a_game() {
     // Every kind: nothing else.
     let kinds = format!("{formats:?}").matches("\", [\"").count();
     assert_eq!(kinds, 18);
-    // And the engine's one section of import settings.
-    assert_eq!(formats.import_settings_sections(), ["onebit"]);
+    // And the engine's sections of import settings.
+    assert_eq!(formats.import_settings_sections(), ["onebit", "table"]);
     // Registered again, the first is refused.
     let mut twice = Formats::standard();
     assert_eq!(
@@ -1122,7 +1122,8 @@ fn a_section_is_refused_twice_without_defaults_or_open_to_unknown_fields() {
         ::ron::from_str::<Strict>("(size: 3)").map(|s| s.size).ok(),
         Some(3)
     );
-    assert_eq!(Formats::standard().import_settings_sections(), ["onebit"]);
+    let standard = Formats::standard();
+    assert_eq!(standard.import_settings_sections(), ["onebit", "table"]);
 }
 
 #[test]
