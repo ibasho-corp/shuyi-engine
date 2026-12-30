@@ -13,10 +13,11 @@ impl StyledText {
     /// space a line is joined at takes the role of the first space it
     /// stands for.
     ///
-    /// Where `widths` draw keys as caps, the lines are narrowed until each
-    /// fits with its caps' extra cells; only a key wider than `width`
-    /// itself may then run past it. Empty (or all-space) text gives no
-    /// lines, and a `width` of 0 is treated as 1.
+    /// Where `widths` draw keys as caps, a line that wouldn't fit with its
+    /// caps' extra cells is broken earlier, a long key's name in pieces. A
+    /// line that no break makes fit is broken as its plain text is, and
+    /// runs past `width`. Empty (or all-space) text gives no lines, and a
+    /// `width` of 0 is treated as 1.
     ///
     /// ```
     /// use shuyi_assets::font::CellWidths;
@@ -29,20 +30,33 @@ impl StyledText {
     /// assert_eq!(lines[0].spans()[1].role, hint.spans()[1].role);
     /// ```
     pub fn wrap(&self, width: usize, widths: &CellWidths) -> Vec<StyledText> {
-        let plain = self.plain();
         let chars: Vec<(char, Option<TextRole>)> = self
             .spans()
             .iter()
             .flat_map(|span| span.text.chars().map(move |c| (c, span.role)))
             .collect();
         let most = width.max(1);
-        let mut width = most;
+        let mut rest = chars.as_slice();
+        let mut lines = Vec::new();
         loop {
-            let lines = restyled(&chars, &word_wrap(&plain, width, widths));
-            if width == 1 || lines.iter().all(|line| line.width(widths) <= most) {
+            let plain: String = rest.iter().map(|&(c, _)| c).collect();
+            // The next line of the rest, wrapped in `room` cells.
+            let next = |room| {
+                let line = word_wrap(&plain, room, widths).into_iter().next()?;
+                Some(restyled(rest, &line))
+            };
+            let Some(whole) = next(most) else {
                 return lines;
-            }
-            width -= 1;
+            };
+            let fits = |(line, _): &(StyledText, usize)| line.width(widths) <= most;
+            let (line, used) = if fits(&whole) {
+                whole
+            } else {
+                let mut narrower = (1..most).rev().filter_map(next);
+                narrower.find(fits).unwrap_or(whole)
+            };
+            lines.push(line);
+            rest = &rest[used..];
         }
     }
 }
@@ -52,27 +66,30 @@ fn breaks_at(c: char) -> bool {
     c.is_whitespace() && c != NO_BREAK_SPACE
 }
 
-/// `lines`, wrapped from the characters of `chars`, each character in its
-/// role: a line is those characters with each run of spaces as one space
-/// or none.
-fn restyled(chars: &[(char, Option<TextRole>)], lines: &[String]) -> Vec<StyledText> {
-    let mut rest = chars.iter().copied().peekable();
-    let styled = |line: &String| {
-        let mut out = StyledText::new();
-        for c in line.chars() {
-            let role = if c == ' ' {
-                let role = rest.peek().and_then(|&(_, role)| role);
-                while rest.next_if(|&(c, _)| breaks_at(c)).is_some() {}
-                role
-            } else {
-                rest.find(|&(from, _)| from == c).and_then(|(_, role)| role)
-            };
-            let mut buf = [0; 4];
-            out.push(c.encode_utf8(&mut buf), role);
-        }
-        out
-    };
-    lines.iter().map(styled).collect()
+/// `line`, wrapped from the start of `chars`, each character in its role,
+/// and how many of `chars` it takes: a line is those characters with each
+/// run of spaces as one space or none.
+fn restyled(chars: &[(char, Option<TextRole>)], line: &str) -> (StyledText, usize) {
+    let mut at = 0;
+    let mut out = StyledText::new();
+    for c in line.chars() {
+        let role = if c == ' ' {
+            let role = chars.get(at).and_then(|&(_, role)| role);
+            while chars.get(at).is_some_and(|&(c, _)| breaks_at(c)) {
+                at += 1;
+            }
+            role
+        } else {
+            while chars.get(at).is_some_and(|&(from, _)| from != c) {
+                at += 1;
+            }
+            at += 1;
+            chars.get(at - 1).and_then(|&(_, role)| role)
+        };
+        let mut buf = [0; 4];
+        out.push(c.encode_utf8(&mut buf), role);
+    }
+    (out, at.min(chars.len()))
 }
 
 #[cfg(test)]
@@ -124,6 +141,12 @@ mod tests {
         let lines = text.wrap(8, &widths);
         assert!(lines.iter().all(|l| l.width(&widths) <= 8), "{lines:?}");
         assert_eq!(lines.len(), 2);
+        // A key too wide for its line is cut in pieces, and leaves the other lines as they are.
+        let mut text = StyledText::new();
+        text.push_plain("one two ").push_key("Backspace");
+        let lines = text.wrap(9, &widths);
+        let plain: Vec<String> = lines.iter().map(StyledText::plain).collect();
+        assert_eq!(plain, ["one two", "Backspa", "ce"]);
     }
 
     proptest! {
