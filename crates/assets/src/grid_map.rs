@@ -40,7 +40,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use shuyi_core::{Grid, Pos};
 
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, codes, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
@@ -643,12 +643,12 @@ fn prop_position(header: &[&str], x: i32, y: i32) -> (u32, u32) {
 
 /// 1-based line number of 0-based line index `i`.
 pub fn line_number(i: usize) -> u32 {
-    u32::try_from(i + 1).unwrap_or(u32::MAX)
+    line_u32(i + 1)
 }
 
 /// 1-based column number of 0-based char index `i`.
 pub fn column_number(i: usize) -> u32 {
-    u32::try_from(i + 1).unwrap_or(u32::MAX)
+    line_u32(i + 1)
 }
 
 mod looks;

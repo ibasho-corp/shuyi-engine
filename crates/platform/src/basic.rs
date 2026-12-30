@@ -209,7 +209,9 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// The same game, doing `policy` without focus ([`Start::background`]):
     /// until said, `()`'s [`GameSettings::BACKGROUND`], which keeps it
-    /// running with its sound.
+    /// running with its sound, at no more than 30 frames a second. A
+    /// policy said here keeps that cap only if it has one
+    /// ([`Background::with_frame_cap`]).
     ///
     /// [`GameSettings::BACKGROUND`]: shuyi_ui::settings::GameSettings::BACKGROUND
     #[must_use]

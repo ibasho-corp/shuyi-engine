@@ -74,6 +74,7 @@ fn a_stop_is_entered_by_a_diagonal_and_never_past_a_closed_corner() {
     let open = Costs::parse(&["12", "23"]);
     let reach = reachable_with_stops_on(eight, 2, 2, start, 100, |p| open.cost(p), |p| p == stop);
     assert_eq!(reach.cost(stop), Some(14 * 3));
+    assert_eq!(reach.topology(), eight);
     assert_eq!(reach.path_to(stop), Some(vec![start, stop]));
 
     let walled = Costs::parse(&["1#", "23"]);
