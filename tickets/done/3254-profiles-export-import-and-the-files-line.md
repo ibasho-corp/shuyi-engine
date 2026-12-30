@@ -192,4 +192,5 @@ Guides: none, no direction, module or move
 Behaviour: shuyi-assets: the sample action set maps `Info`, `EndTurn` and `ZoomMap` to `UiAction::Export`, `Import` and `OpenFolder`
 Behaviour: shuyi-ui: `FormatCheck` reads only its format's version unless `reading` says otherwise, as before
 
+Breaking: shuyi-platform: `Offered`: now a re-export of `shuyi_ui::player_files::Offered` at the same paths, so a game changes nothing (cargo-semver-checks doesn't follow a re-export across crates)
 Follow-ups: 2440, 4642
