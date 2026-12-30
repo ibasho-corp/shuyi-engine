@@ -377,8 +377,7 @@ fn the_bake_is_cached_by_what_the_source_holds() {
 }
 
 /// The sound-parity corpus's Ogg files (ticket 3393).
-const ONE_PAGE: &[u8] =
-    include_bytes!("../../../../../../tools/sound-parity/corpus/fmt_22k_m.ogg");
+const ONE_PAGE: &[u8] = include_bytes!("../../../../../../tools/sound-parity/corpus/fmt_22k_m.ogg");
 const PAGED: &[u8] = include_bytes!("../../../../../../tools/sound-parity/corpus/fmt_44k_s.ogg");
 
 /// The CRC-32 of an Ogg page: polynomial `0x04c11db7`, not reflected, over the
@@ -461,7 +460,13 @@ fn wav_of(bits: u16, float: bool, channels: u16) -> Vec<u8> {
 /// adapters read.
 #[test]
 fn every_wav_and_ogg_bakes_to_what_the_desktop_plays() {
-    for (bits, float) in [(8, false), (16, false), (24, false), (32, false), (32, true)] {
+    for (bits, float) in [
+        (8, false),
+        (16, false),
+        (24, false),
+        (32, false),
+        (32, true),
+    ] {
         for channels in [1, 2] {
             let bytes = wav_of(bits, float, channels);
             let name = format!("{bits}-{float}-{channels}.wav");
@@ -474,7 +479,10 @@ fn every_wav_and_ogg_bakes_to_what_the_desktop_plays() {
     let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(corpus)
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ogg" || ext == "wav"))
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext == "ogg" || ext == "wav")
+        })
         .map(|path| (path.display().to_string(), fs::read(&path).unwrap()))
         .collect();
     files.push(("one.ogg".to_owned(), one_page_at_44k()));
