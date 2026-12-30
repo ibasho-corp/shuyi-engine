@@ -390,7 +390,9 @@ impl<G: GameData> OptionRow<G> {
     /// in use, `set` puts one in and says whether anything changed. The
     /// cursor's keys step through them in order, stopping at the ends, and
     /// Confirm goes round. A value `get` gives that isn't among them shows
-    /// as the first.
+    /// as the first. Inside a `vec!` of rows, name the game
+    /// (`OptionRow::<MyGame>::choice`) if a closure reads the game's own
+    /// settings or data.
     ///
     /// ```
     /// # use shuyi_ui::screens::options::OptionRow;
