@@ -11,6 +11,7 @@ use shuyi_core::tick::{TickRecord, TickSim};
 use super::*;
 use crate::frame_png::Step;
 
+mod importers;
 mod refused;
 mod tables;
 

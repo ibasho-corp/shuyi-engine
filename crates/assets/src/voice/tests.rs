@@ -1,6 +1,7 @@
 //! Tests of the voice manifest and cast, with a made-up game whose lines
 //! change with the weather: a line's only clip, or one clip per weather.
 
+use crate::error::messages;
 use serde::Deserialize;
 
 use super::*;
@@ -196,12 +197,11 @@ fn manifest(clips: &[String]) -> VoiceManifest<Weather> {
 }
 
 fn errors<V: ClipVariant>(clips: &[String]) -> Vec<String> {
-    from_source::<V, _>("voice.ron", &source(clips), &dialogue())
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(
+        &from_source::<V, _>("voice.ron", &source(clips), &dialogue())
+            .err()
+            .unwrap_or_default(),
+    )
 }
 
 #[test]
@@ -373,12 +373,11 @@ fn cast_source(entries: &[(&str, &str, &str)]) -> String {
 }
 
 fn cast_errors(entries: &[(&str, &str, &str)]) -> Vec<String> {
-    cast_from_source::<Tool, Weather>("cast.ron", &cast_source(entries), |s| s == "guide")
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(
+        &cast_from_source::<Tool, Weather>("cast.ron", &cast_source(entries), |s| s == "guide")
+            .err()
+            .unwrap_or_default(),
+    )
 }
 
 #[test]

@@ -332,6 +332,7 @@ The ones a game registers with its own types or rules:
 | its own | any type serde reads | `ron::Ron<T>` | `ron`, or its own | `ron`, or its own | the type |
 | its own | any type serde reads, from JSON (behind the `json` feature, [below](#tables-in-json-and-csv)) | `json::Json<T>` (and `Encode`) | `json`, or its own | `json`, or its own | the type |
 | its own | a type made from a list of rows, from CSV (behind the `csv` feature, [below](#tables-in-json-and-csv)) | `csv::Csv<T, R>` | `csv`, `tsv`, or its own | `csv`, `tsv`, or its own | the type, its row type and the delimiter |
+| its own | a type made from a list of rows, from one sheet of a workbook (behind the `workbook` feature, [below](#a-sheet-of-a-workbook)) | `sheet::Workbook<T, R>` | `xlsx`, `ods`, or its own | `xlsx`, `ods`, or its own | the type |
 
 A format of `shuyi-ui`, not of `Formats::standard()` (its kind needs the
 storage's keys): `shuyi import` reads it with the standard ones.
@@ -1994,7 +1995,8 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   it reads: until each folder and file it names has arrived
   (`Bundle::arrived`), it counts them on the card (`Progress::Of`) and waits
   (`Progress::Wait`); the folders its first frame reads are the ones it lays
-  first (`Bake::first`). When the fetch fails or the body ends short
+  first (`Bake::first`). A sound that arrives after the game started is loaded
+  then, and plays from then on. When the fetch fails or the body ends short
   after the game started, the source is failed: a file past what arrived
   reads as missing, and `Layer::problems` lists it once, which
   `shuyi-app` logs once with what the page said, and every

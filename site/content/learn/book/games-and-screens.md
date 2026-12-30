@@ -364,7 +364,9 @@ the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.op
 and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
 `{Cancel}`). A long list scrolls where the screen has few rows.
 
-A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+
+What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
@@ -614,11 +616,11 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
-as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
+player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
+seconds, at once in fullscreen, and returns as it moves or clicks. The API docs of
+`shuyi_ui` and `shuyi_app` have the details.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

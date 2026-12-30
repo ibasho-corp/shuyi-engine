@@ -33,7 +33,9 @@ impl<G: GameData> Harness<G> {
     /// Clicks the right mouse button at the console pixel `(x, y)`:
     /// [`point`](Self::point) there when the pointer is elsewhere, then a
     /// frame with [`Key::MouseRight`] down and one with it up, as the
-    /// platform sends it and a keymap binds it (ADR-0213).
+    /// platform sends it and a keymap binds it (ADR-0213). Over a hit
+    /// area, the release's frame has it in
+    /// [`PointerInput::secondary_clicked`](shuyi_ui::input::PointerInput::secondary_clicked).
     pub fn right_click(&mut self, x: i32, y: i32) -> &mut Self {
         if self.pointer != Some((x, y)) {
             self.point(x, y);

@@ -48,7 +48,7 @@ use core::marker::PhantomData;
 
 use serde::de::{self, DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, Visitor};
 
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::lines::{LineCounter, Rows};
 
@@ -258,9 +258,9 @@ fn start(text: &str, at: &::csv::Position) -> usize {
 /// What reading a row found wrong: the message, and the column's header if
 /// it was a cell's.
 #[derive(Debug)]
-struct RowError {
-    column: Option<String>,
-    message: String,
+pub(crate) struct RowError {
+    pub(crate) column: Option<String>,
+    pub(crate) message: String,
 }
 
 impl RowError {
@@ -297,12 +297,25 @@ impl de::Error for RowError {
     }
 }
 
-/// One row, read as a map from the header's names to its cells.
-struct Row<'r> {
+/// One row, read as a map from the header's names to its cells: a CSV
+/// record, or a workbook's row (`sheet`).
+pub(crate) struct Row<'r> {
     names: &'r [&'r str],
     cells: Vec<&'r str>,
     /// The cell read next.
     at: usize,
+}
+
+#[cfg(feature = "workbook")]
+impl<'r> Row<'r> {
+    /// The row of `cells` under `names`, one cell for each.
+    pub(crate) fn new(names: &'r [&'r str], cells: Vec<&'r str>) -> Self {
+        Self {
+            names,
+            cells,
+            at: 0,
+        }
+    }
 }
 
 impl<'de> de::Deserializer<'de> for Row<'_> {
