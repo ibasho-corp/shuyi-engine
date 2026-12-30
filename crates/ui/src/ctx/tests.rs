@@ -653,6 +653,40 @@ fn change_settings_cant_change_the_layout() {
     assert!(!c.preview_settings(|s| *s = Settings::default().with_layout(RIGHT_HANDED)));
 }
 
+/// A launch over `storage` whose window opened filling the screen.
+fn launch_fullscreen(storage: impl Storage + 'static) -> ToyCtx {
+    let mut ctx = first_launch();
+    ctx.platform = PlatformFacts::default().with_opens_fullscreen(true);
+    ctx.with_storage(Box::new(storage))
+}
+
+#[test]
+fn the_fullscreen_setting_starts_as_the_window_opened_and_one_toggle_turns_it_off() {
+    let mut c = launch_fullscreen(MemoryStorage::new());
+    assert!(c.settings().fullscreen);
+    c.change_settings(|s| s.fullscreen = !s.fullscreen).unwrap();
+    assert!(!c.settings().fullscreen);
+    assert!(!launch(MemoryStorage::new()).settings().fullscreen);
+    assert!(launch_fullscreen(failing()).settings().fullscreen);
+}
+
+#[test]
+fn a_saved_fullscreen_setting_wins_over_the_mode_the_window_opened_in() {
+    for (saved, fullscreen) in [
+        ("(fullscreen:false)", false),
+        ("(fullscreen:true)", true),
+        ("(voices:false)", true),
+        ("nonsense", true),
+    ] {
+        let mut storage = MemoryStorage::new();
+        storage
+            .write(&ProfileId::FIRST.key(SETTINGS_KEY), saved)
+            .unwrap();
+        let c = launch_fullscreen(storage);
+        assert_eq!(c.settings().fullscreen, fullscreen, "{saved}");
+    }
+}
+
 #[test]
 fn unreadable_settings_give_the_defaults_and_a_warning() {
     let mut storage = MemoryStorage::new();

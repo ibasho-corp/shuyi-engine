@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 4640 — A game may open in fullscreen the first time it is started
@@ -71,15 +71,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `conf_from` with the flag and no record opens fullscreen; with a record that says windowed, windowed; with a damaged record, fullscreen and the warning.
-- [ ] With the platform given as Linux it opens windowed.
-- [ ] After such a start the settings say fullscreen, and one toggle gives a window of the size the game asked for.
-- [ ] A capture run with the flag gives the same pictures as without it.
-- [ ] Without the flag every existing test passes unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `conf_from` with the flag and no record opens fullscreen; with a record that says windowed, windowed; with a damaged record, fullscreen and the warning.
+- [x] With the platform given as Linux it opens windowed.
+- [x] After such a start the settings say fullscreen, and one toggle gives a window of the size the game asked for.
+- [x] A capture run with the flag gives the same pictures as without it.
+- [x] Without the flag every existing test passes unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -87,6 +87,33 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`Window::fullscreen` and `Window::with_fullscreen`, `conf_from` taking what
+the system may do with the wish (`Unrecorded`), and the mode the window
+opened in handed to the game as `PlatformFacts::opens_fullscreen`, which
+the Fullscreen setting starts at where none is saved.
+
+Deviations:
+
+- The setting's first value goes through a new platform fact, not a new
+  `Setup` field: the facts are already noted in a session record, so a
+  replay starts the setting as the recorded run did.
+- A saved setting still wins over the window's mode, as before.
+- The existing `conf_from` tests gained the new argument; none changed
+  what it expects.
+- Not tried in a real window: the cases are unit tests. A capture run is
+  checked by `conf_from` answering windowed for it, not by comparing
+  pictures.
+
+Behaviour: shuyi-ui, shuyi-app: with no fullscreen setting saved, the setting now starts at the mode the window opened in, so a window its record opens fullscreen stays so instead of turning windowed at the game's first frame.
+
+Skills: the `shuyi-ship` skill names `with_fullscreen`.
+
+Game: game#0903
+
+Coordinated: told 3852, 4132, 4162, 4627, 4628, 4632 and 4637 before the first edit; 2323, 3254, 3811 and 3848 not told (no live worker or finished).
+
+Coordinated: 4162 and 4132 (they also edit `games-and-screens.md`, other paragraphs; the second to land merges).
+
+Coordinated: 4627 and 4632 (they edit other sections of `docs/platform-backends.md`), 4637 (other parts of `lib.rs` and `ctx.rs`); 3852 (no shared file).
+
+Follow-ups: none (leaving fullscreen on Linux is 3328, which now says so).

@@ -115,7 +115,9 @@ Ship only what `check --target` passes.
      bake --content <folder>`), and the edition says
      `default_features: false`.
 
-   A release build on Windows opens no console window.
+   A release build on Windows opens no console window. A game whose
+   first start should fill the screen sets `Window`'s
+   `with_fullscreen(true)` (Linux stays windowed).
 
 3. **The web build.** A new game has the three things it needs (keep
    them, or add them to a game that lacks them):

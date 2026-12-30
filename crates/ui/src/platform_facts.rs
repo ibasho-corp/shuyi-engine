@@ -103,6 +103,13 @@ pub struct PlatformFacts {
     /// as tags; one that no longer reads as a tag is dropped.
     #[serde(default, skip_serializing_if = "Vec::is_empty", with = "tags")]
     pub languages: Vec<LangCode>,
+    /// Whether the game's window opened filling the screen: what the
+    /// Fullscreen setting is where none is saved. The backend says it
+    /// ([`with_opens_fullscreen`](Self::with_opens_fullscreen)); a profile
+    /// doesn't, and [`from_profile`](Self::from_profile) and the default give
+    /// `false`, as a session record made before it does.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub opens_fullscreen: bool,
 }
 
 /// [`PlatformFacts::languages`] as text: each tag as it is written.
@@ -230,7 +237,16 @@ impl PlatformFacts {
             },
             graphics: profile.graphics,
             languages: Vec::new(),
+            opens_fullscreen: false,
         }
+    }
+
+    /// The same facts with the window opened filling the screen, or not
+    /// ([`opens_fullscreen`](Self::opens_fullscreen)).
+    #[must_use]
+    pub fn with_opens_fullscreen(mut self, opens_fullscreen: bool) -> Self {
+        self.opens_fullscreen = opens_fullscreen;
+        self
     }
 
     /// The same facts on a system whose preferred languages are
@@ -331,6 +347,7 @@ impl Default for PlatformFacts {
             screen: ScreenColor::Color,
             graphics: GraphicsTier::Full,
             languages: Vec::new(),
+            opens_fullscreen: false,
         }
     }
 }

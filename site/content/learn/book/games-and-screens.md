@@ -614,11 +614,11 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
-as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
+player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
+seconds, at once in fullscreen, and returns as it moves or clicks. The API docs of
+`shuyi_ui` and `shuyi_app` have the details.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 
