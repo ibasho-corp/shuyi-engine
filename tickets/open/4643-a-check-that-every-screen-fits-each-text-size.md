@@ -74,6 +74,8 @@ None.
   start in a fixed column, so the volume bars lose their number and
   `Right-handed` ends under the panel's edge (2323's snapshot
   `options_large`). Give the values the room there is.
+  The profiles screen's help line is another: with its folder, export and
+  import actions it is cut there (`profiles_large`).
 - **The guide:** a paragraph on the check in `docs/accessibility.md`,
   *Text size*.
 
@@ -108,7 +110,7 @@ None.
       the text key when one gives the text.
 - [ ] A stop whose script ends on another screen is a finding.
 - [ ] No existing snapshot changes but `options_large`, which shows each
-      value whole.
+      value whole, and `profiles_large`, its help line whole.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) names the check beside the Text size row, or the notes have a `Skills:` line.
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.

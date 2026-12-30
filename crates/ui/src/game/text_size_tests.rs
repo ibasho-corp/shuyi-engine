@@ -5,7 +5,10 @@ use super::*;
 
 use crate::frame::Rgb;
 use crate::frame::console::TextSize;
+use crate::platform_facts::StoragePlace;
+use crate::screens::levels::LevelSelect;
 use crate::screens::options::{OptionsScreen, TEXT_SIZE_ROW};
+use crate::screens::profiles::ProfilesScreen;
 use crate::toy::{Action, Toy, ToyCtx, ctx, game_on, option_rows};
 
 /// The toy's context offering two sizes, the player's pick saved as
@@ -186,4 +189,23 @@ fn the_toys_options_at_each_size() {
     }
     let size = TextSize::new("toy.size.large", 2);
     assert_eq!(size.on(SMALL), (LARGE, 2));
+}
+
+/// The engine's other screens that place their parts by the console's
+/// size, at the bigger text size.
+#[test]
+fn the_profiles_and_the_levels_at_the_large_size() {
+    let mut ctx = two_sizes(1);
+    let place = StoragePlace::Folder("C:/Users/odo/Documents/My Games/farm".to_owned());
+    ctx.platform = ctx.platform.clone().with_storage_place(place);
+    let mut game = game_on(ctx);
+    let profiles = ProfilesScreen::new(game.ctx()).with_place();
+    game.push(Box::new(profiles));
+    let profiles = game.buffer().to_snapshot(&game.ctx().palette);
+    insta::assert_snapshot!("profiles_large", profiles);
+    // More levels than its rows: the list scrolls, the help line stays.
+    let levels = LevelSelect::<Toy>::new(|_| 30, |ctx, _| Box::new(ProfilesScreen::new(ctx)));
+    game.push(Box::new(levels.with_options(option_rows)));
+    let levels = game.buffer().to_snapshot(&game.ctx().palette);
+    insta::assert_snapshot!("levels_large", levels);
 }

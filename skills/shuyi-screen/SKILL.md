@@ -323,6 +323,8 @@ Before writing one, look for it in the engine:
   `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
   from `buf.width()` and `buf.height()`, never from a constant.
   A `BasicGame` offers one size.
+  A game's own setting with a few values is
+  `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
