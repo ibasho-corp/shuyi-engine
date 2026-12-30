@@ -62,7 +62,7 @@ pub const AUDIO_RON: &str = "audio.ron";
 /// [`OptionRow::theme`](crate::screens::options::OptionRow::theme).
 pub const THEMES_DIR: &str = "themes";
 /// The folder of the game's proportional fonts, if it has any: each font
-/// file under it (the engine's `.ron` or a BMFont `.fnt`) is in
+/// file under it (the engine's `.ron` or a `BMFont` `.fnt`) is in
 /// [`GameData::fonts`] by its path without the extension
 /// (`fonts/title.fnt` is `fonts/title`), its pages beside it.
 pub const FONTS_DIR: &str = "fonts";

@@ -464,8 +464,8 @@ impl<G: GameData> OptionRow<G> {
             THEME_ROW,
             RowValue::names(
                 |ctx| {
-                    let named = ctx.game.named_themes();
-                    let names = core::iter::once(FIRST_THEME).chain(named);
+                    let themes = ctx.game.named_themes();
+                    let names = core::iter::once(FIRST_THEME).chain(themes);
                     names.map(|name| theme_label(ctx, name)).collect()
                 },
                 |ctx| {

@@ -49,9 +49,9 @@ fn text_of(data: &Data, name: &str) -> Option<[u8; 3]> {
 }
 
 /// The line height of the font `id`.
-fn line_height(data: &Data, id: &str) -> Option<u32> {
+fn line_height(data: &Data, id: &str) -> Option<u16> {
     let face = data.fonts().get(data.fonts().id(id)?)?;
-    u32::try_from(face.font.line_height).ok()
+    Some(face.font.line_height)
 }
 
 #[test]
@@ -320,8 +320,8 @@ fn the_colors_row_lists_the_first_palette_then_the_themes_and_picks_one() {
 #[test]
 fn the_colors_row_shows_the_games_text_for_a_theme_that_has_it() {
     let mut ctx = themed(MemoryStorage::new());
-    let named = edited(EN, "\n{", "\n{ \"theme.night\": \"Night\",");
-    assert!(ctx.game.bundle.replace(ENGLISH_RON, named));
+    let english = edited(EN, "\n{", "\n{ \"theme.night\": \"Night\",");
+    assert!(ctx.game.bundle.replace(ENGLISH_RON, english));
     ctx.game.reload(&changed(&[ENGLISH_RON]));
     let (names, _) = colors(&mut ctx, None);
     assert_eq!(names, ["default", "dusk", "Night"]);
