@@ -32,7 +32,9 @@ Budget(
         // are what the pointer does on a screen, told beside the mouse and
         // taps, where a reader looks for `ctx.set_cursor`.
         (page: "actions.md", words: 2850),
-        (page: "assets-and-formats.md", words: 4400),
+        // Raised from 4,400 (ticket 2247): naming a line in a game's own
+        // check follows the loading it checks, ahead of `cargo shuyi check`.
+        (page: "assets-and-formats.md", words: 4500),
         (page: "box-pusher/01-new.md", words: 2500),
         (page: "box-pusher/02-board.md", words: 1900),
         (page: "box-pusher/03-walk.md", words: 800),
@@ -46,12 +48,16 @@ Budget(
         // Light and masks (4127) are how a sprite is drawn, beside its paint
         // and sort key on this page: no other chapter draws sprites. A
         // painted picture's tag (4151) is said where the painted picture is.
-        (page: "frame-and-skins.md", words: 4650),
+        // Raised from 4,650 (ticket 2329): a layout places the widgets this
+        // page has just written, and its code replaces adding up by hand.
+        (page: "frame-and-skins.md", words: 4800),
         // The pop-up menu (4133) is said where the engine's widgets are, which is this page.
         // Raised from 4,300 (ticket 4153): a shake and a flash are asked for
         // by a screen as its change's look is, through `ctx`, under the same
         // motion setting: told beside `ctx.transition_look`, not on another page.
-        (page: "games-and-screens.md", words: 4400),
+        // The message log is one of the engine's widgets and screens, which this
+        // page lists beside the pop-up menu and the level select (2766).
+        (page: "games-and-screens.md", words: 4460),
         // Its install section recommends the sidecar install, Shuyi Crew and
         // Shuyi Studio, with their commands (4062, D-2026-12-20.3): the
         // decision puts it where the reader installs, which is this page.

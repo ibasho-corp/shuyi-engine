@@ -45,7 +45,7 @@ about frames, input, storage and sound don't apply to it.
   to keep `Platform` small, stable and documented.
 - **`Platform` stays small** (ADR-0040 §7). A backend implements the
   eight methods below without a default, and may give the rest (`clock`,
-  `memory` and the heap's), which have defaults. Every method added to
+  `wall_time`, `memory` and the heap's), which have defaults. Every method added to
   `Platform` later has a default, and a device service a backend may lack
   returns an `Option`, as `text_input` does, so a backend written today (a
   private console's) keeps building. The one exception is `facts`
@@ -152,7 +152,8 @@ confirmed. A backend that never reports leaves every request pending.
 
 `App` calls the platform in this order:
 
-1. `system_events`: a `Suspend` calls `audio().suspend()`, and a
+1. `wall_time`, but in a frame that goes on with a load, then
+   `system_events`: a `Suspend` calls `audio().suspend()`, and a
    `Resume` calls `audio().resume()` and restarts the clock before it is
    read (in a frame it measures, `App` first reads the time on `clock`'s
    clock: the frame's start); after the game has quit, neither does
@@ -582,7 +583,9 @@ prefix) and whether a file picker opens (`file_picker`, with
 debug build when `SHUYI_GRAPHICS` names one, with `with_graphics`), and the
 system's preferred languages, most preferred first (`languages`, with
 `with_languages`, as the system writes them: each read as a tag, what
-doesn't read dropped; a profile has none). A game picks its first language
+doesn't read dropped; a profile has none), and whether the window opened
+filling the screen (`window_mode`, with `with_window_mode`: the Fullscreen
+setting where none is saved; `Windowed` otherwise). A game picks its first language
 from them (`FirstLanguage::System`), so a backend that can ask the system
 says them: `shuyi-app` reads `sys-locale` on a desktop (its
 `system-languages` feature, on by default) and `navigator.languages` on the
@@ -612,6 +615,19 @@ load, moves the clock into the game's context, and keeps a
 build never reads it. A backend without a clock leaves the default,
 `None`, and nothing is measured. Never reset the device's timer in the
 loop: a record's times are differences of its reads.
+
+### `wall_time(&mut self) -> Option<WallTime>` (has a default)
+
+The system's time now, in whole milliseconds since 1970
+([ADR-0275](adr/0275-the-time-away-from-a-wall-time-the-save-holds.md)): a
+game keeps it in its save, and works out at the next load how long the
+player was away. It isn't the frame's time, and may jump. `App` asks at
+each frame's start, counts on by the frame clock, and starts anew only
+from an answer more than a second from its count, so answer it plainly
+every time: `shuyi-app` gives the system's time (`Date.now()` on the
+web), `shuyi-playdate` the SDK's `getSecondsSinceEpoch`. The default,
+`None`, is for a device with no time of day: a game there was away for 0
+seconds.
 
 ### `load_slice(&self) -> Option<LoadSlice>` (has a default)
 
@@ -727,9 +743,17 @@ computer's `profiles`), one RON value,
 - At the next launch the window opens at the record's size, clamped to
   320 × 200 and 16384 a side, and in its mode, with no windowed frame
   before fullscreen: the backend starts in that mode, and the loading
-  card's and the errors' frames don't change it. Without a record it
-  opens at the game's `Window` size, windowed. A record that doesn't
-  parse, or of another version, is ignored with one warning.
+  card's and the errors' frames don't change it. A record that doesn't
+  parse, or of another version, is ignored with one warning and counts as
+  none.
+- Without a record it opens at the game's `Window` size, windowed, or
+  filling the screen where the game asks (`Window::with_fullscreen`, off by
+  default). The player's Fullscreen setting, where none is saved, starts at
+  the mode the window opened in (`PlatformFacts::window_mode`), so the
+  options screen tells the truth; leaving fullscreen then gives the game's
+  size, centred. Linux keeps a window and logs one line at the debug level,
+  since under X11 miniquad can't leave fullscreen again. The web, a capture
+  run and `open_window` ignore the wish.
 - Leaving fullscreen puts the window back at its windowed size and where
   it was (on Windows; centred in the screen if it opened fullscreen).
 - The web keeps no record (the page sizes the canvas), and neither does a
@@ -871,7 +895,7 @@ carries the lines and takes the picture and the heap snapshot.
 `app.record()` before the first frame, then `app.take_session()` for the
 `shuyi_platform::session::SessionRecord`, whose `to_ron` is its text (a file
 named `*.session.ron`). A backend writes no capture code: `App` notes each value
-where it reads it (the frame's time, `system_events`, `poll_input`, `text_input`,
+where it reads it (the frame's time, `wall_time`, `system_events`, `poll_input`, `text_input`,
 `music_playing`, and `display`, `storage` and `facts` at the load).
 
 `shuyi-app` records with debug tools on, and never without

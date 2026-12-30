@@ -23,11 +23,12 @@ type OptionsScreen = super::OptionsScreen<Toy>;
 type FrameInput = crate::screen::FrameInput<Action>;
 
 /// The rows' keys, top to bottom (without the toy's level).
-const ROWS: [&str; 15] = [
+const ROWS: [&str; 16] = [
     "options.row.text_speed",
     "toy.speed",
     "options.row.fullscreen",
     "options.row.frame_cap",
+    "options.row.show_frame_rate",
     "options.row.theme",
     "options.row.music_volume",
     "options.row.sound_volume",
@@ -358,6 +359,7 @@ fn rows_show_their_values() {
             "Calm*",
             "Off*",
             "60 FPS*",
+            "Off*",
             "Day*",
             "<97/100>",
             "<97/100>",
@@ -389,6 +391,7 @@ fn rows_show_their_values() {
             "Wild*",
             "On*",
             "Unlimited*",
+            "Off*",
             "Night*",
             "<0/100>",
             "<100/100>",
@@ -414,7 +417,7 @@ fn rows_show_their_values() {
     assert_eq!(OptionsScreen::value(&c, &empty), ValueView::None);
     // Before a layout is chosen, the layout row shows nothing.
     let c = toy::first_launch();
-    assert_eq!(shown(&c)[10], "");
+    assert_eq!(shown(&c)[11], "");
 }
 
 /// The language row offers the languages by their own names, the debug
@@ -1071,12 +1074,9 @@ fn leave_choices_and_questions_name_their_keys() {
             "options.leave.back"
         ]
     );
-    let q: Question<Toy> = Question {
-        key: "q",
-        yes: |_| "m",
-    };
+    let q: Question<Toy> = Question::new("q", |_| "m");
     assert_eq!(format!("{q:?}"), "Question(\"q\")");
-    let copy = q;
+    let copy = q.clone();
     assert_eq!(copy.key, q.key);
     let s = screen();
     assert!(format!("{s:?}").starts_with("OptionsScreen"));
@@ -1095,22 +1095,19 @@ fn unsaved_rows(_: &Ctx) -> Vec<OptionRow<Toy>> {
     vec![
         OptionRow::new(
             "toy.speed",
-            RowValue::Toggle {
-                get: |ctx| ctx.debug_tools,
-                set: |ctx, on| {
+            RowValue::<Toy>::toggle(
+                |ctx| ctx.debug_tools,
+                |ctx, on| {
                     let changed = ctx.debug_tools != on;
                     ctx.debug_tools = on;
                     changed
                 },
-            },
+            ),
         )
         .unsaved(),
         OptionRow::new(
             "toy.level",
-            RowValue::Volume {
-                get: |_| LEVEL.load(Relaxed),
-                set: |_, v| LEVEL.swap(v, Relaxed) != v,
-            },
+            RowValue::volume(|_| LEVEL.load(Relaxed), |_, v| LEVEL.swap(v, Relaxed) != v),
         )
         .unsaved(),
     ]
@@ -1321,4 +1318,108 @@ fn the_motion_shake_and_flashing_rows_step_and_toggle() {
     };
     assert_eq!(shown(&c, "options.row.motion"), Some(text("Full")));
     assert_eq!(shown(&c, "options.row.flashing"), Some(text("On")));
+}
+
+/// A setting of three values, as a game keeps its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pace {
+    Slow,
+    Normal,
+    Fast,
+}
+
+/// [`Pace`]'s values with the text keys the row shows.
+const PACES: &[(Pace, &str)] = &[
+    (Pace::Slow, "options.value.slow"),
+    (Pace::Normal, "options.value.normal"),
+    (Pace::Fast, "options.value.fast"),
+];
+
+/// The pace the toy's level field stands for: none is the normal one, and a
+/// level past the list is no pace of [`PACES`].
+fn pace(c: &Ctx) -> Pace {
+    match c.game.level {
+        Some(0) => Pace::Slow,
+        Some(2) => Pace::Fast,
+        _ => Pace::Normal,
+    }
+}
+
+#[test]
+fn a_choice_row_steps_a_field_of_the_game_both_ways_and_reads_it_back() {
+    let mut c = ctx();
+    let mut s = OptionsScreen::new(|_| {
+        vec![OptionRow::choice("toy.level", PACES, pace, |c, to| {
+            let changed = pace(c) != to;
+            c.game.level = Some(to as usize);
+            changed
+        })]
+    });
+    assert_eq!(focused_value(&s, &c).text(), Some("Normal"));
+    press(&mut s, &mut c, &[Action::CursorRight]);
+    assert_eq!(c.game.level, Some(2));
+    assert_eq!(focused_value(&s, &c).text(), Some("Fast"));
+    press(&mut s, &mut c, &[Action::CursorLeft, Action::CursorLeft]);
+    assert_eq!(c.game.level, Some(0));
+    assert_eq!(focused_value(&s, &c).text(), Some("Slow"));
+    // The keys stop at the ends, and Confirm goes round.
+    press(&mut s, &mut c, &[Action::CursorLeft]);
+    assert_eq!(c.game.level, Some(0));
+    press(
+        &mut s,
+        &mut c,
+        &[Action::Confirm, Action::Confirm, Action::Confirm],
+    );
+    assert_eq!(c.game.level, Some(0));
+}
+
+#[test]
+fn a_choice_row_shows_a_value_it_doesnt_offer_as_the_first_and_takes_no_index_past_the_end() {
+    /// Offers no [`Pace::Normal`].
+    const ENDS: &[(Pace, &str)] = &[PACES[0], PACES[2]];
+    let c = ctx();
+    let row = OptionRow::<Toy>::choice("toy.level", ENDS, pace, |_, _| true);
+    assert_eq!(OptionsScreen::value(&c, &row).text(), Some("Slow"));
+    let RowValue::Choice { set, .. } = row.value else {
+        panic!("not a choice");
+    };
+    let mut c = ctx();
+    assert!(set(&mut c, 1));
+    assert!(!set(&mut c, 2));
+}
+
+#[test]
+fn rows_built_in_a_loop_each_read_and_write_their_own_value() {
+    use alloc::collections::BTreeMap;
+    use alloc::rc::Rc;
+    use core::cell::RefCell;
+    const KEYS: [&str; 3] = ["toy.speed", "toy.level", "toy.locked"];
+    let paces = Rc::new(RefCell::new(BTreeMap::from(
+        KEYS.map(|k| (k, Pace::Normal)),
+    )));
+    let held = Rc::clone(&paces);
+    let mut s = OptionsScreen::new(move |_| {
+        KEYS.iter()
+            .map(|&key| {
+                let (read, write) = (Rc::clone(&held), Rc::clone(&held));
+                OptionRow::choice(
+                    key,
+                    PACES,
+                    move |_| read.borrow()[key],
+                    move |_, to| write.borrow_mut().insert(key, to) != Some(to),
+                )
+                .unsaved()
+            })
+            .collect()
+    });
+    let mut c = ctx();
+    let want = [Pace::Fast, Pace::Slow, Pace::Fast];
+    let turns = [Action::CursorRight, Action::CursorLeft, Action::CursorRight];
+    for turn in turns {
+        press(&mut s, &mut c, &[turn, Action::CursorDown]);
+    }
+    assert_eq!(KEYS.map(|k| paces.borrow()[k]), want);
+    let shown: Vec<_> = s.view(&c).rows.iter().map(|r| r.value.clone()).collect();
+    let text: Vec<_> = shown.iter().map(ValueView::text).collect();
+    assert_eq!(text, [Some("Fast"), Some("Slow"), Some("Fast")]);
 }

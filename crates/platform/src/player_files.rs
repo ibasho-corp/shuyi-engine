@@ -33,18 +33,9 @@ pub const EXPORTS_FOLDER: &str = "exports";
 pub const MOST_NUMBERED: u32 = 10_000;
 
 /// Where a file the game offered went
-/// ([`SystemEvent::FileOffered`](crate::SystemEvent::FileOffered)).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-pub enum Offered {
-    /// The browser was handed it as a download: where it lands is the
-    /// browser's to say (its downloads folder, unless the player chose).
-    Downloaded,
-    /// It was written at this path: on a desktop, in the exports folder.
-    Written(String),
-    /// It wasn't offered, and why.
-    Failed(String),
-}
+/// ([`SystemEvent::FileOffered`](crate::SystemEvent::FileOffered)), which
+/// the screens hear too.
+pub use shuyi_ui::player_files::Offered;
 
 /// The file the player picked, or why there is none
 /// ([`SystemEvent::FileChosen`](crate::SystemEvent::FileChosen)).

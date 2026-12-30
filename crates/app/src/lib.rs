@@ -335,6 +335,7 @@ fn watched_game<A: ActionSet, T: Debug + 'static>(
 ///     height: 480,
 ///     icon: None,
 ///     vsync: true,
+///     fullscreen: false,
 /// };
 /// ```
 #[derive(Debug, Clone, Copy)]
@@ -364,6 +365,16 @@ pub struct Window {
     /// 2 and 3 frames in turn at 144 and 165; a cap that is a multiple of 60
     /// avoids it.
     pub vsync: bool,
+    /// Whether a desktop window fills the screen when it has no record of
+    /// how the player left it, as on its first start: off by default. A
+    /// record always wins, and the player's Fullscreen setting starts at
+    /// what the window opened as. Leaving fullscreen then gives the size
+    /// asked for, centred.
+    ///
+    /// Linux keeps a window, logging one line at the debug level: under
+    /// X11 the window library can't leave fullscreen again. On the web, in
+    /// a capture run and on a device with no window it does nothing.
+    pub fullscreen: bool,
 }
 
 impl Window {
@@ -378,6 +389,7 @@ impl Window {
             height,
             icon: None,
             vsync: true,
+            fullscreen: false,
         }
     }
 
@@ -393,6 +405,13 @@ impl Window {
     #[must_use]
     pub const fn with_vsync(self, vsync: bool) -> Self {
         Self { vsync, ..self }
+    }
+
+    /// The window filling the screen the first time it opens, or not
+    /// ([`fullscreen`](Self::fullscreen)): usable in a `const` item.
+    #[must_use]
+    pub const fn with_fullscreen(self, fullscreen: bool) -> Self {
+        Self { fullscreen, ..self }
     }
 
     /// A window titled `title` that opens at the console `spec` drawn
@@ -516,7 +535,7 @@ impl AppConfig {
 /// opened as, for the backend.
 fn window_conf(window: &Window, storage_at: &storage::StorageAt) -> (Conf, window::Opened) {
     if !keeps_window_record() {
-        let (conf, _) = window::conf_from(window, None);
+        let (conf, _) = window::conf_from(window, None, window::Unrecorded::Windowed);
         let opened = window::Opened::unkept(&conf);
         return (conf, opened);
     }
@@ -524,8 +543,10 @@ fn window_conf(window: &Window, storage_at: &storage::StorageAt) -> (Conf, windo
         Ok(text) => (text, None),
         Err(e) => (None, Some(e)),
     };
-    let (conf, warning) = window::conf_from(window, text.as_deref());
-    let opened = window::Opened::new(&conf, text.as_deref(), warning.or(unread));
+    let first = window::Unrecorded::here();
+    let (conf, warning) = window::conf_from(window, text.as_deref(), first);
+    let mut opened = window::Opened::new(&conf, text.as_deref(), warning.or(unread));
+    opened.note = window::kept_windowed(window, first, &opened);
     (conf, opened)
 }
 
@@ -555,12 +576,13 @@ fn window_icon(icon: &Icon) -> Option<miniquad::conf::Icon> {
 
 /// Opens `window` and runs `main` in it until `main` ends: for the engine's
 /// own programs that draw without a game (the render card's capture). It
-/// opens at `window`'s size, windowed, and keeps no record of it. Not part
+/// opens at `window`'s size, windowed whatever it says, and keeps no record
+/// of it. Not part
 /// of the API: semver doesn't cover it (ADR-0119).
 #[doc(hidden)]
 pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    let (conf, _) = window::conf_from(window, None);
+    let (conf, _) = window::conf_from(window, None, window::Unrecorded::Windowed);
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
@@ -591,7 +613,8 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// On a desktop the window opens as the player left it on this computer:
 /// at its last windowed size and in its mode, kept beside the game's
 /// storage (`docs/platform-backends.md`, *The window and the cursor*). The
-/// first time, it opens at [`AppConfig::window`]'s size, windowed. The
+/// first time, it opens at [`AppConfig::window`]'s size, windowed, or
+/// filling the screen where the window asks ([`Window::fullscreen`]). The
 /// system's cursor hides over the window once the mouse has rested two
 /// seconds, and at once in fullscreen, and shows again when the mouse moves
 /// or a button is pressed, or the window loses focus (on the web too).
@@ -632,6 +655,9 @@ async fn run<G: GameData>(
     let log_filter = install_log(&config, &storage_at);
     if let Some(warning) = &opened.warning {
         log::warn!(target: "platform", "window: {warning}");
+    }
+    if let Some(note) = opened.note {
+        log::debug!(target: "platform", "window: {note}");
     }
     // Read once, so every program keeps the recipient's field an overlay
     // writes, whether or not the game reads it.
@@ -1215,7 +1241,7 @@ mod tests {
         let broken = Icon::new(b"not a png", b"not a png", b"not a png");
         assert!(window_icon(&broken).is_none());
         let window = Window::new("A game", 640, 480).with_icon(Some(broken));
-        let (conf, _) = window::conf_from(&window, None);
+        let (conf, _) = window::conf_from(&window, None, window::Unrecorded::Windowed);
         assert!(conf.icon.is_none());
         assert_eq!(
             (
@@ -1239,13 +1265,19 @@ mod tests {
         let window = Window::new("A game", 640, 480);
         assert!(window.vsync);
         assert_eq!(
-            window::conf_from(&window, None).0.platform.swap_interval,
+            window::conf_from(&window, None, window::Unrecorded::Windowed)
+                .0
+                .platform
+                .swap_interval,
             Some(1)
         );
         let off = NO_VSYNC;
         assert!(!off.vsync);
         assert_eq!(
-            window::conf_from(&off, None).0.platform.swap_interval,
+            window::conf_from(&off, None, window::Unrecorded::Windowed)
+                .0
+                .platform
+                .swap_interval,
             Some(0)
         );
         assert!(off.with_vsync(true).vsync);

@@ -91,7 +91,7 @@ None.
 - `crates/app/src/folder.rs`, which reads a mod's folder for a running
   game and watches it.
 - Showing files not yet written to the check (4546 does it for a set).
-- The game's keymap and text read by their own kinds (2558 does it).
+- The game's keymap and text read by their own kinds (2558 did it).
 
 **Either order with 4546:** if 4546 is done, its set's planned bytes are
 looked up before the disk in this reader; if not, nothing to do (4546

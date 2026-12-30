@@ -31,7 +31,7 @@ use shuyi_platform::ChosenFile;
 use shuyi_platform::audio::player::{Player, PlayerDevice};
 use shuyi_platform::heap;
 use shuyi_platform::{
-    DisplayInfo, Frame, Look, Offered, Platform, Show, Storage, SystemEvent, TextInput,
+    DisplayInfo, Frame, Look, Offered, Platform, Show, Storage, SystemEvent, TextInput, WallTime,
 };
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, place};
@@ -59,7 +59,7 @@ use crate::watch::{Poller, RealDisk};
 #[cfg(windows)]
 use crate::window::Place;
 use crate::window::{
-    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory,
+    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory, facts_of,
     wanted_fullscreen,
 };
 use crate::{AppConfig, keys, storage};
@@ -157,7 +157,10 @@ impl Macroquad {
         }
         Self {
             player_files: PlayerFiles::new(&storage_at),
-            facts: player_files::facts(facts, &storage_at).with_languages(&languages::system()),
+            facts: facts_of(
+                player_files::facts(facts, &storage_at).with_languages(&languages::system()),
+                opened,
+            ),
             storage_at,
             files: config.files,
             font_png: config.font_png,
@@ -755,6 +758,11 @@ impl Platform for Macroquad {
 
     fn clock(&self) -> Option<PerfClock> {
         Some(PerfClock::Real(now_us))
+    }
+
+    /// The system's own time, `Date.now()` on the web.
+    fn wall_time(&mut self) -> Option<WallTime> {
+        Some(WallTime(crate::sessions::unix_ms()))
     }
 
     /// The global heap counter's reading (`shuyi_alloc_count::global`):

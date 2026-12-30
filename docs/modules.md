@@ -89,7 +89,7 @@ visual novel.
 
 An idle or management game played on panels, with no stage, is planned
 as a kit of the default engine and a template part, not a module
-(tickets 2794 and 3614; [its guide](guides/idle.md)).
+(tickets 2798 and 3614; [its guide](guides/idle.md)).
 
 | Module | Serves | Status | Tickets |
 | ------ | ------ | ------ | ------- |

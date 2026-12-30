@@ -1,8 +1,8 @@
 # Hello, Grid
 
 Shuyi Engine's first example: a small grid game made from the engine's
-crates alone. A title menu; options with three settings (the text speed,
-the frame rate and the map's look: glyphs or tiles) and the Key bindings
+crates alone. A title menu; options with the game's settings (the text speed,
+the frame rate, showing it, and the map's look: glyphs or tiles) and the Key bindings
 screen; the
 engine's player profiles screen; a short
 scene; a 12 × 10 stage where you walk your piece (`@`) to the goal (`[]`)

@@ -985,7 +985,7 @@ Research 3236 gained a question on anti-aliasing in the smooth tier.
 | Fighting games | No | 2756, 2123, 2406, 1147, 2793 (moves, motion inputs) | parked |
 | Racing | No | 2795 (a top-down racer), on 1119, 1122, 2335, 2122, 2124, 2158 | parked |
 | Tower defense | No | 2796 (on the grid), on 2776's flow fields | parked |
-| Idle and incremental games | No | 2794 (big numbers, time away) | parked |
+| Idle and incremental games | No | 2794 (time away), 2798 (big numbers, an example) | 2798 parked |
 | ECS simulations, colony games, rules that react | No ECS yet (chosen: ADR-0189) | 2107, 2108, 2221, 2153 (relations), 2154 (observers), 2155 (states), 2294 (prefabs); 2166 (an event queue) and 2167 (states with enter and exit hooks), for any stage; 2168 (transforms) | 0.2.0 (D-2026-12-21.8) |
 | Moddable, data-driven games | Scripts (2101) | 2145, 2156 (script systems), 2146 | after MVP; 2146 parked |
 | Skeletal 2D characters that blend, layer and deform | No | 2105, 2134, 2159 (layers, blend spaces), 2160 (mesh deform), 3262 (textured triangles) | parked; 3262 after MVP |
@@ -1941,7 +1941,7 @@ the engine's words. None changes what the game gets.
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
-| 3852 | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
+| 3852 (done) | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
 | 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of (a win, a loss, levels, key bindings), with a reason, and its menus may be clicked |
@@ -1966,15 +1966,18 @@ What the same game, now Tarrowby Idle
 
 | Ticket | What |
 | --- | --- |
-| 2436 | The pointer reports a right click on a hit area as data, with no action bound |
+| 2436 (done) | The pointer reports a right click on a hit area as data, with no action bound |
 | 3885 | A game's text may be split over several files, each replaced alone |
 | 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
 | 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
-| 4630 | The player can turn on a line with the frame rate, in any build |
+| 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
 | 4632 | The log of every build says how the run ended, and the next start says when one didn't |
 | 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
+| 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
+| 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
 
@@ -2064,7 +2067,7 @@ deletes that code once the engine has the piece.
 | 2310 (done) | A player profiles screen and a name entry widget | game#1164 |
 | 2308 (done) | Menu items carry a value; labels are text keys | game#1162 |
 | 2313 (done) | The kit's grid skin: zoom, a held walk speed, a per-frame painter, glyph-skin styles | game#1167 |
-| 2314 | Option rows for an enum setting | game#1168 |
+| 2314 (done) | Option rows for an enum setting | game#1168 |
 | 2209 (done) | Word wrap in the assets crate, and a fits-its-box check | game#1169 |
 | 3028 (done) | The Playdate backend runs the game on a stack of its own | game#1170 |
 | 3029 (done) | The audio player for every backend, and Playdate audio | game#1170 |
@@ -2103,7 +2106,7 @@ pin moves past its engine ticket:
 | 2244 (done) | A public comment-keeping RON editor (from 2517) | game#1220 |
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
-| 2247 | Loader errors in one call each, across all of shuyi-assets | game#1223 |
+| 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
 | 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
 | 2580 | Glyph stamping onto a picture, public | game#1226 |
@@ -2277,7 +2280,7 @@ what its tools and short path promise.
 | ------ | ---- |
 | 2556 | One list of a script's step flags: frame-png takes --script, and run, scene and clip take --crank |
 | 2557 | `playtest`'s report prints a measure named `turns` once |
-| 2558 | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
+| 2558 (done) | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
 | 2237 | Problem codes on `.dlg` and cinematic errors, and a line on a cinematic's time and shot errors |
 | 2773 | Every error of a stage's files names the file with its folder and its code in check: the grid template, Snake and Trails |
 | 2383 | A ready-made talk screen: a `.dlg` scene over the screen below, in the engine's text box, with replies |

@@ -61,6 +61,10 @@ pub trait Sdk: Clone + fmt::Debug + 'static {
     /// `getCurrentTimeMilliseconds`: milliseconds from a fixed start, which
     /// stands still while the device sleeps and wraps at `u32::MAX`.
     fn millis(&self) -> u32;
+    /// `getSecondsSinceEpoch`: the device's time of day, in milliseconds
+    /// since the start of 2000, which goes on while it sleeps and which the
+    /// player may set. `None` where it isn't known.
+    fn epoch_millis(&self) -> Option<u64>;
     /// The high-resolution timer in whole microseconds from its start
     /// (`getElapsedTime`), never going back; never reset by the backend.
     fn clock_us() -> u64;

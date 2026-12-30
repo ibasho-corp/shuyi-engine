@@ -127,7 +127,7 @@ pub fn to_channel(v: f32) -> u8 {
 /// The colors the engine's own widgets ask for. A game's [`ColorSet`] says
 /// which of its palette's names each one is
 /// ([`engine_name`](ColorSet::engine_name)).
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum EngineColor {
     /// Text.
