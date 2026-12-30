@@ -89,8 +89,9 @@ None.
   settings, and `v1_default.ron`). They are read with `std::fs::read_dir`
   under `CARGO_MANIFEST_DIR`, so a new file is picked up, behind
   `cfg(feature = "std")` as `cargo xtask check-no-std` asks.
-- **Either order with the settings fields of 2404, 2408, 3043 and 4630**
-  (and of 2323, whose `Settings::text_size` is in the record): one that
+- **Either order with the settings fields of 2404, 2408 and 3043**
+  (and of 4630 and 2323, whose `show_frame_rate` and `text_size` are in
+  `Settings`): one that
   lands before this is in version 1 and in the frozen version 0. One that
   lands after raises `VERSION` and adds a fixture: the check's failure
   says how.

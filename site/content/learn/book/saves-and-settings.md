@@ -58,8 +58,7 @@ writes: it remembers what the last read found.
 
 {% newcomer(to="rust", topic="`dyn Storage` and `&mut`") %}
 `storage: &mut dyn Storage` means "lend me some type with the `Storage` trait, which
-I may change". So this same function works with whatever the platform has. `kept` is
-lent with `&mut` too, even to read, because it notes what the read found.
+I may change". `kept` is lent with `&mut` too, even to read, because it notes what the read found.
 {% end %}
 
 {% newcomer(to="rust", topic="`map_or`") %}
@@ -93,8 +92,8 @@ say so with `allow_overwrite`:
 
 {{ snippet(file="src/saves.rs", anchor="test_kept") }}
 
-A write can fail too: `KeepError::Storage` on a full disk, say, or `KeepError::Save` for a
-save whose text your own build couldn't read back, which never replaces a good one.
+A write can fail too: `KeepError::Storage` on a full disk, or `KeepError::Save` for a save
+your own build couldn't read back.
 
 ### A whole game
 
@@ -115,7 +114,7 @@ with nothing promised, and becomes a `Garden` only if they fit:
 
 {{ snippet(file="src/rules.rs", anchor="saved_garden") }}
 
-Else the save is `Damaged`, as one that doesn't parse is.
+Else the save is `Damaged`.
 
 {% newcomer(to="rust", topic="`TryFrom`") %}
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`
@@ -143,7 +142,7 @@ as they are, and add v2_first.ron. A player's save of version 1 then reads only 
 (version:2,seeds:3)
 ```
 
-Its last line is the new file, ready to copy. Never change an old file: it stands for the
+Its last line is the new file. Never change an old file: it stands for the
 saves players have.
 
 ### An older save
@@ -154,9 +153,8 @@ becomes the new one:
 
 {{ snippet(file="src/saves.rs", anchor="upgrade") }}
 
-`OLDEST` is the first version still read, and `upgrade` moves an older save up to this
-one. `check_saved_forms` then checks that each old file reads, as the same save as the new
-file with the same `<what>`.
+`OLDEST` is the first version still read. `check_saved_forms` then checks that each old
+file reads as the new file with the same `<what>`.
 
 ### The time away
 
@@ -188,7 +186,7 @@ your limit, and 0 if the clock was set back:
 
 ### What made it
 
-A record or a save may also say what made it, with `shuyi_core::Made`: the engine's
+A save may also say what made it, with `shuyi_core::Made`: the engine's
 version, the game's word for its build, and a fingerprint of the files it ships.
 `made()` in a new game's `lib.rs` makes it.
 
@@ -404,8 +402,8 @@ its `Made`, and reads one back with a verdict per entry. It is in `shuyi::ui::st
   all or nothing.
 
 The game's knowledge of its own keys is the check: `FormatCheck::<Save>::new(|key| …)`
-reads the keys it picks as saves of one `SaveFormat`, with `SaveHeader`, and `Checks`
-puts several together (the first that knows the key decides).
+reads the keys it picks as saves of one `SaveFormat`, and `Checks`
+puts several together.
 
 {{ snippet(file="src/saves.rs", anchor="bundle") }}
 
