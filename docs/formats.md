@@ -900,6 +900,7 @@ column (``data/items.xlsx: sheet `Items`, row 3, column `price`: invalid
 digit found in string: `ten` ``). A file is read up to 16 MiB; it is
 refused if the files of its zip that hold the sheet unpack to more than
 64 MiB, or if more than 1,048,576 cells have a value, repeats counted.
+A control character Excel wrote as `_x000D_` stays as it is written.
 `.xls` and `.xlsb` are not read, and nothing writes a workbook.
 
 ### Formats behind a feature

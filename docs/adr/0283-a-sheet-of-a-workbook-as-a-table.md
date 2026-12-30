@@ -83,10 +83,10 @@ but whether a number is shown as a date.
 
 ## Alternatives considered
 
-- **`calamine`, and the engine's PNGs written by `fdeflate`.** Every
+- **`calamine`, and the engine's PNG files written by `fdeflate`.** Every
   picture blessed once, to keep a dependency with an advisory that can't
   be updated for the web.
-- **`zlib-rs` on in every build that writes PNGs.** Games that read no
+- **`zlib-rs` on in every build that writes a PNG.** Games that read no
   workbook would grow for it (`AGENTS.md` rule 13).
 - **The zip's directory read by us too, over `miniz_oxide`.** Not needed:
   `zip` without its `deflate` feature leaves `flate2` alone.
