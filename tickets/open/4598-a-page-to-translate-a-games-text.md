@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["4163"]
+blocked_by: ["4163", "3885"]
 nick_input: none
 completed:
 ---
@@ -46,7 +46,12 @@ menu shows Chinese twice, and a system set to `zh-CN` gets `zh`, the
 machine's text: `best_match` (`crates/assets/src/lang/matching.rs`) tries
 the tag's parents before it adds the script.
 
-**It waits for 4163**, without which a game on the short path has no packs.
+**It waits for 4163**, without which a game on the short path has no packs,
+**and for 3885**, which lets the source's text be many files over several
+layers. With it, the names and descriptions of a game's content are
+ordinary keys, and need nothing of their own here. For the game that asks
+they are two thirds of the lines. Today it reads them itself, from files of
+its own shape in a public and a private layer, so no engine tool sees them.
 2227 (parked) is the other way to work: PO files for a translation tool.
 
 ## Nick input
@@ -67,14 +72,16 @@ None.
   - A tag with no pack is made, after the page asks for the language's own
     name and whom to credit (`lang.ron`, `MadeBy::Human`).
 - **For each line:** the source text; the note; the group (its key up to
-  the last dot); the text shown now, with the language and `made_by` it
+  the last dot) and the source's file; the lines that belong with it, whose
+  key continues its key or is continued by it (`tool.axe` and
+  `tool.axe.about`), with their translations; the text shown now, with the language and `made_by` it
   comes from; a field for theirs; the glossary's words found in it; "used
   in N places", the count of the key as a string in the game's Rust and RON
   (`rust_lines::lex`), "not found" when a key is built from parts; the
   length against `max_cells`, a warning; and progress over the whole.
 - **Buttons:** *Previous*, *Save and next*, *This is fine* (saves the text
-  shown now as theirs), *Skip*. Filters: missing, stale, all, and a search
-  in keys, source and text.
+  shown now as theirs), *Skip*. Filters: missing, stale, all, one source file,
+  and a search in keys, source and text.
 - **A stale line** shows the old source and today's, with *Still right*,
   which keeps the text and takes today's source.
 - **The same source and the same note** in several lines: one answer may be
@@ -86,6 +93,14 @@ None.
 - **Where a line is saved.** An entry quotes its source text, so it goes
   in the layer (`Bundle::layer_of`) its source text was read from: private
   text never lands in the public folder.
+  - It goes in the pack's file of the same name as its source's: for a key
+    of `en/shop/tools.ron` in the private layer, that layer's
+    `lang/<tag>/ui/shop/tools.ron`; for one of `en.ron`, the layer's
+    `ui.ron`. A file or folder that isn't there is made.
+  - A layer's file replaces the same file of the layer below, whole
+    (3885). So a save is refused, naming both files, where the pack's file
+    would hide another layer's. It can happen only when a source file
+    changed layers, or when `ui.ron` is wanted in two layers.
   - `GameTools` gains a provided method that says, for each source key,
     its file and its layer's folder on disk. `BasicTools` answers it from
     4163's function. For a game that doesn't, `--pack <dir>` names one
@@ -105,11 +120,6 @@ None.
   `pick_lang` leave such a pack out. A lookup still reads it, and a player
   who saved its tag keeps it.
 
-**Either order with 3885** (text split over several files): if 3885 is
-done, an entry goes in the pack's file of the same name as its source's,
-`lang/<tag>/ui/<file>.ron`; if not, in its layer's `ui.ron`, and 3885 adds
-that.
-
 **Either order with 3872:** if 3872 is done, `--tidy` takes its list of
 leftover keys from `LangStatus`'s `unused`; if not, it compares the files'
 keys itself, and 3872 changes nothing here.
@@ -118,14 +128,19 @@ keys itself, and 3872 changes nothing here.
 - Pictures of where a line is used, and git: 4599.
 - PO, XLIFF or a translation service: 2227.
 - Machine translation, accounts, several people editing one pack at once.
-- Dialogue and data text: shown in the counts, not edited in this ticket.
-  A ticket of its own when a game needs it.
+- Dialogue, and the data text a game hands over as a `SourceText`
+  (`data.ron`): shown in the counts, not edited in this ticket. Names and
+  descriptions kept as keys in `en/` are edited like any other line.
+- Files of a game's own shape, and keys with a placeholder in the key. A
+  pattern used by many rows ("{material} plank") is one ordinary key, whose
+  placeholder the game fills with another key's text, so it is translated
+  once.
 - A preview in the game's font: 4641 draws it.
 
 **Additive:** no break. A one-line `Behaviour:` note says that a pack may
 now hide itself.
 
-**Estimated size:** about 1,400 lines (code 750, tests 500, docs 150).
+**Estimated size:** about 1,450 lines (code 780, tests 520, docs 150).
 
 **Split:** past 1,100 lines, split off the glossary, the shared answer and
 `--tidy` into a new ticket.
@@ -152,6 +167,12 @@ now hide itself.
       the file's bytes are unchanged.
 - [ ] A line whose source is in a private layer is saved in that layer, and
       no byte of it is in the public folder.
+- [ ] In a game whose text is `en.ron` and twelve files of `en/` over a
+      public and a private layer, 3,000 keys in all, half of them names and
+      descriptions: every key is listed once with its file, a save of one
+      from each file lands in the file of the same name in the same layer,
+      and the running game and a baked one show them all.
+- [ ] A save that would hide another layer's file is refused and names both.
 - [ ] A comment in the pack's file is there after a save.
 - [ ] With `--bind`, a path without the secret is a `404`. A write with
       another `Origin` is refused on loopback too.
