@@ -1,5 +1,5 @@
 //! Platform [`Storage`] backends: files in the OS
-//! data directory on native, `localStorage` or IndexedDB on web. Which folder a desktop
+//! data directory on native, `localStorage` or `IndexedDB` on web. Which folder a desktop
 //! keeps them in is the game's [`DesktopFolder`] (ADR-0109).
 
 #[cfg(not(target_arch = "wasm32"))]

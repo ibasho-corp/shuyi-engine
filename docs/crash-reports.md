@@ -60,7 +60,8 @@ Each report is the storage key `crash-<when>`:
 - **macOS:** `~/Library/Application Support/<storage name>/crash-<when>.ron`;
 - **Linux and the Steam Deck:** `$XDG_DATA_HOME/<storage name>/crash-<when>.ron`,
   or `~/.local/share/<storage name>/` without it;
-- **the web:** `localStorage`, under the key `<storage name>/crash-<when>`.
+- **the web:** the browser's storage (`localStorage`, or the IndexedDB database
+  `shuyi-saves` once the game's saves moved there), under the key `<storage name>/crash-<when>`.
 
 The storage name is `AppConfig::storage_name` (`shuyi.ron`'s `app.storage`), and
 `shuyi_app::storage::desktop_dir` gives the folder. The log's files are beside

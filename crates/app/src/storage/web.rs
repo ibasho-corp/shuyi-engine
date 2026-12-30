@@ -1,4 +1,4 @@
-//! [`WebStorage`]: the browser's `localStorage`, or IndexedDB once the saves
+//! [`WebStorage`]: the browser's `localStorage`, or `IndexedDB` once the saves
 //! outgrow it, through the `shuyi_storage` miniquad plugin in `crates/cli/web/storage.js` (our own code, loaded by
 //! `crates/cli/web/index.html`), namespaced under a prefix
 //! ([`super::web_prefix`]) so the game doesn't collide with other pages
@@ -43,7 +43,7 @@ unsafe extern "C" {
     ) -> i32;
     /// Removes the key: 0 once it is gone, or a code below 0.
     safe fn shuyi_storage_remove(key: *const u8, key_length: u32) -> i32;
-    /// Moves the saves with the key's prefix to IndexedDB: 0, or a code
+    /// Moves the saves with the key's prefix to `IndexedDB`: 0, or a code
     /// below 0.
     safe fn shuyi_storage_move(key: *const u8, key_length: u32) -> i32;
     /// The bytes the site's storage held at the page's start, below 0 where
@@ -121,7 +121,7 @@ pub(crate) fn usage() -> (Option<u64>, Option<u64>) {
     )
 }
 
-/// A [`Storage`] in the browser: `localStorage`, or IndexedDB once the saves
+/// A [`Storage`] in the browser: `localStorage`, or `IndexedDB` once the saves
 /// outgrow it. Cheap to construct: the state lives in the page.
 #[derive(Debug)]
 pub struct WebStorage {

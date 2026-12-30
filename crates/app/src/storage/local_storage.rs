@@ -1,6 +1,6 @@
 //! [`LocalStorage`]: a [`Storage`] over the calls that
 //! `crates/cli/web/storage.js` makes ([`Plugin`]) to the browser's
-//! `localStorage`, and to IndexedDB once the saves outgrow it (a write asks
+//! `localStorage`, and to `IndexedDB` once the saves outgrow it (a write asks
 //! for the move),
 //! namespaced under a prefix ([`super::web_prefix`]) so the game doesn't
 //! collide with other pages sharing the origin. The web build runs it over
@@ -23,14 +23,14 @@ pub(crate) const FULL: i32 = -3;
 /// The browser's storage threw something else.
 pub(crate) const FAILED: i32 = -4;
 /// The value is too large for `localStorage` (`LIMIT` in `storage.js`): the
-/// saves move to IndexedDB, and the write is asked again.
+/// saves move to `IndexedDB`, and the write is asked again.
 pub(crate) const LARGE: i32 = -5;
-/// The saves are in IndexedDB, and this page didn't read them: it couldn't
+/// The saves are in `IndexedDB`, and this page didn't read them: it couldn't
 /// open it, or another tab moved them since.
 pub(crate) const ELSEWHERE: i32 = -6;
 
 /// The name, after a game's prefix, of the key that says its saves are in
-/// IndexedDB. No valid key has a dot. `storage.js` writes it, and lists it
+/// `IndexedDB`. No valid key has a dot. `storage.js` writes it, and lists it
 /// only when this page couldn't read those saves.
 const MARKER: &str = ".moved";
 
@@ -51,11 +51,11 @@ pub(crate) trait Plugin: std::fmt::Debug {
     /// The value under `key`, into `buffer`.
     fn get(&self, key: &[u8], buffer: &mut [u8]) -> i32;
     /// Stores `value` under `key`: 0 once it is stored, [`FULL`] or
-    /// [`LARGE`] where a move to IndexedDB may help.
+    /// [`LARGE`] where a move to `IndexedDB` may help.
     fn set(&self, key: &[u8], value: &[u8]) -> i32;
     /// Removes `key`; 0 once it is gone.
     fn remove(&self, key: &[u8]) -> i32;
-    /// Moves every key of `key`'s prefix to IndexedDB; 0 once a write goes
+    /// Moves every key of `key`'s prefix to `IndexedDB`; 0 once a write goes
     /// there, [`FULL`] where the page has none.
     fn move_saves(&self, key: &[u8]) -> i32;
     /// How many keys there are: every one of the origin, other games' too.
@@ -163,7 +163,7 @@ fn done(code: i32) -> Result<(), StorageError> {
 /// The error for a code below 0 (or one the plugin should never answer).
 pub(crate) fn error(code: i32) -> StorageError {
     let message = match code {
-        BLOCKED => "the browser's storage is turned off or blocked".to_owned(),
+        BLOCKED => "localStorage is turned off or blocked in this browser".to_owned(),
         FULL | LARGE => "the browser's storage is full".to_owned(),
         FAILED => "the browser's storage failed".to_owned(),
         ELSEWHERE => {
@@ -200,7 +200,7 @@ mod tests {
         database: RefCell<Option<Vec<(String, String)>>>,
         /// How many values `localStorage` takes, and the longest.
         room: Option<(usize, usize)>,
-        /// Whether the page has IndexedDB.
+        /// Whether the page has `IndexedDB`.
         has_database: bool,
         moves: Cell<usize>,
         fail: Option<i32>,
@@ -382,7 +382,10 @@ mod tests {
     #[test]
     fn each_code_becomes_its_error() {
         for (code, message) in [
-            (BLOCKED, "the browser's storage is turned off or blocked"),
+            (
+                BLOCKED,
+                "localStorage is turned off or blocked in this browser",
+            ),
             (FULL, "the browser's storage is full"),
             (FAILED, "the browser's storage failed"),
             (
@@ -403,7 +406,7 @@ mod tests {
         }
     }
 
-    /// A browser with IndexedDB whose `localStorage` takes `count` values of
+    /// A browser with `IndexedDB` whose `localStorage` takes `count` values of
     /// at most 10 bytes, one of them another game's.
     fn small(count: usize) -> LocalStorage<Fake> {
         let mut fake = Fake::holding(&[("another-game/save", "theirs"), ("the-game/a", "1")]);

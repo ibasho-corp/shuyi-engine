@@ -309,7 +309,7 @@
             // No `localStorage`: each call will say so.
         }
         function give_up(error) {
-            console.warn("storage: IndexedDB can't be read, so saves stay in localStorage: " + error);
+            console.warn("storage: IndexedDB can't be read: " + error);
             then();
         }
         connect(function (error) {

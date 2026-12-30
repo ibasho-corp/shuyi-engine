@@ -182,7 +182,7 @@ impl FilePicker {
 pub enum StoragePlace {
     /// A folder on the computer, its whole path as the system writes it.
     Folder(String),
-    /// The browser's site storage (`localStorage`, or IndexedDB once the
+    /// The browser's site storage (`localStorage`, or `IndexedDB` once the
     /// saves outgrow it) for the page, every key
     /// of the game's starting with `prefix` (`my-game/`): the player
     /// reaches it only through the game, or the browser's developer tools.
