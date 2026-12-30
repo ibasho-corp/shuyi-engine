@@ -10,7 +10,7 @@ status: todo
 blocked_by: ["2110"]
 nick_input: none
 completed:
-touches: ["crates/ui/src/ctx.rs", "crates/ui/src/input/bindings.rs", "crates/ui/src/profiles.rs", "crates/ui/src/screens/levels.rs", "crates/ui/src/settings/saved.rs", "crates/ui/tests/saves/**"]
+touches: ["crates/ui/src/ctx.rs", "crates/ui/src/input/bindings.rs", "crates/ui/src/profiles.rs", "crates/ui/src/screens/levels.rs", "crates/ui/src/settings/saved.rs"]
 ---
 
 # 4344 — The engine's own records on the migration chain
@@ -89,10 +89,11 @@ None.
   settings, and `v1_default.ron`). They are read with `std::fs::read_dir`
   under `CARGO_MANIFEST_DIR`, so a new file is picked up, behind
   `cfg(feature = "std")` as `cargo xtask check-no-std` asks.
-- **The settings fields of other tickets.** One that landed before this
-  is in version 1 and in the frozen version 0 (`Settings::text_size` of
-  2323, say). One that lands after raises `VERSION` and adds a fixture:
-  the check's failure says how.
+- **Either order with the settings fields of 2404, 2408, 3043 and 4630**
+  (and of 2323, whose `Settings::text_size` is in the record): one that
+  lands before this is in version 1 and in the frozen version 0. One that
+  lands after raises `VERSION` and adds a fixture: the check's failure
+  says how.
 - **Either order with 1121:** if it is done, saved bindings are at its new
   `PLAYER_KEYS_VERSION`: `upgrade` gets that step and the folder its
   fixture; if not, 1121 adds its step through `upgrade`.
@@ -104,10 +105,6 @@ None.
   list to the `profiles::load` it left, which writes nothing when the list
   or the keys can't be listed or read; if not, 4107 keeps the copy and
   puts these records in its model.
-- **Either order with 2747, 2767 and 3054** (parked): the saved form of
-  one that is done (the roster, `Meta`, the leaderboard file) is read
-  through `read_save` and gets a fixture and a check; one that isn't does
-  it when it lands.
 - The book's *How far the player got* and *Settings* sections
   (`site/content/learn/book/saves-and-settings.md`) say what happens to a
   record that doesn't read.
