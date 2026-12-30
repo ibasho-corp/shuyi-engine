@@ -898,8 +898,8 @@ value reads as a CSV row does, its cells becoming text first:
 An error names the sheet, the row as the spreadsheet numbers it and the
 column (``data/items.xlsx: sheet `Items`, row 3, column `price`: invalid
 digit found in string: `ten` ``). A file is read up to 16 MiB; it is
-refused if its zip unpacks to more than 64 MiB, or if its cells pass
-1,048,576 (in an ODS file, every sheet from A1 to its last value).
+refused if the files of its zip that hold the sheet unpack to more than
+64 MiB, or if more than 1,048,576 cells have a value, repeats counted.
 `.xls` and `.xlsb` are not read, and nothing writes a workbook.
 
 ### Formats behind a feature

@@ -26,7 +26,7 @@ pub(super) fn zipped(files: &[(&str, &[u8])]) -> Vec<u8> {
 
 /// The XML of an XLSX workbook of `sheets`, each its name and its rows'
 /// elements.
-fn xlsx_parts(sheets: &[(&str, &str)]) -> Vec<(String, String)> {
+pub(super) fn xlsx_parts(sheets: &[(&str, &str)]) -> Vec<(String, String)> {
     let mut names = String::new();
     let mut rels = String::new();
     let mut parts = vec![(
@@ -61,7 +61,7 @@ fn xlsx_parts(sheets: &[(&str, &str)]) -> Vec<(String, String)> {
     parts
 }
 
-fn zip_parts(parts: &[(String, String)]) -> Vec<u8> {
+pub(super) fn zip_parts(parts: &[(String, String)]) -> Vec<u8> {
     let files: Vec<(&str, &[u8])> = parts
         .iter()
         .map(|(path, text)| (path.as_str(), text.as_bytes()))
@@ -69,7 +69,7 @@ fn zip_parts(parts: &[(String, String)]) -> Vec<u8> {
     zipped(&files)
 }
 
-fn xlsx(sheets: &[(&str, &str)]) -> Vec<u8> {
+pub(super) fn xlsx(sheets: &[(&str, &str)]) -> Vec<u8> {
     zip_parts(&xlsx_parts(sheets))
 }
 
@@ -455,6 +455,9 @@ const PIECES: &[&str] = &[
     r#" office:value-type="string""#,
     r#" calcext:value-type="error""#,
     r#" table:name="&amp;x""#,
+    "&nbsp;",
+    r#" s="0""#,
+    r#" Target="/../xl/workbook.xml""#,
 ];
 
 proptest! {

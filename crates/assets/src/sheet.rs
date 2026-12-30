@@ -11,9 +11,9 @@
 //! a number as the shortest text that reads back to the same value, a bool
 //! as `true` or `false`, an empty cell as empty text. A formula cell is read
 //! as the value the program that saved it cached; no formula is evaluated. A
-//! date or an error cell is refused. A column whose header cell is empty is
-//! not part of the table. Every error names the sheet, the row and the
-//! column.
+//! date, a time or an error cell is refused. A column whose header cell is
+//! empty is not part of the table. Every error names the sheet, the row and
+//! the column.
 //!
 //! ```no_run
 //! use serde::Deserialize;
@@ -152,8 +152,10 @@ where
 /// counted from 0.
 struct Sheet {
     name: String,
-    cells: BTreeMap<(u32, u32), Value>,
+    cells: Values,
 }
+
+type Values = BTreeMap<(u32, u32), Value>;
 
 /// A cell: its text, or why it isn't read.
 type Value = Result<String, &'static str>;
