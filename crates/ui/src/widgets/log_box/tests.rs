@@ -1,6 +1,6 @@
 use super::*;
-use crate::input::sample::Action;
 use crate::input::pointer::PointerInput;
+use crate::input::sample::Action;
 use crate::toy::{self, ToyCtx};
 
 /// Five lines, a row each, in a box of three rows.
@@ -32,7 +32,10 @@ fn it_shows_the_newest_rows_and_scrolls_by_whole_ones_to_the_ends() {
     let mut ctx = toy::ctx();
     let mut messages = five();
     assert_eq!(shown(&ctx, &messages), (turns(3..=5), true, false));
-    assert_eq!(press(&mut ctx, &mut messages, Action::CursorUp), Handled::Used);
+    assert_eq!(
+        press(&mut ctx, &mut messages, Action::CursorUp),
+        Handled::Used
+    );
     assert_eq!(shown(&ctx, &messages), (turns(2..=4), true, true));
     for _ in 0..5 {
         press(&mut ctx, &mut messages, Action::CursorUp);

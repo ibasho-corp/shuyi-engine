@@ -25,7 +25,10 @@ fn a_line_that_repeats_the_one_before_is_folded_with_a_count() {
     log.push(bite());
     log.push(bite());
     assert_eq!(said(&log), ["The rat bites you. ×3"]);
-    assert_eq!(log.entries().next().map(|e| (e.turn, e.count)), Some((2, 3)));
+    assert_eq!(
+        log.entries().next().map(|e| (e.turn, e.count)),
+        Some((2, 3))
+    );
 }
 
 #[test]
@@ -36,7 +39,11 @@ fn a_different_line_between_breaks_the_fold() {
     }
     assert_eq!(
         said(&log),
-        ["The rat bites you.", "You find a coin.", "The rat bites you."]
+        [
+            "The rat bites you.",
+            "You find a coin.",
+            "The rat bites you."
+        ]
     );
     // Another value or another colour is another line.
     let warned = bite().with_color(LogColor::Engine(EngineColor::Warning));
@@ -56,7 +63,11 @@ fn it_keeps_at_most_its_cap_the_oldest_dropped_first() {
     }
     assert_eq!(
         said(&log),
-        ["You find 7 coins.", "You find 8 coins.", "You find 9 coins."]
+        [
+            "You find 7 coins.",
+            "You find 8 coins.",
+            "You find 9 coins."
+        ]
     );
     log.set_cap(1);
     assert_eq!(said(&log), ["You find 9 coins."]);

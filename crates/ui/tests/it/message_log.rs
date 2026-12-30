@@ -95,7 +95,10 @@ fn the_history_opens_on_the_newest_scrolls_to_the_oldest_and_pops_back() {
     assert_eq!(h.top_screen(), LogHistory::NAME);
     let newest = rows(&h);
     assert_eq!(newest.len(), 16);
-    assert!(newest.iter().any(|r| r == "The rat bites you. ×3"), "{newest:?}");
+    assert!(
+        newest.iter().any(|r| r == "The rat bites you. ×3"),
+        "{newest:?}"
+    );
     insta::assert_snapshot!("history", h.snapshot());
     for _ in 0..40 {
         h.act(Action::CursorUp);
