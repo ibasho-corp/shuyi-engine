@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 use shuyi_assets::font::CellWidths;
-use shuyi_assets::text::word_wrap;
+use shuyi_assets::text::{NO_BREAK_SPACE, word_wrap};
 
 use super::{StyledText, TextRole, TextSpan};
 
