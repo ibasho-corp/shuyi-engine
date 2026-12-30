@@ -288,6 +288,12 @@ pub trait GameData: Debug + Sized + 'static {
     /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s
     /// `"panel"` or `"focus"`), so a game frames every engine box by
     /// naming one picture; with no frame named, the engine's lines.
+    ///
+    /// To follow one of the player's settings, keep it in
+    /// [`apply_settings`](Self::apply_settings), which hands them over as
+    /// they load and as they are previewed, changed or restored, and read
+    /// it here. A value from outside the settings (the game's skin set,
+    /// say) is read here itself, not kept in a copy.
     fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         let _ = kind;
         named_look(self, look)
