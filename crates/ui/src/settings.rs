@@ -722,6 +722,9 @@ mod tests {
         assert_eq!((keep.pause, keep.audio), (false, BackgroundAudio::Keep));
         assert_eq!(Background::default(), keep);
         assert_eq!(keep.frame_cap, None);
+        let capped = keep.paused().with_frame_cap(FrameCap::Fps(30));
+        assert_eq!(capped.frame_cap, Some(FrameCap::Fps(30)));
+        assert!(capped.pause);
         assert_eq!(
             <() as GameSettings>::BACKGROUND,
             keep.with_frame_cap(FrameCap::Fps(30))
