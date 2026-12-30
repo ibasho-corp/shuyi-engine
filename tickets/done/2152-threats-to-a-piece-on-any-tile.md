@@ -161,5 +161,5 @@ Book: none, no chapter of the book covers the grid kit; the doctests, the
   `shuyi-stage-grid` skill and `docs/guides/top-down-grid.md` carry it.
 Game: game#1420 adopts it, in the game's PR that moves the pin.
 Coordinated: told 2247, 2323, 2354, 3373, 3811, 3848, 4630 and 4740 before the first edit
-Coordinated: 3848 (both add lines to `tools/exhaustive.ron`, under different crates; the second to land merges)
+Coordinated: 3848, 3393 and 2329 (each adds lines to `tools/exhaustive.ron`, under different crates; the later to land merges)
 Follow-ups: none
