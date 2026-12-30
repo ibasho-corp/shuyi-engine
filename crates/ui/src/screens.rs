@@ -21,10 +21,12 @@ pub use crate::frame::draw::cut;
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::GlyphBuffer;
+use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::input::fixed;
+use crate::layout::Node;
 use crate::text::ToArg;
 use crate::text::{StyledText, TextRole};
+use crate::widgets::Size;
 
 /// The text key of a text box's help line, with `{done}`, `{delete}` and
 /// `{cancel}`: the text box's fixed keys.
@@ -65,6 +67,37 @@ pub fn print_centered_styled(
     let shown = text.cut(usize::from(buf.width()), buf.widths());
     let x = center_x(buf, shown.width(buf.widths()));
     buf.print_styled(x, y, &shown, colors);
+}
+
+/// A line of text `cells` wide as a leaf of a [layout](crate::layout).
+pub(crate) fn line_node(cells: usize) -> Node {
+    let w = i32::try_from(cells).unwrap_or(i32::MAX);
+    Node::leaf(Size { w, h: 1 })
+}
+
+/// Prints `text` at the top-left of `rect`, [`cut`] to its width; nothing
+/// in an empty one.
+pub(crate) fn print_in(buf: &mut GlyphBuffer, rect: Rect, text: &str, fg: Rgb, bg: Rgb) {
+    if !rect.is_empty() {
+        let width = usize::try_from(rect.w).unwrap_or(0);
+        let shown = cut(text, width, buf.widths());
+        buf.print(rect.x, rect.y, &shown, fg, bg);
+    }
+}
+
+/// [`print_in`] for styled text, each span in the colours `colors` gives
+/// for its role ([`GlyphBuffer::print_styled`]).
+pub(crate) fn print_in_styled(
+    buf: &mut GlyphBuffer,
+    rect: Rect,
+    text: &StyledText,
+    colors: impl Fn(Option<TextRole>) -> (Rgb, Option<Rgb>),
+) {
+    if !rect.is_empty() {
+        let width = usize::try_from(rect.w).unwrap_or(0);
+        let shown = text.cut(width, buf.widths());
+        buf.print_styled(rect.x, rect.y, &shown, colors);
+    }
 }
 
 /// The marks of a scrolled list on column `x`: `▲` on row `top` when rows

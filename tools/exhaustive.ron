@@ -207,6 +207,10 @@
                 // A width and a height, and nothing else (3230).
                 "shuyi_ui::widgets::Size", "shuyi_ui::widgets::contract::Size",
 
+                // The units on a box's four sides, and a node's number: each
+                // the fields' whole meaning (2329).
+                "shuyi_ui::layout::Edges", "shuyi_ui::layout::NodeKey",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
                 "shuyi_ui::dialogue::Plain", "shuyi_ui::dialogue::player::Plain", "shuyi_ui::frame::Cell",

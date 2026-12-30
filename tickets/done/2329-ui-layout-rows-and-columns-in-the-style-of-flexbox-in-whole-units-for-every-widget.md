@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3230"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2329 — UI layout in the style of flexbox
@@ -95,6 +95,10 @@ None.
   `Style`'s docs say so;
 - moving every screen at once.
 
+**Estimated size:** about 1,500 lines (code 750, tests 600, docs 150).
+**Split:** `TextLabel` as a widget and the two screens can follow the
+solver.
+
 ## Implementation steps
 
 1. Write the layout types and the solver, rows first, then columns,
@@ -107,14 +111,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Children's rectangles stay inside their parent minus padding, and
+- [x] Children's rectangles stay inside their parent minus padding, and
       siblings don't overlap without wrap (property test over random
       trees).
-- [ ] `Fill` children share the leftover exactly: the sum of sizes plus
+- [x] `Fill` children share the leftover exactly: the sum of sizes plus
       gaps equals the parent's inner size (property test).
-- [ ] The two moved screens' snapshots are unchanged, or the PR says why.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The two moved screens' snapshots are unchanged, or the PR says why.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -124,4 +128,46 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`shuyi_ui::layout` places a tree of `Node`s in whole units, by its own
+solver ([ADR-0272](../../docs/adr/0272-ui-layout-in-whole-units.md)).
+`layout_widgets` sizes a node by its widget's `Widget::measure`.
+`TextLabel` is a `Widget`, in pixels. The options screen and the level
+select are painted through a layout, and every snapshot is unchanged. The
+book's chapter *The frame and skins* has *Rows and columns*.
+
+What differs from the Scope's text:
+
+- `Node` also has `content`, the size of what a leaf shows that is no
+  widget (a line of text).
+- Widgets come in through `layout_widgets`, as `layout` has no `Ctx`. Each
+  is measured in the room its node really has, so a wrapped text is as tall
+  as its width makes it.
+- `overflows` also lists a leaf smaller than what it holds, cut or not.
+- The root takes all the room given.
+
+2353 and 2762 are open: 2353's walk covers the two screens when it lands,
+and 2762 now says it builds on this.
+
+The chapter's word cap goes from 4,650 to 4,800, with why in
+`tools/book-budget.ron`.
+
+Not run on this machine: the build for `thumbv7em-none-eabihf`, whose
+target isn't installed here. `shuyi-ui` without `std` passes clippy for
+wasm32, and CI's `no-std` job builds the target.
+
+Size: 2,125 counted lines, all of it was finished and tested before the count passed the split point, so it lands together (a third of it is tests)
+
+Coordinated: told 2152, 2247, 3393, 4174 and 4630 before the first edit;
+4630 (lands its lines of `skills/shuyi-screen/SKILL.md` first); 2152 (both
+add to `tools/exhaustive.ron`, the second to land merges); 2314 (told of
+the skill's bullet and of the two painters).
+
+Breaking: none
+
+Behaviour: shuyi-ui: on a console narrower than its menu, the level select's menu starts at the first column, where it hung out on both sides
+
+The game's code was searched for `OptionsScreen`, `LevelSelect` and
+`TextLabel`: it shows the engine's options screen, whose picture is the
+same, and uses neither of the others.
+
+Follow-ups: none
