@@ -288,7 +288,10 @@ fn a_theme_by_name_is_the_frames_colours_and_none_or_unknown_the_first() {
 fn colors(ctx: &mut Ctx<Own>, pick: Option<usize>) -> (Vec<String>, usize) {
     let row = OptionRow::<Own>::theme();
     assert_eq!(row.key, THEME_ROW);
-    let RowValue::Names { values, get, set, .. } = row.value else {
+    let RowValue::Names {
+        values, get, set, ..
+    } = row.value
+    else {
         panic!("not a row of names");
     };
     if let Some(pick) = pick {
@@ -342,7 +345,10 @@ fn a_reloaded_theme_shows_when_it_is_the_one_picked() {
     assert_eq!(save(NIGHT, "#303030"), Rgb::new(0x30, 0x30, 0x30));
     // The first palette isn't the one in use, nor is dusk.
     assert_eq!(save(PALETTE_RON, "#404040"), Rgb::new(0x30, 0x30, 0x30));
-    assert_eq!(save("themes/dusk.ron", "#505050"), Rgb::new(0x30, 0x30, 0x30));
+    assert_eq!(
+        save("themes/dusk.ron", "#505050"),
+        Rgb::new(0x30, 0x30, 0x30)
+    );
 }
 
 /// A screen that does nothing.

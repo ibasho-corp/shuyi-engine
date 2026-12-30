@@ -1194,7 +1194,10 @@ reads its files with `shuyi_ui::basic::BasicData::formats()`: the standard
 formats, the palette with the engine's colours, the font atlas with
 `BASIC_GLYPHS`, its keymap and its English. `BasicData::load` reads
 `en.ron`, `keymap.ron`, `palette.ron`, `font/atlas.ron` (with
-`font/atlas.png` beside it) and every other picture.
+`font/atlas.png` beside it) and every other picture; when they are there,
+`audio.ron`, each palette in `themes/` (a color theme by its file's name,
+with exactly `palette.ron`'s colours) and each proportional font under
+`fonts/` ([ADR-0284](adr/0284-settings-themes-and-fonts-on-the-short-path.md)).
 
 ### Checks after loading
 
@@ -1628,7 +1631,7 @@ isn't on the web or a console.
 A game on the short path needs no module of its own (ADR-0164):
 `BasicGame::game` installs `shuyi_ui::basic::BasicReload` (`basic_reload`)
 first, with debug tools on. `BasicData::load` records what each of the English,
-the keymap, the palette and the game's own part read (`bundle::recording`), and
+the keymap, the palette, the themes, the fonts and the game's own part read (`bundle::recording`), and
 `BasicData::reload(&changed)` reads again those whose files changed, with the
 checks of the load: a good decode replaces the value, a failed one keeps it and
 answers `Reload::Failed`. The module applies each: nothing more for the text,
@@ -1990,7 +1993,7 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   gives (`PackFileError::Missing`, with what the page said).
 - **A game on the short path** (`BasicGame`) bakes its English, palette and
   font atlas (`BasicData::bake`), with its id and version as the stamp
-  (`AppInfo::pack_stamp`); its keymap, pictures and its stages' files go in
+  (`AppInfo::pack_stamp`); its keymap, themes, fonts, pictures and its stages' files go in
   as their own bytes. `BasicData::formats` reads either form. On the web
   its start waits for its whole pack (`Arrivals::whole`), since its load
   reads every file at once, and its card counts the pack's folders and root

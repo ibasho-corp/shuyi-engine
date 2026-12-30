@@ -18,9 +18,9 @@ use shuyi::prelude::*;
 use shuyi::ui::tick::ActionIds;
 use shuyi_cli::prelude::{BasicTools, PlaytestPlan, Summary};
 
-use crate::{Own, Prefs};
 use crate::rules::{Board, Event, Outcome, Snake, Tuning};
 use crate::screens::{self, Stage, TERRAINS};
+use crate::{Own, Prefs};
 
 /// The game's tools: the engine's, with its stage's parts.
 pub fn tools() -> BasicTools<UiAction, Own, Prefs> {

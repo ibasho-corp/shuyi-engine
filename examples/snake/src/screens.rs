@@ -99,7 +99,10 @@ impl Screen<Data> for Title {
         // game's own font, plus the steering line under the play line.
         let top = ((i32::from(buf.height()) - PLAY - 1) / 2).max(0);
         let fonts = ctx.game.fonts();
-        if let Some((font, face)) = fonts.id(TITLE_FONT).and_then(|id| Some((id, fonts.get(id)?))) {
+        if let Some((font, face)) = fonts
+            .id(TITLE_FONT)
+            .and_then(|id| Some((id, fonts.get(id)?)))
+        {
             let mut style = TextStyle::new(font);
             style.color = Some(c(EngineColor::Highlight));
             style.align = TextAlign::Center;

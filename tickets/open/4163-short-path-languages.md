@@ -92,9 +92,9 @@ None.
 - **Either order with 4156:** if 4156 is done, its check of the source's
   plurals moves from `read_english` into this function. If not, nothing to
   do (4156 puts it here).
-- **Either order with 4162:** if 4162 is done, take languages off the
-  book's list of what a game outgrows the short path for. If not, 4162
-  leaves that line to this ticket.
+- **From 4162 (done):** the book's *When a game outgrows the short path*
+  names no languages; its list of the parts that grow gains a line for
+  them here.
 - Step 1 of the book's project
   (`site/content/learn/book/box-pusher/01-new.md`, lines 126-127) says a
   game can be translated "by writing one more file like this one".

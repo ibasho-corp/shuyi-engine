@@ -10,11 +10,11 @@
 //! that needs more writes its own `GameData`, as before (ADR-0284).
 //!
 //! It remembers the files each of its text, keymap, palette, themes, fonts
-//! and own part read, and [`BasicData::reload`] reads again those whose files changed
-//! on disk. [`BasicReload`], a module a game on the short path installs
-//! with debug tools on (`shuyi_platform::BasicGame::game`), hands the
-//! context what reloaded: the new text, colours and keys, and a game
-//! started over at its first screen for a new own part (ADR-0164).
+//! and own part read, and [`BasicData::reload`] reads again those whose
+//! files changed on disk. [`BasicReload`], a module a game on the short
+//! path installs with debug tools on (`shuyi_platform::BasicGame::game`),
+//! hands the context what reloaded: the new text, colours and keys, and a
+//! game started over at its first screen for a new own part (ADR-0164).
 
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -369,9 +369,8 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         self
     }
 
-    /// Reads again each of the English, the keymap, the palette, the themes,
-    /// the proportional fonts and the
-    /// game's own part a file of which is among `changed` (paths in the
+    /// Reads again each of the English, the keymap, the palette, the
+    /// themes, the proportional fonts and the game's own part a file of which is among `changed` (paths in the
     /// bundle), with the checks [`load`](Self::load) makes: the English's
     /// key placeholders, the palette's engine colours ([`formats`](Self::formats)
     /// refuses a palette that lacks one). The themes are read again with
@@ -453,8 +452,7 @@ type FirstOf<A, T, P> = fn(&mut Ctx<BasicData<A, T, P>>) -> Box<dyn Screen<Basic
 /// The module that reloads a game on the short path's own files as they
 /// change on disk (`cargo shuyi run --watch`), with no code of the game's:
 /// its English, keymap, palette, themes, proportional fonts and own part
-/// ([`BasicData::reload`]). It
-/// hands the context what reloaded:
+/// ([`BasicData::reload`]). It hands the context what reloaded:
 ///
 /// - the English: nothing more, as the next frame shows the new text;
 /// - the palette and the themes: the context's colours ([`Ctx::palette`]),

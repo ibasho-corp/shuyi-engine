@@ -32,7 +32,7 @@ cargo shuyi web --release            # from this folder: the page in dist/web/
 cargo test -p snake                  # the tests
 ```
 
-Its own code is 937 lines without its tests and data (`cargo xtask
+Its own code is 824 lines without its tests and data (`cargo xtask
 template-lines examples/snake`).
 
 ## Real time on a grid
