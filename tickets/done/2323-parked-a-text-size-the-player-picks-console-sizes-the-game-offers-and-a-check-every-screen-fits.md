@@ -221,6 +221,8 @@ None.
   word cap: the second to land merges, and cuts as many words as it adds)
 - Coordinated: 4185 (`crates/app/src/render.rs`: the bold strikes stay
   `buf.glyph_scale()` pixels apart)
+- Coordinated: 2110 (its settings part is its ticket 4344, which puts
+  `Settings::text_size` in version 1, so its file is left alone here)
 - Coordinated: told 2874, 3447, 3811, 3848, 3852, 4163, 4166, 4167, 4173
   and 4603; each overlap is additive, and the second to land merges
 

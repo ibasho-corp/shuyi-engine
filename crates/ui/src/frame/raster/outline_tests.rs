@@ -175,9 +175,9 @@ fn a_one_pixel_glyph_outlines_the_same() {
 
 #[test]
 fn a_glyph_outlines_the_same_at_a_bigger_text_size() {
-    let bar = (2, vec![vec![true, false], vec![true, true]]);
+    let bar = [(2, vec![vec![true, false], vec![true, true]])];
     for scale in [2, 3] {
-        let ((eight, _), (one, _)) = both(&[bar.clone()], &[3], &run("a", (6, 6), ALL), scale);
+        let ((eight, _), (one, _)) = both(&bar, &[3], &run("a", (6, 6), ALL), scale);
         assert!(eight == one, "at scale {scale}");
     }
 }
