@@ -304,7 +304,8 @@ Before writing one, look for it in the engine:
   its own beside them, so never write its fields by hand.
   `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
   puts `60 fps` in the top-right corner in any build: draw no frame rate of
-  your own.
+  your own. A game's own setting with a few values is
+  `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
