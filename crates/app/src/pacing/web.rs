@@ -60,6 +60,15 @@ pub(crate) fn set_cap(cap: FrameCap, serial: u32) {
     });
 }
 
+/// Paces the next frames to `rest` frames a second ([`Pacer::set_rest`]).
+pub(crate) fn set_rest(rest: Option<u16>) {
+    PACER.with_borrow_mut(|pacer| {
+        if let Some(pacer) = pacer {
+            pacer.pacer.set_rest(rest);
+        }
+    });
+}
+
 /// A [`Pacer`] asked about each of the browser's frames.
 #[derive(Debug)]
 struct WebPacer {
@@ -158,6 +167,37 @@ mod tests {
         assert!(browser(&mut web, 60.0, 120).iter().all(|f| f.1));
         let mut web = web_pacer(FrameCap::Off);
         assert!(browser(&mut web, 144.0, 144).iter().all(|f| f.1));
+    }
+
+    /// At rest at 20 frames a second a 60 Hz browser's third frames run the
+    /// game, the next one after the rest does, and what was pressed between
+    /// them reaches the next that runs: it waits in macroquad's queues.
+    #[test]
+    fn at_rest_one_browsers_frame_in_three_runs_and_the_next_after_it() {
+        let mut web = web_pacer(FrameCap::Fps(60));
+        web.pacer.set_rest(Some(20));
+        let due: Vec<bool> = browser(&mut web, 60.0, 62).iter().map(|f| f.1).collect();
+        for three in due[2..].chunks(3) {
+            assert_eq!(three.iter().filter(|&&due| due).count(), 1, "{due:?}");
+        }
+        // The next that runs wakes the game: so does the one after it.
+        let next = (62..70).find(|&i| web.due(f64::from(i) / 60.0));
+        let next = f64::from(next.unwrap_or_default()) / 60.0;
+        web.pacer.ran(next);
+        web.pacer.set_rest(None);
+        assert!(web.due(next + 1.0 / 60.0));
+    }
+
+    /// The page's pacer takes the rest rate.
+    #[test]
+    fn the_pages_pacer_is_given_the_rest_rate() {
+        start(true);
+        set_rest(Some(20));
+        assert!(ran(0.0).is_some_and(|report| report.resting));
+        assert!(due(0.016));
+        assert!(!due(0.032));
+        set_rest(None);
+        assert!(due(0.048));
     }
 
     /// A frame forced before its time moves the deadline as one that was

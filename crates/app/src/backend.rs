@@ -119,6 +119,8 @@ pub(crate) struct Macroquad {
     facts: PlatformFacts,
     /// The frame cap the last frame presented asked for, and its serial.
     frame_cap: (FrameCap, u32),
+    /// The rate it rests at.
+    rest: Option<u16>,
     /// The input of frames that didn't run the game, for the next that
     /// does (`hold_input`, on the web).
     held: Held,
@@ -181,6 +183,7 @@ impl Macroquad {
             text_input: config.text_input.take(),
             started: false,
             frame_cap: (FrameCap::DEFAULT, 0),
+            rest: None,
             held: Held::default(),
             #[cfg(feature = "link")]
             link_input: Vec::new(),
@@ -206,6 +209,12 @@ impl Macroquad {
     /// The frame cap the last frame presented asked for, and its serial.
     pub(crate) fn frame_cap(&self) -> (FrameCap, u32) {
         self.frame_cap
+    }
+
+    /// The rate the last frame presented rests at: `None` for a game that
+    /// isn't at rest.
+    pub(crate) fn rest(&self) -> Option<u16> {
+        self.rest
     }
 
     /// Reads the input and the system's events of a frame that doesn't run
@@ -651,6 +660,7 @@ impl Platform for Macroquad {
 
     fn present(&mut self, frame: &Frame<'_>) {
         self.frame_cap = (frame.frame_cap, frame.frame_cap_serial);
+        self.rest = frame.rest;
         self.pointed.0 = Pointed::of(frame);
         if let Some(wanted) = wanted_fullscreen(frame)
             && wanted != self.fullscreen

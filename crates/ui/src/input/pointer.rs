@@ -356,6 +356,11 @@ impl Pointer {
         self.frame_after(0, events, held, hit_at)
     }
 
+    /// Whether a press is held.
+    pub(crate) fn is_pressed(&self) -> bool {
+        self.press.is_some()
+    }
+
     /// Says when a press held repeats and what a double click is, from the
     /// next frame on: [`Game`](crate::Game) gives its keymap's repeat and
     /// its platform's double click. [`PointerTiming::DEFAULT`] until then.

@@ -552,6 +552,14 @@ impl<G: GameData> Game<G> {
         drop_presses(&mut self.slow_events);
     }
 
+    /// Whether the player holds a key or button bound to an action, or a
+    /// pointer press, as of the last [`frame`](Self::frame): input goes on
+    /// with no event of its own (a key's repeats, a walk). The platform's
+    /// `App` keeps such a game from resting ([`Rest`](crate::frame_cap::Rest)).
+    pub fn holds_input(&self) -> bool {
+        self.input.holds_any() || self.pointer.is_pressed()
+    }
+
     /// In the frame after a resume (`resumed`), lets go of every key and
     /// button held before the suspend, ahead of the frame's presses: a key
     /// let go while the game was suspended never came up.

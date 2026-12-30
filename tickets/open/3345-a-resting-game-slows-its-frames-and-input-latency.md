@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -291,6 +291,71 @@ perf record and the summary) into a new ticket.
 - Snapshot / integration: a harness run of a grid example with an idle
   clip that rests, then takes a key, with its frames' `rest` and the record replayed;
   the perf summary's JSON with the input spread.
+
+## Progress
+
+A handoff: the first worker's chat was compacted (E3174). Read this, then
+`git log origin/main..HEAD`.
+
+**Done (steps 1 to 5, and the recording half of 6), with unit tests:**
+- Step 1: `Rest`, `GameSettings::REST`, `Pacing::resting`; `Rest` is in
+  `shuyi::prelude`.
+- Step 2: `Ctx::keep_awake`, taken by `App` with `Ctx::take_keep_awake`.
+- Step 3: `crates/platform/src/app/rest.rs` (`Resting` and the pure
+  `Counter`) with `rest/tests.rs`; `Frame::rest`, `HeadlessPlatform::rest()`.
+- Steps 4 and 5: `Pacer::set_rest`, `web::set_rest`, called in `pace()`.
+- Step 6: `FrameRecord::input_us` is filled in `App::end_perf`. It has **no
+  test yet**.
+
+**Left:**
+1. Tests of `input_us`: set on the frame after one that read input, `None`
+   otherwise and after an unmeasured frame, an old record without it loads.
+   See that `micros(at, start)` has its arguments in the right order.
+2. A test of `take_keep_awake` and `Game::holds_input` in `shuyi-ui`.
+3. A Harness test in `crates/platform/tests/it`: a grid with an idle clip
+   rests, takes a key, and the session record replays to the same hashes.
+4. Step 7: `PerfSummary.input: Option<Spread>` and `text()`, its tests, the
+   schemas (`cargo shuyi schema --out crates/cli/schemas`, `versions.json`),
+   the snapshots, `docs/contract.md`, `skills/shuyi-perf/SKILL.md`.
+5. A rest case in `tools/web-check/check.py`, counting paints. `cadence`
+   runs about 60 game frames after its last input, so recheck it.
+6. Step 8: `docs/platform-backends.md`, the book's saves-and-settings page
+   (word cap in `tools/book-budget.ron`), and the ADR.
+7. The gates, clippy, rustdoc with `-D warnings`, the engine lint, `api`,
+   `check-imports`, `pr-size` (the split point is steps 6 and 7). Then
+   archive the ticket and open the PR. None of these has been run but
+   clippy and the tests of ui, platform and app.
+
+**Decided (deviations for the completion notes):**
+- `Rest::with_idle(Duration, fps)`, not `(after_s, fps)`: ADR-0151 bars two
+  neighbouring numbers. `with_after_frames(n)` sets the count.
+- A key, button or pointer press held keeps the game awake
+  (`Game::holds_input`): its repeats give no event of their own.
+- A load never rests; the errors of a failed one, and a game paused without
+  focus, do. `present_again` keeps the last frame's rate.
+- `input_us` runs from the start of the frame that read the input to the
+  start of the next, when its swap is over, so no clock read is added (the
+  tests count them).
+- The ADR is number 0286, reserved for this branch: a new one that amends
+  ADR-0050 and ADR-0046, since accepted ADRs aren't edited (step 8 says to).
+- 3013 is open, so the Deck page needs nothing.
+
+**Other tickets:**
+- 4627 (#1210) wasn't merged when this was written. Once it is, merge `main`,
+  take the lowest of the three rates with a test of the three, and use the
+  lower of the cap and the background's for the count of changes. It writes
+  settings.rs, frame_cap.rs, pacing.rs, web.rs, app.rs, platform.rs,
+  headless.rs, app's lib.rs and backend.rs, platform-backends.md, the book's
+  page and this ticket.
+- Shared with waiting runs that aren't told: 4632 (app's lib.rs, platform's
+  app.rs and its tests, platform-backends.md), 4630 (settings.rs, game.rs,
+  the book's page).
+- Coordinated: 4628 (#1212, one line of backend.rs), 4640 (#1217) and 4162
+  (#1213: on the short path read `REST` from `P`, not `()`, as `BasicGame`
+  does `BACKGROUND`; check it). Whoever lands second merges; that is this
+  one. 3852 has no overlap and holds ADR-0283. 3447 changes the playtest
+  contract, so `versions.json` may be shared; it hasn't been answered. 2558
+  was told and hasn't answered.
 
 ## Completion notes
 

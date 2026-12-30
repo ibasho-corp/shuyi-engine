@@ -31,7 +31,7 @@ use shuyi_assets::lang::LangCode;
 
 use crate::audio::groups::{MUSIC, SFX, VOICE};
 use crate::frame::console::ScaleMode;
-use crate::frame_cap::{self, FrameCap};
+use crate::frame_cap::{self, FrameCap, Rest};
 
 /// [`Storage`](crate::storage::Storage) key under which the settings are
 /// saved ([`Settings::to_ron`]).
@@ -348,6 +348,12 @@ pub trait GameSettings:
     /// keeps running with its sound ([`Background::KEEP_RUNNING`]) unless
     /// the game says otherwise.
     const BACKGROUND: Background = Background::KEEP_RUNNING;
+
+    /// When the game rests, and how many frames a second it shows then:
+    /// 20 after about a second with no input and a picture that hardly
+    /// changes ([`Rest::DEFAULT`]), unless the game says otherwise.
+    /// [`Rest::NEVER`] never rests.
+    const REST: Rest = Rest::DEFAULT;
 
     /// Reads the game's own settings from `text`, a record saved before the
     /// engine wrote its own settings: the game's fields lie among the

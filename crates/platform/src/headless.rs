@@ -593,6 +593,8 @@ pub struct HeadlessPlatform {
     loading: Option<(u32, u32)>,
     /// The frame cap the last of them asked for, and its serial.
     frame_cap: Option<(FrameCap, u32)>,
+    /// The rate the last of them rests at.
+    rest: Option<u16>,
     /// The reload errors the last of them asked to show.
     reload_errors: Vec<String>,
     /// The files that change at the next ask ([`change_file`](Self::change_file)).
@@ -676,6 +678,7 @@ impl HeadlessPlatform {
             last: None,
             loading: None,
             frame_cap: None,
+            rest: None,
             reload_errors: Vec::new(),
             #[cfg(feature = "std")]
             changes: Vec::new(),
@@ -928,6 +931,12 @@ impl HeadlessPlatform {
         self.frame_cap
     }
 
+    /// The rate the last presented frame rests at ([`Frame::rest`]): `None`
+    /// while the game isn't at rest.
+    pub fn rest(&self) -> Option<u16> {
+        self.rest
+    }
+
     /// The sound device.
     pub fn speaker(&self) -> &Speaker {
         &self.speaker
@@ -952,6 +961,7 @@ impl Platform for HeadlessPlatform {
     fn present(&mut self, frame: &Frame<'_>) {
         self.presented += 1;
         self.frame_cap = Some((frame.frame_cap, frame.frame_cap_serial));
+        self.rest = frame.rest;
         self.reload_errors.clear();
         self.reload_errors.extend_from_slice(frame.reload_errors);
         Presented::keep(&mut self.last, frame);
