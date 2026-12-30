@@ -27,6 +27,15 @@ macroquad loader can't supply. 0.36 (`zip` 8.6) reads ODS XML with an
 element left open for ever. 0.38.0 is what is left: `calamine` `~0.38`,
 `zip` `~9.0`.
 
+0.38.0 has an advisory, RUSTSEC-2026-0628: crafted `.xls`, `.xlsb` and
+`.ods` files make its readers panic or allocate without bound, fixed in
+0.39. It is ignored in `deny.toml` because nothing it names is reachable
+through this format: the two binary readers are never called (a file
+that is not a zip is refused first), and of the `.ods` reader it names
+the repeat and space counts, which decision 5 bounds. A game that turns
+the feature on and runs its own `cargo deny` sees the advisory and needs
+the same ignore.
+
 ## Decision
 
 1. **`sheet::Workbook<T, R>`**, a `Format` (not a `TextFormat`), with
@@ -48,7 +57,8 @@ element left open for ever. 0.38.0 is what is left: `calamine` `~0.38`,
    is whole and its cell references are within the grid (0.38 overflows
    past it); every file of the zip is unpacked and counted, 64 MiB in
    all; an ODS file's `content.xml` is walked first, and its repeats may
-   make at most 1,048,576 cells and 64 MiB of them. An XLSX sheet is
+   make at most 1,048,576 cells and 64 MiB of them, every space a `text:s`
+   asks for counted. An XLSX sheet is
    read cell by cell, never as a dense range, with the same two limits
    on what is kept. The file itself is at most `DEFAULT_MAX_BYTES`.
 6. Errors name the sheet, the row as the spreadsheet numbers it, and the

@@ -59,7 +59,7 @@ fn repeated_cells_are_counted_up_to_the_limit_of_bytes() {
 }
 
 #[test]
-fn the_spaces_a_cell_adds_count_up_to_calamines_cap() {
+fn every_space_a_cell_adds_is_counted() {
     let cell = |spaces: u64| {
         format!(
             r#"<table:table-cell office:value-type="string"><text:p><text:s text:c="{spaces}"></text:s></text:p></table:table-cell>"#
@@ -75,8 +75,9 @@ fn the_spaces_a_cell_adds_count_up_to_calamines_cap() {
     let length = |spaces| u64::try_from(cell(spaces).len()).unwrap_or(0);
     assert!(fits(100, length(100) + 100));
     assert!(!fits(100, length(100) + 99));
-    assert!(fits(40_000, length(40_000) + SPACES_MAX));
-    assert!(!fits(40_000, length(40_000) + SPACES_MAX - 1));
+    assert!(fits(40_000, length(40_000) + 40_000));
+    assert!(!fits(40_000, length(40_000) + 39_999));
+    assert!(!fits(u64::MAX, UNPACKED_MAX));
 }
 
 #[test]
@@ -184,6 +185,17 @@ fn a_table_within_a_table_is_refused() {
     assert_eq!(
         walk(nested.as_bytes(), u64::MAX, u64::MAX),
         Err(bad("a table is within a table"))
+    );
+}
+
+#[test]
+fn a_cell_within_a_cell_is_refused() {
+    let nested = ods_content(
+        r#"<table:table-row><table:table-cell><text:p><text:s text:c="9"/><table:table-cell/></text:p></table:table-cell></table:table-row>"#,
+    );
+    assert_eq!(
+        walk(nested.as_bytes(), u64::MAX, u64::MAX),
+        Err(bad("a cell is within a cell"))
     );
 }
 

@@ -3,8 +3,8 @@
 //! are counted, so a small file can't ask for gigabytes. The same walk of
 //! the XML holds what calamine 0.38 doesn't (ADR-0283): it overflows on a
 //! cell reference past the grid, an element left open may stop it never,
-//! and it reads an ODS error cell as its text, so the walk notes where
-//! they are.
+//! a `text:s` writes out however many spaces it says, and it reads an ODS
+//! error cell as its text, so the walk notes where they are.
 
 use crate::prelude::*;
 
@@ -26,9 +26,6 @@ pub(super) const UNPACKED_MAX: u64 = 64 << 20;
 /// The most cells: an ODS file's sheets together, from A1 to their last
 /// value, or an XLSX sheet's cells with a value.
 pub(super) const CELLS_MAX: u64 = 1 << 20;
-
-/// The most spaces one `text:s` adds, as calamine caps it.
-const SPACES_MAX: u64 = 32_767;
 
 const ODS_MIME: &[u8] = b"application/vnd.oasis.opendocument.spreadsheet";
 
@@ -285,6 +282,11 @@ impl Walk {
                 self.table.column = 0;
             }
             name if is_cell(name) => {
+                // calamine ends a cell at the first cell's end, so the
+                // spaces before an inner cell would go uncounted.
+                if self.cell.is_some() {
+                    return Err(bad("a cell is within a cell"));
+                }
                 self.cell = Some(Cell {
                     from,
                     repeat: repeats(element, "table:number-columns-repeated")?,
@@ -297,7 +299,7 @@ impl Walk {
                 if let Some(cell) = self.cell.as_mut() {
                     cell.value = true;
                     if name == "text:s" {
-                        let n = repeats(element, "text:c")?.min(SPACES_MAX);
+                        let n = repeats(element, "text:c")?;
                         cell.spaces = cell.spaces.saturating_add(n);
                     }
                 }

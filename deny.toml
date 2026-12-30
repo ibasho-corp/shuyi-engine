@@ -31,6 +31,7 @@ ignore = [
     { id = "RUSTSEC-2025-0035", reason = "macroquad soundness issues (mutable statics); no fix upstream, no safe alternative chosen yet; revisit on macroquad upgrade" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser (via fontdue via macroquad) is unmaintained; no fix upstream; revisit on macroquad upgrade" },
     { id = "RUSTSEC-2026-0249", reason = "smartstring (via rhai via shuyi-script) is unmaintained; rhai's compact_str feature keeps its code out of every program (deny.toml's license exception); revisit when rhai drops it" },
+    { id = "RUSTSEC-2026-0628", reason = "calamine's .xls and .xlsb readers are never called (shuyi-assets opens .xlsx and .ods only, and refuses a file that is not a zip), and the .ods repeat and space counts it names are bounded before calamine reads (ADR-0283); 0.39 and up put wasm-bindgen in a web build; revisit when a release does not" },
 ]
 
 [licenses]
