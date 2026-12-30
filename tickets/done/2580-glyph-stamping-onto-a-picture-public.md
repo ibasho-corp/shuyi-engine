@@ -37,7 +37,7 @@ A request from the game.
    (u32, u32), glyphs: &[char], color: [u8; 3], atlas: &FontAtlasDef,
    atlas_image: &Image, clear: Clear) -> Result<(), String>`, glyphs side
    by side from `at`, each pixel blended by the atlas's alpha;
-   `pub fn centred(origin, side, count, atlas) -> (u32, u32)`, where
+   `pub fn centered(origin, side, count, atlas) -> (u32, u32)`, where
    `render` puts them in a tile; and `Image::set_pixel`. `Clear` says
    what a clear pixel under a glyph becomes:
    - `Clear::Cover`: the glyph's color at its coverage (what `render`
@@ -55,7 +55,7 @@ None.
 ## Scope
 
 **In:**
-- In `crates/cli/src/glyph_tiles.rs`: `stamp_glyphs`, `centred` and
+- In `crates/cli/src/glyph_tiles.rs`: `stamp_glyphs`, `centered` and
   `pub enum Clear { Cover, Keep }` (`#[non_exhaustive]`, ADR-0039: a
   rule may be added). It checks every glyph is in the atlas before
   drawing any, and fails with `the font has no '<glyph>'`.
@@ -84,7 +84,7 @@ None.
    `main`).
 2. `Image::set_pixel` in `crates/assets/src/image.rs`, with tests.
 3. In `glyph_tiles.rs`, lift the glyph loop out of `render` into
-   `stamp_glyphs`; the private `stamp` takes the `Clear`; add `centred`
+   `stamp_glyphs`; the private `stamp` takes the `Clear`; add `centered`
    from `render`'s `left`/`top` sums. Tests first for `Clear::Keep`.
 4. **Measure:** about 40 production lines and 60 test lines.
 
@@ -102,20 +102,22 @@ None.
 ## Tests required
 
 - Unit (`glyph_tiles/tests.rs`): both `Clear` rules on clear and opaque
-  pixels; glyphs past the picture's edge clipped; `centred` equals the
+  pixels; glyphs past the picture's edge clipped; `centered` equals the
   tile placement `render` uses.
 - Unit (`shuyi-assets`): `set_pixel` inside, on the last pixel, past
   each side.
 
 ## Completion notes
 
-`shuyi_cli::glyph_tiles` has `stamp_glyphs`, `centred` and `Clear`
+`shuyi_cli::glyph_tiles` has `stamp_glyphs`, `centered` and `Clear`
 (`Cover`, `Keep`), `render` calls them with `Clear::Cover`, and
 `shuyi_assets::image::Image` has `set_pixel`. The
 `shuyi-import-art` skill says how a tool of a game's own stamps glyphs.
 
 Deviations:
 
+- The planned British spelling of `centered` is written the US way, as
+  `cargo xtask api-text` asks of a public name.
 - The private `stamp` keeps its arguments, so that every existing test
   passes unchanged; a private `stamp_as` beside it takes the `Clear`.
 - The game's stamper moved from its `crates/xtask/src/test_tileset.rs` to

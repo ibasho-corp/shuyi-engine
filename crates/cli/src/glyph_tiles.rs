@@ -46,7 +46,7 @@ pub enum Clear {
 /// pixels whose top-left corner is `origin`: the top-left pixel of the
 /// first, centred, what is left over halved and rounded down. Glyphs that
 /// don't fit start at `origin` on the side they overrun.
-pub fn centred(origin: (u32, u32), side: u32, count: usize, atlas: &FontAtlasDef) -> (u32, u32) {
+pub fn centered(origin: (u32, u32), side: u32, count: usize, atlas: &FontAtlasDef) -> (u32, u32) {
     let wide = u32::try_from(count)
         .unwrap_or(u32::MAX)
         .saturating_mul(atlas.cell_w);
@@ -144,7 +144,7 @@ pub fn render(
             }
         }
         let fg = color(&tile.fg)?;
-        let at = centred((x, y), rules.tile, glyphs.len(), atlas);
+        let at = centered((x, y), rules.tile, glyphs.len(), atlas);
         stamp_glyphs(&mut out, at, &glyphs, fg, atlas, atlas_image, Clear::Cover)
             .map_err(|e| format!("tile {index}: {e}"))?;
     }

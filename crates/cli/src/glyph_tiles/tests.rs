@@ -215,14 +215,14 @@ fn a_glyph_the_font_lacks_leaves_the_picture_as_it_was() {
 }
 
 #[test]
-fn centred_is_where_render_puts_a_tiles_glyphs() {
+fn centered_is_where_render_puts_a_tiles_glyphs() {
     let (atlas, _) = font();
     // As the tests above see them: (1, 1) in a 6 px tile, (2, 2) in 7 px.
-    assert_eq!(centred((0, 0), 6, 2, &atlas), (1, 1));
-    assert_eq!(centred((0, 0), 7, 1, &atlas), (2, 2));
-    assert_eq!(centred((6, 12), 6, 1, &atlas), (8, 13));
+    assert_eq!(centered((0, 0), 6, 2, &atlas), (1, 1));
+    assert_eq!(centered((0, 0), 7, 1, &atlas), (2, 2));
+    assert_eq!(centered((6, 12), 6, 1, &atlas), (8, 13));
     // What doesn't fit starts at the origin.
-    assert_eq!(centred((6, 12), 2, usize::MAX, &atlas), (6, 12));
+    assert_eq!(centered((6, 12), 2, usize::MAX, &atlas), (6, 12));
 }
 
 #[test]
