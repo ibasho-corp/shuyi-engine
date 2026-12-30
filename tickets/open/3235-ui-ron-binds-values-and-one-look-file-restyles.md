@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2371", "3230", "4103"]
+blocked_by: ["2371", "3230", "4103", "4646"]
 nick_input: none
 completed:
 ---
@@ -34,7 +34,7 @@ engine's screens, and a copied menu skin because `widgets/menu/glyph.rs`
 hard-codes `BoxStyle::Single` and its roles (2371, Context item 3; game
 ADR-0091 says the game's Options and Key bindings use `painted_by`, found
 with `gh search code --repo ibasho-corp/visions-of-shuyi 'painted_by'`,
-game pinned at engine `50472bbc`). 2371 fixes the one-bit case in code.
+game pinned at engine `50472bbc`). 2371 (done) and 4646 fix the one-bit case in code.
 The next game with its own look pays the same again.
 
 **Why "look", not "theme".** In this engine a theme is already a palette:

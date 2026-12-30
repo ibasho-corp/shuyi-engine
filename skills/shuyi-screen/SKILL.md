@@ -371,7 +371,9 @@ Before writing one, look for it in the engine:
   `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
   which counts characters) and `clip_cells` (the start that fits, no
   `…`; `frame::draw::cut` adds one). Each says what it shows as a view,
-  and a skin paints it.
+  and a skin paints it in `ctx.widget_look()`: another look on a black
+  and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
+  your own menu so, with a title, a footer and a most rows.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
   `keeps`, `paint`), as the engine's do, so a screen holds both as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with

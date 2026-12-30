@@ -56,6 +56,7 @@ use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
+use crate::widgets::WidgetLook;
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).
@@ -974,6 +975,22 @@ impl<G: GameData> Ctx<G> {
     /// ```
     pub fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         self.game.panel_look(kind, look)
+    }
+
+    /// The look the engine's painters draw in on this screen
+    /// ([`PlatformFacts::screen`]): [`WidgetLook::ONE_BIT`] on a black and
+    /// white one, else [`WidgetLook::GLYPH`].
+    ///
+    /// ```
+    /// use shuyi_ui::widgets::WidgetLook;
+    /// // The toy's screen has colours.
+    /// assert_eq!(shuyi_ui::toy::ctx().widget_look(), WidgetLook::GLYPH);
+    /// ```
+    pub const fn widget_look(&self) -> WidgetLook {
+        match self.platform.screen {
+            ScreenColor::OneBit => WidgetLook::ONE_BIT,
+            ScreenColor::Color => WidgetLook::GLYPH,
+        }
     }
 
     /// The picture frame the game names for a box drawn in `style`
