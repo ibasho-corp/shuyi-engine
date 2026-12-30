@@ -138,7 +138,9 @@ fn keep_with_a_field_cuts_that_field_alone() {
         "(people: 1)",
         "(people: (a: 1))",
         "",
-        "(people: [1", "(people, [\"a\"])", "(people:)",
+        "(people: [1",
+        "(people, [\"a\"])",
+        "(people:)",
     ] {
         assert_eq!(
             cut("keep c.ron people: a", "c.ron", text),
