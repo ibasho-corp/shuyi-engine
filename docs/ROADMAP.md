@@ -2098,7 +2098,7 @@ notes to 2021 (a push's changed files and a lever script) and 3010
 | Ticket | What | For |
 | ------ | ---- | --- |
 | 2233 (done) | The bundle's folder loader file by file, as the registry's is, and one all-or-nothing helper | game#1186 |
-| 2371 | A one-bit look for the engine's screens and widgets | game#1184 |
+| 2371 (done) | A one-bit look for the engine's screens and widgets | game#1184 |
 
 The game's boundary audit (2026-11-03) looked for game code that
 belongs here, copies what is here, or was left behind by the carve.

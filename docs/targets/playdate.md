@@ -301,7 +301,10 @@ the budgets above stay as they are until a device is measured.
 - **Not measured on a device:** the profile's budgets are provisional.
 - **A card that is a picture** shows only its background, since the pack
   isn't read yet.
-- **The engine's own screens** wear their colour look through the pattern
-  map, and are cut off where they don't fit 15 rows.
+- **Some of the engine's own screens:** Key bindings, Profiles, name entry
+  and the layout picker wear their colour look through the pattern map,
+  and are cut off where they don't fit 15 rows. Options, the menus and the
+  questions have a look for this screen
+  ([ADR-0289](../adr/0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md)).
 - **A frame cap above 30:** the device runs at the profile's 30, whatever an
   options row says.

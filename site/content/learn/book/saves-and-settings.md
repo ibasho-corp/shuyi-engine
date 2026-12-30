@@ -14,8 +14,8 @@ the music as quiet as they set it. That means keeping something after the progra
 stops.
 {% end %}
 
-On a computer, you'd write a file. But a browser has no files for you to write, a
-console has its own system, and a test shouldn't touch your disk at all. So a game never
+On a computer, you'd write a file. But a browser has no files to write, a
+console has its own system, and a test shouldn't touch your disk. So a game never
 opens a file. Its saves and the player's settings go through **storage**, which the
 platform hands it: files on desktop, the browser's `localStorage` on the web, a
 console's own save files, and memory in tests.
@@ -47,7 +47,7 @@ whose shape has changed? Reading it anyway can give nonsense without any error.
 {% end %}
 
 A save names the version of its format. A build reads only saves of its own version, and
-tells another's from its own, rather than reading it wrong. Here is a whole one, the
+tells another's apart, rather than reading it wrong. Here is a whole one, the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}

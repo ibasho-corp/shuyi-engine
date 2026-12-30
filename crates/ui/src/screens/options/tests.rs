@@ -12,9 +12,11 @@ use crate::frame::color::Rgb;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::Cell;
 use crate::frame_cap::FrameCap;
+use crate::platform_facts::ScreenColor;
 use crate::settings::{SETTINGS_KEY, Settings};
 use crate::storage::{FaultyStorage, Storage};
 use crate::toy::{self, Action, LEFT_HANDED, Prefs, Theme, Toy, ToyCtx, ctx};
+use crate::widgets::WidgetLook;
 use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use shuyi_assets::lang::LangCode;
 
@@ -1318,6 +1320,47 @@ fn the_motion_shake_and_flashing_rows_step_and_toggle() {
     };
     assert_eq!(shown(&c, "options.row.motion"), Some(text("Full")));
     assert_eq!(shown(&c, "options.row.flashing"), Some(text("On")));
+}
+
+/// `s` drawn on a Playdate's 50 × 15 cells, on a screen of `color`.
+fn on_the_playdate(s: &OptionsScreen, color: ScreenColor) -> (Ctx, GlyphBuffer) {
+    let mut c = ctx();
+    c.platform.screen = color;
+    let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(50, 15), blank);
+    s.draw(&c, &mut buf);
+    (c, buf)
+}
+
+#[test]
+fn the_one_bit_options_snapshot() {
+    let s = on("options.row.sound_volume");
+    let (c, buf) = on_the_playdate(&s, ScreenColor::OneBit);
+    insta::assert_snapshot!(buf.to_snapshot(&c.palette));
+}
+
+/// The screen takes the one-bit look by itself, the glyph look on a screen
+/// with colours, and the game's own painter over either.
+#[test]
+fn the_screens_colors_pick_the_look_unless_the_game_paints() {
+    fn own(_: &Ctx, _: &OptionsView, buf: &mut GlyphBuffer) {
+        buf.print(0, 0, "mine", Rgb::new(1, 1, 1), Rgb::new(0, 0, 0));
+    }
+    let looks = [
+        (ScreenColor::OneBit, WidgetLook::ONE_BIT, '╔'),
+        (ScreenColor::Color, WidgetLook::GLYPH, '┌'),
+    ];
+    for (color, look, corner) in looks {
+        let s = on("options.row.sound_volume");
+        let (c, drawn) = on_the_playdate(&s, color);
+        assert_eq!(drawn.get(0, 0).map(|cell| cell.glyph), Some(corner));
+        let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut painted = GlyphBuffer::with_spec(ConsoleSpec::text(50, 15), blank);
+        glyph::paint_in_look(&c, &s.view(&c), &mut painted, &look);
+        assert_eq!(drawn, painted);
+        let (_, mine) = on_the_playdate(&s.painted_by(own), color);
+        assert_eq!(mine.get(0, 0).map(|cell| cell.glyph), Some('m'));
+    }
 }
 
 /// A setting of three values, as a game keeps its own.
