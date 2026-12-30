@@ -233,21 +233,11 @@ where
     }
     // A changed form is told once, by its own files.
     if changed.is_none() {
-        for (file, what, again) in &moved {
-            if !parse::<SaveHeader<F>>(again).is_ok_and(|header| header.is_current()) {
-                problems.push(format!(
-                    "{file}: `upgrade` doesn't make it a save of version {version}: {again}"
-                ));
-            } else if let Some((other, _, text)) = kept
+        problems.extend(
+            moved
                 .iter()
-                .find(|(_, of, text)| of == what && !text.lines().eq(again.lines()))
-            {
-                problems.push(format!(
-                    "{file}: `upgrade` makes it {again}, and {other} is {}",
-                    text.trim_end()
-                ));
-            }
-        }
+                .filter_map(|save| wrongly_moved::<F>(save, &kept)),
+        );
     }
     let still = if problems.is_empty() || F::OLDEST >= version {
         String::new()
@@ -284,6 +274,31 @@ where
     } else {
         Err(problems.join("\n"))
     }
+}
+
+/// A save of a kept file: the file's name, its `<what>` and the text.
+type KeptFile = (String, String, String);
+
+/// What is wrong with an older file's save as `upgrade` made it: it isn't of
+/// this version, or isn't the one a file of `kept`, this version's, holds
+/// under the same `<what>`.
+fn wrongly_moved<F: SaveFormat>(
+    (file, what, again): &KeptFile,
+    kept: &[KeptFile],
+) -> Option<String> {
+    let version = F::VERSION;
+    if !parse::<SaveHeader<F>>(again).is_ok_and(|header| header.is_current()) {
+        return Some(format!(
+            "{file}: `upgrade` doesn't make it a save of version {version}: {again}"
+        ));
+    }
+    let (other, _, text) = kept
+        .iter()
+        .find(|(_, of, text)| of == what && !text.lines().eq(again.lines()))?;
+    Some(format!(
+        "{file}: `upgrade` makes it {again}, and {other} is {}",
+        text.trim_end()
+    ))
 }
 
 /// The `N` and the `<what>` of a file named `v<N>_<what>.ron`.
@@ -569,6 +584,21 @@ mod tests {
         );
     }
 
+    /// A form whose first version reads as its second.
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Same {
+        version: u32,
+    }
+    impl SaveFormat for Same {
+        const NAME: &'static str = "Same";
+        const VERSION: u32 = 2;
+        const OLDEST: u32 = 1;
+
+        fn upgrade<'de, D: Deserializer<'de>>(_: u32, from: D) -> Result<Self, D::Error> {
+            Self::deserialize(from)
+        }
+    }
+
     #[test]
     fn a_save_that_says_an_older_version_is_not_written() {
         let old = Chain {
@@ -578,20 +608,6 @@ mod tests {
         // Its text has no `money`, so it doesn't read as version 1.
         assert!(matches!(write_save(&old), Err(SaveError::Unreadable(_))));
 
-        /// A form whose first version reads as its second.
-        #[derive(Debug, PartialEq, Serialize, Deserialize)]
-        struct Same {
-            version: u32,
-        }
-        impl SaveFormat for Same {
-            const NAME: &'static str = "Same";
-            const VERSION: u32 = 2;
-            const OLDEST: u32 = 1;
-
-            fn upgrade<'de, D: Deserializer<'de>>(_: u32, from: D) -> Result<Self, D::Error> {
-                Self::deserialize(from)
-            }
-        }
         assert_eq!(
             write_save(&Same { version: 1 }),
             Err(SaveError::TooOld { found: 1, reads: 2 })

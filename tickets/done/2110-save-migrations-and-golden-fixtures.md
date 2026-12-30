@@ -1,18 +1,18 @@
 ---
 id: "2110"
-title: "Save migrations: an opt-in chain of typed steps from older versions, and the engine's own records on it, with golden fixtures of every version"
+title: "Save migrations: a save format can read its older versions through typed steps, held by a kept file of each version"
 type: feature
 milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["4316"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
-# 2110 — Save migrations and golden fixtures
+# 2110 — Save migrations: a save format reads its older versions through typed steps
 
 ## Context
 
@@ -108,6 +108,10 @@ choice (game ADR-0039); the game's ticket that adopts this asks Nick what
 players keep after a patch.
 
 ## Scope
+
+**As built:** the engine's own records, their copies and their fixtures went
+to 4344 at the **Split:** point, and the chain is on `SaveFormat` itself,
+with no `Migrate` trait (ADR-0287). The text below is the plan.
 
 **In:**
 - **`shuyi_core::save`** (`no_std`, serde only, no new dependency):
@@ -366,32 +370,35 @@ fixtures aside.
 
 ## Acceptance criteria
 
-- [ ] `shuyi-core` gains no dependency and still builds for
+- [x] `shuyi-core` gains no dependency and still builds for
       `thumbv7em-none-eabihf` (CI's `no-std` job).
-- [ ] The toy format reads its v1 and v2 fixtures as v3, and refuses a
+- [x] The toy format reads its v1 and v2 fixtures as v3, and refuses a
       v4 as `Newer` and a v0 as `TooOld`, each message naming both
       versions.
-- [ ] A format that sets no `OLDEST` refuses every other version, and
+- [x] A format that sets no `OLDEST` refuses every other version, and
       one that sets no `UNVERSIONED` refuses a save with no `version`,
       as today.
-- [ ] Adding a `#[serde(default)]` field to the toy's current type
+- [x] Adding a `#[serde(default)]` field to the toy's current type
       without raising `VERSION` makes `check_saved_forms` fail with the
       message above (a test does it with a second type).
-- [ ] The ADR says whether a step may go from value to value, and its doc
+- [x] The ADR says whether a step may go from value to value, and its doc
       test passes.
-- [ ] The saved key bindings, profile list, level progress and `()`
+- [ ] ~~The saved key bindings, profile list, level progress and `()`
       settings load from every fixture with no warning, and
-      `v2_before_1106.ron` still round-trips byte for byte.
-- [ ] 2511's test of a settings record written by the blank template
-      before 2511 still passes: the record reads as version 0.
-- [ ] Settings, key bindings and a profile list of a newer version are
-      copied to their `-refused` key before anything writes over them (a
-      test with `MemoryStorage`: load, change a setting, both texts
-      kept).
-- [ ] The template's `AGENTS.md` has the "Saves" section, and a new game
+      `v2_before_1106.ron` still round-trips byte for byte.~~ (not done:
+      moved to 4344)
+- [ ] ~~2511's test of a settings record written by the blank template
+      before 2511 still passes: the record reads as version 0.~~ (not
+      done: moved to 4344)
+- [ ] ~~Settings, key bindings and a profile list of a newer version are
+      copied to their `-refused` key before anything writes over them.~~
+      (not done: moved to 4344)
+- [x] The template's `AGENTS.md` has the "Saves" section, and a new game
       passes its tests (CI's templates job).
-- [ ] The ADR is written and listed in `docs/adr/README.md`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The ADR is written (ADR-0287); the adr-index bot lists it in
+      `docs/adr/README.md` after the merge.
+- [x] All gates in the `run-gates` skill pass (the fast ones here, the
+      rest in CI).
 
 ## Tests required
 
@@ -405,11 +412,47 @@ fixtures aside.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`SaveFormat` gained `OLDEST`, `UNVERSIONED` and `upgrade`, each with a
+default, and `shuyi_core::save` gained `read_version` and
+`SaveHeader::read`. `read_save`, `KeptSave` and `check_saved_forms` read
+through them, and the check holds each kept file from `OLDEST` on to the
+file of this version with the same `<what>`. A save bundle's older save is
+`Verdict::Migratable`. ADR-0287 says why, and the book's saves chapter, the
+`shuyi-test` skill and a new game's `AGENTS.md` show it.
 
-## Progress
+Deviations:
+- **No `Migrate` trait.** Rust can't ask whether a type has a trait, so
+  `read_save` couldn't read a format's chain and leave a format without one
+  as it is. Its items are on `SaveFormat`, with defaults.
+- **The engine's own records went to 4344**, the ticket's own split. Found
+  for it on the way: a settings record from before ADR-0268 may hold a
+  `version` of the game's own.
+- `check_saved_forms` compares two files' saves as written, not with `==`:
+  a `PartialEq` bound would break games' calls.
+- `apply` writes a bundle's older save as the bundle holds it, and the
+  game's next read moves it up. Writing it upgraded needs `Serialize` on
+  `FormatCheck`'s format, which would break the ones without it.
+- `write_save` still refuses a save that names an older version, though
+  that version may now read: its text is in the new form.
+- A step from value to value is supported for a save with no enum: a doc
+  test of `shuyi_core::save` shows one.
+- The book's chapter was at its cap of words, so as many were cut from its
+  save and bundle sections as the new one took.
 
-- Split at the **Split:** point: the engine's own records are 4344.
-- Chain in `shuyi_core::save`, `read_save` and `check_saved_forms` on it,
-  `KeptSave` and `Verdict::Migratable`, the ADR (0287), book, skills and
-  template: done, tests pass. Next: the gates, the notes, the PR.
+Searched the game's code (`gh search code`) for `SaveFormat`, `SaveHeader`,
+`is_current`, `FormatCheck`, `Verdict::`, `TooOld`, `read_save` and
+`check_saved_forms`. Its three formats set no `OLDEST`, so each refuses what
+it refused, and its import reads another `Verdict` as one it can't write.
+
+Game: nothing to adopt, its saves stay at one version until a game ticket asks Nick what players keep after a patch (game ADR-0039)
+
+Behaviour: shuyi-assets: the report of `check_saved_forms` says in one more sentence that an older save reads only through `OLDEST` and `upgrade`, and the text to add follows a full stop, not a colon
+
+Formats: none, no file format changed: `SaveFormat` is a game's own
+
+Follow-ups: 4344
+
+Coordinated: 2323 (it drops its line in this ticket's file; `text_size` is named in 4344; both change the saves chapter in different sections, and whoever lands second merges)
+Coordinated: 3345 (it changes the saves chapter's settings section only; whoever lands second merges)
+Coordinated: 3848 (it changes `crates/assets/src/ron.rs`, this ticket only `ron/saves.rs`)
+Coordinated: 3447, 3811, 4163, 4185 told, no overlap answered
