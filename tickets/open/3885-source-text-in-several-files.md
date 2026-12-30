@@ -69,6 +69,11 @@ if 4502 is done, it reads the private files of `en/` the same way, and a
 public file of `en/` counts as public text; if not, nothing to do (4502
 reads the folder too).
 
+**Either order with 4598** (a page to translate a game's text): if 4598 is
+done, it saves an entry in the pack's file of the same name as its
+source's, `lang/<tag>/ui/<file>.ron`, in the source's layer: change that
+here. If not, nothing to do (4598 does it).
+
 **Out (do not do):**
 - Splitting a pack's `data.ron` or its dialogue.
 - Text in the game's own content files, or keys made from a row's id.
