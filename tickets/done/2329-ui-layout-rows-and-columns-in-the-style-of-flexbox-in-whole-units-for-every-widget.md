@@ -126,6 +126,43 @@ solver.
 - Property: the two above, and that layout is the same twice.
 - Snapshot: the moved screens.
 
+## Progress
+
+The ticket is archived and its notes are written; nothing is pushed and
+no pull request is open. Delete this section before the push (the ticket
+lint fails a done ticket that has one).
+
+- **Failing:** `cargo xtask check-imports`, 8 errors, all from this
+  branch: `shuyi::ui::layout` is past the preludes in
+  `site/snippets/src/frame.rs` (line 29) and `skills/shuyi-screen/SKILL.md`
+  (line 350). Put the names in a prelude, or allow them in
+  `tools/imports.ron` with why. The gate's "the base fails too" is wrong:
+  the errors it lists for the base are in lines only this branch has.
+- **Not run since:** the gates after `imports` (skill loaders, lint copy,
+  sound budget, siblings, no bpy), and the test of `levels/tests.rs`
+  whose assertion changed after its last run (the typos gate refused the
+  cut word it compared with).
+- **Passed:** all tests of `shuyi-ui` before that change, the snippets'
+  82 tests, clippy of `shuyi-ui` without `std` for wasm32, rustdoc with
+  `-D warnings` and the docs.rs features, `check-no-std`, `check-links`,
+  `docs-rules`, `check-guides`, `check-context`; fmt, typos, ticket lint
+  and engine lint in `gates --fast`. Clippy with `--all-targets` found
+  three `assert_is_empty` lints, since fixed; its rerun printed nothing.
+- **Next:** fix the imports, run clippy, the tests and `gates --fast`
+  again, `cargo xtask-process pr-size` for the `Size:` line, then report,
+  land and open the pull request. The work report is written, under
+  `reports/` in Shuyi Crew's folder of the main clone's `.git`. The pack's
+  read id R2058 expired with the compaction: run `shuyi-crew context 2329`
+  for a new one. The PR adds an ADR and changes `crates/`, so it gets one
+  CodeRabbit request.
+- **Shared files.** 4630 lands its lines of `skills/shuyi-screen/SKILL.md`
+  first; 2152 also adds to `tools/exhaustive.ron` (the second to land
+  merges). For runs that had no worker: 3848 shares `tools/exhaustive.ron`
+  and the folder `site/snippets/src/` (it has `assets.rs`, this has
+  `frame.rs`); 3811 shares nothing (it has `crates/ui/src/basic.rs`);
+  2323 shares no code, and this goes first, but its ticket is about the
+  options screen, whose `glyph.rs` now goes through a layout.
+
 ## Completion notes
 
 `shuyi_ui::layout` places a tree of `Node`s in whole units, by its own
