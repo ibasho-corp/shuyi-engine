@@ -17,9 +17,21 @@
 //!
 //! A pixel less than half opaque is see-through: clear in the mask, white
 //! in every style.
+//!
+//! Two steps go round it: [`lift`] lightens a picture before it is
+//! converted, and [`with_rim`] gives the made one a white rim. A picture's
+//! import settings ask for them all ([`ConvertSettings`]), so a bake makes
+//! its pictures so.
+//!
+//! The same picture gives the same file on every platform: the curve's
+//! power is `libm`'s, not the system's, and the rest is arithmetic every
+//! platform rounds alike.
 use crate::prelude::*;
 
 use super::{Bitmap, encode};
+
+mod settings;
+pub use settings::{ConvertLift, ConvertLines, ConvertSettings, ConvertStyle};
 
 /// The 4 × 4 Bayer matrix: a pixel of brightness `b` (0 to 1) is white
 /// where `16 b` is over its rank plus a half.
@@ -352,8 +364,11 @@ impl Grey {
 /// One style of `grey` (the enlarged `art`) made by `method`.
 fn style(art: &Art, grey: &Grey, method: &Method) -> Vec<u8> {
     let mut light: Vec<f32> = grey.light.clone();
-    for l in &mut light {
-        *l = l.powf(method.curve);
+    // A curve of exactly 1 leaves every brightness as it is.
+    if method.curve.to_bits() != 1.0f32.to_bits() {
+        for l in &mut light {
+            *l = libm::powf(*l, method.curve);
+        }
     }
     stretch(&mut light, &grey.opaque, method.stretch);
     if method.levels >= 2 {
@@ -406,6 +421,67 @@ fn stretch(light: &mut [f32], opaque: &[bool], share: f32) {
     for l in light {
         *l = ((*l - low) / (high - low)).clamp(0.0, 1.0);
     }
+}
+
+/// `rgba`'s pixels (4 bytes each) lightened before they are converted:
+/// each colour channel `v` becomes `scale / 1000 × v + floor`, rounded and
+/// at most 255, which moves the pixel's brightness the same way; its alpha
+/// is kept. With a `scale` of 600 and a `floor` of 120, black becomes a
+/// middle grey and white all but stays white.
+#[must_use]
+pub fn lift(rgba: &[u8], scale: u16, floor: u8) -> Vec<u8> {
+    let channel = |v: u8| {
+        let scaled = (u32::from(scale) * u32::from(v) + 500) / 1000;
+        u8::try_from(scaled + u32::from(floor)).unwrap_or(u8::MAX)
+    };
+    rgba.iter()
+        .enumerate()
+        .map(|(i, &v)| if i % 4 == 3 { v } else { channel(v) })
+        .collect()
+}
+
+/// One-bit picture `file` with a white rim `width` pixels wide round what
+/// its mask shows: each see-through pixel that near a shown one, by a
+/// round brush (`dx² + dy² ≤ width² + width`), is shown, white in every
+/// style. The rim stops at the picture's edge, which keeps its size. A
+/// picture with no mask, all of it shown, comes back as it was.
+pub fn with_rim(file: &[u8], width: u16) -> Result<Vec<u8>, String> {
+    let bitmap = Bitmap::parse(file)?;
+    let Some(mask) = bitmap.mask() else {
+        return Ok(file.to_vec());
+    };
+    let (w, h) = (usize::from(bitmap.width()), usize::from(bitmap.height()));
+    let stride = Bitmap::stride(bitmap.width());
+    let shown = |x: usize, y: usize| mask[y * stride + x / 8] & (0x80 >> (x % 8)) != 0;
+    let r = usize::from(width);
+    // In 64 bits: two squared sides don't fit a 32-bit `usize`.
+    let reach = u64::from(width) * (u64::from(width) + 1);
+    let near = |x: usize, y: usize| {
+        (y.saturating_sub(r)..=(y + r).min(h - 1)).any(|ny| {
+            (x.saturating_sub(r)..=(x + r).min(w - 1)).any(|nx| {
+                let (dx, dy) = (x.abs_diff(nx) as u64, y.abs_diff(ny) as u64);
+                dx * dx + dy * dy <= reach && shown(nx, ny)
+            })
+        })
+    };
+    let mut grown = mask.to_vec();
+    for y in 0..h {
+        for x in (0..w).filter(|&x| near(x, y)) {
+            grown[y * stride + x / 8] |= 0x80 >> (x % 8);
+        }
+    }
+    let styles: Vec<Vec<u8>> = (0..bitmap.styles())
+        .filter_map(|n| bitmap.style(n))
+        .map(|rows| {
+            rows.iter()
+                .zip(mask.iter().zip(&grown))
+                .map(|(&row, (&old, &new))| row | (new & !old))
+                .collect()
+        })
+        .collect();
+    let planes: Vec<&[u8]> = styles.iter().map(Vec::as_slice).collect();
+    let size = (bitmap.width(), bitmap.height());
+    encode(size, bitmap.source_size(), &planes, Some(&grown)).map_err(ToString::to_string)
 }
 
 /// PNG file `bytes` as a colour picture: its width, height and RGBA
@@ -842,6 +918,74 @@ mod tests {
         let mut light = vec![0.0, 0.4, 0.6, 1.0];
         stretch(&mut light, &[false, true, true, false], 0.03);
         assert!(close(light[1], 0.0) && close(light[2], 1.0));
+    }
+
+    #[test]
+    fn a_lift_scales_each_channel_adds_the_floor_and_keeps_the_alpha() {
+        for v in 0..=255u8 {
+            let expected = (0.6 * f32::from(v) + (120.0 / 255.0) * 255.0)
+                .round()
+                .min(255.0);
+            let lifted = lift(&[v, 0, v, v], 600, 120);
+            assert!(close(f32::from(lifted[0]), expected), "{v}: {lifted:?}");
+            assert_eq!(lifted[1..], [120, lifted[0], v]);
+        }
+        // Rounded to the nearest, and never past white.
+        assert_eq!(lift(&[1, 3, 255, 9], 499, 0), [0, 1, 127, 9]);
+        assert_eq!(lift(&[1, 254, 255, 0], 1000, 1), [2, 255, 255, 0]);
+    }
+
+    /// The file of a picture whose only shown pixels are `at`, black in
+    /// its first style and white in its second.
+    fn dots(size: (u16, u16), at: &[(u16, u16)]) -> Vec<u8> {
+        let stride = Bitmap::stride(size.0);
+        let mut mask = vec![0; Bitmap::plane_bytes(size.0, size.1)];
+        for &(x, y) in at {
+            mask[usize::from(y) * stride + usize::from(x / 8)] |= 0x80 >> (x % 8);
+        }
+        let white = vec![0xff; mask.len()];
+        let black: Vec<u8> = mask.iter().map(|m| !m).collect();
+        encode(size, (3, 2), &[&black, &white], Some(&mask)).unwrap()
+    }
+
+    #[test]
+    fn a_rim_is_a_round_brush_white_in_every_style() {
+        // The figure is at the end of a byte, so the rim crosses it.
+        let rimmed = with_rim(&dots((12, 7), &[(7, 3)]), 2).unwrap();
+        let round = [
+            "            ",
+            "      ...   ",
+            "     .....  ",
+            "     ..#..  ",
+            "     .....  ",
+            "      ...   ",
+            "            ",
+        ];
+        assert_eq!(rows(&rimmed, 0), round);
+        assert_eq!(round.concat().replace(' ', "").len(), 21);
+        assert_eq!(rows(&rimmed, 1), round.map(|row| row.replace('#', ".")));
+        assert_eq!(Bitmap::parse(&rimmed).unwrap().source_size(), (3, 2));
+        // One wider: 7 across, its corners cut to 3.
+        let wider = rows(&with_rim(&dots((9, 9), &[(4, 4)]), 3).unwrap(), 0);
+        let across = wider.iter().map(|row| row.replace(' ', "").len());
+        assert!(across.eq([0, 3, 5, 7, 7, 7, 5, 3, 0]), "{wider:?}");
+    }
+
+    #[test]
+    fn a_rim_stops_at_the_edge_and_leaves_a_whole_picture() {
+        let corner = with_rim(&dots((4, 3), &[(0, 0)]), 1).unwrap();
+        assert_eq!(rows(&corner, 0), ["#.  ", "..  ", "    "]);
+        let far = with_rim(&dots((4, 3), &[(3, 2)]), 1).unwrap();
+        assert_eq!(rows(&far, 0), ["    ", "  ..", "  .#"]);
+        // Wider than the picture: all of it.
+        let wide = with_rim(&dots((4, 3), &[(3, 2)]), u16::MAX).unwrap();
+        assert_eq!(rows(&wide, 0), ["....", "....", "...#"]);
+        // No width, no rim; no mask, nothing to go round.
+        let dot = dots((4, 3), &[(1, 1)]);
+        assert_eq!(with_rim(&dot, 0).unwrap(), dot);
+        let whole = file(2, &[grey(9); 4], (1, 1), &[PLAIN]);
+        assert_eq!(with_rim(&whole, 2).unwrap(), whole);
+        assert!(with_rim(b"not a picture", 2).is_err());
     }
 
     #[test]

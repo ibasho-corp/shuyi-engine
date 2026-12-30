@@ -52,7 +52,7 @@ use once_cell::race::OnceBox;
 use crate::bundle::{Bundle, LayerCopy};
 use crate::error::{ContentError, codes};
 use crate::import_settings::{
-    self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
+    self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file,
 };
 use crate::refused::told_whole;
 
@@ -453,7 +453,8 @@ impl<'a> DecodeCx<'a> {
     }
 
     /// The import settings `S` of `file` (ADR-0057): its section in the
-    /// nearest settings file of [`settings_chain`] that has one (the file's
+    /// nearest settings file of
+    /// [`settings_chain`](import_settings::settings_chain) that has one (the file's
     /// own `.meta`, then each folder's `_folder.meta` up to the root),
     /// whole; `S::default()` without a bundle or when none has it. Each
     /// file looked for is read with [`bytes`](Self::bytes), so the
@@ -465,17 +466,12 @@ impl<'a> DecodeCx<'a> {
         file: &AssetPath,
     ) -> Result<S, Vec<ContentError>> {
         let max = TEXT_MAX_BYTES.min(self.limits.max_bytes);
-        for path in settings_chain(file.path()) {
-            let Some(bytes) = self.bytes(&path) else {
-                continue;
-            };
-            let shown = self.shown(&path);
-            let sections = import_settings::sections(&shown, &bytes, max)?;
-            if let Some(section) = sections.iter().find(|s| s.name == S::SECTION) {
-                return import_settings::read_section(&shown, section).map_err(|e| vec![e]);
-            }
-        }
-        Ok(S::default())
+        import_settings::nearest_in(
+            file.path(),
+            max,
+            |path| self.shown(path),
+            |path| self.bytes(path),
+        )
     }
 }
 
@@ -901,6 +897,9 @@ impl Formats {
         self.register(crate::atlas::AtlasRon::new())?;
         self.register(crate::anim::AnimationSetRon)?;
         self.register_import_settings::<bitmap::dither::OneBitSettings>()?;
+        // Its step runs in tools alone, with `std`.
+        #[cfg(feature = "std")]
+        self.register_import_settings::<bitmap::convert::ConvertSettings>()?;
         Ok(())
     }
 

@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -156,6 +156,11 @@ None.
 
 Expected size: about 250 production lines (about 65 of them the game's
 `Lift` and `with_rim`, moved), about 250 of tests.
+
+## Progress
+
+- Steps 2–5 done with their tests, golden `tests/golden/convert.ron`,
+  `docs/formats.md` and the book. Next: the gates, the completion notes, the PR.
 
 ## Completion notes
 
