@@ -143,6 +143,9 @@ Notes:
   failed once beside other tests, and passed alone and in a whole run
   after. It is 4743's (two tests sharing a scratch folder), not this
   change's.
+- `.cargo/mutants.toml` leaves out two mutants no test can catch: the
+  defaults of `GameData::named_themes` and `named_theme`, each replaced
+  with itself.
 - The estimate was 750 lines.
 
 Size: 1,516 counted lines, one PR because the parts were finished and tested together: the settings, themes and fonts share the same signatures, the example uses all three, and a split would leave the first PR with no example
