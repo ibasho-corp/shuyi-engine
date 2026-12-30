@@ -258,8 +258,15 @@ saves both in one record, so a game can't forget the player's volume or language
 
 If the game's part can't be read, it goes back to its defaults with a warning in the
 log, and the engine's settings are kept. A game whose old files have another form reads
-them in `GameSettings::from_old_ron`. A game with its own settings also writes a
-`GameData` ([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
+them in `GameSettings::from_old_ron`. On the short path the type is the third of
+`BasicData<UiAction, Own, Prefs>` and `BasicGame`.
+
+### Color themes
+
+Each palette in `themes/` is a theme by its file's name, with exactly
+`palette.ron`'s colors. `OptionRow::theme()`, the Colors row, lists them after
+`palette.ron`, by the text `theme.<name>` (`theme.default` for the first), and keeps the
+pick in `settings.named_theme`.
 
 ### The language, motion and the window
 

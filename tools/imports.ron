@@ -256,6 +256,7 @@
             path: "shuyi::ui::screens",
             in: [
                 "examples/hello-grid",
+                "examples/snake/src/screens.rs",
                 "site/content/learn/book/actions.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
                 "site/content/learn/book/games-and-screens.md",
@@ -267,7 +268,7 @@
         ),
         (
             path: "shuyi::ui::settings",
-            in: ["examples/hello-grid", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
+            in: ["examples/hello-grid", "examples/snake/src/lib.rs", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",
         ),
         (

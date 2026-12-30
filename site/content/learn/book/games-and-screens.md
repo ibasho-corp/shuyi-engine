@@ -595,12 +595,16 @@ The short path's parts grow one at a time, and the game's start stays as it is:
   ([chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own));
 - *a part of its own*: a map, a table of rules, read by the function
   `BasicGame::with_own` takes ([chapter 3](@/learn/book/assets-and-formats.md));
+- *settings of its own*: a type, and a row for each in the options
+  ([chapter 7](@/learn/book/saves-and-settings.md#settings-of-the-game-s-own));
+- *color themes*: files in `themes/`
+  ([chapter 7](@/learn/book/saves-and-settings.md#color-themes));
+- *text fonts*: files in `fonts/`, read by `ctx.game.fonts()`
+  ([chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid));
 - *tools of its own*: a scene, records and bots, through a `GameTools` of its own
   ([chapter 10](@/learn/book/tools-for-agents.md)).
 
-You can leave this section until you need it. A game whose data needs more than
-`BasicData` has (sounds, voices, color themes, settings of its own) writes its own
-`GameData`. Each method hands the engine a part it reads:
+A game that needs more than `BasicData` has (voices, say) writes its own `GameData`:
 
 {{ snippet(file="src/screens.rs", anchor="game_data") }}
 
@@ -616,9 +620,8 @@ first_screen, GameHooks::default())`, and its binary's plain `main` calls
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
 console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
 as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+computer. The mouse's arrow hides after 2 seconds at rest, at once in fullscreen, and
+comes back when the mouse moves or clicks.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

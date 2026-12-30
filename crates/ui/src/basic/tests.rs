@@ -6,6 +6,9 @@ use shuyi_assets::keymap::{Layout, UiAction};
 
 use super::*;
 
+/// Its settings type, its themes and its fonts.
+mod folders;
+
 include!("template_files.rs");
 
 /// The console of the tests.

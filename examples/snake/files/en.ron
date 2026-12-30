@@ -10,9 +10,26 @@
     // The title.
     "title.name": "Snake",
     "title.subtitle": "eat, grow, and never bite yourself",
-    "title.play": "{Confirm} play",
+    "title.play": "{Confirm} play · {Up} options",
     "title.steer": "{Cursor} steer · {Cancel} pause",
     "title.help": "{Cancel} leave",
+
+    // The Options screen: the engine's words, then the game's own row and
+    // its themes' names.
+    "options.title": "Options",
+    "options.row.theme": "Colors",
+    "options.value.on": "On",
+    "options.value.off": "Off",
+    "options.message.not_saved": "Couldn't save: the change lasts until you quit",
+    "options.help.change": "{Cursor} move · {Confirm} change · {Cancel} back",
+    "options.question.keep": "Keep these changes?",
+    "options.leave.keep": "Keep",
+    "options.leave.discard": "Discard",
+    "options.leave.back": "Back",
+    "options.help.leave": "{Cursor} choose · {Confirm} pick · {Cancel} back",
+    "options.row.dots": "Floor dots",
+    "theme.default": "Night",
+    "theme.paper": "Paper",
 
     // The line over the board.
     "stage.score": "Score {score}",
