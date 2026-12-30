@@ -2016,7 +2016,8 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   it reads: until each folder and file it names has arrived
   (`Bundle::arrived`), it counts them on the card (`Progress::Of`) and waits
   (`Progress::Wait`); the folders its first frame reads are the ones it lays
-  first (`Bake::first`). When the fetch fails or the body ends short
+  first (`Bake::first`). A sound that arrives after the game started is loaded
+  then, and plays from then on. When the fetch fails or the body ends short
   after the game started, the source is failed: a file past what arrived
   reads as missing, and `Layer::problems` lists it once, which
   `shuyi-app` logs once with what the page said, and every

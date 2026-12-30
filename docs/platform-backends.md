@@ -557,6 +557,17 @@ failed to load, which then plays nothing. A backend writes its
   backend can't say, and each clock runs from the play, as on the
   headless `Speaker`. `shuyi-app` says it from the mixer's queue
   (`Remote::reached`);
+- **provided, for files that arrive while the game runs** (ticket 4174):
+  `still_arriving(file, files)`, whether a sound file that can't be loaded now
+  may be later. The player asks it of a file that failed to load: on `true` the
+  file waits, with no warning. The backend then calls
+  `PlayerDevice::load_waiting(files, most)` once a frame until it answers 0: it
+  loads at most `most` of the files no longer on their way, and one that fails
+  then gets its warning. While a file waits, a sound played once plays nothing,
+  then or later, and one started with a handle starts when its file is ready,
+  unless it was stopped. `false` by default: every file is there from the start.
+  `shuyi-app` says `true` on the web while the page streams the pack or the
+  browser reads the file, and loads two a frame;
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's
