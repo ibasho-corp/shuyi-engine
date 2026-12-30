@@ -51,12 +51,12 @@ use crate::platform_facts::{PlatformFacts, ScreenColor};
 use crate::player_files::{FileRequest, Folder};
 use crate::profiles::{self, ProfileError, ProfileId, ProfileStore, Profiles};
 use crate::screen::Screen;
-use crate::widgets::WidgetLook;
 use crate::settings::{FirstLanguage, GameSettings, SETTINGS_KEY, Settings};
 use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
+use crate::widgets::WidgetLook;
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).

@@ -259,6 +259,44 @@ entry and the layout picker.
 - Unit: `WidgetLook` roles; `Ctx::widget_look()` on each `ScreenColor`;
   `MenuFrame`'s width with a title and footer, and its clamped rows.
 
+## Progress
+
+The ticket's own split is taken: this PR is `WidgetLook`, `MenuFrame`, and
+the menu, question, popup and Options painters.
+
+- Done: the code. `crates/ui/src/widgets/look.rs` (`GLYPH`, `ONE_BIT`),
+  `Ctx::widget_look()`, `PaintCtx::look` and `with_look`, `MenuFrame` with
+  `size_in`/`paint_in`, `paint_in_look` in ask, popup and Options.
+- Done: the tests, in `widgets/look/tests.rs`, `screens/options/tests.rs`
+  and hello-grid's `tests/it/onebit.rs` (three new Playdate pictures).
+  hello-grid's `Start::harness_on` now gives a one-bit target a one-bit
+  `ctx.platform.screen`, so its title's menu has the double box: that
+  picture was written anew. No glyph snapshot changed.
+- Passed: `cargo test -p shuyi-ui --lib`, `cargo test -p hello-grid --test
+  it`. The snapshots were written by those runs (`INSTA_UPDATE=always`);
+  the four Playdate pictures and two of the four new menu/question cell
+  snapshots were read by eye. Not read yet: `a_framed_menu_glyph`, the
+  contract question's and `the_one_bit_options_snapshot`.
+- To settle: in `menu_playdate`, Level 8 can't be chosen but looks like
+  the others: hello-grid's pattern map seems to draw `text_dim` as plain
+  text. Check its `text_dim` role, and say in the ADR or the docs what a
+  map owes the look's `off` role.
+- To check: `PaintCtx::new` is no longer `const` and defaults to
+  `ctx.widget_look()` (the ticket said `GLYPH`): `cargo xtask api` says
+  whether it needs a `Breaking:` line. `menu::glyph::suffix_color` may be
+  unused inside the crate now. The menu's and question's `look()` give the
+  title the highlight colour, and a Double box's note rule has no joins:
+  `Behaviour:` lines.
+- Next: the ADR (0289 was printed by `next-id adr` for this branch); the
+  docs (`docs/targets/playdate.md` near line 302, the book's
+  `frame-and-skins.md`, `Skills:` line); the follow-up ticket for Key
+  bindings, Profiles, name entry and the layout picker, whose
+  `Widget::paint` must pass `paint.look`; the open tickets that name 2371
+  pointed at it; this ticket's title narrowed; then the gates and the PR.
+- Coordinated: 2438 (`crates/ui/src/ctx.rs`, `GameData::takes_pointer`)
+  and 3345 (`ctx.rs`, `Ctx::keep_awake`, #1219): whoever lands second
+  merges `main`.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done,

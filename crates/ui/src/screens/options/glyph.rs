@@ -255,11 +255,7 @@ fn paint_row<G: GameData>(
         ValueView::Text { text, adjustable } => (text.clone(), *adjustable),
         ValueView::Volume { level, max } => (volume_text(*level, *max), true),
     };
-    let value_fg = if row.focused {
-        c(look.highlight)
-    } else {
-        text
-    };
+    let value_fg = if row.focused { c(look.highlight) } else { text };
     buf.print(value_x, y, &value, value_fg, bg);
     if !(row.focused && adjustable) {
         return None;
