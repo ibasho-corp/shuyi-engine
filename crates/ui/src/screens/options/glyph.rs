@@ -1120,6 +1120,43 @@ mod tests {
         assert_eq!(cells(&plain), cells(&marked));
     }
 
+    /// A first launch of the toy whose boxes are framed only while its
+    /// speed setting says so.
+    fn following_the_speed() -> ToyCtx {
+        let mut c = crate::toy::first_launch();
+        let game = core::mem::take(&mut c.game);
+        c.game = game.with_panel_look(crate::toy::framed_when_fast);
+        c
+    }
+
+    /// Which kinds of box the options screen's next paint frames.
+    fn framed_now(c: &ToyCtx) -> BTreeSet<u32> {
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
+        paint(
+            c,
+            &view(vec![row("Speed", words("Fast", true), true)]),
+            &mut buf,
+        );
+        crate::toy::framed_tiles(&buf)
+    }
+
+    #[test]
+    fn a_look_kept_by_apply_settings_follows_a_change_and_a_load() {
+        let options = BTreeSet::from([crate::toy::kind_tile(PanelKind::Options)]);
+        let mut c = following_the_speed();
+        assert_eq!(framed_now(&c), BTreeSet::new());
+        c.change_settings(|s| s.game.speed = 2).unwrap();
+        assert_eq!(framed_now(&c), options);
+        c.change_settings(|s| s.game.speed = 0).unwrap();
+        assert_eq!(framed_now(&c), BTreeSet::new());
+        // Saved on, it is framed on the first paint after the load.
+        c.change_settings(|s| s.game.speed = 1).unwrap();
+        let storage = core::mem::take(&mut c.storage).into_computer();
+        let again = following_the_speed().with_storage(storage);
+        assert_eq!(framed_now(&again), options);
+    }
+
     #[test]
     fn the_rows_print_on_the_background_the_hook_gives() {
         let mut c = ctx();

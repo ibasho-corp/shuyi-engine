@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3207 — The dialogue player's tests cover what the game's copy tests
@@ -101,13 +101,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `cargo test -p shuyi-ui dialogue::player` runs the three property
+- [x] `cargo test -p shuyi-ui dialogue::player` runs the three property
       tests and each case of the Scope's list, and passes.
-- [ ] The file's tests name no game's characters, places or tokens.
-- [ ] `git diff --stat` shows no production file changed (or the
+- [x] The file's tests name no game's characters, places or tokens.
+- [x] `git diff --stat` shows no production file changed (or the
       completion notes name the bug fixed).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -117,5 +117,42 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Tests only, in `crates/ui/src/dialogue/player/tests.rs`; `player.rs` is
+unchanged, and no case found a bug. `cargo test -p shuyi-ui
+dialogue::player` runs 34 tests.
+
+For game#1218, where each of the game's names is held:
+
+- Under the same name: `a_scene_without_text_starts_finished` (split out
+  of `a_choice_with_no_replies_is_passed_over`),
+  `the_reaction_leaves_the_portraits_as_they_are`,
+  `every_reply_rejoins_the_same_way`,
+  `music_in_a_reaction_plays_only_for_that_reply`,
+  `a_block_plays_the_part_for_who_is_there`,
+  `the_part_not_played_leaves_no_trace`,
+  `skipping_follows_the_parts_played`,
+  `a_scene_with_nothing_to_say_for_those_there_starts_finished`.
+- `advancing_a_finished_scene_does_nothing`: held by
+  `it_plays_each_text_box_with_the_portraits_and_the_caption_before_it`,
+  which now compares the whole player.
+- `music_is_asked_for_when_its_line_is_reached`: held by
+  `the_music_asked_for_is_kept_until_taken_and_the_last_wins`, which now
+  has a line after the last text box.
+- The three property tests: `every_reply_path_shows_the_rest_once_in_order`,
+  `read_or_skipped_a_scene_leaves_its_last_music` (with reply choices in
+  its scenes too) and `advancing_shows_every_text_box_once_in_script_order`.
+
+Deviations: no `arb_step` of its own for `Plain`; the file's `arb_simple`
+is split, and `arb_plain` (its steps without the toy game's line) serves
+both.
+
+Book: none, tests only, and no public item changes.
+No document needed: nothing a game or an engine developer reads changes.
+
+Game: game#1218
+
+Follow-ups: none
+
+Coordinated: told 2580, 2766, 2794, 3205 and 3251 before the first edit;
+no file of theirs overlaps this one. Not told, as the conductor asked: the
+runs with no live worker or only waiting.

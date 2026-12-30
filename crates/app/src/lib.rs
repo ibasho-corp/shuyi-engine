@@ -478,7 +478,7 @@ pub struct AppConfig {
     /// The window.
     pub window: Window,
     /// The storage's name: the folder in the OS's data folder on native
-    /// ([`storage::data_dir`]), the prefix of every `localStorage` key on
+    /// ([`storage::data_dir`]), the prefix of every key in the browser on
     /// the web ([`storage::web_prefix`]). Changing it loses every save.
     pub storage_name: &'static str,
     /// Which folder a desktop keeps the storage in: the storage's name in
@@ -678,6 +678,7 @@ async fn run<G: GameData>(
         capture::run(config, start, plan, facts).await;
         return;
     }
+    storage::ask_to_keep(G::PERSIST_STORAGE);
     // Voices (game ADR-0046): none, and nothing said, without the folder.
     let voice_dir = config
         .voices

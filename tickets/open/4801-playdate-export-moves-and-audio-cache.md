@@ -75,8 +75,8 @@ None.
   hold): if 3395 is done, `moved` lives in its `held.rs`, its first try is
   `held::replace`, and the cache's rename is `held::replace`; if not,
   nothing to do (3395 moves them there).
-- **Either order with 3393** (the bake reads with `shuyi-sound`): each of
-  the two raises `FORMAT` by one, since each changes what a cached track
+- **From 3393 (done):** the bake reads with `shuyi-sound`, and `FORMAT` is
+  2. This ticket raises it by one more, since it changes what a cached track
   holds.
 
 **Out (do not do):**

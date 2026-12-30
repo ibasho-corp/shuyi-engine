@@ -5,7 +5,7 @@
 //! it shows while the game loads and when it can't (`web/shell.js`), the
 //! vendored JS loaders (`web/mq_js_bundle.js`, and `web/sapp_jsutils.js`
 //! for the JS objects some plugins hand across) and the engine's own
-//! plugins (`web/storage.js` for `localStorage`, `web/gamepad.js` for
+//! plugins (`web/storage.js` for the saves, `web/gamepad.js` for
 //! controllers, `web/mouse.js` for the mouse's side buttons,
 //! `web/lifecycle.js` for a hidden and a left page,
 //! `web/languages.js` for the system's languages,
@@ -1069,7 +1069,7 @@ mod tests {
         let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
         assert!(panel < loader && loader < global && global < bundle);
         let call = at(
-            r#"if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });"#,
+            r#"if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); });"#,
         );
         assert!(at(r#"<script src="net.js?v=%BUILD%">"#) < call);
         assert_eq!(html.matches("load(").count(), 1, "the game starts once");
@@ -2391,7 +2391,9 @@ mod tests {
         let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
         let jsutils = at(r#"<script src="sapp_jsutils.js?v=%BUILD%">"#);
         let plugin = at(r#"<script src="pack-file.js?v=%BUILD%">"#);
-        let fetch = at(r#"shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });"#);
+        let fetch = at(
+            r#"shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); });"#,
+        );
         assert!(preload < bundle && jsutils < plugin && plugin < fetch);
         assert!(preload < at("</head>"));
         assert_eq!(html.matches("load(").count(), 1, "the game starts once");
@@ -2440,7 +2442,7 @@ mod tests {
         let build = built(&html);
         assert!(
             html.contains(&format!(
-                r#"shuyi_fetch_pack("game-app.pack?v={build}", function () {{ load("the-game.wasm?v={build}"); }});"#
+                r#"shuyi_fetch_pack("game-app.pack?v={build}", function () {{ shuyi_storage_ready(function () {{ load("the-game.wasm?v={build}"); }}); }});"#
             )),
             "{html}"
         );
@@ -2490,10 +2492,14 @@ mod tests {
             imported,
             [
                 "shuyi_storage_get",
+                "shuyi_storage_keep",
                 "shuyi_storage_key",
                 "shuyi_storage_len",
+                "shuyi_storage_move",
+                "shuyi_storage_quota",
                 "shuyi_storage_remove",
-                "shuyi_storage_set"
+                "shuyi_storage_set",
+                "shuyi_storage_used"
             ]
         );
         assert_eq!(provided, imported);
@@ -2517,7 +2523,7 @@ mod tests {
     fn storage_js_answers_the_error_codes_the_app_reads() {
         // A code that differs reads as another error, or as a length.
         let js = shell("storage.js");
-        for name in ["ABSENT", "BLOCKED", "FULL", "FAILED"] {
+        for name in ["ABSENT", "BLOCKED", "FULL", "FAILED", "LARGE", "ELSEWHERE"] {
             let in_js = js
                 .lines()
                 .find_map(|l| l.trim().strip_prefix(&format!("var {name} = ")))
@@ -2531,6 +2537,8 @@ mod tests {
                 .unwrap_or_else(|| panic!("local_storage.rs has no `{name}`"));
             assert_eq!(in_js, in_rust, "{name}");
         }
+        assert!(js.contains(r#"var MARKER = ".moved";"#));
+        assert!(LOCAL_STORAGE.contains(r#"const MARKER: &str = ".moved";"#));
     }
 
     #[test]

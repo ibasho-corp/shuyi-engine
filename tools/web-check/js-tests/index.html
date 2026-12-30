@@ -537,7 +537,303 @@
     same(mouse.shuyi_mouse_released(), 0, "nothing released");
   });
 
-  console.log("js-test: done");
+  // Saves (storage.js), over the browser's own localStorage and IndexedDB.
+  // `open_page` loads the plugin again, as a new page of the site would.
+
+  wasm_memory.grow(400);
+  var KEY = 1024;
+  var VALUE = 65536;
+  var ABSENT = -1;
+  var FULL = -3;
+  var FAILED = -4;
+  var LARGE = -5;
+  var ELSEWHERE = -6;
+
+  // What the browser is asked, in place of its own StorageManager.
+  var persists = 0;
+  Object.defineProperty(navigator, "storage", {
+    value: {
+      persist: function () {
+        persists += 1;
+        return Promise.resolve(true);
+      },
+      estimate: function () {
+        return Promise.resolve({ usage: 1234, quota: 5000000000 });
+      }
+    }
+  });
+
+  // A page of the site, once its game may start. `start` is the game's own
+  // start, if the case has one.
+  function open_page(start) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = "../storage.js";
+      script.onerror = reject;
+      script.onload = function () {
+        var env = imports_of("shuyi_storage");
+        window.shuyi_storage_ready(function () {
+          if (start) start();
+          resolve({
+            env: env,
+            set: function (key, value) {
+              return env.shuyi_storage_set(KEY, put(KEY, key), VALUE, put(VALUE, value));
+            },
+            move: function (key) {
+              return env.shuyi_storage_move(KEY, put(KEY, key));
+            },
+            remove: function (key) {
+              return env.shuyi_storage_remove(KEY, put(KEY, key));
+            },
+            // The value, or the code.
+            get: function (key) {
+              var room = wasm_memory.buffer.byteLength - VALUE;
+              var length = env.shuyi_storage_get(KEY, put(KEY, key), VALUE, room);
+              return length < 0 ? length : text_at(VALUE, length);
+            },
+            list: function () {
+              var keys = [];
+              for (var index = 0, count = env.shuyi_storage_len(); index < count; index++) {
+                keys.push(text_at(VALUE, env.shuyi_storage_key(index, VALUE, 1000)));
+              }
+              return keys.sort().join(" ");
+            }
+          });
+        });
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  // Waits until `ready` answers true.
+  async function until(ready, what) {
+    for (var tries = 0; tries < 500; tries++) {
+      if (ready()) return;
+      await new Promise(function (next) { setTimeout(next, 10); });
+    }
+    throw new Error("never: " + what);
+  }
+
+  function settled() {
+    return until(function () {
+      return localStorage.getItem("game/.moved") === "1" && localStorage.getItem("game/a") === null;
+    }, "the move on disk");
+  }
+
+  // Runs a case on a site that holds nothing yet.
+  async function test_saves(name, body) {
+    localStorage.clear();
+    persists = 0;
+    var error = await new Promise(function (resolve) {
+      var request = indexedDB.deleteDatabase("shuyi-saves");
+      request.onsuccess = function () { resolve(null); };
+      request.onerror = function () { resolve(request.error); };
+    });
+    try {
+      if (error) throw error;
+      await body();
+      console.log("js-test: ok " + name);
+    } catch (thrown) {
+      console.log("js-test: FAIL " + name + ": " + thrown.message);
+    }
+  }
+
+  // Runs `body` with `object[name]` replaced.
+  async function with_stub(object, name, stub, body) {
+    var own = Object.getOwnPropertyDescriptor(object, name);
+    Object.defineProperty(object, name, { value: stub, configurable: true, writable: true });
+    try {
+      await body();
+    } finally {
+      if (own) Object.defineProperty(object, name, own);
+      else delete object[name];
+    }
+  }
+
+  function no_room() {
+    throw new DOMException("full", "QuotaExceededError");
+  }
+
+  async function saves_tests() {
+    await test_saves("storage: small saves stay in localStorage", async function () {
+      var page = await open_page();
+      same(plugins.shuyi_storage.version, 2, "the version");
+      same(page.get("game/a"), ABSENT, "nothing yet");
+      same(page.set("game/a", "é"), 0, "stored");
+      same(localStorage.getItem("game/a"), "é", "in localStorage");
+      same(page.get("game/a"), "é", "read back");
+      same(page.list(), "game/a", "listed");
+      same(page.env.shuyi_storage_key(1, VALUE, 9), ABSENT, "past the end");
+      same(page.remove("game/a"), 0, "removed");
+      same(page.get("game/a"), ABSENT, "gone");
+      same(page.env.shuyi_storage_used(), 1234, "the bytes used");
+      same(page.env.shuyi_storage_quota(), 5000000000, "the quota");
+    });
+
+    await test_saves("storage: the browser is asked to keep the saves once a profile", async function () {
+      var page = await open_page();
+      page.set("game/a", "1");
+      same(persists, 0, "never with the setting off");
+      page.env.shuyi_storage_keep();
+      same(persists, 0, "not before a write");
+      page.set("game/a", "2");
+      page.set("game/a", "3");
+      same(persists, 1, "at the first write");
+      await until(function () { return localStorage.getItem("shuyi.asked-to-keep") === "granted"; }, "the answer kept");
+      page = await open_page();
+      page.env.shuyi_storage_keep();
+      page.set("game/a", "4");
+      same(persists, 1, "not again on the next page");
+    });
+
+    await test_saves("storage: 10 MB moves the saves to IndexedDB, once, and loads", async function () {
+      localStorage.setItem("other/a", "theirs");
+      var page = await open_page();
+      page.set("game/a", "1");
+      var big = "0123456789".repeat(1024 * 1024);
+      same(page.set("game/map", big), LARGE, "asks for the move");
+      same(page.move("game/map"), 0, "moved");
+      same(page.set("game/map", big), 0, "written");
+      same(page.get("game/a"), "1", "a moved save");
+      same(localStorage.getItem("game/a"), "1", "kept until the move is on disk");
+      await settled();
+      same(page.move("game/map"), 0, "a second move does nothing");
+      page = await open_page();
+      same(page.get("game/map") === big, true, "the 10 MB on the next page");
+      same(page.get("game/a"), "1", "the small save on the next page");
+      same(page.get("other/a"), "theirs", "another game's save");
+      same(localStorage.getItem("other/a"), "theirs", "left where it was");
+      same(page.list(), "game/a game/map other/a", "listed, without the marker");
+      page.remove("game/a");
+      page.set("game/b", "2");
+      window.dispatchEvent(new Event("pagehide"));
+      page = await open_page();
+      same(page.list(), "game/b game/map other/a", "the changes on the next page");
+    });
+
+    await test_saves("storage: a full localStorage moves the saves, and the write succeeds", async function () {
+      var page = await open_page();
+      page.set("game/a", "1");
+      await with_stub(Storage.prototype, "setItem", no_room, async function () {
+        same(page.set("game/b", "2"), FULL, "full");
+        same(page.move("game/b"), 0, "moved");
+        same(page.set("game/b", "2"), 0, "written");
+      });
+      await settled();
+      page = await open_page();
+      same(page.get("game/a") + page.get("game/b"), "12", "both on the next page");
+    });
+
+    await test_saves("storage: a page closed before the move's clearing keeps the newer saves", async function () {
+      var page = await open_page();
+      page.set("game/a", "old");
+      page.move("game/a");
+      page.set("game/a", "new");
+      await settled();
+      localStorage.removeItem("game/.moved");
+      localStorage.setItem("game/a", "old");
+      page = await open_page();
+      same(page.get("game/a"), "new", "the database's");
+      same(localStorage.getItem("game/a"), null, "the old one cleared");
+    });
+
+    await test_saves("storage: a page that can't read moved saves says so", async function () {
+      var early = await open_page();
+      var page = await open_page();
+      page.set("game/a", "1");
+      page.move("game/a");
+      page.set("game/a", "1");
+      await settled();
+      same(early.get("game/a"), ELSEWHERE, "a page from before the move");
+      same(early.set("game/a", "0"), ELSEWHERE, "its write");
+      same(early.list(), "game/.moved", "its list");
+      await with_stub(window, "indexedDB", undefined, async function () {
+        var without = await open_page();
+        same(without.get("game/a"), ELSEWHERE, "a page without IndexedDB");
+        same(without.move("other/a"), FULL, "it can't move");
+        same(without.set("other/a", "-".repeat(2 * 1024 * 1024)), 0, "a large value goes to localStorage");
+      });
+      page = await open_page();
+      same(page.get("game/a"), "1", "the save is whole");
+    });
+
+    await test_saves("storage: a marker whose database was cleared is dropped", async function () {
+      localStorage.setItem("game/.moved", "1");
+      var page = await open_page();
+      same(page.get("game/a"), ABSENT, "no save");
+      same(page.set("game/a", "1"), 0, "a new one");
+      same(localStorage.getItem("game/a"), "1", "in localStorage");
+    });
+
+    await test_saves("storage: a write IndexedDB refused is told and tried again", async function () {
+      var page = await open_page();
+      page.move("game/a");
+      page.set("game/a", "1");
+      await until(function () { return localStorage.getItem("game/.moved") === "1"; }, "the move");
+      var errors = 0;
+      await with_stub(console, "error", function () { errors += 1; }, async function () {
+        await with_stub(IDBObjectStore.prototype, "put", no_room, async function () {
+          same(page.set("game/a", "2"), 0, "started");
+          await until(function () { return errors === 2; }, "the failure logged");
+        });
+        same(page.set("game/b", "3"), FAILED, "the next write tells");
+      });
+      window.dispatchEvent(new Event("pagehide"));
+      page = await open_page();
+      same(page.get("game/a") + page.get("game/b"), "23", "both written");
+    });
+
+    await test_saves("storage: the game starts though IndexedDB never answers", async function () {
+      var wait = window.setTimeout;
+      await with_stub(window, "setTimeout", function (then) { return wait(then, 20); }, async function () {
+        await with_stub(window, "indexedDB", { open: function () { return {}; } }, async function () {
+          var page = await open_page();
+          same(page.set("game/a", "1"), 0, "it saves");
+        });
+      });
+    });
+
+    await test_saves("storage: the game starts though the browser won't say how full it is", async function () {
+      var warnings = [];
+      await with_stub(console, "warn", function (text) { warnings.push(text); }, async function () {
+        await with_stub(navigator.storage, "estimate", function () {
+          return Promise.reject(new TypeError("no answer"));
+        }, async function () {
+          var page = await open_page();
+          same(page.env.shuyi_storage_used(), -1, "the bytes used");
+          same(page.env.shuyi_storage_quota(), -1, "the quota");
+        });
+      });
+      same(warnings.join(), "storage: the browser didn't say how full it is: TypeError: no answer", "told");
+    });
+
+    await test_saves("storage: a start that throws after the last read is told", async function () {
+      var broken = new Error("no start");
+      var told = [];
+      var answer;
+      plugins.shuyi_storage = null;
+      await with_stub(console, "error", function () { told.push.apply(told, arguments); }, async function () {
+        await with_stub(navigator.storage, "estimate", function () {
+          return new Promise(function (resolve) { answer = resolve; });
+        }, async function () {
+          // Without IndexedDB its read ends at once, so the estimate's is
+          // the last, and starts the game.
+          await with_stub(window, "indexedDB", undefined, async function () {
+            open_page(function () { throw broken; });
+            await until(function () { return plugins.shuyi_storage !== null; }, "the plugin loaded");
+          });
+          answer({ usage: 1, quota: 2 });
+          await until(function () { return told.length > 0; }, "the error told");
+        });
+      });
+      same(told.indexOf(broken) >= 0, true, "the error itself, which the shell shows");
+    });
+  }
+
+  saves_tests().then(function () {
+    localStorage.clear();
+    console.log("js-test: done");
+  });
 </script>
 </body>
 </html>
