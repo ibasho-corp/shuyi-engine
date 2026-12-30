@@ -313,7 +313,7 @@ Deviations:
 - **A pointer press held as a game is suspended is let go at the resume**, as
   a key is: its release can come unheard, and the game would never rest.
 - **The contract's tool list was at its budget**, so some descriptions of
-  fields (`attach`, `run`, `start`, `bake`, `export`) are shorter; none lost a
+  fields (`attach`, `run`, `start`, `bake`, `new`, `export`) are shorter; none lost a
   rule.
 - **A load never rests.** The errors of a failed one do, and a game paused
   without focus.
