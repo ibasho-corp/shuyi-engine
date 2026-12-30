@@ -145,7 +145,7 @@ Notes:
   change's.
 - The estimate was 750 lines.
 
-Size: 1,450 counted lines, one PR because the parts were finished and tested together: the settings, themes and fonts share the same signatures, the example uses all three, and a split would leave the first PR with no example
+Size: 1,516 counted lines, one PR because the parts were finished and tested together: the settings, themes and fonts share the same signatures, the example uses all three, and a split would leave the first PR with no example
 
 Breaking: shuyi-app, shuyi-platform, shuyi-cli, shuyi-ui: run_game, BasicGame, BasicData, BasicReload, BasicTools: code that writes out every type of `run_game` names a third, the settings (`()` for none)
 
