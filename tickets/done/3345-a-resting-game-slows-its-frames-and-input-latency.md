@@ -312,6 +312,9 @@ Deviations:
   frames a second passed for a still picture, rested, woke and rested again.
 - **A pointer press held as a game is suspended is let go at the resume**, as
   a key is: its release can come unheard, and the game would never rest.
+- **The contract's tool list was at its budget**, so eight descriptions of
+  `attach`, `run`, `start`, `bake` and `new` fields are shorter; none lost a
+  rule.
 - **A load never rests.** The errors of a failed one do, and a game paused
   without focus.
 - **`input_us` ends at the start of the next frame**, when the swap is over,
@@ -327,17 +330,17 @@ Deviations:
 - 3013 is open, so the Deck's page needs nothing; its clause now says what
   to measure.
 
-**With 4627 (#1210):** this branch is built on its branch, and lands after
-it. The lowest of the player's cap, the background's and the rest's holds
-(`the_lowest_of_the_three_rates_paces` has each pair and the three), the rest
-is held to and counted at the lower cap (`rest::lower`), and input ends the
-rest alone: a window without focus goes back to the background's cap.
+**With 4627 (done):** the lowest of the player's cap, the background's and
+the rest's holds (`the_lowest_of_the_three_rates_paces` has each pair and the
+three), the rest is held to and counted at the lower cap (`rest::lower`), and
+input ends the rest alone: a window without focus goes back to the
+background's cap.
 
 `check.py due` has a `resting` case: Hello, Grid's title left alone runs one
 of the browser's frames in three, paints on no other, and a key wakes it.
 CI's `web-render` job runs it (Playwright isn't installed on this machine).
 
-Size: 2,342 counted lines, about 400 of them 4627's until #1210 merges, and the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
+Size: 1,960 counted lines, the part past the split point (steps 6 and 7) was finished and tested when the count passed it, and the latency is how the rest's cost to a first press is seen.
 
 No break: every public item is new, or a field added to a `#[non_exhaustive]` type that old records read without.
 
@@ -351,6 +354,6 @@ Game: game#1619. The game's code was searched (`gh search code`) for `BACKGROUND
 
 Guard: `a_rest_starts_and_ends_exactly_as_the_rule_says` (a property over any frames) and `check.py due`'s `resting` case.
 
-Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (this ticket builds on its branch and lands after it); 2558 (told, no answer); 2371 (`crates/ui/src/ctx.rs`: whoever lands second merges).
+Coordinated: 4628, 4640 and 4162 (whoever lands second merges); 3447 (`crates/cli/schemas/versions.json`: whoever lands second keeps both lines and regenerates); 4627 (merged first; the rates are combined here); 2558 (told, no answer); 2371 (`crates/ui/src/ctx.rs`: whoever lands second merges).
 
 Follow-ups: none

@@ -1115,7 +1115,10 @@ impl<G: GameData> App<G> {
                 let rest = self.resting.rate_under(cap);
                 present_tagged(platform, game, self.look, rest, background_cap);
             }
-            Phase::Failed(errors) => platform.present(&errors_frame(errors, self.resting.rate())),
+            Phase::Failed(errors) => {
+                let rest = self.resting.rate_under(FrameCap::DEFAULT);
+                platform.present(&errors_frame(errors, rest));
+            }
         }
     }
 

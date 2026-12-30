@@ -436,16 +436,20 @@ fn a_load_never_rests_and_a_failed_ones_errors_do() {
     );
     let mut app = App::new(start);
     let mut p = HeadlessPlatform::new();
-    let mut frame = |p: &mut HeadlessPlatform, n: u64| {
+    let frame = |app: &mut App<Toy>, p: &mut HeadlessPlatform, n: u64| {
         let _ = app.frame(p, Millis(n * 16));
         p.rest()
     };
-    let rests: Vec<_> = (0..170).map(|n| frame(&mut p, n)).collect();
+    let rests: Vec<_> = (0..170).map(|n| frame(&mut app, &mut p, n)).collect();
     let first = rests.iter().position(Option::is_some);
     // The card's frame, a hundred of the load, then 60 of the errors.
     assert_eq!(first, Some(160));
+    // Shown again, they rest too.
+    let mut again = HeadlessPlatform::new();
+    app.present_again(&mut again);
+    assert_eq!(again.rest(), Some(20));
     p.push_input(&[RawInputEvent::PointerMoved { x: 1, y: 1 }]);
-    assert_eq!(frame(&mut p, 170), None);
+    assert_eq!(frame(&mut app, &mut p, 170), None);
 }
 
 #[test]

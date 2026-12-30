@@ -192,10 +192,9 @@ pub struct StartInput {
     /// A debug build already running in its window, to attach the session
     /// to over the live link instead of starting the game headless.
     pub link: Option<StartLink>,
-    /// A session record to start from, as `run`'s: played to its end, or
-    /// the first frame this build plays differently (`ok` false, the game
-    /// kept on that frame), and `step`, `scene` and `frame_png` go on from
-    /// there; `reset` plays it again. No start options with it.
+    /// A session record to start from, as `run`'s: `step`, `scene` and
+    /// `frame_png` go on from its end, or from the first frame this build
+    /// plays differently (`ok` false); `reset` plays it again. No start options with it.
     pub session: Option<SessionInput>,
 }
 

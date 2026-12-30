@@ -40,7 +40,7 @@ pub(super) struct Resting {
     /// What the last frame showed; `None` before one, and for a policy that
     /// never compares.
     last: Option<Box<Shown>>,
-    /// The rate the last frame gave ([`rate`](Self::rate)).
+    /// The rate the last frame gave ([`rate_under`](Self::rate_under)).
     rate: Option<u16>,
 }
 
@@ -61,13 +61,8 @@ impl Resting {
         self.disturbed = true;
     }
 
-    /// The rate the last frame rests at, if it rests: for a frame that shows
-    /// it again.
-    pub(super) fn rate(&self) -> Option<u16> {
-        self.rate
-    }
-
-    /// The same under `cap`, which may have changed since that frame.
+    /// The rate the last frame rests at, if it rests, under `cap`, which may
+    /// have changed since: for a frame that shows it again.
     pub(super) fn rate_under(&self, cap: FrameCap) -> Option<u16> {
         self.rate.map(|fps| Rest::held(fps, cap))
     }

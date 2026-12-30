@@ -396,9 +396,9 @@ impl Pointer {
         self.frame_after(0, events, held, hit_at)
     }
 
-    /// Whether a press is held.
+    /// Whether a press is held, the primary's or the right button's.
     pub(crate) fn is_pressed(&self) -> bool {
-        self.press.is_some()
+        self.press.is_some() || self.secondary.is_some()
     }
 
     /// Says when a press held repeats and what a double click is, from the
@@ -554,11 +554,12 @@ impl Pointer {
         self.at
     }
 
-    /// Forgets the press held and the press a double click waits on, but not
+    /// Forgets the presses held and the press a double click waits on, but not
     /// the pointer's place: for a game resumed from a suspend, in which the
     /// release may have come unheard.
     pub(crate) fn let_go(&mut self) {
         self.press = None;
+        self.secondary = None;
         self.first = None;
     }
 
@@ -1036,6 +1037,25 @@ mod tests {
         // And one that leaves in the same frame keeps its click.
         let left = p.frame(&[moved(5, 20), RIGHT_DOWN, RIGHT_UP, PointerLeft], rows);
         assert_eq!(clicks(left), (Some(1), None));
+    }
+
+    /// Either button's press is held until its release, and let go of whole
+    /// where the release may have come unheard; the place stays.
+    #[test]
+    fn a_press_of_either_button_is_held_until_it_is_let_go() {
+        for (down, up) in [(PointerDown, PointerUp), (RIGHT_DOWN, RIGHT_UP)] {
+            let mut p = Pointer::default();
+            assert!(!p.is_pressed());
+            p.frame(&[moved(5, 2), down], rows);
+            assert!(p.is_pressed());
+            p.frame(&[up], rows);
+            assert!(!p.is_pressed());
+            p.frame(&[down], rows);
+            p.let_go();
+            assert!(!p.is_pressed());
+            assert_eq!(p.place(), Some((5, 2)));
+            assert_eq!(clicks(p.frame(&[up], rows)), (None, None));
+        }
     }
 
     #[test]
