@@ -29,6 +29,7 @@
 - **Extended by [ADR-0097](0097-a-load-in-steps-a-slice-a-frame-from-the-platform-and-the-one-shot-load-kept-beside-it.md)**
 - **Extended by [ADR-0128](0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md):** §6 (the loading phase; the bundle's reads hand out `Cow` bytes; the card shows the load's count; textures made when first drawn)
 - **Extended by [ADR-0139](0139-cue-rules-decided-once-in-app-before-every-backend.md):** §2 (the platform boundary's `Audio` trait; a sound request carries the file and volume the cue rules picked)
+- **Extended by [ADR-0275](0275-the-time-away-from-a-wall-time-the-save-holds.md):** (a provided `Platform` method for the system's time, beside the frame's)
 <!-- /changed-by -->
 
 ## Context

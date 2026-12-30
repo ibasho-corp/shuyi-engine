@@ -555,6 +555,19 @@ impl<G: GameData> OptionRow<G> {
         )
     }
 
+    /// Whether the frame shows the frames a second in its top-right corner
+    /// (in the settings,
+    /// [`Settings::show_frame_rate`](crate::settings::Settings::show_frame_rate)).
+    pub fn show_frame_rate() -> Self {
+        Self::new(
+            SHOW_FRAME_RATE_ROW,
+            RowValue::Toggle {
+                get: |ctx| ctx.settings().show_frame_rate,
+                set: |ctx, on| ctx.preview_settings(|s| s.show_frame_rate = on),
+            },
+        )
+    }
+
     /// How loud everything plays: the [`MASTER`] group's volume (in the
     /// settings).
     pub fn master_volume() -> Self {
