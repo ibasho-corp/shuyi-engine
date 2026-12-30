@@ -1,5 +1,5 @@
-//! The table of `bench`'s fixture `resolves-10000-rows` (ticket 3848): the
-//! toy checks and resolves it in one frame, whose instructions are counted.
+//! The table of `bench`'s fixture `resolves-10000-rows`: the toy checks and
+//! resolves it in one frame, whose instructions are counted.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

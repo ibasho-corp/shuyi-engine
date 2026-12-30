@@ -440,6 +440,39 @@ fn a_table_no_set_loaded_finds_its_rows_and_has_no_places() {
     );
 }
 
+#[test]
+fn ids_of_one_hash_are_told_apart() {
+    let ids = ["stop-003aaaxaaax", "stop-000aaaaaaaa"];
+    assert_eq!(hash_of(ids[0]), hash_of(ids[1]));
+    assert_ne!(hash_of(ids[0]), hash_of("stop-003"));
+    let table = Table::from(ids.map(trade).to_vec());
+    assert_eq!(
+        ids.map(|id| table.find(id)),
+        [0, 1].map(RowId::new).map(Some)
+    );
+}
+
+#[test]
+fn each_of_a_tables_files_places_its_own_rows() {
+    let two = "[\n(id: \"c\", made_from: [\"x\"]),\n(id: \"d\", made_from: [\"a\", \"y\"])]";
+    assert_eq!(
+        errors(&[
+            ("goods.ron", r#"[(id: "a", made_from: ["x"])]"#),
+            ("goods2.ron", two),
+        ]),
+        [
+            "base/goods.ron:1:24: no good \"x\"",
+            "base/goods2.ron:2:23: no good \"x\"",
+            "base/goods2.ron:3:28: no good \"y\"",
+        ]
+    );
+    let set = loaded(&[("goods.ron", "[]"), TOWNS]);
+    assert_eq!(
+        format!("{set:?}"),
+        r#"TableSet(Tables([["goods.ron"], ["towns.ron"]]))"#
+    );
+}
+
 /// What a save of the game's holds.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Save {
@@ -525,6 +558,50 @@ fn a_row_ids_and_a_references_own_traits_ask_nothing_of_the_row() {
     assert_ne!(hasher.hash_one(&a), hasher.hash_one(&b));
     assert!(a < b && a != b);
     assert_eq!(::ron::to_string(&a).as_deref(), Ok("\"a\""));
+}
+
+/// A row with a reference in a type around it, and with a number of its own.
+#[derive(Debug, Serialize, Deserialize)]
+struct Link {
+    id: String,
+    to: Way,
+    #[serde(skip_deserializing, default = "first_link")]
+    best: RowId<Self>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Way(RowRef<Link>);
+
+rows! { Link: "link", }
+
+fn first_link() -> RowId<Link> {
+    RowId::new(0)
+}
+
+#[test]
+fn a_reference_in_a_type_around_it_is_found_beside_a_number_that_needs_no_name() {
+    let mut formats = Formats::new();
+    assert_eq!(formats.register(Ron::<Table<Link>>::new()), Ok(()));
+    let load = |text: &str| {
+        let bundle = bundle(&[("links.ron", text)]);
+        let load = TableSet::load(&formats, &bundle).file::<Link>("links");
+        load.finish()
+            .map(|set| {
+                table::<Link>(&set)
+                    .iter()
+                    .map(|(_, row)| row.to.0.row())
+                    .collect::<Vec<_>>()
+            })
+            .map_err(|errors| errors.iter().map(ToString::to_string).collect::<Vec<_>>())
+    };
+    assert_eq!(
+        load(r#"[(id: "a", to: ("a"))]"#),
+        Ok(vec![Some(RowId::new(0))])
+    );
+    assert_eq!(
+        load(r#"[(id: "a", to: ("b"))]"#),
+        Err(vec!["base/links.ron:1:17: no link \"b\"".to_owned()])
+    );
 }
 
 /// A row whose `Serialize` refuses.

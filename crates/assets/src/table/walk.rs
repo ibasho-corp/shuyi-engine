@@ -58,7 +58,7 @@ struct Finder {
 /// What the row's own `Serialize` says when it refuses.
 pub(super) fn wrong_in(row: &impl Serialize) -> Result<Vec<Wrong>, String> {
     let mut finder = Finder::default();
-    row.serialize(&mut finder).map_err(|e| e.0)?;
+    row.serialize(&mut finder).map_err(|e| e.to_string())?;
     Ok(finder.wrong)
 }
 

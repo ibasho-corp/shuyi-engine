@@ -65,8 +65,8 @@ pub fn read_plan(bundle: &Bundle) -> Result<Plan, Vec<ContentError>> {
 }
 // ANCHOR_END: formats
 
-// ANCHOR: rows
 /// A crop: a row of the game's own table.
+// ANCHOR: rows
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Crop {
     /// What other rows call it.
@@ -84,8 +84,8 @@ impl Row for Crop {
 }
 // ANCHOR_END: rows
 
-// ANCHOR: tables
 /// Reads every table of the game, or gives every problem in them.
+// ANCHOR: tables
 pub fn read_tables(bundle: &Bundle) -> Result<TableSet, Vec<ContentError>> {
     let mut formats = Formats::new();
     // The first format of its kind: never refused.

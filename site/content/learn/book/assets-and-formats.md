@@ -35,8 +35,7 @@ More picture and sound formats are a switch each, so a game pays only for those 
 uses: JPEG, WebP, QOI and JPEG XL pictures, FLAC and MP3 sounds and music. A game
 turns one on as a feature of `shuyi-assets` in its own `Cargo.toml` (`features =
 ["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files as
-they do a PNG, a WAV or an Ogg file. The audio manifest names a `.flac` or `.mp3`
-file as it does an `.ogg` one.
+they do a PNG, a WAV or an Ogg file.
 
 A sound can be a few numbers, too. A **sound effect** is a `.sfx.ron` file: a wave, a
 pitch that may slide or jump, and how loud it is as it rises, holds and fades. The
@@ -79,10 +78,7 @@ deriving it writes the code that reads this type from a file.
 rather than being ignored, which catches a typo in the file.
 {% end %}
 
-`impl AssetKind for Plan` keeps the one promise of that trait, a `const`, a fixed
-value: its name in messages.
-
-in a RON file of the game's:
+It is written in a RON file of the game's:
 
 {{ snippet(file="files/garden.ron", anchor="plan", language="ron") }}
 
@@ -92,8 +88,6 @@ The game registers a RON format for its kind beside the engine's, and asks the r
 for the plan by its id, the file's path with or without its extension:
 
 {{ snippet(file="src/assets.rs", anchor="formats") }}
-
-`Ron::<Plan>::new()` makes the format that reads a `Plan` from RON.
 
 The same kind can come from JSON too, or from a spreadsheet's CSV file. Turn on the
 `json` or `csv` feature of `shuyi-assets` in the game's `Cargo.toml`, and register
@@ -133,27 +127,21 @@ every kind whose formats know it, and says what it read.
 
 ## Tables of rows
 
-A game with many crops, goods or cards keeps them as rows, and its rows name each
-other: a crop grows into another crop. Give each row an id, and name a row by writing
-its id. `RowRef<Crop>` is a field that does:
+Many crops or cards are rows that name each other by id. A `RowRef<Crop>` names a crop:
 
 {{ snippet(file="src/assets.rs", anchor="rows") }}
 
-A `TableSet` reads every table, then checks them together:
+A `TableSet` reads every table, from a `file` or a `folder`, and checks them together:
 
 {{ snippet(file="src/assets.rs", anchor="tables") }}
 
-`file` adds one file to a table and `folder` every file in a folder, so a table may be
-spread over several. In a spreadsheet's CSV file, a `RowRef` is a cell. `finish` gives
-every problem at once: an id that is empty or written twice, naming both places, and an
-id no row has (`no crop "tomatto"`, at its line and column). Return the set from
-the function `BasicGame::with_own` takes, and `cargo shuyi check` lists them too.
+`finish` gives every problem at once: an id left empty or written twice, and one no row
+has (`no crop "tomatto"`, at its line and column). `BasicGame::with_own` takes this
+function, so `cargo shuyi check` lists them.
 
-Rules don't look rows up by text. `crop.grows_into.row()` is a `RowId<Crop>`, a small
-number to keep in the game's state, and `set.get(id)` gives its row. A number holds for
-one build of the tables, so a save writes the id instead: write and read a RON or JSON
-save inside `with_names(&set, || ...)`, and it finds the same rows after you add some or
-sort them. A replay or an online game does use the numbers, so it needs the same tables.
+The rules keep a row's number, the `RowId<Crop>` that `RowRef::row` gives, and read it
+with `set.get(id)`. Numbers move when rows do, so write and read a save inside
+`with_names(&set, || ...)`, which puts the ids in it.
 
 ## When a file is wrong
 
@@ -180,12 +168,6 @@ A number too big for its type, `plots: 300` in a `u8`:
 
 ```text
   files/garden.ron:5:15: error[SH2001]: Integer is out of bounds
-```
-
-A forgotten closing `)`:
-
-```text
-  files/garden.ron:10:1: error[SH2001]: Unexpected end of RON
 ```
 
 A key written twice in one map fails too, with `SH2009`: `check` finds one in any `.ron`
@@ -366,8 +348,7 @@ wanted, with the line before it, and which to make and why (`Why::Missing`, `Wor
 `Direction`, `Recast`, or the tool's own reason), which a person must record again, which
 to delete, and which lines no voice is cast to say. A clip of a scene that isn't voiced is
 kept while its line is there. `voice::plan::recording_script(&plan, "guide")` lists one
-voice's lines in script order, for a recording session. It reads and writes no file, so
-the tool loads the files, plans, and does the work.
+voice's lines in script order, for a recording session.
 
 The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
 separate program on your machine, once a clip, copying each voice from a sample. A cast
@@ -383,9 +364,8 @@ game, once you say yes to its download; nothing of it goes into the game.
 A game's walls, robots and props can be Blender scripts: Python files in the game's
 repository that build a model and export it as glTF 2.0. `cargo shuyi blender run
 art/robot.py` runs one in Blender, headless, with its factory settings and a fixed seed,
-and reads what it wrote. Blender is GPL, so the engine runs it as a program of its own and
-ships no script that calls its API: the scripts are the game's, and the import-art skill
-describes the calls they make.
+and reads what it wrote. The scripts are the game's, and the import-art skill describes
+the calls they make.
 
 The script reads its output folder and seed after `--` in `sys.argv` (`--out <dir> --seed
 <n>`; the script's folder and 0 unless given), and promises each file it writes with a
@@ -458,7 +438,7 @@ found](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#imp
 
 ## Reloading while the game runs
 
-Waiting for a rebuild to see a new color gets old. `cargo shuyi run --watch` starts the
+`cargo shuyi run --watch` starts the
 game in its window, in a debug build, with the folder of its files on disk laid over
 the embedded ones (`assets:` in `shuyi.ron` names it). Save a file there, and within a
 second the bundle has its new bytes. The pictures the window draws, the font's and the
@@ -498,8 +478,7 @@ folder. It isn't on the web, which rebuilds the page instead, or on a console.
 
 A game may ship its files **baked** into one pack, a `.shuyipak` file indexed for fast
 loading. `cargo shuyi bake` makes it, and `cargo shuyi check --baked` proves every asset
-read from the pack equal to the one read from its source, so the text files stay what
-the game is made of. The formats page says [how a pack is
+read from the pack equal to the one read from its source. The formats page says [how a pack is
 built](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-pack).
 
 A group of assets is a **folder**. A game whose pack is big, as a web game's can be,
@@ -535,10 +514,8 @@ A tool of your game (a level editor, a price tuner) that writes a RON file back 
 the designer's comments with `shuyi::assets::ron_text`. `append_to_list(text, &["levels"],
 "\"summit\"")` adds an item at the end of the `levels` list, and `set_field(text,
 &["crops", "wheat"], "price", "4")` sets one field, or adds it when it is missing. Each
-gives the new text, and every byte outside what it changed is the file's own: its
-comments, its blank lines and its layout. It reads white space as `ron` does, so a file
-the game loads is a file the tool can edit, and stops nesting where `ron` stops: a file
-nested deeper than the game could load is an error, never a crash. The formats page says [what each edit
+gives the new text, and every byte outside what it changed is the file's own. A file the
+game loads is a file the tool can edit. The formats page says [what each edit
 does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#editing-a-ron-file-keeping-its-comments).
 
 A tool that edits several places at once, or wants an undo, names them by JSON Pointer,

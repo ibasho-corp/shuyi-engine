@@ -18,6 +18,7 @@
 //! event sequences, the steps a game's rules run, as files
 //! ([`sequence`]); and
 //! quests over the story's variables, as files ([`quest`]); and
+//! tables of a game's own rows, which name each other by id ([`table`]); and
 //! export targets' profiles ([`target`]); and sprite atlases, images
 //! packed into pages ([`atlas`]); and named pictures per id
 //! ([`picture_set`]); and animation clips, frames shown by the time
