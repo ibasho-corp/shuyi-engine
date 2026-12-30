@@ -582,18 +582,18 @@ mod tests {
         let mut pacer = pacer(c60);
         let mut machine = Machine::new(2.0 * MS, Display::NoVsync);
         machine.frames(&mut pacer, 30);
-        let mut paced = |pacer: &mut Pacer, background, rest, ms: f64| {
+        let mut check_rate = |pacer: &mut Pacer, background, rest, ms: f64| {
             pacer.set_cap(c60, 0, background);
             pacer.set_rest(rest);
             for interval in intervals(&machine.frames(pacer, 30)[2..]) {
                 assert!(near(interval, ms * MS, 0.01 * MS), "{interval} {ms}");
             }
         };
-        paced(&mut pacer, Some(c30), Some(20), 50.0);
-        paced(&mut pacer, Some(c30), None, 1000.0 / 30.0);
-        paced(&mut pacer, Some(c30), Some(20), 50.0);
-        paced(&mut pacer, None, Some(20), 50.0);
-        paced(&mut pacer, None, None, 1000.0 / 60.0);
+        check_rate(&mut pacer, Some(c30), Some(20), 50.0);
+        check_rate(&mut pacer, Some(c30), None, 1000.0 / 30.0);
+        check_rate(&mut pacer, Some(c30), Some(20), 50.0);
+        check_rate(&mut pacer, None, Some(20), 50.0);
+        check_rate(&mut pacer, None, None, 1000.0 / 60.0);
     }
 
     #[test]
