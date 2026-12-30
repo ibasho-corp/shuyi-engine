@@ -30,7 +30,7 @@ use shuyi_assets::voice::{ClipVariant, Playable};
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
-use crate::frame::console::{ConsoleSpec, ScaleMode};
+use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
 use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
@@ -118,6 +118,19 @@ pub trait GameData: Debug + Sized + 'static {
 
     /// The console the game starts on ([`Ctx::console`]).
     fn console(&self) -> ConsoleSpec;
+
+    /// The text sizes the player picks from
+    /// ([`OptionRow::text_size`](crate::screens::options::OptionRow::text_size)),
+    /// the first the one a new player has: each the
+    /// [`console`](Self::console)'s frame with its cells that many times
+    /// bigger and as many fewer ([`TextSize::on`]). By default the
+    /// console's own size alone. Sprites and rectangles, placed in pixels,
+    /// stay as they are, so lay every screen out from the buffer's size. A
+    /// one-bit screen has the console's own size whatever this gives
+    /// ([`Ctx::text_sizes`]).
+    fn text_sizes(&self) -> Vec<TextSize> {
+        vec![OWN_SIZE]
+    }
 
     /// The proportional fonts the game draws text runs in, by id
     /// ([`GlyphBuffer::add_text`], ADR-0178). A game builds its table once,
@@ -348,6 +361,9 @@ pub fn named_look<G: GameData>(game: &G, look: PanelLook) -> PanelLook {
 /// The fonts of a game that has none ([`GameData::fonts`]).
 static NO_FONTS: FontTable = FontTable::new();
 
+/// The one text size of a game that offers no other: its console's own.
+const OWN_SIZE: TextSize = TextSize::new("options.value.normal", 1);
+
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]): a
 /// switch the platform turns on, and tests leave off. A screen's idle
 /// decoration reads [`Ctx::shows_idle_motion`], which is off too while the
@@ -453,8 +469,13 @@ pub struct Ctx<G: GameData> {
     pub palette: Palette,
     /// The console the frame is drawn on: the game's
     /// ([`GameData::console`]) unless a front end sets its own before the
-    /// [`Game`](crate::Game) starts.
+    /// [`Game`](crate::Game) starts, at the text size the player picked:
+    /// the game changes it with
+    /// [`Settings::text_size`], so a screen reads it each time and never
+    /// keeps it.
     pub console: ConsoleSpec,
+    /// How many times its size the font is drawn on `console`.
+    glyph_scale: u8,
     /// Which characters take two cells of the console: those the font
     /// atlas has wide, where no language says more. Nothing is wide here;
     /// the platform sets the atlas's when the game has loaded
@@ -678,6 +699,7 @@ impl<G: GameData> Ctx<G> {
         let lang = game.lang().source_lang().code.clone();
         let mut ctx = Self {
             console: game.console(),
+            glyph_scale: 1,
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
             game,
@@ -754,6 +776,42 @@ impl<G: GameData> Ctx<G> {
     #[must_use]
     pub fn clock_ms(&self) -> u64 {
         crate::ease::millis_f64(self.clock_s)
+    }
+
+    /// The text sizes the player picks from here: the game's
+    /// ([`GameData::text_sizes`]), or the console's own alone on a one-bit
+    /// screen ([`PlatformFacts::screen`]), whose cells can't grow, and for
+    /// a game that gives none.
+    pub fn text_sizes(&self) -> Vec<TextSize> {
+        if self.platform.screen == ScreenColor::OneBit {
+            return vec![OWN_SIZE];
+        }
+        let mut sizes = self.game.text_sizes();
+        if sizes.is_empty() {
+            sizes.push(OWN_SIZE);
+        }
+        sizes
+    }
+
+    /// How many console pixels wide and high a pixel of the font is now, at
+    /// the text size the player picked: the frame's
+    /// ([`GlyphBuffer::glyph_scale`](crate::frame::GlyphBuffer::glyph_scale)),
+    /// for a widget that measures a text run before it has the frame to
+    /// draw it in ([`measure_scaled`](crate::frame::text::measure_scaled)).
+    pub fn glyph_scale(&self) -> u8 {
+        self.glyph_scale
+    }
+
+    /// Puts the console at the text size the player picked, the first one
+    /// if there is none so far down the list, given the console at its own
+    /// size, `own`: whether that changed it.
+    pub(crate) fn use_text_size(&mut self, own: ConsoleSpec) -> bool {
+        let sizes = self.text_sizes();
+        let picked = sizes.get(usize::from(self.settings.text_size));
+        let size = picked.or(sizes.first()).copied().unwrap_or(OWN_SIZE);
+        let before = (self.console, self.glyph_scale);
+        (self.console, self.glyph_scale) = size.on(own);
+        before != (self.console, self.glyph_scale)
     }
 
     /// Which characters take two cells of the console, for a screen that
@@ -929,12 +987,8 @@ impl<G: GameData> Ctx<G> {
         if self.platform.screen == ScreenColor::OneBit && !style.one_bit {
             return None;
         }
-        Some(KeyCaps::new(
-            style,
-            &self.palette,
-            self.widths(),
-            self.console,
-        ))
+        let caps = KeyCaps::new(style, &self.palette, self.widths(), self.console);
+        Some(caps.with_glyph_scale(self.glyph_scale))
     }
 
     /// Sets the font atlas's widths, which [`widths`](Self::widths) are

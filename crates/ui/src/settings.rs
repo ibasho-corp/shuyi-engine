@@ -439,6 +439,11 @@ pub struct Settings<S: GameSettings> {
     /// runs badly. Off until the player turns it on
     /// ([`OptionRow::show_frame_rate`](crate::screens::options::OptionRow::show_frame_rate)).
     pub show_frame_rate: bool,
+    /// Which of the game's text sizes the player picked: an index into
+    /// [`GameData::text_sizes`](crate::GameData::text_sizes), 0 the first
+    /// ([`OptionRow::text_size`](crate::screens::options::OptionRow::text_size)).
+    /// One past the list shows as the first.
+    pub text_size: u8,
     /// The game's own settings.
     pub game: S,
 }
@@ -459,6 +464,7 @@ impl<S: GameSettings> Default for Settings<S> {
             shake_strength: MAX_SHAKE_STRENGTH,
             flashing: true,
             show_frame_rate: false,
+            text_size: 0,
             game: S::default(),
         }
     }

@@ -8,7 +8,7 @@ use shuyi_assets::font::Face;
 use shuyi_assets::image::ImageId;
 
 use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite};
-use crate::frame::text::{TextStyle, layout};
+use crate::frame::text::{TextStyle, layout_scaled};
 
 /// A text run of a frame: its place in [`GlyphBuffer::texts`]. Cutting
 /// a frame may renumber its runs.
@@ -93,7 +93,7 @@ const AROUND: [(i32, i32); 8] = [
 impl GlyphBuffer {
     /// Draws `text` in `face`, the face of `style.font`, with its top-left
     /// at console pixel `at`, as `style` says: its glyphs laid out
-    /// ([`layout`]) and added as sprites ([`add_sprite`](Self::add_sprite),
+    /// ([`layout`](crate::frame::text::layout)) and added as sprites ([`add_sprite`](Self::add_sprite),
     /// so the buffer clips them) tagged with the run, first every glyph's
     /// shadow, then every glyph's outline, then the glyphs
     /// ([`Paint::Solid`] in `style.color`, or [`Paint::Image`] with none).
@@ -102,7 +102,9 @@ impl GlyphBuffer {
     /// [`outline_rect`](shuyi_assets::font::Glyph::outline_rect) on its
     /// page's outline page ([`Face::outlines`]), a pixel up and left of the
     /// glyph, or, on a page without one, the glyph at the eight places one
-    /// pixel away.
+    /// pixel away. At a bigger text size ([`glyph_scale`](Self::glyph_scale))
+    /// the run is as many times bigger from the same corner
+    /// ([`layout_scaled`]).
     ///
     /// Gives the run's id, its [`TextRun`] kept in [`texts`](Self::texts),
     /// or `None` if nothing of it shows (no record is kept).
@@ -179,7 +181,9 @@ impl GlyphBuffer {
         style: &TextStyle,
         clip: PxRect,
     ) -> Option<TextRunId> {
-        let placed = layout(face, text, style);
+        let scale = self.glyph_scale();
+        let px = i32::from(scale);
+        let placed = layout_scaled(face, text, style, scale);
         let id = TextRunId(u32::try_from(self.texts().len()).ok()?);
         // Each glyph's page and pixels on it, and its outline's on its
         // outline page, found once for every pass.
@@ -227,7 +231,7 @@ impl GlyphBuffer {
             }
         };
         if let Some(shadow) = style.shadow {
-            let by = (i32::from(shadow.dx), i32::from(shadow.dy));
+            let by = (i32::from(shadow.dx) * px, i32::from(shadow.dy) * px);
             for s in &sources {
                 add(self, (s.page, s.src), to(s, by), Paint::Solid(shadow.color));
             }
@@ -238,10 +242,11 @@ impl GlyphBuffer {
             // a page without one.
             for s in &sources {
                 if let Some(source) = s.outline {
-                    add(self, source, grown(to(s, (-1, -1))), paint);
+                    add(self, source, grown(to(s, (-px, -px)), 2 * px), paint);
                 }
             }
-            for by in AROUND {
+            for (dx, dy) in AROUND {
+                let by = (dx * px, dy * px);
                 for s in sources.iter().filter(|s| s.outline.is_none()) {
                     add(self, (s.page, s.src), to(s, by), paint);
                 }
@@ -400,8 +405,8 @@ struct Source {
 
 /// `r` two pixels wider and higher, saturating: where a glyph's outline
 /// goes, from a pixel up and left of the glyph.
-fn grown(r: PxRect) -> PxRect {
-    Rect::new(r.x, r.y, r.w.saturating_add(2), r.h.saturating_add(2))
+fn grown(r: PxRect, by: i32) -> PxRect {
+    Rect::new(r.x, r.y, r.w.saturating_add(by), r.h.saturating_add(by))
 }
 
 /// `v` moved by `d`, held to `i32`'s ends.

@@ -48,8 +48,9 @@ impl TextLabel {
         rect: PxRect,
     ) -> Option<TextRunId> {
         let face = ctx.game.fonts().get(self.style.font)?;
-        let inner = inside(rect, &self.style)?;
-        let line_height = i32::from(face.font.line_height);
+        let px = i32::from(buf.glyph_scale());
+        let inner = inside(rect, &self.style, px)?;
+        let line_height = i32::from(face.font.line_height) * px;
         let fit = |v: i32| u16::try_from(v.max(0)).unwrap_or(u16::MAX);
         let mut style = self.style;
         let width = fit(inner.w);
@@ -67,12 +68,13 @@ impl TextLabel {
 }
 
 /// What of `rect` the glyphs take: `rect` less what an outline and a
-/// shadow reach past them, or `None` if nothing is left.
-fn inside(rect: PxRect, style: &TextStyle) -> Option<PxRect> {
-    let outline = i32::from(style.outline.is_some());
+/// shadow reach past them, a pixel of the font being `px` of the console's,
+/// or `None` if nothing is left.
+fn inside(rect: PxRect, style: &TextStyle, px: i32) -> Option<PxRect> {
+    let outline = i32::from(style.outline.is_some()) * px;
     let (dx, dy) = style
         .shadow
-        .map_or((0, 0), |s| (i32::from(s.dx), i32::from(s.dy)));
+        .map_or((0, 0), |s| (i32::from(s.dx) * px, i32::from(s.dy) * px));
     let left = outline + (-dx).max(0);
     let top = outline + (-dy).max(0);
     let right = outline + dx.max(0);

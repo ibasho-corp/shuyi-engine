@@ -475,10 +475,11 @@ impl Renderer {
                 offset_x + x as f32 * cell_w + f32::from(style.dx) * scale,
                 offset_y + y as f32 * cell_h + f32::from(style.dy) * scale,
             );
+            let apart = f32::from(buf.glyph_scale()) * scale;
             for strike in 0..strikes {
                 draw_texture_ex(
                     &self.texture,
-                    px + f32::from(strike) * scale,
+                    px + f32::from(strike) * apart,
                     py,
                     fg,
                     DrawTextureParams {
