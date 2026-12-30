@@ -85,6 +85,8 @@ impl<G: GameData, T: Clone> Widget<G> for Menu<T> {
     }
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
-        glyph::paint(paint.ctx, &self.view(), buf, paint.rect.x, paint.rect.y);
+        let at = (paint.rect.x, paint.rect.y);
+        let frame = glyph::MenuFrame::new();
+        glyph::paint_in(paint.ctx, &self.view(), buf, at, &paint.look, &frame);
     }
 }

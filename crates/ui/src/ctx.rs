@@ -51,6 +51,7 @@ use crate::platform_facts::{PlatformFacts, ScreenColor};
 use crate::player_files::{FileRequest, Folder};
 use crate::profiles::{self, ProfileError, ProfileId, ProfileStore, Profiles};
 use crate::screen::Screen;
+use crate::widgets::WidgetLook;
 use crate::settings::{FirstLanguage, GameSettings, SETTINGS_KEY, Settings};
 use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
@@ -903,6 +904,22 @@ impl<G: GameData> Ctx<G> {
     /// ```
     pub fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         self.game.panel_look(kind, look)
+    }
+
+    /// The look the engine's painters draw in on this screen
+    /// ([`PlatformFacts::screen`]): [`WidgetLook::ONE_BIT`] on a black and
+    /// white one, else [`WidgetLook::GLYPH`].
+    ///
+    /// ```
+    /// use shuyi_ui::widgets::WidgetLook;
+    /// // The toy's screen has colours.
+    /// assert_eq!(shuyi_ui::toy::ctx().widget_look(), WidgetLook::GLYPH);
+    /// ```
+    pub fn widget_look(&self) -> WidgetLook {
+        match self.platform.screen {
+            ScreenColor::OneBit => WidgetLook::ONE_BIT,
+            ScreenColor::Color => WidgetLook::GLYPH,
+        }
     }
 
     /// The picture frame the game names for a box drawn in `style`

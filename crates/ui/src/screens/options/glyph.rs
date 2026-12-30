@@ -16,13 +16,14 @@
 use super::view::{OptionsView, RowView, ValueView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::draw::{PanelKind, PanelLook, TitlePlate};
-use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::draw::{PanelKind, TitlePlate};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{WidgetKey, grid_item};
 use crate::prelude::*;
 use crate::screens::{paint_scroll_marks, print_centered, print_centered_styled};
 use crate::widgets::ask;
 use crate::widgets::list::{Scroll, window_for};
+use crate::widgets::look::WidgetLook;
 use core::ops::Range;
 
 /// The panel, in cells, at its widest and smallest, on a 100-cell
@@ -128,13 +129,14 @@ fn lines(view: &OptionsView) -> Vec<Option<(usize, &RowView)>> {
 }
 
 /// The `lines` the panel shows, with `room` lines for them: from the
-/// first line while the focused row fits under it, else from the line
-/// that puts the focused row on the panel's last line (as the Key
-/// bindings screen scrolls): [`window_for`], keeping no window.
-fn shown(lines: &[Option<(usize, &RowView)>], room: usize) -> Range<usize> {
+/// first line while the focused row fits under it, else as `scroll` says:
+/// from the line that puts the focused row on the panel's last line (as
+/// the Key bindings screen scrolls), or with it in the middle.
+/// [`window_for`], keeping no window.
+fn shown(lines: &[Option<(usize, &RowView)>], room: usize, scroll: Scroll) -> Range<usize> {
     let focus = lines.iter().position(|l| l.is_some_and(|(_, r)| r.focused));
     let heights = vec![1; lines.len()];
-    window_for(&heights, focus.unwrap_or(0), room, Scroll::KeepInView, 0)
+    window_for(&heights, focus.unwrap_or(0), room, scroll, 0)
 }
 
 /// The values' column, from the panel's left edge: [`VALUE_DX`], or
@@ -152,31 +154,38 @@ fn value_dx(view: &OptionsView, buf: &GlyphBuffer) -> i32 {
     VALUE_DX.max(LABEL_DX.saturating_add(longest).saturating_add(2))
 }
 
-/// Paints `view` over the whole of `buf`.
+/// Paints `view` over the whole of `buf`, in the look of the screen the
+/// game runs on ([`Ctx::widget_look`]).
 pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &OptionsView, buf: &mut GlyphBuffer) {
+    paint_in_look(ctx, view, buf, &ctx.widget_look());
+}
+
+/// [`paint`] in `look`, the questions over the screen too.
+pub fn paint_in_look<G: GameData>(
+    ctx: &Ctx<G>,
+    view: &OptionsView,
+    buf: &mut GlyphBuffer,
+    look: &WidgetLook,
+) {
     let c = |e| ctx.palette.engine(e);
-    let (black, bg) = (c(EngineColor::Background), c(EngineColor::Panel));
-    let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
+    let (text, black) = (c(EngineColor::Text), c(EngineColor::Background));
     buf.fill_rect(buf.bounds(), Cell::new(' ', text, black));
-    let look = PanelLook::new(BoxStyle::Single, text, bg)
-        .with_border(c(EngineColor::Border))
-        .with_title(c(EngineColor::Highlight));
-    let look = ctx.panel_look(PanelKind::Options, look);
-    let panel = panel(view, buf, look.plate.as_ref());
-    buf.panel(panel, &look, Some(&view.title));
+    let boxed = look.asked(ctx, PanelKind::Options, look.panel(&ctx.palette));
+    let panel = panel(view, buf, boxed.plate.as_ref());
+    buf.panel(panel, &boxed, Some(&view.title));
     // What the box shows prints on the background the game gave it.
-    let bg = look.bg;
+    let bg = boxed.bg;
 
     let lines = lines(view);
     let room = usize::try_from(panel.h - PANEL_FRAME_H).unwrap_or(0);
-    let shown = shown(&lines, room);
+    let shown = shown(&lines, room, look.scroll);
     let top = panel.y + 2;
     let value_x = panel.x + value_dx(view, buf);
     for (y, line) in (top..).zip(&lines[shown.clone()]) {
         if let Some((i, row)) = line {
             let width = Rect::new(panel.x + 1, y, panel.w - 2, 1);
             buf.hit_cells(width, WidgetKey::default(), grid_item(*i, 0));
-            let arrows = paint_row(ctx, buf, (row, bg), (panel.x + LABEL_DX, value_x), y);
+            let arrows = paint_row(ctx, buf, (row, bg, look), (panel.x + LABEL_DX, value_x), y);
             if let Some((left, right)) = arrows {
                 buf.hit_cells(
                     Rect::new(left, y, 1, 1),
@@ -193,22 +202,24 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &OptionsView, buf: &mut GlyphBuffe
     }
     // A mark on the right border where rows are hidden above or below.
     let (right, rows) = (panel.x + panel.w - 1, (top, panel.y + panel.h - 2));
-    let colors = (c(EngineColor::Border), bg);
+    let colors = (c(look.border), bg);
     paint_scroll_marks(buf, right, rows, &shown, lines.len(), colors);
 
     if let Some(message) = &view.message {
         // The row under the panel's.
         let row = panel.y + panel.h + 1;
-        print_centered(buf, row, message, c(EngineColor::Highlight), black);
+        print_centered(buf, row, message, c(look.highlight), black);
     }
     if let Some(question) = &view.question {
-        ask::glyph::paint_in(ctx, question, buf);
+        let rect = ask::glyph::rect(question, buf);
+        ask::glyph::paint_in_look(ctx, question, buf, rect, look);
     }
     if let Some(leaving) = &view.leaving {
-        ask::glyph::paint_in(ctx, leaving, buf);
+        let rect = ask::glyph::rect(leaving, buf);
+        ask::glyph::paint_in_look(ctx, leaving, buf, rect, look);
     }
     let bottom = i32::from(buf.height()) - 1;
-    let colors = ctx.palette.text_colors_on(dim, black);
+    let colors = ctx.palette.text_colors_on(c(look.hint), black);
     print_centered_styled(buf, bottom, &view.help, colors);
 }
 
@@ -216,17 +227,17 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &OptionsView, buf: &mut GlyphBuffe
 /// `(label_x, value_x)`: the focused row's label is a highlight bar; a
 /// value the cursor changes sits between two arrows; the number box is a
 /// highlight bar where the value was. Returns the columns of the arrows,
-/// when they are shown. It prints on `bg`, the panel's.
+/// when they are shown. It prints on `bg`, the panel's, in `look`.
 fn paint_row<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
-    (row, bg): (&RowView, Rgb),
+    (row, bg, look): (&RowView, Rgb, &WidgetLook),
     (label_x, value_x): (i32, i32),
     y: i32,
 ) -> Option<(i32, i32)> {
     let c = |e| ctx.palette.engine(e);
-    let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
-    let bar = c(EngineColor::Focus);
+    let (text, dim) = (c(EngineColor::Text), c(look.hint));
+    let bar = c(look.bar);
     if row.focused {
         let at = (PanelKind::Options, bg);
         ctx.focus_bar(buf, at, (label_x - 1, y), &row.label, (bg, bar));
@@ -245,7 +256,7 @@ fn paint_row<G: GameData>(
         ValueView::Volume { level, max } => (volume_text(*level, *max), true),
     };
     let value_fg = if row.focused {
-        c(EngineColor::Highlight)
+        c(look.highlight)
     } else {
         text
     };
@@ -263,6 +274,7 @@ fn paint_row<G: GameData>(
 mod tests {
     use super::*;
     use crate::frame::console::ConsoleSpec;
+    use crate::frame::draw::PanelLook;
     use crate::toy::{ToyCtx, ctx};
     use crate::widgets::AskView;
     use alloc::collections::BTreeSet;
@@ -676,13 +688,13 @@ mod tests {
                 .map(|i| Some((i, if i == focus { &r } else { &other })))
                 .collect()
         };
-        assert_eq!(shown(&lines(0, 10), 4), 0..4);
-        assert_eq!(shown(&lines(3, 10), 4), 0..4);
-        assert_eq!(shown(&lines(4, 10), 4), 1..5);
-        assert_eq!(shown(&lines(9, 10), 4), 6..10);
+        assert_eq!(shown(&lines(0, 10), 4, Scroll::KeepInView), 0..4);
+        assert_eq!(shown(&lines(3, 10), 4, Scroll::KeepInView), 0..4);
+        assert_eq!(shown(&lines(4, 10), 4, Scroll::KeepInView), 1..5);
+        assert_eq!(shown(&lines(9, 10), 4, Scroll::KeepInView), 6..10);
         // All of them fit, or none focused: from the first.
-        assert_eq!(shown(&lines(9, 10), 12), 0..10);
-        assert_eq!(shown(&lines(20, 10), 4), 0..4);
+        assert_eq!(shown(&lines(9, 10), 12, Scroll::KeepInView), 0..10);
+        assert_eq!(shown(&lines(20, 10), 4, Scroll::KeepInView), 0..4);
     }
 
     #[test]
