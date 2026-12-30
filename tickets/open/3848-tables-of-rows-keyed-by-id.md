@@ -54,15 +54,15 @@ None.
 
 ## Open questions
 
-- Q1 [technical] How are references collected and resolved? | default: a scoped context and a `TableSet` | settled by agent: Scope, *Settled by the cold read*
+- Q1 [technical] How are references collected and resolved? | default: a scoped context and a `TableSet` | settled by agent: ADR-0270 §2, a `TableSet` that serializes its rows
 - Q2 [technical] (needs Q1) How does `RowId` find its name at save time? | default: a scoped `TableSet` context | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] (needs Q1) What is the load API? | default: `TableSet`, from the game's data load | settled by agent: Scope, *Settled by the cold read*
 - Q4 [fact] Does `Csv` keep a cell's row and column? | default: read it in `crates/assets/src/csv.rs` | settled by doc: `crates/assets/src/csv.rs`
 - Q5 [technical] (needs Q1) What is a resolved `RowRef`? | default: its `RowId`, read through `set.get` | settled by agent: Scope, *Settled by the cold read*
 - Q6 [fact] (needs Q3) How does `shuyi check` reach the tables? | default: the game's data load | settled by agent: Scope, *Settled by the cold read*
-- Q7 [technical] (needs Q1) How are references found without `std` (the Playdate reads baked tables), where a scoped list needs a lock or `unsafe`? | default: serialize each row into a `Finder` that writes nothing and is told of each `RowRef` | settled by agent: Progress, *Design*
-- Q8 [technical] What order do the dense ids take? | default: the order the rows are read, file by file | settled by agent: Progress, *Design*
-- Q9 [technical] What measures "10,000 rows in under 50 ms", as `shuyi bench` counts instructions and never reads wall time (`docs/targets/README.md`)? | default: a bench fixture of the toy, whose load runs in one measured frame under the desktop's 20,000,000 instructions | open
+- Q7 [technical] (needs Q1) How are references found without `std` (the Playdate reads baked tables), where a scoped list needs a lock or `unsafe`? | default: serialize each row into a `Finder` that writes nothing and is told of each `RowRef` | settled by agent: ADR-0270 §2
+- Q8 [technical] What order do the dense ids take? | default: the order the rows are read, file by file | settled by agent: ADR-0270 §3
+- Q9 [technical] What measures "10,000 rows in under 50 ms", as `shuyi bench` counts instructions and never reads wall time (`docs/targets/README.md`)? | default: a bench fixture of the toy, whose load runs in one measured frame under the desktop's 20,000,000 instructions | settled by agent: ADR-0270 §6
 
 ## Scope
 
@@ -95,24 +95,14 @@ None.
 - New public types follow ADR-0039 (`Table` and `RowRef` may grow:
   `#[non_exhaustive]`; `RowId` is a closed newtype in
   `tools/exhaustive.ron`).
-- **Either order with 2516:** if 2516 is done, `RowRef` shares its
-  collect-then-resolve pass (`refs::collecting`) and reports through
-  the same error list; if not, write the pass inside `table` so 2516
-  can lift it, and 2516 moves `RowRef` onto its pass when it lands.
-
-- **Either order with 3853:** if 3853 is done, `Table<T>` reads its
-  RON rows through `Ron::templated`, so a row written once over a list
-  makes its copies, and a duplicate id made by two copies is reported
-  on the template's line with both entries; if not, nothing to do (3853
-  makes `Table<T>`'s RON rows take templates when it lands).
-
-- **Either order with 3836:** if 3836 is done, a `Table` keeps its rows'
-  places in its `Lines<T>`, a newtype whose equality is always true and
-  that no binary form holds; if not, write that newtype here, and 3836
-  uses it for its own kinds.
+- **Beside other tickets:** 2516's references name files, so it keeps a
+  pass of its own (ADR-0270). A table's RON rows take 3853's templates
+  when that ticket gives `Ron` them. The rows' lines are kept in
+  `Lines<T>` (`crates/assets/src/lines.rs`), which 3836 uses for its own
+  kinds.
 
 - **Settled by the cold read:**
-  - References are collected in a scoped context during decode (`table::collecting`, shaped like 2516's `refs::collecting`) and resolved by a `TableSet` once every table of the set is read; a short-path game loads its set from its data load.
+  - References are found once every file of the set is read: `TableLoader::finish` serializes each row into a `Finder` that writes nothing, and each `RowRef` finds its row on the way (ADR-0270 §2). A short-path game loads its set from its data load.
   - In a human-readable format (a save in RON or JSON) `RowId` serializes by name inside a scoped `TableSet` context (`table::with_names(&set, …)`); outside one, serializing a `RowId` is an error that names the fix.
   - When `!is_human_readable()`, `RowId` writes and reads its `u32` with no context. The rules keep `RowId`s in their state, and `state_hash` (`crates/core/src/hash.rs:61`) and lockstep's messages serialize with no `TableSet`: the error above would stop every replay check and halt a `LockstepSession`. Both say they aren't human-readable (`hash.rs:319`, `crates/net/src/lockstep/wire/form.rs:537`), so neither changes.
   - The docs say what that number means: one build of the tables. A replay's hashes change when rows are added or reordered, lockstep's peers need the same tables, and a save in a binary format must keep names of its own.
@@ -161,7 +151,7 @@ into a new ticket.
 - [ ] `state_hash` of a state that holds `RowId`s succeeds with no context, and a `LockstepSession` over such rules plays a turn.
 - [ ] The three linked tables bake with `Bake::asset`, pass `Bake::check`, and resolve when read from the pack.
 - [ ] `set.get` of an id past the table's end is `None`.
-- [ ] 10,000 rows with references resolve in under 50 ms on the bench runner (`shuyi bench`).
+- [ ] 10,000 rows with references resolve in under 50 ms: `shuyi bench` holds the frame that does it to the desktop's 20,000,000 instructions (ADR-0270 §6).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
