@@ -27,6 +27,8 @@ esac
 status=0
 # shellcheck disable=SC2086 # $json is one word, or none
 "$@" $json > "$kept/out" 2> "$kept/err" || status=$?
+# ci.yml sets CARGO_TERM_COLOR=always, which colors the words picked below.
+sed -i 's/\x1b\[[0-9;]*m//g' "$kept/out" "$kept/err"
 if [ "$status" = 0 ]; then
   echo "passed (its output is withheld: the private files are checked out)"
   exit 0
@@ -38,7 +40,8 @@ case "$gate" in
     # A test's name and its binary are the code's, which is public; what a
     # failed test printed is not.
     sed -nE 's/^test ([A-Za-z0-9_:]+)( - should panic)? \.\.\. FAILED$/  test failed: \1/p' "$kept/out"
-    sed -nE 's/^error: test failed, to rerun pass `(-p [A-Za-z0-9_ -]+)`$/  in: cargo test \1/p' "$kept/err"
+    sed -nE 's/^error: test failed, to rerun pass `([A-Za-z0-9_ -]+)`$/  in: cargo test \1/p' "$kept/err"
+    sed -nE 's/^error: could not compile `([A-Za-z0-9_-]+)` \(([A-Za-z0-9_" -]+)\).*/  not built: \1 (\2)/p' "$kept/err"
     ;;
   "cargo shuyi check-keys")
     sed -nE 's/^  ([A-Za-z0-9_./-]+:[0-9]+):.*/  a hard-coded key at \1/p' "$kept/err"

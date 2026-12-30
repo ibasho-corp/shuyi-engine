@@ -1535,6 +1535,7 @@ jobs:
           sed -i 's/^    scenarios: \[$/&\n        (name: "broken on purpose", expect: [Is("\/top_screen", "nope")]),/' play.ron
           grep -qF 'broken on purpose' play.ron
           cat > crates/game/tests/broken.rs <<'EOF'
+          //! Fails with a frame of the private files.
           #[test]
           fn broken_on_purpose() {
               let h = game::game().harness();
