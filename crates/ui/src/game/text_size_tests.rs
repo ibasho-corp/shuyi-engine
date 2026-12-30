@@ -116,6 +116,20 @@ fn the_row_shows_the_first_size_for_one_past_the_list() {
 }
 
 #[test]
+fn one_past_a_list_of_three_steps_from_the_first() {
+    // Each size saved, and what one step to the right makes it: the last
+    // stays, and the one past it counts as the first.
+    for (picked, next) in [(0, 1), (1, 2), (2, 2), (3, 1)] {
+        let mut ctx = two_sizes(picked);
+        ctx.game.text_sizes.push(TextSize::new("toy.size.large", 3));
+        let mut game = game_on(ctx);
+        options(&mut game);
+        game.act(Action::CursorRight);
+        assert_eq!(game.ctx().settings().text_size, next, "from {picked}");
+    }
+}
+
+#[test]
 fn a_one_bit_screen_keeps_the_console_and_has_no_row() {
     let mut ctx = two_sizes(1);
     let color = ctx.platform.screen;
