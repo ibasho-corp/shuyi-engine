@@ -53,7 +53,7 @@ None.
 - An MCP op `store_art` whose answer has a contact sheet of every output, as an image block.
 
 **Out (do not do):**
-- Drawing text: a title is the game's logo picture. Text drawn from the font atlas is a follow-up once 2580 (glyph stamping) is done.
+- Drawing text: a title is the game's logo picture. Text drawn from the font atlas is 3887, which follows this ticket (2580, done, made `glyph_tiles::stamp_glyphs` public).
 - Uploading to a store (3321, 3322, 3323; 2864's steps).
 - Any image model. Trailers and GIFs (frame-png already makes GIFs).
 - Scaling a shot down by a fraction: it would mix pixels.

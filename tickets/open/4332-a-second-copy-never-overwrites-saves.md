@@ -71,9 +71,14 @@ each copy can read back before it writes.
 - **Developers who run two copies** on purpose (two clients of one game):
   `SHUYI_COPIES=share` turns the check off in a build with debug tools.
   Capture runs and the harness never set a mark.
-- **Either order with 3387:** if 3387 is done, its store checks the mark
-  before it writes, in memory and at the flush; if not, nothing to do
-  (3387 keeps the check when it changes the store).
+- **From 3387 (done):** a web game's saves may be in IndexedDB, behind a
+  cache in `storage.js` (ADR-0278). The mark is checked before the cache is
+  written and in `begin`, which the hide and close events call: a copy that
+  lost it writes nothing. The mark stays in `localStorage`, which every tab
+  sees at once: `settle` in `storage.js` clears the prefix's keys there after
+  the move, so it must keep `.open` too, and `shuyi_storage_move` not take it.
+  Two tabs of a moved game don't see each other's writes until a reload, so
+  `LevelProgress::reached`, which reads again, reads its own tab's value.
 
 **Out (do not do):**
 - Refusing to start a second copy, or closing the first.

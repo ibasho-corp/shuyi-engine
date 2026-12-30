@@ -475,7 +475,7 @@ pub struct AppConfig {
     /// The window.
     pub window: Window,
     /// The storage's name: the folder in the OS's data folder on native
-    /// ([`storage::data_dir`]), the prefix of every `localStorage` key on
+    /// ([`storage::data_dir`]), the prefix of every key in the browser on
     /// the web ([`storage::web_prefix`]). Changing it loses every save.
     pub storage_name: &'static str,
     /// Which folder a desktop keeps the storage in: the storage's name in
@@ -643,6 +643,16 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
+/// Logs what the opening of the window had to say.
+fn log_window(opened: &window::Opened) {
+    if let Some(warning) = &opened.warning {
+        log::warn!(target: "platform", "window: {warning}");
+    }
+    if let Some(note) = opened.note {
+        log::debug!(target: "platform", "window: {note}");
+    }
+}
+
 /// The loop of [`run_app`], in the window it opened as `opened` says, with
 /// the game's storage at `storage_at`.
 async fn run<G: GameData>(
@@ -654,12 +664,7 @@ async fn run<G: GameData>(
     // First, inside the window: on the web the panic hook chains miniquad's,
     // which its start sets.
     let log_filter = install_log(&config, &storage_at);
-    if let Some(warning) = &opened.warning {
-        log::warn!(target: "platform", "window: {warning}");
-    }
-    if let Some(note) = opened.note {
-        log::debug!(target: "platform", "window: {note}");
-    }
+    log_window(&opened);
     // Read once, so every program keeps the recipient's field an overlay
     // writes, whether or not the game reads it.
     let _ = recipient();
@@ -675,6 +680,7 @@ async fn run<G: GameData>(
         capture::run(config, start, plan, facts).await;
         return;
     }
+    storage::ask_to_keep(G::PERSIST_STORAGE);
     // Voices (game ADR-0046): none, and nothing said, without the folder.
     let voice_dir = config
         .voices
