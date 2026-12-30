@@ -2409,6 +2409,7 @@ dependencies = [
  "image 0.25.10",
  "log",
  "macroquad",
+ "proptest",
  "rcgen",
  "ron",
  "rustls",
