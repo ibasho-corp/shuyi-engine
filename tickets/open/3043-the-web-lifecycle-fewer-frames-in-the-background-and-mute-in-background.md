@@ -308,9 +308,8 @@ No pull request is open and nothing is pushed.
   forced-frame test in `crates/app/src/pacing/web.rs`, clippy of any
   crate (`shuyi-app` for wasm32 too), `gates --fast`, `api`, `api-text
   --check`, rustdoc with `-D warnings`.
-- **Look at first:** `check-book`: `saves-and-settings.md` was 3 words
-  over its cap of 2850, and 3 or more are cut since, not checked again.
-  `ticket-lint` passed with this ticket in `done/`.
+- **Passed on the last text:** `check-book`, `ticket-lint`. The book page
+  is at its cap of 2850 words, or a word under it.
 - **Next:** those checks; tick the three open criteria; delete this
   section; `status: done`, `completed:`; `git mv` to `tickets/done/`;
   report, land, open the pull request, CI.
