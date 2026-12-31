@@ -183,6 +183,7 @@ stay here.
 ## Progress
 
 - Steps 2–3 done: `ron_template`, `Ron::templated`, `parse_ron_templated`, table places; 24 tests pass. Next: golden row, fuzz registry, docs.
+- Step 4: golden row, fuzz registry, formats.md and book done. Next: gates, archive, PR.
 
 ## Completion notes
 
