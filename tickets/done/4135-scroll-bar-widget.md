@@ -56,7 +56,7 @@ None.
 
 - Q1 [technical] Is the bar a widget of its own or part of each list? | default: its own plain-data widget, which a list, a grid or a panel places beside itself | settled by agent: Scope, *Settled when written*
 - Q2 [technical] How is the thumb dragged before 3233 lands? | default: from the held press (`PointerInput::pressed`, `down_at`, `at`, `released`), which exist | settled by doc: `crates/ui/src/input/pointer.rs`
-- Q3 [look] How is the bar drawn in the glyph skin? | default: a column of `│` for the track, `█` for the thumb, `▲` and `▼` at its ends, in the panel's roles, the thumb in the focus role while held | open
+- Q3 [look] How is the bar drawn in the glyph skin? | default: a column of `│` for the track, `█` for the thumb, `▲` and `▼` at its ends, in the panel's roles, the thumb in the focus role while held | settled by agent: taken as written; an arrow that can't move is dim, or `·` where colour alone may not show
 - Q4 [technical] How small may the thumb be? | default: one cell, at least | settled by agent: Scope, *Settled when written*
 - Q5 [technical] Where does a drag's state live between frames? | default: in the `ScrollBar`, which the screen keeps | settled by agent: Scope, *Settled when written*
 - Q6 [technical] How does the thumb's cell map to the first row? | default: integer division, clamped | settled by agent: Scope, *Settled when written*
