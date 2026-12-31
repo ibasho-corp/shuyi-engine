@@ -133,7 +133,7 @@ fn a_logic_file_names_no_look() {
 }
 
 #[test]
-fn the_standard_librarys_cell_is_no_frame_cell() {
+fn the_std_cell_is_no_frame_cell() {
     let pass = "paint(ctx, &self.view(ctx), buf);";
     for before in [
         "use core::cell::Cell;\nstruct S(Cell<bool>);",
