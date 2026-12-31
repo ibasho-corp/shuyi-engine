@@ -29,9 +29,10 @@ fn program(variable: &str) -> Vec<u8> {
 
 /// The little-endian number of `N` bytes at `at`.
 fn number<const N: usize>(bytes: &[u8], at: usize) -> usize {
-    let mut whole = [0; 8];
-    whole[..N].copy_from_slice(&bytes[at..at + N]);
-    usize::try_from(u64::from_le_bytes(whole)).unwrap()
+    bytes[at..at + N]
+        .iter()
+        .rev()
+        .fold(0, |number, &byte| number << 8 | usize::from(byte))
 }
 
 /// Each name in the export table of the 64-bit Windows program `exe`, with
@@ -65,7 +66,7 @@ fn exports(exe: &[u8]) -> Vec<(String, usize)> {
     (0..number::<4>(exe, table + 24))
         .map(|index| {
             let name = &exe[at(number::<4>(exe, names + 4 * index))..];
-            let name = name.split(|&byte| byte == 0).next().unwrap();
+            let name = name.split(|&byte| byte == 0).next().unwrap_or_default();
             let ordinal = number::<2>(exe, ordinals + 2 * index);
             let value = number::<4>(exe, at(number::<4>(exe, functions + 4 * ordinal)));
             (String::from_utf8_lossy(name).into_owned(), value)
@@ -77,17 +78,14 @@ fn exports(exe: &[u8]) -> Vec<(String, usize)> {
 #[ignore = "CI's export job runs it on the program it exported, named in SHUYI_EXPORTED_EXE"]
 fn the_exported_program_asks_for_the_fast_gpu() {
     let exe = program("SHUYI_EXPORTED_EXE");
-    // The linker's version, which tells GNU ld (2.x) from lld (14.0).
-    println!(
-        "linked by {}.{}",
-        exe[number::<4>(&exe, 0x3c) + 26],
-        exe[number::<4>(&exe, 0x3c) + 27]
-    );
+    // The linker's version tells GNU ld (2.x) from lld (14.0).
+    let linker = number::<4>(&exe, 0x3c) + 26;
+    let linker = (exe[linker], exe[linker + 1]);
     let found = exports(&exe);
     for name in GPU_NAMES {
         assert!(
             found.contains(&(name.to_owned(), 1)),
-            "no {name} of value 1 in {found:?}"
+            "no {name} of value 1 in {found:?}, linked by {linker:?}"
         );
     }
 }

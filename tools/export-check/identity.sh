@@ -45,7 +45,7 @@ case "$target" in
     if command -v cygpath > /dev/null; then exe=$(cygpath -w "$exe"); fi
     read_back() {
       SHUYI_EXPORTED_EXE="$exe" cargo test -q -p shuyi-cli --test it -- \
-        --ignored --exact --nocapture "$@"
+        --ignored --exact "$@"
     }
     read_back exported::the_exported_program_says_who_the_game_is \
       exported::the_exported_program_asks_for_the_fast_gpu

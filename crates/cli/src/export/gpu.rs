@@ -9,6 +9,7 @@
 //! and AMD's `AmdPowerXpressRequestHighPerformance`
 //! (<https://gpuopen.com/learn/amdpowerxpressrequesthighperformance/>).
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use super::desktop::{System, assembler, runs};
@@ -25,14 +26,11 @@ const NAMES: [&str; 2] = [
 /// `.data`, and a `.drectve` section, which GNU ld and lld both read, that
 /// exports them from the program.
 fn assembly() -> String {
-    let data: String = NAMES
-        .iter()
-        .map(|name| format!("\t.globl {name}\n{name}:\n\t.long 1\n"))
-        .collect();
-    let exports: String = NAMES
-        .iter()
-        .map(|name| format!(" -export:{name},data"))
-        .collect();
+    let (mut data, mut exports) = (String::new(), String::new());
+    for name in NAMES {
+        let _ = write!(data, "\t.globl {name}\n{name}:\n\t.long 1\n");
+        let _ = write!(exports, " -export:{name},data");
+    }
     format!("\t.data\n\t.p2align 2\n{data}\t.section .drectve\n\t.ascii \"{exports}\"\n")
 }
 
