@@ -388,7 +388,7 @@ impl<K: Ord + Copy> GoalDistance<K> {
     /// isn't allowed). Entering a goal costs 0, by a step the rule allows,
     /// so the rule answers `Some` for the steps onto a goal another piece
     /// stands on. A tile has a distance as
-    /// [`flow_field_by`](crate::flow_field_by) gives one.
+    /// [`flow_field_by`] gives one.
     ///
     /// A `kind`'s field is built once, by this or by
     /// [`GoalDistance::distance`], so every call with one `kind` passes the
