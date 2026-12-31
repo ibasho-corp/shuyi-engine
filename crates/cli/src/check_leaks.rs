@@ -61,6 +61,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
+
+use aho_corasick::AhoCorasick;
 
 use serde_norway::Value;
 use shuyi_assets::dialogue::{Directive, Parsed, ParsedScene, Step, parse_dlg};
@@ -96,13 +99,24 @@ pub struct Sources {
     phrase: usize,
     short: usize,
     row: usize,
-    /// Every run of `phrase` words of a line.
-    phrases: BTreeMap<Vec<String>, String>,
+    /// Every run of `phrase` words of a line, a space between each two.
+    phrases: BTreeMap<String, String>,
     /// Every line (or part of one between tokens) of `short` words or more
     /// but fewer than `phrase`, as written.
     shorts: BTreeMap<String, String>,
     /// Every map row looked for.
     rows: BTreeMap<String, String>,
+    /// `shorts` and `rows` as one search, made at the first
+    /// [`Sources::find`] after the last source is added.
+    whole: OnceLock<Whole>,
+}
+
+/// Every short line and map row, looked for all at once.
+#[derive(Debug)]
+struct Whole {
+    search: AhoCorasick,
+    /// Each pattern's source, in the search's order.
+    froms: Vec<String>,
 }
 
 impl Sources {
@@ -115,6 +129,7 @@ impl Sources {
             phrases: BTreeMap::new(),
             shorts: BTreeMap::new(),
             rows: BTreeMap::new(),
+            whole: OnceLock::new(),
         }
     }
 
@@ -189,12 +204,13 @@ impl Sources {
 
     /// Adds one string, looked for as a script's line is, from `from`.
     pub fn add_string(&mut self, from: &str, text: &str) {
+        self.whole = OnceLock::new();
         for part in parts(text) {
             let words = words(part);
             if words.len() >= self.phrase {
                 for run in words.windows(self.phrase) {
                     self.phrases
-                        .entry(run.to_vec())
+                        .entry(run.join(" "))
                         .or_insert_with(|| from.to_owned());
                 }
             } else if words.len() >= self.short {
@@ -235,6 +251,7 @@ impl Sources {
     /// Adds the rows of the map `text`, shown as `shown`: the lines after
     /// its header and `---`.
     pub fn add_map(&mut self, shown: &str, text: &str) {
+        self.whole = OnceLock::new();
         let header = grid_map::header_lines(text).len();
         for (index, line) in text.lines().enumerate().skip(header + 1) {
             let row = line.trim_end();
@@ -254,23 +271,27 @@ impl Sources {
 
     /// Where `text` quotes a line or a map row: each source once, with the
     /// line of `text` (from 1) its first quote starts on, in order.
+    ///
+    /// # Panics
+    ///
+    /// If the short lines and map rows are too many for one search (over
+    /// two billion bytes of them).
     pub fn find<'a>(&'a self, text: &str) -> Vec<(usize, String)> {
         let mut first: BTreeMap<&str, usize> = BTreeMap::new();
         let mut quoted = |from: &'a str, line: usize| {
             let at = first.entry(from).or_insert(line);
             *at = (*at).min(line);
         };
-        let tokens = numbered_words(text);
-        for run in tokens.windows(self.phrase) {
-            let words: Vec<String> = run.iter().map(|(_, w)| w.clone()).collect();
-            if let Some(from) = self.phrases.get(&words) {
-                quoted(from, run[0].0);
+        for (line, run) in Words::of(text).runs(self.phrase) {
+            if let Some(from) = self.phrases.get(run) {
+                quoted(from, line);
             }
         }
+        let whole = self.whole();
         for (index, line) in text.lines().enumerate() {
-            let whole = self.shorts.iter().chain(&self.rows);
-            for (_, from) in whole.filter(|(said, _)| line.contains(said.as_str())) {
-                quoted(from, index + 1);
+            // Overlapping: a row inside a longer one is a quote of both.
+            for found in whole.search.find_overlapping_iter(line) {
+                quoted(&whole.froms[found.pattern()], index + 1);
             }
         }
         let mut found: Vec<(usize, String)> = first
@@ -279,6 +300,21 @@ impl Sources {
             .collect();
         found.sort();
         found
+    }
+
+    fn whole(&self) -> &Whole {
+        self.whole.get_or_init(|| {
+            let (said, froms): (Vec<&String>, Vec<String>) = self
+                .shorts
+                .iter()
+                .chain(&self.rows)
+                .map(|(said, from)| (said, from.clone()))
+                .unzip();
+            let search = AhoCorasick::new(said).unwrap_or_else(|error| {
+                panic!("check-leaks: too many private lines to search for: {error}")
+            });
+            Whole { search, froms }
+        })
     }
 }
 
@@ -449,20 +485,59 @@ fn parts(said: &str) -> Vec<&str> {
 /// The words of `text`: lowercase runs of letters, digits and apostrophes,
 /// without an apostrophe at either end.
 fn words(text: &str) -> Vec<String> {
-    numbered_words(text).into_iter().map(|(_, w)| w).collect()
+    let mut out = Vec::new();
+    for_each_word(text, |_, word| out.push(word.to_owned()));
+    out
 }
 
-/// [`words`], each with the line of `text` it is on (from 1).
-fn numbered_words(text: &str) -> Vec<(usize, String)> {
-    let mut out = Vec::new();
+/// Calls `each` with every word of `text` ([`words`]), after the line it is
+/// on (from 1).
+fn for_each_word(text: &str, mut each: impl FnMut(usize, &str)) {
     for (index, line) in text.lines().enumerate() {
         let line = line.replace('\u{2019}', "'").to_lowercase();
         let runs = line.split(|c: char| !(c.is_alphanumeric() || c == '\''));
         for word in runs.map(|w| w.trim_matches('\'')).filter(|w| !w.is_empty()) {
-            out.push((index + 1, word.to_owned()));
+            each(index + 1, word);
         }
     }
-    out
+}
+
+/// The words of a text in one string, a space between each two, so that a
+/// run of them is a slice of it.
+struct Words {
+    joined: String,
+    /// Where each word starts in `joined`, and its line in the text.
+    at: Vec<(usize, usize)>,
+}
+
+impl Words {
+    fn of(text: &str) -> Self {
+        let mut joined = String::new();
+        let mut at = Vec::new();
+        for_each_word(text, |line, word| {
+            if !at.is_empty() {
+                joined.push(' ');
+            }
+            at.push((joined.len(), line));
+            joined.push_str(word);
+        });
+        Self { joined, at }
+    }
+
+    /// Every run of `length` words (1 or more), after its first word's line.
+    fn runs(&self, length: usize) -> impl Iterator<Item = (usize, &str)> {
+        self.at
+            .windows(length)
+            .enumerate()
+            .map(move |(first, run)| {
+                let (start, line) = run[0];
+                let end = self
+                    .at
+                    .get(first + length)
+                    .map_or(self.joined.len(), |&(next, _)| next - 1);
+                (line, &self.joined[start..end])
+            })
+    }
 }
 
 /// Each file under `dir` at any depth, shown as `shown/…`, into `out`; a
