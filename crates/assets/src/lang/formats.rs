@@ -2,7 +2,7 @@
 //! the other files of its folder and the source's screen text beside it.
 use crate::prelude::*;
 
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use super::{
     DATA_FILE, INFO_FILE, LangPack, NUMBERS_FILE, PackRules, PackSources, Source, SourceLang,
@@ -14,6 +14,7 @@ use crate::error::ContentError;
 use crate::font::{CellWidths, FontAtlasDef};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat, join};
 use crate::import_settings::is_settings_file;
+use crate::message::numbers::Numbers;
 
 impl AssetKind for LangPack {
     const NAME: &str = "language pack";
@@ -256,10 +257,8 @@ fn check_styles(
         Some((tag, numbers))
     };
     let shorter: Vec<_> = tag::ancestry(tag).skip(1).filter_map(read).collect();
-    let numbers = numbers::served(tag, |wanted| {
-        let read = shorter.iter().find(|(shorter, _)| *shorter == wanted);
-        let own = pack.numbers.as_ref().filter(|_| wanted == tag);
-        own.or(read.map(|(_, numbers)| numbers))
-    });
+    let mut by_tag: BTreeMap<&str, &Numbers> = shorter.iter().map(|(t, n)| (*t, n)).collect();
+    by_tag.extend(pack.numbers.as_ref().map(|own| (tag, own)));
+    let numbers = numbers::served(tag, |tag| by_tag.get(tag).copied());
     pack.check_styles(files, (tag, numbers), errors);
 }
