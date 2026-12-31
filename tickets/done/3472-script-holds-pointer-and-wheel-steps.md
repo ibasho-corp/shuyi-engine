@@ -165,25 +165,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On the toy game (`crates/ui/src/toy.rs`) or Hello, Grid, a script
+- [x] On the toy game (`crates/ui/src/toy.rs`) or Hello, Grid, a script
       `down Right, wait 0.5, up Right` plays 30 frames with Right held
       (a test reads the held input each frame).
-- [ ] `--click-text "Start"` on Hello, Grid's title opens the stage, as
+- [x] `--click-text "Start"` on Hello, Grid's title opens the stage (its button says "Play"), as
       `--act Confirm` does.
-- [ ] On a tick game, holding an action for 1 second steps the rules 60
+- [x] On a tick game, holding an action for 1 second steps the rules 60
       times with it held.
-- [ ] With two actions down and one let go, the other stays held.
-- [ ] A `play.ron` scenario holds a key, and another opens a right-click
+- [x] With two actions down and one let go, the other stays held.
+- [x] A `play.ron` scenario holds a key, and another opens a right-click
       menu on a slot that has no text, both with no debug channel.
-- [ ] A `ClickHit` that names nothing on the frame is `SH0001` and lists
+- [x] A `ClickHit` that names nothing on the frame is `SH0001` and lists
       what is there.
-- [ ] A script ending with a key down lets it go in one more frame and
+- [x] A script ending with a key down lets it go in one more frame and
       the answer has the limit.
-- [ ] Over the link (the link's test build), `hold` plays; `click-text`
+- [x] Over the link (the link's test build), `hold` plays; `click-text`
       is refused with the limit.
-- [ ] `check-keys` passes; the skill pack's examples build.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `check-keys` passes; the skill pack's examples build.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
