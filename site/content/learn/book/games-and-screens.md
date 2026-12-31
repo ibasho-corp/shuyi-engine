@@ -275,11 +275,11 @@ hasn't started half a second after it was asked for:
 In a test, `h.voice_length(seconds)` gives every clip that length, and `h.wait` steps past
 its end.
 
-A clip is fetched when it is asked for, so on a slow device (a web page, say) a line can be
-dropped as late. `ctx.preload_voices(lines)` names a script's lines in the order they will
-be said, and the next few are kept loaded. `ctx.keep_voices(lines)` names the few short
-lines that may be said at any moment (a shopkeeper's barks): all stay loaded until the
-screen names another set, and `ctx.keep_voices(&[])` lets them go. A screen may use both.
+A clip is fetched when it is asked for, so on a slow device a line can be dropped as late.
+`ctx.preload_voices(lines)` names a script's lines in the order they will be said, and the
+next few are kept loaded. `ctx.keep_voices(lines)` names the few short lines that may be
+said at any moment (a shopkeeper's barks): all stay loaded until the screen names another
+set, and `ctx.keep_voices(&[])` lets them go.
 
 ## Text by key
 
@@ -299,17 +299,17 @@ called its **text key**:
 placeholders: each `{name}` that `args` names, as in `&[("seeds", &seeds)]`, and each
 action's name, as `{Confirm}`, with the player's own key for it. `cargo shuyi lint`
 finds text written in code, once `shuyi.ron` has a `check_text` (a `grid` game's has).
-The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join`
-and `layout.arrows` are words the engine's own screens and help lines ask the game for.
+The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join` and `layout.arrows` are words
+the engine's screens and help lines ask for.
 
 A text can choose its words by a number ([chapter 3](@/learn/book/assets-and-formats.md)).
 With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
 `ctx.text_with("seeds.left", &[("n", &seeds)])` says "1 seed left" or "3 seeds left", and
-so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. A value of a
-type of your own goes in as `value.to_string()`. Every text may also choose by `device`,
+so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. A value of
+your own type goes in as `value.to_string()`. Every text may also choose by `device`,
 what the player pressed last (`keyboard`, `xbox`, `playdate`…), and by `target`, where
 the game runs. Text you already have, such as a tip's, is filled the same way by
-`ctx.fill_text(text, lang, args)`, with `lang` the language it is written in.
+`ctx.fill_text(text, lang, args)`, `lang` its language.
 
 {% newcomer(to="rust", topic="a tuple and `&[]`") %}
 `&[("seeds", &seeds)]` lends a list of pairs. `("seeds", &seeds)` is a
@@ -329,8 +329,8 @@ changed. `files/lang/ja/lang.ron` is `(name: "日本語", made_by: Machine)`, an
 ]
 ```
 
-The game starts in the player's system language if it has it, and `OptionRow::language()`
-in your options lets them pick. `cargo shuyi check` fails on a broken line and on a
+The game starts in the player's system language if it has it; `OptionRow::language()`
+lets them pick. `cargo shuyi check` fails on a broken line and on a
 letter the font lacks ([chapter 3](@/learn/book/assets-and-formats.md)), and `cargo shuyi
 lang-status ja` lists the texts missing or stale, which show in English. A game not
 written in English says so with `BasicGame::written_in`.
@@ -635,8 +635,8 @@ starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window
 console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
 player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
 fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
-seconds, at once in fullscreen, and returns as it moves or clicks. The API docs of
-`shuyi_ui` and `shuyi_app` have the details.
+seconds, at once in fullscreen, and returns as it moves or clicks. More: the API docs
+of `shuyi_ui` and `shuyi_app`.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 
