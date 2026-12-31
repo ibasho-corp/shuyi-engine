@@ -2136,6 +2136,23 @@ pin moves past its engine ticket:
 It also added notes to 2109 (game#1228), 2371, 2517, 2544
 (game#1240), 3011 and 3049 (game#1229).
 
+And on 2026-12-31, from an audit of what the game still writes for itself
+because the engine lacks it (Nick asked for it that day). 4649 and 4651 save
+the most lines and wait for nothing. 3840 and 3876 were widened by the same
+audit.
+
+| Ticket | What |
+| --- | --- |
+| 4649 | A test drives one screen with a rig, and `until` runs frames up to a condition |
+| 4650 | A snapshot of part of a frame, and one of its sprites alone |
+| 4651 | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
+| 4652 | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
+| 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
+| 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
+| 3892 | A data row's translatable text is declared once, for the source text and for the lookup |
+| 4901 | A game declares its own commands, and `cargo shuyi` parses, documents and runs them |
+| 4902 | One command moves a game to another engine release or commit, checks the move, and builds it on a local checkout |
+
 ### A frame cap
 
 Nick, 2026-10-19 ([`decisions.md`](decisions.md)): a game runs at most
@@ -2477,7 +2494,8 @@ and even then the request is questioned. Those releases are:
 
 - **0.2.0:** the ECS (2108 and the tickets that say *For 0.2.0*) and
   translation (4598, 4599 and 4641);
-- **0.3.0:** phones (4817 to 4823).
+- **0.3.0:** the new renderer (3325 to 3333), then phones (4817 to 4823)
+  ([`decisions.md`](decisions.md), D-2026-12-30.8).
 
 These Playdate and one-bit tickets, which no game asked for, moved out of
 the tables above to the milestone `Engine: Playdate`. In order:
