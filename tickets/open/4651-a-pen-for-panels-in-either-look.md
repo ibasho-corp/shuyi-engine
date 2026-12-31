@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -55,6 +55,12 @@ and comments.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Does the pen keep the last column inside the border free too? | default: yes, as a menu does, so a panel's text has the same air on both sides | settled by agent: ADR-0319 §5
+- Q2 [technical] What does `right` do with an `x` past the panel, or a text longer than its room? | default: `x` counts as the panel's side, and the text is cut with `…` | settled by agent: the doc comment of `PanelPen::right`
+- Q3 [technical] Who marks a focused row that can't be chosen, where both bars are one color? | default: `focus_row` itself, in the first column | settled by agent: ADR-0319 §4
 
 ## Scope
 
@@ -114,6 +120,12 @@ None.
 3. The pen, method by method, with a test in each look.
 4. An amendment to ADR-0289: a game's panels take the look too.
 5. The book's section on looks, and `skills/shuyi-screen`.
+
+## Progress
+
+- Steps 1 to 5 written: the pen (`widgets/pen.rs`), its tests, both
+  snapshots, ADR-0319, the book's snippet and section, the skill. Next: the
+  whole tests of the touched crates, clippy, the gates, the notes.
 
 ## Acceptance criteria
 

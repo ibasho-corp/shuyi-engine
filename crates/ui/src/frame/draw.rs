@@ -281,6 +281,9 @@ pub enum PanelKind {
     /// A menu widget's box (`widgets::menu::glyph::paint`; `paint_with`
     /// keeps the look its caller gives).
     Menu,
+    /// A panel of the game's own, opened with a
+    /// [`PanelPen`](crate::widgets::PanelPen).
+    Game,
 }
 
 /// The focused row of one of the engine's boxes, just painted as a bar of
