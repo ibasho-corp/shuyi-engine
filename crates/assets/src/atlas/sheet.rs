@@ -39,6 +39,9 @@ const FILE_NAME: &str = "sheet.ron";
 /// The pixels kept clear around each cut picture of a sheet read alone.
 const PADDING: u32 = 1;
 
+/// The padding at both of a page's edges.
+const MARGINS: u32 = 2 * PADDING;
+
 /// Whether the file at `path` is a sheet's.
 pub(crate) fn is_sheet(path: &str) -> bool {
     AssetPath::new(path).name().eq_ignore_ascii_case(FILE_NAME)
@@ -470,6 +473,7 @@ fn is_empty(image: &Image, rect: ImageRect) -> bool {
 /// `<sheet folder>/<name>`, with a pixel clear around each. An `atlas.ron`
 /// over the folder packs them beside the loose images instead.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct SheetRon {
     images: Formats,
     max_side: u32,
@@ -548,7 +552,7 @@ impl TextFormat for SheetRon {
             .unwrap_or(1);
         let limit = self.max_side.clamp(1, MAX_SIDE);
         let mut side = longest
-            .saturating_add(2 * PADDING)
+            .saturating_add(MARGINS)
             .checked_next_power_of_two()
             .unwrap_or(limit)
             .min(limit);
