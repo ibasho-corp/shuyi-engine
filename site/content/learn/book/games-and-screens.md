@@ -231,8 +231,8 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-`shuyi_ui::audio` keeps three things going over time, from the frame times a screen
-gives it: `SoundBed`, a looping sound under the music shared by every screen; `Rotation`,
+`shuyi::prelude::audio` has three things to keep sound going over time, from the frame times a screen
+gives them: `SoundBed`, a looping sound under the music shared by every screen; `Rotation`,
 a music pool's tracks taking turns with a quiet between; and `CueQueue`, sounds due after
 a delay.
 

@@ -177,7 +177,7 @@ None.
 ## Completion notes
 
 `shuyi_ui::audio` has `SoundBed`, `Rotation` (with `RotationTimes` and
-`RotationAsk`) and `CueQueue`, in `crates/ui/src/audio/{bed,rotation,cues}.rs`.
+`RotationAsk`) and `CueQueue`, also in `shuyi::prelude::audio`, in `crates/ui/src/audio/{bed,rotation,cues}.rs`.
 They only write requests into `AudioQueue`; the rules read nothing of them.
 Additions only, no break.
 
