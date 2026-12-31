@@ -231,23 +231,20 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-A quiet moment before the next track is the screen's to time: it asks for the next
-track when the moment is over.
+For a quiet moment before the next track, ask for it after the moment.
 
 A track can play an intro once and then go round part of itself: its cue in the audio
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
 the `LOOPSTART` and `LOOPLENGTH` tags many music tools write, and the cue wins where
 both say. `ctx.music_clock` follows it round. A backend that can only loop whole files
-plays the whole track, and the log says so once; the game needs nothing else for it.
+plays the whole track, and the log says so once.
 
 With the engine's own sound, `ctx.music_clock` counts from when the sound output takes the
 track, not from when it was asked for. A machine whose sound device has been quiet a while
 can take a second or more to wake, and plays the track from its start then: the clock waits
 with it, so a scene kept in time with the music stays in time, and so does
-`ctx.voice_playing()`. The game doesn't wait for the device meanwhile: its frames go on
-being drawn, a title screen's included, while the first sound loads. On a machine with no
-sound device the output still takes the track at once, unheard, the clock runs as if it
-were heard, and the log says once that the game runs silent.
+`ctx.voice_playing()`. The game's frames go on being drawn meanwhile. With no sound device
+the clock runs as if the track were heard, and the log says once that the game runs silent.
 
 A game can also make a sound while it runs, from samples rather than a file: a synth, a
 mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,
@@ -346,6 +343,11 @@ Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage rea
 file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.
+
+A question on a screen of its own is a `QuestionScreen`, which pops with the answer. At the
+first launch, push a `LanguageScreen` if `language::asks(ctx)`: it saves the player's pick,
+and marks a machine-made pack with its `language.machine_note`, as the options' language
+row does.
 
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,

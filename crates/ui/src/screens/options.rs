@@ -50,7 +50,7 @@ pub use view::{OptionsView, RowView, ValueView};
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
-use super::text_keys_help;
+use super::{language, text_keys_help};
 use crate::audio::MenuSound;
 use crate::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use crate::ctx::{Ctx, GameData};
@@ -266,9 +266,7 @@ impl<G: GameData> RowValue<G> {
     }
 
     /// A row of one of the names `values` gives, shown as written: `get`
-    /// says which it shows, `set` puts one in. A game that labels a
-    /// machine translation builds its own language row with it, on
-    /// [`Ctx::languages_offered`].
+    /// says which it shows, `set` puts one in.
     pub fn names(
         values: impl Fn(&Ctx<G>) -> Vec<String> + 'static,
         get: impl Fn(&Ctx<G>) -> usize + 'static,
@@ -502,33 +500,20 @@ impl<G: GameData> OptionRow<G> {
     /// Language ([`LANGUAGE_ROW`]): it steps through the languages the
     /// game offers, each by its own name ([`Ctx::languages_offered`]: the
     /// source, then the packs; the debug language only with debug tools),
-    /// shows the language in use (the first tag of its chain that is
+    /// a machine-made one with its pack's note
+    /// ([`MACHINE_NOTE`](crate::screens::language::MACHINE_NOTE)), shows the language in use (the first tag of its chain that is
     /// offered), and sets [`Settings::language`](crate::settings::Settings::language)
     /// as a preview: every screen changes at once, and Discard puts it
     /// back.
     pub fn language() -> Self {
         Self::new(
             LANGUAGE_ROW,
-            RowValue::<G>::names(
-                |ctx| {
-                    let offered = ctx.languages_offered().into_iter();
-                    offered.map(|(_, name)| name).collect()
-                },
-                |ctx| {
-                    let offered = ctx.languages_offered();
-                    let chain = ctx.game.lang().chain(&ctx.lang);
-                    chain
-                        .iter()
-                        .find_map(|tag| offered.iter().position(|(code, _)| code == tag))
-                        .unwrap_or(0)
-                },
-                |ctx, i| {
-                    let Some((code, _)) = ctx.languages_offered().into_iter().nth(i) else {
-                        return false;
-                    };
-                    ctx.preview_settings(|s| s.language = Some(code))
-                },
-            ),
+            RowValue::<G>::names(language::names, language::in_use, |ctx, i| {
+                let Some((code, _)) = ctx.languages_offered().into_iter().nth(i) else {
+                    return false;
+                };
+                ctx.preview_settings(|s| s.language = Some(code))
+            }),
         )
     }
 

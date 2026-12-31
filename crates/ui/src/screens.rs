@@ -3,16 +3,19 @@
 //! [`options`] screen, the player [`profiles`] screen, the pause menu
 //! and end of a run over a game's stage ([`run`]), the level select
 //! of a game with levels ([`levels`]), and every line of a message log
-//! ([`log_history`]). Each
+//! ([`log_history`]), one question on a screen of its own ([`question`])
+//! and which language to play in ([`language`]). Each
 //! says what it shows as plain data (a view) and a skin paints it
 //! (`glyph` for glyphs).
 
 pub mod key_bindings;
+pub mod language;
 pub mod layout_picker;
 pub mod levels;
 pub mod log_history;
 pub mod options;
 pub mod profiles;
+pub mod question;
 pub mod run;
 
 use core::ops::Range;
