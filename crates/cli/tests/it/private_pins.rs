@@ -265,7 +265,9 @@ fn steps_in<'a>(value: &'a serde_norway::Value, steps: &mut Vec<&'a serde_norway
         map.values().for_each(|value| steps_in(value, steps));
     }
     if let Some(items) = value.as_sequence() {
-        items.iter().for_each(|item| steps_in(item, steps));
+        for item in items {
+            steps_in(item, steps);
+        }
     }
 }
 

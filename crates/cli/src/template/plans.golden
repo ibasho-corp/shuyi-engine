@@ -115,7 +115,7 @@ cb07d49f2a162f85 scripts/setup-linux.sh
 5b56ab1485eea2f4 .github/workflows/private-fold.yml
 a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-0c17d5fc844e5d3e AGENTS.md
+8828ff43eee4d590 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 9dc5d1e7025c84d7 README.md
