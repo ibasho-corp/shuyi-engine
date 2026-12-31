@@ -948,10 +948,11 @@ reaches them:
   the build has. The font atlas stays a PNG.
 - **Sounds.** The audio manifest takes `.flac` and `.mp3` sound files
   beside `.ogg` and `.wav`, and `.flac` and `.mp3` tracks beside `.ogg`,
-  checking a track's `length_ms` against `audio::track_length_ms`. Every
+  checking a track's `length_ms` against `audio::track_length_ms`. A
   backend gets a FLAC or MP3 sound as a 16-bit WAV in memory:
   `audio::decode_to_wav`, which the shared player's
-  `Backend::load_sound_file` calls on every target. A file that doesn't
+  `Backend::load_sound_file` calls by default. `shuyi-app` decodes the file
+  with its mixer's decoder instead, to the same samples (ADR-0303). A file that doesn't
   decode is a warning and never reaches the backend, and a WAV is never
   over `audio::MAX_DECODED_BYTES` (256 MiB, about 25 minutes of stereo).
 - **Music.** `shuyi-app` streams a FLAC or MP3 track, never decoded
