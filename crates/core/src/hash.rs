@@ -42,6 +42,7 @@ const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
     serde::Deserialize,
 )]
 #[serde(transparent)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct StateHash(pub u64);
 
 impl fmt::Display for StateHash {

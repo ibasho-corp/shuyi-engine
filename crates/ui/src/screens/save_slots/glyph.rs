@@ -1,7 +1,7 @@
 //! The glyph look of the save slots screen: the console cleared, the title
 //! at the top, a row a slot, the message and the help line at the bottom,
 //! and an open question in a box over them
-//! ([`ask::glyph::paint_in`](crate::widgets::ask::glyph::paint_in)). A list
+//! ([`ask::glyph::paint_in`]). A list
 //! longer than the rows left scrolls, with `▲` and `▼` marks a click moves
 //! by. It records each row under [`ROWS_WIDGET`] by its place in the view,
 //! and the marks under [`SCROLL_WIDGET`]. Everything about the look lives
