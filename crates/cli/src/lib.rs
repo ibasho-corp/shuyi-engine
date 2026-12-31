@@ -1230,7 +1230,7 @@ pub fn clear_crate_env(command: &mut std::process::Command) -> &mut std::process
 
 fn web(project: &Project, args: &[String]) -> Outcome {
     let rules = project.part(&project.config.web, "web")?;
-    let options = match web::parse_args(rules, project.config.command(), args) {
+    let mut options = match web::parse_args(rules, project.config.command(), args) {
         Ok(options) => options,
         Err(e) => {
             eprintln!("{e}");
@@ -1241,7 +1241,14 @@ fn web(project: &Project, args: &[String]) -> Outcome {
         Some(notices) => notices::game_texts(&project.root, notices),
         None => Ok(Vec::new()),
     };
-    let result = game.and_then(|game| web::run(rules, &project.root, &options, &game));
+    // The music and voice an export ships, so a debug page plays the same.
+    let export = project.config.export.as_ref();
+    let beside = export.map_or(&[][..], |part| &part.beside);
+    let folders = export::web_folders::Folders::of(&project.root, rules, beside);
+    let result = game.and_then(|game| {
+        options.folders = folders.map_err(|e| e.message().to_owned())?;
+        web::run(rules, &project.root, &options, &game)
+    });
     Ok(match result {
         Ok(summary) => {
             println!("{summary}");
