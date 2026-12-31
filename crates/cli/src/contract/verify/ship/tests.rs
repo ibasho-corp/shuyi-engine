@@ -712,3 +712,18 @@ fn the_guide_prints_the_manifest_and_the_release_build_when_set() {
     );
     assert!(set.contains("web export (ship.web_release)"), "{set}");
 }
+
+#[test]
+fn the_web_part_fails_with_the_exports_own_words() {
+    let dir = folder("web-own", &play_with("web_release: true"));
+    let why = web(&Game(SHIPPED), &dir).unwrap_err();
+    assert!(!why.is_empty());
+    let input = VerifyInput {
+        complete: true,
+        ..VerifyInput::default()
+    };
+    let answer = super::super::verify(&Game(SHIPPED), &dir, &input);
+    let _ = fs::remove_dir_all(&dir);
+    let output = answer.result.unwrap();
+    assert_eq!(failed(&output), [("web", "SH2213")]);
+}
