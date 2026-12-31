@@ -714,10 +714,10 @@ fn the_guide_prints_the_manifest_and_the_release_build_when_set() {
 }
 
 #[test]
-fn the_web_part_fails_with_the_exports_own_words() {
+fn the_web_part_fails_where_the_game_cant_be_exported() {
     let dir = folder("web-own", &play_with("web_release: true"));
     let why = web(&Game(SHIPPED), &dir).unwrap_err();
-    assert!(!why.is_empty());
+    assert_ne!(why, "");
     let input = VerifyInput {
         complete: true,
         ..VerifyInput::default()
