@@ -1360,10 +1360,9 @@ fn description(op: Op, session: bool) -> &'static str {
         }
         (Op::Add, _) => {
             "Turn a module of the game's engine on (`module`: `physics` or `shuyi-physics`): its \
-             feature of `shuyi` in the game's Cargo.toml (it changes the project; a second call \
-             changes nothing), its skill copied into the game's skills, what it is for, an \
-             alternative already on, and any line the game's code still needs. `rules` writes the \
-             fenced `crates/rules` into a game without one."
+             feature of `shuyi` in Cargo.toml (a second call is a no-op), its skill copied, \
+             what it is for, alternatives on, lines the code still needs. `rules` \
+             writes `crates/rules`."
         }
         (Op::Run, _) => {
             "Start the game headless as its start options say, play a script of keys, pad \

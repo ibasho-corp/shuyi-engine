@@ -45,8 +45,7 @@ pub const BESIDE: &str = "beside-its-alternatives";
 #[non_exhaustive]
 pub struct AddInput {
     /// The module, by its crate's name with or without `shuyi-`
-    /// (`physics` or `shuyi-physics`), or `rules` for the game's rules
-    /// crate.
+    /// (`physics` or `shuyi-physics`), or `rules`.
     pub module: String,
 }
 

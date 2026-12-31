@@ -11,7 +11,7 @@
 51cb9552739426f2 .github/workflows/export.yml
 a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-e0dba8e72344c2a1 AGENTS.md
+cdcc267f416ff340 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 a67e51a23cb25b07 README.md
@@ -57,7 +57,7 @@ cb07d49f2a162f85 scripts/setup-linux.sh
 690ba812fb5da2d7 .github/workflows/playtest.yml
 a2b9a7702e699e4b .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-e0dba8e72344c2a1 AGENTS.md
+cdcc267f416ff340 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 02fb983e56e67874 Cargo.toml
 a67e51a23cb25b07 README.md
@@ -114,7 +114,7 @@ cb07d49f2a162f85 scripts/setup-linux.sh
 51cb9552739426f2 .github/workflows/export.yml
 a2b9a7702e699e4b .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-ae187c28fcc54a3d AGENTS.md
+a6f0effa7e18a58a AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 504013854386f9ac README.md
