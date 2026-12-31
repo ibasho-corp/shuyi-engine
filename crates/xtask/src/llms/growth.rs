@@ -1,171 +1,138 @@
-//! What a branch did to the text `llms-full.txt` is made from (ticket 3989,
-//! ADR-0291): the bytes each source gives the file, at the branch's base and
-//! in the checkout. The base's site is not built.
-//!
-//! A source is a page of Learn the file holds, counted without the passages
-//! and rows it leaves out and with the code its `snippet` shortcodes show,
-//! or a page that is made from another folder: a guide or a problem code,
-//! of which the file lists the title.
+//! `llms-full.txt` as a branch's base makes it (ticket 3989, ADR-0291): the
+//! base's Learn is written to a temporary folder and rendered as the
+//! checkout's is, so the two sizes count the same text. Zola doesn't run.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
 use super::{
-    CONTENT, LEARN, NOT_FOR_AGENTS, Page, SNIPPETS, anchored, arguments, call, for_agents,
-    left_out_folders, new_to, page, whole,
+    CONTENT, Facts, LEARN, SNIPPETS, Site, full_text, full_twins, listed, read_pages, sections,
+    urls,
 };
 use crate::context::thousands;
-use crate::pr_size::git;
-use crate::{api_text, book, pr_base};
+use crate::text_budget::Tree;
+use crate::{guides, pr_base, tries};
 
+/// The folders the file is made from.
+const FOLDERS: [&str; 6] = [
+    "site/content/learn",
+    SNIPPETS,
+    "site/data",
+    "site/tutorial",
+    CODES,
+    guides::GUIDES,
+];
 /// The problem codes' pages, which `site/errors.sh` puts in Learn.
-const CODES: &str = "crates/cli/errors/SH";
-/// The guides, which `cargo xtask site-data` puts in Learn.
-const GUIDES: &str = "docs/guides/";
-/// The guides' own page, which the file holds whole.
-const GUIDES_PAGE: &str = "docs/guides/README.md";
-/// How many sources an error names.
+const CODES: &str = "crates/cli/errors";
+/// How many pages an error names.
 const NAMED: usize = 3;
 
-/// The bytes each source gives the file, by its path from the root.
-pub(super) type Sources = BTreeMap<String, u64>;
-
-/// The sources at a branch's base and in its checkout.
-pub struct Growth {
-    pub(super) base: Sources,
-    pub(super) head: Sources,
+/// Learn where the checkout at `root` left `base`, with the pages that are
+/// made and not kept in git: the guides and the problem codes from the
+/// base's own files, and the how-to pages, which the file leaves out, as the
+/// checkout has them, for the links to them.
+pub fn learn_at(root: &Path, base: &str) -> Result<Tree, String> {
+    let rev = pr_base::pr_base(root, base)?;
+    let tree = Tree::at(root, &rev, &FOLDERS)?;
+    let learn = |root: &Path| root.join(CONTENT).join(LEARN);
+    let (now, before) = (learn(root), learn(tree.root()));
+    let copy = |folder: &str| {
+        let from = now.join(folder);
+        if from.is_dir() {
+            tries::copy_tree(&from, &before.join(folder)).map_err(|e| format!("{folder}: {e}"))
+        } else {
+            Ok(())
+        }
+    };
+    copy("how-to")?;
+    // Guides the base writes in a form this build can't read stay as the
+    // checkout has them.
+    if now.join("book/guides").is_dir()
+        && guides::write_site(tree.root(), &tree.root().join("site")).is_err()
+    {
+        copy("book/guides")?;
+    }
+    if let Ok(index) = fs::read_to_string(now.join("errors/_index.md")) {
+        write_codes(&tree.root().join(CODES), &before.join("errors"), &index)
+            .map_err(|e| format!("{CODES} at {base}: {e}"))?;
+    }
+    Ok(tree)
 }
 
-impl Growth {
-    /// The sources in the checkout at `root`, and where it left `base`.
-    pub fn since(root: &Path, base: &str) -> Result<Self, String> {
-        let base = pr_base::pr_base(root, base)?;
-        let learn = format!("{CONTENT}/{LEARN}");
-        let folders = ["--", learn.as_str(), "crates/cli/errors/", GUIDES];
-        let files = |args: &[&str]| -> Result<Vec<String>, String> {
-            let listed = git(root, &[args, &folders].concat())?;
-            Ok(listed.lines().map(str::to_owned).collect())
-        };
-        let before = files(&["ls-tree", "-r", "--name-only", &base])?;
-        let now = files(&["ls-files", "-co", "--exclude-standard"])?;
-        let changed: BTreeSet<String> = git(root, &["diff", "--name-only", &base, "--"])?
-            .lines()
-            .map(str::to_owned)
-            .collect();
-        let on_disk = |path: &str| fs::read_to_string(root.join(path)).ok();
-        let at_base = |path: &str| {
-            if changed.contains(path) {
-                git(root, &["show", &format!("{base}:{path}")]).ok()
-            } else {
-                on_disk(path)
-            }
-        };
-        Ok(Self {
-            base: sources(&before, &at_base),
-            head: sources(&now, &on_disk),
-        })
+/// Writes a page into `to` for each problem code in `codes`, and their
+/// section's own, `index`: the title alone, all that the file lists.
+fn write_codes(codes: &Path, to: &Path, index: &str) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    fs::write(to.join("_index.md"), index)?;
+    for entry in fs::read_dir(codes)? {
+        let path = entry?.path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if !name.starts_with("SH") {
+            continue;
+        }
+        let text = fs::read_to_string(&path)?;
+        let title = text.lines().next().unwrap_or_default();
+        let title = guides::toml_string(title.trim_start_matches("# "));
+        let page = format!("+++\ntitle = {title}\n+++\n");
+        fs::write(to.join(name.to_lowercase()), page)?;
+    }
+    Ok(())
+}
+
+/// What `llms-full.txt` weighs, and each page's part of it, by its file.
+pub(super) struct Weight {
+    pub(super) size: usize,
+    pub(super) pages: BTreeMap<String, usize>,
+}
+
+impl Weight {
+    /// Of the file `full`, made of `twins`.
+    pub(super) fn of(full: &str, twins: &[(String, String)]) -> Self {
+        let pages = twins.iter().map(|(file, text)| (file.clone(), text.len()));
+        Self {
+            size: full.len(),
+            pages: pages.collect(),
+        }
     }
 
-    /// What the file weighed at the base, from its `size` now.
-    pub(super) fn before(&self, size: u64) -> u64 {
-        let sum = |sources: &Sources| sources.values().sum::<u64>();
-        (size + sum(&self.base)).saturating_sub(sum(&self.head))
+    /// Of the file the Learn under `root` makes, for the site and the
+    /// commit of `facts`. Its errors are the base's, and its checks' to name.
+    pub(super) fn at(root: &Path, facts: &Facts) -> Self {
+        let (pages, _) = read_pages(root);
+        let sections = sections(&pages);
+        let site = Site {
+            base: &facts.base,
+            twins: &urls(&pages),
+        };
+        let twins = full_twins(&pages, &listed(&sections), &site, &root.join(SNIPPETS));
+        Self::of(&full_text(facts, &twins), &twins)
     }
 
-    /// The sources that grew the most, to trim, as an error names them:
-    /// empty when none did.
-    pub(super) fn grown(&self) -> String {
-        let mut grown: Vec<(u64, &str)> = self
-            .head
+    /// The pages that grew the most since `before`, to trim, as an error
+    /// names them: empty when none did.
+    pub(super) fn grown(&self, before: &Self) -> String {
+        let mut grown: Vec<(usize, &str)> = self
+            .pages
             .iter()
-            .map(|(path, now)| (now, self.base.get(path).unwrap_or(&0), path))
-            .filter(|(now, before, _)| now > before)
-            .map(|(now, before, path)| (now - before, path.as_str()))
+            .map(|(file, now)| {
+                let before = before.pages.get(file).unwrap_or(&0);
+                (now.saturating_sub(*before), file.as_str())
+            })
+            .filter(|(by, _)| *by > 0)
             .collect();
-        grown.sort_by_key(|(by, path)| (std::cmp::Reverse(*by), *path));
+        grown.sort_by_key(|(by, file)| (std::cmp::Reverse(*by), *file));
         let mut out = String::new();
-        for (i, (by, path)) in grown.iter().take(NAMED).enumerate() {
+        for (i, (by, file)) in grown.iter().take(NAMED).enumerate() {
             let before = if i == 0 { ": this branch grew " } else { ", " };
-            let _ = write!(out, "{before}{path} by {}", thousands(*by));
+            let _ = write!(out, "{before}{file} by {}", thousands(*by as u64));
         }
         if grown.len() > NAMED {
             let _ = write!(out, " and {} more", grown.len() - NAMED);
         }
         out
     }
-}
-
-/// What each of `files` gives the file, as `read` reads them.
-pub(super) fn sources(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Sources {
-    let text = |path: &str| read(path).map(|text| text.replace("\r\n", "\n"));
-    let content = format!("{CONTENT}/");
-    let mut pages = Vec::new();
-    let mut out = Sources::new();
-    for file in files {
-        if Path::new(file).extension().is_none_or(|ext| ext != "md") {
-            continue;
-        }
-        let Some(text) = text(file) else { continue };
-        if let Some(source) = file.strip_prefix(&content) {
-            pages.extend(page(source, file, &text).ok().flatten());
-        } else if file == GUIDES_PAGE {
-            out.insert(file.clone(), text.len() as u64);
-        } else if file.starts_with(CODES) || file.starts_with(GUIDES) {
-            let title = text.lines().next().unwrap_or_default();
-            out.insert(file.clone(), title.len() as u64);
-        }
-    }
-    let left_out = left_out_folders(&pages);
-    for page in pages.iter().filter(|page| for_agents(page, &left_out)) {
-        out.insert(page.file(), page_bytes(page, &text));
-    }
-    out
-}
-
-/// What `page` gives the file: its title and its text, without what is for
-/// a newcomer the file leaves out, and the code it shows.
-fn page_bytes(page: &Page, read: &dyn Fn(&str) -> Option<String>) -> u64 {
-    let shown = page.file();
-    let (parts, _) = book::parts(&shown, &page.body, page.body_line);
-    let mut bytes = page.title.len();
-    for part in parts {
-        let to = part.mark.as_ref().map(|mark| mark.to.as_str());
-        if to.is_some_and(|to| NOT_FOR_AGENTS.contains(&to)) {
-            continue;
-        }
-        let (text, _) = new_to::without_rows_for(&shown, part.text, &NOT_FOR_AGENTS);
-        bytes += text.len();
-        for after in text.split("{{").skip(1) {
-            bytes += match call(after, "}}") {
-                Some(Ok(call)) if call.name == "snippet" => {
-                    snippet_bytes(call.args, read).unwrap_or(0)
-                }
-                Some(Ok(call)) if call.name == "engine_terms" => {
-                    read(api_text::TERMS).map_or(0, |text| text.len())
-                }
-                _ => 0,
-            };
-        }
-    }
-    bytes as u64
-}
-
-/// The bytes of the lines a `snippet` shortcode shows; none when it names
-/// no file or anchor there is.
-fn snippet_bytes(args: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<usize> {
-    let args: BTreeMap<&str, &str> = arguments(args).ok()?.into_iter().collect();
-    let file = args.get("file")?;
-    let source = read(&match args.get("step") {
-        Some(step) => format!("site/tutorial/{step}/{file}"),
-        None => format!("{SNIPPETS}/{file}"),
-    })?;
-    let lines = match args.get("anchor") {
-        Some(anchor) => anchored(&source, anchor)?,
-        None => whole(&source),
-    };
-    Some(lines.iter().map(|line| line.len() + 1).sum())
 }
 
 #[cfg(test)]

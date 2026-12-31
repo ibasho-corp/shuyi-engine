@@ -11,15 +11,17 @@
 //! write. Bytes are counted with CRLF read as LF, so a checkout's line
 //! endings change nothing.
 
+#[cfg(feature = "engine")]
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
 
-#[cfg(feature = "engine")]
-use crate::template_lines;
 use crate::text_budget::{self, Base, Cap, Text, Verdict, Was};
+#[cfg(feature = "engine")]
+use crate::{adr_index, template_lines};
 use crate::{gates, generated};
 
 /// The budget, from the repository's root.
@@ -387,24 +389,24 @@ fn game(root: &Path, caps: &Game, base: &Base, outcome: &mut Outcome) {
         }
     };
     let game = format!("a new `{}` game", caps.template);
-    let mut agents = 0;
-    for path in GAME_AGENTS {
-        match files.get(path) {
-            Some(text) => agents += bytes(text),
-            None => outcome
-                .errors
-                .push(format!("{game}: no `{path}`, listed in {BUDGET}'s `game`")),
-        }
+    for path in GAME_AGENTS
+        .iter()
+        .filter(|path| !files.contains_key(**path))
+    {
+        outcome
+            .errors
+            .push(format!("{game}: no `{path}`, listed in {BUDGET}'s `game`"));
     }
+    let agents = agents_bytes(&files);
     let label = format!("{game}'s {}", GAME_AGENTS.join(" and "));
-    let was = |size, sources: &[String], cap: fn(&Game) -> u64| {
-        base.was(|read| {
-            let cap = base_budget(base).map(|b| cap(&b.game));
-            (size_before(root, size, sources, read), cap)
-        })
+    let was_agents = || match (base, agents_before(root, &caps.template)) {
+        // A template this build can't read excuses nothing.
+        (Base::At(_), Err(_)) => Was::Unknown,
+        (_, size) => base.was(|_| {
+            let cap = base_budget(base).map(|b| b.game.agents);
+            (size.unwrap_or(0), cap)
+        }),
     };
-    let sources = template_agents(&root.join("templates"), "templates");
-    let was_agents = || was(agents, &sources, |game| game.agents);
     check_cap(&label, agents, caps.agents, was_agents, outcome);
     let skills: Vec<(&String, u64)> = files
         .iter()
@@ -421,8 +423,18 @@ fn game(root: &Path, caps: &Game, base: &Base, outcome: &mut Outcome) {
         return;
     };
     let label = format!("{game}'s largest skill, `{largest}`");
-    let source = largest.replacen(GAME_SKILLS, "skills/", 1);
-    let was_skill = || was(*size, &[source], |game| game.largest_skill);
+    // The pack copies each skill's file as `skills/` has it.
+    let was_skill = || {
+        base.was(|read| {
+            let before = |path: &str| {
+                let text = read(&path.replacen(GAME_SKILLS, "skills/", 1));
+                text.map_or(0, |text| bytes(text.as_bytes()))
+            };
+            let largest = skills.iter().map(|(path, _)| before(path)).max();
+            let cap = base_budget(base).map(|b| b.game.largest_skill);
+            (largest.unwrap_or(0), cap)
+        })
+    };
     check_cap(&label, *size, caps.largest_skill, was_skill, outcome);
     let table = &mut outcome.table;
     let _ = writeln!(
@@ -446,33 +458,28 @@ fn game(root: &Path, caps: &Game, base: &Base, outcome: &mut Outcome) {
     );
 }
 
-/// What a game's text of `size` bytes, made from the files `sources`,
-/// weighed at the base `read` reads: `size` less what its sources grew by.
-/// The base's game is not made.
+/// The bytes of a game's [`GAME_AGENTS`] together, among its `files`.
 #[cfg(feature = "engine")]
-fn size_before(root: &Path, size: u64, sources: &[String], read: &text_budget::Read) -> u64 {
-    let (mut before, mut now) = (0, 0);
-    for path in sources {
-        before += read(path).map_or(0, |text| bytes(text.as_bytes()));
-        now += fs::read(root.join(path)).map_or(0, |text| bytes(&text));
-    }
-    (size + before).saturating_sub(now)
+fn agents_bytes(files: &BTreeMap<String, Vec<u8>>) -> u64 {
+    let texts = GAME_AGENTS.iter().filter_map(|path| files.get(*path));
+    texts.map(|text| bytes(text)).sum()
 }
 
-/// The `AGENTS.md` files under the template's folder `dir`, shown as `shown`.
+/// [`agents_bytes`] of the game the branch's base makes.
 #[cfg(feature = "engine")]
-fn template_agents(dir: &Path, shown: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let shown = format!("{shown}/{name}");
-        if entry.path().is_dir() {
-            found.extend(template_agents(&entry.path(), &shown));
-        } else if name == "AGENTS.md" {
-            found.push(shown);
-        }
-    }
-    found
+fn agents_before(root: &Path, name: &str) -> Result<u64, String> {
+    let rev = adr_index::guard_base(root)?.ok_or("no base")?;
+    let tree = text_budget::Tree::at(root, &rev, &["templates"])?;
+    agents_of(tree.root(), name)
+}
+
+/// [`agents_bytes`] of the game the templates under `root` make.
+#[cfg(feature = "engine")]
+fn agents_of(root: &Path, name: &str) -> Result<u64, String> {
+    let template = template_lines::template(root)?;
+    Ok(agents_bytes(&template_lines::composed(
+        root, &template, name,
+    )?))
 }
 
 /// The generated block of [`SKILL`] as [`gates::skill_table`] writes it.

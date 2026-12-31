@@ -166,6 +166,14 @@ pub struct Part<'a> {
 
 /// Every Learn page's marks, its old callouts, and the book's budget.
 pub fn run(root: &Path) -> budget::Found {
+    let (base, warning) = Base::of(root);
+    let mut found = run_on(root, &base);
+    found.warnings.extend(warning);
+    found
+}
+
+/// [`run`] on a branch from `base`.
+fn run_on(root: &Path, base: &Base) -> budget::Found {
     let mut files = Vec::new();
     if let Err(e) = markdown_under(&root.join(LEARN), &mut files) {
         return budget::Found {
@@ -196,15 +204,15 @@ pub fn run(root: &Path) -> budget::Found {
         }
     }
     errors.extend(check_pages(&pages));
-    let mut found = budget_problems(root, &pages);
+    let mut found = budget_problems(root, base, &pages);
     errors.append(&mut found.errors);
     found.errors = errors;
     found
 }
 
-/// The book's pages against [`budget::BUDGET`], read from `root`, and the
-/// branch's base.
-fn budget_problems(root: &Path, pages: &[(String, String)]) -> budget::Found {
+/// The book's pages against [`budget::BUDGET`], read from `root`, on a
+/// branch from `base`.
+fn budget_problems(root: &Path, base: &Base, pages: &[(String, String)]) -> budget::Found {
     let text = match fs::read_to_string(root.join(budget::BUDGET)) {
         Ok(text) => text,
         Err(e) => {
@@ -214,10 +222,7 @@ fn budget_problems(root: &Path, pages: &[(String, String)]) -> budget::Found {
             };
         }
     };
-    let (base, warning) = Base::of(root);
-    let mut found = budget::check(&text, &base, pages);
-    found.warnings.extend(warning);
-    found
+    budget::check(&text, base, pages)
 }
 
 /// What is wrong with `pages`, each its shown path and its whole text: each

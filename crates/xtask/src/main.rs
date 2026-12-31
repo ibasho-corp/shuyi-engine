@@ -1798,15 +1798,15 @@ fn llms(root: &Path, args: &[String]) -> ExitCode {
     };
     let date = llms::git_date(root);
     let base = options.base.as_deref();
-    let growth = match base.map(|base| llms::Growth::since(root, base)).transpose() {
-        Ok(growth) => growth,
+    let learn = match base.map(|base| llms::learn_at(root, base)).transpose() {
+        Ok(learn) => learn,
         Err(e) => return report("llms", &[e], &[]),
     };
     let env = llms::Env {
         date: &date,
         budget: llms::FULL_BUDGET_BYTES,
         margin: llms::FULL_MARGIN_BYTES,
-        growth,
+        learn_before: learn.as_ref().map(text_budget::Tree::root),
     };
     let outcome = llms::run(root, &options, &env);
     print_notes(&outcome.notes);

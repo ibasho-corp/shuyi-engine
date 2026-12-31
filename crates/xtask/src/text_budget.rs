@@ -9,7 +9,10 @@
 //! copy lacks ([`raises`]).
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::adr_index;
 use crate::context::thousands;
@@ -71,6 +74,57 @@ impl Base {
                 Was::At { size, cap }
             }
         }
+    }
+}
+
+/// Folders of the repository as a commit has them, written to a temporary
+/// folder that goes with this value: a text made from many files is made
+/// from it as it is from the checkout, and the two are compared.
+pub struct Tree(PathBuf);
+
+impl Tree {
+    /// The `folders` of the checkout at `root` that the commit `rev` has.
+    pub fn at(root: &Path, rev: &str, folders: &[&str]) -> Result<Self, String> {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("xtask-base-{}-{made}", std::process::id());
+        let tree = Self(std::env::temp_dir().join(name));
+        let _ = fs::remove_dir_all(&tree.0);
+        fs::create_dir_all(&tree.0).map_err(|e| format!("{}: {e}", tree.0.display()))?;
+        // An index of its own: the checkout's is left alone.
+        let index = tree.0.join(".index");
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(root)
+                .env("GIT_INDEX_FILE", &index)
+                .output()
+                .map_err(|e| format!("git: {e}"))?;
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let failed = || format!("git {}: {}", args.join(" "), stderr.trim());
+            output.status.success().then_some(()).ok_or_else(failed)
+        };
+        for folder in folders {
+            let held = format!("{rev}:{folder}");
+            if git(&["rev-parse", "--verify", "-q", &held]).is_ok() {
+                git(&["read-tree", &format!("--prefix={folder}/"), &held])?;
+            }
+        }
+        let prefix = format!("--prefix={}/", tree.0.to_string_lossy().replace('\\', "/"));
+        git(&["checkout-index", "-a", &prefix])?;
+        Ok(tree)
+    }
+
+    /// Its folder, laid out as the repository's root is.
+    pub fn root(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        // One left behind is in the system's temporary folder.
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

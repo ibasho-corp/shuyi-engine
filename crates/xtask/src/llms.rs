@@ -42,7 +42,8 @@ mod new_to;
 #[cfg(test)]
 mod tests;
 
-pub use growth::Growth;
+use growth::Weight;
+pub use growth::learn_at;
 
 /// The most `llms-full.txt` may weigh, in bytes: about 100 000 tokens at
 /// four bytes each. Raising it is a change in a PR, on purpose.
@@ -146,8 +147,8 @@ pub struct Env<'a> {
     pub budget: usize,
     /// How close under the budget it is held ([`FULL_MARGIN_BYTES`]).
     pub margin: usize,
-    /// What the branch did to Learn's sources; none with no base.
-    pub growth: Option<Growth>,
+    /// Learn as the branch's base has it ([`learn_at`]); none with no base.
+    pub learn_before: Option<&'a Path>,
 }
 
 /// What [`run`] found: what fails it, and what it prints.
@@ -200,20 +201,14 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
     let (pages, errors) = read_pages(root);
     out.errors.extend(errors);
     let sections = sections(&pages);
-    let listed: Vec<&Page> = sections
-        .iter()
-        .flat_map(|(section, pages)| std::iter::once(*section).chain(pages.iter().copied()))
-        .collect();
+    let listed = listed(&sections);
     if listed.is_empty() {
         out.errors.push(format!(
             "{CONTENT}/{LEARN}_index.md: no Learn section to list"
         ));
     }
 
-    let twins: BTreeMap<String, String> = pages
-        .iter()
-        .map(|page| (page.source.clone(), page.url.clone()))
-        .collect();
+    let twins = urls(&pages);
     let site = Site {
         base: &facts.base,
         twins: &twins,
@@ -229,9 +224,7 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
         texts.push(text);
     }
 
-    // The book's projects and the how-to pages: out of the full file.
-    let projects = left_out_folders(&pages);
-    let in_full = full_twins(&pages, &listed, &projects, &site, &snippets);
+    let in_full = full_twins(&pages, &listed, &site, &snippets);
     let full = full_text(&facts, &in_full);
     // A twin's error is already named at its twin; the full file has only
     // its own start to add.
@@ -245,7 +238,7 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
         in_full.len(),
         env.budget
     ));
-    match hold_full(full.len(), env) {
+    match hold_full(&Weight::of(&full, &in_full), &facts, env) {
         Verdict::Error(error) => out.errors.push(error),
         Verdict::Warning(warning) => out.warnings.push(warning),
         Verdict::Fine => {}
@@ -265,13 +258,15 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
     out
 }
 
-/// Holds `llms-full.txt`, of `size` bytes, to its budget less its margin:
-/// past that a branch that grew Learn's sources fails, and any other is
-/// warned ([`text_budget::hold`]).
-fn hold_full(size: usize, env: &Env) -> Verdict {
+/// Holds `llms-full.txt`, as the checkout weighs it, to its budget less its
+/// margin: past that a branch that grew it fails, and any other is warned
+/// ([`text_budget::hold`]).
+fn hold_full(now: &Weight, facts: &Facts, env: &Env) -> Verdict {
     let place = "FULL_BUDGET_BYTES in crates/xtask/src/llms.rs";
+    let size = now.size;
     let (shown, budget) = (thousands(size as u64), thousands(env.budget as u64));
     let cap = env.budget.saturating_sub(env.margin) as u64;
+    let before = env.learn_before.map(|root| Weight::at(root, facts));
     let text = Text {
         size: size as u64,
         cap,
@@ -288,14 +283,12 @@ fn hold_full(size: usize, env: &Env) -> Verdict {
         },
         fix: format!(
             "Shorten Learn{}, or raise the budget in a PR that says why.",
-            env.growth.as_ref().map_or_default(Growth::grown)
+            before.as_ref().map_or_default(|before| now.grown(before))
         ),
     };
-    text_budget::hold(&text, || match &env.growth {
-        // The base's file isn't built: it weighs less by what the sources
-        // grew by.
-        Some(growth) => Was::At {
-            size: growth.before(size as u64),
+    text_budget::hold(&text, || match &before {
+        Some(before) => Was::At {
+            size: before.size as u64,
             cap: Some(cap),
         },
         None => Was::NoBase,
@@ -326,7 +319,8 @@ fn for_agents(page: &Page, projects: &[&str]) -> bool {
     !in_project && !for_newcomer
 }
 
-/// The twins `llms-full.txt` holds, in `listed`'s order: each page's for
+/// The twins `llms-full.txt` holds, each after its page's file, in
+/// `listed`'s order: each page's for
 /// an agent ([`for_agents`]), without the passages for newcomers, and a
 /// lookup section's own page with the list of its pages in place of them
 /// ([`lookup_list`]). A twin's errors are named once, at its twin: these
@@ -334,10 +328,10 @@ fn for_agents(page: &Page, projects: &[&str]) -> bool {
 fn full_twins(
     pages: &[Page],
     listed: &[&Page],
-    projects: &[&str],
     site: &Site,
     snippets: &Path,
-) -> Vec<String> {
+) -> Vec<(String, String)> {
+    let projects = left_out_folders(pages);
     let lookups: Vec<&str> = pages
         .iter()
         .filter(|page| page.is_section && page.kind == Kind::Lookup)
@@ -345,13 +339,13 @@ fn full_twins(
         .collect();
     listed
         .iter()
-        .filter(|page| for_agents(page, projects) && !looked_up(page, &lookups))
+        .filter(|page| for_agents(page, &projects) && !looked_up(page, &lookups))
         .map(|page| {
             let mut text = twin(page, site, snippets, &NOT_FOR_AGENTS).0;
             if page.is_section && page.kind == Kind::Lookup {
                 text.push_str(&lookup_list(page, listed, site.base));
             }
-            text
+            (page.file(), text)
         })
         .collect()
 }
@@ -556,6 +550,22 @@ impl Page {
     fn file(&self) -> String {
         format!("{CONTENT}/{}", self.source)
     }
+}
+
+/// Each page's URL by its source, for the links between them.
+fn urls(pages: &[Page]) -> BTreeMap<String, String> {
+    pages
+        .iter()
+        .map(|page| (page.source.clone(), page.url.clone()))
+        .collect()
+}
+
+/// The pages of `sections` in `llms.txt`'s order, each section's own first.
+fn listed<'a>(sections: &[(&'a Page, Vec<&'a Page>)]) -> Vec<&'a Page> {
+    sections
+        .iter()
+        .flat_map(|(section, pages)| std::iter::once(*section).chain(pages.iter().copied()))
+        .collect()
 }
 
 /// Every page of Learn but the drafts, and every error reading them.
@@ -1296,7 +1306,7 @@ fn try_it(args: &str, snippets: &Path) -> Result<String, String> {
     let alts = [Some(one.alt.as_str()), one.after.as_deref()];
     for (file, alt) in tries::pictures(one).iter().zip(alts.into_iter().flatten()) {
         let path = format!("tutorial-tries/{name}/{file}");
-        if !site.join("static").join(&path).is_file() {
+        if no_picture(site, &path) {
             return Err(format!(
                 "try_it: site/static/{path} isn't there: run `cargo xtask tutorial-tries {name}`"
             ));
@@ -1308,6 +1318,14 @@ fn try_it(args: &str, snippets: &Path) -> Result<String, String> {
         out.push_str(TRY_RUST);
     }
     Ok(out.trim_end().to_owned())
+}
+
+/// Whether the site's folder `site` lacks the picture `path` its build would
+/// serve. The base's copy of Learn holds no `static/` at all ([`learn_at`]),
+/// and its pictures were checked before it merged.
+fn no_picture(site: &Path, path: &str) -> bool {
+    let pictures = site.join("static");
+    pictures.is_dir() && !pictures.join(path).is_file()
 }
 
 /// The `shot` shortcode (`site/templates/shortcodes/shot.html`, ticket
@@ -1336,7 +1354,7 @@ fn shot(args: &str, snippets: &Path) -> Result<String, String> {
         .ok_or_else(|| format!("shot: `{example}/{name}` has no `alt`"))?;
     let path = format!("shots/{example}/{name}.png");
     let site = snippets.parent().unwrap_or(snippets);
-    if !site.join("static").join(&path).is_file() {
+    if no_picture(site, &path) {
         return Err(format!(
             "shot: site/static/{path} isn't there: run `bash site/copy-shots.sh`, and `cargo shuyi \
              frame-png --shot {name}` in examples/{example}/ if it has no shots/{name}.png"
@@ -1548,7 +1566,7 @@ fn left_shortcodes(shown: &str, text: &str) -> Vec<String> {
 // -- the files --
 
 /// `llms-full.txt`: a line on what it is, then each twin, split by `---`.
-fn full_text(facts: &Facts, twins: &[String]) -> String {
+fn full_text(facts: &Facts, twins: &[(String, String)]) -> String {
     let mut out = format!(
         "# Shuyi Engine {}: every page of Learn\n\nFrom commit {} of {}. The list of them, and the \
          rest of the docs, are in {}llms.txt. It leaves out the book's projects, which teach people \
@@ -1561,7 +1579,7 @@ fn full_text(facts: &Facts, twins: &[String]) -> String {
          under it, each title linked to its page.\n",
         facts.version, facts.commit, facts.date, facts.base
     );
-    for twin in twins {
+    for (_, twin) in twins {
         out.push_str("\n---\n\n");
         out.push_str(twin);
     }

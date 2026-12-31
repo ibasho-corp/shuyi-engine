@@ -125,22 +125,17 @@ impl Fixture {
     }
 
     fn run_margin(&self, options: &Options, budget: usize, margin: usize) -> Outcome {
-        self.run_grown(options, budget, margin, None)
+        self.run_since(options, budget, margin, None)
     }
 
-    /// On a branch that grew the book's start by `by` bytes, or with no base.
-    fn run_grown(
+    /// On a branch from the Learn under `learn_before`, or with no base.
+    fn run_since(
         &self,
         options: &Options,
         budget: usize,
         margin: usize,
-        by: Option<u64>,
+        learn_before: Option<&Path>,
     ) -> Outcome {
-        let start = |bytes| [("learn/start.md".to_owned(), bytes)].into();
-        let growth = by.map(|by| Growth {
-            base: start(100),
-            head: start(100 + by),
-        });
         run(
             &self.root,
             options,
@@ -148,7 +143,7 @@ impl Fixture {
                 date: &fixed_date,
                 budget,
                 margin,
-                growth,
+                learn_before,
             },
         )
     }
@@ -820,9 +815,18 @@ fn the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it() {
         &format!("llms-full.txt: {size} bytes, about {} tokens", size / 4)
     ));
     let margin = 10;
-    let run = |budget, by| fixture.run_grown(&fixture.options(), budget, margin, by);
+    // The same Learn, and one with a page a byte shorter.
+    let same = Fixture::new("budget-same");
+    let shorter = Fixture::new("budget-shorter");
+    let start = "site/content/learn/book/start.md";
+    let text = fs::read_to_string(shorter.root.join(start)).unwrap();
+    put(&shorter.root, start, &text.replace("A garden:", "A garden"));
+    let run = |budget, before: Option<&Fixture>| {
+        let before = before.map(|fixture| fixture.root.as_path());
+        fixture.run_since(&fixture.options(), budget, margin, before)
+    };
     // At the margin: nothing to say, even to a PR that grew it.
-    let far = run(size + margin, Some(1));
+    let far = run(size + margin, Some(&shorter));
     assert!(far.errors.is_empty() && far.warnings.is_empty(), "{far:?}");
     let shown = thousands(size as u64);
     for (budget, says) in [
@@ -830,13 +834,13 @@ fn the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it() {
         (size, "0 under its budget of"),
         (size - 954, "over its budget of"),
     ] {
-        for by in [None, Some(0)] {
-            let left = run(budget, by);
+        for before in [None, Some(&same)] {
+            let left = run(budget, before);
             assert!(left.errors.is_empty(), "{left:?}");
             assert_eq!(left.warnings.len(), 1, "{left:?}");
             assert!(left.warnings[0].contains(says), "{left:?}");
         }
-        let grew = run(budget, Some(1));
+        let grew = run(budget, Some(&shorter));
         assert!(grew.warnings.is_empty(), "{grew:?}");
         assert_eq!(grew.errors.len(), 1, "{grew:?}");
         for part in [
@@ -844,7 +848,7 @@ fn the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it() {
             says,
             &thousands(budget as u64),
             &format!("it was {} bytes", thousands(size as u64 - 1)),
-            "this branch grew learn/start.md by 1",
+            "this branch grew site/content/learn/book/start.md by 1",
         ] {
             assert!(grew.errors[0].contains(part), "{part}: {grew:?}");
         }
@@ -1054,7 +1058,7 @@ fn a_commit_with_no_date_fails() {
             date: &|commit: &str| Err(format!("no commit {commit}")),
             budget: FULL_BUDGET_BYTES,
             margin: FULL_MARGIN_BYTES,
-            growth: None,
+            learn_before: None,
         },
     );
     assert_eq!(outcome.errors, [format!("no commit {COMMIT}")]);
@@ -1197,6 +1201,7 @@ fn a_shot_s_missing_file_alt_or_unknown_argument_fails() {
 #[test]
 fn the_fixture_s_twin_of_a_page_with_a_shot() {
     let fixture = Fixture::new("shot");
+    put(&fixture.root, "site/static/style.css", "");
     let page = "site/content/learn/book/later.md";
     let text = fs::read_to_string(fixture.root.join(page)).unwrap();
     let call = "{{ shot(example=\"hello-grid\", name=\"stage\", alt=\"The stage\", \

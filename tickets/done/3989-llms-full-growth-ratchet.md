@@ -78,9 +78,9 @@ None.
   read as LF.
 - **`llms-full.txt`** is built from the Learn pages, so the branch "changed
   it" when the Learn sources' total bytes (the pages, and the files the
-  copy scripts put into them) grew from the base to the head. Only what the
-  file holds of a source is counted: its text without the passages the file
-  leaves out, the lines its snippets show, a listed page's title. Inside the
+  copy scripts put into them) grew from the base to the head. As built: when
+  the file the base's Learn makes, rendered by the same code, is smaller.
+  Zola doesn't build the base's site. Inside the
   margin, such a PR fails, and names what to trim. The base's site is not
   built.
 - **A text over its cap that the PR shrank** passes with the warning, even
@@ -167,15 +167,15 @@ trims the file.
 
 Deviations:
 
-- **A source counts only for what the file holds of it**
-  (`crates/xtask/src/llms/growth.rs`), not its whole bytes. A passage for a
-  newcomer, a step of the project or a test beside a snippet is in a source and
-  not in the file, and would have failed a PR that adds nothing to it. The sums
-  are by page, which 4413's parts can add up.
-- **`touched` and `Changes` went** from `context.rs`. The rule compares sizes
-  at the base, so nothing asks which paths changed. A new game's text at the
-  base is its size now less what its `AGENTS.md` sources, or its largest
-  skill's, grew by: the base's game is not made.
+- **The base's file is made, not estimated from its sources' bytes**
+  (`crates/xtask/src/llms/growth.rs`): the base's Learn goes to a temporary
+  folder and the same code renders it, in about a second. A passage for a
+  newcomer, a step of the project, an anchor's name or a renamed page is in the
+  sources and not in the file, and would have failed a PR that adds nothing.
+  The sizes are by page, which 4413's parts can add up. A new game's
+  `AGENTS.md` files are weighed the same way (CodeRabbit's review of #1240).
+- **`touched` and `Changes` went** from `context.rs`: the rule compares sizes
+  at the base, so nothing asks which paths changed.
 - **`check-context`'s loose cap** (more than 5 % above its file) is a warning
   on every branch, as the Scope's *Under a cap is no error* says of all three.
 - **Two tests asserted the repository's own sizes**, so a race failed the

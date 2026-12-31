@@ -39,13 +39,14 @@ answered for every later raise.
    release. A base that can't be read excuses nothing: an error.
 2. **The base** is `adr_index::guard_base`'s: a PR's in CI, the merge base
    with `origin/main` by hand. `cargo xtask llms` takes it as `--base`.
-3. **`llms-full.txt` is held to its budget less its margin.** The base's
-   site is not built. `llms/growth.rs` sums what each source gives the file
-   on both sides: a page of Learn it holds, without the passages it leaves
-   out and with the lines its snippets show, and the title of a page it
-   lists. The base's file weighs less by the difference, and the error names
-   the pages that grew the most. The sums are kept by page, so a cap on some
-   of the pages is held by the same rule.
+3. **`llms-full.txt` is held to its budget less its margin**, and what the
+   base makes of it is made by the same code. `llms/growth.rs` writes the
+   base's Learn, snippets and tries to a temporary folder
+   (`text_budget::Tree`) and renders them as the checkout's are; Zola and the
+   copy scripts don't run. The two sizes count the same text, and the error
+   names the pages that grew the most. The sizes are kept by page, so a cap
+   on some of the pages is held by the same rule. A new game's `AGENTS.md`
+   files are weighed the same way, from the base's templates.
 4. **Under a cap is no error.** `check-book` notes the lower cap of a page
    10 % under its row's. `check-context` warns of a cap more than 5 % above
    its file, whoever changed it.
@@ -72,9 +73,10 @@ answered for every later raise.
 
 - **A merge queue, or an up-to-date rule.** Declined (decision of
   2026-11-28).
-- **Build the base's site and weigh its file.** Exact, and it costs the
-  `site` job a second build with its copy scripts.
-- **Sum the sources' whole files.** A passage for a newcomer, a project's
-  step or a test beside a snippet would fail a PR that adds nothing to the
-  file.
+- **Build the base's site with Zola.** It costs the `site` job a second
+  build with its copy scripts, and the file is made from the sources alone.
+- **Estimate the growth from the sources' bytes.** The first form of this
+  change. Each thing the renderer does (a snippet's anchors, a try, a
+  passage or a page left out, a rename) had to be done again in the
+  estimate, and a miss failed a PR that added nothing.
 - **Raise the caps.** It buys weeks, and the next race is the same.

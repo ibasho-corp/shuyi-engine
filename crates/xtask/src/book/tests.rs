@@ -945,7 +945,8 @@ fn check_book_reads_the_budget_from_a_book_folder() {
     fs::write(root.join(budget::BUDGET), BUDGET_100).unwrap();
     let (_, text) = chapter("a.md", 2, &words_of(120));
     fs::write(book.join("a.md"), text).unwrap();
-    let errors = run(&root).errors;
+    // The base is given: on a push to `main` there is none, and this warns.
+    let errors = run_on(&root, &Base::Unknown).errors;
     fs::remove_dir_all(&root).unwrap();
     assert!(
         has(&errors, "a.md: 120 words, over its cap of 100"),

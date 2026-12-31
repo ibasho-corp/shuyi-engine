@@ -193,23 +193,33 @@ fn a_raised_cap_or_total_needs_a_new_comment_line() {
     assert!(total[0].contains("`total` is raised from 500 to 600"));
 }
 
-/// A new game's text at the base is its text now, less what its sources
-/// grew by.
+/// A game's text is weighed as it is made: a part the game leaves out, or a
+/// folder of the template under a new name, changes nothing.
 #[cfg(feature = "engine")]
 #[test]
-fn a_games_text_is_counted_back_from_its_sources() {
+fn a_games_text_grows_only_by_what_the_game_holds() {
     let root = scratch("game");
-    write(
-        &root,
-        &[
-            ("templates/t/base/AGENTS.md", b"12345"),
-            ("templates/t/README.md", b"no"),
-        ],
-    );
-    let sources = template_agents(&root.join("templates"), "templates");
-    assert_eq!(sources, ["templates/t/base/AGENTS.md"]);
-    let read: text_budget::Read = Box::new(|_| Some("123".to_owned()));
-    assert_eq!(size_before(&root, 100, &sources, &read), 98);
+    let template = root.join("templates/shuyi-default");
+    crate::tries::copy_tree(&repo().join("templates"), &root.join("templates")).unwrap();
+    let before = agents_of(&root, "grid").unwrap();
+    assert!(before > 0);
+    let add = |path: &str| {
+        let text = fs::read_to_string(template.join(path)).unwrap();
+        fs::write(template.join(path), text + "More.\n").unwrap();
+    };
+    add("private-files/AGENTS.md");
+    assert_eq!(agents_of(&root, "grid").unwrap(), before);
+    fs::rename(template.join("base"), template.join("common")).unwrap();
+    let ron = fs::read_to_string(template.join("template.ron")).unwrap();
+    fs::write(
+        template.join("template.ron"),
+        ron.replace("\"base\"", "\"common\""),
+    )
+    .unwrap();
+    assert_eq!(agents_of(&root, "grid").unwrap(), before);
+    add("common/AGENTS.md");
+    assert_eq!(agents_of(&root, "grid").unwrap(), before + 6);
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
