@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3252 — A dialogue backlog, auto-advance and the lines that can come next
@@ -101,8 +101,8 @@ None.
   (`crates/ui/src/dialogue/player.rs`, line 607) copies the whole scene
   at each `@if <test>` passed while the backlog holds a clone.
 - `auto::VoiceClip` (`#[non_exhaustive]`, `VoiceClip::asked()`):
-  `ended_s(sounding: bool, dt) -> Option<f32>`, the seconds since the
-  clip ended. `None` while it sounds, or while it might still start: a
+  `ended_s(sounding: bool, dt, &AutoTimes) -> Option<f32>`, the seconds
+  since the clip ended. `None` while it sounds, or while it might still start: a
   clip never heard is waited for `AutoTimes::voice_wait_s` first.
 - `auto::AutoAdvance` (`#[non_exhaustive]`), built from `AutoTimes {
   after_voice_s, read_base_s, read_per_char_s, voice_wait_s }`
@@ -152,16 +152,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] After `jump(i)` to an entry before a reply, `seen()` holds nothing
+- [x] After `jump(i)` to an entry before a reply, `seen()` holds nothing
       past that reply (unit test).
-- [ ] `AutoAdvance::step` with a clip that never sounds fires
+- [x] `AutoAdvance::step` with a clip that never sounds fires
       `voice_wait_s + after_voice_s` after the page is revealed, and not
       before.
-- [ ] `coming_lines` at a choice of two replies gives each reply's first
+- [x] `coming_lines` at a choice of two replies gives each reply's first
       reaction line and nothing after.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
@@ -172,5 +172,35 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_ui::dialogue` gained `backlog` (`Backlog`, `Seen`) and `auto`
+(`AutoTimes`, `VoiceClip`, `AutoInput`, `AutoAdvance`), and
+`DialoguePlayer` gained `coming_lines`. The game's tests of its own
+versions are ported, with a property test that no reply is ever past the
+line on screen. The book's chapter 6 has a section with a talk that uses
+all of them, compiled and tested, its voice example now uses `VoiceClip`,
+and the `shuyi-dialogue` skill names them. No guide changes: this adds no
+direction, module or move.
+
+Deviations:
+- `VoiceClip::ended_s` also takes the `AutoTimes`: the wait for a clip
+  never heard is one of them, and a game may change it.
+- A clip never heard is waited for from the page being revealed, as the
+  acceptance says. The game counts from the clip being asked for, so there
+  a long page typed out with a missing clip goes as soon as it is typed.
+- At a choice, two replies with no reaction lead to the same line, and
+  `coming_lines` names it once.
+- `TextBox::is_last_page` is new: `AutoInput::last_page` needs it, and a
+  screen could only turn a copy of the box to find out.
+- The dialogue preview loads no voices, so it is unchanged (step 4).
+
+Read the game's `auto_advance.rs`, `dialogue/history/tests.rs` and
+`dialogue/tests/voice.rs` on its `main`: they check nothing this does
+otherwise, as their pages show at once.
+
+Skills: `shuyi-dialogue` names the three pieces; no schema, template, format or problem code changed
+
+Game: game#1413
+
+Follow-ups: none
+
+Coordinated: no message sent, as the course's conductor asked; 3811, 4132 and 4162 also change `games-and-screens.md` or `crates/ui`, in other sections, and whoever lands second merges

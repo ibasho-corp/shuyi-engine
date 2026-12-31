@@ -204,6 +204,11 @@ map) with a type that implements `Directive`: the parser hands it every
      `narration`, the replies as a `MenuView`, and a `WaitView` while a
      page waits), and `dialogue::text_box::glyph::paint` paints it in a
      `BoxPlace`. Tests of what is said read the view, not the cells.
+   - Never write a log, an auto mode or the voices' look-ahead by hand:
+     `dialogue::backlog::Backlog` keeps the lines seen and jumps back to
+     one, `dialogue::auto::AutoAdvance` says when a page goes on by
+     itself (after its voice, or its reading time), and
+     `player.coming_lines(3)` is what `ctx.preload_voices` takes.
    - The text the screen adds is the game's, by key: the speaker's name
      (`character.<id>` in `files/en.ron`) and the hint that goes on
      (`"talk.next": "{Confirm} next"`, which names the player's key).
