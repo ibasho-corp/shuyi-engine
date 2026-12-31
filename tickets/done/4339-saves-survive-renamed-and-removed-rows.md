@@ -156,6 +156,9 @@ loads the same; a kept file
 - The book's page was at its cap of words, so as many were cut from its
   first sections as the new one took.
 
+**Size:** about 1,350 counted lines, over half of them tests. It would split
+before `SavedRow` and `with_changes`, which were written and tested by then.
+
 **Wurmvor Idle** (`crates/rules/src` at 471db33, 2026-12-31; it has grown
 since *Context* was written). Once its rows are in `Table`s (3848's notes),
 this lets it delete:
