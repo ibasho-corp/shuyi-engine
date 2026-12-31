@@ -11,8 +11,8 @@
 //! its size. Graphics drivers take an OpenGL window whose client area is
 //! exactly the screen out of the desktop's composition: the desktop then
 //! holds an old frame of the game or none, and shows it as an overlay (the
-//! snipping tool, a notification, Alt+Tab) forces the window back. Measured
-//! in ticket 4647: a style other than a popup, or non-client rows past the
+//! snipping tool, a notification, Alt+Tab) forces the window back. As
+//! measured, a style other than a popup, or non-client rows past the
 //! screen, change nothing; a client area larger than the screen stays
 //! composed. So [`Composed`] makes the window [`BEYOND`] columns wider
 //! and cuts them off with a window region, and [`filled`] is what the game
@@ -282,7 +282,7 @@ mod tests {
         area(300, -1080, 1920, 1080),
     ];
 
-    /// The guard of ticket 4647: a popup of exactly the screen's size is
+    /// A popup of exactly the screen's size is
     /// what drivers take out of the desktop's composition.
     #[test]
     fn a_window_that_fills_the_screen_is_never_exactly_the_screen() {

@@ -1,6 +1,5 @@
 //! What the game draws into: the window, but for the columns a window that
-//! fills the screen has past it on Windows ([`win32`](super::win32),
-//! ticket 4647). Everything that asks how big the window is, or sets the
+//! fills the screen has past it on Windows ([`win32`](super::win32)). Everything that asks how big the window is, or sets the
 //! camera the window is drawn with, asks here, never macroquad's
 //! `screen_width`, `screen_height` and `set_default_camera`.
 

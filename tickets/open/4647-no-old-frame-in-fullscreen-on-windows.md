@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: done
+status: in-progress
 blocked_by: []
 nick_input: sign-off
-completed: 2026-12-31
+completed:
 ---
 
 # 4647 — No old frame in full screen on Windows
@@ -177,8 +177,7 @@ mend, if it can't reproduce the problem itself, and after it.
       composed one, both for a full-screen start and after a switch while
       playing.
 - [ ] If it held: a person saw no old frame, no flicker and no line at an
-      edge with Win+Shift+S, a notification and Alt+Tab. (not done: it
-      waits for Nick's sign-off, before the pull request merges)
+      edge with Win+Shift+S, a notification and Alt+Tab.
 - [x] If it held: a full-screen picture is the screen's size to the pixel,
       and a click in each corner reaches the cell drawn there.
 - [x] **Guard:** a test fails if the window's rectangle or style in full
@@ -267,3 +266,10 @@ Book: none, no public item changed
 Skills: none, no schema, template, format or problem code changed
 Coordinated: no peers told (the course's conductor asked for no messages)
 Follow-ups: none
+
+## Progress
+
+- Built, measured on both chips, documented and tested; the notes above are
+  complete. Left: Nick's sign-off. On his yes: tick the criterion of what a
+  person saw, delete this section, set `status: done` and `completed:`, and
+  move this file to `tickets/done/`.
