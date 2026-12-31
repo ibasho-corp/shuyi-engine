@@ -158,8 +158,7 @@ renamed or lost, to tell the player.
 
 ## When a file is wrong
 
-A broken file should never crash a game, or be half read. A format says where each
-problem is, and the tools say how to fix it. These are messages from
+A broken file never crashes a game, and is never half read. These are messages from
 Moon Garden's `garden.ron`. `cargo shuyi explain SH2001` prints the page of that
 **problem code**.
 
@@ -200,9 +199,8 @@ And no file at all:
 help[SH2003]: add the file at that path, or fix the name that asks for it
 ```
 
-A letter the font atlas can't draw, `Łódź` in `en.ron`. The text is checked against the
-atlas once every file loads, and a language keeps its text by key, so the message names
-the key, not a line:
+A letter the font atlas can't draw, `Łódź` in `en.ron`. The message names the text's key,
+not a line:
 
 ```text
   en: 'Ł' (U+0141) isn't in the font atlas (title.subtitle); remake the atlas with font-atlas from a font that has it
@@ -211,8 +209,7 @@ the key, not a line:
 `cargo shuyi font-atlas files-src/ter-u16n.bdf crates/game/files/font` remakes it: it
 runs the game, and keeps every character its text uses that the font has.
 
-Most pixel fonts come as a TTF or an OTF instead. `font-atlas` reads one too, drawn at
-the size you give in pixels per em, `--px`, the size the font was made for:
+It reads a TTF or an OTF too, drawn at `--px`, the pixels per em the font was made for:
 
 ```text
 cargo shuyi font-atlas --px 8 files-src/my-pixel-font.ttf crates/game/files/font
@@ -220,15 +217,15 @@ cargo shuyi font-atlas --px 8 files-src/my-pixel-font.ttf crates/game/files/font
 
 Each cell is the widest advance of the glyphs the atlas keeps by the font's line, unless
 `--cell 8x16` pins it. A glyph that reaches past its cell is cut, and the summary names
-it. A pixel half covered or more is drawn, the rest left clear. The atlas is made once,
-at that size, and the game checks it in: no font file is read while the game runs.
+it. A pixel half covered or more is drawn. No font file is read while the game
+runs.
 
-A *proportional* font, each glyph its own width, is for text off the grid: a score or a
-title anywhere on the screen. The engine reads one as a `ProportionalFont`, from its RON
+A *proportional* font, each glyph its own width, is for text off the grid, such as a
+score. The engine reads one as a `ProportionalFont`, from its RON
 form or a BMFont (`.fnt`) as it is, and a `FontTable` holds the game's by id, each with
 its pages from the image table. `GlyphBuffer::add_text` draws a string in one at any
 pixel, wrapped to a width, with an outline and a shadow: a *text run*, ordinary sprites
-that every painter draws, and one line in the frame's snapshot. `text-font` bakes one from
+and one line in the frame's snapshot. `text-font` bakes one from
 a TTF or OTF:
 
 ```text
@@ -280,7 +277,7 @@ A pack's `lang.ron` also lists the pages of the letter grid a name is spelled on
 player has no keyboard (`name_grid`): `[Latin, Accented]` for French (A to Z, then `À` to
 `ÿ`), or its own letters, one string a row (`Rows(["あいうえお", "かきくけこ"])`). Without
 one the grid has a single `Latin` page. A name typed on a keyboard takes any letter the
-font draws, so "Zoë" and "José" need no page of their own.
+font draws.
 
 The source language has no `lang.ron`: a game written in Chinese says the same in its
 code, where it declares the source:
@@ -308,8 +305,8 @@ The checks that keep text to a length count so too, once they have the atlas's w
 measured in its language: `source.widths(&CellWidths::of(&atlas))`, or
 `lang.widths(code, &base)` for any language.
 
-A text can choose its words by a number or a value. It is a **message**, written as
-translators and their tools know it, ICU MessageFormat's plural and select:
+A text that chooses its words by a number or a value is a **message**, in ICU
+MessageFormat's plural and select:
 
 ```ron
 "seeds.left": "{n, plural, =0 {No seeds left} one {# seed left} other {# seeds left}}",
