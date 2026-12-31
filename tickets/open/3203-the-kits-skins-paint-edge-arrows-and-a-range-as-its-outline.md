@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -55,6 +55,12 @@ Amended 2026-12-22 (audit): the outline skips a tile about to change, as
 
 None.
 
+## Open questions
+
+- Q1 [technical] Do a sprite skin's `foot_px` pixels count in the art or on the console? | default: in the art, zoomed with it, as the game's HP bar is | settled by agent: *Scope*, `EdgeMarks`
+- Q2 [technical] Does the sprite skin's glyph ground paint `style.outline`? | default: no, its ground is always the plain style; only `edges` is read | settled by doc: crates/ui/src/grid/glyph.rs:53
+- Q3 [technical] Does an outline follow a range's spread? | default: yes, a tile not yet reached has no line, as `RangeShow::overlays` | settled by agent: *Scope*, `RangeOutline`
+
 ## Scope
 
 **In:**
@@ -79,13 +85,14 @@ None.
   boxes: [ImageRect; 4], inset_px: i32, show: EdgeShow)`. With terrain
   tiles, each arrow is a `Layer::Over` sprite (`inset_px` of the art in
   from the view's edge, centered along it, above the glyph skin's
-  `foot_px`), zoomed, clipped to the grid's bounds, at `strength` as its
-  opacity. On the glyph ground it paints its `glyph`'s `style.edges`.
+  `foot_px`, counted in the art's pixels), zoomed, clipped to the grid's
+  bounds and to above that foot, at `strength` as its opacity. On the glyph ground it paints its `glyph`'s `style.edges`.
 - `GlyphStyle.outline: Option<RangeOutline>`, with `RangeOutline {
   ranges: &'static [RangeName], px: i32 }`. It is painted as
   `Layer::Under` overlays after the tiles, in `looks.range(kind)`, and
   never at the view's edge. Each listed range is drawn on its own,
-  whatever the `RangeLook`.
+  whatever the `RangeLook`. A tile the range's spread hasn't reached has
+  no line yet.
 - **Additive:** `GlyphStyle` gains two fields, `None` in
   `GlyphStyle::PLAIN`, each with a `const fn with_<field>` (**from 2082
   (done):** `GlyphStyle` is `#[non_exhaustive]`, kind 2 of ADR-0039).
@@ -145,6 +152,10 @@ the same PR takes `RangeOutline`. Name it in game#1213.
 - Property: each skin paints only its area with `more` and an outline
   set.
 - Snapshot: the glyph skin with arrows and an outlined range.
+
+## Progress
+
+- Branch and ticket set up. Next: `edge_tiles`, `EdgeShow`, the glyph arrows and the outline.
 
 ## Completion notes
 
