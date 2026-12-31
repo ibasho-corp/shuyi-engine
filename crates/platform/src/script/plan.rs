@@ -349,14 +349,7 @@ impl Planner {
             Step::PadDown(script) | Step::PadUp(script) => {
                 self.buttons_held(script, pad, matches!(step, Step::PadDown(_)))?;
             }
-            Step::ActDown(name) => {
-                let (downs, ups) = events_of(act(name)?, pad);
-                let held = Held::Act(name.clone());
-                if !self.down.contains(&held) {
-                    self.pending.extend(downs);
-                    self.releases.push((held, ups));
-                }
-            }
+            Step::ActDown(name) => self.action_held(name, events_of(act(name)?, pad)),
             Step::ActUp(name) => self.let_go(&Held::Act(name.clone())),
             Step::PointerDown => {
                 self.releases.retain(|(h, _)| *h != Held::Pointer);
@@ -370,23 +363,18 @@ impl Planner {
             }
             Step::Hold {
                 keys,
-                pad: buttons_held,
+                pad: held,
                 act: name,
                 seconds,
             } => {
-                let (downs, ups) = if !keys.is_empty() {
+                let events = if !keys.is_empty() {
                     key_events(keys)?
-                } else if !buttons_held.is_empty() {
-                    button_events(buttons_held, pad)?
+                } else if !held.is_empty() {
+                    button_events(held, pad)?
                 } else {
                     events_of(act(name)?, pad)
                 };
-                out.push(Planned::Events(downs));
-                let n = wait_frames(*seconds).max(1);
-                if n > 1 {
-                    out.push(Planned::Idle(n - 1));
-                }
-                out.push(Planned::Events(ups));
+                out = hold_frames(events, *seconds);
             }
             Step::Point { x, y } => {
                 self.inside("point", *x, *y)?;
@@ -464,6 +452,15 @@ impl Planner {
             }
         }
         Ok(())
+    }
+
+    /// The action `name`, pressed by `downs`, left down for the next frame.
+    fn action_held(&mut self, name: &str, (downs, ups): (Vec<RawInputEvent>, Vec<RawInputEvent>)) {
+        let held = Held::Act(name.to_owned());
+        if !self.down.contains(&held) {
+            self.pending.extend(downs);
+            self.releases.push((held, ups));
+        }
     }
 
     /// `frames` with what was left for them in their first.
@@ -594,6 +591,20 @@ fn button_events(
             .map(|&b| RawInputEvent::PadUp(b, SCRIPT_PAD))
             .collect(),
     ))
+}
+
+/// A hold's frames: down in one, that long, and up in the next.
+fn hold_frames(
+    (downs, ups): (Vec<RawInputEvent>, Vec<RawInputEvent>),
+    seconds: f32,
+) -> Vec<Planned> {
+    let mut out = vec![Planned::Events(downs)];
+    let n = wait_frames(seconds).max(1);
+    if n > 1 {
+        out.push(Planned::Idle(n - 1));
+    }
+    out.push(Planned::Events(ups));
+    out
 }
 
 /// The events that press `press` and those that let it go.
