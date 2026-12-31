@@ -1,6 +1,7 @@
 //! The card: its view's states, what presses it, and its glyph look
 //! (ticket 4130).
 
+use shuyi_assets::keymap::UiAction;
 use shuyi_assets::keymap::sample::Action;
 
 use super::*;

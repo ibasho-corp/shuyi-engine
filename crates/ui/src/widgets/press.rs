@@ -156,3 +156,99 @@ impl Pressable {
         })
     }
 }
+
+/// The methods a button and a card have alike, written once: `$widget<T>`
+/// is a struct with a `value: T` and a [`Pressable`] `state`.
+macro_rules! pressable_methods {
+    ($widget:ident, $noun:literal) => {
+        impl<T> $widget<T> {
+            #[doc = concat!("What a ", $noun, " reacts to ([`handle`](Self::handle)), for the screen")]
+            /// that shows it to declare
+            /// ([`Screen::actions`](crate::screen::Screen::actions)).
+            pub const ACTIONS: &[shuyi_assets::keymap::UiAction] =
+                &[shuyi_assets::keymap::UiAction::Confirm];
+
+            #[doc = concat!("The same ", $noun, ", enabled or not.")]
+            #[must_use]
+            pub fn with_enabled(mut self, enabled: bool) -> Self {
+                self.state.enabled = enabled;
+                self
+            }
+
+            #[doc = concat!("The same ", $noun, ", with the focus or without.")]
+            #[must_use]
+            pub fn with_focus(mut self, focused: bool) -> Self {
+                self.state.focused = focused;
+                self
+            }
+
+            #[doc = concat!("The same ", $noun, " under the widget key `key` (0 by default).")]
+            #[must_use]
+            pub fn keyed(mut self, key: WidgetKey) -> Self {
+                self.state.widget = key;
+                self
+            }
+
+            /// Enables or disables it.
+            pub fn set_enabled(&mut self, enabled: bool) {
+                self.state.enabled = enabled;
+            }
+
+            /// Gives it the focus or takes it: the screen moves the focus.
+            pub fn set_focus(&mut self, focused: bool) {
+                self.state.focused = focused;
+            }
+
+            /// Its widget key.
+            pub fn widget(&self) -> WidgetKey {
+                self.state.widget
+            }
+        }
+
+        impl<T: Clone> $widget<T> {
+            #[doc = concat!("One action: Confirm presses an enabled ", $noun, " that has the focus.")]
+            pub fn handle<A: shuyi_assets::keymap::ActionSet>(
+                &mut self,
+                action: A,
+            ) -> Option<Press<T>> {
+                self.state.press(self.state.confirm(action), &self.value)
+            }
+
+            /// [`handle`](Self::handle), playing Select for a press and Denied
+            #[doc = concat!("for a Confirm on a disabled ", $noun, ".")]
+            pub fn handle_with_sound<A: shuyi_assets::keymap::ActionSet, V>(
+                &mut self,
+                action: A,
+                audio: &mut AudioQueue<V>,
+            ) -> Option<Press<T>> {
+                let tried = self.state.confirm(action);
+                self.state.sound(tried, audio);
+                self.state.press(tried, &self.value)
+            }
+
+            /// Takes this frame's pointer
+            /// ([`FrameInput::pointer`](crate::input::FrameInput::pointer)),
+            /// beside the actions: it keeps the hover and the press for the
+            #[doc = concat!("view, and a click on an enabled ", $noun, " presses it, with the")]
+            /// actions held ([`Press::held`]).
+            pub fn point(&mut self, pointer: Option<&PointerInput>) -> Option<Press<T>> {
+                let tried = self.state.point(pointer);
+                self.state.press(tried, &self.value)
+            }
+
+            /// [`point`](Self::point), playing Select for a press and Denied
+            #[doc = concat!("for a click on a disabled ", $noun, ".")]
+            pub fn point_with_sound<V>(
+                &mut self,
+                pointer: Option<&PointerInput>,
+                audio: &mut AudioQueue<V>,
+            ) -> Option<Press<T>> {
+                let tried = self.state.point(pointer);
+                self.state.sound(tried, audio);
+                self.state.press(tried, &self.value)
+            }
+        }
+    };
+}
+
+pub(super) use pressable_methods;

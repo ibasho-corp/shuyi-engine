@@ -2,6 +2,7 @@
 //! (ticket 4130).
 
 use shuyi_assets::image::{ImageRect, Picture};
+use shuyi_assets::keymap::UiAction;
 use shuyi_assets::keymap::sample::Action;
 
 use super::*;

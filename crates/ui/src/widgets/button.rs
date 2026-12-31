@@ -20,9 +20,8 @@ mod contract;
 pub mod glyph;
 
 use shuyi_assets::image::Picture;
-use shuyi_assets::keymap::{ActionSet, UiAction};
 
-use super::press::{Press, Pressable};
+use super::press::{Press, Pressable, pressable_methods};
 use crate::audio::AudioQueue;
 use crate::frame::hit::WidgetKey;
 use crate::input::pointer::PointerInput;
@@ -105,11 +104,6 @@ impl Button {
 }
 
 impl<T> Button<T> {
-    /// What a button reacts to ([`handle`](Self::handle)), for the screen
-    /// that shows it to declare
-    /// ([`Screen::actions`](crate::screen::Screen::actions)).
-    pub const ACTIONS: &[UiAction] = &[UiAction::Confirm];
-
     /// The same button standing for `value`.
     #[must_use]
     pub fn with_value<U>(self, value: U) -> Button<U> {
@@ -136,42 +130,6 @@ impl<T> Button<T> {
         self
     }
 
-    /// The same button, enabled or not.
-    #[must_use]
-    pub fn with_enabled(mut self, enabled: bool) -> Self {
-        self.state.enabled = enabled;
-        self
-    }
-
-    /// The same button, with the focus or without.
-    #[must_use]
-    pub fn with_focus(mut self, focused: bool) -> Self {
-        self.state.focused = focused;
-        self
-    }
-
-    /// The same button under the widget key `key` (0 by default).
-    #[must_use]
-    pub fn keyed(mut self, key: WidgetKey) -> Self {
-        self.state.widget = key;
-        self
-    }
-
-    /// Enables or disables it.
-    pub fn set_enabled(&mut self, enabled: bool) {
-        self.state.enabled = enabled;
-    }
-
-    /// Gives it the focus or takes it: the screen moves the focus.
-    pub fn set_focus(&mut self, focused: bool) {
-        self.state.focused = focused;
-    }
-
-    /// Its widget key.
-    pub fn widget(&self) -> WidgetKey {
-        self.state.widget
-    }
-
     /// What it shows.
     pub fn view(&self) -> ButtonView {
         ButtonView {
@@ -186,45 +144,7 @@ impl<T> Button<T> {
     }
 }
 
-impl<T: Clone> Button<T> {
-    /// One action: Confirm presses an enabled button that has the focus.
-    pub fn handle<A: ActionSet>(&mut self, action: A) -> Option<Press<T>> {
-        self.state.press(self.state.confirm(action), &self.value)
-    }
-
-    /// [`handle`](Self::handle), playing Select for a press and Denied for
-    /// a Confirm on a disabled button.
-    pub fn handle_with_sound<A: ActionSet, V>(
-        &mut self,
-        action: A,
-        audio: &mut AudioQueue<V>,
-    ) -> Option<Press<T>> {
-        let tried = self.state.confirm(action);
-        self.state.sound(tried, audio);
-        self.state.press(tried, &self.value)
-    }
-
-    /// Takes this frame's pointer
-    /// ([`FrameInput::pointer`](crate::input::FrameInput::pointer)), beside
-    /// the actions: it keeps the hover and the press for the view, and a
-    /// click on an enabled button presses it.
-    pub fn point(&mut self, pointer: Option<&PointerInput>) -> Option<Press<T>> {
-        let tried = self.state.point(pointer);
-        self.state.press(tried, &self.value)
-    }
-
-    /// [`point`](Self::point), playing Select for a press and Denied for a
-    /// click on a disabled button.
-    pub fn point_with_sound<V>(
-        &mut self,
-        pointer: Option<&PointerInput>,
-        audio: &mut AudioQueue<V>,
-    ) -> Option<Press<T>> {
-        let tried = self.state.point(pointer);
-        self.state.sound(tried, audio);
-        self.state.press(tried, &self.value)
-    }
-}
+pressable_methods!(Button, "button");
 
 #[cfg(test)]
 mod tests;
