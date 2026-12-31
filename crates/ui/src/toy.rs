@@ -403,6 +403,10 @@ fn track(cue: &str) -> MusicCue {
     MusicCue::new(format!("{cue}.ogg"), 10_000, CreditRef::Own)
 }
 
+/// The language the voices are wanted in, from the settings and the
+/// language text is shown in ([`Toy::voice_lang`]).
+pub type VoiceLangHook = fn(&Settings<Prefs>, &LangCode) -> Option<LangCode>;
+
 /// The toy's game data and state.
 #[derive(Debug)]
 pub struct Toy {
@@ -418,6 +422,9 @@ pub struct Toy {
     pub dialogue: DialogueTable,
     /// Which clip a voiced line plays.
     pub voice: Voice,
+    /// The language it wants its voices in ([`GameData::voice_lang`]): it
+    /// names none, until a test does.
+    pub voice_lang: VoiceLangHook,
     /// What [`GameData::apply_settings`] was told, oldest first: the speed
     /// now, and before (`None` when they were loaded).
     pub applied: Vec<(u8, Option<u8>)>,
@@ -745,6 +752,7 @@ impl Toy {
             night: palette(20),
             dialogue,
             voice: Voice::Only,
+            voice_lang: |_, _| None,
             applied: Vec::new(),
             old_keys: Vec::new(),
             default_layout: None,
@@ -987,6 +995,10 @@ impl GameData for Toy {
 
     fn voice_variant(&self) -> Voice {
         self.voice
+    }
+
+    fn voice_lang(&self, now: &Settings<Prefs>, shown: &LangCode) -> Option<LangCode> {
+        (self.voice_lang)(now, shown)
     }
 
     fn voices(&self, manifest: &str) -> Result<Playable<Voice>, String> {

@@ -488,6 +488,18 @@ The sound device:
   plays, so two sound at once in a crossfade, each at its own gain
   (ADR-0054). It is called every frame, with nothing to play
   too;
+- the voices' folder is the backend's to find. A game may name the
+  language it wants its voices in (`GameData::voice_lang`, from its settings
+  and the language its text is in), and may change its mind while it runs.
+  Between frames, once the game has loaded, compare `ctx.voice_lang()` with
+  the last answer (`None` at first: the one folder the game gave, whose
+  manifest its `Setup` had). When it differs, read that language's folder, or
+  a wider language's (`pt` for `pt-BR`), never the source language's unless
+  it is the one named; hand its manifest over with
+  `App::set_voice_manifest`, `None` when there is no folder or it isn't
+  read yet, and say nothing about a missing one. The shared player plays from
+  the folder after `Player::set_voice_dir`, which stops the voice and frees
+  its clips. `shuyi-app`'s is `crates/app/src/voice_folder.rs`;
 - `stop_all()`: the game quit: stop the music, the voice and the sounds
   started with a handle;
 - `suspend()` and `resume()`: the system suspended the game, and gave it
@@ -945,7 +957,9 @@ Two things hold for a backend that records:
 - **A backend hands the game nothing around the trait while recording**
   (`App::game_mut`), since that isn't in the record. The one exception is what it
   puts into `Setup` with `Start::before_load` (the voice manifest), which it also
-  gives the record: `app.session_mut()` and its `voice_manifest`.
+  gives the record: `app.session_mut()` and its `voice_manifest`. A manifest
+  of another language, later, goes through `App::set_voice_manifest`, which notes
+  it in its frame (`FrameRecord::voice_manifest`).
 
 Recording stops at `session::MAX_SESSION_FRAMES` (an hour at 60 frames a second)
 and on `App::frame_after`, whose time isn't whole milliseconds, and the record's
