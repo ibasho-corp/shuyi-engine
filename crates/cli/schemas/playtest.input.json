@@ -38,6 +38,18 @@
       "type": "boolean",
       "default": false
     },
+    "part": {
+      "description": "Play this part of each stage's tries, for `merge`: judged by it, and\nkept in no history.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlaytestPart"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "seed": {
       "description": "The first try's seed; the next take the next.",
       "type": [
@@ -127,6 +139,29 @@
       "additionalProperties": false,
       "required": [
         "flag"
+      ]
+    },
+    "PlaytestPart": {
+      "description": "One of a run's equal parts, `nth` of `of`: each plays its share of\nevery stage's tries. Written `2/3`.",
+      "type": "object",
+      "properties": {
+        "nth": {
+          "description": "Which part, from 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "of": {
+          "description": "How many parts the run is cut into.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "nth",
+        "of"
       ]
     }
   }
