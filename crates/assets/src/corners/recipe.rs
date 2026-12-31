@@ -29,7 +29,8 @@
 //! ```
 //!
 //! Paths are relative to the recipe's folder. `wobble` and `rim` may be
-//! left out; `pieces` lists exactly 5.
+//! left out; `pieces` lists exactly 5. A tool with its recipes as data
+//! builds one with [`Recipe::from_make`] instead of writing the file.
 //!
 //! # From a bought kit
 //!
@@ -49,6 +50,10 @@
 //!     out: "tiles/soil-corners.png",
 //! )
 //! ```
+//!
+//! [`Recipe::tiles`] says which tile each mix took, so a tool can give a
+//! picture that tile's animation
+//! ([`Tileset::animations`](crate::tiled_tileset::Tileset::animations)).
 //!
 //! A patch of 3 × 3 tiles from `origin`, a blob of the terrain, and its
 //! four inside corners as a hole of 2 × 2 tiles beside it, its top two rows

@@ -271,7 +271,8 @@ A bought kit has the 15 pictures already, laid out its own way, and a recipe cut
 the same sheet. A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
 corners: `make: Tiled(tsx: "tiles/farm.tsx", terrain: "soil", outside: Some("grass"))`
 takes each mix's tile of soil on grass (`pick: 1` the second, where a mix has more than one),
-from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. A patch of 3 × 3 tiles,
+from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. A tool reads those
+tiles' animations with `shuyi::assets::tiled_tileset::parse`. A patch of 3 × 3 tiles,
 the blob's outside corners, edges and middle, with its four inside corners as a hole of 2 × 2
 tiles beside it: `make: Patch(image: "tiles/cliffs.png", origin: (0, 48), size: (16, 16))`
 (`inside: Some([...])`, their four top-lefts, when they are elsewhere). A kit of quarter
