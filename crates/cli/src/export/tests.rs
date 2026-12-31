@@ -41,6 +41,7 @@ pub(super) fn cx(name: &str, target: &str) -> ExportCx {
         turned_on: Vec::new(),
         beside: Vec::new(),
         wasm_opt: WasmOptRule::Required,
+        gpu: Default::default(),
         edition: None,
     }
 }

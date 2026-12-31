@@ -27,6 +27,7 @@ fn cx(release: bool) -> ExportCx {
         turned_on: Vec::new(),
         beside: Vec::new(),
         wasm_opt: crate::project::WasmOptRule::Required,
+        gpu: Default::default(),
         edition: None,
     }
 }

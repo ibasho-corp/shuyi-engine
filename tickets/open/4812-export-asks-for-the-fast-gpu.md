@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -113,6 +113,10 @@ names each object the export links).
   assembled text.
 - Integration: the export table of a real exported program, in CI's
   `export` job.
+
+## Progress
+
+- Steps 1-4: `export.gpu`, `export/gpu.rs`, doctor, the Linux entry, unit tests pass. Next: schemas, the fixture and the exported-program check, docs.
 
 ## Completion notes
 

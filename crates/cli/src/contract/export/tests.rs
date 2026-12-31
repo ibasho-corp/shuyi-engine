@@ -4,6 +4,7 @@ use super::*;
 use crate::contract::target::TargetCheck;
 use crate::export::Host;
 use crate::project::Config;
+use crate::project::GpuChoice;
 
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
@@ -140,6 +141,7 @@ fn the_report_for_people_names_the_package_its_sizes_and_warnings() {
             roles: Vec::new(),
         }],
         signing: Signing::None,
+        gpu: Some(GpuChoice::Fast),
         debug: Some("g-0.1.0-windows.debug".to_owned()),
         edition: Some("public-demo".to_owned()),
         pack: Some(FileSize {
@@ -155,6 +157,7 @@ fn the_report_for_people_names_the_package_its_sizes_and_warnings() {
         "  pack: g-0.1.0-windows/g.pack: 7 bytes\n",
         "  debug file: dist/export/windows/g-0.1.0-windows.debug\n",
         "  signing: none\n",
+        "  gpu: fast (export.gpu), on a laptop with two\n",
         "  edition: public-demo\n",
         "  report: dist/export/windows/export-report.json\n",
         "  warning: targets.\"desktop\".text_px: small\n",
@@ -164,6 +167,7 @@ fn the_report_for_people_names_the_package_its_sizes_and_warnings() {
     // The report's JSON names the signing as ADR-0008's words.
     let json = serde_json::to_value(&output).unwrap();
     assert_eq!(json["signing"], "none");
+    assert_eq!(json["gpu"], "fast");
     let signed = serde_json::to_value(Signing::AdHoc).unwrap();
     assert_eq!(signed, "ad-hoc");
 }

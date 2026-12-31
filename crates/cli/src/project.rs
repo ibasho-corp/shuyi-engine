@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::contract::codes::{self, Code};
 
@@ -759,6 +760,21 @@ pub struct ExportPart {
     /// ADR-0118), by its path in the pack (`tiles.png`): a picture of the
     /// game's, not its text, with at least seven colors.
     pub overlay_picture: Option<String>,
+    /// Which graphics chip a laptop with two runs the game on (`any` until
+    /// said): what the Windows and Linux packages ask of it.
+    pub gpu: GpuChoice,
+}
+
+/// Which graphics chip a game asks a laptop with two to run it on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum GpuChoice {
+    /// Whichever the system picks: nothing is asked.
+    #[default]
+    Any,
+    /// The fast one, at the cost of battery.
+    Fast,
 }
 
 /// Whether a release web export needs Binaryen's `wasm-opt`.

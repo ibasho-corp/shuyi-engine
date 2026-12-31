@@ -57,6 +57,7 @@
 pub mod archive;
 mod desktop;
 pub mod disclosure;
+mod gpu;
 pub mod identity;
 mod launcher;
 pub mod live_link;
@@ -73,6 +74,7 @@ use std::process::Command;
 
 use serde::Deserialize;
 
+pub(crate) use self::desktop::assembler;
 pub use self::desktop::{SNIPER, windres};
 use self::disclosure::Shipped;
 use crate::contract::codes::{self, Code};
@@ -81,7 +83,7 @@ pub use crate::contract::export::{ExportOutput as ExportReport, FileSize, Host, 
 use crate::game::GameTools;
 use crate::notices::{self, Build, Work};
 use crate::project::{
-    AppPart, Beside, Config, Edition, ExportPart, GameProgram, Project, WasmOptRule, Web,
+    AppPart, Beside, Config, Edition, ExportPart, GameProgram, GpuChoice, Project, WasmOptRule, Web,
 };
 
 /// The variable an export of an edition with a content root sets for its
@@ -331,6 +333,8 @@ pub struct ExportCx {
     pub beside: Vec<Beside>,
     /// Whether a release web build needs `wasm-opt`: the `export` part's.
     pub wasm_opt: WasmOptRule,
+    /// Which graphics chip the package asks for: the `export` part's `gpu`.
+    pub gpu: GpuChoice,
     /// The edition it builds, if `--edition` named one.
     pub edition: Option<EditionBuild>,
 }
@@ -480,6 +484,10 @@ impl ExportCx {
                 .export
                 .as_ref()
                 .map_or_else(WasmOptRule::default, |part| part.wasm_opt),
+            gpu: config
+                .export
+                .as_ref()
+                .map_or_else(GpuChoice::default, |part| part.gpu),
             edition,
         })
     }
@@ -695,10 +703,22 @@ impl ExportCx {
     /// link-arg=<object>`. The object is a file, not in an archive, so the
     /// linker keeps it.
     pub fn rustc_args(&self, triple: &str, object: &Path) -> Vec<String> {
+        self.linking_args(triple, &[object])
+    }
+
+    /// [`rustc_args`](Self::rustc_args) for each of `objects`, in order;
+    /// [`cargo_args`](Self::cargo_args) when there is none.
+    fn linking_args(&self, triple: &str, objects: &[&Path]) -> Vec<String> {
         let mut args = self.cargo_args(triple);
+        if objects.is_empty() {
+            return args;
+        }
         "rustc".clone_into(&mut args[0]);
-        args.extend(["--".to_owned(), "-C".to_owned()]);
-        args.push(format!("link-arg={}", object.display()));
+        args.push("--".to_owned());
+        for object in objects {
+            args.push("-C".to_owned());
+            args.push(format!("link-arg={}", object.display()));
+        }
         args
     }
 
@@ -737,12 +757,19 @@ impl ExportCx {
         keep_debug: bool,
         link: Option<&Path>,
     ) -> Result<PathBuf, ExportError> {
+        self.build_linking(triple, keep_debug, link.as_slice())
+    }
+
+    /// [`build`](Self::build) with each of `objects` linked in.
+    fn build_linking(
+        &self,
+        triple: &str,
+        keep_debug: bool,
+        objects: &[&Path],
+    ) -> Result<PathBuf, ExportError> {
         installed(triple)?;
         no_debug_features(&self.cargo_args(triple))?;
-        let args = match link {
-            Some(object) => self.rustc_args(triple, object),
-            None => self.cargo_args(triple),
-        };
+        let args = self.linking_args(triple, objects);
         let mut cargo = crate::cargo_command();
         cargo.args(&args).current_dir(&self.root);
         self.content_env(&mut cargo);
@@ -817,6 +844,7 @@ impl ExportCx {
             beside: Vec::new(),
             edition: self.edition.as_ref().map(|edition| edition.name.clone()),
             pack: None,
+            gpu: None,
             recipient: None,
         }
     }
