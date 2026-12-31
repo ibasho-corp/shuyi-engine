@@ -171,7 +171,9 @@ Ship only what `check --target` passes.
    `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
    `cargo install` built can load the wrong `libstdc++-6.dll`, which the
    tools work round or explain. Serve the folder over HTTP to play it: a page opened as
-   a file doesn't load the binary.
+   a file doesn't load the binary. When only the release build may leave
+   the machine, `play.ron`'s `ship.web_release: true` has `verify
+   --complete` build that one.
 
    Beside the page it writes `NOTICES.txt`, which the build owes the
    works in it: the crates compiled in, the page's scripts and the

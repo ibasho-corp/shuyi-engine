@@ -631,8 +631,8 @@ passed. A game with no `play.ron` passes with a line in `limits`.
 `--complete` (`complete`; ticket 4002) plays every scenario, then checks
 the game against its **ship bar**: each part a finished game has, read
 through the game's tools (a fresh `session`, the scenarios' outcomes,
-`controls`' screens, `audio.ron` in the bundle `bake` gives, `lang`,
-`export web`), never its code. `play.ron`'s `ship:` gives only the
+`controls`' screens, the audio manifest in the bundle `bake` gives,
+`lang`, `export web`), never its code. `play.ron`'s `ship:` gives only the
 game's own facts, each with a default; a file without it still reads.
 
 ```ron
@@ -648,6 +648,8 @@ ship: (
     restart: [act("Confirm")],       // once a scenario has ended a run, these start one
     levels: (at: "/scene/data/levels", min: 3),
     credits: "credits",              // the credits' screen
+    audio_file: "audio.ron",         // the audio manifest, in the game's files
+    web_release: false,              // true: the web part is `export web --release`
 ),
 ```
 
@@ -657,10 +659,11 @@ Its parts, in the answer's `ship` in this order, each with `item`,
 `win` and `lose` (`SH2206`, `SH2207`: written, and a scenario ends so),
 `restart` (`SH2208`: after the first scenario that ends, lost first,
 neither end holds and the title isn't on top), `levels` (`SH2209`: a
-number, or a list's length), `audio` (`SH2210`: `audio.ron` names a music
+number, or a list's length), `audio` (`SH2210`: `audio_file` names a music
 cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
 text of the game's languages, nor `about`, holds `{{` or `TODO`) and
-`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
+`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds, a
+release build with `web_release`, which needs `wasm-opt`).
 Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
