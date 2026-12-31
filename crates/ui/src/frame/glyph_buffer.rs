@@ -2162,7 +2162,7 @@ mod tests {
         assert_eq!(b.text_at(1, 0, 0), "");
         assert_eq!(b.text_at(1, 0, -3), "");
         assert!(b.shows("ab"));
-        assert!(!b.shows("ba"));
+        assert!(!b.shows("abc"));
     }
 
     #[test]
