@@ -5,6 +5,7 @@
 mod audio;
 mod cinematic;
 mod controller;
+mod count;
 mod cursor;
 mod debug_pause;
 mod debug_view;

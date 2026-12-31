@@ -247,6 +247,10 @@
                 // The four edges of a rectangular screen: a set that can't grow.
                 "shuyi_ui::frame::transition::Edge",
 
+                // A how-many question answers a number or backs out: the two
+                // answers its one job has (ticket 3205).
+                "shuyi_ui::widgets::CountEvent", "shuyi_ui::widgets::count::CountEvent",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::FileDrops", "shuyi_ui::FilePicker", "shuyi_ui::IdleMotion", "shuyi_ui::KeyPrompt",
                 "shuyi_ui::Keyboard", "shuyi_ui::ctx::IdleMotion", "shuyi_ui::ctx::KeyPrompt",
@@ -263,6 +267,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Its fields are private, built only by `Count::new` and its
+                // methods (3205).
+                "shuyi_ui::widgets::Count", "shuyi_ui::widgets::count::Count",
                 // The log, its box and its history screen: every field is
                 // private, so they are made only by `MessageLog::new` and
                 // `with_cap`, `LogBox::new` and `LogHistory::new` (2766).
