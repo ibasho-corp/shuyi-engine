@@ -216,7 +216,7 @@ Wurmvor Idle's `crates/rules/src/content/expand.rs` (427 lines on its
   `is_template` and the list of a template's ids and materials, which it
   uses to fill text keys (map entries, 3893).
 
-Size: 1,640 counted lines, the split point's part (the named lists and the
+Size: 1,740 counted lines, the split point's part (the named lists and the
 caller's entries) was written and tested with the rest, and the expander's
 errors and the format depend on its types.
 
