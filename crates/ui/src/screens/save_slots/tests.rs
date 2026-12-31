@@ -556,3 +556,15 @@ fn the_list_fills_the_rows_between_the_title_and_the_message() {
     press(&mut s, &mut c, &[DOWN, DOWN, OK, OK]);
     assert!(line(&s, &c, 60, 13).contains("This slot is damaged."));
 }
+
+#[test]
+fn a_labels_key_value_is_shown_as_its_text() {
+    let toy = Toy::default().with_lang(|mut english| {
+        english.insert("run.label".into(), "At {place}".into());
+        english.insert("run.place".into(), "the mill".into());
+        Lang::new(english, [].into())
+    });
+    let c = Ctx::new(toy).unwrap();
+    let label = LogLine::new("run.label").with_key("place", "run.place");
+    assert_eq!(label_text(&c, &label), "At the mill");
+}

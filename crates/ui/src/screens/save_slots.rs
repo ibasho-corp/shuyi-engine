@@ -564,7 +564,7 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
         let len = self.listed(ctx).len() + 1;
         let mut cursor = ListCursor::new(len).at(self.focus);
         for _ in 0..by.unsigned_abs() {
-            if cursor.step(by > 0, wrap, |_| true) {
+            if cursor.step(by.is_positive(), wrap, |_| true) {
                 ctx.audio.menu(MenuSound::Move);
             }
         }
