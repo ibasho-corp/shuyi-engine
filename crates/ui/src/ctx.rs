@@ -1152,7 +1152,7 @@ impl<G: GameData> Ctx<G> {
     /// drawn, the last one plays. With [idle motion](Self::idle_motion)
     /// off (every Harness, by default) it is dropped: the change is a cut.
     ///
-    /// ```text
+    /// ```ignore
     /// let black = ctx.palette.engine(EngineColor::Background);
     /// ctx.transition_look(TransitionLook::fade(400, black));
     /// Transition::Replace(Box::new(Play::new(ctx)))
@@ -1461,7 +1461,7 @@ impl<G: GameData> Ctx<G> {
     /// ([`localized_path`]). A screen asks each time it draws, so a change
     /// of language shows at once:
     ///
-    /// ```text
+    /// ```ignore
     /// let path = ctx.localized("lang", "title/end.png", |p| images.id(p).is_some());
     /// let end = images.id(&path);
     /// ```

@@ -262,9 +262,9 @@ fn text_is_itself_but_an_integer_past_64_bits_is_its_number() {
     assert_eq!(en(ArgRef::Text(&most), CompactShort), "3.4e38");
     // The first past an `i64`, and the last within one, which never comes
     // as text from an integer.
-    let (past, last) = ("9223372036854775808", "9223372036854775807");
+    let (past, within) = ("9223372036854775808", "9223372036854775807");
     assert_eq!(en(ArgRef::Text(past), CompactShort), "9.22e18");
-    assert_eq!(en(ArgRef::Text(last), CompactShort), last);
+    assert_eq!(en(ArgRef::Text(within), CompactShort), within);
 }
 
 /// The count, sign, percent and duration cases of a game that wrote its
@@ -355,14 +355,15 @@ fn a_style_is_read_as_icu_writes_it() {
 
 #[test]
 fn problems_name_each_field() {
+    type Change = fn(&mut Numbers);
     assert_eq!(ENGLISH.problems(), [] as [String; 0]);
     assert_eq!(myriads().problems(), [] as [String; 0]);
-    let problems = |change: fn(&mut Numbers)| {
+    let problems = |change: Change| {
         let mut numbers = Numbers::english();
         change(&mut numbers);
         numbers.problems().join("; ")
     };
-    let cases: [(fn(&mut Numbers), &str); 13] = [
+    let cases: [(Change, &str); 13] = [
         (|n| n.group = "".into(), ""),
         (|n| n.decimal = "".into(), "decimal must not be empty"),
         (|n| n.decimal = ",".into(), "group and decimal are both"),
@@ -434,16 +435,15 @@ proptest! {
         // The value a compact number reads as, in tenths.
         let read = |n: i64| {
             let shown = int(n, NumberStyle::CompactShort);
-            let (number, power) = match shown.split_once('e') {
-                Some((number, power)) => (number.to_owned(), power.parse().unwrap()),
-                None => {
-                    let end = shown.find(|c: char| c.is_ascii_uppercase());
-                    let (number, suffix) = shown.split_at(end.unwrap_or(shown.len()));
-                    let at = ENGLISH.suffixes.iter().find(|(_, s)| s == suffix);
-                    (number.to_owned(), at.map_or(0, |&(power, _)| power))
-                }
+            let (number, power) = if let Some((number, power)) = shown.split_once('e') {
+                (number, power.parse().unwrap())
+            } else {
+                let end = shown.find(|c: char| c.is_ascii_uppercase());
+                let (number, suffix) = shown.split_at(end.unwrap_or(shown.len()));
+                let at = ENGLISH.suffixes.iter().find(|(_, s)| s == suffix);
+                (number, at.map_or(0, |&(power, _)| power))
             };
-            let (whole, rest) = number.split_once('.').unwrap_or((&number, ""));
+            let (whole, rest) = number.split_once('.').unwrap_or((number, ""));
             let number: u128 = format!("{whole}{rest:0<2}").parse().unwrap();
             number * 10u128.pow(u32::from(power))
         };

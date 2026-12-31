@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4129 — Messages format numbers and durations by the language pack
@@ -127,24 +127,24 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `1234567` with `integer` writes `1,234,567` in English.
-- [ ] `1234567` with `::compact-short` writes `1.2M` in English.
-- [ ] A scaled `(1250, 2)` with `::.00` writes `12.50`.
-- [ ] `{t, duration}` of 3900 writes `1h 05m` in English.
-- [ ] `::sign-always` writes `+5` for 5, and `::percent` writes `62%` for a
+- [x] `1234567` with `integer` writes `1,234,567` in English.
+- [x] `1234567` with `::compact-short` writes `1.2M` in English.
+- [x] A scaled `(1250, 2)` with `::.00` writes `12.50`.
+- [x] `{t, duration}` of 3900 writes `1h 05m` in English.
+- [x] `::sign-always` writes `+5` for 5, and `::percent` writes `62%` for a
       scaled `(62, 0)` in English.
-- [ ] `Ctx::number` and `Ctx::duration` give the same text as a message of
+- [x] `Ctx::number` and `Ctx::duration` give the same text as a message of
       the same style, in English and the fixture language.
-- [ ] One table-driven test holds the count, sign, percent and duration
+- [x] One table-driven test holds the count, sign, percent and duration
       cases of Wurmvor Idle's `fmt.rs` tests (coins, chances and cut
       decimals aside), and the notes name which of its functions the engine
       replaces.
-- [ ] The fixture language's separator and suffix are used in it.
-- [ ] A pack without a suffix table fails `shuyi check` on a message with a compact style, naming the file and line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The fixture language's separator and suffix are used in it.
+- [x] A pack without a suffix table fails `shuyi check` on a message with a compact style, naming the file and line.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -153,43 +153,107 @@ None.
 - Property: removing the grouping separators gives back the digits.
 - Golden: a message per style per language.
 
-## Progress
-
-- Done and committed: the parser, `Arg::Scaled`, the formatter
-  (`crates/assets/src/message/numbers.rs`), `numbers.ron` and its checks
-  (`crates/assets/src/lang/numbers.rs`), `Ctx::number` and
-  `Ctx::duration`, pack format 34, the tests of each (unit, property, the
-  golden messages in `crates/assets/tests/it/numbers.rs` with the French
-  fixture, the table of Wurmvor Idle's cases, `ctx/lang_tests.rs`),
-  ADR-0302 (its number is reserved for this branch), `docs/formats.md`,
-  the book's paragraph and `skills/shuyi-screen`. Q1 and Q2 are settled.
-- Next, in order:
-  1. (`check-book`, `check-context` and `check-docs` pass, as do the tests
-     of `shuyi-assets` and `shuyi-ui`; nothing else has been run.)
-     `cargo xtask check-links`, `check-no-std`,
-     `check-imports`, `docs-rules`, `api-text --check`, `pr-size` (a
-     `Size:` line past 1,500), the engine lint, clippy of `shuyi-assets`
-     and `shuyi-ui`, rustdoc with `-D warnings`, `gates --fast`, and
-     `cargo test --workspace --exclude xtask --no-run`.
-  2. See that `shuyi check` on a game names file and line (it reads
-     through `from_files_in` and `LangPackRon`, both tested).
-  3. Completion notes. `Breaking:` lines: the golden row `language pack:
-     lang-pack`, the pack format's version and, if CI's `api` job says so,
-     more. `Behaviour:`: the parser's new error texts; a `numbers.ron` in
-     a language's folder is read. The facts' sources: English and French
-     written from common knowledge and the SI Brochure's rules, no table
-     copied. `fmt.rs` functions replaced: `count`, `skill`,
-     `gain`, `ql`, `duration_secs` and `duration_tenths` (not `coins`,
-     `chance`, `gain_short` and the like). It differs in 1e15 for `1000T` and in grouping whole
-     digits past 999.
-  4. 2798's *Either order with 4129* line: 4129 is done, it adds `BigNum`
-     as an `Arg`. #1261 adds `Dec`: whoever lands second gives it `ToArg`.
-     #1225 changes how the source's folder is read (its `numbers.ron` on
-     the short path): whoever lands second reconciles.
-  5. Archive, merge `origin/main`, report, land, open the pull request.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+A message takes a number's style and a duration (`crates/assets/src/message/numbers.rs`),
+and `Ctx::number` and `Ctx::duration` write the same with no message, over
+one integer formatter ([ADR-0302](../../docs/adr/0302-numbers-by-language.md)).
+A language's `numbers.ron` (`crates/assets/src/lang/numbers.rs`) holds its
+separators, percent, suffixes and units; the engine has English's alone,
+and a French fixture is the second language. Every number is **cut toward
+zero**, so a player never reads more than they have. A text with no style
+is written as before, to the byte: the tests that compare the filler with
+the one before it pass unchanged.
+
+The load, and so `shuyi check`, fails a text whose language can't write its
+style, at the file and line of its key. Seen on `hello-grid` given a French
+pack whose `numbers.ron` has no `suffixes` (tried, not committed), where
+`cargo shuyi check` says `files/lang/fr/ui.ron:2: "gold": ::compact-short
+needs the suffixes of fr's numbers.ron, which has none`, and passes once it
+has them.
+
+**Deviations:**
+
+- `numbers.ron` is a file of its own beside `lang.ron`, the source's folder
+  too, as the source has no `lang.ron`.
+- A bad `numbers.ron` value (an empty suffix, a group mark that is the
+  decimal mark) is an error of the file, with no line.
+- The game's data text of a source that isn't English isn't checked for its
+  styles: it comes from the game with no file. It is written with the
+  source's `numbers.ron`, or as English does without one. A pack's data
+  text is checked.
+- `text::fill` and `Message::format` know a language by its tag alone, so
+  they write a style as English does; `Ctx` and `Message::format_by` write
+  it as the language does.
+
+**The asking game's `fmt.rs`:** the engine replaces `count`, `skill`,
+`gain`, `ql`, `duration_secs` and `duration_tenths`. Its other functions
+(coins, chances, `gain_short` and what cuts to a column) stay its own. Two
+things differ: a count from 1,000T is scientific (`1e15`), and whole digits
+past 999 are grouped.
+
+**The facts' sources:** English's and French's numbers were written here from
+common knowledge and the SI Brochure's rules (digits in threes with a space
+between, a space before `%`). No table was copied, CLDR's among them.
+
+**What meets this one, for whoever lands second:**
+
+- #1225 (4163, languages on the short path) adds `lang::from_bundle`, which
+  names every file of the source's folder an error and builds its `Lang`
+  with no numbers. It must read `<source>/numbers.ron` and hand it to
+  `Lang::with_numbers`, check the source's texts as `from_files_in` does
+  (`numbers::check_all`), and use `is_language_file`, which replaces the
+  lists of names in `from_files_in` and `LangPackRon`. Both change
+  `docs/formats.md`'s entry of the language pack.
+- #1253 (4073, `check` names missing texts) reads `Message::args`: a
+  styled argument is an `ArgKind::Styled` and needs a value, as a simple
+  one. Its `Text` arm needs nothing more: `Scaled` counts as a number, but
+  picks a plural's `other`.
+- #1261 (3847, `Dec`): `Dec` gets a `ToArg` that lends `ArgRef::Scaled`.
+  Both add to the book's page *Assets and formats*, which is at its cap.
+- #1237 (3257, a language picker) shares `ctx.rs` and the `shuyi-screen`
+  skill, in other places: text only.
+- Any other PR that raises `pack::VERSION` to 34: the second takes 35, and
+  blesses the pack's snapshots.
+
+2798 (parked) now says that `BigNum` becomes an `Arg` of this path, and the
+idle guide says how to show a number.
+
+Size: 2,400 counted lines, not split: the code past the split point (the duration) was finished and tested with the rest, over the same formatter and file (1,036 lines are tests)
+
+Breaking: shuyi-assets: pack format `VERSION` 34 (a language pack's binary form holds how it writes numbers): a game bakes its packs again; a version 33 pack is refused.
+
+```migration
+since: 0.1.1
+what: The pack format is version 34 (a language pack holds how it writes numbers), so a pack baked before is refused.
+old: pack format version 33
+new: pack format version 34
+before: |
+  cargo shuyi bake   # a pack of version 33
+after: |
+  cargo shuyi bake   # bake again: a pack of version 34
+```
+
+Breaking: shuyi-assets: golden value `language pack: lang-pack`: a game whose golden table holds a decoded language pack blesses it again (`cargo xtask golden --bless`).
+
+```migration
+since: 0.1.1
+what: A language pack's golden value covers how it writes numbers, so a golden table holding one changes.
+old: a golden table's language pack value of before
+new: the same pack's value with its numbers
+before: |
+  cargo xtask golden   # fails: "language pack" changed
+after: |
+  cargo xtask golden --bless
+```
+
+Behaviour: shuyi-assets, shuyi-ui: a text's `{n, number, integer}`, `::compact-short`, `::.00`, `::sign-always` and `::percent`, and `{t, duration}`, which were errors of the load, are written by the language's numbers.
+Behaviour: shuyi-assets: a `numbers.ron` in a language's folder is read and checked, where it was "not a file a language has"; the errors of an unknown argument type and of an unknown number style have new texts.
+
+The game's code was searched (`gh search code`) for `ArgKind`, `message::Arg`, `Piece::Arg`,
+`TextPart`, `from_files_in` and `PackSources`: it uses `PackSources` alone, which is
+`#[non_exhaustive]` and made by its `new`, so nothing in its code changes.
+
+Coordinated: none told (the conductor's brief: send no message to other runs); the overlaps above are for whoever lands second
+
+Follow-ups: none

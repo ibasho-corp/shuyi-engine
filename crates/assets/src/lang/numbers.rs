@@ -5,7 +5,7 @@ use crate::prelude::*;
 
 use alloc::collections::BTreeMap;
 
-use super::{Lang, LangCode, LangPack, NUMBERS_FILE, Source, SourceLang, tag};
+use super::{DATA_FILE, Lang, LangCode, LangPack, NUMBERS_FILE, Source, SourceLang, UI_FILE, tag};
 use crate::error::ContentError;
 use crate::message::numbers::{ENGLISH, NumberStyle, Numbers, Style};
 use crate::message::{ArgKind, Message, has_message_syntax};
@@ -109,6 +109,34 @@ pub(super) fn check<'t>(
                 None => error,
             });
         }
+    }
+}
+
+/// [`check`] of every language's texts, once all their numbers are read:
+/// the source's screen text `english`, with the numbers of `source`, and
+/// each of `packs`. `display` names a file, and `text_of` is its text.
+pub(super) fn check_all<'f>(
+    english: Option<&BTreeMap<String, String>>,
+    source: (&SourceLang, Option<&Numbers>),
+    packs: &BTreeMap<LangCode, LangPack>,
+    (display, text_of): (impl Fn(&str) -> String, impl Fn(&str) -> Option<&'f str>),
+    errors: &mut Vec<ContentError>,
+) {
+    let file = |tag: &str, name: &str| {
+        let path = format!("{tag}/{name}");
+        (display(&path), text_of(&path).unwrap_or_default())
+    };
+    if let Some(english) = english {
+        let tag = source.0.code.as_str();
+        let (shown, text) = file(tag, UI_FILE);
+        let numbers = among(tag, source, packs);
+        check((&shown, text), english.iter(), (tag, numbers), errors);
+    }
+    for (code, pack) in packs {
+        let tag = code.as_str();
+        let (ui, data) = (file(tag, UI_FILE), file(tag, DATA_FILE));
+        let files = ((ui.0.as_str(), ui.1), Some((data.0.as_str(), data.1)));
+        pack.check_styles(files, (tag, among(tag, source, packs)), errors);
     }
 }
 

@@ -5,9 +5,9 @@ use crate::prelude::*;
 use alloc::collections::BTreeSet;
 
 use super::{
-    DATA_FILE, INFO_FILE, LangPack, NUMBERS_FILE, PackRules, PackSources, SourceLang, SourceText,
-    UI_FILE, english_from_source, is_copy_file, is_dialogue_file, numbers, pack_code,
-    pack_from_files_in, tag,
+    DATA_FILE, INFO_FILE, LangPack, NUMBERS_FILE, PackRules, PackSources, Source, SourceLang,
+    SourceText, UI_FILE, english_from_source, is_dialogue_file, is_language_file, numbers,
+    pack_code, pack_from_files_in, tag,
 };
 use crate::dialogue::{DialogueLimits, Tokens};
 use crate::error::ContentError;
@@ -175,17 +175,6 @@ impl TextFormat for LangPackRon {
         let data = cx.has(&data_path).then(|| read(&data_path)).flatten();
         let numbers_path = join(dir, NUMBERS_FILE);
         let own_numbers = cx.has(&numbers_path).then(|| read(&numbers_path)).flatten();
-        // The numbers of its shorter tags, each checked as its own pack is.
-        let mut shorter = Vec::new();
-        for tag in tag::ancestry(code.as_str()).skip(1) {
-            let path = join(&join(languages, tag), NUMBERS_FILE);
-            if cx.has(&path)
-                && let Some((shown, text)) = read(&path)
-                && let Some(read) = numbers::read((&shown, &text), &mut Vec::new())
-            {
-                shorter.push((tag, read));
-            }
-        }
         let mut dialogue = Vec::new();
         let mut unknown = Vec::new();
         for path in cx.files_under(dir) {
@@ -195,10 +184,7 @@ impl TextFormat for LangPackRon {
                 .unwrap_or(path);
             if is_dialogue_file(name) {
                 dialogue.extend(read(path));
-            } else if !is_settings_file(name)
-                && !is_copy_file(name)
-                && ![UI_FILE, INFO_FILE, DATA_FILE, NUMBERS_FILE].contains(&name)
-            {
+            } else if !is_settings_file(name) && !is_language_file(name, false) {
                 unknown.push(ContentError::new(cx.shown(path), NOT_A_LANGUAGE_FILE));
             }
         }
@@ -238,15 +224,8 @@ impl TextFormat for LangPackRon {
             errors.push(ContentError::new(file.shown(), message));
         }
         if let Ok(pack) = &pack {
-            let numbers = numbers::served(code.as_str(), |tag| {
-                if tag == code.as_str() {
-                    return pack.numbers.as_ref();
-                }
-                let read = shorter.iter().find(|(shorter, _)| *shorter == tag);
-                read.map(|(_, numbers)| numbers)
-            });
             let files = (sources.ui, sources.data);
-            pack.check_styles(files, (code.as_str(), numbers), &mut errors);
+            check_styles(pack, (languages, code.as_str()), files, cx, &mut errors);
         }
         match pack {
             Ok(pack) if errors.is_empty() => Ok(pack),
@@ -257,4 +236,30 @@ impl TextFormat for LangPackRon {
             }
         }
     }
+}
+
+/// Adds an error for each text of `pack`, the language `tag` in the folder
+/// `languages`, that has a style neither its `numbers.ron` nor its nearest
+/// shorter tag's can write. A shorter tag's file is checked as its own pack
+/// is.
+fn check_styles(
+    pack: &LangPack,
+    (languages, tag): (&str, &str),
+    files: (Source<'_>, Option<Source<'_>>),
+    cx: &DecodeCx<'_>,
+    errors: &mut Vec<ContentError>,
+) {
+    let read = |tag| {
+        let path = join(&join(languages, tag), NUMBERS_FILE);
+        let text = cx.has(&path).then(|| cx.text(&path)).flatten()?;
+        let numbers = numbers::read((&cx.shown(&path), &text), &mut Vec::new())?;
+        Some((tag, numbers))
+    };
+    let shorter: Vec<_> = tag::ancestry(tag).skip(1).filter_map(read).collect();
+    let numbers = numbers::served(tag, |wanted| {
+        let read = shorter.iter().find(|(shorter, _)| *shorter == wanted);
+        let own = pack.numbers.as_ref().filter(|_| wanted == tag);
+        own.or(read.map(|(_, numbers)| numbers))
+    });
+    pack.check_styles(files, (tag, numbers), errors);
 }

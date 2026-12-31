@@ -940,6 +940,45 @@ fn is_copy_file(name: &str) -> bool {
         .is_some_and(|path| !path.is_empty())
 }
 
+/// Whether `name` (a path inside a language's directory) is a file a
+/// language has: the source (`of_source`) its screen text and its numbers
+/// only.
+fn is_language_file(name: &str, of_source: bool) -> bool {
+    let of_pack = || [INFO_FILE, DATA_FILE].contains(&name);
+    [UI_FILE, NUMBERS_FILE].contains(&name)
+        || !of_source && (of_pack() || is_dialogue_file(name) || is_copy_file(name))
+}
+
+/// The folders of the packs among `files`, adding an error for each file no
+/// language has, named by `display`. Import settings files are skipped.
+fn pack_dirs<'f>(
+    source: &SourceLang,
+    files: &[LangFile<'f>],
+    display: impl Fn(&str) -> String,
+    errors: &mut Vec<ContentError>,
+) -> BTreeSet<&'f str> {
+    let mut dirs = BTreeSet::new();
+    for file in files {
+        if is_settings_file(file.path) {
+            continue;
+        }
+        let known = file.path.split_once('/').is_some_and(|(dir, name)| {
+            let of_source = dir == source.code.as_str();
+            if !of_source {
+                dirs.insert(dir);
+            }
+            is_language_file(name, of_source)
+        });
+        if !known {
+            errors.push(ContentError::new(
+                display(file.path),
+                "not a file a language has",
+            ));
+        }
+    }
+    dirs
+}
+
 /// Where the file at `path` is read in the language whose fallback chain
 /// is `chain` ([`Lang::chain`]): the first `<languages>/<tag>/files/<path>`
 /// along it that `has`, else `path` itself. `languages` is the languages'
@@ -1018,30 +1057,7 @@ pub fn from_files_in(
         }
         source
     };
-    let mut dirs = BTreeSet::new();
-    for file in files {
-        if is_settings_file(file.path) {
-            continue;
-        }
-        let known = match file.path.split_once('/') {
-            Some((dir, name)) if dir == source.code.as_str() => {
-                [UI_FILE, NUMBERS_FILE].contains(&name)
-            }
-            Some((dir, name)) => {
-                dirs.insert(dir);
-                [UI_FILE, INFO_FILE, DATA_FILE, NUMBERS_FILE].contains(&name)
-                    || is_dialogue_file(name)
-                    || is_copy_file(name)
-            }
-            None => false,
-        };
-        if !known {
-            errors.push(ContentError::new(
-                display(file.path),
-                "not a file a language has",
-            ));
-        }
-    }
+    let dirs = pack_dirs(source, files, &display, &mut errors);
     let english_path = format!("{}/{UI_FILE}", source.code);
     let english = read(&english_path, &mut errors)
         .map(|source| english_and_places_from_source(&display(&english_path), source));
@@ -1053,8 +1069,7 @@ pub fn from_files_in(
         }
         None => (None, BTreeMap::new()),
     };
-    let numbers_path = |dir: &str| format!("{dir}/{NUMBERS_FILE}");
-    let own_path = numbers_path(source.code.as_str());
+    let own_path = format!("{}/{NUMBERS_FILE}", source.code);
     let own_numbers = find(&own_path)
         .and_then(|_| read(&own_path, &mut errors))
         .and_then(|text| numbers::read((&display(&own_path), text), &mut errors));
@@ -1075,7 +1090,7 @@ pub fn from_files_in(
         // The optional files: only read (and reported, if not text) when
         // the pack has them.
         let data_source = find(&data_path).and_then(|_| read(&data_path, &mut errors));
-        let numbers_path = numbers_path(dir);
+        let numbers_path = format!("{dir}/{NUMBERS_FILE}");
         let numbers_source = find(&numbers_path).and_then(|_| read(&numbers_path, &mut errors));
         let dialogue_dir = format!("{dir}/{DIALOGUE_DIR}");
         let dialogue: Vec<(String, &str)> = files
@@ -1086,9 +1101,8 @@ pub fn from_files_in(
         let (Some(info), Some(ui), Some(english)) = (info, ui, &english) else {
             continue;
         };
-        let (info_name, ui_name, data_name) =
-            (display(&info_path), display(&ui_path), display(&data_path));
-        let numbers_name = display(&numbers_path);
+        let [info_name, ui_name, data_name, numbers_name] =
+            [&info_path, &ui_path, &data_path, &numbers_path].map(|path| display(path));
         let sources = PackSources {
             info: (&info_name, info),
             ui: (&ui_name, ui),
@@ -1106,20 +1120,15 @@ pub fn from_files_in(
     }
     // Once every language's numbers are read: a pack's texts may use its
     // shorter tags'.
-    let served = |tag| numbers::among(tag, (source, own_numbers.as_ref()), &packs);
-    let text_of = |path: &str| find(path).and_then(|f| f.source).unwrap_or_default();
-    if let Some(english) = &english {
-        let tag = source.code.as_str();
-        let file = (&*display(&english_path), text_of(&english_path));
-        numbers::check(file, english.iter(), (tag, served(tag)), &mut errors);
-    }
-    for (code, pack) in &packs {
-        let [ui, data] = [UI_FILE, DATA_FILE].map(|name| format!("{code}/{name}"));
-        let files = [&ui, &data].map(|path| (display(path), text_of(path)));
-        let [ui, data] = files.each_ref().map(|(name, text)| (name.as_str(), *text));
-        let tag = code.as_str();
-        pack.check_styles((ui, Some(data)), (tag, served(tag)), &mut errors);
-    }
+    let text_of = |path: &str| find(path).and_then(|f| f.source);
+    let own = (source, own_numbers.as_ref());
+    numbers::check_all(
+        english.as_ref(),
+        own,
+        &packs,
+        (&display, text_of),
+        &mut errors,
+    );
     match english {
         Some(english) if errors.is_empty() => Ok(Lang {
             numbers: own_numbers,
