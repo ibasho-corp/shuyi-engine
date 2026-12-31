@@ -70,8 +70,8 @@ None.
   `evals/discovery.ron` (4071's table; no second list). For each case
   answered by a page in a part, the parts' `title` and `answers` lines are
   ranked by `shuyi-cli`'s own `Index`, and the case passes when its part is
-  in the first three. It prints the misses, and the bytes read on the way
-  (the index and that part). Words missing from an `answers` line are added
+  in the first three. It prints the misses, and the bytes of the index and
+  that part: what one right pick costs, not a wrong pick before it. Words missing from an `answers` line are added
   there.
 - **Either order with 3745:** if 3745 is done, the `docs` line is in its
   *Before you write code*: change it there; if not, change it where it is,
@@ -82,7 +82,8 @@ None.
   stays).
 - The search itself: 4071 and 4072.
 - A new eval, or a run on Nick's machine. The agent eval runs in CI on
-  `main`, before each release (`docs/releasing.md`), and fills the counts.
+  `main`, before the MVP and each minor or major release
+  (`docs/releasing.md`), and fills the counts.
 
 **Estimated size:** about 380 lines (code 130, tests 160, docs 90).
 
@@ -107,7 +108,7 @@ None.
       one with no edit records all of them.
 - [ ] At least 9 in 10 of the cases reach their part in the first three
       lines, and the test fails below that. The notes give the figure.
-- [ ] No case costs more than 50,000 bytes, against the 435,143 of
+- [ ] In no case do the index and the right part pass 50,000 bytes, against the 435,143 of
       `llms.txt` and `llms-full.txt` on 2026-12-31.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
