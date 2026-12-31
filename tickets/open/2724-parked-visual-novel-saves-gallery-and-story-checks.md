@@ -72,7 +72,7 @@ None.
 - **`VnSave`** in `shuyi_vn::save`, asset kind `VnSave`, format
   `vn-save` (RON text, `deny_unknown_fields`; its version field is
   `version`, version 1, so `SaveHeader` reads it, and `VnSave`
-  implements `SaveFormat` and `Migrate` (2110)):
+  implements `SaveFormat`, and its `upgrade` from version 2 on (2110)):
   - the story id, the seed, and the commands, each as `(command,
     at_line: LineId)`; a `Choose` also records the picked choice's line
     id;

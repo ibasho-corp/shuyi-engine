@@ -46,8 +46,8 @@ A game changes between versions. What should a new build do with a save from an 
 whose shape has changed? Reading it anyway can give nonsense without any error.
 {% end %}
 
-A save names the version of its format. A build reads only saves of its own version, and
-tells another's apart, rather than reading it wrong. Here is a whole one, the
+A save names the version of its format. A build reads saves of its own version, and of
+[older ones it knows](#an-older-save), and refuses any other. Here is a whole one, the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}
@@ -57,8 +57,7 @@ writes: it remembers what the last read found.
 
 {% newcomer(to="rust", topic="`dyn Storage` and `&mut`") %}
 `storage: &mut dyn Storage` means "lend me some type with the `Storage` trait, which
-I may change". So this same function works with whatever the platform has. `kept` is
-lent with `&mut` too, even to read, because it notes what the read found.
+I may change". `kept` is lent with `&mut` too, even to read, because it notes what the read found.
 {% end %}
 
 {% newcomer(to="rust", topic="`map_or`") %}
@@ -92,13 +91,12 @@ say so with `allow_overwrite`:
 
 {{ snippet(file="src/saves.rs", anchor="test_kept") }}
 
-A write can fail too: `KeepError::Storage` on a full disk, say, or `KeepError::Save` for a
-save whose text your own build couldn't read back, which never replaces a good one.
+A write can fail too: `KeepError::Storage` on a full disk, or `KeepError::Save` for a save
+your own build couldn't read back.
 
 ### A whole game
 
-What a save holds, and when the game writes it, are the game's. A turn game's rules state
-is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
+A turn game's rules state is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
 is a save of the same shape, kept with a `KeptSave<Save>`:
 
 {{ snippet(file="src/saves.rs", anchor="save") }}
@@ -115,7 +113,7 @@ and becomes a `Garden` only if they fit:
 
 {{ snippet(file="src/rules.rs", anchor="saved_garden") }}
 
-Else the save is `Damaged`, as one that doesn't parse is.
+Else the save is `Damaged`.
 
 Save the rest in `.on_system(hook)`, at `SystemEvent::QuitRequested` (window closes) and
 `SystemEvent::Suspend` (web tab hides or closes).
@@ -133,20 +131,32 @@ to `check_saved_forms`:
 
 {{ snippet(file="src/saves.rs", anchor="test_forms") }}
 
-The file `v1_first.ron` holds `(version:1,seeds_left:3)`. Rename `seeds_left` to `seeds`,
-and leave `VERSION` as it is, and the test fails before any player's save does:
+Rename `seeds_left` to `seeds`, and leave `VERSION` as it is, and the test fails before
+any player's save does:
 
 ```text
 v1_first.ron: the save can't be read: …
 The saved form of Best changed, and its version didn't: a player's save of version 1 no
 longer reads, or reads wrong. Undo the change, or raise `VERSION` to 2, keep the old files
-as they are, and add v2_first.ron:
+as they are, and add v2_first.ron. Version 1 saves then read only if
+`OLDEST` and `upgrade` in `SaveFormat` say how.
 
 (version:2,seeds:3)
 ```
 
-Its last line is the new file, ready to copy. Never change an old file: it stands for the
+Its last line is the new file. Never change an old file: it stands for the
 saves players have.
+
+### An older save
+
+A new `VERSION` refuses players' saves unless the format reads older ones.
+Keep the old type in a module named for its version, unchanged, and say how it
+becomes new:
+
+{{ snippet(file="src/saves.rs", anchor="upgrade") }}
+
+`OLDEST` is the first version still read. `check_saved_forms` checks each old
+file reads as the new file with the same `<what>`.
 
 ### The time away
 
@@ -178,7 +188,7 @@ your limit, and 0 if the clock was set back:
 
 ### What made it
 
-A record or a save may also say what made it, with `shuyi_core::Made`: the engine's
+A save may also say what made it, with `shuyi_core::Made`: the engine's
 version, the game's word for its build, and a fingerprint of the files it ships.
 `made()` in a new game's `lib.rs` makes it.
 
@@ -395,22 +405,22 @@ its `Made`, and reads one back with a verdict per entry. It is in `shuyi::ui::st
 - `write_bundle(storage, made, keep)` writes the keys `keep` keeps, in key order, so the
   same saves always give the same text;
 - `plan_import(text, storage, check, now)` reads it back into an `ImportPlan`: each entry
-  with its `Verdict` (`Ready`, `Incompatible { found, wants }`, `Unreadable`, or
-  `Unknown` for a key the game doesn't know), whether it `replaces` a key the storage
-  holds, and the stamp's `mismatch` with this build. It writes nothing;
-- `apply(plan, storage, take)` writes the `Ready` entries `take` takes, all or nothing.
+  with its `Verdict` (`Ready`, `Migratable { from, to }` for an older save it reads,
+  `Incompatible { found, wants }`, `Unreadable`, or `Unknown` for a key the game doesn't
+  know), whether it `replaces` a key the storage holds, and the stamp's `mismatch` with
+  this build. It writes nothing;
+- `apply(plan, storage, take)` writes the `Ready` and `Migratable` entries `take` takes,
+  all or nothing.
 
 The game's knowledge of its own keys is the check: `FormatCheck::<Save>::new(|key| …)`
-reads the keys it picks as saves of one `SaveFormat`, with `SaveHeader`, and `Checks`
-puts several together (the first that knows the key decides).
+reads the keys it picks as saves of one `SaveFormat`, and `Checks`
+puts several together.
 
 {{ snippet(file="src/saves.rs", anchor="bundle") }}
 
 The text goes to the player and back as any file does, with `ctx.offer_file` and
 `ctx.ask_for_file` ([above](#files-the-player-keeps)). A file another build made still
 plans: its `mismatch` says what differs, and the verdicts decide what can be written.
-What the game tells the player, and whether it asks before replacing a save, are the
-game's.
 
 {{ snippet(file="src/saves.rs", anchor="test_bundle") }}
 
@@ -464,9 +474,8 @@ help: consider using clone here
    |             garden: garden.clone(),
 ```
 
-**Forgetting to raise `VERSION`.** An old save then has the right version but doesn't
-parse, so a player whose save was fine is told `Damaged`. `check_saved_forms` catches it,
-for each saved type with a test of its own ([above](#a-changed-save)).
+**Forgetting to raise `VERSION`.** A player whose old save was fine is told `Damaged`.
+`check_saved_forms` catches it ([above](#a-changed-save)).
 
 **A new `KeptSave` for each write.** Its `write` reads first, but it can't know that an
 earlier read failed and the game began afresh: then it writes over the save. Keep the one

@@ -282,7 +282,8 @@ For several saves in one file, use a save bundle
 (`shuyi::ui::storage::bundle`), not a format of your own: `write_bundle`
 packs the keys the game picks, `plan_import` gives each entry a
 `Verdict` from the game's `FormatCheck`s before anything is written, and
-`apply` writes the `Ready` ones the player takes, all or nothing. Show
+`apply` writes the `Ready` and `Migratable` ones the player takes, all or
+nothing. Show
 the plan's verdicts, `replaces` and `mismatch` before applying it, and
 call `bundle::recover` at start. `bundle::engine_checks(keymap)` checks
 the engine's own keys (settings, key bindings, layout, tips seen); chain

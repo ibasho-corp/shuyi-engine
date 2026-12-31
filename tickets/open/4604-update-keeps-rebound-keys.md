@@ -52,7 +52,7 @@ Two tests hold the reset as right:
 An optional action that loses its key this way gets no warning at all
 (`:505`).
 
-No earlier ticket fixed this. 2110 says these repairs stay as they are,
+No earlier ticket fixed this. 4344 says these repairs stay as they are,
 and keeps a copy only of a record refused whole. 4107 is about reads that
 fail.
 
@@ -98,8 +98,8 @@ where it went.
 **Out (do not do):**
 - A notice on screen that a key moved. `from_ron` is public and answers
   `(Self, Vec<String>)`; handing the moves on as data would change it.
-  2110 plans `PlayerKeys::read`, which could carry them.
-- The saved form's version and how it is read (2110).
+  4344 plans `PlayerKeys::read`, which could carry them.
+- The saved form's version and how it is read (4344).
 - The keymap file's own checks (2427), and failed reads (4107).
 
 ## Implementation steps
