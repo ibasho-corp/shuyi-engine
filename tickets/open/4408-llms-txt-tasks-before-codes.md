@@ -69,6 +69,12 @@ None.
   with its title and first sentence, linked to its raw file at the commit,
   as the contract's link is.
 - An amendment to ADR-0197 §1, with the reason above.
+- **From 4413 (done, ADR-0292):** the codes have their one line in
+  `llms.txt` and their list on their own page's twin, as the guides and the
+  how-to pages have, with no new key. So only the *Examples* section is left
+  here, inside the index's budget of 10,000 bytes (`INDEX_BUDGET_BYTES`).
+  Strike the other bullets, their steps and criteria, and the title's first
+  half.
 
 **Out (do not do):**
 - The guides' lines. They have `extra.lookup` too
@@ -108,12 +114,8 @@ None.
 
 ## Tests required
 
-- Unit (`crates/xtask/src/llms/tests.rs`): the fixture of `with_lookup`
-  with `by_name`: its pages are absent from `llms.txt` and listed in the
-  section's twin. Without the key, the test
-  `a_lookup_sections_pages_are_listed_in_the_full_file_not_held` stays as it
-  is.
-- Unit: `the_problem_codes_section_is_a_lookup` also asks for `by_name`.
+- Unit (`crates/xtask/src/llms/tests.rs`): each example has its line, with its
+  title, its first sentence and its raw link.
 - Unit: an example with no `README.md` gets no line.
 - Snapshot: the `llms.txt` of the fixture site.
 
