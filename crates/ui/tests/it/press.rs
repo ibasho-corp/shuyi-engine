@@ -57,7 +57,9 @@ impl Screen<Toy> for Shop {
             self.sold.point_with_sound(pointer, &mut ctx.audio),
             self.ore.point_with_sound(pointer, &mut ctx.audio),
         ];
-        presses.into_iter().for_each(|p| self.told(p));
+        for press in presses {
+            self.told(press);
+        }
         for &action in &input.actions {
             if action == Action::CursorDown {
                 self.focus((self.focus + 1) % 3);
@@ -67,7 +69,9 @@ impl Screen<Toy> for Shop {
                 self.sold.handle_with_sound(action, &mut ctx.audio),
                 self.ore.handle_with_sound(action, &mut ctx.audio),
             ];
-            presses.into_iter().for_each(|p| self.told(p));
+            for press in presses {
+                self.told(press);
+            }
         }
         Transition::None
     }

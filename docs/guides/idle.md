@@ -61,7 +61,9 @@ places them in rows and columns (the
 `shuyi-screen` skill, *The engine's own screens and widgets*). The frame
 itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
 header that stay while the page beside them, an ordinary screen, swaps,
-with a hook run every frame for the rules' time. The rest
+with a hook run every frame for the rules' time. A buy button and a
+pressable card are `Button` and `Card`, and a menu entry takes a picture
+(`MenuItem::with_picture`). The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
 records a `Hit` for each area the pointer can press:
@@ -70,7 +72,6 @@ records a `Hit` for each area the pointer can press:
 | ---- | ------ |
 | Grids of tracks, and nodes anchored to a corner | 3266 |
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
-| Button and pressable card | 4130 |
 | A slot grid for a long list | 4131 |
 | A scroll bar | 4135 |
 | Toasts | 4102 |

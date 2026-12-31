@@ -153,7 +153,7 @@ fn it_keeps_the_widget_contract() {
     let mut b = button().with_focus(true);
     let w: &mut dyn Widget<toy::Toy> = &mut b;
     assert_eq!((w.kind(), w.key()), ("button", WidgetKey(2)));
-    assert!(w.keeps().is_empty());
+    assert_eq!(w.keeps(), []);
     let room = Size { w: 40, h: 40 };
     assert_eq!(w.measure(&ctx, room), Size { w: 7, h: 1 });
     let chosen = Handled::Event(WidgetEvent::Chosen(0));

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4130 — A button widget, a pressable card widget, and a menu item with a picture
@@ -99,15 +99,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A Harness click on a card yields its value once; a click outside yields nothing.
-- [ ] A disabled button yields nothing on a click or on Confirm.
-- [ ] A Shift-click on a card is reported with its modifier.
-- [ ] A menu with pictures matches its snapshot, and a menu without them is painted as before (the existing snapshots pass unchanged).
-- [ ] Each widget can be focused and pressed with the keyboard alone (a Harness test).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A Harness click on a card yields its value once; a click outside yields nothing.
+- [x] A disabled button yields nothing on a click or on Confirm.
+- [x] A Shift-click on a card is reported with its modifier.
+- [x] A menu with pictures matches its snapshot, and a menu without them is painted as before (the existing snapshots pass unchanged).
+- [x] Each widget can be focused and pressed with the keyboard alone (a Harness test).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -117,6 +117,24 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_ui::widgets` has `Button<T>`, `Card<T>` and their `Press<T>`, each
+with a plain-data view (`ButtonView`, `CardView`), a glyph painter apart
+from it, and the widget contract. `MenuItem::with_picture` and
+`PageHost::with_page_picture` put a picture beside a label.
+
+- A press is by a click, or by Confirm while the screen says the widget
+  has the focus (`set_focus`). `held` is empty for a press by Confirm.
+- In a menu with a picture, every row is as tall as the tallest, so
+  labels stay in a column and `showing` still counts items. The pixel skin
+  (`menu::text`) draws no pictures.
+- Q4: the focus is the menu's bar; disabled is the dim role; the pointer
+  over a button turns its brackets into `►` `◄`, and over a card colours
+  its border and marks it `·`.
+- 2330 is open, so it adds the `.ui.ron` nodes.
+- The Debug snapshots of views that hold a menu gained `picture: None`.
+  No painted snapshot of a menu without pictures changed.
+
+Behaviour: shuyi-ui: a menu view's Debug text has `picture`, so a game's snapshot of one changes.
+Behaviour: shuyi-ui: a `FocusRow` is taller than one row in a menu with pictures and on a `Button`.
+Skills: `shuyi-screen` names `Button` and `Card`.
+Follow-ups: none

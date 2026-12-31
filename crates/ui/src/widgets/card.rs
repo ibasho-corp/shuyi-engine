@@ -35,6 +35,10 @@ use crate::input::pointer::PointerInput;
 /// Kind 3 of ADR-0039: build it with [`CardView::new`] and assign the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own state: a widget can be in any mix of them"
+)]
 pub struct CardView {
     /// The pointer is over it.
     pub hover: bool,

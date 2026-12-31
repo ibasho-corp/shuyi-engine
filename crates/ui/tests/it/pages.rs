@@ -295,7 +295,7 @@ fn a_page_has_a_picture_in_the_nav() {
     };
     let host = PageHost::new(
         |_| PageLayout::new((0, 0), Rect::new(20, 0, 10, 10)),
-        "lobby.options",
+        "options.title",
         Box::new(OptionsScreen::new(toy::option_rows)),
     )
     .with_page_picture(picture);

@@ -35,6 +35,10 @@ use crate::text::{Label, ToArg};
 /// rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own state: a widget can be in any mix of them"
+)]
 pub struct ButtonView {
     /// Its text: the skin puts a key in the player's language.
     pub label: Label,

@@ -365,7 +365,8 @@ Before writing one, look for it in the engine:
   with a clone for all of them. Text keys: `log.title`, `log.help`,
   `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  `Button` and `Card`
+  (pressable: don't hit-test by hand), `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write
   the wrap and clamp by hand), `Ask` (a question over the screen),
   `Count` ("Sell how many turnips?": a number from 1 to a most, by keys

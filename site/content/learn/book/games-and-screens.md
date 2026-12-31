@@ -373,6 +373,8 @@ where a `×` marks what can't be chosen. So does your own menu, painted with
 `menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
 sets its title, its footer and the most rows it takes.
 
+A `Button` (a label, a picture if you like) and a `Card` (a rectangle you paint) give a `Press` on a click, with the actions `held`, or on Confirm while `set_focus` says so; your screen moves that focus. A `MenuItem` or a page (`with_page_picture`) takes a picture too.
+
 A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
 What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).

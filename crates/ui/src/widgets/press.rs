@@ -43,6 +43,10 @@ pub(super) struct Tried {
 
 /// The state of a widget that is pressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own state: a widget can be in any mix of them"
+)]
 pub(super) struct Pressable {
     pub(super) enabled: bool,
     pub(super) focused: bool,
@@ -63,17 +67,17 @@ impl Pressable {
         }
     }
 
-    fn mine(&self, hit: Option<Hit>) -> bool {
+    fn mine(self, hit: Option<Hit>) -> bool {
         hit.is_some_and(|h| h.widget == self.widget)
     }
 
     /// Whether the pointer is over it, as of the last pointer it was given.
-    pub(super) const fn hover(&self) -> bool {
+    pub(super) const fn hover(self) -> bool {
         self.hover
     }
 
     /// Whether a press that began on it is held over it.
-    pub(super) const fn pressed(&self) -> bool {
+    pub(super) const fn pressed(self) -> bool {
         self.enabled && self.down && self.hover
     }
 
@@ -96,14 +100,14 @@ impl Pressable {
     }
 
     /// Whether `action` presses it: Confirm, with the focus on it.
-    pub(super) fn confirm<A: ActionSet>(&self, action: A) -> Option<Tried> {
+    pub(super) fn confirm<A: ActionSet>(self, action: A) -> Option<Tried> {
         (self.focused && action.ui() == Some(UiAction::Confirm)).then_some(Tried {
             held: ActionBits::EMPTY,
         })
     }
 
     /// The press `tried` makes of `value`, `None` while it is disabled.
-    pub(super) fn press<T: Clone>(&self, tried: Option<Tried>, value: &T) -> Option<Press<T>> {
+    pub(super) fn press<T: Clone>(self, tried: Option<Tried>, value: &T) -> Option<Press<T>> {
         let tried = tried.filter(|_| self.enabled)?;
         Some(Press {
             value: value.clone(),
@@ -112,7 +116,7 @@ impl Pressable {
     }
 
     /// Plays Select for a press and Denied for a try it refused.
-    pub(super) fn sound<V>(&self, tried: Option<Tried>, audio: &mut AudioQueue<V>) {
+    pub(super) fn sound<V>(self, tried: Option<Tried>, audio: &mut AudioQueue<V>) {
         if tried.is_some() {
             audio.menu(if self.enabled {
                 MenuSound::Select
@@ -129,15 +133,15 @@ impl Pressable {
         ctx: &mut Ctx<G>,
         input: &WidgetInput<'_, G::Action>,
     ) -> Handled {
-        let told = |this: &Self, ctx: &mut Ctx<G>, tried: Option<Tried>| match tried {
-            None => Handled::Unused,
-            Some(_) => {
-                this.sound(tried, &mut ctx.audio);
-                if this.enabled {
-                    Handled::Event(WidgetEvent::Chosen(0))
-                } else {
-                    Handled::Used
-                }
+        let told = |this: Self, ctx: &mut Ctx<G>, tried: Option<Tried>| {
+            if tried.is_none() {
+                return Handled::Unused;
+            }
+            this.sound(tried, &mut ctx.audio);
+            if this.enabled {
+                Handled::Event(WidgetEvent::Chosen(0))
+            } else {
+                Handled::Used
             }
         };
         // An input of an action alone says nothing of the pointer.
@@ -146,9 +150,9 @@ impl Pressable {
         } else {
             None
         };
-        told(self, ctx, clicked).then(|| {
+        told(*self, ctx, clicked).then(|| {
             let tried = input.action.and_then(|a| self.confirm(a));
-            told(self, ctx, tried)
+            told(*self, ctx, tried)
         })
     }
 }
