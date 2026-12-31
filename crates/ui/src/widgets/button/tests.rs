@@ -215,20 +215,25 @@ fn a_button_in_each_state_on_a_black_and_white_screen_snapshot() {
     insta::assert_snapshot!(states(&WidgetLook::ONE_BIT));
 }
 
-/// A picture 16 pixels wide and `h` high of the toy's card.
-fn picture(ctx: &ToyCtx, h: u32) -> Picture {
-    let rect = ImageRect {
-        x: 0,
-        y: 0,
-        w: 16,
-        h,
-    };
-    Picture {
-        image: ctx.game.card(),
-        rect,
-    }
+/// A picture `w` pixels wide and `h` high of the toy's tiles.
+fn part(ctx: &ToyCtx, w: u32, h: u32) -> Picture {
+    let image = ctx.game.images.id(toy::grid::TILES).unwrap();
+    let rect = ImageRect { x: 0, y: 0, w, h };
+    Picture { image, rect }
 }
 
+fn picture(ctx: &ToyCtx, h: u32) -> Picture {
+    part(ctx, 16, h)
+}
+
+/// Where `ch` is first in `buf`, as (column, row).
+fn place(buf: &GlyphBuffer, ch: char) -> (i32, i32) {
+    let (cols, rows) = (i32::from(buf.spec().cols), i32::from(buf.spec().rows));
+    (0..rows)
+        .flat_map(|y| (0..cols).map(move |x| (x, y)))
+        .find(|&(x, y)| buf.get(x, y).is_some_and(|c| c.glyph == ch))
+        .unwrap_or_else(|| panic!("no {ch}"))
+}
 #[test]
 fn a_picture_makes_it_wider_and_as_tall_as_it_needs() {
     let ctx = toy::ctx();
@@ -246,4 +251,63 @@ fn a_picture_makes_it_wider_and_as_tall_as_it_needs() {
     let dim = button().with_picture(picture(&ctx, 16)).with_enabled(false);
     glyph::paint(&ctx, &dim.view(), &mut buf, 0, 0);
     assert!(buf.sprites().iter().any(|s| s.opacity < u8::MAX));
+}
+
+#[test]
+fn the_label_is_on_the_middle_row_of_an_odd_or_even_height() {
+    let ctx = toy::ctx();
+    // 1 to 4 rows of 16 pixels, painted from row 5: the upper middle one.
+    for (rows, label_row) in [(1, 5), (2, 5), (3, 6), (4, 6)] {
+        let b = button().with_picture(picture(&ctx, rows * 16));
+        let mut buf = frame(&ctx, 20, 12);
+        glyph::paint(&ctx, &b.view(), &mut buf, 3, 5);
+        assert_eq!(place(&buf, 'B'), (8, label_row), "{rows} rows");
+        assert_eq!(place(&buf, '['), (3, label_row), "{rows} rows");
+    }
+}
+
+#[test]
+fn the_label_starts_a_cell_after_its_picture_however_wide() {
+    let ctx = toy::ctx();
+    // No picture, then 1, 2 and 4 cells of 8 pixels.
+    let mut buf = frame(&ctx, 20, 2);
+    glyph::paint(&ctx, &button().view(), &mut buf, 3, 0);
+    assert_eq!(place(&buf, 'B'), (5, 0));
+    for (width, column) in [(8, 7), (16, 8), (32, 10)] {
+        let b = button().with_picture(part(&ctx, width, 16));
+        let mut buf = frame(&ctx, 20, 2);
+        glyph::paint(&ctx, &b.view(), &mut buf, 3, 0);
+        assert_eq!(place(&buf, 'B'), (column, 0), "{width} pixels");
+        assert_eq!(buf.sprites()[0].dest.x, 40, "{width} pixels");
+    }
+}
+
+/// A focus-row hook that writes `+` in the frame's first cell for a row
+/// that can be chosen and `-` for one that can't.
+fn told(_: &ToyCtx, buf: &mut GlyphBuffer, row: &crate::frame::draw::FocusRow) {
+    let mark = if row.enabled { "+" } else { "-" };
+    let ink = crate::frame::Rgb::new(1, 2, 3);
+    buf.print(0, 0, mark, ink, ink);
+}
+
+#[test]
+fn the_game_hears_whether_the_focused_button_is_enabled() {
+    let mut ctx = toy::ctx();
+    ctx.game = core::mem::take(&mut ctx.game).with_focus_row(told);
+    for (enabled, mark) in [(true, '+'), (false, '-')] {
+        let b = button().with_focus(true).with_enabled(enabled);
+        let mut buf = frame(&ctx, 12, 3);
+        glyph::paint(&ctx, &b.view(), &mut buf, 1, 1);
+        assert_eq!(buf.get(0, 0).map(|c| c.glyph), Some(mark));
+    }
+}
+
+#[test]
+fn a_pointer_with_no_press_held_lets_go_of_one_it_never_saw_released() {
+    let mut b = button();
+    b.point(Some(&press_on(mine())));
+    assert!(b.view().pressed);
+    // Neither a press nor a release, and nothing held.
+    b.point(Some(&over(mine())));
+    assert!(!b.view().pressed);
 }

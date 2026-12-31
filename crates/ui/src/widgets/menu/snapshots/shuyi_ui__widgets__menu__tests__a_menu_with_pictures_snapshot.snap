@@ -34,5 +34,5 @@ c = fg:panel bg:focus
 d = fg:text_dim bg:panel
 e = fg:text bg:panel
 --- overlays ---
-under sprite 24,40 16x16  card.png 0,0 16x16
-under sprite 24,64 16x32  card.png 0,0 16x32 opacity=127
+under sprite 24,40 16x16  grid_tiles.png 0,0 16x16
+under sprite 24,64 16x32  grid_tiles.png 0,0 16x32 opacity=127
