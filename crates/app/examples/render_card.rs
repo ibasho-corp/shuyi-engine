@@ -141,7 +141,10 @@ async fn draw_and_capture(
 /// side: a back, a picture, a recoloured one and a letter of the font's
 /// picture. On its right, 120 pictures and rectangles of several textures,
 /// scattered over each other, some added, multiplied or see-through, and
-/// among them a mask that two of them mark, with others inside it.
+/// among them a mask that two of them mark, with others inside it. A
+/// scattered picture is 16 or 32 pixels a side, cut by its `clip` to any
+/// size: at other sizes a pixel's centre can fall on the edge of a
+/// picture's pixel, where a GPU and the raster may each pick a side.
 fn order_frame(card: &RenderCard) -> Result<GlyphBuffer, String> {
     let id = |path| card.table.id(path).ok_or("the card lacks a picture");
     let (picture, font) = (id(card::TEST_CARD_PATH)?, id(card::FONT_ATLAS_PATH)?);
@@ -190,19 +193,22 @@ fn order_frame(card: &RenderCard) -> Result<GlyphBuffer, String> {
         } else {
             Paint::Image
         };
-        let mut sprite = Sprite::new(image, src, dest, Layer::Over)
+        let side = if i % 2 == 0 { 16 } else { 32 };
+        let shown = Rect::new(dest.x, dest.y, side, side);
+        let mut sprite = Sprite::new(image, src, shown, Layer::Over)
             .painted(paint)
             .blended(blend);
+        sprite.clip = dest;
         sprite.opacity = opacity;
-        sprite.flip_x = i % 2 == 0;
-        // Every twentieth from the fortieth: two mark, then two read.
+        sprite.flip_x = i % 4 < 2;
+        // Two mark, then two read.
         sprite.masking = match i {
             40 | 41 => Masking::Marks(mask),
             61 | 80 => Masking::Inside(mask),
             _ => Masking::Free,
         };
         if matches!(i, 40 | 41 | 61 | 80) {
-            sprite.dest = Rect::new(150 + i % 3 * 20, 60, 50, 60);
+            sprite.dest = Rect::new(150 + i % 3 * 20, 60, 48, 64);
             sprite.clip = sprite.dest;
         }
         buf.add_sprite(sprite);
