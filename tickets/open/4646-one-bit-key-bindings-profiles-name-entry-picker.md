@@ -90,9 +90,8 @@ layout, only make it fit 50 × 15, generate the one-bit look in its layout
 property, and lower the size floors of the screens this ticket makes fit;
 if not, give the picker its small layout here (4108 starts from it).
 
-**Either order with 3201:** if 3201 is done, give `screens/credits` the
-look with the others if it doesn't take it; if not, nothing to do (3201
-paints with the look itself).
+**From 3201 (done):** `screens/credits` already paints in a
+`WidgetLook`, one-bit included.
 
 **Either order with 3235:** if 3235 is done, these screens read its look
 file, which makes a `WidgetLook`: take the look from where it gives it; if

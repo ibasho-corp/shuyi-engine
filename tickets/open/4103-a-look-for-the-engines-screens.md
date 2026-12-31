@@ -54,8 +54,8 @@ Amended 2026-12-22 (audit): the look also reaches the level select and the engin
   do today. The template ships one that names a built-in look.
 - **Either order with 4083:** if 4083 is done, its engine title takes the
   look; if not, 4083 does it.
-- **Either order with 3201:** if 3201 is done, its credits screen takes
-  the look; if not, 3201 does.
+- **From 3201 (done):** the credits screen is in `screens/credits`; its
+  glyph look takes the look with the others.
 - **Either order with 4102:** if 4102 is done, its HUD takes its colours
   from the look's palette theme; if not, 4102 does.
 - **Either order with 4159:** if 4159 is done, the look file may set how

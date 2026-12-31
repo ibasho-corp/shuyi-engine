@@ -251,6 +251,11 @@
                 "shuyi_ui::toy::Menu", "shuyi_ui::toy::grid::Letters", "shuyi_ui::toy::grid::Terrain",
             ],
             closed: [
+                // The credits' rows are what the glyph look and a game's painter
+                // tell apart (3201): a heading, an entry, its detail and a
+                // section's line. A painter matches every one.
+                "shuyi_ui::screens::credits::CreditRowKind", "shuyi_ui::screens::credits::view::CreditRowKind",
+
                 // The four edges of a rectangular screen: a set that can't grow.
                 "shuyi_ui::frame::transition::Edge",
 
@@ -285,6 +290,9 @@
                 // 4316: what the last read found is private, so a game builds
                 // one only by `KeptSave::new`.
                 "shuyi_ui::storage::KeptSave",
+                // Its fields are private, set by `CreditsScreen::new` and its
+                // builders: no game builds one by literal (3201).
+                "shuyi_ui::screens::credits::CreditsScreen",
                 // Its fields are private, set by `LevelSelect::new`, `with_options`
                 // and `kept_as`: no game builds one by literal (4123).
                 "shuyi_ui::screens::levels::LevelSelect",
