@@ -121,6 +121,9 @@ pub const SHIP_CREDITS: Code = Code("SH2211");
 pub const SHIP_PLACEHOLDER: Code = Code("SH2212");
 /// `ship-web`: the web export doesn't build.
 pub const SHIP_WEB: Code = Code("SH2213");
+/// `play.ron`'s `ship.not_ours` waives what can't be waived, or gives no
+/// reason.
+pub const SHIP_NOT_OURS: Code = Code("SH2214");
 /// `not-offered`: the game's tools don't offer the operation.
 pub const NOT_OFFERED: Code = Code("SH3001");
 /// `game-error`: the game's tools failed.
@@ -695,6 +698,15 @@ pub static TABLE: &[Entry] = &[
         "SH2213",
         "The web export doesn't build",
         "fix what the export's error says (`shuyi export web` shows it too), then verify again"
+    ),
+    row!(
+        SHIP_NOT_OURS,
+        "ship-not-ours",
+        Content,
+        "SH2214",
+        "play.ron waives a part of the ship bar that it can't",
+        "in ship.not_ours, name only win, lose, restart, levels or rebinding, each with a reason; \
+         waiving rebinding, leave ship.rebinding out"
     ),
     row!(
         NOT_OFFERED,

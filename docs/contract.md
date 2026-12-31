@@ -648,6 +648,7 @@ ship: (
     restart: [act("Confirm")],       // once a scenario has ended a run, these start one
     levels: (at: "/scene/data/levels", min: 3),
     credits: "credits",              // the credits' screen
+    not_ours: { win: "endless" },    // parts the game has none of, and why
 ),
 ```
 
@@ -661,6 +662,13 @@ number, or a list's length), `audio` (`SH2210`: `audio.ron` names a music
 cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
 text of the game's languages, nor `about`, holds `{{` or `TODO`) and
 `web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
+
+`not_ours` waives what a game has none of: `win`, `lose`, `restart`,
+`levels` or `rebinding`, as bare names, each with a reason. A waived part
+isn't checked: it has `passed: true` and `waived: [{part, reason}]`.
+`rebinding` waives only that screen of `settings`, which still needs
+`ship.settings`. `verify --guide` prints them.
+
 Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
@@ -678,6 +686,9 @@ Refuses:
   instead, and `check` doesn't look.
 - `SH0001`: a `--scenario` that names none of the file's;
   `--complete` with `--scenario` or `--guide`.
+- `SH2214`: a `ship.not_ours` naming any other part, one with an empty
+  reason, or `rebinding` while `ship.rebinding` names another screen.
+  `check` fails on it too.
 - `SH2001` too for a `ship:` whose steps don't check, or whose `hud` or
   `levels.at` isn't a JSON pointer.
 - `SH3001`: a game whose tools don't offer a game to play

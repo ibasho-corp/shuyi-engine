@@ -13,6 +13,14 @@
 //! ),
 //! ```
 //!
+//! A game with no win, loss, restart, levels or key bindings names each
+//! in [`Ship::not_ours`], with why: the part is waived, not checked
+//! (`rebinding` waives only the key bindings half of `settings`).
+//!
+//! ```ron
+//! ship: (not_ours: { win: "it never ends" }),
+//! ```
+//!
 //! | Part | Code | Holds when |
 //! | ---- | ---- | ---------- |
 //! | `title` | `SH2201` | a fresh game's top screen is [`Ship::title`] |
@@ -29,11 +37,12 @@
 //! | `placeholder` | `SH2212` | no text of the game, nor `about`, holds `{{` or `TODO` |
 //! | `web` | `SH2213` | `export web` builds |
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use shuyi_assets::ContentError;
 use shuyi_assets::error::codes::PARSE;
@@ -61,6 +70,22 @@ pub const PLACEHOLDERS: [&str; 2] = ["{{", "TODO"];
 
 /// How many placeholders a failure names before it counts the rest.
 const SHOWN: usize = 5;
+
+/// The parts a game may waive in [`Ship::not_ours`].
+const WAIVABLE: [&str; 5] = ["win", "lose", "restart", "levels", "rebinding"];
+
+/// The parts every game has, which none may waive.
+const EVERY_GAMES: [&str; 9] = [
+    "title",
+    "menus",
+    "pause",
+    "settings",
+    "hud",
+    "audio",
+    "credits",
+    "placeholder",
+    "web",
+];
 
 /// `play.ron`'s `ship:`: the game's own facts the bar is checked with.
 /// Every field has a default, the engine's where it has one.
@@ -99,6 +124,42 @@ pub struct Ship {
     pub levels: Option<Levels>,
     /// The credits' screen: `"credits"`.
     pub credits: String,
+    /// The parts the game has none of, each with why:
+    /// `{ win: "it never ends" }`. Only `win`, `lose`, `restart`, `levels`
+    /// and `rebinding` (the key bindings screen) may be named. None by
+    /// default.
+    #[serde(deserialize_with = "by_bare_names")]
+    pub not_ours: BTreeMap<String, String>,
+}
+
+/// A part's name as a map's key, written bare, as a field is.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct PartName(String);
+
+impl<'de> Deserialize<'de> for PartName {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Name;
+        impl serde::de::Visitor<'_> for Name {
+            type Value = PartName;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a part's name")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<PartName, E> {
+                Ok(PartName(name.to_owned()))
+            }
+        }
+        deserializer.deserialize_identifier(Name)
+    }
+}
+
+/// [`Ship::not_ours`], its keys bare names.
+fn by_bare_names<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<String, String>, D::Error> {
+    let parts = BTreeMap::<PartName, String>::deserialize(deserializer)?;
+    Ok(parts.into_iter().map(|(name, why)| (name.0, why)).collect())
 }
 
 impl Default for Ship {
@@ -115,6 +176,7 @@ impl Default for Ship {
             restart: vec![Step::Act("Confirm".to_owned())],
             levels: None,
             credits: "credits".to_owned(),
+            not_ours: BTreeMap::new(),
         }
     }
 }
@@ -151,6 +213,22 @@ pub struct ShipVerdict {
     /// Why it doesn't.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// What of it the game waived ([`Ship::not_ours`]): the part itself,
+    /// which then isn't checked, or `rebinding` on `settings`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waived: Vec<Waived>,
+}
+
+/// A part, or half of one, the game says it has none of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An answer, read field by field: it may grow (ADR-0039).
+#[non_exhaustive]
+pub struct Waived {
+    /// Its name in `ship.not_ours`: `win`, `rebinding`.
+    pub part: String,
+    /// Why, in the game's words.
+    pub reason: String,
 }
 
 impl ShipVerdict {
@@ -161,6 +239,7 @@ impl ShipVerdict {
             passed: true,
             code: None,
             why: None,
+            waived: Vec::new(),
         }
     }
 
@@ -171,6 +250,7 @@ impl ShipVerdict {
             passed: false,
             code: Some(code.0.to_owned()),
             why: Some(why),
+            waived: Vec::new(),
         }
     }
 
@@ -180,6 +260,12 @@ impl ShipVerdict {
             Ok(()) => Self::passed(item),
             Err(why) => Self::failed(item, code, why),
         }
+    }
+
+    /// The verdict with `waived`, if the game waived it.
+    fn waiving(mut self, waived: Option<Waived>) -> Self {
+        self.waived.extend(waived);
+        self
     }
 }
 
@@ -219,6 +305,40 @@ pub fn check(ship: &Ship) -> Result<(), ContentError> {
             ));
         }
     }
+    not_ours(ship)
+}
+
+/// [`Ship::not_ours`]'s problems: a name that can't be waived, no reason,
+/// or `rebinding` waived by a game that names its own screen for it.
+fn not_ours(ship: &Ship) -> Result<(), ContentError> {
+    let failed = |message: String| {
+        Err(ContentError::new(FILE, message).with_code(codes::SHIP_NOT_OURS))
+    };
+    let may = WAIVABLE.join(", ");
+    for (part, reason) in &ship.not_ours {
+        if EVERY_GAMES.contains(&part.as_str()) {
+            return failed(format!(
+                "ship.not_ours: every game has {part}: only {may} can be waived"
+            ));
+        }
+        if !WAIVABLE.contains(&part.as_str()) {
+            return failed(format!(
+                "ship.not_ours: there is no part named {part:?}: only {may} can be waived"
+            ));
+        }
+        if reason.trim().is_empty() {
+            return failed(format!(
+                "ship.not_ours: {part} has no reason: say in a few words why the game has none"
+            ));
+        }
+    }
+    if ship.not_ours.contains_key("rebinding") && ship.rebinding != Ship::default().rebinding {
+        return failed(format!(
+            "ship.not_ours waives rebinding, but ship.rebinding names the game's screen for it, \
+             {:?}: keep one",
+            ship.rebinding
+        ));
+    }
     Ok(())
 }
 
@@ -245,7 +365,19 @@ pub fn bar(
     step(0, "playing the game");
     let fresh = played(game, root, &[], &[]);
     let in_play = menus(ship, &fresh).and_then(|()| played(game, root, &[], &[&ship.play]));
-    let restarted = restart(game, root, file, ship, verdicts);
+    let waived = |part: &str| {
+        ship.not_ours.get(part).map(|reason| Waived {
+            part: part.to_owned(),
+            reason: reason.clone(),
+        })
+    };
+    // A waived part skips its check, whatever the game has.
+    let unless_waived = |item: &str, code: Code, check: &dyn Fn() -> Result<(), String>| {
+        match waived(item) {
+            Some(waived) => ShipVerdict::passed(item).waiving(Some(waived)),
+            None => ShipVerdict::of(item, code, check()),
+        }
+    };
     let left_the_title = match &in_play {
         Err(e) => Err(e.clone()),
         Ok(answer) if top(answer) == ship.title => Err(format!(
@@ -262,20 +394,19 @@ pub fn bar(
             codes::SHIP_PAUSE,
             pause(game, root, ship, &in_play),
         ),
-        ShipVerdict::of("settings", codes::SHIP_SETTINGS, settings(game, ship)),
+        ShipVerdict::of("settings", codes::SHIP_SETTINGS, settings(game, ship))
+            .waiving(waived("rebinding")),
         ShipVerdict::of("hud", codes::SHIP_HUD, hud(ship, &in_play)),
-        ShipVerdict::of(
-            "win",
-            codes::SHIP_WIN,
-            ends(&file.win, "win", "won", verdicts),
-        ),
-        ShipVerdict::of(
-            "lose",
-            codes::SHIP_LOSE,
-            ends(&file.lose, "lose", "lost", verdicts),
-        ),
-        ShipVerdict::of("restart", codes::SHIP_RESTART, restarted),
-        ShipVerdict::of("levels", codes::SHIP_LEVELS, levels(ship, &in_play)),
+        unless_waived("win", codes::SHIP_WIN, &|| {
+            ends(&file.win, "win", "won", verdicts)
+        }),
+        unless_waived("lose", codes::SHIP_LOSE, &|| {
+            ends(&file.lose, "lose", "lost", verdicts)
+        }),
+        unless_waived("restart", codes::SHIP_RESTART, &|| {
+            restart(game, root, file, ship, verdicts)
+        }),
+        unless_waived("levels", codes::SHIP_LEVELS, &|| levels(ship, &in_play)),
     ];
     step(1, "reading the game's files");
     let credits = screen(game, "credits", &ship.credits);
@@ -482,8 +613,10 @@ fn listed(names: &[String]) -> String {
 /// `settings`: a settings screen and one that rebinds the keys.
 fn settings(game: &dyn GameTools, ship: &Ship) -> Result<(), String> {
     let screens = screens(game)?;
-    let missing: Vec<String> = [("settings", &ship.settings), ("rebinding", &ship.rebinding)]
-        .into_iter()
+    let rebinding =
+        (!ship.not_ours.contains_key("rebinding")).then_some(("rebinding", &ship.rebinding));
+    let missing: Vec<String> = std::iter::once(("settings", &ship.settings))
+        .chain(rebinding)
         .filter(|(_, name)| !screens.contains(name))
         .map(|(field, name)| format!("{name:?} (ship.{field})"))
         .collect();
