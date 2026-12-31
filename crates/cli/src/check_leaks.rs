@@ -116,7 +116,7 @@ pub struct Sources {
 struct Whole {
     search: AhoCorasick,
     /// Each pattern's source, in the search's order.
-    froms: Vec<String>,
+    places: Vec<String>,
 }
 
 impl Sources {
@@ -291,7 +291,7 @@ impl Sources {
         for (index, line) in text.lines().enumerate() {
             // Overlapping: a row inside a longer one is a quote of both.
             for found in whole.search.find_overlapping_iter(line) {
-                quoted(&whole.froms[found.pattern()], index + 1);
+                quoted(&whole.places[found.pattern()], index + 1);
             }
         }
         let mut found: Vec<(usize, String)> = first
@@ -304,7 +304,7 @@ impl Sources {
 
     fn whole(&self) -> &Whole {
         self.whole.get_or_init(|| {
-            let (said, froms): (Vec<&String>, Vec<String>) = self
+            let (said, places): (Vec<&String>, Vec<String>) = self
                 .shorts
                 .iter()
                 .chain(&self.rows)
@@ -313,7 +313,7 @@ impl Sources {
             let search = AhoCorasick::new(said).unwrap_or_else(|error| {
                 panic!("check-leaks: too many private lines to search for: {error}")
             });
-            Whole { search, froms }
+            Whole { search, places }
         })
     }
 }
