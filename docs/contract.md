@@ -227,6 +227,18 @@ wrong type or a syntax error in a file neither `check` nor a scenario of
 as one shape and, when that fails, well as another is fine, and so is one
 asked for that isn't there.
 
+Once the content loads, each screen the game lists
+(`GameTools::draw_screens`; on the short path,
+`BasicGame::every_screen`) is drawn once, headless. A key the source
+text lacks (`SH2014`), a `{name}` nothing fills (`SH2015`) and a plural
+or selectordinal given no number, or a number as text (`SH2016`), are
+errors, each listed once with the screens that drew it. A screen that
+panics is a warning: it may need state it wasn't given. A game that
+lists no screen gets a line in `limits`. Not seen: a key asked for only
+after some play, such as a card's name not in the first hand, and a text
+filled with no `Ctx` (`text::fill`, `fill_values`, `fill_styled`) or
+shown raw from `Ctx::text`.
+
 Flags:
 
 - `--baked`: bakes the game's pack too, and every asset read from it

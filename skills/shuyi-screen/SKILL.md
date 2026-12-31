@@ -36,8 +36,8 @@ look can change, or be another device's, without touching the logic.
    `lib.rs`), with a `view` function and its view type. The template's
    `crates/game/src/title.rs` is the model.
 2. **Name it**: `pub mod <name>;` in `lib.rs`, and add it to `screens`
-   there, the list of every screen the game can show. `cargo shuyi check
-   --target` checks the controls of each screen on that list.
+   there, the list of every screen the game can show. `cargo shuyi check`
+   draws each to check its text; `--target` checks their controls.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
@@ -430,9 +430,8 @@ Branch on the `code`, never the message (`cargo shuyi explain <code>`):
   and `name_hint`.
 - `SH3005`: the game's tool program didn't build: fix the compiler's
   error the answer ends with.
-- A screen not on the `screens` list isn't checked by `check --target`:
-  its controls may not fit a target. A key the English text lacks panics
-  in a debug build, naming the key.
+- A screen not on the `screens` list isn't checked: its controls may not
+  fit a target, and a key the English text lacks panics in a debug build.
 
 ## Worked example
 
