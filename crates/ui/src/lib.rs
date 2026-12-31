@@ -13,7 +13,8 @@
 //!   with the game's part in it, [`GameData`]) and the frame loop
 //!   ([`game`]: [`Game`]), a stage's rules run in fixed steps
 //!   ([`tick`]: `TickDriver`), with the player's [`settings`] and
-//!   [`profiles`], [`storage`], [`audio`] requests and the music, and
+//!   [`profiles`], [`storage`], [`saves`] in slots, [`audio`] requests
+//!   and the music, and
 //!   [`text`] placeholders;
 //! - the [`frame_cap`]: the most frames a second the platform shows, the
 //!   game's default and the player's setting, asked for and confirmed by
@@ -109,6 +110,7 @@ pub mod perf;
 pub mod platform_facts;
 pub mod player_files;
 pub mod profiles;
+pub mod saves;
 pub mod screen;
 pub mod screens;
 pub mod settings;
