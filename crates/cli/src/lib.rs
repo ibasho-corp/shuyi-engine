@@ -165,6 +165,7 @@ pub const COMMANDS: &[&str] = &[
     "check-text",
     "check-leaks",
     "check-skills",
+    "skills",
     "lang-status",
     "font-atlas",
     "text-font",
@@ -285,6 +286,9 @@ commands:
                                      check a skill pack (skills/ or .claude/skills/): each
                                      skill's frontmatter, the commands and files it names,
                                      its length, its worked example and its problem codes
+  skills [--check]                   write the game's copy of this shuyi's skill pack
+                                     (.claude/skills/shuyi-*); --check: fail on each
+                                     difference, and write nothing
   lang-status <code> [--only ui|data|dialogue] [--file <dlg>]
                                      list a language pack's missing, stale and orphaned text
   font-atlas [--no-text] [--wide <wide.bdf>] [--bold <bold.bdf>] <font.bdf>... <out-dir>
@@ -538,6 +542,9 @@ pub fn run(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> 
     if name == "check-skills" {
         let here = std::env::current_dir().unwrap_or_else(|_| project.root.clone());
         return check_skills(&here, args, command);
+    }
+    if name == "skills" {
+        return skills::install::main(&project.root, args, command);
     }
     if name == "run" && args.iter().any(|arg| arg == "--watch") {
         return watch::main(project, args);

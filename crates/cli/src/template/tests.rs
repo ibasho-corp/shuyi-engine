@@ -1932,3 +1932,63 @@ fn a_file_ci_requires_and_the_first_commit_lacks_is_found() {
     let committed = std::collections::BTreeSet::from(["Cargo.lock".to_owned()]);
     assert_eq!(lacking(workflow, &committed), ["assets.lock"]);
 }
+
+/// A new game's CI runs `shuyi skills --check`, which passes on it, with
+/// the examples and without, with a module on or not, and fails after one
+/// of its skills is edited (ticket 2578).
+#[test]
+fn a_new_games_ci_checks_its_skills_and_passes() {
+    use crate::skills::{self, install};
+
+    let template = built_in().unwrap();
+    let catalog = Catalog::embedded().unwrap();
+    for (name, without, module) in [
+        ("blank", false, false),
+        ("grid", true, false),
+        ("blank", false, true),
+        ("grid", true, true),
+    ] {
+        let dir = std::env::temp_dir().join(format!(
+            "shuyi-template-skills-{name}-{without}-{module}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut answers = template.short_name(name).unwrap().clone();
+        for (question, answer, set) in [("examples", "no", without), ("online", "lockstep", module)]
+        {
+            if set {
+                let text = format!("{{ \"{question}\": [\"{answer}\"] }}");
+                answers = answers.and(&Answers::parse("set", &text).unwrap());
+            }
+        }
+        let fill = crate::contract::new::fill_for(
+            "Moon Garden",
+            "moon-garden",
+            &crate::contract::new::Engine::Main,
+            None,
+        );
+        let plan = compose(&template, &answers, &catalog, &fill).unwrap();
+        apply(&plan, &dir, false).unwrap();
+        let workflow = std::fs::read_to_string(dir.join(".github/workflows/ci.yml")).unwrap();
+        assert!(
+            workflow.contains("run: cargo shuyi skills --check"),
+            "{name}: {workflow}"
+        );
+        let check = || install::problems(&dir, &catalog.skills, &catalog);
+        assert_eq!(check(), [""; 0], "{name} {without} {module}");
+        assert_eq!(
+            dir.join(".claude/skills/shuyi-net").is_dir(),
+            module,
+            "{name}"
+        );
+        let edited = dir.join(".claude/skills/shuyi-test/SKILL.md");
+        let text = std::fs::read_to_string(&edited).unwrap();
+        assert_eq!(text.contains(skills::WITHOUT_EXAMPLES), without, "{name}");
+        std::fs::write(&edited, format!("{text}mine\n")).unwrap();
+        assert_eq!(
+            check(),
+            [".claude/skills/shuyi-test/SKILL.md: not this shuyi's"]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -5,6 +5,7 @@
 mod audio;
 mod cinematic;
 mod controller;
+mod count;
 mod cursor;
 mod debug_pause;
 mod debug_view;
@@ -22,6 +23,7 @@ mod plasma;
 mod pointer;
 mod pointer_screens;
 mod popup;
+mod rest;
 mod resume;
 mod run_screens;
 mod scene_camera;

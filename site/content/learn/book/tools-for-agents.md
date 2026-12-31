@@ -359,8 +359,8 @@ replays, bots, performance, shipping. Each skill says when to use it, its steps,
 what to do on each problem code, and each has a worked example that the engine's CI runs on a new game, so
 a skill that has gone wrong fails there first.
 
-- `shuyi new` copies the skills into the game's `.claude/skills/`, and `shuyi add <module>` copies a
-  module's when it turns the module on.
+- `shuyi new` copies the skills into the game's `.claude/skills/`, `shuyi add <module>` a module's, and
+  `cargo shuyi skills` brings them up to a newer engine (CI checks them).
 - As a Claude Code plugin: the engine's repository is a plugin marketplace
   (`.claude-plugin/marketplace.json`), whose plugin is its `skills/` folder:
 

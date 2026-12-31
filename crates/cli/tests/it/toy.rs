@@ -540,6 +540,26 @@ fn run_with_perf_on_the_toys_fake_clock_answers_the_same_summary_and_trace() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A script's keys give the run's summary an input latency: each on the
+/// record of the frame after the one that read it, on the fake clock.
+#[test]
+fn run_with_perf_and_a_script_answers_the_input_latency() {
+    let dir = scratch("toy-perf-input");
+    let mut input = RunInput::default();
+    input.script = run_op::keys("f");
+    input.frames = 5;
+    input.perf = true;
+    let answer = run_op::run_at(&ToyTools, &dir, &input);
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    let latency = output.perf.as_ref().and_then(|perf| perf.input);
+    let latency = latency.unwrap_or_else(|| panic!("no input latency: {output:?}"));
+    assert!(latency.p50 > 0 && latency.worst < 10_000, "{latency:?}");
+    let text = run_op::text(&output);
+    assert!(text.contains(" ms; input p50 2."), "{text}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn a_plain_run_answers_no_perf_and_no_limit_of_it() {
     let dir = scratch("toy-plain");

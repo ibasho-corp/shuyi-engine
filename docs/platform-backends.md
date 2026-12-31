@@ -124,6 +124,13 @@ serial)` with the cap applied and the latest serial it was handed, then
 `vsync` and `fps` (the frames a second it measured) assigned. Until a
 report has that serial, the game's request for the cap is pending.
 
+**At rest** (nobody touches the game and its picture hardly changes),
+`frame.rest` is the frames a second to show until it is `None` again
+([ADR-0286](adr/0286-a-resting-game-shows-fewer-frames.md)). `App` finds
+it, by the game's `GameSettings::REST`; the backend paces the next frames
+to the lowest of it, the cap and the background's (below), sets the report's `resting`, and shows the
+frame after the rest without waiting out the rest's period.
+
 `shuyi-app`'s pacer (`crates/app/src/pacing.rs`) is the one to read:
 
 - it keeps deadlines (the next frame is due a period after the last was
@@ -154,7 +161,7 @@ again
 
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
-confirmed. A backend that never reports leaves every request pending.
+confirmed, and ignores `frame.rest`. A backend that never reports leaves every request pending.
 
 ## What one frame does
 
@@ -304,7 +311,8 @@ and the web miniquad 0.4.11 does nothing with these calls (3329 does them
 on winit). The headless backend keeps it (`Presented::Game`'s `typing`),
 and `Harness::typing()` reads it.
 `frame.frame_cap` and `frame.frame_cap_serial` are the frame cap the
-backend paces the next frames to (*The frame cap*, above).
+backend paces the next frames to, and `frame.rest` the lower rate of a
+game at rest (*The frame cap*, above).
 `Show`, `Frame` and `DisplayInfo` are `#[non_exhaustive]`: match with a
 `_` arm, since later tickets add to them (more than one screen, 3023).
 So are the input types a backend reads or builds (`RawInputEvent`,
@@ -1106,7 +1114,7 @@ written.
 
 `shuyi_platform::headless::HeadlessPlatform` is the smallest complete
 backend: it plays input and system events queued by a test, keeps the
-last frame presented and the frame cap it asked for (`frame_cap`; it
+last frame presented, the rate it rests at (`rest`) and the frame cap it asked for (`frame_cap`; it
 doesn't pace, and reports nothing), hands over a memory storage, and
 stands in for the music player (`Speaker`). A test hands it a clock
 (`with_clock(PerfClock::fake())`, `set_clock`), whose fake reads give

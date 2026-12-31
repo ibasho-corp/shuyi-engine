@@ -911,7 +911,10 @@ fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) 
     let background = platform.background_cap();
     #[cfg(target_arch = "wasm32")]
     pacing::web::set_cap(cap, serial, background);
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::set_rest(platform.rest());
     pacer.set_cap(cap, serial, background);
+    pacer.set_rest(platform.rest());
     if cfg!(target_arch = "wasm32") {
         return;
     }

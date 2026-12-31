@@ -295,7 +295,9 @@ Grow a game by adding a part, never by rewriting its start:
   `files/keymap.ron` (`shuyi-input`).
 - **A part of its own** (a map, a table of rules): a stage's `Own`,
   read by its `own` function from the files. `BasicGame::with_own`
-  takes it.
+  takes it. Rows that name each other by id (goods, quests, cards) are
+  a `shuyi::assets::table::TableSet`, whose load reports each wrong id
+  at its line; `cargo shuyi check` lists them.
 - **Tools of its own:** a stage's scene, events, `--seed`, the replay
   of its `TickRecord`, the playtest of its pilots and its one-bit look
   are `BasicTools`' builder's: `with_scene`, `with_events`, `with_seed`,

@@ -31,7 +31,7 @@ use shuyi_assets::lang::LangCode;
 
 use crate::audio::groups::{MUSIC, SFX, VOICE};
 use crate::frame::console::ScaleMode;
-use crate::frame_cap::{self, FrameCap};
+use crate::frame_cap::{self, FrameCap, Rest};
 
 /// [`Storage`](crate::storage::Storage) key under which the settings are
 /// saved ([`Settings::to_ron`]).
@@ -367,6 +367,12 @@ pub trait GameSettings:
     /// frames a second there.
     const BACKGROUND: Background = Background::KEEP_RUNNING;
 
+    /// When the game rests, and how many frames a second it shows then:
+    /// 20 after about a second with no input and a picture that hardly
+    /// changes ([`Rest::DEFAULT`]), unless the game says otherwise.
+    /// [`Rest::NEVER`] never rests.
+    const REST: Rest = Rest::DEFAULT;
+
     /// Reads the game's own settings from `text`, a record saved before the
     /// engine wrote its own settings: the game's fields lie among the
     /// engine's, with no `game` around them. `settings` has the engine's
@@ -456,7 +462,8 @@ pub struct Settings<S: GameSettings> {
     pub flashing: bool,
     /// Whether the frame's top-right corner shows the frames a second the
     /// platform measured (`60 fps`), for a player who reports that the game
-    /// runs badly. Off until the player turns it on
+    /// runs badly: at rest, its rest rate ([`Rest`]). Off until the player
+    /// turns it on
     /// ([`OptionRow::show_frame_rate`](crate::screens::options::OptionRow::show_frame_rate)).
     pub show_frame_rate: bool,
     /// The game's own settings.

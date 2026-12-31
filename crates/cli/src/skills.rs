@@ -14,7 +14,8 @@
 //! - [`check`]: `shuyi check-skills`' checks of a pack, each problem with
 //!   its file and line: the frontmatter, the `shuyi` commands the skills
 //!   name, the files they link, their length, what they wait for and their
-//!   worked examples, and the problem codes they name.
+//!   worked examples, and the problem codes they name;
+//! - [`install`]: a game's copy of the pack, `shuyi skills [--check]`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
@@ -26,6 +27,8 @@ use serde::Deserialize;
 use crate::contract::Op;
 use crate::contract::codes;
 use crate::contract::new::ENGINE_GIT;
+
+pub mod install;
 
 /// The skill pack, from the engine's root.
 pub const PACK: &str = "skills";

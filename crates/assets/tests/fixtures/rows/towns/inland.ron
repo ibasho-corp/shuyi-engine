@@ -1,0 +1,9 @@
+// Towns with no harbour.
+[
+    (
+        id: "hill",
+        buys: ["salt"],
+        roads: ["bay", "moor"],
+    ),
+    (id: "moor", buys: [], roads: ["hill"]),
+]

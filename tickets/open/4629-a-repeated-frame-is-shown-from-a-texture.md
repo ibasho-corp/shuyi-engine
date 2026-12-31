@@ -33,6 +33,11 @@ This is the follow-up 3345's **Out** names. 3345 shows a resting game at
 fewer frames and compares each frame with the last, which this ticket
 reads. On the web an animation frame that isn't due paints nothing (4167).
 
+**From 3345 (done):** `Resting` (`crates/platform/src/app/rest.rs`) keeps a
+copy of the last frame's `GlyphBuffer`, not a hash, and compares it, the
+background and the look in each frame. With `Rest::NEVER` and no idle rate
+it compares nothing, so this ticket must turn the compare on there too.
+
 ## Nick input
 
 None.

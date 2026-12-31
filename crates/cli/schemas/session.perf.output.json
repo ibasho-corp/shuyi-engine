@@ -88,6 +88,15 @@
             }
           ]
         },
+        "input_us": {
+          "description": "The input latency of the frame before, if it read input: from its\nstart, when it read the input, to the start of this one, when the\nswap that showed its picture was over. It leaves out what the input\nwaited before that frame read it: at most the time between two\nframes. `None` when that frame read none, and left out of the JSON\nthen.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "spans": {
           "description": "The spans that ended in it, in the order they ended (an inner one\nbefore its outer one), at most [`MAX_SPANS`].",
           "type": "array",
@@ -456,6 +465,17 @@
           "items": {
             "$ref": "#/$defs/TagRow"
           }
+        },
+        "input": {
+          "description": "How the input latency spread (`input_us`), over the records that\nhave one; null where no frame read input.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spread"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "paint": {
           "description": "How painting into the window spread (`paint_us`).",

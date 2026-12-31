@@ -1190,6 +1190,7 @@ jobs:
           cargo shuyi check --target all
           cargo shuyi check-keys
           cargo shuyi check-skills .claude/skills
+          cargo shuyi skills --check
           cargo shuyi lint
           cargo shuyi doctor
       # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
@@ -2014,6 +2015,7 @@ jobs:
           expect 0 burns-in-frame-5 desktop ""
           expect 1 holds-11-mb playdate "holds-11-mb on playdate: the heap's peak reached"
           expect 0 holds-11-mb desktop ""
+          expect 0 resolves-10000-rows desktop ""
       - name: The toy's long-run fixtures fail where they must
         working-directory: crates/cli/toy
         run: |

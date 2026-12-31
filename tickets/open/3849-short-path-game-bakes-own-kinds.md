@@ -100,6 +100,12 @@ None.
   - The fixture game lives in `crates/platform`'s tests, as a short-path game of one 10,000-row table.
   - `bakes(fn(Bake) -> Bake)` is a builder method of `BasicGame`.
 
+- **From 3848 (done):** a table of rows is a `Table<T>`, an asset kind that
+  bakes one file at a time (`Bake::asset::<Table<T>>`), and
+  `TableSet::load` reads the baked files with the formats it is given,
+  which must hold the bake's (`crates/assets/tests/it/rows.rs` does both).
+  The fixture's 10,000 rows may be one.
+
 **Out (do not do):**
 - `GameTools::bake` for long-form games (unchanged).
 - A new binary format: the pack's existing `Packed<K>` is used.
