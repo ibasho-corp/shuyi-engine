@@ -658,7 +658,10 @@ fn a_waived_part_is_not_checked_and_says_why() {
     ] {
         let waived = &verdict(&output, part).waived;
         assert_eq!(waived.len(), 1, "{part}");
-        assert_eq!((waived[0].part.as_str(), waived[0].reason.as_str()), (part, why));
+        assert_eq!(
+            (waived[0].part.as_str(), waived[0].reason.as_str()),
+            (part, why)
+        );
         assert!(text(&output).contains(&format!("waived  {part}\n      waived {part}: {why}\n")));
     }
     assert!(verdict(&output, "title").waived.is_empty());
@@ -670,7 +673,11 @@ fn a_waiver_skips_only_the_parts_it_names() {
     let output = complete("some", SHIPPED, &endless("win: \"endless\""), &Ok(()));
     assert_eq!(
         failed(&output),
-        [("lose", "SH2207"), ("restart", "SH2208"), ("levels", "SH2209")]
+        [
+            ("lose", "SH2207"),
+            ("restart", "SH2208"),
+            ("levels", "SH2209")
+        ]
     );
 }
 
@@ -681,7 +688,10 @@ fn a_game_without_rebinding_needs_only_the_settings_screen() {
         ..SHIPPED
     };
     let why = "played with the pointer alone";
-    let play = PLAY.replace("ship: (", &format!("ship: (not_ours: {{ rebinding: \"{why}\" }},"));
+    let play = PLAY.replace(
+        "ship: (",
+        &format!("ship: (not_ours: {{ rebinding: \"{why}\" }},"),
+    );
     let output = complete("pointer", pointer.clone(), &play, &Ok(()));
     assert_eq!(failed(&output), [], "{output:#?}");
     assert_eq!(verdict(&output, "settings").waived[0].reason, why);
@@ -690,7 +700,10 @@ fn a_game_without_rebinding_needs_only_the_settings_screen() {
     let settings = (json["ship"].as_array().unwrap().iter())
         .find(|v| v["item"] == "settings")
         .unwrap();
-    assert_eq!(settings["waived"], json!([{ "part": "rebinding", "reason": why }]));
+    assert_eq!(
+        settings["waived"],
+        json!([{ "part": "rebinding", "reason": why }])
+    );
     let title = json["ship"][0].as_object().unwrap();
     assert!(!title.contains_key("waived"));
 
@@ -701,7 +714,10 @@ fn a_game_without_rebinding_needs_only_the_settings_screen() {
     let output = complete("nosettings", no_settings, &play, &Ok(()));
     assert_eq!(failed(&output), [("settings", "SH2204")]);
     let why = verdict(&output, "settings").why.clone().unwrap();
-    assert!(why.starts_with("the game has no screen \"options\" (ship.settings);"), "{why}");
+    assert!(
+        why.starts_with("the game has no screen \"options\" (ship.settings);"),
+        "{why}"
+    );
 }
 
 #[test]
@@ -740,7 +756,10 @@ fn a_waiver_that_cant_be_is_a_problem_of_the_file() {
 
 #[test]
 fn the_guide_prints_each_waived_part_and_its_reason() {
-    let dir = folder("guide", &endless("win: \"it never ends\", rebinding: \"pointer only\""));
+    let dir = folder(
+        "guide",
+        &endless("win: \"it never ends\", rebinding: \"pointer only\""),
+    );
     let input = VerifyInput {
         guide: true,
         ..VerifyInput::default()

@@ -311,9 +311,8 @@ pub fn check(ship: &Ship) -> Result<(), ContentError> {
 /// [`Ship::not_ours`]'s problems: a name that can't be waived, no reason,
 /// or `rebinding` waived by a game that names its own screen for it.
 fn not_ours(ship: &Ship) -> Result<(), ContentError> {
-    let failed = |message: String| {
-        Err(ContentError::new(FILE, message).with_code(codes::SHIP_NOT_OURS))
-    };
+    let failed =
+        |message: String| Err(ContentError::new(FILE, message).with_code(codes::SHIP_NOT_OURS));
     let may = WAIVABLE.join(", ");
     for (part, reason) in &ship.not_ours {
         if EVERY_GAMES.contains(&part.as_str()) {
@@ -372,12 +371,11 @@ pub fn bar(
         })
     };
     // A waived part skips its check, whatever the game has.
-    let unless_waived = |item: &str, code: Code, check: &dyn Fn() -> Result<(), String>| {
-        match waived(item) {
+    let unless_waived =
+        |item: &str, code: Code, check: &dyn Fn() -> Result<(), String>| match waived(item) {
             Some(waived) => ShipVerdict::passed(item).waiving(Some(waived)),
             None => ShipVerdict::of(item, code, check()),
-        }
-    };
+        };
     let left_the_title = match &in_play {
         Err(e) => Err(e.clone()),
         Ok(answer) if top(answer) == ship.title => Err(format!(

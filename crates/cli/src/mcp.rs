@@ -1230,20 +1230,17 @@ const CRASH: &str = "Read a crash report (`crash-<when>.ron`, from the server's 
      without it they are offsets into the program.";
 
 /// What `verify`'s tool does.
-const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge its \
-     expectations: ok only when all hold; a failure names the expectation, the value found and \
-     the frame. `guide`: the play guide as text; read it first. `complete`: the ship bar too, \
-     each part missing with its code.";
+const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge it: \
+     ok only when all hold; a failure names the expectation, the value and the frame. `guide`: \
+     the guide as text; read it first. `complete`: the ship bar too.";
 
 /// What `attach`'s tool does.
-const ATTACH: &str = "Reach a game's debug build already running in its window, over the live link \
-     (`address` and `token`: its log line `shuyi link: listening on ..., token ...`; the \
-     build runs with its `link` feature and SHUYI_LINK set). Play `steps` as a player's \
-     input (keys, pad buttons, an action by name with `act`, waits in its frames), let \
-     `frames` pass, then read its screens, frame as text, log from `log_since`, and, \
-     with `screenshot` (a PNG's path), the window's picture; with `perf_since`, its \
-     frames' records and their summary; with `perf_follow` (a file), each new frame's \
-     record written to the file for `follow_for` seconds, then their summary.";
+const ATTACH: &str = "Reach a game's debug build running in its window, over the live link \
+     (`address` and `token`, from its log line `shuyi link: listening on ..., token ...`; it \
+     runs with its `link` feature and SHUYI_LINK set). Play `steps` as player input, let \
+     `frames` pass, then read its screens, frame as text and log from `log_since`; \
+     `screenshot` (a PNG path) saves the window's picture; `perf_since` adds frames' times; \
+     `perf_follow` (a file) records them there for `follow_for` seconds.";
 
 /// What `frame_png`'s tool does.
 const FRAME_PNG: &str = "A picture of the session's frame now, as the game paints it, as an \

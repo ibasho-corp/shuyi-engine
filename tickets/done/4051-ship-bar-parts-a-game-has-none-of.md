@@ -1,15 +1,15 @@
 ---
 id: "4051"
-title: "A play guide says which ship-bar parts its game has none of (win, lose, restart, levels, key bindings), with a reason, and its routes may be clicks"
+title: "A play guide says which ship-bar parts its game has none of (win, lose, restart, levels, key bindings), with a reason"
 type: feature
 milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4051 — A play guide says which ship-bar parts its game has none of
@@ -136,19 +136,19 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A fixture with `not_ours: { win: "endless" }` and no win scenario passes the `win` part as waived, and the bar passes if the rest does.
-- [ ] `not_ours: { title: "…" }` fails with the new code.
-- [ ] `not_ours: { lose: "" }` fails with the new code.
-- [ ] A fixture with `not_ours: { rebinding: "played with the pointer alone" }`, an `"options"` screen and no `"key_bindings"` screen passes `settings` as waived, with the reason in the text and JSON output.
-- [ ] The same fixture with no `"options"` screen fails `settings` with `SH2204`, naming `ship.settings`.
-- [ ] `not_ours: { rebinding: "…" }` with `ship.rebinding` naming another screen fails with the new code.
-- [ ] `verify --guide` prints each waived part and its reason.
-- [ ] A play guide without `not_ours` gets the same verdict as before (the existing fixtures pass unchanged).
-- [ ] The JSON output schema lists `waived`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A fixture with `not_ours: { win: "endless" }` and no win scenario passes the `win` part as waived, and the bar passes if the rest does.
+- [x] `not_ours: { title: "…" }` fails with the new code.
+- [x] `not_ours: { lose: "" }` fails with the new code.
+- [x] A fixture with `not_ours: { rebinding: "played with the pointer alone" }`, an `"options"` screen and no `"key_bindings"` screen passes `settings` as waived, with the reason in the text and JSON output.
+- [x] The same fixture with no `"options"` screen fails `settings` with `SH2204`, naming `ship.settings`.
+- [x] `not_ours: { rebinding: "…" }` with `ship.rebinding` naming another screen fails with the new code.
+- [x] `verify --guide` prints each waived part and its reason.
+- [x] A play guide without `not_ours` gets the same verdict as before (the existing fixtures pass unchanged).
+- [x] The JSON output schema lists `waived`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -157,6 +157,30 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `play.ron`'s `ship:` takes `not_ours: { win: "why" }` for `win`, `lose`,
+  `restart`, `levels` and `rebinding`. A waived part isn't checked. It
+  passes, carries `waived: [{part, reason}]`, and reads `waived` in the
+  text. `rebinding` waives only the key bindings screen of `settings`.
+- A part every game has, a name that is no part, an empty reason, and
+  `rebinding` waived beside another `ship.rebinding` are `SH2214`, each
+  with its own message.
+- The part names are written bare (`win`, not `"win"`), as the criteria
+  write them.
+- The tools list was 198 bytes over its budget with the new answer field,
+  so the `verify` and `attach` tool descriptions are shorter.
+- 3472 isn't on `main` (its pull request, #1274, waits to merge). Whoever
+  lands second adds in `ship.rs`: `menus()` takes `ClickText`, `Click` and
+  `ClickHit` as well as actions, and a route holding a click needs no
+  `act("Confirm")`; `pause` and `restart` already play any step. #1274
+  and this also both add a line to `schemas/versions.json`: the second
+  makes its fingerprint again.
+- 2432, 3388, 4081 and 4560 aren't done: nothing of theirs is here.
+- Coordinated: no peers told (the conductor's instruction).
+- `shuyi-ship` is unchanged: it says nothing of the ship bar and is at its
+  size cap.
+
+Behaviour: shuyi-cli: `verify --complete`'s verdicts gain `waived` for a game that writes `ship.not_ours`; `SH2214` refuses a bad one.
+
+Game: nothing to adopt, the game that asked is not Visions of Shuyi's.
+
+Follow-ups: 3472, 2432
