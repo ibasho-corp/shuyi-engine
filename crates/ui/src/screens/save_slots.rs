@@ -90,7 +90,10 @@ pub const ENGLISH: &[(&str, &str)] = &[
         "{slot} is damaged. Load the copy from before?",
     ),
     ("slots.message.damaged", "This slot is damaged."),
-    ("slots.message.other", "Made by another version of the game."),
+    (
+        "slots.message.other",
+        "Made by another version of the game.",
+    ),
     ("slots.message.not_saved", "The game couldn't be saved."),
     ("slots.message.not_read", "The saves couldn't be read."),
     ("slots.message.not_deleted", "The slot couldn't be deleted."),
@@ -550,12 +553,7 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
         self.refused(ctx, message)
     }
 
-    fn answered(
-        &mut self,
-        ctx: &mut Ctx<G>,
-        asking: &Asking,
-        answer: SlotAnswer,
-    ) -> Transition<G> {
+    fn answered(&mut self, ctx: &mut Ctx<G>, asking: &Asking, answer: SlotAnswer) -> Transition<G> {
         let slot = asking.slot;
         match answer {
             SlotAnswer::Load => return self.read(ctx, slot, false),

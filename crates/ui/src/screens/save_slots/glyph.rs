@@ -35,7 +35,9 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &SaveSlotsView, buf: &mut GlyphBuf
     let w = (i32::from(buf.width()) - 2).clamp(1, WIDEST);
     let x = (i32::from(buf.width()) - w) / 2;
     let bottom = i32::from(buf.height()) - 1;
-    let room = usize::try_from(bottom - TOP - BELOW + 1).unwrap_or(0).max(1);
+    let room = usize::try_from(bottom - TOP - BELOW + 1)
+        .unwrap_or(0)
+        .max(1);
     let len = view.rows.len();
     let focus = view.rows.iter().position(|row| row.focused).unwrap_or(0);
     let shown = window_for(&vec![1; len], focus, room, Scroll::KeepInView, 0);
@@ -98,6 +100,12 @@ fn paint_row<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, row: &SlotRowView
     let taken = buf.text_cells(&name) + 4;
     let width = buf.text_cells(&details);
     if width > 0 && taken + width <= inner.w {
-        buf.print(inner.x + inner.w - width, at.y, &details, c(EngineColor::TextDim), bg);
+        buf.print(
+            inner.x + inner.w - width,
+            at.y,
+            &details,
+            c(EngineColor::TextDim),
+            bg,
+        );
     }
 }

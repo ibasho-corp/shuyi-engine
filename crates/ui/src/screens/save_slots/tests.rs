@@ -111,7 +111,10 @@ fn load_mode_shows_the_autosave_and_every_slot() {
     ]);
     assert_eq!(rows(&s, &c), expected);
     let one = &view.rows[1];
-    assert_eq!((one.slot, one.focused, one.enabled), (Some(ONE), true, true));
+    assert_eq!(
+        (one.slot, one.focused, one.enabled),
+        (Some(ONE), true, true)
+    );
     assert_eq!((&*one.played, &*one.saved), ("2:05", "2026-12-31"));
     assert!(!view.rows[0].enabled && view.rows[3].slot.is_none());
     assert_eq!(view.help.plain(), "f choose · d back");

@@ -177,10 +177,19 @@ fn a_version_it_cannot_read_is_listed_and_refused_and_an_older_one_loads() {
         SlotState::Migratable(ref h) if h.version == 2
     ));
     let moved = next.read(ONE).save.into_save();
-    assert_eq!(moved, Some(Next { version: 3, gold: 6 }));
+    assert_eq!(
+        moved,
+        Some(Next {
+            version: 3,
+            gold: 6
+        })
+    );
 
     let mut next = slots::<Next>(&mut storage);
-    let save = Next { version: 3, gold: 7 };
+    let save = Next {
+        version: 3,
+        gold: 7,
+    };
     next.write(ONE, &save, header(2)).unwrap();
     let mut old = slots::<Run>(&mut storage);
     assert_eq!(state(&old, ONE), SlotState::OtherVersion(3));
