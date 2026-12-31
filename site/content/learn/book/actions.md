@@ -177,7 +177,7 @@ keys:
 
 ## The mouse and taps
 
-A mouse or a finger points at the engine's menus and screens (the options, the key
+The **pointer**, a mouse or a finger, points at the engine's menus and screens (the options, the key
 bindings, the profiles, the layout picker, a question, the letter grid): the row or cell
 under it takes the focus as it moves, a click or a tap does what Confirm does there, and a
 click on the `◄` or `►` of a value does what Left or Right does. It is no key, so

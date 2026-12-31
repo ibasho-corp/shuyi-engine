@@ -46,8 +46,9 @@ Ship only what `check --target` passes.
    cargo shuyi check --target all
    ```
 
-   For each target it checks that the frame fits its display at the
-   game's scale, the smallest text is tall enough, and every screen's
+   For each target it checks that the frame fits its display, its
+   `scale` is the one the game draws (`GameSettings::DEFAULT_SCALE` or
+   `BasicGame::scale`), the smallest text is tall enough, and every screen's
    required actions fit its buttons, and `app` too. A problem names the
    setting to change (`targets` or `app` in `shuyi.ron`, or the keymap's
    `targets`).

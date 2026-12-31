@@ -45,6 +45,7 @@ use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
 use shuyi_ui::basic::{BasicData, ENGLISH_RON, FONT_PNG, PALETTE_RON};
 use shuyi_ui::frame::EngineColor;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi_ui::{GameData, IdleMotion, Screen};
 
@@ -586,6 +587,11 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
             Box::new(game) as Box<dyn Controls>
         });
         Some(controls)
+    }
+
+    /// What the game says with `BasicGame::scale`, a whole scale until said.
+    fn scale(&self) -> Option<ScaleMode> {
+        Some(self.game.scale_mode())
     }
 
     /// Its palette and pattern map ([`BasicTools::with_one_bit`]), the same on
