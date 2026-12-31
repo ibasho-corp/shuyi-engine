@@ -468,7 +468,11 @@ fn the_right_answers_are_spread_across_the_book() {
 #[test]
 fn the_book_s_pages_pass() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    assert_eq!(run(&root), Vec::<String>::new());
+    // A page's size is the check's own to hold, so that a cap two PRs passed
+    // together fails no other branch's tests (ticket 3989).
+    let mut errors = run(&root).errors;
+    errors.retain(|e| !e.contains("over its cap") && !e.contains("is raised from"));
+    assert_eq!(errors, Vec::<String>::new());
 }
 
 // -- the exercises (ticket 2828) --
@@ -765,56 +769,97 @@ fn words_of(n: usize) -> String {
     vec!["word"; n].join(" ") + "\n"
 }
 
+/// The budget's errors about `pages`, on a branch whose base can't be read.
+fn budget_errors(budget: &str, pages: &[(String, String)]) -> Vec<String> {
+    budget::check(budget, &Base::Unknown, pages).errors
+}
+
+/// A base with the budget `budget` and `pages`.
+fn base(budget: &str, pages: &[(String, String)]) -> Base {
+    let (budget, pages) = (budget.to_owned(), pages.to_vec());
+    Base::At(Box::new(move |path| {
+        if path == budget::BUDGET {
+            return Some(budget.clone());
+        }
+        let (_, text) = pages.iter().find(|(shown, _)| shown == path)?;
+        Some(text.clone())
+    }))
+}
+
 const BUDGET_100: &str = "Budget(default: 300, pages: [(page: \"a.md\", words: 100)])";
 
 #[test]
 fn a_page_under_its_cap_passes() {
     let pages = [chapter("a.md", 2, &words_of(95))];
-    assert_eq!(
-        budget::check(BUDGET_100, None, &pages),
-        Vec::<String>::new()
-    );
+    assert_eq!(budget_errors(BUDGET_100, &pages), Vec::<String>::new());
 }
 
 #[test]
 fn a_page_over_its_cap_fails_with_its_count_and_cap() {
     let pages = [chapter("a.md", 2, &words_of(101))];
-    let errors = budget::check(BUDGET_100, None, &pages);
+    let errors = budget_errors(BUDGET_100, &pages);
     assert!(
         has(&errors, "a.md: 101 words, over its cap of 100"),
         "{errors:?}"
     );
 }
 
+/// Two PRs that each fitted left the page over its cap: `main` and a PR
+/// that doesn't touch it pass, and the next one that grows it fails.
 #[test]
-fn a_page_ten_percent_under_its_cap_fails_naming_the_lower_cap() {
+fn a_page_over_its_cap_fails_only_the_branch_that_grew_it() {
+    let page = |n| [chapter("a.md", 2, &words_of(n))];
+    let budget = "Budget(default: 300, pages: [(page: \"a.md\", words: 2300)])";
+    let at = |n| base(budget, &page(n));
+    for (size, base) in [(2_310, Base::None), (2_310, at(2_310)), (2_310, at(2_320))] {
+        let found = budget::check(budget, &base, &page(size));
+        assert!(found.errors.is_empty(), "{found:?}");
+        assert!(
+            has(&found.warnings, "a.md: 2,310 words, over its cap of 2,300"),
+            "{found:?}"
+        );
+    }
+    let grew = budget::check(budget, &at(2_309), &page(2_310));
+    assert_eq!(grew.errors.len(), 1, "{grew:?}");
+    assert!(
+        has(&grew.errors, "it was 2,309 words at this branch's base")
+            && has(&grew.errors, "raise the cap to 2500 with a new `//`"),
+        "{grew:?}"
+    );
+}
+
+#[test]
+fn a_page_ten_percent_under_its_cap_passes_with_a_note_of_the_lower_cap() {
     let budget = "Budget(default: 3500, pages: [(page: \"a.md\", words: 1000)])";
-    let pages = [chapter("a.md", 2, &words_of(850))];
-    let errors = budget::check(budget, None, &pages);
+    let check = |n| budget::check(budget, &Base::Unknown, &[chapter("a.md", 2, &words_of(n))]);
+    let found = check(850);
+    assert!(
+        found.errors.is_empty() && found.warnings.is_empty(),
+        "{found:?}"
+    );
     assert!(
         has(
-            &errors,
-            "a.md: 850 words, 10 % or more under its cap of 1000: lower it to 900"
+            &found.notes,
+            "a.md: 850 words, 10 % or more under its cap of 1000: it can be lowered to 900"
         ),
-        "{errors:?}"
+        "{found:?}"
     );
-    // Less than 10 % under passes.
-    let pages = [chapter("a.md", 2, &words_of(901))];
-    assert_eq!(budget::check(budget, None, &pages), Vec::<String>::new());
+    // Less than 10 % under says nothing.
+    assert_eq!(check(901).notes, Vec::<String>::new());
 }
 
 #[test]
 fn a_page_with_no_row_is_held_to_the_default() {
     let none = "Budget(default: 300, pages: [])";
     let pages = [chapter("b.md", 2, &words_of(301))];
-    let errors = budget::check(none, None, &pages);
+    let errors = budget_errors(none, &pages);
     assert!(
         has(&errors, "b.md: 301 words, over its cap of 300"),
         "{errors:?}"
     );
     // Far under the default is no error: only a row is lowered.
     let pages = [chapter("b.md", 2, &words_of(10))];
-    assert_eq!(budget::check(none, None, &pages), Vec::<String>::new());
+    assert_eq!(budget_errors(none, &pages), Vec::<String>::new());
 }
 
 #[test]
@@ -828,14 +873,14 @@ fn marked_passages_checks_and_the_front_matter_are_not_counted() {
 fn a_page_that_is_neither_chapter_nor_step_is_not_held() {
     let other = (format!("{}/c.md", budget::BOOK), page(&words_of(5000)));
     let none = "Budget(default: 300, pages: [])";
-    assert_eq!(budget::check(none, None, &[other]), Vec::<String>::new());
+    assert_eq!(budget_errors(none, &[other]), Vec::<String>::new());
 }
 
 #[test]
 fn a_row_for_no_page_or_named_twice_fails() {
     let budget = "Budget(default: 300, pages: [(page: \"gone.md\", words: 100), (page: \"a.md\", words: 100), (page: \"a.md\", words: 100)])";
     let pages = [chapter("a.md", 2, &words_of(95))];
-    let errors = budget::check(budget, None, &pages);
+    let errors = budget_errors(budget, &pages);
     assert!(
         has(&errors, "`gone.md` is no chapter or step"),
         "{errors:?}"
@@ -844,58 +889,51 @@ fn a_row_for_no_page_or_named_twice_fails() {
 }
 
 #[test]
-fn a_raise_needs_a_comment_on_its_row() {
-    let pages = [chapter("a.md", 2, &words_of(150))];
-    let raised = "Budget(default: 300, pages: [\n    (page: \"a.md\", words: 160),\n])";
-    let errors = budget::check(raised, Some(BUDGET_100), &pages);
+fn a_raise_needs_a_new_comment_line_on_its_row() {
+    let pages = [chapter("a.md", 2, &words_of(95))];
+    let budget = |default: u64, words: u64, why: &str| {
+        format!(
+            "Budget(\n    // The default's.\n    default: {default},\n    pages: [\n{why}        \
+             (page: \"a.md\", words: {words}),\n    ],\n)\n"
+        )
+    };
+    let old = "        // The step's map can't be split.\n";
+    let new = &format!("{old}        // Nor can its key.\n");
+    let base = base(&budget(300, 100, old), &pages);
+    let errors = |text: &str| budget::check(text, &base, &pages).errors;
+    let raised = errors(&budget(300, 160, old));
     assert!(
-        has(
-            &errors,
-            "`a.md` is raised from 100 to 160 with no `//` comment"
-        ),
-        "{errors:?}"
+        has(&raised, "`a.md` is raised from 100 to 160 with no new `//`"),
+        "{raised:?}"
     );
-    let said = "Budget(default: 300, pages: [\n    // The step's map can't be split.\n    (page: \"a.md\", words: 160),\n])";
-    assert_eq!(
-        budget::check(said, Some(BUDGET_100), &pages),
-        Vec::<String>::new()
-    );
-    let default = "Budget(default: 400, pages: [(page: \"a.md\", words: 100)])";
-    let errors = budget::check(
-        default,
-        Some(BUDGET_100),
-        &[chapter("a.md", 2, &words_of(95))],
-    );
+    assert_eq!(errors(&budget(300, 160, new)), Vec::<String>::new());
+    let raised = errors(&budget(400, 100, old));
     assert!(
-        has(&errors, "`default` is raised from 300 to 400"),
-        "{errors:?}"
+        has(&raised, "`default` is raised from 300 to 400"),
+        "{raised:?}"
     );
+    let said = budget(400, 100, old).replace("400,", "400, // The new steps are longer.");
+    assert_eq!(errors(&said), Vec::<String>::new());
 }
 
 #[test]
 fn the_first_chapter_without_a_link_to_chapters_5_and_2_fails() {
     let linked = "See [rules](@/learn/book/rules-as-commands.md) and [frame](@/learn/book/frame-and-skins.md#a).\n";
     let pages = [chapter("a.md", 1, linked)];
-    assert_eq!(
-        budget::check(BUDGET_100, None, &pages),
-        Vec::<String>::new()
-    );
+    assert_eq!(budget_errors(BUDGET_100, &pages), Vec::<String>::new());
     let pages = [chapter(
         "a.md",
         1,
         "See [frame](@/learn/book/frame-and-skins.md).\n",
     )];
-    let errors = budget::check(BUDGET_100, None, &pages);
+    let errors = budget_errors(BUDGET_100, &pages);
     assert!(
         has(&errors, "the first chapter links `rules-as-commands.md`"),
         "{errors:?}"
     );
     // Another chapter needs neither.
     let pages = [chapter("a.md", 2, "No links.\n")];
-    assert_eq!(
-        budget::check(BUDGET_100, None, &pages),
-        Vec::<String>::new()
-    );
+    assert_eq!(budget_errors(BUDGET_100, &pages), Vec::<String>::new());
 }
 
 #[test]
@@ -907,7 +945,7 @@ fn check_book_reads_the_budget_from_a_book_folder() {
     fs::write(root.join(budget::BUDGET), BUDGET_100).unwrap();
     let (_, text) = chapter("a.md", 2, &words_of(120));
     fs::write(book.join("a.md"), text).unwrap();
-    let errors = run(&root);
+    let errors = run(&root).errors;
     fs::remove_dir_all(&root).unwrap();
     assert!(
         has(&errors, "a.md: 120 words, over its cap of 100"),

@@ -176,6 +176,7 @@ mod sound_parity;
 mod targets;
 #[cfg(feature = "engine")]
 mod template_lines;
+mod text_budget;
 mod ticket_commands;
 mod tickets;
 mod toolchain;
@@ -319,7 +320,6 @@ fn check(name: &str) -> Option<Check> {
         "check-paths" => paths::run,
         "check-readme" => readme::run,
         "check-doc-examples" => doc_examples::run,
-        "check-book" => book::run,
         "check-no-std" => no_std::run,
         "check-layers" => layers::run,
         "check-platform-facts" => platform_facts::run_repo,
@@ -363,6 +363,7 @@ fn light_command(name: &str) -> Option<Command> {
         "tickets" => tickets_command,
         "check-docs" => |root, rest| bare(rest, || check_docs(root)),
         "check-context" => check_context,
+        "check-book" => |root, rest| bare(rest, || check_book(root)),
         "adrs" | "adr-index" => adrs_command,
         "adrs-for" => adrs_for,
         "charter" => charter,
@@ -639,6 +640,23 @@ fn check_docs(root: &Path) -> ExitCode {
     });
     errors.extend(guard_errors);
     report("check-docs", &errors, &warnings)
+}
+
+/// `check-book`: Learn's marks, and the book's pages against
+/// `tools/book-budget.ron`.
+fn check_book(root: &Path) -> ExitCode {
+    let found = book::run(root);
+    print_notes(&found.notes);
+    report("check-book", &found.errors, &found.warnings)
+}
+
+/// Prints `notes` on stdout; one that can't be printed leaves the check's
+/// verdict as it is.
+fn print_notes(notes: &[String]) {
+    let mut stdout = std::io::stdout().lock();
+    for note in notes {
+        let _ = writeln!(stdout, "{note}");
+    }
 }
 
 /// `check-context [--write | --game]`: the text an agent reads whole, held
@@ -1779,19 +1797,19 @@ fn llms(root: &Path, args: &[String]) -> ExitCode {
         return usage_error(DONT_FIT);
     };
     let date = llms::git_date(root);
+    let base = options.base.as_deref();
+    let growth = match base.map(|base| llms::Growth::since(root, base)).transpose() {
+        Ok(growth) => growth,
+        Err(e) => return report("llms", &[e], &[]),
+    };
     let env = llms::Env {
         date: &date,
         budget: llms::FULL_BUDGET_BYTES,
         margin: llms::FULL_MARGIN_BYTES,
+        growth,
     };
     let outcome = llms::run(root, &options, &env);
-    {
-        let mut stdout = std::io::stdout().lock();
-        for note in &outcome.notes {
-            // A note that can't be printed leaves the check's verdict as it is.
-            let _ = writeln!(stdout, "{note}");
-        }
-    }
+    print_notes(&outcome.notes);
     report("llms", &outcome.errors, &outcome.warnings)
 }
 

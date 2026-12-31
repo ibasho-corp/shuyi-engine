@@ -11,8 +11,9 @@
 //!   crates of `site/data/api.toml`, the list `cargo xtask api-text` writes
 //!   from, which this command holds to the packages under `crates/`, ticket
 //!   3955), the released versions' copies and the optional reading;
-//! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`],
-//!   warning within [`FULL_MARGIN_BYTES`] of it; a section with
+//! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`];
+//!   within [`FULL_MARGIN_BYTES`] of it, or over it, the branch that grew it
+//!   fails and any other is warned (`text_budget`, ADR-0291); a section with
 //!   `extra.lookup` (the problem codes, the guides) is its own page and a
 //!   list of its pages' links; a table's rows whose `New to` cell names only the
 //!   newcomers it leaves out go too (the glossary's, ticket 2886);
@@ -32,20 +33,25 @@ use std::process::Command;
 
 use pulldown_cmark::{Event, LinkType, Options as Extensions, Parser, Tag, TagEnd};
 
+use crate::context::thousands;
+use crate::text_budget::{self, Text, Verdict, Was};
 use crate::{api_text, book, tries};
 
+mod growth;
 mod new_to;
 #[cfg(test)]
 mod tests;
+
+pub use growth::Growth;
 
 /// The most `llms-full.txt` may weigh, in bytes: about 100 000 tokens at
 /// four bytes each. Raising it is a change in a PR, on purpose.
 pub const FULL_BUDGET_BYTES: usize = 400_000;
 
 /// How close under [`FULL_BUDGET_BYTES`] `llms-full.txt` may come before
-/// the command warns, in bytes: about one chapter of the book. PRs merged
-/// close together each fit on their own base and passed the budget
-/// together (ticket 2876); the warning says so while there is room to trim.
+/// a branch that grows it fails, in bytes: about one chapter of the book.
+/// PRs merged close together each fit on their own base and passed the
+/// budget together (ticket 2876); inside the margin there is room to trim.
 pub const FULL_MARGIN_BYTES: usize = 20_000;
 
 /// The repository, as GitHub's addresses name it.
@@ -89,13 +95,18 @@ pub struct Options {
     pub base_url: String,
     /// The commit documented.
     pub commit: String,
+    /// `--base`: what the branch is held against; none on `main` and for a
+    /// release, where the full file's size only warns.
+    pub base: Option<String>,
 }
 
 impl Options {
     /// `--public <dir> --base-url <url> --commit <sha>`, or `--full-only
-    /// --out <dir>` with the same two; `None` for anything else.
+    /// --out <dir>` with the same two, and `--base <ref>` with either;
+    /// `None` for anything else.
     pub fn parse(args: &[String]) -> Option<Self> {
         let (mut public, mut out, mut base_url, mut commit) = (None, None, None, None);
+        let mut base = None;
         let mut full_only = false;
         let mut rest = args.iter();
         while let Some(arg) = rest.next() {
@@ -105,6 +116,7 @@ impl Options {
                 "--out" => out = Some(PathBuf::from(rest.next()?)),
                 "--base-url" => base_url = Some(rest.next()?.clone()),
                 "--commit" => commit = Some(rest.next()?.clone()),
+                "--base" => base = Some(rest.next().filter(|rev| !rev.is_empty())?.clone()),
                 _ => return None,
             }
         }
@@ -121,6 +133,7 @@ impl Options {
             full_only,
             base_url,
             commit,
+            base,
         })
     }
 }
@@ -131,8 +144,10 @@ pub struct Env<'a> {
     pub date: &'a dyn Fn(&str) -> Result<String, String>,
     /// The most `llms-full.txt` may weigh ([`FULL_BUDGET_BYTES`]).
     pub budget: usize,
-    /// How close under the budget it warns ([`FULL_MARGIN_BYTES`]).
+    /// How close under the budget it is held ([`FULL_MARGIN_BYTES`]).
     pub margin: usize,
+    /// What the branch did to Learn's sources; none with no base.
+    pub growth: Option<Growth>,
 }
 
 /// What [`run`] found: what fails it, and what it prints.
@@ -215,11 +230,7 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
     }
 
     // The book's projects and the how-to pages: out of the full file.
-    let projects: Vec<&str> = pages
-        .iter()
-        .filter(|page| page.is_section && matches!(page.kind, Kind::Project | Kind::Skills))
-        .map(|page| page.folder.as_str())
-        .collect();
+    let projects = left_out_folders(&pages);
     let in_full = full_twins(&pages, &listed, &projects, &site, &snippets);
     let full = full_text(&facts, &in_full);
     // A twin's error is already named at its twin; the full file has only
@@ -234,23 +245,10 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
         in_full.len(),
         env.budget
     ));
-    if full.len() > env.budget {
-        out.errors.push(format!(
-            "llms-full.txt is {} bytes, over its budget of {} (FULL_BUDGET_BYTES in crates/xtask/src/llms.rs): \
-             shorten Learn, or raise the budget in a PR that says why",
-            full.len(),
-            env.budget
-        ));
-    } else if full.len() + env.margin > env.budget {
-        out.warnings.push(format!(
-            "llms-full.txt is {} bytes, {} under its budget of {} (FULL_BUDGET_BYTES in \
-             crates/xtask/src/llms.rs), less than its margin of {}: a PR merged beside this one \
-             can pass the budget, so shorten Learn now, or raise the budget in a PR that says why",
-            full.len(),
-            env.budget - full.len(),
-            env.budget,
-            env.margin
-        ));
+    match hold_full(full.len(), env) {
+        Verdict::Error(error) => out.errors.push(error),
+        Verdict::Warning(warning) => out.warnings.push(warning),
+        Verdict::Fine => {}
     }
     out.errors
         .extend(write(&options.dir.join("llms-full.txt"), &full));
@@ -265,6 +263,53 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
         write_site(root, &options.dir, &written, &mut out);
     }
     out
+}
+
+/// Holds `llms-full.txt`, of `size` bytes, to its budget less its margin:
+/// past that a branch that grew Learn's sources fails, and any other is
+/// warned ([`text_budget::hold`]).
+fn hold_full(size: usize, env: &Env) -> Verdict {
+    let place = "FULL_BUDGET_BYTES in crates/xtask/src/llms.rs";
+    let (shown, budget) = (thousands(size as u64), thousands(env.budget as u64));
+    let cap = env.budget.saturating_sub(env.margin) as u64;
+    let text = Text {
+        size: size as u64,
+        cap,
+        unit: "bytes",
+        over: if size > env.budget {
+            format!("llms-full.txt is {shown} bytes, over its budget of {budget} ({place})")
+        } else {
+            format!(
+                "llms-full.txt is {shown} bytes, {} under its budget of {budget} ({place}), less \
+                 than its margin of {}",
+                thousands((env.budget - size) as u64),
+                thousands(env.margin as u64)
+            )
+        },
+        fix: format!(
+            "Shorten Learn{}, or raise the budget in a PR that says why.",
+            env.growth.as_ref().map_or_default(Growth::grown)
+        ),
+    };
+    text_budget::hold(&text, || match &env.growth {
+        // The base's file isn't built: it weighs less by what the sources
+        // grew by.
+        Some(growth) => Was::At {
+            size: growth.before(size as u64),
+            cap: Some(cap),
+        },
+        None => Was::NoBase,
+    })
+}
+
+/// The folders of `pages` that `llms-full.txt` leaves out: the book's
+/// projects and the how-to pages.
+fn left_out_folders(pages: &[Page]) -> Vec<&str> {
+    pages
+        .iter()
+        .filter(|page| page.is_section && matches!(page.kind, Kind::Project | Kind::Skills))
+        .map(|page| page.folder.as_str())
+        .collect()
 }
 
 /// Whether `page` goes in `llms-full.txt`: not when it is in one of the

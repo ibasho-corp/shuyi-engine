@@ -112,6 +112,7 @@ impl Fixture {
             full_only: false,
             base_url: BASE.to_owned(),
             commit: COMMIT.to_owned(),
+            base: None,
         }
     }
 
@@ -124,6 +125,22 @@ impl Fixture {
     }
 
     fn run_margin(&self, options: &Options, budget: usize, margin: usize) -> Outcome {
+        self.run_grown(options, budget, margin, None)
+    }
+
+    /// On a branch that grew the book's start by `by` bytes, or with no base.
+    fn run_grown(
+        &self,
+        options: &Options,
+        budget: usize,
+        margin: usize,
+        by: Option<u64>,
+    ) -> Outcome {
+        let start = |bytes| [("learn/start.md".to_owned(), bytes)].into();
+        let growth = by.map(|by| Growth {
+            base: start(100),
+            head: start(100 + by),
+        });
         run(
             &self.root,
             options,
@@ -131,6 +148,7 @@ impl Fixture {
                 date: &fixed_date,
                 budget,
                 margin,
+                growth,
             },
         )
     }
@@ -176,8 +194,13 @@ fn options_read_the_site_and_end_the_base_with_a_slash() {
             full_only: false,
             base_url: "https://shuyi.dev/".to_owned(),
             commit: "abc".to_owned(),
+            base: None,
         }
     );
+    let mut on_a_pr = args(&["--public", "p", "--base-url", "u", "--commit", "c"]);
+    on_a_pr.extend(args(&["--base", "HEAD^1"]));
+    let options = Options::parse(&on_a_pr).unwrap();
+    assert_eq!(options.base.as_deref(), Some("HEAD^1"));
 }
 
 #[test]
@@ -784,58 +807,48 @@ fn llms_txt_lists_the_released_copies_newest_first() {
     assert!(!llms.contains("None yet"));
 }
 
+/// Past the budget, and inside its margin, `main` and a PR that adds
+/// nothing to Learn are warned, and a PR that adds a byte fails (tickets
+/// 2876 and 3989).
 #[test]
-fn the_full_file_over_its_budget_fails() {
+fn the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it() {
     let fixture = Fixture::new("budget");
-    let outcome = fixture.run_with(&fixture.options(), 100);
-    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
-    assert!(
-        has(&outcome.errors, "over its budget of 100"),
-        "{:?}",
-        outcome.errors
-    );
+    let noted = fixture.passes();
     let size = fixture.read("llms-full.txt").len();
     assert!(has(
-        &outcome.notes,
+        &noted.notes,
         &format!("llms-full.txt: {size} bytes, about {} tokens", size / 4)
     ));
-    let errors = fixture.run_with(&fixture.options(), size).errors;
-    assert!(errors.is_empty(), "{errors:?}");
-}
-
-/// A PR that leaves the full file closer under its budget than the margin
-/// is warned, and passes; one at the margin or further under isn't warned
-/// (ticket 2876).
-#[test]
-fn the_full_file_near_its_budget_warns() {
-    let fixture = Fixture::new("margin");
-    fixture.passes();
-    let size = fixture.read("llms-full.txt").len();
     let margin = 10;
-    let run = |budget: usize| fixture.run_margin(&fixture.options(), budget, margin);
-    // At the margin: no warning.
-    let far = run(size + margin);
-    assert!(far.errors.is_empty(), "{:?}", far.errors);
-    assert!(far.warnings.is_empty(), "{:?}", far.warnings);
-    // One byte closer, and at the budget itself: a warning, and no error.
-    for budget in [size + margin - 1, size] {
-        let near = run(budget);
-        assert!(near.errors.is_empty(), "{:?}", near.errors);
-        assert_eq!(near.warnings.len(), 1, "{:?}", near.warnings);
-        assert!(
-            near.warnings[0].starts_with(&format!(
-                "llms-full.txt is {size} bytes, {} under its budget of {budget}",
-                budget - size
-            )),
-            "{:?}",
-            near.warnings
-        );
-        assert!(has(&near.warnings, "less than its margin of 10"));
+    let run = |budget, by| fixture.run_grown(&fixture.options(), budget, margin, by);
+    // At the margin: nothing to say, even to a PR that grew it.
+    let far = run(size + margin, Some(1));
+    assert!(far.errors.is_empty() && far.warnings.is_empty(), "{far:?}");
+    let shown = thousands(size as u64);
+    for (budget, says) in [
+        (size + margin - 1, "9 under its budget of"),
+        (size, "0 under its budget of"),
+        (size - 954, "over its budget of"),
+    ] {
+        for by in [None, Some(0)] {
+            let left = run(budget, by);
+            assert!(left.errors.is_empty(), "{left:?}");
+            assert_eq!(left.warnings.len(), 1, "{left:?}");
+            assert!(left.warnings[0].contains(says), "{left:?}");
+        }
+        let grew = run(budget, Some(1));
+        assert!(grew.warnings.is_empty(), "{grew:?}");
+        assert_eq!(grew.errors.len(), 1, "{grew:?}");
+        for part in [
+            &format!("llms-full.txt is {shown} bytes"),
+            says,
+            &thousands(budget as u64),
+            &format!("it was {} bytes", thousands(size as u64 - 1)),
+            "this branch grew learn/start.md by 1",
+        ] {
+            assert!(grew.errors[0].contains(part), "{part}: {grew:?}");
+        }
     }
-    // Over it: the error, and no warning beside it.
-    let over = run(size - 1);
-    assert_eq!(over.errors.len(), 1, "{:?}", over.errors);
-    assert!(over.warnings.is_empty(), "{:?}", over.warnings);
 }
 
 #[test]
@@ -1041,6 +1054,7 @@ fn a_commit_with_no_date_fails() {
             date: &|commit: &str| Err(format!("no commit {commit}")),
             budget: FULL_BUDGET_BYTES,
             margin: FULL_MARGIN_BYTES,
+            growth: None,
         },
     );
     assert_eq!(outcome.errors, [format!("no commit {COMMIT}")]);
