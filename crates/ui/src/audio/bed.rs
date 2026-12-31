@@ -173,22 +173,10 @@ impl SoundBed {
         if bed.level.total_cmp(&bed.target).is_eq() {
             return;
         }
-        let step = if self.fade_s > 0.0 {
-            dt / self.fade_s
-        } else {
-            1.0
-        };
-        let mut level = if bed.level < bed.target {
-            (bed.level + step).min(bed.target)
-        } else {
-            (bed.level - step).max(bed.target)
-        };
-        // Frame times that add up to the fade end on the target.
-        if (level - bed.target).abs() < 1e-5 {
-            level = bed.target;
-        }
-        bed.level = level;
-        audio.set_sound_volume(bed.id, level);
+        // A fade of 0 steps all the way.
+        let step = dt / self.fade_s.max(f32::MIN_POSITIVE);
+        bed.level += (bed.target - bed.level).clamp(-step, step);
+        audio.set_sound_volume(bed.id, bed.level);
         self.moved = Some(audio.frame());
     }
 }
