@@ -1,12 +1,12 @@
 ---
 id: "2798"
-title: "Parked: Idle games: a deterministic large-number type, and an incremental example with a prestige reset"
+title: "Idle games: a deterministic large-number type, and an incremental example with a prestige reset"
 type: feature
 milestone: "Engine: examples"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: []
 nick_input: none
 completed:
@@ -14,7 +14,7 @@ completed:
 
 # 2798 — Idle games: a large number and an example
 
-> **Parked** (Nick, 2026-12-16): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready (`D-2026-12-16.3`). Split from 2794, whose other half, the time away, is done. 3614, a request of the game Wurmvor Idle, waits on this one; the hold is Nick's to lift.
+> **For 0.2.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.3): unparked; 3614, a request of the game Wurmvor Idle, waits on it. Split from 2794, whose other half, the time away, is done.
 
 ## Context
 
@@ -65,7 +65,8 @@ None.
    number formatting.
 2. Write `BigNum` with its tests.
 3. Write the example and its bot.
-4. Write the docs: the idle guide (`docs/guides/idle.md`) names both.
+4. Write the docs: the idle guide (`docs/guides/idle.md`) names both, and
+   no longer says this ticket is parked.
 
 ## Acceptance criteria
 

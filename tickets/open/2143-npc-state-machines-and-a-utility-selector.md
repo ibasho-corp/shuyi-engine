@@ -14,6 +14,8 @@ completed:
 
 # 2143 — NPC behaviour as a state machine and a utility selector
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): this release's demo uses it for its foes and its boss (3622 and 3623).
+
 ## Context
 
 Found by the blind-spot audit of 2026-11-23 (gameplay frameworks). No

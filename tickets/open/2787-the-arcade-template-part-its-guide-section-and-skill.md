@@ -14,6 +14,8 @@ completed:
 
 # 2787 — The arcade template part, its guide section and its skill
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): 3618, the platformer controller this release's demo stands on, needs its `time` question.
+
 ## Context
 
 2739 made `examples/snake`, the first grid game in real time
