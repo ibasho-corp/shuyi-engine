@@ -38,7 +38,7 @@ use shuyi::prelude::audio::MenuSound;
 use shuyi::prelude::grid::{
     Camera, Cursor, CursorStyle, CursorView, GRID, GridSkin, MapScene, layout_gizmos, steer, walk,
 };
-use shuyi::prelude::text::StyledText;
+use shuyi::prelude::text::{Label, StyledText};
 use shuyi::prelude::{
     ConsoleSpec, FrameInput, GlyphBuffer, Rect, Screen, ScreenResult, Transition,
 };
@@ -46,7 +46,6 @@ use shuyi::ui::debug::gizmo::Gizmos;
 use shuyi::ui::floating::{self, Floating, FloatingAt, FloatingTexts};
 use shuyi::ui::frame::PxRect;
 use shuyi::ui::input::PointerInput;
-use shuyi::ui::text::Label;
 
 use shuyi::prelude::{ActionSet, UiAction};
 
