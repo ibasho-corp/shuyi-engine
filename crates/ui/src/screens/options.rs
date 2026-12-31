@@ -929,7 +929,8 @@ pub type Rows<G> = Rc<dyn Fn(&Ctx<G>) -> Vec<OptionRow<G>>>;
 /// ([`OptionsScreen::painted_by`]).
 pub type Paint<G> = fn(&Ctx<G>, &OptionsView, &mut GlyphBuffer);
 
-/// The options screen. Cancel and the Back mark close it, asking first if anything changed.
+/// The options screen. Cancel and the Back mark close it, asking first if
+/// anything changed.
 pub struct OptionsScreen<G: GameData> {
     /// The game's rows.
     rows: Rows<G>,

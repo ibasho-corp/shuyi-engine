@@ -60,7 +60,7 @@ fn a_hover_lights_it_and_a_click_is_taken_once() {
 
 /// The first row of a console with `view`'s mark on it, and the cells it
 /// is hit on.
-fn painted(c: &ToyCtx, view: &BackView) -> (String, i32) {
+fn painted(c: &ToyCtx, view: &BackView) -> (String, usize) {
     let bg = c.palette.engine(EngineColor::Background);
     let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(20, 2), Cell::new('.', bg, bg));
     let on = (PanelKind::Menu, bg);
@@ -70,7 +70,7 @@ fn painted(c: &ToyCtx, view: &BackView) -> (String, i32) {
         buf.hit_at(x * 8 + 4, 8)
             .is_some_and(|h| h.widget == BACK_WIDGET)
     };
-    (row.collect(), (0..20).filter(|&x| hit(x)).count() as i32)
+    (row.collect(), (0..20).filter(|&x| hit(x)).count())
 }
 
 #[test]
