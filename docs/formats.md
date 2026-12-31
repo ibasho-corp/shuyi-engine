@@ -863,6 +863,16 @@ report it with.
   line ends;
 - up to 4 MiB, and no writer.
 
+**Decimals.** A game's rates and prices are a `shuyi_core::Dec<DIGITS>`, a
+unit of its own that implements `Scaled`, or a `Fixed` field marked
+`#[serde(with = "shuyi_core::fx::decimal")]`
+([ADR-0300](adr/0300-decimals-without-floats.md)). They read `"23.45"` in
+RON, JSON and a CSV cell, a bare `23.45` in RON and a cell, and a whole
+number bare anywhere; a pack holds the raw integer. A bare decimal in
+JSON, or in a RON value serde reads ahead of its type (`flatten`, an
+untagged enum), is refused: quote it. Too many places, a value out of range
+and, for `Fixed`, one its bits can't hold are errors, never rounded.
+
 The format reads what the type says: a game's rules use integers
 (ADR-0002 §2), so its tables do too. A table read from JSON or CSV bakes
 into the pack like any kind ([*The pack*](#the-pack)), and `shuyi import`
