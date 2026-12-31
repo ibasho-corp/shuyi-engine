@@ -6,7 +6,7 @@ use core::future::{Future, ready};
 use core::pin::pin;
 use core::task::{Context, Poll, Waker};
 
-use shuyi_assets::audio::{Bytes, Files};
+use shuyi_assets::audio::Files;
 use shuyi_ui::audio::{AudioRequest, SoundId};
 
 use super::*;
@@ -84,15 +84,6 @@ impl Platform for Sounding {
     }
 }
 
-/// Every sound file holds its own name.
-fn bytes(file: &str) -> Bytes {
-    Some(Cow::Owned(file.as_bytes().to_vec()))
-}
-
-fn shown(file: &str) -> String {
-    file.to_owned()
-}
-
 /// `future`'s value: nothing here waits.
 fn now<T>(future: impl Future<Output = T>) -> T {
     match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
@@ -151,7 +142,9 @@ fn run(loaded: bool) -> Run {
     let game = Game::new(ctx, Box::new(Early::default()), GameHooks::default());
     let mut app = App::running(game);
     let mut p = Sounding(HeadlessPlatform::new(), PlayerDevice::new(Slow::default()));
-    let files = Files::new(&bytes, &shown, &|_| false, "music");
+    // Every sound file holds its own name.
+    let read = |file: &str| Some(Cow::Owned(file.as_bytes().to_vec()));
+    let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
     let (music, voice) = ("music".to_owned(), "voice".to_owned());
     let player = if loaded {
         now(Player::load(

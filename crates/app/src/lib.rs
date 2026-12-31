@@ -758,12 +758,10 @@ async fn run<G: GameData>(
         if let Some(dir) = voices.follow(&mut app) {
             platform.set_voice_dir(dir);
         }
-        if platform.started() {
-            // The sounds the page brought since (the web).
-            platform.load_waiting(&config.sounds).await;
-        } else {
-            start_loaded(&mut app, &mut platform, &config.sounds, voices.dir()).await;
+        if let Some(game) = app.game().filter(|_| !platform.started()) {
+            platform.start(game, config.sounds.music_dir, voices.dir().to_owned());
         }
+        platform.load_waiting(&config.sounds).await;
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
@@ -800,43 +798,6 @@ impl Drop for LastLine {
         } else if let Some(why) = self.0 {
             log_sink::end(why);
         }
-    }
-}
-
-/// Once `app`'s game has loaded, readies what plays it, with its `sounds` and
-/// its voices in `voice_dir`.
-async fn start_loaded<G: GameData>(
-    app: &mut App<G>,
-    platform: &mut Macroquad,
-    sounds: &Files<'static>,
-    voice_dir: &str,
-) {
-    #[cfg(target_arch = "wasm32")]
-    vet_sounds(app, platform, sounds).await;
-    if let Some(game) = app.game() {
-        platform.start(game, sounds, voice_dir.to_owned()).await;
-    }
-}
-
-/// Waits for the browser's word on the loaded game's sound files, all asked
-/// about at once (nothing before the game has loaded), those the pack brings
-/// meanwhile included: [`Macroquad::start`], right after, waits for none. The
-/// game steps nothing, so no sound it asks for is lost: each frame shows its
-/// last picture again, as the canvas starts black, and keeps the input for
-/// the game's next frame.
-#[cfg(target_arch = "wasm32")]
-async fn vet_sounds<G: GameData>(
-    app: &mut App<G>,
-    platform: &mut Macroquad,
-    sounds: &Files<'static>,
-) {
-    let Some(game) = app.game() else { return };
-    platform.ask_sounds(game, sounds);
-    while platform.sounds_pending(sounds) {
-        next_frame().await;
-        pack_file::pump();
-        platform.hold_input();
-        app.present_again(platform);
     }
 }
 
