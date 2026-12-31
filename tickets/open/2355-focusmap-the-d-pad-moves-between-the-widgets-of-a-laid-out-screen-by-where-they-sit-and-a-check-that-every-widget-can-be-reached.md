@@ -51,7 +51,7 @@ None of them checks that every widget can be reached.
   (`crates/ui/src/screen.rs`), focus included: Hello, Grid's controls
   test says so (`examples/hello-grid/tests/it/controls.rs`, line 49).
   Giving the focus back after an overlay needs nothing new.
-- **Planned:** 2329 solves a tree of `Node`s into a `Layout`, a map from
+- **From 2329 (done):** `shuyi_ui::layout` solves a tree of `Node`s into a `Layout`, a map from
   each `NodeKey` to its rectangle, in whole cells or pixels, `no_std`;
   it says nothing about focus. 2330 builds a `DocScreen` from a
   `.ui.ron` that "hands focus between menus with the UI actions", with
@@ -59,7 +59,7 @@ None of them checks that every widget can be reached.
 
 **Why it matters.** On a pad, the Steam Deck and the Playdate there is
 no pointer to fall back on, and ADR-0008 §3 wants the default controls
-to reach all content. Once 2329 and 2330 put widgets side by side (a
+to reach all content. Once 2330 puts widgets side by side (a
 shop's list and its buy panel, an inventory beside a
 character's stats, tabs over a page), each direction must pick the next
 widget, and without this each screen hand-codes it. A list beside a
@@ -170,11 +170,10 @@ None.
    nothing moves when the focus does. **From 3297 (done):** the
    `menu::text` look (`menu/text.rs`) paints an inactive menu the same
    way, and its `size` doesn't change with it either.
-   **Either order with 2371:** if 2371 is done, `menu::glyph::paint`
-   takes a `WidgetLook`: an inactive menu leaves out the look's focus
-   bar and note in `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike,
-   with a snapshot of each; if not, nothing to do (2371 does it for its
-   one-bit look, its clause says so).
+   **From 2371 (done):** `menu::glyph::paint_in` takes a `WidgetLook`: an
+   inactive menu leaves out the look's focus bar and note in
+   `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike, with a snapshot of
+   each.
 4. **Asking a screen**, for tests and later tools:
    `Screen::widget_focus(&self) -> Option<&Focus>`, defaulted to `None`
    (a defaulted method breaks no game); `ScreenStack::widget_focus()`

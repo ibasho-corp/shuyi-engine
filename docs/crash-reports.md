@@ -49,6 +49,14 @@ typed only if the game's record does.
 
 `CrashReport::parse` reads one back.
 
+## The log's last line
+
+A player who says the game was gone sends the logs. Each file's last line
+says why its run ended (`the run ended: the game quit`, `the window was asked
+to close` or `a panic`) and how long it was; a file without one is of a run
+that was killed, lost its power or is still open. How it reads:
+[platform-backends.md](platform-backends.md#logs).
+
 ## Where it lands
 
 Each report is the storage key `crash-<when>`:
@@ -60,7 +68,8 @@ Each report is the storage key `crash-<when>`:
 - **macOS:** `~/Library/Application Support/<storage name>/crash-<when>.ron`;
 - **Linux and the Steam Deck:** `$XDG_DATA_HOME/<storage name>/crash-<when>.ron`,
   or `~/.local/share/<storage name>/` without it;
-- **the web:** `localStorage`, under the key `<storage name>/crash-<when>`.
+- **the web:** the browser's storage (`localStorage`, or the IndexedDB database
+  `shuyi-saves` once the game's saves moved there), under the key `<storage name>/crash-<when>`.
 
 The storage name is `AppConfig::storage_name` (`shuyi.ron`'s `app.storage`), and
 `shuyi_app::storage::desktop_dir` gives the folder. The log's files are beside

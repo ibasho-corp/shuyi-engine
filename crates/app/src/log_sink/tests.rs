@@ -264,3 +264,176 @@ fn warnings_and_errors_are_heard_and_counted_past_those_kept() {
     assert!(heard.lines[1].ends_with(" ERROR game: bad"), "{heard:?}");
     assert_eq!(take_heard(), Heard::default());
 }
+
+/// A first line that promises a last one.
+fn promising(run: &str) -> String {
+    format!("{run}{HAS_LAST_LINE}")
+}
+
+/// A sink that writes `file`, whose filter passes nothing but errors of
+/// `panic`: the last line goes in whatever it says.
+fn sink_of(file: Option<LogFile>) -> Sink {
+    let filter = LogFilter::parse("panic=error").unwrap_or_else(|e| panic!("{e}"));
+    Sink {
+        filter,
+        stderr: false,
+        start: crate::pacing::seconds(),
+        file: Mutex::new(file),
+    }
+}
+
+/// The last line of `dir`'s latest file.
+fn last_line(dir: &Path) -> String {
+    lines_of(dir, LATEST).pop().unwrap_or_default()
+}
+
+#[test]
+fn a_file_ends_in_the_last_line_only_when_it_is_whole() {
+    let end = b"    1.000 f2 INFO  platform: the run ended: the game quit\n";
+    assert!(ends_with_the_last_line(end));
+    assert!(ends_with_the_last_line(
+        &[b"an earlier line\n", &end[..]].concat()
+    ));
+    for not in [
+        &b""[..],
+        b"\n",
+        b"one line\n",
+        &end[..end.len() - 1],
+        &end[..end.len() - 20],
+        &[&end[..], b"a line after it\n"].concat(),
+        b"    1.000 f2 WARN  render: the run ended: no\n",
+    ] {
+        assert!(
+            !ends_with_the_last_line(not),
+            "{}",
+            String::from_utf8_lossy(not)
+        );
+    }
+}
+
+#[test]
+fn each_way_a_run_ends_is_said_in_its_last_line_and_the_next_start_is_quiet() {
+    for (why, said) in [
+        (End::Game, "the game quit"),
+        (End::Window, "the window was asked to close"),
+        (End::Panic, "a panic"),
+    ] {
+        let dir = temp();
+        let first = start(dir.path(), &promising("run 1"));
+        assert!(!first.last_run_silent, "the first start");
+        sink_of(Some(first)).end(why);
+        let line = last_line(dir.path());
+        let want = format!("INFO  platform: the run ended: {said}");
+        assert!(line.ends_with(&want), "{line}");
+        assert!(
+            !start(dir.path(), &promising("run 2")).last_run_silent,
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn a_run_that_wrote_no_last_line_is_told_at_the_next_start() {
+    let dir = temp();
+    // Only its first line, as a run killed as it started leaves.
+    drop(start(dir.path(), &promising("run 1")));
+    assert!(start(dir.path(), &promising("run 2")).last_run_silent);
+
+    // Ended, then cut by hand inside the last line.
+    let file = start(dir.path(), &promising("run 3"));
+    sink_of(Some(file)).end(End::Game);
+    let latest = dir.path().join(LATEST);
+    let mut text = fs::read(&latest).unwrap_or_else(|e| panic!("{e}"));
+    text.truncate(text.len() - 5);
+    fs::write(&latest, text).unwrap_or_else(|e| panic!("{e}"));
+    assert!(start(dir.path(), &promising("run 4")).last_run_silent);
+
+    // A run that is no player's doesn't look.
+    assert!(!start(dir.path(), "a capture").last_run_silent);
+}
+
+#[test]
+fn a_file_from_before_the_last_line_says_nothing() {
+    let dir = temp();
+    drop(start(dir.path(), "Shuyi Engine 0.1.0, game version 1"));
+    assert!(!start(dir.path(), &promising("run 2")).last_run_silent);
+    assert!(!ended_without_word(&dir.path().join("no-such.log")));
+}
+
+#[test]
+fn a_long_file_is_read_from_its_end() {
+    let dir = temp();
+    let mut file = start(dir.path(), &promising("run 1"));
+    for _ in 0..200 {
+        file.write_line(
+            1.0,
+            LogLevel::Warn,
+            "a line of fifty bytes or so, over and over",
+        );
+    }
+    sink_of(Some(file)).end(End::Window);
+    assert!(!start(dir.path(), &promising("run 2")).last_run_silent);
+}
+
+#[test]
+fn a_log_filled_to_its_cap_still_ends_in_the_last_line_once() {
+    let dir = temp();
+    let mut file = LogFile::open_capped(dir.path(), &promising("run"), 200, 0)
+        .unwrap_or_else(|e| panic!("{e}"));
+    for _ in 0..20 {
+        file.write_line(1.0, LogLevel::Error, "a line that fills the file");
+    }
+    let sink = sink_of(Some(file));
+    sink.end(End::Game);
+    sink.end(End::Panic);
+    let lines = lines_of(dir.path(), LATEST);
+    let ends = lines.iter().filter(|l| l.contains(RUN_ENDED)).count();
+    assert_eq!(ends, 1, "{lines:?}");
+    assert!(
+        last_line(dir.path()).ends_with("the game quit"),
+        "{lines:?}"
+    );
+    assert!(lock(&sink.file).is_none(), "nothing goes after it");
+}
+
+#[test]
+fn a_file_that_promised_no_last_line_gets_none() {
+    let dir = temp();
+    let sink = sink_of(Some(start(dir.path(), "a capture")));
+    sink.end(End::Game);
+    assert_eq!(lines_of(dir.path(), LATEST), ["a capture"]);
+    assert!(lock(&sink.file).is_some());
+}
+
+#[test]
+fn the_quit_causes_have_their_last_lines() {
+    assert_eq!(End::from(QuitCause::Game), End::Game);
+    assert_eq!(End::from(QuitCause::Window), End::Window);
+}
+
+/// The one test of the process's installed sink: it is set once.
+#[test]
+fn the_loops_guard_writes_why_it_was_left_and_nothing_without_one() {
+    let sink: &'static Sink = Box::leak(Box::new(sink_of(None)));
+    assert!(INSTALLED.set(sink).is_ok());
+    let dir = temp();
+    let open = || *lock(&sink.file) = Some(start(dir.path(), &promising("run")));
+
+    open();
+    drop(crate::LastLine(None));
+    assert_eq!(lines_of(dir.path(), LATEST).len(), 1);
+    drop(crate::LastLine(Some(End::Window)));
+    assert!(last_line(dir.path()).ends_with("the window was asked to close"));
+
+    open();
+    let unwound = std::panic::catch_unwind(|| {
+        let _guard = crate::LastLine(None);
+        panic!("out of the loop");
+    });
+    assert!(unwound.is_err());
+    assert!(last_line(dir.path()).ends_with("the run ended: a panic"));
+
+    open();
+    end(End::Game);
+    assert!(last_line(dir.path()).ends_with("the game quit"));
+}

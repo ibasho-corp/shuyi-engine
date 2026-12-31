@@ -246,17 +246,17 @@ impl ActionSet for Action {
             Self::Debug => Some(UiAction::Debug),
             Self::DebugPause => Some(UiAction::DebugPause),
             Self::DebugStep => Some(UiAction::DebugStep),
-            Self::Info
-            | Self::DangerZone
+            Self::Info => Some(UiAction::Export),
+            Self::EndTurn => Some(UiAction::Import),
+            Self::ZoomMap => Some(UiAction::OpenFolder),
+            Self::DangerZone
             | Self::NextUnit
             | Self::PrevUnit
-            | Self::EndTurn
             | Self::Menu
             | Self::ToggleAutoEnd
             | Self::Rewind
             | Self::Select
             | Self::ConfirmEndTurn
-            | Self::ZoomMap
             | Self::DialogueLog => None,
         }
     }

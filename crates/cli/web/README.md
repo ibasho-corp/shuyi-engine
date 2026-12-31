@@ -50,7 +50,7 @@ itself, so a game needs no copy of its own.
   between Rust and JS as JS objects, which `player-files.js`,
   `page-files.js` and `pack-file.js` use. Vendored, see below.
 - `storage.js`: saves, a miniquad JS plugin over the browser's
-  `localStorage`, behind `shuyi-app`'s `WebStorage`. The engine's own code,
+  `localStorage`, and IndexedDB for saves that outgrow it, behind `shuyi-app`'s `WebStorage`. The engine's own code,
   not vendored. See below.
 - `gamepad.js`: controllers, a miniquad JS plugin over the browser's
   Gamepad API. The engine's own code, not vendored. See below.
@@ -220,7 +220,8 @@ version of the crate and update this note. It comes in Dependabot's
 ## The engine's own `storage.js`
 
 - Written from MDN's Web Storage API pages (`Window.localStorage`, and
-  `Storage`'s `getItem`, `setItem`, `removeItem`, `key` and `length`) and
+  `Storage`'s `getItem`, `setItem`, `removeItem`, `key` and `length`), its
+  IndexedDB API and `StorageManager` pages, and
   its `TextEncoder` and `TextDecoder` pages (ticket 3033, ADR-0021 §2). It
   replaced the vendored `quad-storage.js`.
 - It and `crates/app/src/storage/web.rs` list the same `shuyi_storage_*`
@@ -234,12 +235,23 @@ version of the crate and update this note. It comes in Dependabot's
   "ask again with one this big".
 - **`localStorage` that throws** (storage turned off, a sandboxed frame,
   the quota full) never throws through the frame: each function answers a
-  code below 0 (`-2` blocked, `-3` full, `-4` anything else; `-1` is "no
-  such key"), and the game gets a `StorageError::Backend` saying which, and
+  code below 0 (`-2` blocked, `-3` full, `-4` anything else, `-5` too large
+  for `localStorage`, `-6` saves this page can't read; `-1` is "no such
+  key"), and the game gets a `StorageError::Backend` saying which, and
   plays on.
-- **Writes are synchronous:** `setItem` and `removeItem` run inside the
-  call, so a save made in a `pagehide` or `visibilitychange` handler is
-  kept.
+- **Writes to `localStorage` are synchronous:** `setItem` and `removeItem`
+  run inside the call, so a save made in a `pagehide` or
+  `visibilitychange` handler is kept.
+- **Saves that outgrow it** (a value over `LIMIT`, 1 MB, or a full
+  `localStorage`) move to IndexedDB, once
+  ([ADR-0278](../../../docs/adr/0278-web-saves-move-to-indexeddb-when-they-outgrow-localstorage.md)
+  has the layout, the order of the writes and what a failure does).
+  `index.html` starts the game through `shuyi_storage_ready`, once the
+  database is read, or after five seconds.
+- **It asks the browser to keep the storage**
+  (`navigator.storage.persist()`) at the first write, once for the site,
+  unless `GameData::PERSIST_STORAGE` is `false`, and logs the answer. It
+  reads `navigator.storage.estimate()` before the game starts.
 - Keys are stored as they always were, the game's prefix and the key
   (`<name>/<key>`), so saves made through `quad-storage` still load.
 - `index.html` loads it after `mq_js_bundle.js` (it calls the bundle's
@@ -317,7 +329,7 @@ version of the crate and update this note. It comes in Dependabot's
 - **Before the game starts:** `index.html` preloads `%WASM%` in its head
   (`<link rel="preload" as="fetch" crossorigin>`, the fetch miniquad's
   `load` makes, so `load` takes it over), and ends with
-  `shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); })`,
+  `shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); })`,
   once `shuyiShell.start` allows it. With no
   name the game starts at once; otherwise once the pack's header and index
   have arrived (the header's bytes 20 to 24 are the index's length), or
@@ -584,7 +596,8 @@ more, `/favicon.ico` aside). In order:
    `wasm_memory`, a fake `WebSocket`) and logs a line a case, `js-test: ok
    <name>` or `js-test: FAIL <name>: <why>`, then `js-test: done`. A
    `FAIL`, a console error, a page error, a failed request or no `done`
-   fails it. Only `net.js` has cases so far; a plugin gets its own when a
+   fails it. `net.js`, `mouse.js` and `storage.js` have cases (`storage.js` over
+   the browser's own storage); a plugin gets its own when a
    ticket changes it. Plain JS, with no npm and no framework. The job runs
    the checker's `unittest`s first: `test_js_coverage.py` (V8's ranges to
    lines, and lcov) and `test_check.py` (no request leaves the folders the

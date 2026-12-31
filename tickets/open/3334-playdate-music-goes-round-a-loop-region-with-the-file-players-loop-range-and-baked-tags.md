@@ -29,7 +29,7 @@ a region plays whole there, truthfully.
 
 The Playdate plays music with the SDK's file player, from a track `shuyi
 export playdate` decoded and baked to ADPCM (`crates/cli/src/export/playdate/audio.rs`,
-`decode_ogg`, `adpcm_wav`). Baking drops the Ogg comments, so a file's own
+`decode`, `adpcm_wav`). Baking drops the Ogg comments, so a file's own
 region is lost on the way.
 
 `audio::bake` keeps each converted file in a cache folder named after
@@ -39,8 +39,9 @@ baked file without a new `FORMAT` never reaches a machine that baked the
 track before, and bad tags are never checked there. CI starts with an empty
 cache and would pass.
 
-`decode_ogg` is 3393's to remove: it makes the exporter read through
-`shuyi-sound`'s adapters.
+**From 3393 (done):** `decode` reads with `shuyi-sound`'s adapters
+(ADR-0273), and `shuyi-cli` depends on `shuyi-sound` with its `wav` and
+`vorbis` features. `FORMAT` is 2, so this ticket raises it to 3.
 
 Amended 2026-12-22 (audit): the bake cache's version is raised and tested, and the sound give-up's footprint, removed by 3079, is gone from the scope.
 
@@ -60,15 +61,15 @@ None.
   frames. Units tested: a region's seconds against the frames they come
   from, at the baked rate.
 - The baked track keeps its source's region: the exporter reads the Ogg
-  tags with `shuyi_sound::tags::loop_region` over the comments it decodes
-  (lewton's comment header, as `decode_ogg` reads), refuses tags that
+  tags with the `VorbisSource`'s `loop_region` over the comments it
+  decodes, refuses tags that
   don't read naming the file and the tag, and writes the region where the
   device finds it beside the track (a `smpl` chunk's loop in the baked
   WAV, or a field of the baked manifest: decide, and say why). The device
   opens the `.pda` that `pdc` makes of the WAV, so check first that `pdc`
   keeps the chunk; if it doesn't, the manifest it is. A region in frames
   of the source is the same frames in the baked file at the source's rate.
-  - **The cache.** Raise `audio::FORMAT` to 2. If the region goes in the
+  - **The cache.** Raise `audio::FORMAT` to 3. If the region goes in the
     manifest, that isn't enough: read and check the tags for every track,
     outside the branch that a cached file skips.
   - **Either order with 2272:** if 2272 is done, the bake resamples a
@@ -76,15 +77,11 @@ None.
     start and length by `SAMPLE_RATE / rate`, rounded down, and test a
     48 kHz track; if not, nothing to do (2272 scales a baked region when
     it lands).
-  - **Either order with 3393:** if 3393 is done, `decode` opens a
-    `VorbisSource`: take the region from its `loop_region()`
-    (`crates/sound/src/vorbis.rs`), which checks the tags too; if not, read
-    the two comments here with `shuyi_sound::tags::loop_region`, and 3393
-    moves that onto its `VorbisSource`.
+  - **From 3393 (done):** `decode` opens a `VorbisSource`: take the region
+    from its `loop_region()` (`crates/sound/src/vorbis.rs`), which checks
+    the tags too.
 - No desktop decoder on the handheld: the device reads only what was baked.
-- `shuyi-cli` depends on `shuyi-sound` with its default features (none) for
-  `tags::loop_region`, and `tools/layers.ron`'s row for `shuyi-cli` names
-  it. No second reader of the two tags.
+- No second reader of the two tags.
 - Docs: `docs/platform-backends.md` (the Playdate plays regions),
   `docs/formats.md` if the baked form changes, `docs/targets/` for the
   Playdate.
@@ -106,9 +103,9 @@ None.
       baked frames, and the clock follows it (a test through the fake).
 - [ ] A file's own region survives baking and is the one played when the cue
       names none; bad tags are refused at export, naming the file and tag.
-- [ ] A build folder that holds the track's file from version 1
-      (`audio-v1`) still gets the region, and still refuses bad tags; so
-      does a second bake from version 2's cache.
+- [ ] A build folder that holds the track's file from version 2
+      (`audio-v2`) still gets the region, and still refuses bad tags; so
+      does a second bake from version 3's cache.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 

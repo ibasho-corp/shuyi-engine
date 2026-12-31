@@ -13,6 +13,21 @@
 //! ([`PlatformFacts::file_picker`](crate::PlatformFacts::file_picker)).
 
 use crate::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// Where a file the game offered went
+/// (`shuyi_platform::SystemEvent::FileOffered`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Offered {
+    /// The browser was handed it as a download: where it lands is the
+    /// browser's to say (its downloads folder, unless the player chose).
+    Downloaded,
+    /// It was written at this path: on a desktop, in the exports folder.
+    Written(String),
+    /// It wasn't offered, and why.
+    Failed(String),
+}
 
 /// A request about the player's files a screen made in a frame.
 #[derive(Debug, Clone, PartialEq, Eq)]

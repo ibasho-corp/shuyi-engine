@@ -5,7 +5,9 @@
 # it left the game's repository, where every line passed this gate).
 set -euo pipefail
 base="origin/$BASE_REF"
-if git merge-base --is-ancestor "$CARVED" HEAD &&
+# A caller's repository has no `CARVED` commit.
+if git cat-file -e "$CARVED^{commit}" 2>/dev/null &&
+    git merge-base --is-ancestor "$CARVED" HEAD &&
     ! git merge-base --is-ancestor "$CARVED" "$base"; then
     echo "diff from the carved history's tip $CARVED" >&2
     git diff "$CARVED" HEAD -- '*.rs'

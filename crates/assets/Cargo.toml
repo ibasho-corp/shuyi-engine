@@ -33,6 +33,7 @@ features = [
     "parts",
     "json",
     "csv",
+    "workbook",
     "fuzz",
 ]
 rustdoc-args = ["--cfg", "docsrs"]
@@ -99,12 +100,16 @@ json = ["dep:serde_json"]
 # a header row and one row per record (ticket 3803, ADR-0180). The `csv`
 # crate reads through `std::io`, so it needs `std`. Off by default.
 csv = ["std", "dep:csv"]
+# `workbook`: `sheet::Workbook<T, R>`, a game's own table read from one
+# sheet of an XLSX or ODS workbook, its rows read as `csv`'s are (ticket
+# 3852, ADR-0283). Off by default: it makes a game bigger.
+workbook = ["csv", "dep:flate2", "dep:quick-xml", "dep:zip"]
 # `fuzz`: the fuzz driver (ticket 2020, ADR-0172), `fuzz::formats`, over a
 # registry of every format, the engine's and those of a game's types, with
 # every feature that registers one. The fuzz crate
 # (`fuzz/`, outside the workspace) calls them, and `tests/it/fuzz.rs`
 # replays the kept inputs through them on stable. No game turns it on.
-fuzz = ["std", "png", "sample-actions", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "parts", "json", "csv"]
+fuzz = ["std", "png", "sample-actions", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "parts", "json", "csv", "workbook"]
 
 [dependencies]
 # The grid a `.map` file is read into (`grid_map`); character ids and the
@@ -156,6 +161,18 @@ serde_json = { version = "1", optional = true, default-features = false, feature
 # CSV (ticket 3803): the crate reads through `std::io`, so `csv` needs
 # `std`.
 csv = { version = "1", optional = true }
+# Workbooks (ticket 3852, ADR-0283). `zip` without its `deflate`, which
+# turns on `flate2`'s `zlib-rs` and so changes the bytes of every PNG a
+# build writes (`deny.toml` refuses it); `flate2` is named only to give
+# `zip` the backend PNGs use. Not a newer `zip`: from 9.1 it puts
+# `wasm-bindgen` in a web build.
+flate2 = { version = "1", optional = true, default-features = false, features = ["rust_backend"] }
+quick-xml = { version = "0.42", optional = true, default-features = false }
+zip = { version = "~9.0", optional = true, default-features = false, features = ["deflate-flate2"] }
+
+[package.metadata.cargo-machete]
+# Named for its feature (`workbook`), not its code.
+ignored = ["flate2"]
 
 [dev-dependencies]
 proptest.workspace = true
@@ -164,6 +181,6 @@ insta.workspace = true
 # Its own tests read PNGs too (`bitmap::convert::png_pixels`), check
 # its golden tables (`golden`) and replay the kept fuzz inputs (`fuzz`),
 # whatever features the test run turns on.
-shuyi-assets = { path = ".", features = ["png", "golden", "parse-count", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "corners", "parts", "json", "csv", "fuzz"] }
+shuyi-assets = { path = ".", features = ["png", "golden", "parse-count", "jpeg", "webp", "qoi", "jpeg-xl", "flac", "mp3", "sfx", "corners", "parts", "json", "csv", "workbook", "fuzz"] }
 # The heap counter `tests/lang_load.rs` reads (ticket 2266).
 shuyi-alloc-count = { path = "../alloc-count", features = ["global"] }

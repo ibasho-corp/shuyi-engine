@@ -100,7 +100,7 @@ None.
    each building `Formats::standard()`.
 3. Add `Painter`'s constructor that takes the formats; keep `Painter::new`
    calling it with `Formats::standard()`.
-4. If 2558 is done, use it in `BasicTools::picture` (the clause above).
+4. Use it in `BasicTools::picture` (the clause above).
 5. Write the docs.
 
 ## Acceptance criteria

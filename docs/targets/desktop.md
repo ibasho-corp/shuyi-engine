@@ -201,6 +201,9 @@ player whose game misbehaved and who started it again sends
 `previous-1.log` too, or the whole folder. A release build on Windows has
 no console, so the file is where its warnings, its errors and a panic's
 message go. A build without debug tools writes warnings and errors alone.
+The last line of each file says why the run ended, and how long it was: a
+file without one is of a run that was killed or lost its power, or is still
+open (and the next start warns of it).
 What a line holds, which lines pass and the caps are in
 [platform-backends.md](../platform-backends.md#logs).
 
