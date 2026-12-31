@@ -351,6 +351,7 @@
                 "examples/snake/src/tools.rs",
                 "examples/trails/src/screens.rs",
                 "examples/trails/src/rules.rs",
+                "examples/trails/src/bots/tests.rs",
                 "site/snippets/src/rules.rs",
                 "site/content/learn/book/rules-as-commands.md",
                 "skills/shuyi-stage-field",

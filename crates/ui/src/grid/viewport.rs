@@ -109,7 +109,7 @@ impl Viewport {
     /// The camera centred on `pos` as far as the map allows; nothing
     /// moves.
     #[must_use]
-    pub fn centred(&self, pos: Pos) -> Camera {
+    pub fn centered(&self, pos: Pos) -> Camera {
         Camera::centered_on(pos, self.map.0, self.map.1, self.view)
     }
 
@@ -120,7 +120,7 @@ impl Viewport {
             return false;
         }
         self.view = view;
-        self.camera = self.centred(self.cursor.pos);
+        self.camera = self.centered(self.cursor.pos);
         true
     }
 

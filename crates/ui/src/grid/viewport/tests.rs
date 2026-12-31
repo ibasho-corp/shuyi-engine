@@ -43,7 +43,7 @@ fn a_step_past_the_margin_scrolls_as_the_camera_does() {
 }
 
 #[test]
-fn a_map_smaller_than_the_view_stays_centred() {
+fn a_map_smaller_than_the_view_stays_centered() {
     let mut port = Viewport::new(Pos::new(0, 0), (3, 2), (9, 8));
     let centred = port.camera;
     assert_eq!(centred.origin, Pos::new(-3, -3));
@@ -54,11 +54,11 @@ fn a_map_smaller_than_the_view_stays_centred() {
 }
 
 #[test]
-fn jump_follow_followed_and_centred() {
+fn jump_follow_followed_and_centered() {
     let start = Viewport::new(Pos::new(2, 2), (40, 40), (10, 10));
     let far = Pos::new(30, 30);
     let followed = start.followed(far);
-    let centred = start.centred(far);
+    let centred = start.centered(far);
     assert_eq!(followed.origin, Pos::new(24, 24));
     assert_eq!(centred.origin, Pos::new(25, 25));
     assert_eq!(start, Viewport::new(Pos::new(2, 2), (40, 40), (10, 10)));
@@ -82,7 +82,7 @@ fn refit_centres_on_the_cursor_only_for_a_new_size() {
     assert_eq!(port, before);
     assert!(port.refit((7, 6)));
     assert_eq!(port.view(), (7, 6));
-    assert_eq!(port.camera, port.centred(Pos::new(21, 20)));
+    assert_eq!(port.camera, port.centered(Pos::new(21, 20)));
     assert_eq!(port.camera.origin, Pos::new(18, 17));
 }
 
