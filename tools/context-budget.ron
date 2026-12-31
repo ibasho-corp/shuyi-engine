@@ -3,12 +3,14 @@
 // (crates/xtask/src/context.rs) measures every file with CRLF read as LF, and
 // CI's `tickets` job runs it on every PR.
 //
+// - A text over its cap fails the branch that grew it or moved its cap, and
+//   warns on main and on any other (ADR-0291). The total is held the same way.
 // - The 5 % rule: a cap is at most its file's bytes times 1.05, rounded up to
-//   the next 100. A PR that shrinks a file lowers its cap to the number the
-//   check prints, so the saving is kept, as tools/compile-budget.ron's count
-//   of crates is (ADR-0049). The total is held the same way.
-// - A raise carries a comment on its row saying why the text is needed in
-//   the file every session reads, and not in a file read when it is needed
+//   the next 100. The check warns of a looser one with the number to write, so
+//   a PR that shrinks a file can keep the saving.
+// - A raise carries a new comment line, right above its row or at the row's
+//   end, that the base's row lacks, saying why the text is needed in the file
+//   every session reads, and not in a file read when it is needed
 //   (the run-gates skill's reference/, a skill's own files). Before raising,
 //   trim (docs/research/2925-skills-as-glue.md): cut a line that changes
 //   nothing a model does, prefer a sharp test of done to a list of steps, and
