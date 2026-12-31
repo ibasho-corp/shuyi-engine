@@ -1311,6 +1311,8 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4070 | When a game crashes while an agent plays it with a tool, the tool says what broke, where and on which frame, instead of printing nothing |
 | 4071 | Asking `shuyi docs` in plain words (a health bar, gravity, an inventory) finds the right guide, module or skill, or says the engine can't do it yet |
 | 4072 | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
+| 4413 | An agent starts from a docs index of about 2,500 tokens and fetches one topic at a time, and a topic that grows too big is split |
+| 4414 | A new game's agent searches the docs first and is never sent to one file of 100,000 tokens, and the eval counts what it read before its first edit |
 | 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |

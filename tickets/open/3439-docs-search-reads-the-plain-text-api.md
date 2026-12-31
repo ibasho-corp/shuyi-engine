@@ -144,6 +144,10 @@ None.
 - **A name the index doesn't hold.** A query that is one name (a type, a
   function) and matches no item says so first, then the nearest hits.
   Today `docs hit_cells` answers two unrelated pages and never says it.
+- **Either order with 4413** (an `llms.txt` of 10,000 bytes): if 4413 is
+  done, the API's list is `/llms/api.md`: write the words and the sizes above
+  there, and leave `llms.txt`'s one line; if not, write them in `llms.txt`,
+  and 4413 moves them.
 - **Either order with 4072** (`docs --read`): if 4072 is done, add
   `shuyi docs --api <path>` here (about 150 lines more): every item of the
   tracked copy under a module's path (`shuyi::prelude`), each with its

@@ -133,6 +133,10 @@ None.
   the break rule and the two runs.
 - `pwsh -File scripts/sync-agent-skills.ps1 -Check` passes (the Codex
   loader of `release-smoke-test`).
+- **Either order with 4413** (the docs as a file per topic): if 4413 is
+  done, a fetch of a file under `/llms/`, or of a page a section's list
+  links, counts as reaching the docs too; if not, nothing to do (4413 adds
+  it to the skill).
 - **Either order with 3745:** if 3745 is done, nothing to change in it,
   and a later run that never reaches the docs is a new break whose
   ticket names 3745 as the fix that didn't hold; if not, nothing to do
