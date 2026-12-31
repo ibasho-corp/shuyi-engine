@@ -24,7 +24,7 @@ const PART: &str = "stages/top-down-grid/crates/rules";
 /// The starting `lib.rs`.
 const LIB: &str = include_str!("rules-lib.rs.tmpl");
 
-/// Where the grid part's `AGENTS.md` stops being about the fence and starts
+/// Where the grid part's notes for agents stop being about the fence and starts
 /// being about its stage.
 const STAGE_TEXT: &str = "\n`Stage` is the scene's data";
 
