@@ -2,6 +2,8 @@
 //! before a step, keys held since before, clearing, and events handed on
 //! once across a rewind.
 
+use shuyi_core::{HashError, StateHash, state_hash};
+
 use super::*;
 use crate::input::sample::Action::{self, CursorLeft, CursorRight, CursorUp};
 
@@ -20,8 +22,8 @@ impl TickSim for Seen {
         pressed
     }
 
-    fn hash(&self) -> u64 {
-        u64::try_from(self.0.len()).unwrap_or(u64::MAX)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(&self.0)
     }
 }
 

@@ -253,7 +253,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
         self.replay = Some(Arc::new(move |own, file, record| {
             let sim = first(own, record.seed())?;
             let outcome = |sim: &S| outcome(sim).map(|o| format!("{o:?}"));
-            Ok(ticks::<A, S>(file, sim, record, outcome))
+            ticks::<A, S>(file, sim, record, outcome)
         }));
         self
     }

@@ -32,7 +32,7 @@ fn golden_eight_bots_play_ten_rounds() {
             if let Event::RoundOver { winner } = event {
                 rounds += 1;
                 let moves = game.round().steps();
-                let line = format!("{winner:?} after {moves} moves, {:016x}", game.hash());
+                let line = format!("{winner:?} after {moves} moves, {}", game.hash().unwrap());
                 golden.check(format!("round {rounds:02}"), line);
             }
         }

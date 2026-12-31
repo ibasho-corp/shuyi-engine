@@ -81,7 +81,7 @@ fn the_playthroughs_record_replays_a_step_per_tick_with_no_difference() {
     // same hash, the same wins.
     let played = &crate::stage(&h).offline;
     let last = run.steps.last().map(|s| s.hash.as_str());
-    assert_eq!(last, Some(format!("{:016x}", played.hash()).as_str()));
+    assert_eq!(last, Some(played.hash().unwrap().to_string().as_str()));
     assert_eq!(
         run.outcome.as_deref(),
         Some(format!("{:?}", played.wins()).as_str())

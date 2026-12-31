@@ -67,7 +67,7 @@ fn the_record_of_a_played_round_replays_to_the_same_hash_through_offline() {
         .unwrap_or_else(|e| panic!("{e}"));
     let hashes = replay(&mut offline, &record, &trails::made()).unwrap_or_else(|e| panic!("{e}"));
     let played = &stage(&h).offline;
-    assert_eq!(hashes.last().copied(), Some(played.hash()));
+    assert_eq!(hashes.last().copied(), played.hash().ok());
     assert_eq!(offline.wins(), played.wins());
 }
 

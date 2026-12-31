@@ -2,9 +2,10 @@
 //! ([`Outbox`]) and its counts ([`RoomStats`]).
 
 use std::collections::VecDeque;
+use std::fmt;
 
-use shuyi_core::SimRng;
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
+use shuyi_core::{HashError, SimRng};
 
 use super::wire::{ClientMsg, Frame, Roster, RoundStart};
 use super::{CATCH_UPS, Checked, Full, HASH_EVERY, Joined, RoomGame, RoundEnd, Seat, SeatKind};
@@ -27,6 +28,33 @@ pub struct Outbox {
     /// [`CATCH_UPS`]; by a [`Director`](crate::director::Director),
     /// refused or cut off. The host closes them, after sending the frames.
     pub drop: Vec<PeerId>,
+    /// Rounds that ended because their sim couldn't be hashed, for the
+    /// host to log.
+    pub failed: Vec<RoundFailed>,
+}
+
+/// A round a room ended as a draw, since its sim couldn't be hashed and no
+/// client could check its own against it. Shown as `round 2 ended at step
+/// 15: the state could not be hashed: …`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct RoundFailed {
+    /// The round, the first 1.
+    pub round: u32,
+    /// The step of the round it ended at.
+    pub step: u32,
+    /// Why the sim couldn't be hashed.
+    pub error: HashError,
+}
+
+impl fmt::Display for RoundFailed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "round {} ended at step {}: {}",
+            self.round, self.step, self.error
+        )
+    }
 }
 
 impl Outbox {
@@ -39,6 +67,7 @@ impl Outbox {
     pub fn clear(&mut self) {
         self.frames.clear();
         self.drop.clear();
+        self.failed.clear();
     }
 
     fn send(&mut self, peer: PeerId, frame: Frame) {
@@ -137,7 +166,8 @@ struct CatchUps {
 /// - **Rounds:** a round ends when [`RoomGame::round_winner`] says so, or
 ///   as a draw at [`MAX_ROUND_STEPS`](RoomGame::MAX_ROUND_STEPS); after
 ///   [`PAUSE_STEPS`](RoomGame::PAUSE_STEPS) steps the next starts from a
-///   seed the room's rng draws, and seats the watchers.
+///   seed the room's rng draws, and seats the watchers. A sim that can't
+///   be hashed ends its round as a draw too, listed in [`Outbox::failed`].
 /// - **Catch-ups:** a peer's `Resync` is answered with a catch-up once
 ///   [`HASH_EVERY`] steps of the room have run since its last (its join's
 ///   included); one sooner waits until then, and one asked while another
@@ -563,10 +593,15 @@ impl<G: RoomGame> Room<G> {
         let inputs = TickInput::new(seats);
         self.sim.step(&inputs);
         self.step += 1;
-        let hash = self
+        let checked = self
             .step
             .is_multiple_of(HASH_EVERY)
-            .then(|| self.sim.hash());
+            .then(|| self.sim.hash())
+            .transpose();
+        let (hash, failed) = match checked {
+            Ok(hash) => (hash.map(|hash| hash.0), None),
+            Err(error) => (None, Some(error)),
+        };
         let members = self.members();
         for (peer, _) in &members {
             let frame = Frame::Step {
@@ -578,6 +613,7 @@ impl<G: RoomGame> Room<G> {
         }
         self.log.push(inputs);
         let winner = match G::round_winner(&self.sim) {
+            _ if failed.is_some() => None,
             RoundEnd::Going if self.step < G::MAX_ROUND_STEPS => return,
             RoundEnd::Won(seat) if seat < G::SEATS => Some(seat),
             RoundEnd::Going | RoundEnd::Won(_) | RoundEnd::Draw => None,
@@ -589,6 +625,11 @@ impl<G: RoomGame> Room<G> {
             let wins = self.wins.clone();
             out.send(peer, Frame::RoundOver { winner, wins });
         }
+        out.failed.extend(failed.map(|error| RoundFailed {
+            round: self.round,
+            step: self.step,
+            error,
+        }));
         self.pause = Some(G::PAUSE_STEPS);
     }
 }

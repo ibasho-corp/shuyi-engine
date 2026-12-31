@@ -431,15 +431,24 @@ fn the_extreme_draws_stay_in_range() {
 }
 
 #[test]
-#[should_panic(expected = "binomial odds 1/0: the denominator is 0")]
-fn a_zero_denominator_panics() {
-    zeros(0).binomial(5, 1, 0);
+fn a_zero_denominator_gives_nothing_and_draws_nothing() {
+    for n in [0, 1, 256, 257, u64::MAX] {
+        for num in [0, 1, u32::MAX] {
+            assert_eq!(zeros(0).binomial(n, num, 0), 0, "{n} tries at {num}/0");
+        }
+    }
 }
 
 #[test]
-#[should_panic(expected = "binomial odds 3/2: the numerator is above the denominator")]
-fn odds_above_one_panic() {
-    zeros(0).binomial(5, 3, 2);
+fn odds_above_one_draw_as_odds_of_one_and_every_try_succeeds() {
+    for n in [0, 1, 256, 257, u64::MAX] {
+        for (num, den) in [(9, 5), (2, 1), (u32::MAX, 1), (u32::MAX, u32::MAX - 1)] {
+            let (mut above, mut one) = (SimRng::new(2026), SimRng::new(2026));
+            assert_eq!(above.binomial(n, num, den), n, "{n} tries at {num}/{den}");
+            assert_eq!(one.binomial(n, den, den), n);
+            assert_eq!(above, one, "the same draws");
+        }
+    }
 }
 
 #[test]
@@ -541,6 +550,19 @@ const GOLDEN_BINOMIAL: [u64; 8] = [
 const GOLDEN_COUNTS: [u64; 4] = [500_250, 0, 300_130, 199_620];
 
 proptest! {
+    #[test]
+    fn up_to_256_tries_any_odds_count_as_that_many_chances(
+        seed: u64,
+        n in 0u64..=EXACT_TRIES,
+        (num, den) in prop_oneof![(0u32..12, 0u32..12), any::<(u32, u32)>()],
+    ) {
+        let mut a = SimRng::new(seed);
+        let mut b = a.clone();
+        let hits = (0..n).map(|_| u64::from(b.chance(num, den))).sum::<u64>();
+        prop_assert_eq!(a.binomial(n, num, den), hits);
+        prop_assert_eq!(a, b);
+    }
+
     #[test]
     fn a_count_is_at_most_its_tries(seed: u64, n: u64, num: u32, den in 1u32..) {
         let num = u32::try_from(u64::from(num) % (u64::from(den) + 1)).unwrap();

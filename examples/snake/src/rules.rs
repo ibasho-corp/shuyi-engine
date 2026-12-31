@@ -14,8 +14,8 @@
 use serde::{Deserialize, Serialize};
 use shuyi::assets::format::AssetKind;
 use shuyi::core::prelude::{
-    ActionId, Dir, Every, Grid, Pos, RandomSource, SimRng, TerrainId, TerrainNames, TickInput,
-    TickSim,
+    ActionId, Dir, Every, Grid, HashError, Pos, RandomSource, SimRng, StateHash, TerrainId,
+    TerrainNames, TickInput, TickSim, state_hash,
 };
 use shuyi::prelude::UiAction;
 use shuyi::prelude::grid::{GridMap, MapFeature, MapFormat, grid_map};
@@ -370,8 +370,8 @@ impl TickSim for Snake {
         events
     }
 
-    fn hash(&self) -> u64 {
-        shuyi::core::prelude::state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 
