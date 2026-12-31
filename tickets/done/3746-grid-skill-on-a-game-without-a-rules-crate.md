@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3746 — One command gives any game its rules crate
@@ -98,16 +98,16 @@ engine's source.
 
 ## Acceptance criteria
 
-- [ ] A blank game after `shuyi add rules` passes `cargo shuyi lint`,
+- [x] A blank game after `shuyi add rules` passes `cargo shuyi lint`,
       with the fence checked and no limit about it, and `cargo test`.
-- [ ] In it, a hash map or an `f64` in `crates/rules` fails `lint`.
-- [ ] A second run changes nothing. A `crates/rules` made by hand is
+- [x] In it, a hash map or an `f64` in `crates/rules` fails `lint`.
+- [x] A second run changes nothing. A `crates/rules` made by hand is
       refused and left as it was.
-- [ ] A test fails when a shipped skill tells the reader to work in
+- [x] A test fails when a shipped skill tells the reader to work in
       `crates/rules` and doesn't name the command.
-- [ ] The skill pack (`skills/`) is updated (`cargo xtask docs-rules`, 3534).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The skill pack (`skills/`) is updated (`cargo xtask docs-rules`, 3534).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -116,3 +116,44 @@ engine's source.
 - The skills' examples (`cargo xtask check-skills`) pass.
 
 ## Completion notes
+
+`shuyi add rules` writes `crates/rules` (the grid part's `Cargo.toml`,
+`clippy.toml`, `tests/layers.rs`, `CLAUDE.md` and the fence's part of
+`AGENTS.md`, with a small `lib.rs` of its own), adds its dependencies to
+the workspace, has `crates/game` depend on it and names it in
+`shuyi.ron`. The answer gains `written`, the files written or edited.
+The four skills, `docs/contract.md`, the MCP tool and the base
+`AGENTS.md` name it.
+
+Beyond the ticket:
+
+- A game with uncommitted changes in a git checkout, and one not laid out
+  as `shuyi new` makes it, are refused with nothing written.
+- A grid game, or a game the command already wrote, answers
+  `changed: false`.
+- `crates/game/src/lib.rs` gets `use ::rules as _;`, and the rules'
+  `lib.rs` `use shuyi_assets as _;`: without them every build warned of an
+  unused dependency.
+- `tests/layers.rs` is written because 2543 isn't done; 2543 takes it out.
+
+A trial on a fresh `blank` game: `cargo test`, clippy with `-D warnings`
+over all targets and features, `lint` and `rustfmt --check` of both
+`lib.rs` passed.
+
+`crates/cli/schemas/versions.json` gains a line here, as in other open
+pull requests: whichever lands second makes the fingerprint line again.
+
+Book: none, the book's box pusher keeps its rules in its game crate on
+purpose (`shuyi-stage-grid` says why), and `add rules` changes no chapter.
+
+Templates: none, the template format and its composer are unchanged; `template.rs`
+only gained a reader of one embedded file.
+
+Behaviour: shuyi-cli: `add` takes `rules`, its answer has `written`, and a
+new game's `AGENTS.md` names the command.
+
+Follow-ups: none
+
+Coordinated: told 2245, 3204, 3253, 3386, 3448, 3472, 3853, 4072, 4129,
+4195, 4597, 4647 before the first edit; not 3091, auto mode refused that
+message; no more after, the conductor's instruction being to send none.
