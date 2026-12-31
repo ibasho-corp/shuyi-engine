@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3251 — Help bars in styled text
@@ -133,17 +133,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `wrap_styled` never splits a key span, nor a key from the `,` right
+- [x] `wrap_styled` never splits a key span, nor a key from the `,` right
       after it (unit test with the game's cases).
-- [ ] `HelpBar::new().hint("a").hint_if("b", false).line(ctx)` holds only
+- [x] `HelpBar::new().hint("a").hint_if("b", false).line(ctx)` holds only
       hint `a`.
-- [ ] `for_player` on a pad device gives no key span.
-- [ ] `Ctx::frame_widths` equals `KeyCaps::frame_widths(ctx.widths(),
+- [x] `for_player` on a pad device gives no key span.
+- [x] `Ctx::frame_widths` equals `KeyCaps::frame_widths(ctx.widths(),
       ctx.key_caps())`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -153,5 +153,37 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done: `help_keys::{for_player, key_styled, join_hints, HelpBar, hint_column,
+pad_last_hint, key_spans, spans_of}`, `text::{styled_lines, wrap_styled}`,
+`Ctx::{frame_widths, text_styled_with_spans}`, the book's actions chapter
+with a snippet, and `skills/shuyi-input`. The behaviour is the game's
+`widgets/help.rs`, its tests ported.
+
+Deviations:
+
+- **One wrap, shared with 2766.** 2766 had built `StyledText::wrap` for its
+  message log, cutting a key too wide for a line. The two sessions agreed
+  one method: this ticket rewrote its body and `wrap_styled` calls it. So
+  this branch holds 2766's commits and lands after its pull request.
+- **Only a key stays whole** (`TextRole::Key` and `Arrows`), not every span
+  with a role: a coloured phrase of a log would otherwise never wrap. In a
+  help line the only roles are keys'.
+- A key too wide for a line is measured as one full line, so it is never
+  cut; punctuation right after it stays on its line.
+- `HelpBar::line` passes its line through `for_player`, so a pad reads plain
+  text whatever the game's `key_text_styled` gives.
+- `key_spans` and `spans_of` are ordinary public functions: `shuyi-ui` has
+  no `testing` feature to put them behind.
+- The engine's own screens stay as they are: each names all its keys in one
+  text, and a `HelpBar` would not shrink them, so no ticket.
+
+Follow-ups: none
+
+Game: game#1412 (deletes its copies when it moves the pin here)
+
+Coordinated: told 2580, 2766, 2794, 3205 and 3207 before the first edit; 2323, 2329, 3811 and 3848 not told (no live worker, or only waiting, by the conductor's word)
+Coordinated: 2152, 2247, 2314, 2436, 2437, 3393, 4174 and 4630 only wait, not told
+Coordinated: 2766 (it owns the styled wrap; this ticket rewrote `text/wrap.rs` on its branch and lands after it)
+Coordinated: 2794 and 3283 (`ctx.rs`, additions by each; whoever lands second merges `main`)
+
+Size: 2766's message log landed with pull request #1203, so the diff against `main` is this ticket's own.

@@ -4,8 +4,9 @@
 //! by hand, the long form.
 
 use shuyi::assets::keymap::Chord;
+use shuyi::prelude::text::StyledText;
 use shuyi::prelude::*;
-use shuyi::ui::input::help_keys::key_name;
+use shuyi::ui::input::help_keys::{HelpBar, key_name};
 
 use crate::Data;
 use crate::assets::Plan;
@@ -30,6 +31,17 @@ pub fn paint_help(ctx: &Ctx<Data>, buf: &mut GlyphBuffer, y: i32) {
     buf.print_styled(1, y, &help, ctx.palette.text_colors_on(dim, panel));
 }
 // ANCHOR_END: styled
+
+// ANCHOR: help_bar
+/// The garden's help line: "plant" only while there are seeds left, and
+/// "leave" always.
+pub fn garden_bar(ctx: &Ctx<Data>, seeds_left: bool) -> StyledText {
+    HelpBar::new()
+        .hint_if("garden.hint.plant", seeds_left)
+        .hint("garden.hint.leave")
+        .line(ctx)
+}
+// ANCHOR_END: help_bar
 
 // ANCHOR: action_set_macro
 shuyi::action_set! {
@@ -144,6 +156,16 @@ mod tests {
             h.ctx().text_with("title.help", &[]),
             "Enter plant · Backspace leave"
         );
+    }
+
+    #[test]
+    fn the_help_bar_leaves_out_what_does_nothing() {
+        let h = game().harness();
+        assert_eq!(
+            garden_bar(h.ctx(), true).plain(),
+            "Enter plant · Backspace leave"
+        );
+        assert_eq!(garden_bar(h.ctx(), false).plain(), "Backspace leave");
     }
 
     #[test]
