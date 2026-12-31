@@ -4,6 +4,7 @@ use super::*;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::Cell;
+use crate::input::pointer::PointerInput;
 use crate::toy::{Action, Toy, ToyCtx, ctx};
 use Action::{Cancel, Confirm, CursorDown};
 
@@ -103,6 +104,21 @@ fn a_list_too_long_for_the_screen_scrolls() {
     assert!(text.contains("Paused") && text.contains("back"), "{text}");
 }
 
+/// A frame of a click on the menu's row `item` as `buf` shows it.
+fn click(buf: &GlyphBuffer, item: u32) -> FrameInput<Action> {
+    let (cw, ch) = ConsoleSpec::text(100, 32).cell_px();
+    let cells = (0..32).flat_map(|y| (0..100).map(move |x| (x * cw + cw / 2, y * ch + ch / 2)));
+    let found = cells
+        .filter_map(|(x, y)| Some((x, y, buf.hit_at(x, y)?)))
+        .find(|(_, _, hit)| hit.item() == Some(item));
+    let (x, y, hit) = found.unwrap_or_else(|| panic!("no row {item}"));
+    let mut pointer = PointerInput::at(x, y);
+    pointer.over = Some(hit);
+    pointer.clicked = Some(hit);
+    pointer.released = true;
+    FrameInput::new(vec![], 0.0, vec![]).with_pointer(Some(pointer))
+}
+
 /// What the engine and a test's tools know the screen by.
 #[test]
 fn the_screen_is_named_and_declares_its_menus_actions() {
@@ -119,6 +135,34 @@ fn the_screen_is_named_and_declares_its_menus_actions() {
         debug.contains("pause.title") && debug.contains("log.help"),
         "{debug}"
     );
+}
+
+#[test]
+fn a_click_on_an_answer_pops_with_it() {
+    let mut c = ctx();
+    let mut s = question();
+    let buf = painted(&s, &c);
+    let t = s.update(&mut c, &click(&buf, 1));
+    assert_eq!(answer(t), Some(false));
+}
+
+#[test]
+fn a_copy_of_the_screen_keeps_its_help_focus_and_painter() {
+    let c = ctx();
+    let s = question().with_help("log.help").focused_on(&false);
+    let copy = s.clone();
+    assert_eq!(copy.view(&c), s.view(&c));
+    assert_eq!(painted(&copy, &c), painted(&s, &c));
+}
+
+#[test]
+fn without_a_help_line_the_bottom_row_is_blank() {
+    let c = ctx();
+    let buf = painted(&question(), &c);
+    let bottom = (0..100)
+        .filter_map(|x| buf.get(x, 31))
+        .map(|cell| cell.glyph);
+    assert_eq!(bottom.collect::<String>().trim(), "");
 }
 
 #[test]

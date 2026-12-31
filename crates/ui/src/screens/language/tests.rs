@@ -6,6 +6,7 @@ use crate::ctx::Ctx;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::Cell;
+use crate::input::pointer::PointerInput;
 use crate::screens::options::{OptionRow, RowValue};
 use crate::text::StyledText;
 use crate::toy::{Action, DEBUG_LANG, RIGHT_HANDED, Toy, ToyCtx, ctx};
@@ -62,6 +63,10 @@ fn shown(c: &ToyCtx, s: &List) -> Vec<String> {
 fn press(s: &mut List, c: &mut ToyCtx, actions: &[Action]) -> Transition<Toy> {
     let input = FrameInput::new(actions.to_vec(), 0.0, vec![]);
     s.update(c, &input)
+}
+
+fn press_frame(s: &mut List, c: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+    s.update(c, input)
 }
 
 /// The screen painted on a 100 × 32 console.
@@ -153,6 +158,21 @@ fn it_asks_only_with_a_pack_to_pick_and_no_language_saved() {
     assert!(!asks(&ctx()));
 }
 
+/// A frame of a click on the menu's row `item` as `buf` shows it.
+fn click(buf: &GlyphBuffer, item: u32) -> FrameInput<Action> {
+    let (cw, ch) = ConsoleSpec::text(100, 32).cell_px();
+    let cells = (0..32).flat_map(|y| (0..100).map(move |x| (x * cw + cw / 2, y * ch + ch / 2)));
+    let found = cells
+        .filter_map(|(x, y)| Some((x, y, buf.hit_at(x, y)?)))
+        .find(|(_, _, hit)| hit.item() == Some(item));
+    let (x, y, hit) = found.unwrap_or_else(|| panic!("no row {item}"));
+    let mut pointer = PointerInput::at(x, y);
+    pointer.over = Some(hit);
+    pointer.clicked = Some(hit);
+    pointer.released = true;
+    FrameInput::new(vec![], 0.0, vec![]).with_pointer(Some(pointer))
+}
+
 /// What the engine and a test's tools know the screen by.
 #[test]
 fn the_screen_is_named_and_declares_its_menus_actions() {
@@ -170,6 +190,26 @@ fn the_screen_is_named_and_declares_its_menus_actions() {
         debug.contains("LanguageScreen") && debug.contains("log.help"),
         "{debug}"
     );
+}
+
+#[test]
+fn a_click_on_a_language_saves_it_and_pops() {
+    let mut c = two_packs();
+    let mut s = LanguageScreen::new(&c);
+    let buf = painted(&s, &c);
+    let t = press_frame(&mut s, &mut c, &click(&buf, 2));
+    assert!(matches!(t, Transition::Pop), "{t:?}");
+    assert_eq!(c.settings().language, Some(code("fr")));
+}
+
+#[test]
+fn a_copy_of_the_screen_keeps_its_help_and_focus() {
+    let mut c = two_packs();
+    c.lang = code("fr");
+    let s = LanguageScreen::new(&c).with_help("log.help");
+    let copy = s.clone();
+    assert_eq!(copy.view(&c), s.view(&c));
+    assert_eq!(painted(&copy, &c), painted(&s, &c));
 }
 
 #[test]
