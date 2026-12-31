@@ -921,11 +921,13 @@ cargo xtask llms --public <dir> --base-url <url> --commit <sha> [--base <ref>]
     pages.yml runs this.
     After `zola build` into <dir> at <url>, write the docs for agents there:
     a Markdown twin of each Learn page (its URL + index.md),
-    llms.txt, llms-full.txt and the contract's schemas, and check them: each
-    twin's page built, no shortcode left, every llms.txt link resolving.
-    llms-full.txt over its budget, or within its margin, fails a branch
-    that grew Learn since it left <ref>, and warns elsewhere (ADR-0291).
-cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha> [--base <ref>]
+    llms.txt, llms/<id>.md for each topic of site/data/doc-parts.toml,
+    llms/api.md, llms-full.txt and the contract's schemas, and check them:
+    each twin's page built, no shortcode left, every link of llms.txt, the
+    topics and the lists resolving, and each page of Learn in one topic. A
+    topic or llms.txt over its cap fails a branch that grew it since it left
+    <ref>, and warns elsewhere (ADR-0291, ADR-0292).
+cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>
     Write llms-full.txt alone into <dir>, for a release to attach.
 
 == site-data | ci
