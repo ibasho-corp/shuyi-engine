@@ -55,7 +55,7 @@ None.
   `saves-and-settings.md` and `docs/platform-backends.md` say it.
 
 **The saved form:** once the engine's own records are on the migration chain
-(2110, or the ticket it leaves them to), the form raises its `VERSION` for
+(4344, split from 2110), the form raises its `VERSION` for
 the field and adds a fixture. Before that, the field is in the form's first
 version there.
 
