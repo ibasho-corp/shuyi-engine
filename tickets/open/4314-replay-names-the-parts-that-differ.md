@@ -35,8 +35,8 @@ between peers; it can use this.
 **No hook gives a state today.** `GameTools::replay`
 (`crates/cli/src/game.rs`) answers a `ReplayRun`, whose steps hold a hash
 as text. The helper for tick games, `replay::ticks`, asks only for a
-`TickSim`, whose one view of its state is `hash() -> u64`. So a new hook
-is needed, and the examples and the grid template must have it, or every
+`TickSim`, whose one view of its state is `hash()`, a `StateHash` or why
+it has none. So a new hook is needed, and the examples and the grid template must have it, or every
 game answers nothing.
 
 **The parts come from the two states that parted.** The commonest use

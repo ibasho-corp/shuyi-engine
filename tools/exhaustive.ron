@@ -53,8 +53,11 @@
                 "shuyi_core::grid::TerrainId", "shuyi_core::hash::HashError", "shuyi_core::hash::StateHash",
                 "shuyi_core::history::NoSuchPoint", "shuyi_core::made::ContentHash", "shuyi_core::made::NotAHash",
                 "shuyi_core::prelude::ActionId", "shuyi_core::prelude::ContentHash", "shuyi_core::prelude::Pos",
-                "shuyi_core::prelude::HashError", "shuyi_core::prelude::StateHash", "shuyi_core::prelude::TerrainId", "shuyi_core::prelude::Unordered",
+                "shuyi_core::prelude::StateHash", "shuyi_core::prelude::TerrainId", "shuyi_core::prelude::Unordered",
                 "shuyi_core::prelude::tick::ActionId", "shuyi_core::tick::ActionId",
+                // A hash's error is the message of the `Serialize` that refused, all
+                // a `serde::ser::Error` is given: a game's own sim builds it too.
+                "shuyi_core::prelude::HashError",
                 // A perspective marker is a unit struct with no field: it names a kind of
                 // stage in a type and holds nothing, so it has nothing to grow (ADR-0009 §3).
                 "shuyi_core::perspective::TopDown", "shuyi_core::perspective::TopDownGrid",
