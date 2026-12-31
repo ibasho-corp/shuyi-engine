@@ -157,7 +157,7 @@ No break. The game's code was searched for `work_slice`, `timed_turns` and
 `impl Platform for` (no hit): it writes no backend, and the new method has a
 default.
 
-Size: 1,200 counted lines; past 1,000, it would split between `work.rs` with
+It counts about 1,220 lines: past 1,000, it would split between `work.rs` with
 the platform's part and `timed_turns.rs`, which needs it.
 
 Skills: `shuyi-test` names `TimedTurns` beside the time away.

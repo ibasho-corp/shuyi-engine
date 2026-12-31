@@ -203,10 +203,10 @@ and replay with it:
 {{ snippet(file="src/rules.rs", anchor="time") }}
 
 A turn game advances them by one where its turn ends, in `apply`. A real-time game
-advances them by one in each step, stepping its rules once for each of `input.ticks()`,
-so a timer fires on the same step at 30 and at 60 frames a second. `input.dt()`, the
-seconds since the last frame, is for what only looks, such as a glide: a rule timed by it
-would change with the frame rate.
+advances them in each step, one for each of `input.ticks()`, so a timer fires on the
+same step at 30 and 60 frames a second. `input.dt()`, the seconds since the last frame,
+is for what only looks, such as a glide: a rule timed by it would change with the frame
+rate.
 
 ### A turn game driven by time
 
