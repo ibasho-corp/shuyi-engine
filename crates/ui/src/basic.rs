@@ -18,6 +18,7 @@
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::fmt::{self, Debug};
+use core::panic::AssertUnwindSafe;
 
 use shuyi_assets::ContentError;
 use shuyi_assets::audio::AudioManifest;
@@ -64,6 +65,47 @@ pub const BASIC_GLYPHS: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMN
 
 /// How a game reads its own part from its bundle, with every problem of
 /// every file.
+///
+/// # Files that name pictures
+///
+/// It gets the bundle alone, so a file of the game's that names a picture
+/// is checked against an [`ImageTable`] built here: the table's ids are the
+/// pictures' paths. A wrong name is then a problem of the load, which
+/// `check` and `run --watch` show, where a game that first looks the name up
+/// as it draws shows neither. Reading the sizes twice is its cost.
+///
+/// [`ImageTable::load`] reads the PNG files. A game with a picture format of
+/// its own uses [`ImageTable::load_with`] and the set of formats it gave
+/// `BasicGame::formats` (`BasicGame::format_set`).
+///
+/// ```
+/// use shuyi_assets::ContentError;
+/// use shuyi_assets::bundle::Bundle;
+/// use shuyi_assets::image::ImageTable;
+/// use shuyi_ui::basic::{FONT_PNG, Own};
+///
+/// /// `icons.txt`: a picture's path on each line.
+/// fn icons(bundle: &Bundle) -> Result<Vec<String>, Vec<ContentError>> {
+///     let images = ImageTable::load(bundle, &[FONT_PNG])?;
+///     let shown = bundle.display_path("icons.txt");
+///     let text = bundle
+///         .file("icons.txt")
+///         .ok_or_else(|| vec![ContentError::new(&shown, "not found")])?;
+///     let mut errors = Vec::new();
+///     let mut icons = Vec::new();
+///     for (path, line) in text.lines().zip(1..) {
+///         if images.id(path).is_some() {
+///             icons.push(path.to_owned());
+///         } else {
+///             let message = format!("no picture \"{path}\"");
+///             errors.push(ContentError::new(&shown, message).at(line, None));
+///         }
+///     }
+///     if errors.is_empty() { Ok(icons) } else { Err(errors) }
+/// }
+///
+/// let own: Own<Vec<String>> = icons;
+/// ```
 pub type Own<T> = fn(&Bundle) -> Result<T, Vec<ContentError>>;
 
 /// A game's data on the short path: what the engine reads from the
@@ -92,6 +134,10 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = ()> {
     pub own: T,
     /// How the game reads its own part, to read it again.
     read_own: Own<T>,
+    /// The formats it was read with, which [`reload`](Self::reload) reads
+    /// with too. A format changes nothing it holds as it reads, so a panic
+    /// leaves the set as it was.
+    formats: AssertUnwindSafe<Formats>,
     /// The files each value that reloads read.
     reads: Reads,
 }
@@ -195,13 +241,25 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
     /// The data in `bundle`, on `console`, with the game's own part read
     /// by `own`; or every problem of every file at once, each naming its
     /// file. The audio manifest is [`AUDIO_RON`]'s, checked with its sound
-    /// files, or empty if the bundle has none.
+    /// files, or empty if the bundle has none. It reads with
+    /// [`formats`](Self::formats).
     pub fn load(
         bundle: Bundle,
         console: ConsoleSpec,
         own: Own<T>,
     ) -> Result<Self, Vec<ContentError>> {
-        let formats = Self::formats();
+        Self::load_with(bundle, console, own, Self::formats())
+    }
+
+    /// As [`load`](Self::load), reading with `formats`, which the data keeps
+    /// to [`reload`](Self::reload) with: [`formats`](Self::formats) with a
+    /// game's or a module's own added, as `BasicGame::format_set` gives it.
+    pub fn load_with(
+        bundle: Bundle,
+        console: ConsoleSpec,
+        own: Own<T>,
+        formats: Formats,
+    ) -> Result<Self, Vec<ContentError>> {
         let mut errors = Vec::new();
         let mut reads = Reads::default();
         let (english, read) = recorded(|| read_english::<A>(&formats, &bundle));
@@ -252,6 +310,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
                 bundle,
                 own: part,
                 read_own: own,
+                formats: AssertUnwindSafe(formats),
                 reads,
             }),
             _ => Err(errors),
@@ -288,7 +347,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
 
     /// Reads again each of the English, the keymap, the palette and the
     /// game's own part a file of which is among `changed` (paths in the
-    /// bundle), with the checks [`load`](Self::load) makes: the English's
+    /// bundle), with the checks and the formats of its load: the English's
     /// key placeholders, the palette's engine colours ([`formats`](Self::formats)
     /// refuses a palette that lacks one). A good decode
     /// replaces the value; a failed one keeps the old value and gives its
@@ -311,10 +370,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
         if !(english || keymap || palette || own) {
             return reloads;
         }
-        let formats = Self::formats();
+        let formats = &self.formats.0;
         let bundle = &self.bundle;
         if english {
-            let decoded = recorded(|| read_english::<A>(&formats, bundle));
+            let decoded = recorded(|| read_english::<A>(formats, bundle));
             let reload = reload_with(&mut self.reads.english, decoded, |english| {
                 self.lang = Lang::new(english.0, BTreeMap::new());
             });
