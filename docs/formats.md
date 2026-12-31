@@ -880,7 +880,10 @@ several, and reports the ids that are empty or written twice and the
 references no row answers, all at once. A wrong reference is at its line
 and column in RON and JSON, and at its line with its column's header in
 CSV. A workbook's sheet and a format of the game's own give no lines:
-their rows are named by their file (ticket 3890 names a sheet's row). The
+their rows are named by their file (ticket 3890 names a sheet's row). A row
+may list the ids it had before (`Row::was`): a save that names one reads as
+the row, and a data file that does is an error with the new id
+([ADR-0297](adr/0297-saves-outlive-the-rows-they-name.md)). The
 module's docs (`shuyi_assets::table`)
 say how the rules and a save name a row.
 

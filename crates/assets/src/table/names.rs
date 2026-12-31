@@ -1,6 +1,8 @@
 //! The scope a set's rows are named in: a [`RowId`](super::RowId) is
 //! written by name, and a [`RowRef`](super::RowRef) finds its row, through
 //! the tables current on the thread.
+use crate::prelude::*;
+
 use alloc::sync::Arc;
 
 use super::changes::{Change, Log, RowChanges};

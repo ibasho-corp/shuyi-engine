@@ -8,40 +8,36 @@ part = "chapters"
 chapter = 3
 +++
 
-A game is made of more than code. It has words, keys, colors, maps, pictures and
-dialogue, and you want to change those without touching the code, and perhaps let
-players change them too. Each of these is an **asset**, and this chapter is about how
-a game gets from a file to a value it can use.
+A game has words, keys, colors, maps, pictures and dialogue, and you want to change
+those without touching the code, and perhaps let players change them too. Each is an **asset**, and this chapter is about how
+a game gets from a file to a value.
 
 Change one number in a file, and the game follows, with no code changed:
 
 {{ try_it(name="book-plan-plots") }}
 
-Everything a game reads from files comes through three parts:
+Files are read through three parts:
 
 - a **kind** of asset is a plain type, what you want from the file: a palette, an
   image, the garden's plan;
-- a **format** reads one kind from a file's bytes, and says every problem with its file
-  and line;
+- a **format** reads one kind from a file, and says every problem with its line;
 - the **registry**, `Formats`, holds the formats, and finds an asset by its **id** in
   the game's **bundle**, all its files together.
 
 The code that asks for an asset never sees which format read it, so a faster or smaller
-format can come later without touching that code. Standard formats (PNG, WAV, Ogg
-Vorbis) always load, and the text formats (RON files, `.map` grids, `.dlg` dialogue)
+format can come later. PNG, WAV and Ogg Vorbis
+always load, and the text formats (RON files, `.map` grids, `.dlg` dialogue)
 stay the source of what is in a game.
 
 More picture and sound formats are a switch each, so a game pays only for those it
 uses: JPEG, WebP, QOI and JPEG XL pictures, FLAC and MP3 sounds and music. A game
 turns one on as a feature of `shuyi-assets` in its own `Cargo.toml` (`features =
-["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files as
-they do a PNG, a WAV or an Ogg file.
+["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files.
 
 A sound can be a few numbers, too. A **sound effect** is a `.sfx.ron` file: a wave, a
-pitch that may slide or jump, and how loud it is as it rises, holds and fades. The
-game turns it into a sound as it loads it, the same on every machine. A game made
-with `shuyi new` already has four, the sounds its menus make, in `files/sfx/`, and
-turns on their switch, `sfx`:
+pitch that may slide or jump, and how loud it is. The game turns it into a sound as it
+loads, the same on every machine. A game made with `shuyi new` has four, its menus'
+sounds, in `files/sfx/`, and turns on their switch, `sfx`:
 
 ```ron
 // select: a note that jumps up a fifth, for a choice made.
@@ -55,14 +51,12 @@ turns on their switch, `sfx`:
 )
 ```
 
-Change `hz` and the note is higher or lower; change `hold_ms` and it lasts longer. A
-number out of its range is a problem `cargo shuyi check` gives with its line, like
-any other file's.
+Change `hz` and the note is higher or lower. A number out of its range is a problem
+`cargo shuyi check` gives with its line.
 
-You don't write one from nothing. `cargo shuyi sfx coin --out
+`cargo shuyi sfx coin --out
 crates/game/files/sfx/coin.sfx.ron` starts one from the engine's coin (`cargo shuyi
-sfx nope` lists the others), and `--wav coin.wav` turns it into a sound file you can
-play, to hear it before the game does. A cue of `files/audio.ron` then names it.
+sfx nope` lists the others), and `--wav coin.wav` writes a sound file you can play. A cue of `files/audio.ron` names it.
 
 ## A kind of the game's own
 
@@ -88,8 +82,6 @@ The game registers a RON format for its kind beside the engine's, and asks the r
 for the plan by its id, the file's path with or without its extension:
 
 {{ snippet(file="src/assets.rs", anchor="formats") }}
-
-`Ron::<Plan>::new()` makes the format that reads a `Plan` from RON.
 
 The same kind can come from JSON, CSV or a workbook's sheet: turn on the `json`, `csv`
 or `workbook` feature of `shuyi-assets`, and register `Json::<Plan>::new()`
@@ -152,6 +144,17 @@ The rules keep a row's number, the `RowId<Crop>` that `RowRef::row` gives, and r
 with `set.get(id)`. Numbers move when rows do, so write and read a RON or
 JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary save
 must keep ids of its own.
+
+### Renaming and removing a row
+
+When you rename a crop, list its old id, and old saves read as the renamed row:
+`(id: "beetroot", was: ["beet"])`. `was` is a `#[serde(default)]` `Vec<String>` of
+`Crop`, which `Row::was` returns. Never reuse an old id for another row.
+
+A `RowId` of a removed row fails the whole save. Hold a `SavedRow<Crop>` in the save's
+type instead: it keeps the id as `Lost`, and is the crop again if a later version has
+it. `with_changes(&set, || ...)` reads as `with_names` does, and also gives what was
+renamed or lost, to tell the player.
 
 ## When a file is wrong
 
