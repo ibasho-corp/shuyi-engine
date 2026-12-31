@@ -19,6 +19,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::anim::{AnimationSet, AnimationSetRon};
+use shuyi_assets::atlas::Atlas;
 use shuyi_assets::audio::{AudioManifest, MusicTrack, Sound};
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::credits::CreditsFile;
@@ -26,7 +27,6 @@ use shuyi_assets::dialogue::{
     self, DialogueFile, Directive, NoDirective, ParsedScene, Scene, parse_dlg_file, print_scene,
     remove_scene, write_scene,
 };
-use shuyi_assets::atlas::Atlas;
 use shuyi_assets::font::{FontAtlasDef, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Formats};
 use shuyi_assets::grid_map::{GridMap, MapFeature, MapFormat, MapText};

@@ -64,6 +64,8 @@ crates/game/files/sfx/coin.sfx.ron` starts one from the engine's coin (`cargo sh
 sfx nope` lists the others), and `--wav coin.wav` turns it into a sound file you can
 play, to hear it before the game does. A cue of `files/audio.ron` then names it.
 
+A `sheet.ron` beside a sheet of equal cells names each cell as a picture.
+
 ## A kind of the game's own
 
 The garden's plan is a kind of the game's own, plain data with a name for messages:
@@ -390,12 +392,6 @@ error (`SH3025`). Blender is the one `shuyi.ron`'s `blender:` names, else the on
 `PATH`, else one in the usual install folders, and `cargo shuyi doctor` says which. A
 `.glb` is checked for glTF 2.0 for now: loading it as meshes comes with the engine's 3D
 slice.
-
-## A sheet of pictures
-
-A `sheet.ron` beside a sheet of equal cells names them: `(image: "sheet.png", cell: (16, 16),
-names: ["sword", "shield"])` reads as an atlas of `icons/sword` and `icons/shield`, and an
-`atlas.ron` over the folder packs them with its other pictures.
 
 ## Layers
 

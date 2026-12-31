@@ -3,8 +3,8 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::atlas::tests::png_of;
 use crate::atlas::AtlasRon;
+use crate::atlas::tests::png_of;
 use crate::format::Format;
 use crate::format::builtin_tests::bundle;
 use crate::image::ImageTable;
@@ -89,7 +89,10 @@ fn origin_and_gap_may_differ_across_and_down() {
 fn a_margin_or_a_gap_after_the_last_cell_is_whole() {
     let names = "names: [\"a\"])";
     for (w, sheet) in [
-        (12, "(image: \"sheet.png\", cell: (10, 10), origin: (1, 1), "),
+        (
+            12,
+            "(image: \"sheet.png\", cell: (10, 10), origin: (1, 1), ",
+        ),
         (13, "(image: \"sheet.png\", cell: (10, 10), gap: (3, 3), "),
     ] {
         read(&format!("{sheet}{names}"), &marked(w, w)).unwrap();
@@ -102,12 +105,20 @@ fn a_grid_and_free_rectangles_read_from_one_sheet() {
     let sheet = "(image: \"sheet.png\", cell: (10, 10), \
                  names: {\"cell\": (1, 0), \"bar\": (x: 3, y: 21, w: 14, h: 7)})";
     let atlas = read(sheet, &image).unwrap();
-    let bar = ImageRect { x: 3, y: 21, w: 14, h: 7 };
+    let bar = ImageRect {
+        x: 3,
+        y: 21,
+        w: 14,
+        h: 7,
+    };
     assert_eq!(pixels(&atlas, "icons/bar"), crop(&image, bar));
     assert_eq!(atlas.sprites().count(), 2);
     // Rectangles only need no `cell`.
     let only = "(image: \"sheet.png\", names: {\"bar\": (x: 3, y: 21, w: 14, h: 7)})";
-    assert_eq!(pixels(&read(only, &image).unwrap(), "icons/bar"), crop(&image, bar));
+    assert_eq!(
+        pixels(&read(only, &image).unwrap(), "icons/bar"),
+        crop(&image, bar)
+    );
 }
 
 #[test]
@@ -138,14 +149,29 @@ fn each_problem_of_a_name_is_told_at_its_line() {
         ("{\"a\": (0, 0),\n \"b\": (0, 1)})", 3, "outside the sheet"),
         ("[\"a\",\n \"a\"])", 3, "used twice"),
         ("{\"a\": (0, 0),\n \"a\": (0, 0)})", 3, "twice"),
-        ("{\"a\": (0, 0),\n \"b\": (x: 15, y: 0, w: 6, h: 2)})", 3, "outside the 20×10"),
-        ("{\"a\": (0, 0),\n \"b\": (x: 0, y: 0, w: 0, h: 2)})", 3, "0×2"),
-        ("{\"a\": (0, 0),\n \"b\": (x: 10, y: 0, w: 4, h: 4)})", 3, "transparent"),
+        (
+            "{\"a\": (0, 0),\n \"b\": (x: 15, y: 0, w: 6, h: 2)})",
+            3,
+            "outside the 20×10",
+        ),
+        (
+            "{\"a\": (0, 0),\n \"b\": (x: 0, y: 0, w: 0, h: 2)})",
+            3,
+            "0×2",
+        ),
+        (
+            "{\"a\": (0, 0),\n \"b\": (x: 10, y: 0, w: 4, h: 4)})",
+            3,
+            "transparent",
+        ),
         ("{\"a\": (0, 0),\n \"b#c\": (0, 0)})", 3, "no `#` or `/`"),
         ("[\"b/c\"])", 2, "no `#` or `/`"),
     ] {
         let told = one_error(&format!("{head}{names}"), &image);
-        assert!(told.contains(&format!("icons/sheet.ron:{line}")), "{names}: {told}");
+        assert!(
+            told.contains(&format!("icons/sheet.ron:{line}")),
+            "{names}: {told}"
+        );
         assert!(told.contains(why), "{names}: {told}");
     }
 }
@@ -154,19 +180,46 @@ fn each_problem_of_a_name_is_told_at_its_line() {
 fn a_file_problem_says_what_to_change() {
     let image = marked(20, 20);
     for (sheet, why) in [
-        ("(image: \"sheet.png\", names: [\"a\"])", "needs `cell: (w, h)`"),
-        ("(image: \"sheet.png\", names: {\"a\": (0, 0)})", "needs `cell: (w, h)`"),
-        ("(image: \"sheet.png\", cell: (0, 4), names: [\"a\"])", "at least (1, 1)"),
-        ("(image: \"sheet.png\", cell: (7, 10), names: [\"a\"])", "not a whole number"),
-        ("(image: \"sheet.png\", cell: (10, 30), names: {\"a\": (0, 0)})", "not a whole number"),
-        ("(image: \"sheet.png\", cell: (10, 10), names: [])", "`names` is empty"),
+        (
+            "(image: \"sheet.png\", names: [\"a\"])",
+            "needs `cell: (w, h)`",
+        ),
+        (
+            "(image: \"sheet.png\", names: {\"a\": (0, 0)})",
+            "needs `cell: (w, h)`",
+        ),
+        (
+            "(image: \"sheet.png\", cell: (0, 4), names: [\"a\"])",
+            "at least (1, 1)",
+        ),
+        (
+            "(image: \"sheet.png\", cell: (7, 10), names: [\"a\"])",
+            "not a whole number",
+        ),
+        (
+            "(image: \"sheet.png\", cell: (10, 30), names: {\"a\": (0, 0)})",
+            "not a whole number",
+        ),
+        (
+            "(image: \"sheet.png\", cell: (10, 10), names: [])",
+            "`names` is empty",
+        ),
         ("(image: \"sheet.png\", names: {})", "`names` is empty"),
-        ("(image: \"gone.png\", names: [\"a\"])", "gone.png isn't in the assets"),
+        (
+            "(image: \"gone.png\", names: [\"a\"])",
+            "gone.png isn't in the assets",
+        ),
         ("(names: [\"a\"])", "image"),
         ("(image: \"sheet.png\")", "names"),
         ("(image: \"sheet.png\", names: 3)", "a list of names"),
-        ("(image: \"sheet.png\", names: {\"a\": true})", "a cell (column, row)"),
-        ("(image: \"sheet.png\", names: {\"a\": (1, 2, 3)})", "two numbers"),
+        (
+            "(image: \"sheet.png\", names: {\"a\": true})",
+            "a cell (column, row)",
+        ),
+        (
+            "(image: \"sheet.png\", names: {\"a\": (1, 2, 3)})",
+            "two numbers",
+        ),
         ("(image: \"sheet.png\", names: {\"a\": (1)})", "two numbers"),
     ] {
         let errors = read(sheet, &image).unwrap_err().join("; ");
@@ -206,7 +259,9 @@ fn a_sheet_at_the_root_names_its_pictures_alone_and_pages_grow_to_fit() {
         ),
         ("s.png", png_of(&marked(32, 32))),
     ]);
-    let atlas = Formats::standard().load::<Atlas>(files, "sheet.ron").unwrap();
+    let atlas = Formats::standard()
+        .load::<Atlas>(files, "sheet.ron")
+        .unwrap();
     assert!(atlas.get("c15").is_some());
     assert_eq!((atlas.pages().len(), atlas.page_size()), (1, 64));
     // A texture limit holds, over more pages.
@@ -238,12 +293,19 @@ fn an_atlas_of_a_folder_packs_a_sheets_pictures_beside_its_loose_ones() {
         ),
         ("art/icons/s.png", png_of(&marked(8, 8))),
     ]);
-    let atlas = Formats::standard().load::<Atlas>(files, "atlas.ron").unwrap();
+    let atlas = Formats::standard()
+        .load::<Atlas>(files, "atlas.ron")
+        .unwrap();
     let names: Vec<&str> = atlas.sprites().map(|(name, _)| name).collect();
-    assert_eq!(names, ["art/coin.png", "art/deep/gem.png", "art/icons/sword"]);
+    assert_eq!(
+        names,
+        ["art/coin.png", "art/deep/gem.png", "art/icons/sword"]
+    );
     // Without `recursive`, the folders below aren't read.
     let flat = files.bytes("atlas.ron").unwrap();
-    let flat = core::str::from_utf8(&flat).unwrap().replace(", recursive: true", "");
+    let flat = core::str::from_utf8(&flat)
+        .unwrap()
+        .replace(", recursive: true", "");
     let atlas = AtlasRon::new()
         .read(
             &AssetPath::in_bundle(files, "atlas.ron"),
@@ -271,8 +333,7 @@ fn an_atlas_reports_a_bad_sheet_and_a_name_the_folder_already_has() {
     };
     let bad = atlas("(image: \"s.png\", names: [\"a\"])").unwrap_err();
     assert!(bad.contains("art/sheet.ron"), "{bad}");
-    let taken =
-        atlas("(image: \"s.png\", cell: (8, 8), names: [\"coin.png\"])").unwrap_err();
+    let taken = atlas("(image: \"s.png\", cell: (8, 8), names: [\"coin.png\"])").unwrap_err();
     assert!(taken.contains("already"), "{taken}");
 }
 
@@ -297,7 +358,15 @@ fn a_picture_set_names_a_sheets_picture() {
         .unwrap();
     let happy = got.get("happy").unwrap();
     assert_eq!(happy.image.path(), "ana/s.png");
-    assert_eq!(happy.rect, ImageRect { x: 8, y: 0, w: 8, h: 8 });
+    assert_eq!(
+        happy.rect,
+        ImageRect {
+            x: 8,
+            y: 0,
+            w: 8,
+            h: 8
+        }
+    );
     assert_eq!(happy.size, ImageInfo::new(8, 8));
     for (value, bundle, why) in [
         ("ana/sheet.ron#sad", Some(files), "names no picture \"sad\""),

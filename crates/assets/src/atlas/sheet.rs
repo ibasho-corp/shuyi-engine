@@ -22,8 +22,8 @@ use crate::prelude::*;
 use alloc::collections::BTreeMap;
 use core::fmt;
 
-use serde::de::{Deserializer, Error as _, MapAccess, SeqAccess, Visitor, value};
 use serde::Deserialize;
+use serde::de::{Deserializer, Error as _, MapAccess, SeqAccess, Visitor, value};
 
 use crate::bundle::Bundle;
 use crate::error::ContentError;
@@ -249,7 +249,11 @@ impl<'a> Sheet<'a> {
     /// `name`'s problem as a name, if any.
     fn bad_name(&self, name: &str) -> Option<ContentError> {
         (name.is_empty() || name.contains(['#', '/'])).then(|| {
-            self.of(name, 0, "a name isn't empty and has no `#` or `/`: rename it")
+            self.of(
+                name,
+                0,
+                "a name isn't empty and has no `#` or `/`: rename it",
+            )
         })
     }
 
@@ -299,7 +303,10 @@ impl<'a> Sheet<'a> {
         let mut seen = BTreeMap::new();
         let mut spots = Vec::new();
         for name in names {
-            let nth = *seen.entry(name.as_str()).and_modify(|n| *n += 1).or_insert(0);
+            let nth = *seen
+                .entry(name.as_str())
+                .and_modify(|n| *n += 1)
+                .or_insert(0);
             if nth > 0 {
                 errors.push(self.of(name, nth, "the name is used twice: rename one"));
                 continue;
@@ -386,7 +393,11 @@ impl<'a> Sheet<'a> {
             };
             let ImageRect { x, y, w, h } = rect;
             if w == 0 || h == 0 {
-                errors.push(self.of(name, 0, &format!("the rectangle is {w}×{h}: give it a size")));
+                errors.push(self.of(
+                    name,
+                    0,
+                    &format!("the rectangle is {w}×{h}: give it a size"),
+                ));
             } else if !info.holds(rect) {
                 errors.push(self.of(
                     name,
@@ -545,9 +556,7 @@ impl TextFormat for SheetRon {
             let mut builder =
                 AtlasBuilder::new(leak(file.path().to_owned()), side).with_padding(PADDING);
             for (name, image) in &images {
-                builder
-                    .add(name, image)
-                    .map_err(|e| error(e.to_string()))?;
+                builder.add(name, image).map_err(|e| error(e.to_string()))?;
             }
             let atlas = builder.build().map_err(|e| error(e.to_string()))?;
             if atlas.pages().len() <= 1 || side >= limit {
