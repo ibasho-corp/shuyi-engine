@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4160 — A screen can save when the game stops
@@ -90,15 +90,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A headless test for each of the four causes: a screen's write is in
+- [x] A headless test for each of the four causes: a screen's write is in
       the storage afterwards, and the method ran once.
-- [ ] A screen covered by the pause menu is called too.
-- [ ] A game with only an `on_system` hook sees the events it sees today.
-- [ ] A stage held by the template's `Flow` is called.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A screen covered by the pause menu is called too.
+- [x] A game with only an `on_system` hook sees the events it sees today.
+- [x] A stage held by the template's `Flow` is called.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -107,10 +107,37 @@ None.
   screen, a quit after a suspend, and a failed write that is logged and
   doesn't stop the others.
 
-## Progress
-
-- Steps 1-3 written: `Screen::stopping`, the stack's and the game's, `App`'s three events, `PageHost`, `Flow`, the book, the skill, ADR-0295, tests. Next: run the tests, clippy, the gates, archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done, deviations, notes for Nick, and always a `Follow-ups:` line naming the tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:` line: what now fails if the problem comes back, or `Guard: none, <why>`. A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done: moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the heading drop what it moved out.)*
+Done as planned: `Screen::stopping` (empty by default), one function on the
+stack that calls it on every screen, top first, and ADR-0295. The tests of
+the four causes are `crates/platform/tests/it/stopping.rs`; the web's is
+`a_screens_save_on_suspend_is_kept_by_the_frame_that_read_it`.
+
+Deviations:
+
+- **A quit is heard where the stack decides it**
+  (`ScreenStack::apply_in`), not in `App`. A pop of the last screen quits
+  too, and `App` would find no screen left to tell. That screen is told
+  before it leaves.
+- **`PageHost` (4132, done after this ticket was written) tells every page**,
+  shown or not.
+- **The example that keeps a run is the book's garden**
+  (`site/snippets/src/saves.rs`, `KeptGarden`): no game in `examples/` keeps
+  one.
+- The harness already sent the three system events (`Harness::system`), and a
+  key or `Harness::act` plays the quit, so it gained only its doc.
+- 4633, 3276 and 3294 aren't done: each now says what holds.
+- A cap on the saves chapter's words was kept by cutting a few words of its
+  level select section.
+
+The game was searched (`gh search code`) for `fn stopping`,
+`SystemEvent::QuitRequested`, `Transition::Quit` and `dyn Screen`: no screen
+of its has a method of that name, and its title quits with
+`Transition::Quit`, which now tells its screens. With the empty default
+nothing changes until a screen writes the method.
+
+Follow-ups: none
+Behaviour: shuyi-ui, shuyi-platform: a game's screens hear `Screen::stopping` on `Suspend`, `QuitRequested` and `LowBattery`, before the game's system hook, and as the game quits itself. It does nothing until a screen writes it.
+Guides: none, this adds no direction, module or move.
+Coordinated: no peer told, as the conductor asked for no messages. The diffs of 3616 (#1242) and 3257 (#1237), and 4163's branch, were read: they touch other lines of `app.rs`, `harness.rs`, `screen.rs` and the `shuyi-screen` skill, and merge in either order.
