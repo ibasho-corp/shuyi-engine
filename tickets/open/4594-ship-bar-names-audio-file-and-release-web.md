@@ -86,6 +86,10 @@ None.
 - Unit: the defaults, each field read, the export's input.
 - Integration: the fixtures above through the fake game.
 
+## Progress
+
+- Code, tests, docs, `SH2210`/`SH2213` pages and skills committed; next: gates, completion notes, PR.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done,

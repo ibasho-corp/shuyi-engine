@@ -645,9 +645,12 @@ fn audio_is_read_from_the_manifest_ship_names() {
         ..SHIPPED
     };
     let named = play_with("audio_file: \"sound/list.ron\"");
-    assert_eq!(failed(&complete("named", shape, &named, &Ok(()))), []);
+    assert_eq!(
+        failed(&complete("named", shape.clone(), &named, &Ok(()))),
+        []
+    );
 
-    let unnamed = complete("unnamed", shape, PLAY, &Ok(()));
+    let unnamed = complete("unnamed", shape.clone(), PLAY, &Ok(()));
     assert_eq!(failed(&unnamed), [("audio", "SH2210")]);
 
     let gone = play_with("audio_file: \"story/audio.ron\"");
