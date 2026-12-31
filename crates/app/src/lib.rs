@@ -688,7 +688,7 @@ async fn run<G: GameData>(
         return;
     }
     storage::ask_to_keep(G::PERSIST_STORAGE);
-    let (voice_dir, voice_manifest) = voices(config.voices).await;
+    let voice_manifest = first_voices(config.voices).await;
     let recorded_manifest = voice_manifest.clone();
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
@@ -777,19 +777,16 @@ async fn run<G: GameData>(
     }
 }
 
-/// The folder of the voices' clips and the text of their manifest: none, and
+/// The text of the manifest of the voices in [`VoiceFiles::lang`]: none, and
 /// nothing said, without `files` or the folder.
-async fn voices(files: Option<VoiceFiles>) -> (Option<String>, Option<String>) {
-    let Some(files) = files else {
-        return (None, None);
-    };
+async fn first_voices(files: Option<VoiceFiles>) -> Option<String> {
+    let files = files?;
     let dir = audio::voice::platform_voice_dir(files.folder, files.lang);
     let manifest = read_voice_manifest(&dir, files.manifest).await;
-    let manifest = manifest.unwrap_or_else(|e| {
+    manifest.unwrap_or_else(|e| {
         log::warn!(target: "audio", "no voices: {e}");
         None
-    });
-    (Some(dir), manifest)
+    })
 }
 
 /// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
