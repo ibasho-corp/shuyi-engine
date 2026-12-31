@@ -73,11 +73,14 @@ impl<T> Default for Ron<T> {
 
 impl<T> fmt::Debug for Ron<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Ron")
+        let mut shown = f.debug_struct("Ron");
+        shown
             .field("id", &self.id)
-            .field("extensions", &self.extensions)
-            .field("templates", &self.templates)
-            .finish()
+            .field("extensions", &self.extensions);
+        if let Some(lists) = &self.templates {
+            shown.field("templates", lists);
+        }
+        shown.finish()
     }
 }
 
@@ -139,7 +142,7 @@ pub fn parse_ron<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, Con
 }
 
 /// Like [`parse_ron`], for a text whose lists hold rows written once over a
-/// list, `Over(<list>, <row>)` ([`ron_template`](crate::ron_template)):
+/// list, `Over(<list>, <row>)` ([`ron_template`]):
 /// each is written out, then the text is read.
 ///
 /// ```

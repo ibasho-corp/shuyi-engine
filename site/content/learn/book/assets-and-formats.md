@@ -153,17 +153,8 @@ with `set.get(id)`. Numbers move when rows do, so write and read a RON or
 JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary save
 must keep ids of its own.
 
-## Rows written once
-
-`Ron::templated(Lists::new())` reads a list in which one item stands for a row per entry:
-
-```ron
-[Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump"))]
-```
-
-That is `lump_iron`, "Iron lump", then `lump_copper`. `{m.tier}` is a field of an entry,
-given in the list or by the game (`Lists`), and a problem is at the line you wrote,
-naming the entry.
+`Ron::templated` also reads `Over(["iron", "copper"], (id: "lump_{m}"))` in a list: one
+row for each.
 
 ## When a file is wrong
 

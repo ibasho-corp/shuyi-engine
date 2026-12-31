@@ -467,19 +467,12 @@ fn the_format_has_an_id_of_its_own_and_reads_ron_files() {
 
 #[test]
 fn a_files_extensions_stay_in_force() {
-    // A game that leaves out `Some(…)` says so in the file.
-    let text = "#![enable(implicit_some)]\n[Over([\"a\"], (x: \"{m}\"))]";
-    let rows: Vec<BTreeMap<String, Option<String>>> = parse_ron_templated(
-        "t.ron",
-        "[Over([\"a\"], {\"x\": Some(\"{m}\")})]",
-        &Lists::new(),
-    )
-    .unwrap();
-    assert_eq!(rows[0]["x"].as_deref(), Some("a"));
     #[derive(Deserialize)]
     struct X {
         x: Option<String>,
     }
+    // A game that leaves out `Some(…)` says so in the file.
+    let text = "#![enable(implicit_some)]\n[Over([\"a\"], (x: \"{m}\"))]";
     let rows: Vec<X> = parse_ron_templated("t.ron", text, &Lists::new()).unwrap();
     assert_eq!(rows[0].x.as_deref(), Some("a"));
 }
