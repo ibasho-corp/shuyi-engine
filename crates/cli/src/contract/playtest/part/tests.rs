@@ -5,7 +5,9 @@ use shuyi_core::bots::playtest::Tries;
 
 use super::PlaytestPart;
 use crate::contract::fake::{Fake, FakePlaytest};
-use crate::contract::playtest::{MAX_TRIES, PlaytestInput, PlaytestOutput, kept, playtest, text};
+use crate::contract::playtest::{
+    MAX_TRIES, PlaytestInput, PlaytestOutput, kept, parse_args, playtest, text,
+};
 use crate::contract::{Answer, codes};
 
 fn part(text: &str) -> PlaytestPart {
@@ -19,9 +21,9 @@ proptest! {
     fn the_parts_seeds_are_the_runs_each_once(
         count in 1..=MAX_TRIES,
         seed in 0..=u64::MAX - u64::from(MAX_TRIES),
-        cut in 0.0..1.0_f64,
+        cut in 0..300_u32,
     ) {
-        let of = 1 + (f64::from(count.min(300) - 1) * cut) as u32;
+        let of = 1 + cut % count;
         let run = Tries::new(count).with_seed(seed).with_turns(7);
         let shares: Vec<Tries> = (1..=of)
             .map(|nth| PlaytestPart { nth, of }.share(&run).unwrap())
@@ -43,6 +45,20 @@ fn a_part_reads_as_it_is_written() {
             format!("not a part, such as 2/3: {bad}")
         );
     }
+    let json = serde_json::json!("2/3");
+    assert_eq!(serde_json::to_value(part("2/3")).unwrap(), json);
+    let read = serde_json::from_value::<PlaytestPart>(json).unwrap();
+    assert_eq!(read, part("2/3"));
+    assert!(serde_json::from_str::<PlaytestPart>("\"2\"").is_err());
+    let given = |value: &[&str]| {
+        let flag = ["--part"].iter().chain(value);
+        let args: Vec<String> = flag.map(|a| (*a).to_owned()).collect();
+        parse_args(&args, &[]).map(|parsed| parsed.input.part)
+    };
+    assert_eq!(given(&["2/3"]), Ok(Some(part("2/3"))));
+    assert_eq!(given(&[]), Err("--part needs a value".to_owned()));
+    let error = "--part: not a part, such as 2/3: 2";
+    assert_eq!(given(&["2"]), Err(error.to_owned()));
 }
 
 /// `game`'s ten tries from seed 5, cut to `cut`, with `more`.

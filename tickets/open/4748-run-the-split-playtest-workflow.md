@@ -67,7 +67,7 @@ None.
 ## Tests required
 
 - Integration: the runs above.
-- Unit: a test in `crates/cli/src/contract/playtest/workflow.rs` for each fix.
+- Unit: a test in `crates/cli/src/contract/playtest/tests/workflow.rs` for each fix.
 
 ## Completion notes
 

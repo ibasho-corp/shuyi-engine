@@ -730,7 +730,7 @@ to turn 200, unless it says):
 - `--history <dir>`: the history's folder.
 - `--no-history`: keeps none.
 - `--brief`: leaves out the line per try.
-- `--part <i>/<n>` (`part`: `{"nth": 2, "of": 3}`): plays the `i`-th of
+- `--part <i>/<n>` (`part`: `"2/3"`): plays the `i`-th of
   `n` equal parts of each stage's tries, for `--merge` to judge
   ([ADR-0299](adr/0299-a-playtests-part-leaves-its-job-as-a-report.md)).
   It passes when it played them, a floor missed or not, keeps no history,

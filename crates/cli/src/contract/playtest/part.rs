@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 use shuyi_core::bots::playtest::Tries;
 
 /// One of a run's equal parts, `nth` of `of`: each plays its share of
-/// every stage's tries. Written `2/3`.
+/// every stage's tries. Written `2/3`, in the contract too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "String", into = "String")]
+#[schemars(with = "String")]
 #[non_exhaustive]
 pub struct PlaytestPart {
     /// Which part, from 1.
@@ -62,6 +63,20 @@ impl FromStr for PlaytestPart {
                 })
             })
             .ok_or_else(|| format!("not a part, such as 2/3: {text}"))
+    }
+}
+
+impl TryFrom<String> for PlaytestPart {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        text.parse()
+    }
+}
+
+impl From<PlaytestPart> for String {
+    fn from(part: PlaytestPart) -> Self {
+        part.to_string()
     }
 }
 

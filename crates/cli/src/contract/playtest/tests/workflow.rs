@@ -7,7 +7,7 @@ use std::process::Command;
 
 use serde_norway::Value;
 
-use super::{PlaytestInput, PlaytestOutput, brief, kept};
+use super::super::{PlaytestInput, PlaytestOutput, brief, kept};
 use crate::contract::Answer;
 use crate::contract::fake::{Fake, FakePlaytest};
 
@@ -206,7 +206,7 @@ impl Runner {
     /// Saves `answer` as a command that prints it and writes it to the
     /// file after `--report`: what the workflow runs in the game's place.
     fn command(&self, name: &str, answer: &Answer<Vec<PlaytestOutput>>) -> String {
-        let said = answer.result.as_deref().map(brief).unwrap_or_default();
+        let said = answer.result.as_deref().map_or_default(brief);
         fs::write(self.0.join(format!("{name}.txt")), said).unwrap();
         fs::write(self.0.join(format!("{name}.json")), answer.to_json()).unwrap();
         let script = format!(

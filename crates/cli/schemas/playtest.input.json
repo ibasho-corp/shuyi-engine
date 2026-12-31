@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "entrants": {
-      "description": "Entrants or groups; the game's default ones if empty.",
+      "description": "Entrants or groups; the game's choice if empty.",
       "type": "array",
       "default": [],
       "items": {
@@ -13,7 +13,7 @@
       }
     },
     "every_stage": {
-      "description": "Every stage, in order, a report each.",
+      "description": "Every stage, a report each.",
       "type": "boolean",
       "default": false
     },
@@ -26,7 +26,7 @@
       "default": null
     },
     "merge": {
-      "description": "`--report` files of one run split by seed, judged as one instead of\nplaying.",
+      "description": "Play nothing: judge these `--report` files of one run's parts.",
       "type": "array",
       "default": [],
       "items": {
@@ -39,14 +39,10 @@
       "default": false
     },
     "part": {
-      "description": "Play this part of each stage's tries, for `merge`: judged by it, and\nkept in no history.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/PlaytestPart"
-        },
-        {
-          "type": "null"
-        }
+      "description": "Only this part of each stage's tries, for `merge`: `2/3`.",
+      "type": [
+        "string",
+        "null"
       ],
       "default": null
     },
@@ -61,7 +57,7 @@
       "minimum": 0
     },
     "stage": {
-      "description": "The stage; needed if there are several, unless `every_stage`.",
+      "description": "The stage, if there are several and not `every_stage`.",
       "type": [
         "string",
         "null"
@@ -77,7 +73,7 @@
       }
     },
     "threads": {
-      "description": "Threads, one a core if unset; reports don't change.",
+      "description": "Threads, one a core if unset.",
       "type": [
         "integer",
         "null"
@@ -87,7 +83,7 @@
       "minimum": 0
     },
     "time": {
-      "description": "Stop after these seconds, keeping seeds all finished.",
+      "description": "Stop after these seconds, at whole seeds.",
       "type": [
         "integer",
         "null"
@@ -139,29 +135,6 @@
       "additionalProperties": false,
       "required": [
         "flag"
-      ]
-    },
-    "PlaytestPart": {
-      "description": "One of a run's equal parts, `nth` of `of`: each plays its share of\nevery stage's tries. Written `2/3`.",
-      "type": "object",
-      "properties": {
-        "nth": {
-          "description": "Which part, from 1.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "of": {
-          "description": "How many parts the run is cut into.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "nth",
-        "of"
       ]
     }
   }

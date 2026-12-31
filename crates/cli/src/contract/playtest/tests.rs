@@ -7,6 +7,8 @@ use shuyi_core::bots::playtest::{Check, Found, Tried};
 use super::*;
 use crate::contract::fake::{Fake, FakePlaytest, fake_checks, stamp};
 
+mod workflow;
+
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).into()).collect()
 }
@@ -62,8 +64,6 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
             "3",
             "--time",
             "60",
-            "--part",
-            "2/3",
             "--report",
             "out.json",
             "--history",
@@ -90,7 +90,7 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         history: Some("kept".to_owned()),
         no_history: false,
         merge: Vec::new(),
-        part: Some("2/3".parse().unwrap()),
+        part: None,
     };
     assert_eq!(parsed.input, want);
     assert_eq!(parsed.report, Some(PathBuf::from("out.json")));
@@ -137,10 +137,6 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         &["--seed", "-1"],
         &["--tries", "9999999999"],
         &["--threads", "9999999999"],
-        &["--part"],
-        &["--part", "2"],
-        &["--part", "2/x"],
-        &["--part", "-1/2"],
         &["--hard"],
     ] {
         assert!(parse_args(&args(bad), &[]).is_err(), "{bad:?}");

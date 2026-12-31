@@ -64,11 +64,11 @@ pub const MAX_TRIES: u32 = 10_000;
 // (ADR-0039).
 #[non_exhaustive]
 pub struct PlaytestInput {
-    /// The stage; needed if there are several, unless `every_stage`.
+    /// The stage, if there are several and not `every_stage`.
     pub stage: Option<String>,
-    /// Every stage, in order, a report each.
+    /// Every stage, a report each.
     pub every_stage: bool,
-    /// Entrants or groups; the game's default ones if empty.
+    /// Entrants or groups; the game's choice if empty.
     pub entrants: Vec<String>,
     /// Tries of each entrant.
     pub tries: Option<u32>,
@@ -76,9 +76,9 @@ pub struct PlaytestInput {
     pub seed: Option<u64>,
     /// The turn (tick game: step) a try stops at.
     pub turns: Option<u32>,
-    /// Threads, one a core if unset; reports don't change.
+    /// Threads, one a core if unset.
     pub threads: Option<u32>,
-    /// Stop after these seconds, keeping seeds all finished.
+    /// Stop after these seconds, at whole seeds.
     pub time: Option<u64>,
     /// The game's options, in order.
     pub start: Vec<GameArg>,
@@ -86,11 +86,10 @@ pub struct PlaytestInput {
     pub history: Option<String>,
     /// Keep and compare no history.
     pub no_history: bool,
-    /// `--report` files of one run split by seed, judged as one instead of
-    /// playing.
+    /// Play nothing: judge these `--report` files of one run's parts.
     pub merge: Vec<String>,
-    /// Play this part of each stage's tries, for `merge`: judged by it, and
-    /// kept in no history.
+    /// Only this part of each stage's tries, for `merge`: `2/3`.
+    #[schemars(with = "Option<String>")]
     pub part: Option<PlaytestPart>,
 }
 
@@ -252,6 +251,7 @@ pub struct PlaytestAsked {
     /// The part of a run it is, if it is one: `seed` and `tries` are the
     /// part's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
     pub part: Option<PlaytestPart>,
 }
 
@@ -1257,6 +1257,3 @@ fn entrant_line(played: &Played, width: usize) -> String {
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod workflow;

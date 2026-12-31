@@ -171,6 +171,9 @@ None.
   are made again in `joined_run`, once a stage. Its `lines::check` there sees
   one stage, so it moves to `merge`, over all the `outputs`. A part prints
   both with `--brief`, so its report may hold them (ADR-0299).
+  Both add fields to the MCP tool list, which is close to its budget
+  (`the_tool_list_stays_under_its_budget`): this ticket shortened
+  `playtest`'s descriptions to make room for `part`.
 - The game's code was searched for `playtest --merge` and the workflow's
   path: it uses neither yet.
 

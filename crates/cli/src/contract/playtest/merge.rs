@@ -121,13 +121,16 @@ fn by_stage(files: Vec<Vec<Part>>) -> Result<Vec<Vec<Part>>, Refused> {
             let at = names.iter().position(|n| *n == part.output.stage);
             let at = at.unwrap_or_default();
             if std::mem::replace(&mut held[at], true) {
-                let why = format!("{label}: it holds {} twice", named(&names[at]));
+                let why = format!("{label}: it holds {} twice", named(names[at].as_ref()));
                 return Err((codes::WRONG_ARGUMENTS, why));
             }
             stages[at].push(part);
         }
         if let Some(at) = held.iter().position(|held| !held) {
-            let why = format!("{label}: {} wasn't played, as in others", named(&names[at]));
+            let why = format!(
+                "{label}: {} wasn't played, as in others",
+                named(names[at].as_ref())
+            );
             return Err((codes::WRONG_ARGUMENTS, why));
         }
     }
@@ -135,10 +138,8 @@ fn by_stage(files: Vec<Vec<Part>>) -> Result<Vec<Vec<Part>>, Refused> {
 }
 
 /// How a refusal names a stage.
-fn named(stage: &Option<String>) -> String {
-    stage
-        .as_ref()
-        .map_or_else(|| "its stage".to_owned(), |s| format!("the stage {s}"))
+fn named(stage: Option<&String>) -> String {
+    stage.map_or_else(|| "its stage".to_owned(), |s| format!("the stage {s}"))
 }
 
 /// The limit of the game's `stages` that no part played, if there are any.
