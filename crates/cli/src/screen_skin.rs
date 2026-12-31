@@ -82,7 +82,7 @@ pub fn scan(rules: &ScreenSkin, rel: &str, source: &str) -> Vec<Hit> {
     } else {
         &rules.hint
     };
-    let hit = |line, what: String| Hit {
+    let at_line = |line, what: String| Hit {
         file: rel.to_owned(),
         line,
         message: format!("{what}: {hint}"),
@@ -90,7 +90,7 @@ pub fn scan(rules: &ScreenSkin, rel: &str, source: &str) -> Vec<Hit> {
     let mut hits = Vec::new();
     for &(open, close) in &screens {
         if let Some(line) = painting_draw(&tokens[open + 1..close]) {
-            hits.push(hit(
+            hits.push(at_line(
                 line,
                 "`draw` does more than hand its view to a skin (its body is one call, \
                  `paint(ctx, &self.view(ctx), buf);`)"
@@ -111,7 +111,7 @@ pub fn scan(rules: &ScreenSkin, rel: &str, source: &str) -> Vec<Hit> {
         let name = token.text.as_str();
         let of_std = name == "Cell" && (std_cell || path_before(&tokens, i, "cell"));
         if names.contains(&name) && !of_std && said.insert((token.line, name)) {
-            hits.push(hit(
+            hits.push(at_line(
                 token.line,
                 format!("`{name}` names how things look, in a screen's logic"),
             ));
