@@ -69,6 +69,11 @@ None.
   with its title and first sentence, linked to its raw file at the commit,
   as the contract's link is.
 - An amendment to ADR-0197 §1, with the reason above.
+- **Either order with 4413** (an `llms.txt` of 10,000 bytes, a file per
+  topic): if 4413 is done, it has given the codes their one line and their
+  list: do the *Examples* section alone, inside the index's budget, and strike
+  the rest; if not, do all of the above, and 4413 drops the key and the
+  weight.
 
 **Out (do not do):**
 - The guides' lines. They have `extra.lookup` too
