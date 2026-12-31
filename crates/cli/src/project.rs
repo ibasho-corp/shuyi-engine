@@ -124,6 +124,8 @@ pub struct Config {
     pub check_keys: Option<CheckKeys>,
     /// `check-text`.
     pub check_text: Option<CheckText>,
+    /// `lint`'s screen split.
+    pub screen_skin: Option<ScreenSkin>,
     /// The game's rules packages, which `lint` checks are fenced: clippy's
     /// bans and no screen, device or tool crate under each (ADR-0032 §4).
     /// Written as one name (`rules: "my-game-rules"`) or a list
@@ -541,6 +543,28 @@ pub struct CheckText {
     pub hint: String,
     /// What a `.name` read is told to do about it.
     pub name_hint: String,
+}
+
+/// What `lint`'s screen split reads ([`crate::screen_skin`]). Every path
+/// is from the project's root.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
+pub struct ScreenSkin {
+    /// The screens' Rust source folder.
+    pub dir: String,
+    /// Files left out besides tests (a path ending in `/` leaves out a
+    /// folder).
+    pub skip: Vec<String>,
+    /// Logic files with no screen of their own.
+    pub logic: Vec<String>,
+    /// The names a logic file never says; empty means this engine's frame
+    /// types (`Rgb`, `EngineColor`, `Rect`, `BoxStyle`, `Cell`). A list
+    /// replaces them, so it repeats the ones it keeps.
+    pub names: Vec<String>,
+    /// What a finding says to do about it; empty means "move it to the
+    /// skin".
+    pub hint: String,
 }
 
 /// `font-atlas`'s rules.

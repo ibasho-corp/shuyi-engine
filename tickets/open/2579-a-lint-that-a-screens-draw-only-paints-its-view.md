@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -115,6 +115,10 @@ None.
   `skip`, test files, the `names` default.
 - Integration: `lint` on a fixture game with one bad screen gives one
   `SH2105` finding; without `screen_skin`, a limit.
+
+## Progress
+
+- Steps 1 to 5 done: scan, `SH2105`, lint part, engine test, docs; `shuyi-cli` tests pass. Next: scan the examples and templates, gates.
 
 ## Completion notes
 

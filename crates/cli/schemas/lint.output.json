@@ -142,6 +142,11 @@
           "const": "check-text"
         },
         {
+          "description": "`screen-skin`: the screen split.",
+          "type": "string",
+          "const": "screen-skin"
+        },
+        {
           "description": "The rules crate's clippy fence.",
           "type": "string",
           "const": "rules-fence"
@@ -158,7 +163,7 @@
       "type": "object",
       "properties": {
         "findings": {
-          "description": "Every finding: `check-keys`', `check-text`'s, the fence's, then the\nlayers'.",
+          "description": "Every finding, check by check.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Finding"

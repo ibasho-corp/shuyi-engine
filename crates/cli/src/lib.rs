@@ -78,6 +78,7 @@ pub mod project;
 mod repos;
 mod reveal;
 pub mod rust_lines;
+pub mod screen_skin;
 mod sha256;
 pub mod skills;
 pub mod template;

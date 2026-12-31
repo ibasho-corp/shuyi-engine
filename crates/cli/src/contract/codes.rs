@@ -92,6 +92,9 @@ pub const RULES_FENCE: Code = Code("SH2103");
 /// `rules-dependency`: the rules crate depends on a screen, device or
 /// tool crate, or on outside luck (`lint`).
 pub const RULES_DEPENDENCY: Code = Code("SH2104");
+/// `screen-skin`: a screen's `draw` does more than hand its view to a
+/// skin, or its logic names how things look (`lint`).
+pub const SCREEN_SKIN: Code = Code("SH2105");
 /// `ship-title`: a fresh game doesn't open on its title (`verify
 /// --complete`).
 pub const SHIP_TITLE: Code = Code("SH2201");
@@ -583,6 +586,14 @@ pub static TABLE: &[Entry] = &[
         "SH2104",
         "The rules depend on a screen, device or tool crate",
         "remove the dependency from the rules (the command shows the way in) and move the code that needs it to crates/game"
+    ),
+    row!(
+        SCREEN_SKIN,
+        "screen-skin",
+        Content,
+        "SH2105",
+        "A screen's draw or logic says how things look",
+        "make draw one call that hands the view to a skin, and move colors, rectangles and cells into the skin"
     ),
     row!(
         SHIP_TITLE,

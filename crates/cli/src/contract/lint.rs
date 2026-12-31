@@ -33,7 +33,7 @@ use serde_json::Value;
 use super::{Answer, Op, codes};
 use crate::check_keys::relative;
 use crate::project::{FILE, Project};
-use crate::{check_keys, check_text};
+use crate::{check_keys, check_text, screen_skin};
 
 /// The clippy lints of the rules crate's fence.
 pub const FENCE_LINTS: [&str; 3] = [
@@ -92,6 +92,8 @@ pub enum LintCheck {
     CheckKeys,
     /// `check-text`: screen text as a literal, or a data name read.
     CheckText,
+    /// `screen-skin`: the screen split.
+    ScreenSkin,
     /// The rules crate's clippy fence.
     RulesFence,
     /// The rules crate's dependencies.
@@ -144,8 +146,7 @@ impl Finding {
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct LintOutput {
-    /// Every finding: `check-keys`', `check-text`'s, the fence's, then the
-    /// layers'.
+    /// Every finding, check by check.
     pub findings: Vec<Finding>,
 }
 
@@ -206,6 +207,12 @@ pub fn lint(cargo: &dyn Cargo, project: &Project, _input: &LintInput) -> Answer<
         Some(rules) => findings.extend(text_findings(rules, root)),
         None => limits.push(format!("check-text wasn't run: {FILE} has no `check_text`")),
     }
+    match &config.screen_skin {
+        Some(rules) => findings.extend(screen_findings(rules, root)),
+        None => limits.push(format!(
+            "screen-skin wasn't run: {FILE} has no `screen_skin`"
+        )),
+    }
     if config.rules.is_empty() {
         limits.push(format!(
             "the rules crate's fence wasn't checked: {FILE} names no rules package (`rules`)"
@@ -251,6 +258,20 @@ fn text_findings(rules: &crate::project::CheckText, root: &Path) -> Vec<Finding>
             .map(|e| reported(LintCheck::CheckText, codes::SCREEN_TEXT, e)),
     );
     found
+}
+
+/// The screen split's findings.
+fn screen_findings(rules: &crate::project::ScreenSkin, root: &Path) -> Vec<Finding> {
+    let (hits, errors) = screen_skin::run(rules, root);
+    let check = LintCheck::ScreenSkin;
+    errors
+        .iter()
+        .map(|e| reported(check, codes::SCREEN_SKIN, e))
+        .chain(hits.into_iter().map(|hit| Finding {
+            line: u32::try_from(hit.line).ok(),
+            ..Finding::new(check, hit.file, codes::SCREEN_SKIN, hit.message)
+        }))
+        .collect()
 }
 
 /// A finding of `check` from a line a check reports (`file:line: what`,
