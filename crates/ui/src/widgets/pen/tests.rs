@@ -380,6 +380,16 @@ fn a_rule_crosses_the_panel_and_joins_single_lines() {
     for y in [-1, 3] {
         assert_eq!(painted(&c, |pen| pen.rule(y)), painted(&c, |_| {}));
     }
+    // A panel that is all border has nowhere to cross.
+    let thin = |rule| {
+        let mut buf = blank(&c, 14, 7);
+        let mut pen = PanelPen::open(&c, &mut buf, Rect::new(1, 1, 2, 5), None);
+        if rule {
+            pen.rule(1);
+        }
+        buf
+    };
+    assert_eq!(thin(true), thin(false));
 }
 
 #[test]
@@ -391,6 +401,7 @@ fn a_focused_row_is_a_bar_with_its_text_in_one_color() {
                 pen.text(0, 1, PenRole::Warning, "Hoe");
                 pen.meter(4, 1, 2, 1, 2);
                 pen.text(0, 0, PenRole::Text, "Above");
+                pen.meter(6, 0, 1, 1, 1);
             });
             pen.text(6, 1, PenRole::Warning, "x");
         });

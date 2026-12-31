@@ -373,19 +373,6 @@ where a `×` marks what can't be chosen. So does your own menu, painted with
 `menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
 sets its title, its footer and the most rows it takes.
 
-A panel of your own, such as a shop or a crop's details, is one painter for both screens
-when a `PanelPen` paints it. You say what each text is (`PenRole::Text`, `Highlight`,
-`Hint`, `Warning`, `Off`), never its color, and give cells of the panel's inside. Here is
-Moon Garden's shed, its rows, its focus bar and its water:
-
-{{ snippet(file="src/frame.rs", anchor="pen") }}
-
-On a black and white screen the box is in double lines, and the seeds you have run out of
-get the `×`. `PenRole::Game(color)` is a color of your own palette, plain text there: say
-what it means with a word or a sign too. For a picture, `pen.rect(x, y, w, h)` gives its
-cells and `pen.buffer()` the frame. A panel laid out differently on each screen
-stays two painters.
-
 A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
 What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
@@ -400,6 +387,21 @@ Word wrap measures in cells of the screen, with `ctx.widths()`: a Japanese chara
 takes two. Japanese has no spaces, so it breaks between any two characters, but never
 before `。` or `、` and never after `「`. A key's name, such as `Left Shift`, is never
 split across two lines.
+
+### A panel of your own
+
+A shop or a crop's details needs one painter for a color screen and a black and white one,
+when a `PanelPen` paints it. You say what each text is (`PenRole::Text`, `Highlight`,
+`Hint`, `Warning`, `Off`), never its color, and give cells of the panel's inside. Here is
+Moon Garden's shed, its rows, its focus bar and its water:
+
+{{ snippet(file="src/frame.rs", anchor="pen") }}
+
+On a black and white screen the box is in double lines, and the seeds you have run out of
+get the `×`. `PenRole::Game(color)` is a color of your own palette, plain text there: say
+what it means with a word or a sign too. For a picture, `pen.rect(x, y, w, h)` gives its
+cells and `pen.buffer()` the frame. A panel laid out differently on each screen
+stays two painters.
 
 ## A preview for your writer
 

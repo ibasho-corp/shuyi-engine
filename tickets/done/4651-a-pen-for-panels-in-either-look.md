@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/ui/src/widgets/look.rs", "crates/ui/src/frame/draw.rs"]
 ---
 
@@ -121,23 +121,17 @@ None.
 4. An amendment to ADR-0289: a game's panels take the look too.
 5. The book's section on looks, and `skills/shuyi-screen`.
 
-## Progress
-
-- Steps 1 to 5 written: the pen (`widgets/pen.rs`), its tests, both
-  snapshots, ADR-0319, the book's snippet and section, the skill. Next: the
-  whole tests of the touched crates, clippy, the gates, the notes.
-
 ## Acceptance criteria
 
-- [ ] One painter gives both snapshots of the proof, and names no color and no `BoxStyle`.
-- [ ] A panel opened with the pen wears the frame the game names (`GameData::nine_slice`), and not in the black and white look. A frame that the game's `panel_look` picks stays in both (ADR-0289 §5).
-- [ ] A game that paints a focused row its own way (`GameData::focus_row`) sees the row with its text on it.
-- [ ] Nothing the pen prints leaves the panel's inside, for any position and text, but the two ends of a `rule`.
-- [ ] The notes say which of the game's six pairs could become one painter.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] One painter gives both snapshots of the proof, and names no color and no `BoxStyle`.
+- [x] A panel opened with the pen wears the frame the game names (`GameData::nine_slice`), and not in the black and white look. A frame that the game's `panel_look` picks stays in both (ADR-0289 §5).
+- [x] A game that paints a focused row its own way (`GameData::focus_row`) sees the row with its text on it.
+- [x] Nothing the pen prints leaves the panel's inside, for any position and text, but the two ends of a `rule`.
+- [x] The notes say which of the game's six pairs could become one painter.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -148,10 +142,61 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`PanelPen` and `PenRole` (`crates/ui/src/widgets/pen.rs`), with
+`WidgetLook::color`, the field `WidgetLook::game_colors` and
+`PanelKind::Game`. The proof is a field of crops painted by one function in
+both looks (`one_painter_of_a_field_in_both_looks_snapshot`), and Moon
+Garden's shed in the book's snippets. ADR-0319 has the choices.
+
+Deviations:
+- **The last column inside the border stays free too**, not the first alone:
+  `size()` is the panel's less four columns and two rows, the room a menu's
+  text has.
+- **`right` and `cut` return a column too:** `right` the one its text starts
+  in, so a painter cuts the name before a number to the room that is left.
+- **`focus_row` marks a row that isn't enabled itself**, in the first
+  column: a black and white look has one color for both bars.
+- **`WidgetLook::color` is public**, for what a painter draws through
+  `buffer()`.
+- **Text cut by the panel's side is noted as lost** (`GlyphBuffer::lost_text`),
+  as text past the frame's edge is.
+- The menu's rule and the pen's are one function (`WidgetLook::rule_on`).
+- The amendment to ADR-0289 is an ADR of its own that extends it, as
+  `write-adr` says.
+
+Which of the six pairs of the Context could become one painter:
+
+| Panel | One painter? |
+| ----- | ------------ |
+| fight box | yes: two columns placed by `size()` |
+| experience and level up | the experience bar and the class box, yes; the level-up page, no: its face and its rows are laid out differently |
+| rewind list | the list, yes; its question, no: in the panel on one screen, a window on the other |
+| shop | the box that asks about a sale, yes; the list, no: a line says what an item is on one screen, a row under the list on the other |
+| combat forecast | no: on the small screen it drops rules and notes to fit |
+| unit details | no: one page on one screen, four on the other. The lines of a weapon and of a piece of gear could be shared |
+
+What the pen doesn't say of what the rewind list draws, each reached through
+`buffer()`: the marks in the border where there is more, which 4652 paints for
+its lists, and an entry wrapped over several rows in focus, which is a
+`focus_row` for each row, so the game's hook is asked once a row. The fight
+box inverts a name alone, not its row, and three panels blink part of a bar:
+both are cells through `buffer()` too.
+No ticket: a panel that needs one of these as a method hasn't been written
+on the pen yet.
+
+No break.
+
+Game: game#1046
+
+Skills: `skills/shuyi-screen` has the pen beside the widgets.
+
+Coordinated: no peers told (the conductor's instruction)
+
+Open pull requests that touch the same files: #1281 (3201) adds
+`PanelKind::Credits` where this adds `PanelKind::Game`, and both take tile 8
+of the toy's card for theirs. Whoever lands second keeps both kinds, gives its
+own tile 9, and lists both in `marked_rows`; the card's size is the same in
+both. #1249 (4130), #1247 (4134) and #1237 (3257) change other lines of
+`widgets.rs`, the book's page and the skill: a merge keeps both sides.
+
+Follow-ups: none
