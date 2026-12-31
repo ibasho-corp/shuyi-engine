@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/cli/src/game.rs", "crates/cli/src/contract/playtest.rs"]
 ---
 
@@ -87,16 +87,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The fixture prints the note under the title and the table under its
+- [x] The fixture prints the note under the title and the table under its
       entrant, with and without `--brief`, and both are in the JSON.
-- [ ] The text is the same with `--threads 1` and with the default.
-- [ ] The workflow's summary script, over the fixture's report and text, makes
+- [x] The text is the same with `--threads 1` and with the default.
+- [x] The workflow's summary script, over the fixture's report and text, makes
       one block a stage, with the note and the table inside it.
-- [ ] A history file and a report written before this change still load.
-- [ ] A plan that sets neither prints what it prints today, byte for byte.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and `shuyi-cli`'s clippy and tests pass locally.
+- [x] A history file and a report written before this change still load.
+- [x] A plan that sets neither prints what it prints today, byte for byte.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and `shuyi-cli`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -106,4 +106,31 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`PlaytestPlan` gained `notes` and `lines` (`PlaytestLines`, in
+`shuyi_cli::game`), and `PlaytestOutput::notes` and `Played::lines` keep
+what they gave. `summarize` is now `describe`, which calls the hook after
+the tries are judged, in a run and in a merge. Splitting at line breaks and
+refusing a title are in `contract/playtest/lines.rs`. A merge refuses parts
+whose notes differ and makes the lines again from the joined tries.
+
+- A line is refused when it equals the title of **any** stage of the run,
+  not only its own: the workflow opens the next stage's block at its title,
+  so a line saying it would break that block too.
+- The entrant's lines are indented as its wrapped line is, under its first
+  item.
+- The fixture's note and table are opt-in (`FakePlaytest::note`), so the
+  other tests' text is as it was.
+- The workflow's block script was run by hand over the fixture's text with
+  two stages: one block a stage, the note and the table inside. The test
+  `each_stage_s_lines_are_between_its_title_and_the_next` holds what the
+  script relies on.
+- The contract keeps version 62: fields were only added to an answer
+  (`cargo xtask contract`: no break).
+- A game's search (`gh search code`) wasn't run: nothing a plan that sets
+  neither field prints has changed.
+
+Follow-ups: none
+
+Game: nothing to adopt, game#1207 uses `notes` and `lines` when it moves its command onto the engine's
+
+Behaviour: shuyi-cli: `playtest`'s JSON answer and history carry `notes` and each entrant's `lines`, empty unless the plan gives them, and `--merge` refuses parts whose notes differ
