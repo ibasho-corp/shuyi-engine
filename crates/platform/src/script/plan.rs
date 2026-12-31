@@ -7,13 +7,17 @@ use crate::alloc_prelude::*;
 use alloc::{boxed::Box, format, vec};
 
 use shuyi_ui::RawInputEvent;
+#[cfg(any(test, feature = "harness", feature = "link"))]
 use shuyi_ui::frame::GlyphBuffer;
-use shuyi_ui::frame::hit::{Hit, WidgetKey};
+#[cfg(any(test, feature = "harness", feature = "link"))]
+use shuyi_ui::frame::hit::Hit;
+use shuyi_ui::frame::hit::WidgetKey;
 use shuyi_ui::input::{Button, Chord, Key, PadKind};
 
 use super::{Planned, Press, SCRIPT_PAD, Step, buttons, wait_frames};
 
 /// The most hit areas an error lists.
+#[cfg(any(test, feature = "harness", feature = "link"))]
 const LISTED: usize = 40;
 
 /// What a click made as it is played aims at.
@@ -22,7 +26,7 @@ const LISTED: usize = 40;
 pub enum At {
     /// The first run of this text in the frame shown.
     Text(String),
-    /// A widget's item ([`GlyphBuffer::hit_centre`]).
+    /// A widget's item (`GlyphBuffer::hit_centre`).
     Hit(WidgetKey, u32),
 }
 
@@ -41,6 +45,7 @@ pub struct ClickAt {
     pub lead: Vec<RawInputEvent>,
 }
 
+#[cfg(any(test, feature = "harness", feature = "link"))]
 impl ClickAt {
     /// The frames of the click at `(x, y)`, the pointer now at `pointer`.
     pub(crate) fn frames(&self, x: i32, y: i32, pointer: Option<(i32, i32)>) -> Vec<Planned> {
@@ -65,6 +70,7 @@ impl ClickAt {
 }
 
 /// The hit areas of a frame in words.
+#[cfg(any(test, feature = "harness", feature = "link"))]
 fn listed(hits: &[Hit]) -> String {
     if hits.is_empty() {
         return "it has none".to_owned();
@@ -543,6 +549,7 @@ impl Planner {
 
 /// Keeps `held`, the events that let go of what `events` leave down: what a
 /// player that drops a play half way sends.
+#[cfg(feature = "link")]
 pub(crate) fn track(held: &mut Vec<RawInputEvent>, events: &[RawInputEvent]) {
     for event in events {
         let (up, down) = match *event {

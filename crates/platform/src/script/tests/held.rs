@@ -21,9 +21,8 @@ use crate::harness::Harness;
 struct Seen {
     held: Vec<Action>,
     at: Option<(i32, i32)>,
-    pressed: bool,
-    down: bool,
-    released: bool,
+    /// Pressed this frame, held after it, and let go in it.
+    button: (bool, bool, bool),
     secondary: Option<u32>,
     wheel: i32,
     clicked: Option<u32>,
@@ -47,9 +46,9 @@ impl Screen<Toy> for Recorder {
         self.0.borrow_mut().push(Seen {
             held: input.held().to_vec(),
             at: pointer.map(|p| p.at),
-            pressed: pointer.is_some_and(|p| p.pressed),
-            down: pointer.is_some_and(|p| p.down_at.is_some() && !p.released),
-            released: pointer.is_some_and(|p| p.released),
+            button: pointer.map_or((false, false, false), |p| {
+                (p.pressed, p.down_at.is_some() && !p.released, p.released)
+            }),
             secondary: pointer
                 .and_then(|p| p.secondary_clicked)
                 .and_then(|h| h.item()),
@@ -132,7 +131,7 @@ fn a_key_stays_down_across_steps_until_let_go() {
     let (seen, _) = play(vec![down("Right"), Step::Wait(0.5), up("Right")]);
     assert_eq!(seen.len(), 31);
     assert_eq!(frames_holding(&seen, Action::CursorRight), 30);
-    assert!(seen[30].held.is_empty());
+    assert_eq!(seen[30].held, []);
 }
 
 #[test]
@@ -204,7 +203,10 @@ fn a_drag_is_a_press_held_while_the_pointer_moves() {
         Step::Point { x: 90, y: 20 },
         Step::PointerUp,
     ]);
-    let drag: Vec<_> = seen.iter().map(|s| (s.at, s.down, s.released)).collect();
+    let drag: Vec<_> = seen
+        .iter()
+        .map(|s| (s.at, s.button.1, s.button.2))
+        .collect();
     assert_eq!(
         drag,
         [
@@ -221,7 +223,7 @@ fn a_drag_is_a_press_held_while_the_pointer_moves() {
 fn a_press_left_down_is_let_go_at_the_end() {
     let (seen, _) = play(vec![Step::Point { x: 10, y: 20 }, Step::PointerDown]);
     assert_eq!(seen.len(), 3);
-    assert!(seen[2].released && !seen[2].down);
+    assert_eq!(seen[2].button, (false, false, true));
 }
 
 #[test]
@@ -249,7 +251,7 @@ fn clicks_reach_places_words_and_items_with_the_right_button_and_twice() {
     }]);
     let (cw, ch) = h.game().buffer().spec().cell_px();
     assert_eq!(seen[0].at, Some((2 * cw + cw / 2, ch + ch / 2)));
-    assert_eq!(seen.iter().filter(|s| s.pressed).count(), 1);
+    assert_eq!(seen.iter().filter(|s| s.button.0).count(), 1);
 }
 
 #[test]
@@ -389,8 +391,9 @@ fn what_is_left_down_is_named() {
         ]),
         ["Right", "South", "Confirm", "the pointer"]
     );
-    assert!(still_down(&[down("Right"), up("Right")]).is_empty());
-    assert!(still_down(&[up("Right")]).is_empty());
+    let none = Vec::<String>::new();
+    assert_eq!(still_down(&[down("Right"), up("Right")]), none);
+    assert_eq!(still_down(&[up("Right")]), none);
 }
 
 #[test]

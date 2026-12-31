@@ -4,6 +4,7 @@
 //! of [`FRAME_DT`], as [`Harness::keys`] presses keys.
 
 use crate::alloc_prelude::*;
+use alloc::format;
 
 use shuyi_ui::frame::GlyphBuffer;
 use shuyi_ui::frame::hit::WidgetKey;

@@ -4,7 +4,7 @@
 //! profiles screen, each clicked against the keys that do the same.
 
 use shuyi_platform::harness::Harness;
-use shuyi_ui::frame::{Hit, WidgetKey, grid_item};
+use shuyi_ui::frame::{WidgetKey, grid_item};
 use shuyi_ui::screens::key_bindings::{KeyBindingsScreen, Side};
 use shuyi_ui::screens::options::{OptionsScreen, VOLUME_STEP};
 use shuyi_ui::screens::profiles::ProfilesScreen;
@@ -22,17 +22,8 @@ fn lobby() -> Harness<Toy> {
 /// top): a box wider than the toy's small console runs off its sides.
 fn centre_of(h: &Harness<Toy>, widget: WidgetKey, item: u32) -> (i32, i32) {
     let buffer = h.game().buffer();
-    let hits = buffer.hits();
-    let hit: &Hit = hits
-        .iter()
-        .rev()
-        .find(|hit| hit.widget == widget && hit.item == item)
-        .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {hits:?}"));
-    let frame = buffer.pixel_bounds();
-    let (left, top) = (hit.rect.x.max(0), hit.rect.y.max(0));
-    let right = (hit.rect.x + hit.rect.w).min(frame.w);
-    let bottom = (hit.rect.y + hit.rect.h).min(frame.h);
-    (left.midpoint(right), top.midpoint(bottom))
+    (buffer.hit_centre(widget, item))
+        .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {:?}", buffer.hits()))
 }
 
 /// Clicks the centre of `widget`'s `item`.

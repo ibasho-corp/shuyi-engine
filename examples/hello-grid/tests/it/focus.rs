@@ -11,6 +11,7 @@ use shuyi::core::prelude::Pos;
 use shuyi::prelude::SystemEvent;
 use shuyi::prelude::test::{FRAME_DT, Harness};
 use shuyi::ui::RawInputEvent;
+use shuyi::ui::frame::hit::WidgetKey;
 
 use crate::{stage, title};
 
@@ -56,12 +57,9 @@ fn a_key_let_go_while_asleep_is_let_go_after_the_resume() {
 
 /// The centre pixel of the title menu's first row, Play.
 fn play_row(h: &Harness<Hello>) -> (i32, i32) {
-    let hits = h.game().buffer().hits();
-    let hit = hits
-        .iter()
-        .find(|hit| hit.item == 0)
-        .unwrap_or_else(|| panic!("no row: {hits:?}"));
-    (hit.rect.x + hit.rect.w / 2, hit.rect.y + hit.rect.h / 2)
+    let buffer = h.game().buffer();
+    (buffer.hit_centre(WidgetKey::default(), 0))
+        .unwrap_or_else(|| panic!("no row: {:?}", buffer.hits()))
 }
 
 #[test]
