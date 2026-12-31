@@ -26,8 +26,9 @@ impl Screen<Toy> for Runs {
 
     fn draw(&self, ctx: &ToyCtx, buf: &mut GlyphBuffer) {
         let run = |buf: &mut GlyphBuffer, y: i32, (font, text): (FontId, &str)| {
-            let face = ctx.game.fonts.get(font).unwrap();
-            buf.add_text(face, text, (0, y), &TextStyle::new(font));
+            if let Some(face) = ctx.game.fonts.get(font) {
+                buf.add_text(face, text, (0, y), &TextStyle::new(font));
+            }
         };
         let Some((last, runs)) = self.0.split_last() else {
             return;
@@ -46,7 +47,9 @@ impl Screen<Toy> for Runs {
 /// of `é`, on one page.
 fn fonts() -> (FontTable, [FontId; 2]) {
     let images = ImageTable::new([("fonts/cells.png", ImageInfo::new(32, 16))].into());
-    let page = images.id("fonts/cells.png").unwrap();
+    let page = images
+        .id("fonts/cells.png")
+        .unwrap_or_else(|| unreachable!());
     let title = [('C', 0), ('a', 1), ('f', 2), ('?', 3)].into();
     let title = FontAtlasDef::new(8, 16, title, 4);
     let accents = FontAtlasDef::new(8, 16, [('é', 0)].into(), 4);

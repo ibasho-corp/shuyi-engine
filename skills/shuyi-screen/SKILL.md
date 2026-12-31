@@ -397,7 +397,9 @@ Before writing one, look for it in the engine:
   `with_gap`, `with_padding`, `Length::Fill` for what is left), and
   `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
   `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
-  test checks `overflows()` is empty: nothing shrinks to fit.
+  test checks `overflows()` is empty: nothing shrinks to fit. A
+  `TextLabel`'s font takes a letter it lacks from the fonts
+  `FontTable::set_fallbacks` gives it.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).

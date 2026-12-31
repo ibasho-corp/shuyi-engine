@@ -189,12 +189,14 @@ fn fallback(face: &Face, c: char) -> Option<Found<'_>> {
 }
 
 /// The face `shaped` is from in a run of `face`, and its glyph there.
+#[inline]
 pub(crate) fn drawn<'a>(face: &'a Face, shaped: &ShapedGlyph) -> Option<(&'a Face, &'a Glyph)> {
     let of = nth(face, shaped.face)?;
     Some((of, of.font.get(shaped.glyph)?))
 }
 
 /// The face numbered `n` ([`ShapedGlyph::face`]) of a run of `face`.
+#[inline]
 fn nth(face: &Face, n: u16) -> Option<&Face> {
     match n.checked_sub(1) {
         None => Some(face),
@@ -378,7 +380,7 @@ pub fn layout_scaled(face: &Face, text: &str, style: &TextStyle, scale: u8) -> T
     let widest = lines.iter().map(|l| l.width).max().unwrap_or(0);
     let room = max_width.unwrap_or(widest);
     let line_height = line_box.height() * scale;
-    let mut placed = Vec::new();
+    let mut placed = Vec::with_capacity(glyphs.len());
     let mut bounds: Option<PxRect> = None;
     for (row, line) in (0_i32..).zip(&lines) {
         let left = match style.align {
