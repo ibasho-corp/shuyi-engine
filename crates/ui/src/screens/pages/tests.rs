@@ -649,6 +649,53 @@ fn a_page_measures_text_and_draws_keys_as_the_frame_does() {
     }
 }
 
+/// A page that prints a word past its region's right edge.
+struct Wide;
+
+impl Screen<Toy> for Wide {
+    fn name(&self) -> &'static str {
+        "wide"
+    }
+
+    fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &ToyCtx, buf: &mut GlyphBuffer) {
+        buf.print(10, 1, "wide", Rgb::new(1, 1, 1), Rgb::new(0, 0, 0));
+    }
+}
+
+/// The region hides the text from the frame's own check of its edges.
+#[test]
+fn text_a_page_has_no_room_for_is_lost_in_the_frame_too() {
+    let host = PageHost::new(layout, LABELS[0], Box::new(Wide));
+    let mut buf = frame();
+    host.draw(&ctx(), &mut buf);
+    assert_eq!(buf.lost_text(), []);
+    // Each frame's own, never the one's before.
+    for _ in 0..2 {
+        buf.watch_lost_text(true);
+        host.draw(&ctx(), &mut buf);
+        let lost: Vec<_> = (buf.lost_text().iter())
+            .map(|lost| (lost.text.as_str(), lost.x, lost.y))
+            .collect();
+        assert_eq!(lost, [("wide", 30, 3)]);
+    }
+}
+
+#[test]
+fn a_page_draws_at_the_frames_text_size() {
+    let mut region = Region::default();
+    let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+    let cells = Rect::new(0, 0, 4, 2);
+    for scale in [1, 2, 1] {
+        let frame = frame().with_glyph_scale(scale);
+        let page = region.blank(&frame, cells, blank);
+        assert_eq!(page.glyph_scale(), scale);
+    }
+}
+
 /// The methods of [`Screen`] the host answers itself, and why.
 const OWN: [&str; 2] = [
     // The host is the screen on the stack.

@@ -129,8 +129,10 @@ impl Region {
             ..frame.spec()
         };
         let buf = (self.buf.take())
-            .filter(|buf| buf.spec() == spec)
-            .unwrap_or_else(|| GlyphBuffer::with_spec(spec, blank));
+            .filter(|buf| buf.spec() == spec && buf.glyph_scale() == frame.glyph_scale())
+            .unwrap_or_else(|| {
+                GlyphBuffer::with_spec(spec, blank).with_glyph_scale(frame.glyph_scale())
+            });
         let buf = self.buf.insert(buf);
         if buf.key_caps() != frame.key_caps() {
             buf.set_key_caps(frame.key_caps().cloned());
@@ -138,6 +140,7 @@ impl Region {
         if buf.widths() != frame.widths() {
             buf.set_widths(frame.widths().clone());
         }
+        buf.watch_lost_text(frame.watches_lost_text());
         buf.fill_rect(buf.bounds(), blank);
         buf
     }
@@ -535,6 +538,7 @@ impl<G: GameData> Screen<G> for PageHost<G> {
         page.seal();
         buf.blit_window(page, page.bounds(), cells.x, cells.y);
         buf.show_backdrop_of(page, (cells.x, cells.y));
+        buf.note_lost_of(page, (cells.x, cells.y));
     }
 
     fn debug_draw(&self, ctx: &Ctx<G>, out: &mut Gizmos) {
