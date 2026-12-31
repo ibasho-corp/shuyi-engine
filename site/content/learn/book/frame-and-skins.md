@@ -378,7 +378,7 @@ file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part
 
 Cells hold one glyph each, all the same width. A title, a speech
 bubble or a button's label often wants more: letters of their own
-widths, placed anywhere in pixels, with an outline or a shadow. That is
+widths, placed anywhere in pixels. That is
 a **text run**: a string in a *proportional font*, drawn into the frame
 with `GlyphBuffer::add_text`. A `TextStyle` says how, its font and
 colour, its alignment in a width, where it wraps, an outline and a
@@ -389,21 +389,18 @@ shadow:
 A font is named by its **id**, as a picture is by its path. The game
 loads its fonts once into a `FontTable` (chapter 3 says from which
 files) and hands it to its screens with `GameData::fonts`, and a style
-holds the id, never the font. The cell font itself can draw runs too:
-`FontTable::insert_cells` makes it a text font, each glyph its cell.
+holds the id, never the font. `FontTable::insert_cells` makes the cell font a
+text font too.
 
-A title font often has plain letters alone, and French wants `é`. Give it
-a font that has the accents to **fall back** to,
-`fonts.set_fallbacks(title, &[accents])`, and `Café` takes its `é` from
-there, on the same baseline. A character no font has is drawn as `?`; the
-run's record lists it in `missing`, and a debug build logs it.
+A title font without accents draws the `é` of `Café` from another after
+`fonts.set_fallbacks(title, &[accents])`. A character none of them has is
+a `?`, listed in the run's `missing` and logged by a debug build.
 
-The run's glyphs go into the frame as sprites, the shadow first, then
-the outline, then the glyphs, so no outline covers a neighbour. With
-an outline page, a glyph's outline is one sprite. The
-frame keeps a record of each run, `texts()`, with what it says, what it
-covers and whether some of it was cut off; the frame's snapshot prints
-it as a line. A test of a run reads that record:
+The run's glyphs go into the frame as sprites: the shadow, the outline,
+then the glyphs, so no outline covers a neighbour. The frame keeps a
+record of each run, `texts()`, with what it says, what it covers and
+whether some was cut off, and its snapshot prints it as a line. A test
+reads that record:
 
 {{ snippet(file="src/frame.rs", anchor="test_text_run") }}
 

@@ -165,6 +165,9 @@ Deviations:
 - Two snapshots changed (`the_snapshot_line_names_every_option_set`, and
   the painters' test card): both draw a character their font lacks.
 
+Where it would split cleanly (1,046 counted lines): the two widgets' line
+height in a second PR.
+
 A run of which nothing shows keeps no `TextRun`, as before, so a text
 whose every character is missing in a font that lacks `?` too is not
 logged. 4073 says so.
