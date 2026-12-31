@@ -6,7 +6,7 @@
 //! `frame-png` ([`frame_png`]), `font-atlas` ([`font_atlas`]), `text-font`
 //! ([`text_font`]), `app-info` ([`app_info`]), `glyph-tiles`
 //! ([`glyph_tiles`]), `check-keys` ([`check_keys`]), `check-text`
-//! ([`check_text`]), `check-leaks` ([`check_leaks`]), `check-skills`,
+//! ([`check_text`]), `lint`'s screen split ([`screen_skin`]), `check-leaks` ([`check_leaks`]), `check-skills`,
 //! `lang-status` ([`lang_status`]), `web`, `private-assets`
 //! ([`private_assets`]), `run --watch` ([`watch`]) and, with the `corners`
 //! feature, `corners`, each a module of library functions with a
