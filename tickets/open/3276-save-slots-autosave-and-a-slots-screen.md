@@ -159,4 +159,8 @@ None.
   (3045's suite) between the save and its header, on a first write and over
   an older save.
 
+## Progress
+
+- `SaveSlots` (crates/ui/src/saves.rs) and `SaveSlotsScreen` with tests done; next: docs, gates, notes, PR.
+
 ## Completion notes

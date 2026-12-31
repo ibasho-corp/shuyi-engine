@@ -3,7 +3,7 @@
 //! [`options`] screen, the player [`profiles`] screen, the pause menu
 //! and end of a run over a game's stage ([`run`]), the level select
 //! of a game with levels ([`levels`]), every line of a message log
-//! ([`log_history`]), and a frame whose pages swap while its menu and
+//! ([`log_history`]), the player's save slots ([`save_slots`]), and a frame whose pages swap while its menu and
 //! header stay ([`pages`]). Each
 //! says what it shows as plain data (a view) and a skin paints it
 //! (`glyph` for glyphs).
@@ -16,6 +16,7 @@ pub mod options;
 pub mod pages;
 pub mod profiles;
 pub mod run;
+pub mod save_slots;
 
 use core::ops::Range;
 
