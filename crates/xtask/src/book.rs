@@ -57,7 +57,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::{adr_index, llms};
+use crate::llms;
+use crate::text_budget::Base;
 
 pub mod budget;
 pub mod terms;
@@ -163,11 +164,22 @@ pub struct Part<'a> {
     pub line: usize,
 }
 
-/// Every Learn page's marks, and its old callouts.
-pub fn run(root: &Path) -> Vec<String> {
+/// Every Learn page's marks, its old callouts, and the book's budget.
+pub fn run(root: &Path) -> budget::Found {
+    let (base, warning) = Base::of(root);
+    let mut found = run_on(root, &base);
+    found.warnings.extend(warning);
+    found
+}
+
+/// [`run`] on a branch from `base`.
+fn run_on(root: &Path, base: &Base) -> budget::Found {
     let mut files = Vec::new();
     if let Err(e) = markdown_under(&root.join(LEARN), &mut files) {
-        return vec![format!("{LEARN}: {e}")];
+        return budget::Found {
+            errors: vec![format!("{LEARN}: {e}")],
+            ..budget::Found::default()
+        };
     }
     files.sort();
     let mut errors = Vec::new();
@@ -192,24 +204,25 @@ pub fn run(root: &Path) -> Vec<String> {
         }
     }
     errors.extend(check_pages(&pages));
-    errors.extend(budget_problems(root, &pages));
-    errors
+    let mut found = budget_problems(root, base, &pages);
+    errors.append(&mut found.errors);
+    found.errors = errors;
+    found
 }
 
-/// What is wrong with the book's pages against [`budget::BUDGET`], read
-/// from `root`, and its base branch's copy: none read on `main`, or when
-/// the base can't be read.
-fn budget_problems(root: &Path, pages: &[(String, String)]) -> Vec<String> {
+/// The book's pages against [`budget::BUDGET`], read from `root`, on a
+/// branch from `base`.
+fn budget_problems(root: &Path, base: &Base, pages: &[(String, String)]) -> budget::Found {
     let text = match fs::read_to_string(root.join(budget::BUDGET)) {
         Ok(text) => text,
-        Err(e) => return vec![format!("{}: {e}", budget::BUDGET)],
+        Err(e) => {
+            return budget::Found {
+                errors: vec![format!("{}: {e}", budget::BUDGET)],
+                ..budget::Found::default()
+            };
+        }
     };
-    let base = adr_index::guard_base(root)
-        .ok()
-        .flatten()
-        .and_then(|base| adr_index::base_file(root, &base, budget::BUDGET).ok())
-        .filter(|text| !text.is_empty());
-    budget::check(&text, base.as_deref(), pages)
+    budget::check(&text, base, pages)
 }
 
 /// What is wrong with `pages`, each its shown path and its whole text: each
