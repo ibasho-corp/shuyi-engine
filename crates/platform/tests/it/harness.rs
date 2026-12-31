@@ -3,7 +3,7 @@
 
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_platform::harness::{Harness, Scripts};
-use shuyi_ui::frame::{PxRect, Rect};
+use shuyi_ui::frame::{Item, PxRect, Rect, Sprite};
 use shuyi_ui::toy::{self, Toy};
 
 struct Wrapper(Harness<Toy>);
@@ -30,7 +30,7 @@ fn the_scripts_chain_on_the_wrapper() {
     let text =
         w.0.row(i32::try_from(row.expect("the frame has text")).unwrap());
     let word = text.split_whitespace().next().unwrap().to_owned();
-    assert!(!w.click_text(&word).own_method().is_empty());
+    assert_ne!(w.click_text(&word).own_method(), Vec::<&str>::new());
 }
 
 #[test]
@@ -77,8 +77,8 @@ fn the_harness_reads_its_frame() {
     let all: PxRect = h.game().buffer().pixel_bounds();
     assert!(!h.nothing_drawn_in(all));
     assert_eq!(h.items_in(all).len(), h.game().buffer().items().len());
-    assert!(h.items_at(-1, -1).is_empty());
-    assert!(h.sprites_of("images/none.png").is_empty());
+    assert_eq!(h.items_at(-1, -1), Vec::<&Item>::new());
+    assert_eq!(h.sprites_of("images/none.png"), Vec::<&Sprite>::new());
     assert!(h.nothing_drawn_in(Rect::new(-8, -8, 4, 4)));
 }
 

@@ -69,7 +69,7 @@ fn an_images_sprites_are_found_by_its_path() {
     let coins = buf.sprites_of("images/coin.png");
     assert_eq!(coins.len(), 1);
     assert_eq!(coins[0].dest, Rect::new(4, 4, 16, 16));
-    assert!(buf.sprites_of("images/gem.png").is_empty());
+    assert_eq!(buf.sprites_of("images/gem.png"), Vec::<&Sprite>::new());
 }
 
 #[test]
@@ -79,7 +79,7 @@ fn nothing_is_drawn_where_no_item_overlaps_and_every_cell_is_a_space() {
     let bare = Rect::new(24, 16, 8, 16);
     assert!(buf.nothing_drawn_in(bare));
     assert!(!buf.nothing_drawn_in(Rect::new(0, 0, 8, 8)));
-    buf.print_fg(3, 1, "x", INK);
+    buf.print_fg(3, 1, "@", INK);
     assert!(!buf.nothing_drawn_in(bare));
     // One pixel of the cell is enough, and its neighbour isn't touched.
     assert!(!buf.nothing_drawn_in(Rect::new(31, 31, 1, 1)));
@@ -93,4 +93,17 @@ fn off_the_buffer_and_an_empty_rectangle_are_bare() {
     assert!(buf.nothing_drawn_in(Rect::new(-8, 0, 8, 8)));
     assert!(buf.nothing_drawn_in(Rect::new(0, 0, 0, 0)));
     assert!(!buf.nothing_drawn_in(Rect::new(-8, -8, 9, 9)));
+}
+
+#[test]
+fn a_sprite_clipped_by_a_panel_is_not_found_where_the_panel_cut_it() {
+    let mut buf = scene();
+    // The panel takes the second cell, x 8..16: the coin's dest reaches it.
+    buf.fill_rect(Rect::new(1, 0, 1, 1), BLANK);
+    assert_eq!(
+        buf.sprites_of("images/coin.png")[0].dest,
+        Rect::new(4, 4, 16, 16)
+    );
+    assert_eq!(buf.items_at(10, 8), Vec::<&Item>::new());
+    assert_eq!(buf.items_at(5, 8).len(), 1);
 }

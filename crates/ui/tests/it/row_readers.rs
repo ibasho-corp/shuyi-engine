@@ -24,12 +24,12 @@ fn readers(source: &str) -> Vec<&'static str> {
 }
 
 fn scan(dir: &Path, found: &mut Vec<String>, read: &mut u32) {
-    for entry in std::fs::read_dir(dir).expect("a source folder") {
-        let path = entry.expect("an entry").path();
+    for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{e}")) {
+        let path = entry.unwrap_or_else(|e| panic!("{e}")).path();
         if path.is_dir() {
             scan(&path, found, read);
         } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("row_readers.rs") {
-            let source = std::fs::read_to_string(&path).expect("a source file");
+            let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
             *read += 1;
             found.extend(
                 readers(&source)
