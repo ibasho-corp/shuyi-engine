@@ -205,7 +205,7 @@ only when the whole interval misses the band, and `~ maybe` when the share misse
 interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the tries
 (nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth reach the mark by
 turn 80"), for CI. A `grid` game starts with one bot and no
-checks, a plain bot run. The plan's own `notes` and `lines` can add a table, say damage by
+checks, a plain bot run. The plan's own `notes` and `lines` add a table, say damage by
 piece. `playtest --merge` joins the `--report` files of runs split by seed.
 
 A game that steps in time has no commands to pick, so its bots are **pilots**, each giving
