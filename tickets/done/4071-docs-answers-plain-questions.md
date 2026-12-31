@@ -242,7 +242,7 @@ question is lost.
 
 **What Nick should know:** nothing to decide.
 
-Size: 1,640 counted lines, as the code was finished and tested when it passed the limit, and the rows, the questions and their test hold only together
+Size: 1,560 counted lines, as the code was finished and tested when it passed the limit, and the rows, the questions and their test hold only together
 
 Guard: `every_question_finds_its_page_in_the_first_three` (`crates/cli/tests/it/discovery.rs`) asks every question of `evals/discovery.ron` and names the rank of a page that left
 Behaviour: shuyi-cli: `docs` ranks otherwise: question words don't count, a plural matches its singular, a problem code's page comes after the other hits unless the query names or quotes its error, and guides and modules are among the hits

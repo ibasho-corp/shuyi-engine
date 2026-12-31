@@ -1,6 +1,6 @@
 //! The corpus `docs` searches (ADR-0154, ADR-0293), cut into chunks: the
 //! Learn pages, the direction guides and the skills at their `##` and `###`
-//! headings, each row of the book's two tables of words ([`WORD_TABLES`]),
+//! headings, each row of the book's two tables of words (`WORD_TABLES`),
 //! each example's `.rs` or `.md` file whole, each problem code's page, and
 //! each module that is built. Every chunk is
 //! text this `shuyi` embeds (`build.rs`), at the engine's revision it was

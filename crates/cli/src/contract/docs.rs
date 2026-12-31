@@ -151,7 +151,7 @@ pub struct HowRow {
     pub ask: String,
     /// Where it is answered, as the table writes it
     /// (`learn/book/games-and-screens.md#the-context`,
-    /// `skill/shuyi-new-game#sounds`, `example/hello-grid/src/lib.rs`).
+    /// `skill/shuyi-screen#steps`, `example/hello-grid/src/lib.rs`).
     pub go: String,
     /// What to know before going there: what of it the engine can't do yet.
     pub note: Option<String>,

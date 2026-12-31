@@ -6,7 +6,7 @@
 //! | --- | -- | --------- |
 //! | `skill://<name>/<path>` | a file of the skill `name`, its bytes as they are | `skills/list` (2026-07-28), and `resources/list` its `SKILL.md` on the old protocol |
 //! | `shuyi://learn/<path>` | the Learn page at `site/content/learn/<path>`: `# <title>`, then its text as its Markdown twin reads it | `resources/list` |
-//! | `shuyi://guides/<file>` | the direction guide at `docs/guides/<file>`, as it is written | `resources/list` |
+//! | `shuyi://guides/<file>` | the direction guide `<file>` of `docs/guides`, as it is written | `resources/list` |
 //! | `shuyi://schema/<name>` | the schema `shuyi schema <name>` prints | `resources/list` |
 //!
 //! The skills are MCP's **skills extension** (`io.modelcontextprotocol/
