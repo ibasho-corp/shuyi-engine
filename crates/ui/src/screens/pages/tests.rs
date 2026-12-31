@@ -9,6 +9,7 @@ use crate::debug::gizmo::{Channel, Gizmo, GizmoRole};
 use crate::frame::KeyCapStyle;
 use crate::frame::color::Rgb;
 use crate::frame::key_cap::KeyCaps;
+use crate::platform_facts::ScreenColor;
 use crate::toy::{Action, Toy, ToyCtx, ctx};
 use shuyi_assets::font::CellWidths;
 
@@ -399,6 +400,7 @@ fn pointer(at: (i32, i32), over: Option<Hit>, down: Option<(i32, i32)>) -> Point
         down_at: down,
         over,
         clicked: over,
+        secondary_clicked: over,
         double_clicked: over,
         wheel: 2,
         ..PointerInput::at(at.0, at.1)
@@ -575,6 +577,24 @@ fn a_page_is_the_size_of_its_regions_part_in_the_frame() {
         Rect::new(0, 0, 10, 4),
     ];
     assert_eq!(*sizes.borrow(), expected);
+}
+
+/// On a black and white screen the page with the focus is marked as the one
+/// shown, never with the `×` of an entry that can't be chosen.
+#[test]
+fn a_one_bit_nav_marks_the_page_that_has_the_focus() {
+    let mut c = ctx();
+    c.platform.screen = ScreenColor::OneBit;
+    let log = Log::default();
+    let mut host = abc(&log);
+    let marks = |host: &PageHost<Toy>| {
+        let mut buf = frame();
+        host.draw(&c, &mut buf);
+        [3, 4, 5].map(|y| buf.get(1, y).map(|cell| cell.glyph))
+    };
+    assert_eq!(marks(&host), [Some(' '); 3]);
+    enter(&mut host, 1);
+    assert_eq!(marks(&host), [Some(' '), Some('►'), Some(' ')]);
 }
 
 /// A page whose cells show a scene behind them, as a map does.

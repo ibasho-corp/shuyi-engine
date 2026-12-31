@@ -4,13 +4,13 @@ expression: h.snapshot()
 ---
  Gold 4                                                         
                                                                 
-┌─────────┐                                                     
-│ Menu    │     ┌─ Options ────────────────────────────────────┐
-│ Options │     │                                              │
-└─────────┘     │   Text speed              ◄ Normal ►         │
-                │   Speed                     Calm             │
+┌─────────┐     ┌─ Options ────────────────────────────────────┐
+│ Menu    │     │                                              │
+│ Options │     │   Text speed              ◄ Normal ►         │
+└─────────┘     │   Speed                     Calm             │
                 │   Fullscreen                Off              │
                 │   Frame rate                60 FPS           │
+                │   Show frame rate           Off              │
                 │   Colors                    Day              │
                 │   Music volume              █████████▒  97   │
                 │   Sound volume              █████████▒  97   │
@@ -31,26 +31,26 @@ expression: h.snapshot()
 --- colours ---
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bcccccccccbaaaaabbdddddddddbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-beeeeeeeeebaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-bbbbbbbbbbbaaaaabccffffffffffffcccccccccccccgcddddddcgcccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
-aaaaaaaaaaaaaaaabccccccccccccccccccccccccccccccccccccccccccccccb
+bbbbbbbbbbbaaaaabbcccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bdddddddddbaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+beeeeeeeeebaaaaabddffffffffffffdddddddddddddgdccccccdgdddddddddb
+bbbbbbbbbbbaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
+aaaaaaaaaaaaaaaabddddddddddddddddddddddddddddddddddddddddddddddb
 aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -58,8 +58,8 @@ aaaaaaaaaaaaaaaaaaaaaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaaaaaaaaa
 --- legend ---
 a = fg:text bg:background
 b = fg:border bg:panel
-c = fg:text bg:panel
-d = fg:highlight bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
 e = fg:panel bg:border
 f = fg:panel bg:focus
 g = fg:text_dim bg:panel

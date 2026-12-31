@@ -190,6 +190,11 @@ text caret.
 - **Not split.** The Back history and the action merge were written and tested
   with the host when the size was measured, and `blit_window` split off alone
   would have left this one past 1,500 lines all the same.
+- **The right button's click** (2436) is moved into the region as the others
+  are. `moved_into` names every field of `PointerInput`, so a new one doesn't
+  compile until it is moved or left as it is on purpose.
+- **On a black and white screen** (2371) the nav's entry of the page with the
+  focus has a `►`, not the `×` of an entry that can't be chosen.
 - `shuyi check --target` reads `Screen::actions`; the merge is held by unit
   tests of `PageHost::actions`, not by a run of the command on a game.
 - The book's page was at its cap of words: the passage on `PageHost` took the

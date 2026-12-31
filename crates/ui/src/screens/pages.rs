@@ -67,7 +67,7 @@ use crate::input::ui_actions;
 use crate::prelude::*;
 use crate::screen::{FrameInput, Screen, ScreenResult, Transition};
 use crate::widgets::list::Scroll;
-use crate::widgets::menu::glyph as menu_glyph;
+use crate::widgets::menu::glyph::{self as menu_glyph, MenuFrame};
 use crate::widgets::{Menu, MenuEvent, MenuItem};
 
 /// The widget key of the nav's hit areas: far from those the engine's
@@ -77,6 +77,10 @@ pub const NAV_WIDGET: WidgetKey = WidgetKey(u16::MAX);
 /// How many pages back the history goes: the oldest is forgotten.
 /// *Tunable.*
 pub const HISTORY: usize = 32;
+
+/// Before the nav's entry of the page that has the focus, in a look that
+/// marks entries ([`WidgetLook::off_mark`](crate::widgets::WidgetLook)).
+const SHOWN_MARK: char = '►';
 
 /// Where the parts of a [`PageHost`] are, in cells of the frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -406,13 +410,37 @@ fn moved_into(pointer: &PointerInput, region: PxRect) -> Option<PointerInput> {
         let rect = Rect::new(x, y, hit.rect.w, hit.rect.h);
         (hit.rect.intersect(&region) == Some(hit.rect)).then_some(Hit { rect, ..hit })
     };
+    // Every field is named, so a new one doesn't compile until it is moved
+    // or known to need no moving.
+    let PointerInput {
+        at,
+        moved,
+        pressed,
+        released,
+        down_at,
+        over,
+        clicked,
+        secondary_clicked,
+        wheel,
+        wheel_x,
+        repeats,
+        double_clicked,
+        held,
+    } = *pointer;
     Some(PointerInput {
-        at: point(pointer.at),
-        down_at: pointer.down_at.map(point),
-        over: hit(pointer.over),
-        clicked: hit(pointer.clicked),
-        double_clicked: hit(pointer.double_clicked),
-        ..*pointer
+        at: point(at),
+        moved,
+        pressed,
+        released,
+        down_at: down_at.map(point),
+        over: hit(over),
+        clicked: hit(clicked),
+        secondary_clicked: hit(secondary_clicked),
+        wheel,
+        wheel_x,
+        repeats,
+        double_clicked: hit(double_clicked),
+        held,
     })
 }
 
@@ -471,7 +499,8 @@ impl<G: GameData> Screen<G> for PageHost<G> {
     }
 
     /// The header, the nav, then the page over them. While the page has
-    /// the focus, the nav's bar is a disabled entry's.
+    /// the focus, the nav's bar is a disabled entry's, with a `►` on a
+    /// black and white screen.
     fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
         let color = |c| ctx.palette.engine(c);
         let blank = Cell::new(
@@ -488,7 +517,11 @@ impl<G: GameData> Screen<G> for PageHost<G> {
         for item in &mut nav.items {
             item.enabled = !(self.in_page && item.focused);
         }
-        menu_glyph::paint(ctx, &nav, buf, layout.nav.0, layout.nav.1);
+        // The page shown isn't one that can't be chosen: where a look marks
+        // those, it gets a mark of its own.
+        let mut look = ctx.widget_look();
+        look.off_mark = look.off_mark.map(|_| SHOWN_MARK);
+        menu_glyph::paint_in(ctx, &nav, buf, layout.nav, &look, &MenuFrame::new());
         let mut region = self.region.borrow_mut();
         region.at = layout.page.intersect(&buf.bounds()).and_then(|r| {
             let px = cells_to_px(buf.spec(), r.x.into(), r.y.into(), r.w.into(), r.h.into())?;
