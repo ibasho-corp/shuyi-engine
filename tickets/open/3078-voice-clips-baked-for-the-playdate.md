@@ -2,7 +2,7 @@
 id: "3078"
 title: "Voice clips baked for the Playdate: the export bakes a game's voice folder and its manifest, and a game's voices play there"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -12,6 +12,8 @@ completed:
 ---
 
 # 3078 — Voice clips baked for the Playdate
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. It was questioned with the Playdate requests of the games (D-2026-12-30.5).
 
 ## Context
 
