@@ -1006,6 +1006,13 @@ mod tests {
             let owned = StringDeserializer::<Error>::new(text.to_owned());
             assert!(Cents::deserialize(owned).is_err(), "{text:?}");
         }
+        let exact = Ok(Cents::from_raw(100));
+        assert_eq!(
+            Cents::deserialize(StrDeserializer::<Error>::new("1")),
+            exact
+        );
+        let owned = StringDeserializer::<Error>::new("1".to_owned());
+        assert_eq!(Cents::deserialize(owned), exact);
     }
 
     #[test]
