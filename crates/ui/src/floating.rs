@@ -23,7 +23,7 @@
 //! let at = FloatingAt::Cell { x: 4, y: 2 };
 //! // From step 10, for 30 steps, rising 12 pixels.
 //! let hit = Label::key("fight.hit").with_arg("n", 7);
-//! texts.push(Floating::new(hit, at, 10, 30, 12));
+//! texts.push(Floating::new(hit, at, 10).lasting(30).rising(12));
 //! assert_eq!(texts.len(), 1);
 //! texts.drop_finished(41);
 //! assert!(texts.is_empty());
@@ -58,6 +58,10 @@ pub enum FloatingAt {
     },
 }
 
+/// The steps a [`Floating`] lasts unless [`lasting`](Floating::lasting)
+/// says otherwise.
+pub const LASTS: u32 = 60;
+
 /// A text to float: what it says, where, when, for how long, how far it
 /// rises and in which colour.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,16 +84,31 @@ pub struct Floating {
 }
 
 impl Floating {
-    /// `text` in the palette's highlight colour.
-    pub fn new(text: Label, at: FloatingAt, started: u32, lasts: u32, rise: u16) -> Self {
+    /// `text` at `at` from step `started`, in the palette's highlight
+    /// colour, lasting [`LASTS`] steps without rising.
+    pub fn new(text: Label, at: FloatingAt, started: u32) -> Self {
         Self {
             text,
             at,
             started,
-            lasts,
-            rise,
+            lasts: LASTS,
+            rise: 0,
             role: EngineColor::Highlight,
         }
+    }
+
+    /// The same lasting `steps` steps.
+    #[must_use]
+    pub fn lasting(mut self, steps: u32) -> Self {
+        self.lasts = steps;
+        self
+    }
+
+    /// The same rising `pixels` console pixels by its last step.
+    #[must_use]
+    pub fn rising(mut self, pixels: u16) -> Self {
+        self.rise = pixels;
+        self
     }
 
     /// The same written in `role`.
@@ -128,6 +147,7 @@ pub struct FloatingView {
 
 /// The floating texts a screen keeps, oldest first.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FloatingTexts {
     texts: Vec<Floating>,
 }

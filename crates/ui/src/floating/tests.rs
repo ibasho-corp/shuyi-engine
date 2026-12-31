@@ -6,16 +6,21 @@ fn at(x: i32, y: i32) -> FloatingAt {
     FloatingAt::Point { x, y }
 }
 
+#[test]
+fn unsaid_it_lasts_sixty_steps_without_rising() {
+    let text = Floating::new(Label::Text("7".into()), at(0, 0), 3);
+    assert_eq!((text.lasts, text.rise), (60, 0));
+    assert_eq!(LASTS, 60);
+}
+
 /// A text pushed at step 10 for 30 steps, rising 12 pixels.
 fn one() -> FloatingTexts {
     let mut texts = FloatingTexts::new();
-    texts.push(Floating::new(
-        Label::Text("7".into()),
-        at(100, 80),
-        10,
-        30,
-        12,
-    ));
+    texts.push(
+        Floating::new(Label::Text("7".into()), at(100, 80), 10)
+            .lasting(30)
+            .rising(12),
+    );
     texts
 }
 
@@ -41,7 +46,7 @@ fn it_starts_in_place_eases_up_by_rise_and_is_gone_after_its_last_step() {
 #[test]
 fn finished_ones_are_dropped() {
     let mut texts = one();
-    texts.push(Floating::new(Label::Text("8".into()), at(0, 0), 20, 30, 0));
+    texts.push(Floating::new(Label::Text("8".into()), at(0, 0), 20).lasting(30));
     texts.drop_finished(40);
     assert_eq!(texts.len(), 2);
     texts.drop_finished(41);
@@ -55,7 +60,7 @@ fn a_cells_text_stands_in_the_cell() {
     let ctx = toy::ctx();
     let mut texts = FloatingTexts::new();
     let cell = FloatingAt::Cell { x: 2, y: 3 };
-    texts.push(Floating::new(Label::Text("ab".into()), cell, 0, 10, 0));
+    texts.push(Floating::new(Label::Text("ab".into()), cell, 0).lasting(10));
     let (w, h) = (i32::from(ctx.console.cell_w), i32::from(ctx.console.cell_h));
     let view = &texts.view(&ctx, 0)[0];
     assert_eq!((view.x, view.y), (2 * w + w / 2, 4 * h));
@@ -66,7 +71,11 @@ fn a_key_is_said_in_the_players_language_with_its_arguments() {
     let ctx = toy::ctx();
     let mut texts = FloatingTexts::new();
     let label = Label::key("over.score").with_arg("score", 12);
-    texts.push(Floating::new(label, at(0, 0), 0, 1, 0).colored(EngineColor::Warning));
+    texts.push(
+        Floating::new(label, at(0, 0), 0)
+            .lasting(1)
+            .colored(EngineColor::Warning),
+    );
     let view = &texts.view(&ctx, 0)[0];
     assert_eq!(view.text, "Score 12");
     assert_eq!(view.role, EngineColor::Warning);
@@ -88,7 +97,7 @@ fn on_a_one_bit_screen_it_blinks_in_its_last_quarter_instead() {
     let mut ctx = toy::ctx();
     ctx.platform.screen = ScreenColor::OneBit;
     let mut texts = FloatingTexts::new();
-    texts.push(Floating::new(Label::Text("7".into()), at(0, 0), 0, 16, 0));
+    texts.push(Floating::new(Label::Text("7".into()), at(0, 0), 0).lasting(16));
     let shown: Vec<bool> = (0..=16).map(|t| texts.view(&ctx, t)[0].shown).collect();
     let mut want = vec![true; 12];
     want.extend([false, true, false, true, false]);
@@ -113,7 +122,7 @@ fn it_is_painted_to_the_pixel_keeping_the_background() {
     let ctx = toy::ctx();
     let mut texts = FloatingTexts::new();
     // Two cells wide, centred on pixel 43, its bottom on 40.
-    texts.push(Floating::new(Label::Text("ab".into()), at(43, 40), 0, 8, 0));
+    texts.push(Floating::new(Label::Text("ab".into()), at(43, 40), 0).lasting(8));
     let mut buf = blank();
     let under = Rgb::new(0, 0, 90);
     buf.set(4, 1, Cell::new('.', under, under));
@@ -135,20 +144,8 @@ fn it_is_painted_to_the_pixel_keeping_the_background() {
 fn a_text_off_the_console_is_clipped() {
     let ctx = toy::ctx();
     let mut texts = FloatingTexts::new();
-    texts.push(Floating::new(
-        Label::Text("abcd".into()),
-        at(1, 17),
-        0,
-        8,
-        0,
-    ));
-    texts.push(Floating::new(
-        Label::Text("up".into()),
-        at(40, -30),
-        0,
-        8,
-        0,
-    ));
+    texts.push(Floating::new(Label::Text("abcd".into()), at(1, 17), 0).lasting(8));
+    texts.push(Floating::new(Label::Text("up".into()), at(40, -30), 0).lasting(8));
     let mut buf = blank();
     paint(&ctx.palette, &texts.view(&ctx, 0), &mut buf);
     assert_eq!(buf.get(0, 0).unwrap().glyph, 'c');
@@ -163,8 +160,14 @@ fn two_texts_at_once() {
     let ctx = toy::ctx();
     let mut texts = FloatingTexts::new();
     let cell = FloatingAt::Cell { x: 3, y: 4 };
-    texts.push(Floating::new(Label::Text("-12".into()), cell, 0, 30, 20));
-    let word = Floating::new(Label::Text("Miss!".into()), at(100, 70), 12, 30, 20);
+    texts.push(
+        Floating::new(Label::Text("-12".into()), cell, 0)
+            .lasting(30)
+            .rising(20),
+    );
+    let word = Floating::new(Label::Text("Miss!".into()), at(100, 70), 12)
+        .lasting(30)
+        .rising(20);
     texts.push(word.colored(EngineColor::Warning));
     let mut buf = blank();
     paint(&ctx.palette, &texts.view(&ctx, 25), &mut buf);

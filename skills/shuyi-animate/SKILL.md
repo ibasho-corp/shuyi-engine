@@ -59,7 +59,7 @@ their steps. Until then, use what is below.
   player's text speed and shows it whole on a press (`shuyi-dialogue`).
 - **Floating text.** `shuyi::ui::floating`: a screen keeps a
   `FloatingTexts`, pushes a `Floating` (a `Label`, a cell or a pixel, the
-  step, how many steps, the pixels it rises) and in `draw` calls
+  step, then `.lasting(steps).rising(pixels)`) and in `draw` calls
   `floating::paint(&ctx.palette, &texts.view(ctx, step), buf)` last. The
   step is a count of the frames or ticks the screen is given
   (`drop_finished(step)` as it counts). `Reduced` motion keeps it still;

@@ -391,7 +391,9 @@ impl StageScreen {
             y: tile.y,
         };
         let word = Label::key("stage.oops");
-        let floating = Floating::new(word, at, self.frame, TRIP_FRAMES, TRIP_RISE);
+        let floating = Floating::new(word, at, self.frame)
+            .lasting(TRIP_FRAMES)
+            .rising(TRIP_RISE);
         self.floating.push(floating);
     }
 

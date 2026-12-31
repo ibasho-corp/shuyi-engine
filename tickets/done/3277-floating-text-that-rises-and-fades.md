@@ -77,9 +77,10 @@ run (`Event::Caught`).
 ## Completion notes
 
 - **What shipped.** `shuyi_ui::floating`: `FloatingTexts`, `Floating` (a
-  `Label`, a cell or a pixel, the start step, how many steps, the rise, an
-  `EngineColor`), `FloatingView`, and `floating::paint`. A text is eased
-  out (`Out(Quad)`) from the step alone.
+  `Label`, a cell or a pixel and the start step; then `lasting`, `rising`
+  and `colored`, else 60 steps, no rise and the highlight colour),
+  `FloatingView` and `floating::paint`. A text is eased out (`Out(Quad)`)
+  from the step alone.
 - **Painted as glyphs**, moved off the cell grid to the pixel with each
   cell's `GlyphStyle`; no font or picture is needed. A sprite over the
   glyphs (a piece on the tile above, in Hello, Grid's tile look) still
