@@ -85,6 +85,10 @@ impl VoiceClip {
 /// [`AutoInput::new`] and assign the rest (ADR-0039).
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of the frame the screen fills in by itself: no state they make up together"
+)]
 pub struct AutoInput<'a> {
     /// Whether the player has auto-advance on.
     pub on: bool,

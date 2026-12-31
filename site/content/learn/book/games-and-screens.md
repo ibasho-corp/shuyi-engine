@@ -445,8 +445,8 @@ plays again from it. Your game's own lines (a `Directive` type), checks over eve
 (`problems`) and named switches (`switches`) go
 in the same trait.
 
-Its controls are the six moves of `UiAction`, so your keys work as they are, and Cancel
-brings the tabs back over the scene. The preview's words are text keys in your language files:
+Its controls are the six moves of `UiAction`, so your keys work, and Cancel
+brings the tabs back. The preview's words are text keys in your language files:
 
 {{ snippet(file="files/en.ron", anchor="preview", language="ron") }}
 

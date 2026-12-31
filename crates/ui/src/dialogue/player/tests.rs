@@ -1359,7 +1359,7 @@ fn the_coming_lines_are_the_next_text_boxes_up_to_as_many_as_asked() {
 }
 
 #[test]
-fn at_a_choice_the_coming_lines_are_each_replys_first_and_no_further() {
+fn at_a_choice_the_coming_lines_are_the_first_after_each_reply() {
     let src = "\
 @scene ask
 > Ready?
