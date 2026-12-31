@@ -10,7 +10,6 @@ status: done
 completed: 2026-12-31
 blocked_by: []
 nick_input: none
-completed:
 ---
 
 # 3206 — A grid viewport, reading-order cycling and walk progress
