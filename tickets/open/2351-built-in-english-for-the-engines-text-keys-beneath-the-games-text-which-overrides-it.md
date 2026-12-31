@@ -241,12 +241,13 @@ None.
     `options.value.sharp` ("Sharp pixels") and `options.value.fill`
     ("Fill the screen") are in the toy's `en.ron` and hello-grid's. This
     PR moves them into the engine's file with the rest.
-  - **2340, 4645 and 4630, and the parked
-    2323** (each adds engine keys): any done first put its English in
-    the toy's `en.ron`, and some in hello-grid's too. This PR moves
+  - **2340, 4645 and 4630** (each adds engine keys): any done first put
+    its English in the toy's `en.ron`, and some in hello-grid's too. This PR moves
     those keys into the engine's file with the rest, and hello-grid
     drops the ones whose words equal the engine's. Any done after puts
     its English straight in the engine's file.
+  - **From 2323 (done):** `options.row.text_size` ("Text size") is in the
+    toy's `en.ron` alone. This PR moves it into the engine's file.
   - **From 4630 (done):** `options.row.show_frame_rate` ("Show frame
     rate") is in the toy's `en.ron` and hello-grid's. This PR moves it
     into the engine's file with the rest.

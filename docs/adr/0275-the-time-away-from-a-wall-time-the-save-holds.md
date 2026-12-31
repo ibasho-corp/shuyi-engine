@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-30
 - **Related tickets:** 2794 (this), 2798 (a large number and an example),
-  3386 (the time missed while the game runs), 3613 (hours spent in slices)
+  3386 (the time missed while the game runs), 3616 (hours spent in slices)
 - **Extends:** ADR-0024 (a provided `Platform` method for the system's time, beside the frame's); ADR-0072 (a frame's optional `wall` field)
 - **Governs:** `crates/core/src/away.rs`, `crates/platform/src/app.rs`,
   `crates/platform/src/platform.rs`, `crates/platform/src/session.rs`

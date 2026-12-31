@@ -71,7 +71,7 @@ What Shuyi has today (checked 2026-10-21):
   them. `GlyphBuffer::fill_rect` cuts the items over the cells it fills
   (`crates/ui/src/frame/glyph_buffer.rs:669`).
 - Planned accessibility covers sight, motion and hands: 2322 (the
-  accessibility tree and `Ctx::announce`), 2323 (text size), 2324
+  accessibility tree and `Ctx::announce`), 2323 (text size, done), 2324
   (colour vision), 2404 (hold or toggle), 3035 (screen readers), all
   parked; 2340 (reduced motion and flashing) after the MVP. Nothing
   covers hearing.
@@ -228,7 +228,7 @@ None.
     on the `Lang` and manifest it built, with `CONSOLE.cols`, and
     returns its errors, so `cargo shuyi check` reports them.
 - **The guide:** a *Sound captions* section in `docs/accessibility.md`
-  (created here if none of 2322, 2323 and 2324 is done): caption what a
+  (2323 made the guide): caption what a
   player needs to know (an alarm, a foe off screen, a change of music),
   never menu sounds or speech; keep captions short; write them in
   brackets in the text, as `[Door opens]`.

@@ -88,9 +88,10 @@ None.
 **Out (do not do):**
 - Hello, Grid: it shows the long form on purpose.
 - Teaching `TurnPlay` in chapter 05: the chapter is about `History`.
-- A bounded history or a rebase: 3613. `TurnPlay` hands out no `&mut
-  History`, since a rebased one no longer matches its `start`.
-- A turn game whose time moves by itself: 3613's `TimedTurns`.
+- A bounded history (3613's `BoundedHistory`, done) or a rebase.
+  `TurnPlay` hands out no `&mut History`, since a rebased one no longer
+  matches its `start`.
+- A turn game whose time moves by itself: 3616's `TimedTurns`.
 - Old records: one of another build is refused by its `made` stamp already.
 
 **Estimated size:** about 900 lines (code 220, tests 330, template and

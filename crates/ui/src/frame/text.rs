@@ -220,8 +220,22 @@ struct Line {
 /// word wider than it cut between its letters), each line aligned, the
 /// lines past [`max_lines`](TextStyle::max_lines) dropped.
 pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
+    layout_scaled(face, text, style, 1)
+}
+
+/// [`layout`] with each pixel of the font `scale` console pixels wide and
+/// high (0 counts as 1), as a frame at a bigger text size draws the run
+/// ([`GlyphBuffer::glyph_scale`](crate::frame::GlyphBuffer::glyph_scale)):
+/// its glyphs, advances, line height, outline and shadow grow. Its
+/// [`max_width`](TextStyle::max_width) doesn't: a bigger run wraps sooner.
+pub fn layout_scaled(face: &Face, text: &str, style: &TextStyle, scale: u8) -> TextLayout {
     let font = &face.font;
-    let (glyphs, missing) = shaped(font, text);
+    let scale = i32::from(scale.max(1));
+    let (mut glyphs, missing) = shaped(font, text);
+    for g in &mut glyphs {
+        g.advance = g.advance.saturating_mul(scale);
+        g.offset = (g.offset.0 * scale, g.offset.1 * scale);
+    }
     let is_space = |g: &ShapedGlyph| {
         text.get(byte(g.cluster)..)
             .is_some_and(|t| t.starts_with(' '))
@@ -230,7 +244,7 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     // at the end of a line.
     let own = |g: &ShapedGlyph| {
         font.get(g.glyph)
-            .map_or(g.advance, |d| i32::from(d.advance))
+            .map_or(g.advance, |d| i32::from(d.advance) * scale)
     };
     let max_width = style.max_width.map(i32::from);
     let mut lines: Vec<Line> = Vec::new();
@@ -258,7 +272,7 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     }
     let widest = lines.iter().map(|l| l.width).max().unwrap_or(0);
     let room = max_width.unwrap_or(widest);
-    let line_height = i32::from(font.line_height);
+    let line_height = i32::from(font.line_height) * scale;
     let mut placed = Vec::new();
     let mut bounds: Option<PxRect> = None;
     for (row, line) in (0_i32..).zip(&lines) {
@@ -275,8 +289,8 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
                 let rect = Rect::new(
                     pen.saturating_add(shaped.offset.0),
                     top.saturating_add(shaped.offset.1),
-                    px(glyph.rect.w),
-                    px(glyph.rect.h),
+                    px(glyph.rect.w).saturating_mul(scale),
+                    px(glyph.rect.h).saturating_mul(scale),
                 );
                 if !rect.is_empty() {
                     bounds = Some(union(bounds, rect));
@@ -289,14 +303,14 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     let mut rect = bounds.unwrap_or(Rect::new(0, 0, 0, 0));
     if style.outline.is_some() {
         rect = Rect::new(
-            rect.x.saturating_sub(1),
-            rect.y.saturating_sub(1),
-            rect.w.saturating_add(2),
-            rect.h.saturating_add(2),
+            rect.x.saturating_sub(scale),
+            rect.y.saturating_sub(scale),
+            rect.w.saturating_add(2 * scale),
+            rect.h.saturating_add(2 * scale),
         );
     }
     if let Some(shadow) = style.shadow {
-        let by = (i32::from(shadow.dx), i32::from(shadow.dy));
+        let by = (i32::from(shadow.dx) * scale, i32::from(shadow.dy) * scale);
         rect = union(Some(rect), moved(rect, by));
     }
     TextLayout {
@@ -311,6 +325,11 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
 /// top-left: [`layout`]'s [`rect`](TextLayout::rect).
 pub fn measure(face: &Face, text: &str, style: &TextStyle) -> PxRect {
     layout(face, text, style).rect
+}
+
+/// [`measure`] at a glyph scale ([`layout_scaled`]).
+pub fn measure_scaled(face: &Face, text: &str, style: &TextStyle, scale: u8) -> PxRect {
+    layout_scaled(face, text, style, scale).rect
 }
 
 /// The byte ranges of `text` between its `\n`s.

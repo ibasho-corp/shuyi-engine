@@ -34,6 +34,7 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
         shake_strength: 40,
         flashing: false,
         show_frame_rate: true,
+        text_size: 2,
         game,
     };
     let Settings {
@@ -50,6 +51,7 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
         shake_strength,
         flashing,
         show_frame_rate,
+        text_size,
         game: _,
     } = Settings::<S>::default();
     assert_ne!(changed.text_speed, text_speed);
@@ -64,6 +66,7 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
     assert_ne!(changed.shake_strength, shake_strength);
     assert_ne!(changed.flashing, flashing);
     assert_ne!(changed.show_frame_rate, show_frame_rate);
+    assert_ne!(changed.text_size, text_size);
     changed
 }
 
@@ -89,7 +92,7 @@ fn the_record_has_the_engines_fields_at_its_top_and_the_games_in_game() {
         "(text_speed:Instant,fullscreen:true,volumes:{\"ambience\":30,\"music\":0},\
          voices:false,frame_cap:Fps(144),scale:Some(fit),layout:Some(\"LeftHanded\"),\
          language:Some(\"pt-BR\"),motion:Reduced,shake_strength:40,flashing:false,\
-         show_frame_rate:true,theme:Night,game:(speed:7))"
+         show_frame_rate:true,text_size:2,theme:Night,game:(speed:7))"
     );
     // The engine's fields read without the game's types.
     let (engines, _) = Settings::<()>::read(&toy.to_ron());
@@ -104,8 +107,9 @@ fn the_form_of_a_game_with_no_settings_reads_whole() {
     let expected = Settings {
         text_speed: TextSpeed::Fast,
         volumes: volumes(&[("ambience", 30), (SFX, 12)]),
-        // Written before the setting was added: it is off.
+        // Written before the settings were added: off, and the first size.
         show_frame_rate: false,
+        text_size: 0,
         ..all_changed((), ())
     };
     assert_eq!(read, Ok(expected));

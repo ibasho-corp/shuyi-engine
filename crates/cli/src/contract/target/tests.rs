@@ -286,6 +286,26 @@ fn text_on_the_deck_warns_from_9_to_11_px_and_fails_below_9() {
     assert_eq!(half.len(), 0);
 }
 
+/// A target's setting says the smallest text size's height, and that is
+/// enough: no size a game offers beside it has a problem it hasn't.
+#[test]
+fn a_bigger_text_size_has_no_problem_the_first_has_not() {
+    use shuyi_ui::frame::{ConsoleSpec, TextSize};
+
+    let deck = engine("steam-deck");
+    let first = ConsoleSpec {
+        cell_h: 10,
+        ..ConsoleSpec::text(100, 32)
+    };
+    let problems = [1, 2, 3].map(|scale| {
+        let (console, _) = TextSize::new("size", scale).on(first);
+        // The frame's pixels are the first size's.
+        let setting = setting((800, 320), Scale::Integer, console.cell_h);
+        check_target("steam-deck", &setting, &deck).len()
+    });
+    assert_eq!(problems, [1, 0, 0]);
+}
+
 #[test]
 fn a_display_of_any_size_shows_the_frame_at_scale_1() {
     let desktop = engine("desktop");
