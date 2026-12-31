@@ -160,6 +160,13 @@ mod tests {
         assert_eq!(c.origin, Pos::new(13, 15));
         c.follow(Pos::new(30, 30), w, h, VIEW, -4);
         assert_eq!(c.origin, Pos::new(13, 15));
+        // An even view's half is just short of its middle: two origins keep
+        // the target there, and the nearest is taken.
+        for (from, to) in [(40, 26), (0, 25)] {
+            let mut c = cam(from, from);
+            c.follow(Pos::new(30, 30), w, h, (10, 10), 99);
+            assert_eq!(c.origin, Pos::new(to, to));
+        }
     }
 
     #[test]
