@@ -64,6 +64,15 @@ None.
   tool takes an `api` field. If not, 3439 adds `--api` when it lands, on
   this ticket's `--read` code.
 
+- **From 4071 (done):** the corpus has three kinds of chunk whose text
+  isn't a run of a file's lines. A row of *Coming from another engine* is
+  the table's two head lines and the row; a section with a table of words
+  is its prose without the rows; a module (`docs/modules.ron#shuyi-ecs`)
+  is made from the catalog. `--read` answers the whole section for the
+  first two and the chunk itself for a module, and the test over every
+  chunk compares line by line. A guide reads through `corpus::guide`, and
+  `shuyi://guides/<file>#<anchor>` answers its section.
+
 **Out (do not do):**
 - The ranking and what is searched: 4071.
 - API items as hits: 3439.

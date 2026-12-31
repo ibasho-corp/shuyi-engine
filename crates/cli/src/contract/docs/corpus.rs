@@ -1,6 +1,8 @@
-//! The corpus `docs` searches (ADR-0154), cut into chunks: the Learn
-//! pages and the skills at their `##` and `###` headings, each example's
-//! `.rs` or `.md` file whole, and each problem code's page. Every chunk is
+//! The corpus `docs` searches (ADR-0154, ADR-0293), cut into chunks: the
+//! Learn pages, the direction guides and the skills at their `##` and `###`
+//! headings, each row of the book's two tables of words (`WORD_TABLES`),
+//! each example's `.rs` or `.md` file whole, each problem code's page, and
+//! each module that is built. Every chunk is
 //! text this `shuyi` embeds (`build.rs`), at the engine's revision it was
 //! built from.
 //!
@@ -19,11 +21,14 @@ use serde::Deserialize;
 
 use super::HitKind;
 pub use super::example_text::example_text;
+use crate::catalog::{self, Concerns, Status};
 use crate::contract::codes;
 use crate::skills::Pack;
 
 /// The Learn pages, from `site/content/learn`.
 static LEARN: &[(&str, &[u8])] = shuyi_embed::files!("learn");
+/// The direction guides, from `docs/guides`.
+static GUIDES: &[(&str, &[u8])] = shuyi_embed::files!("guides");
 /// The book's snippets, from `site/snippets`.
 static SNIPPETS: &[(&str, &[u8])] = shuyi_embed::files!("snippets");
 /// The tutorial's steps' files a snippet shows, from `site/tutorial`.
@@ -34,6 +39,8 @@ static EXAMPLES: &[(&str, &[u8])] = shuyi_embed::files!("examples");
 
 /// Where the Learn pages are in the engine's repository.
 pub const LEARN_ROOT: &str = "site/content/learn";
+/// Where the direction guides are.
+pub const GUIDES_ROOT: &str = "docs/guides";
 /// Where the skills are.
 pub const SKILLS_ROOT: &str = "skills";
 /// Where the examples are.
@@ -42,11 +49,12 @@ pub const EXAMPLES_ROOT: &str = "examples";
 pub const CODES_ROOT: &str = "crates/cli/errors";
 
 /// The bytes of the embedded tables the corpus reads, together: the
-/// Learn pages, the snippets, the tutorial's files and the examples'.
+/// Learn pages with the guides, the snippets, the tutorial's files and the
+/// examples'.
 pub fn embedded_bytes() -> [(&'static str, usize); 4] {
     let size = |table: &[(&str, &[u8])]| table.iter().map(|(_, bytes)| bytes.len()).sum();
     [
-        ("learn", size(LEARN)),
+        ("learn", size(LEARN) + size(GUIDES)),
         ("snippets", size(SNIPPETS)),
         ("tutorial", size(TUTORIAL)),
         ("examples", size(EXAMPLES)),
@@ -148,6 +156,39 @@ pub fn learn_page(path: &str) -> Option<Page> {
         text,
         unknown,
     })
+}
+
+/// The direction guide at `path` under `docs/guides` (`isometric.md`): its
+/// `#` heading, and the rest of its text as it is written.
+pub fn guide(path: &str) -> Option<Page> {
+    let source = text_of(GUIDES, path)?;
+    let (title, text) = source.strip_prefix("# ")?.split_once('\n')?;
+    Some(Page {
+        path: path.to_owned(),
+        title: title.trim().to_owned(),
+        text: text.trim().to_owned(),
+        unknown: Vec::new(),
+    })
+}
+
+/// Every direction guide, in path order, the guides' own page
+/// (`README.md`) among them.
+pub fn guides() -> Vec<Page> {
+    GUIDES.iter().filter_map(|(path, _)| guide(path)).collect()
+}
+
+/// `guide`'s title with its status, as its `Status:` line says it:
+/// `Isometric (planned)`. Its title alone if it has none, as the guides'
+/// own page.
+pub fn guide_title(guide: &Page) -> String {
+    match guide
+        .text
+        .lines()
+        .find_map(|line| line.strip_prefix("- **Status:** "))
+    {
+        Some(status) => format!("{} ({})", guide.title, status.trim()),
+        None => guide.title.clone(),
+    }
 }
 
 /// Every Learn page, in path order.
@@ -578,17 +619,120 @@ fn chunked(
         .collect()
 }
 
+/// The Learn pages whose tables are lists of words, each row a chunk of its
+/// own, and whether a row is read with its table's header: the glossary's
+/// cells speak for themselves, and the other engines' are named by it.
+const WORD_TABLES: [(&str, bool); 2] = [
+    ("book/from-another-engine.md", true),
+    ("book/glossary.md", false),
+];
+
 /// The chunks of a Learn page.
 fn learn_chunks(page: &Page) -> Vec<Chunk> {
     let path = format!("{LEARN_ROOT}/{}", page.path);
     let url = twin_url(&page.path);
-    chunked(
+    let chunks = chunked(
         HitKind::Learn,
         &page.title,
         &path,
         Some(&url),
         sections(&page.text),
+    );
+    match WORD_TABLES.iter().find(|(path, _)| *path == page.path) {
+        Some(&(_, header)) => with_rows(&page.title, chunks, header),
+        None => chunks,
+    }
+}
+
+/// `chunks`, of the page titled `page`, with each row of their tables a
+/// chunk after its section's, titled by its first cell; its text is the
+/// row, under its table's head if `header`. A section that was its table
+/// alone leaves only the rows.
+fn with_rows(page: &str, chunks: Vec<Chunk>, header: bool) -> Vec<Chunk> {
+    let mut out = Vec::new();
+    for mut section in chunks {
+        let (table, prose): (Vec<&str>, Vec<&str>) = section
+            .text
+            .lines()
+            .partition(|line| line.starts_with("| "));
+        // The head is the table's first two lines, its names and its rule.
+        let rows: Vec<Chunk> = table
+            .iter()
+            .skip(2)
+            .map(|row| {
+                let word = row.trim_start_matches("| ").split(" | ").next();
+                let word = word.unwrap_or_default();
+                // Without the chapters that explain it: `([2](…))`.
+                let word = word.split_once(" ([").map_or(word, |(word, _)| word);
+                Chunk {
+                    title: format!("{page}: {word}"),
+                    text: if header {
+                        [table[0], table[1], row].join("\n")
+                    } else {
+                        (*row).to_owned()
+                    },
+                    ..section.clone()
+                }
+            })
+            .collect();
+        prose.join("\n").trim().clone_into(&mut section.text);
+        if rows.is_empty() || !section.text.is_empty() {
+            out.push(section);
+        }
+        out.extend(rows);
+    }
+    for (position, chunk) in out.iter_mut().enumerate() {
+        chunk.position = u32::try_from(position).unwrap_or(u32::MAX);
+    }
+    out
+}
+
+/// The chunks of a direction guide, each titled with its status.
+fn guide_chunks(guide: &Page) -> Vec<Chunk> {
+    chunked(
+        HitKind::Guide,
+        &guide_title(guide),
+        &format!("{GUIDES_ROOT}/{}", guide.path),
+        None,
+        sections(&guide.text),
     )
+}
+
+/// The chunks of the modules of `concerns` that are built (`ready` or
+/// `building`), by crate: what each answers, and the command that turns it
+/// on. Its anchor is its crate's name.
+fn module_chunks(concerns: &Concerns) -> Vec<Chunk> {
+    let mut built: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for concern in &concerns.concerns {
+        for answer in &concern.answers {
+            if answer.by != "default" && matches!(answer.status, Status::Ready | Status::Building) {
+                built.entry(&answer.by).or_default().push(format!(
+                    "{}: {} ({})",
+                    concern.name,
+                    answer.name,
+                    answer.status.name()
+                ));
+            }
+        }
+    }
+    built
+        .into_iter()
+        .enumerate()
+        .map(|(position, (name, answers))| Chunk {
+            kind: HitKind::Module,
+            title: format!("{name}, a module"),
+            path: catalog::CONCERNS.to_owned(),
+            anchor: Some(name.to_owned()),
+            url: None,
+            position: u32::try_from(position).unwrap_or(u32::MAX),
+            text: format!(
+                "{}\n\nA module of the engine, off until a game turns it on: `cargo shuyi add \
+                 {}`. `cargo shuyi modules` lists them all.",
+                answers.join("\n"),
+                catalog::feature_of(name)
+            ),
+        })
+        .collect()
 }
 
 /// A skill's `SKILL.md` without its YAML front matter, and its
@@ -710,6 +854,9 @@ fn code_chunks() -> Vec<Chunk> {
 /// Every chunk of the corpus, by source path, then position.
 pub fn chunks() -> Vec<Chunk> {
     let mut out: Vec<Chunk> = learn_pages().iter().flat_map(learn_chunks).collect();
+    out.extend(guides().iter().flat_map(guide_chunks));
+    // `docs/modules.ron` always reads: a test of the catalog holds it.
+    out.extend(Concerns::embedded().map_or_else(|_| Vec::new(), |read| module_chunks(&read)));
     out.extend(skill_chunks(&Pack::embedded()));
     out.extend(example_chunks());
     out.extend(code_chunks());
