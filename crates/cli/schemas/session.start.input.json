@@ -17,7 +17,7 @@
       "default": null
     },
     "project": {
-      "description": "The game's folder (the one holding its `shuyi.ron`, or one below\nit), from the session's folder; the session folder's own project\nif none. Not needed with `link`.",
+      "description": "The game's folder (its `shuyi.ron`'s, or one below\nit), from the session's folder; the session folder's own project\nif none. Not needed with `link`.",
       "type": [
         "string",
         "null"
@@ -25,7 +25,7 @@
       "default": null
     },
     "session": {
-      "description": "A session record to start from, as `run`'s: played to its end, or\nthe first frame this build plays differently (`ok` false, the game\nkept on that frame), and `step`, `scene` and `frame_png` go on from\nthere; `reset` plays it again. No start options with it.",
+      "description": "A session record to start from, as `run`'s: `step`, `scene` and\n`frame_png` go on from its end, or from the first frame this build\nplays differently (`ok` false); `reset` plays it again. No start options with it.",
       "anyOf": [
         {
           "$ref": "#/$defs/SessionInput"

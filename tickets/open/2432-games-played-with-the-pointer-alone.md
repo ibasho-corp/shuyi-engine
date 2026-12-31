@@ -177,6 +177,10 @@ None.
 - **Either order with 2438** (a game that takes no pointer): if 2438 is
   done, `check` refuses a game that says both, naming the two statements;
   if not, nothing to do (2438 adds that refusal).
+- **From 2438 (done):** the other statement is
+  `GameData::takes_pointer` (`false` under `BasicGame::no_pointer`),
+  which `GameControls::with_pointer` carries to `check --target`
+  ([ADR-0288](../../docs/adr/0288-a-game-may-take-no-pointer.md)).
 
 **Out (do not do):**
 - Making each engine screen usable by the pointer alone: 4134 (the Back

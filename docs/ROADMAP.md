@@ -557,7 +557,8 @@ game#0865 now waits on it. The game's own tickets from the retro are its
 ### From the retro of PRs #379–#484
 
 A retro of PRs #379–#484 (2026-11-17) found these, besides the MVP
-tickets above and 2267 and 3220 under *Asset memory*:
+tickets above, 2267 under *Asset memory* and 3220 under *After the
+releases lined up so far*:
 - the local gates and CI spend most of their time on builds the change
   can't affect;
 - the engine's own bench didn't catch a slowdown the game measured;
@@ -1163,7 +1164,8 @@ is done.
 | ------ | ---- |
 | 3042 (done) | Focus on the desktop and the web: held input let go on focus loss, and pads ignored without focus |
 | 3093 (done) | A background policy the game sets: paused or muted while its window has no focus (after 3042) |
-| 3043 | The web lifecycle: a hidden tab suspends and saves, and a closing page saves |
+| 3043 (done) | The web lifecycle: a hidden tab suspends and saves, and a closing page saves |
+| 4645 | The player's Mute in background: a row in Options (split from 3043) |
 | 3044 (done) | The window opens as it was left: its size and mode kept per computer, and a start size in whole multiples |
 | 3314 (done) | The cursor hides when the mouse is still and in fullscreen (split from 3044) |
 | 2405 (done) | Mouse and touch for menus and grid maps, split out of parked 1121, never required |
@@ -1577,7 +1579,6 @@ already. In each table the tickets the audit valued most come first.
 | 4184 | A picture or a scene many sprites share is compared, hashed and copied once a call, not once a sprite |
 | 4185 (done) | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
 | 4186 | The software raster visits only the pixels that land in the picture, fills by rows, and reads an atlas sprite from its page in place |
-| 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
 | 4188 | A picture of a whole map has every tile under any skin, and point_px lands on the tile it names |
 | 4189 | A plain range tint gets stronger as its percent rises, a tile about to change gets no outline in either skin, and a slab casts no shadow on itself |
 | 4190 | A corner layer with a sheet of its own plays only that sheet's clips and counts its cells in its own picture size |
@@ -1612,7 +1613,6 @@ already. In each table the tickets the audit valued most come first.
 | 4620 | Uploading a painted picture costs what changed in it, not the whole picture and a copy of it |
 | 4621 | A drop over the limits on the Windows window is refused before its files are read, and each refusal is logged with its reason |
 | 4622 | Where the frame, a map's tiles and a game's storage are is said by one public type each: `console::Layout`, `glyph::Layout` and `storage::platform` go |
-| 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
 | 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
 | 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
 | 4626 | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
@@ -1644,7 +1644,6 @@ already. In each table the tickets the audit valued most come first.
 | 3877 | One file over 16 MiB, or one that can't be read, no longer turns off hot reload for the whole game |
 | 3878 | A part set's, a sound effect's and a corner recipe's problems name the right line however the file is spelled or laid out |
 | 3879 | The RON text tools read every form ron reads, and a merge never cuts a comment or changes a string |
-| 3880 | A keymap gives a Playdate's buttons one way, in `targets`: the file's top-level `playdate` table and `KeymapDef::playdate` go |
 | 3881 | One scanner knows RON's white space, comments, strings and characters: the save bundle's layout and the map writer use `ron_text`'s |
 | 3882 | shuyi-assets' tests say each thing once: one set of sample types, one line a format, and tables for the keymap's errors |
 
@@ -1654,15 +1653,12 @@ already. In each table the tickets the audit valued most come first.
 | ------ | ---- |
 | 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
-| 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
 | 3393 (done) | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
-| 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
 | 3395 | A web build that can't replace web.dist leaves the last build whole, and the tools' file moves wait out a short Windows hold |
 | 3396 | CI fails a PR that grows Hello, Grid's .wasm past a cap in the repository, and the growth since November is accounted for |
 | 3397 | Research: which opt-level, LTO and wasm-opt settings give a web release the smallest download at the same frame time |
 | 3398 | shuyi web and shuyi export package the program cargo just built, wherever cargo's configuration puts its target folder |
 | 3399 | shuyi export says everything that will stop it before it bakes or compiles: the wrong system, every missing tool, a stale file beside the package, a bad web.dist |
-| 4801 | The Playdate export works with cargo's target folder on another drive, and a stopped audio bake never leaves a cut track for the next export |
 | 4802 | One shuyi export makes the copies of several recipients, and CI's export check builds Hello, Grid twice instead of four times |
 | 4803 | A security fix reaches every game on the current minor version, even when `main` already holds a break: it ships from a branch at the last release's tag |
 | 4804 | A player whose copy of a game is incomplete reads what to do, whole, in the window and in the package's note |
@@ -1937,7 +1933,7 @@ the engine's words. None changes what the game gets.
 | 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame, with hours at once spread over frames |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
-| 3848 | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
+| 3848 (done) | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
@@ -2113,7 +2109,7 @@ pin moves past its engine ticket:
 | 3202 | A sprite-test debug screen | game#1212 |
 | 3203 | The grid kit's skins paint edge arrows and a range outline | game#1213 |
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
-| 3205 | A how-many question widget | game#1215 |
+| 3205 (done) | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
 | 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
@@ -2121,7 +2117,7 @@ pin moves past its engine ticket:
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
 | 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
-| 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
+| 2578 (done) | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
 | 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
 | 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
@@ -2216,21 +2212,18 @@ The tickets, in order:
 | 3008 (done) | Performance budgets: `shuyi bench`, gated in CI |
 | 3006 (done) | 1-bit output: patterns per palette role, a check that sides stay distinct |
 | 3007 (done) | 1-bit sprites at bake time, hand-drawn overrides per target (after 2204 and 2229) |
-| 3073 | `frame-png` on a one-bit target paints sprites from the target's one-bit pictures |
-| 3074 | `check --baked --target` proves a target's pack equal to its sources |
 | 3009 | Bots think in slices: the frame rate holds, the decision never changes (first user: the game's enemy AI on the Playdate, game#1051) |
 | 3012 | Steam Deck target |
 | 3013 | Steam Deck on the device: frame times and battery |
 | 3010 (done) | The Playdate backend and `shuyi export playdate` |
 | 3090 (done) | The Playdate backend's opt-in run report a shipped game keeps (split out of 3011; game#1170 waits on it) |
-| 3076 | A crash report on the Playdate (after 3046) |
 | 3077 | The Simulator's crash files out of the repository |
 | 3078 | Voice clips baked for the Playdate |
-| 3011 | Playdate on the device: frame times and memory, budgets calibrated |
 
 3001, 3003 and 3005 are the cheapest early, because each one gets
 dearer as code piles up. The game's own Playdate port is still its
-ticket 1025, parked until after launch.
+ticket 1025, parked until after launch. The Playdate tickets no game
+asked for are under *After the releases lined up so far*.
 
 ### Asset memory: a pack read file by file, and the web's first frame
 
@@ -2247,8 +2240,6 @@ one break, is in the MVP above. In order:
 | 2263 (done) | The pack read file by file: its index alone, a check per file, a layer over a source (after 2262) |
 | 2265 (done) | The pack lays folders in the order the bake names, and `Bundle::arrived` says when a folder can be read (after 2263) |
 | 2267 | A file read from a pack file by file is copied once, a source that holds the pack can lend it, and a folder's files are found by search |
-| 3220 | A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away |
-| 3315 | The Playdate reads its pack file by file through the SDK's seek and read (after 2263 and 3220) |
 | 3316 (done) | A load in steps counts its units and waits for the platform; the card shows the count |
 | 3317 (done) | `shuyi-app` makes a picture's texture when it is first drawn |
 | 3318 (done) | The web page fetches the `.wasm` beside the pack and streams the pack in, keeping no copy in JS (after 2265, 3316 and 3317) |
@@ -2466,6 +2457,35 @@ every post in his own words. Nobody is pitched or contacted.
 | 2866 | The MCP server in the official MCP Registry from the release job, and the skill pack ready for the plugin directory (after 2005) |
 | 2867 | After the launch: the cadence with a stop rule per channel, and the material for Nick's technical post |
 | 2868 | Parked: enter 7DRL 2027 with a small original roguelike (if Nick says yes in 2859) |
+
+### After the releases lined up so far: the Playdate
+
+Nick, 2026-12-30 ([`decisions.md`](decisions.md)): the Playdate ships later
+than the releases lined up so far, unless a game asks for a piece of it,
+and even then the request is questioned. Those releases are:
+
+- **0.2.0:** the ECS (2108 and the tickets that say *For 0.2.0*) and
+  translation (4598, 4599 and 4641);
+- **0.3.0:** phones (4817 to 4823).
+
+These Playdate and one-bit tickets, which no game asked for, moved out of
+the tables above to the milestone `Engine: Playdate`. In order:
+
+| Ticket | What |
+| ------ | ---- |
+| 3220 | A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away |
+| 3315 | The Playdate reads its pack file by file through the SDK's seek and read (after 2263 and 3220) |
+| 3073 | `frame-png` on a one-bit target paints sprites from the target's one-bit pictures |
+| 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
+| 3011 | Playdate on the device: frame times and memory, budgets calibrated |
+| 3074 | The Playdate export proves the pack it ships equal to its sources |
+| 4801 | The Playdate export works with cargo's target folder on another drive, and a stopped audio bake never leaves a cut track for the next export |
+| 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
+| 3076 | A crash report on the Playdate (after 3046) |
+| 3353 | A game on the short path runs on the Playdate, and Snake's Playdate build |
+| 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
+| 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
+| 3880 | A keymap gives a Playdate's buttons one way, in `targets`: the file's top-level `playdate` table and `KeymapDef::playdate` go |
 
 ## Parked
 

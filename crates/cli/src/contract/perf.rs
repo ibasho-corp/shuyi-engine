@@ -192,6 +192,9 @@ pub struct PerfSummary {
     pub paint: Spread,
     /// How the backend's swap and wait spread (`present_us`).
     pub present: Spread,
+    /// How the input latency spread (`input_us`), over the records that
+    /// have one; null where no frame read input.
+    pub input: Option<Spread>,
     /// The spans with the most time in all, most first (ties by name), at
     /// most five.
     pub spans: Vec<SpanSummary>,
@@ -241,6 +244,7 @@ pub fn summary(records: &[FrameRecord]) -> Option<PerfSummary> {
         draw: of(|r| r.times.draw_us)?,
         paint: of(|r| r.times.paint_us)?,
         present: of(|r| r.times.present_us)?,
+        input: spread(records.iter().filter_map(|r| r.input_us)),
         spans,
         heap: heap_summary(records),
         heap_tags: Vec::new(),
@@ -378,8 +382,9 @@ pub fn heap_text(diff: &HeapDiff) -> Option<String> {
 }
 
 /// `summary`'s line for people: `perf: 600 frames, frame p50 1.2 ms p99
-/// 3.4 ms worst 8.0 ms; span ai 0.8 ms mean; heap peak 4.1 MB`, then what
-/// grew in the heap ([`heap_text`]) and the trace file's.
+/// 3.4 ms worst 8.0 ms; input p50 16.9 ms worst 51.2 ms; span ai 0.8 ms
+/// mean; heap peak 4.1 MB`, then what grew in the heap ([`heap_text`]) and
+/// the trace file's.
 pub fn text(summary: &PerfSummary) -> String {
     let frame = &summary.frame;
     let mut out = format!(
@@ -389,6 +394,10 @@ pub fn text(summary: &PerfSummary) -> String {
         millis(frame.p99),
         millis(frame.worst)
     );
+    if let Some(input) = &summary.input {
+        let (p50, worst) = (millis(input.p50), millis(input.worst));
+        let _ = write!(out, "; input p50 {p50} ms worst {worst} ms");
+    }
     if let Some(span) = summary.spans.first() {
         let _ = write!(out, "; span {} {} ms mean", span.name, millis(span.mean_us));
     }

@@ -1684,6 +1684,7 @@ then devices"**. Then:
 - **Tier 2:** `D-2026-11-08.6` (targets) the Steam Deck, the Playdate, the Switch, Android and iOS,
   PlayStation and Xbox, the GBA and the DS. The Playdate is the first of
   them being worked, alongside tier 1, and is still tier 2.
+  **Narrowed by:** D-2026-12-30.4.
 - **Tier 3:** `D-2026-11-08.7` (targets, parking) PICO-8. Its ticket (3098, a research ticket) is parked
   until Nick unparks it, and not before every tier 1 and tier 2 target
   is done.
@@ -4737,3 +4738,44 @@ is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and
 calls one ready (ticket 4740). `cargo xtask crew-pin --check` fails without
 any of them. Shuyi Crew turning its watcher on by default is planned for its
 0.4.0, which isn't released; the engine's profile doesn't wait for it.
+
+## 2026-12-30: the Playdate ships after the releases lined up so far
+
+Source: Nick, in a session that was working several tickets, some of them
+for the Playdate:
+
+> "deprioritize playdate work."
+
+> "unless requested by a game, I want playdate to ship later than the
+> releases we have lined up so far. and even requested by a game, I want
+> that to be questioned."
+
+**Rules:**
+
+- **The Playdate ships later than the releases lined up so far, unless a
+  game requests it.** `D-2026-12-30.4` (targets, releases)
+- **A game's request for Playdate work is questioned too.**
+  `D-2026-12-30.5` (targets, game)
+
+What follows is the session's reading, not Nick's words. The releases lined
+up on this day are 0.2.0 (the ECS, `D-2026-12-21.8`, and translation) and
+0.3.0 (phones), as the next part says; the roadmap named no other. The open
+Playdate and one-bit tickets that no game asked for moved to the milestone
+`Engine: Playdate`. Those a game asked for stay where they were until Nick
+has looked at each.
+
+## 2026-12-30: translation is in 0.2.0, and phones are in 0.3.0
+
+Source: Nick, asking whether PR #1186 (translation: 4598, 4599 and 4641) and
+PR #1196 (phones: 4817 to 4823) were ready:
+
+> "Are … and … ok to merge I want to add translation to 0.2.0 release and
+> phone to 0.3.0"
+
+**Rules:**
+
+- **Translation is in 0.2.0.** `D-2026-12-30.6` (features, releases)
+- **Phones are in 0.3.0.** `D-2026-12-30.7` (targets, releases)
+
+Both pull requests hold tickets only, and both are merged. The phone tickets
+titled `Parked:` keep that title until Nick unparks them.
