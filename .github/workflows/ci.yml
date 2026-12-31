@@ -2014,6 +2014,7 @@ jobs:
           expect 0 burns-in-frame-5 desktop ""
           expect 1 holds-11-mb playdate "holds-11-mb on playdate: the heap's peak reached"
           expect 0 holds-11-mb desktop ""
+          expect 0 resolves-10000-rows desktop ""
       - name: The toy's long-run fixtures fail where they must
         working-directory: crates/cli/toy
         run: |

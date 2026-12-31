@@ -48,8 +48,9 @@ use core::marker::PhantomData;
 
 use serde::de::{self, DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, Visitor};
 
-use crate::error::{ContentError, all_ok, codes, line_u32};
+use crate::error::{ContentError, all_ok, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
+use crate::lines::{LineCounter, Rows};
 
 /// What a nested field is told.
 pub const NESTED: &str =
@@ -129,19 +130,21 @@ where
         &self,
         file: &AssetPath,
         text: &str,
-        _cx: &DecodeCx<'_>,
+        cx: &DecodeCx<'_>,
     ) -> Result<T, Vec<ContentError>> {
-        read_rows(file.shown(), text, self.delimiter).map(T::from)
+        let (rows, lines) = read_rows(file.shown(), text, self.delimiter)?;
+        cx.note_rows(|| Rows { lines, cells: true });
+        Ok(T::from(rows))
     }
 }
 
-/// The rows of `text`, the file `file`, cells split by `delimiter`; or every
-/// error.
+/// The rows of `text`, the file `file`, cells split by `delimiter`, and the
+/// line of each; or every error.
 fn read_rows<R: DeserializeOwned>(
     file: &str,
     text: &str,
     delimiter: u8,
-) -> Result<Vec<R>, Vec<ContentError>> {
+) -> Result<(Vec<R>, Vec<u32>), Vec<ContentError>> {
     let mut reader = ::csv::ReaderBuilder::new()
         .delimiter(delimiter)
         .trim(::csv::Trim::All)
@@ -155,7 +158,8 @@ fn read_rows<R: DeserializeOwned>(
         errors.push(e);
     }
     let names: Vec<&str> = headers.iter().collect();
-    let mut rows = Vec::new();
+    let (mut rows, mut lines) = (Vec::new(), Vec::new());
+    let mut counter = LineCounter::new(text);
     for record in reader.records() {
         let record = match record {
             Ok(record) => record,
@@ -164,18 +168,23 @@ fn read_rows<R: DeserializeOwned>(
                 continue;
             }
         };
-        let line = record.position().map_or(1, |at| line(text, at));
+        let line = record
+            .position()
+            .map_or(1, |at| counter.at(start(text, at)));
         let row = Row {
             names: &names,
             cells: record.iter().collect(),
             at: 0,
         };
         match R::deserialize(row) {
-            Ok(row) => rows.push(row),
+            Ok(row) => {
+                rows.push(row);
+                lines.push(line);
+            }
             Err(e) => errors.push(e.at(file, line)),
         }
     }
-    all_ok(rows, errors)
+    all_ok((rows, lines), errors)
 }
 
 /// The error of a header row that names a column twice.
@@ -219,12 +228,18 @@ fn csv_error(file: &str, text: &str, e: &::csv::Error) -> ContentError {
     }
 }
 
-/// The line of `text` where the record at `at` starts, counted from its
-/// byte: the crate's own `Position::line` is one short after a CRLF line
-/// end, as it ends a record at the `\r` and counts the `\n` into the next.
-/// Line ends and blank lines at the byte are skipped, as the reader skips
-/// them.
+/// The line of `text` where the record at `at` starts, for one record: rows
+/// read in order share a [`LineCounter`].
 fn line(text: &str, at: &::csv::Position) -> u32 {
+    LineCounter::new(text).at(start(text, at))
+}
+
+/// The byte of `text` where the record at `at` starts. Lines are counted
+/// from it: the crate's own `Position::line` is one short after a CRLF line
+/// end, as it ends a record at the `\r` and counts the `\n` into the next.
+/// Line ends and blank lines at the position's byte are skipped, as the
+/// reader skips them.
+fn start(text: &str, at: &::csv::Position) -> usize {
     let bytes = text.as_bytes();
     let byte = usize::try_from(at.byte())
         .unwrap_or(usize::MAX)
@@ -233,9 +248,7 @@ fn line(text: &str, at: &::csv::Position) -> u32 {
         .iter()
         .take_while(|&&b| b == b'\r' || b == b'\n')
         .count();
-    let start = byte + ends;
-    // The lines before it and its own: one piece more than line ends.
-    line_u32(bytes[..start].split(|&b| b == b'\n').count())
+    byte + ends
 }
 
 /// What reading a row found wrong: the message, and the column's header if

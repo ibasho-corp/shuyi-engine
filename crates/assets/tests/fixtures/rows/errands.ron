@@ -1,0 +1,4 @@
+[
+    (id: "sweeten", bring: {"honey": 2}, to: "moor", then: Some("season")),
+    (id: "season", bring: {"salt": 1, "flour": 3}, to: "bay", then: Some("sweeten")),
+]

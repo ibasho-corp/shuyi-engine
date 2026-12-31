@@ -2562,6 +2562,7 @@ dependencies = [
  "ron",
  "serde",
  "sha2",
+ "shuyi-assets",
  "shuyi-core",
  "shuyi-net",
  "shuyi-ui",

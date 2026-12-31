@@ -13,6 +13,7 @@ use crate::frame_png::Step;
 
 mod importers;
 mod refused;
+mod tables;
 
 include!("../../../ui/src/basic/template_files.rs");
 
@@ -55,7 +56,7 @@ type Data = BasicData<UiAction>;
 /// A screen that prints its text's subtitle and quits on Cancel.
 struct Hello;
 
-impl Screen<Data> for Hello {
+impl<T: std::fmt::Debug + 'static> Screen<BasicData<UiAction, T>> for Hello {
     fn name(&self) -> &'static str {
         "hello"
     }
@@ -64,7 +65,11 @@ impl Screen<Data> for Hello {
         Some(vec![UiAction::Cancel])
     }
 
-    fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+    fn update(
+        &mut self,
+        _: &mut Ctx<BasicData<UiAction, T>>,
+        input: &FrameInput<UiAction>,
+    ) -> Transition<BasicData<UiAction, T>> {
         if input.actions.contains(&UiAction::Cancel) {
             Transition::Quit
         } else {
@@ -72,7 +77,7 @@ impl Screen<Data> for Hello {
         }
     }
 
-    fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+    fn draw(&self, ctx: &Ctx<BasicData<UiAction, T>>, buf: &mut GlyphBuffer) {
         let text = ctx.palette.engine(shuyi_ui::frame::EngineColor::Text);
         let bg = ctx.palette.engine(shuyi_ui::frame::EngineColor::Background);
         buf.print(0, 0, ctx.text("title.subtitle"), text, bg);
