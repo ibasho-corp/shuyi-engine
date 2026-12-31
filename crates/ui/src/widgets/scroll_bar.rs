@@ -130,13 +130,8 @@ struct Drag {
     cell: i32,
     /// The thumb's cell the press began on.
     grab: i32,
-    /// The track's cell the press began on.
-    from: i32,
     /// The cells of the track.
     track: usize,
-    /// Whether the pointer has left the cell it pressed: until then the
-    /// list doesn't move.
-    moved: bool,
 }
 
 /// A scroll bar over `total` rows, `shown` of which show from the
@@ -325,29 +320,24 @@ impl ScrollBar {
             top: hit.rect.y - thumb.saturating_mul(cell),
             cell,
             grab,
-            from: thumb.saturating_add(grab),
             track,
-            moved: false,
         })
     }
 
     /// Moves the list with the thumb held, the pointer on the pixel row
     /// `y`.
     fn follow(&mut self, y: i32) {
-        let Some(mut drag) = self.drag else {
+        let Some(drag) = self.drag else {
             return;
         };
         let row = y.saturating_sub(drag.top).div_euclid(drag.cell);
-        drag.moved |= row != drag.from;
-        self.drag = Some(drag);
-        if drag.moved {
-            // Not held to the track: past its end, the first row is the
-            // last one, though the thumb may be at the end's cell already.
-            let thumb = usize::try_from(row.saturating_sub(drag.grab)).unwrap_or(0);
-            // A thumb already there keeps its row: many rows share a cell.
-            if thumb != self.thumb_at(drag.track) {
-                self.set_first(self.first_at(drag.track, thumb));
-            }
+        // Not held to the track: past its end, the first row is the last
+        // one, though the thumb may be at the end's cell already.
+        let thumb = usize::try_from(row.saturating_sub(drag.grab)).unwrap_or(0);
+        // A thumb already there keeps its row: many rows share a cell, and
+        // a press that hasn't moved moves nothing.
+        if thumb != self.thumb_at(drag.track) {
+            self.set_first(self.first_at(drag.track, thumb));
         }
     }
 }
