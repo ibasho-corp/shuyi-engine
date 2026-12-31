@@ -48,7 +48,7 @@ fn finished_ones_are_dropped() {
     let mut texts = one();
     texts.push(Floating::new(Label::Text("8".into()), at(0, 0), 20).lasting(30));
     texts.drop_finished(40);
-    assert_eq!(texts.len(), 2);
+    assert_eq!((texts.len(), texts.is_empty()), (2, false));
     texts.drop_finished(41);
     assert_eq!(texts.texts()[0].text, Label::Text("8".into()));
     texts.drop_finished(u32::MAX);

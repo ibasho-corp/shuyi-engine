@@ -246,10 +246,8 @@ fn blink(elapsed: u32, lasts: u32) -> bool {
 /// backgrounds are kept, and a picture over the glyphs still covers them.
 pub fn paint(palette: &Palette, views: &[FloatingView], buf: &mut GlyphBuffer) {
     let spec = buf.spec();
-    let (cell_w, cell_h) = (i32::from(spec.cell_w), i32::from(spec.cell_h));
-    if cell_w == 0 || cell_h == 0 {
-        return;
-    }
+    // A console of no pixels would divide by nothing.
+    let (cell_w, cell_h) = (i32::from(spec.cell_w).max(1), i32::from(spec.cell_h).max(1));
     for view in views.iter().filter(|view| view.shown) {
         let cells = buf.text_cells(&view.text);
         let left = view.x.saturating_sub(cells.saturating_mul(cell_w) / 2);
