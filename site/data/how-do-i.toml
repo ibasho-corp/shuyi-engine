@@ -56,7 +56,7 @@ ask = ["show text"]
 go = "learn/book/games-and-screens.md#text-by-key"
 
 [[row]]
-ask = ["translate my game", "translate text", "language file", "localize", "add a language"]
+ask = ["translate my game", "translate text", "translate", "translation", "language file", "localize", "localization", "add a language"]
 go = "learn/book/games-and-screens.md#add-a-language"
 
 [[row]]
