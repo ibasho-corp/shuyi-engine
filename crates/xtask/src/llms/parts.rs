@@ -221,19 +221,29 @@ fn text(row: &Row, held: &[Held], pieces: &BTreeMap<String, String>) -> String {
 }
 
 /// The `##` headings of `text`, those in code and in blockquotes aside:
-/// each one's anchor, and where its line starts.
+/// each one's anchor, and where its line starts. An anchor a heading of any
+/// level below the title had before gets `-1`, `-2`, as Zola gives it.
 fn headings(text: &str) -> Vec<(String, usize)> {
     let mut quotes = 0_usize;
     let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
     for (event, range) in Parser::new_ext(text, extensions()).into_offset_iter() {
         match event {
             Event::Start(Tag::BlockQuote(_)) => quotes += 1,
             Event::End(TagEnd::BlockQuote(_)) => quotes -= 1,
-            Event::Start(Tag::Heading {
-                level: HeadingLevel::H2,
-                ..
-            }) if quotes == 0 => {
-                out.push((slug(&text[range.clone()]), range.start));
+            Event::Start(Tag::Heading { level, .. })
+                if quotes == 0 && level != HeadingLevel::H1 =>
+            {
+                let base = slug(&text[range.clone()]);
+                let mut anchor = base.clone();
+                let mut count = 0;
+                while !seen.insert(anchor.clone()) {
+                    count += 1;
+                    anchor = format!("{base}-{count}");
+                }
+                if level == HeadingLevel::H2 {
+                    out.push((anchor, range.start));
+                }
             }
             _ => {}
         }

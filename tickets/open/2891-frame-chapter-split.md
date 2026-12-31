@@ -84,8 +84,10 @@ None.
   not, 4157 writes it in the new chapter.
 - **From 4413 (done):** `site/data/doc-parts.toml` cuts chapter 2 at *A
   picture the skin paints* and *Things that move* for the topic `pictures`.
-  Those two entries become the new chapter's one, and the entries of `frame`
-  after them go; `cargo xtask llms` fails until they do.
+  In `pictures`, those two become the new chapter's entry and
+  `book/frame-and-skins.md#writing-a-widget`, which keeps *Writing a widget*
+  and *Rows and columns* in that topic. In `frame`, the entry at *Seeing what
+  the game sees* goes. `cargo xtask llms` fails until the list is right.
 - `tools/book-budget.ron`: chapter 2's cap lowered to its new count
   (at most 3,300 words, from about 4,350), and a row for chapter 11.
 

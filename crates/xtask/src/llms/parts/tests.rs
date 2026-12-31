@@ -108,6 +108,16 @@ fn an_entry_that_names_nothing_fails() {
 }
 
 #[test]
+fn a_repeated_heading_is_cut_by_its_numbered_anchor() {
+    let text = "# T\n\n## Same\n\nA.\n\n### Same\n\nB.\n\n## Same\n\nC.\n";
+    let topics = topics(&[("a", &["p.md"]), ("b", &["p.md#same-2"])]);
+    let (parts, errors) = cut(&topics, &[held("p.md", text)]);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert!(parts[1].text.ends_with("---\n\n## Same\n\nC.\n"));
+    assert!(parts[0].text.ends_with("### Same\n\nB.\n"));
+}
+
+#[test]
 fn a_part_s_id_is_a_file_name_of_its_own() {
     let pages: &[&str] = &["long.md", "short.md"];
     for id in ["api", "A b", ""] {

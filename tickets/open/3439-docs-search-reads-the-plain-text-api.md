@@ -210,7 +210,7 @@ release.
       --check --release`.
 - [ ] A test fails when `crates/cli/api/` passes its size budget.
 - [ ] The site's `/api/<crate>.txt` has no derived trait impl, `--plain`'s
-      output is unchanged, and `llms.txt` gives each file's size and
+      output is unchanged, and `/llms/api.md` gives each file's size and
       doesn't say to read one whole.
 - [ ] When `crates/cli/api/` is out of date, `cargo xtask api-text
       --check` passes with a notice naming the crate, and with
@@ -224,7 +224,7 @@ release.
 ## Tests required
 
 - Unit: the items-only writer on a type with derived and hand-written
-  impls; `llms.txt`'s line for a crate; which queries read the API's
+  impls; `/llms/api.md`'s line for a crate; which queries read the API's
   index (`add_sprite`, `HitKind`, `Bundle`, `SH2203`, `play a sound`,
   `How do I move`), and the order of a mixed answer.
 - Unit: `api_chunks` on a small fixture copy (an item, its aliases);

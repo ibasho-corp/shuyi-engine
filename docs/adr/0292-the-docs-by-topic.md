@@ -8,7 +8,7 @@
 - **Supersedes:** ADR-0197 §2 (the margin), §3 (the budget of
   `llms-full.txt`)
 - **Amends:** ADR-0197 §1 (a page read by name has its line in its section's
-  twin, not in `llms.txt`), ADR-0291 §3 (its rule holds each topic and
+  twin, not in `llms.txt`); ADR-0291 §3 (its rule holds each topic and
   `llms.txt`, in place of `llms-full.txt`)
 - **Governs:** `crates/xtask/src/llms.rs`, `crates/xtask/src/llms/`,
   `site/data/doc-parts.toml`, `site/llms-header.md`

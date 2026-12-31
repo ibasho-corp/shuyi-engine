@@ -138,6 +138,26 @@ fn the_code_and_a_try_grow_the_topic_and_the_header_the_index() {
 }
 
 #[test]
+fn a_new_skill_s_page_is_the_branch_s_own() {
+    let repo = Repo::new("skill");
+    let skill = "---\nname: a\ndescription: A.\n---\n\n# A\n\nDo it.\n";
+    repo.write("skills/README.md", "# Skills\n");
+    repo.write("skills/a/SKILL.md", skill);
+    git(&repo.0, &["add", "."]);
+    let name = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+    git(&repo.0, &[&name[..], &["commit", "-qm", "s"]].concat());
+    git(&repo.0, &["branch", "-f", "main"]);
+    for n in 0..9 {
+        let folder = format!("skills/b{n}/SKILL.md");
+        repo.write(&folder, &skill.replace("name: a", &format!("name: b{n}")));
+    }
+    how_to::write_site(&repo.0, &repo.0.join("site")).unwrap();
+    let [before, now] = repo.sizes();
+    // "1 pages", and "10 pages".
+    assert_eq!(now, (before.0, before.1 + 1));
+}
+
+#[test]
 fn a_base_there_is_none_of_is_an_error() {
     let repo = Repo::new("nowhere");
     assert!(learn_at(&repo.0, "nowhere").is_err());

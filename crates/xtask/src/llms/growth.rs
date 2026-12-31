@@ -15,16 +15,17 @@ use super::{
 };
 use crate::context::thousands;
 use crate::text_budget::{self, Text, Tree, Verdict, Was};
-use crate::{adr_index, guides, pr_base, tries};
+use crate::{adr_index, guides, how_to, pr_base, tries};
 
 /// The folders the files are made from.
-const FOLDERS: [&str; 6] = [
+const FOLDERS: [&str; 7] = [
     "site/content/learn",
     SNIPPETS,
     "site/data",
     "site/tutorial",
     CODES,
     guides::GUIDES,
+    how_to::SKILLS,
 ];
 /// The problem codes' pages, which `site/errors.sh` puts in Learn.
 const CODES: &str = "crates/cli/errors";
@@ -32,9 +33,8 @@ const CODES: &str = "crates/cli/errors";
 const NAMED: usize = 3;
 
 /// Learn where the checkout at `root` left `base`, with the pages that are
-/// made and not kept in git: the guides and the problem codes from the
-/// base's own files, and the how-to pages, which no topic holds, as the
-/// checkout has them, for the links to them. And the start of `llms.txt`.
+/// made and not kept in git, the guides, the how-to pages and the problem
+/// codes, from the base's own files. And the start of `llms.txt`.
 pub fn learn_at(root: &Path, base: &str) -> Result<Tree, String> {
     let rev = pr_base::pr_base(root, base)?;
     let tree = Tree::at(root, &rev, &FOLDERS)?;
@@ -50,13 +50,14 @@ pub fn learn_at(root: &Path, base: &str) -> Result<Tree, String> {
             Ok(())
         }
     };
-    copy("how-to")?;
-    // Guides the base writes in a form this build can't read stay as the
+    // Pages the base writes in a form this build can't read stay as the
     // checkout has them.
-    if now.join("book/guides").is_dir()
-        && guides::write_site(tree.root(), &tree.root().join("site")).is_err()
-    {
+    let site = tree.root().join("site");
+    if now.join("book/guides").is_dir() && guides::write_site(tree.root(), &site).is_err() {
         copy("book/guides")?;
+    }
+    if now.join("how-to").is_dir() && how_to::write_site(tree.root(), &site).is_err() {
+        copy("how-to")?;
     }
     if let Ok(index) = fs::read_to_string(now.join("errors/_index.md")) {
         write_codes(&tree.root().join(CODES), &before.join("errors"), &index)

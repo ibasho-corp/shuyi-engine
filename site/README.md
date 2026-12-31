@@ -742,7 +742,8 @@ the shape of <https://llmstxt.org/>:
   [ADR-0292](../docs/adr/0292-the-docs-by-topic.md)), a file for each part
   of [`data/doc-parts.toml`](data/doc-parts.toml), whose header says how a
   part names a page or a page's sections. **A new page of Learn joins a part
-  there**, or the tool fails, naming the file. A PR that grows a part, or
+  there**, unless `llms-full.txt` leaves it out or only lists it (a step of a
+  project, a guide, a how-to page, a problem code, a page for a newcomer), or the tool fails, naming the file. A PR that grows a part, or
   `llms.txt`, past its cap fails, naming what it grew; any other PR and
   `main` are warned (ADR-0291). Shorten its pages, or move a page or a
   section to another part;
