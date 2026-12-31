@@ -143,6 +143,14 @@ over all targets and features, `lint` and `rustfmt --check` of both
 `crates/cli/schemas/versions.json` gains a line here, as in other open
 pull requests: whichever lands second makes the fingerprint line again.
 
+CI's `coverage` job failed twice on a torn profile. The likely cause,
+not reproduced here: the test's builds of a made game inherited the
+coverage run's variables and wrote into its profiles. The test now takes
+them off (`without_coverage`, `crates/cli/tests/it/main.rs`).
+
+Guard: `a_build_of_a_tests_own_takes_nothing_of_a_coverage_run` holds the
+variables taken off; nothing finds a new test that builds without it.
+
 Book: none, the book's box pusher keeps its rules in its game crate on
 purpose (`shuyi-stage-grid` says why), and `add rules` changes no chapter.
 

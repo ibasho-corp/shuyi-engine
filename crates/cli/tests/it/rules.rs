@@ -8,12 +8,31 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use shuyi_cli::contract::add::{AddInput, AddOutput, add};
-use shuyi_cli::contract::lint::{LintInput, ThisMachine, lint};
+use shuyi_cli::contract::lint::{Cargo, LintInput, Ran, lint};
 use shuyi_cli::contract::new::{Engine, NewInput, new};
 use shuyi_cli::contract::{Answer, codes};
 use shuyi_cli::project::Project;
 
-use crate::scratch;
+use crate::{scratch, without_coverage};
+
+/// Cargo for a made game, built as its player builds it: see
+/// [`without_coverage`].
+struct OwnBuild;
+
+impl Cargo for OwnBuild {
+    fn run(&self, root: &Path, args: &[&str]) -> Result<Ran, String> {
+        let mut command = shuyi_cli::cargo_command();
+        command.args(args).current_dir(root);
+        let out = without_coverage(&mut command)
+            .output()
+            .map_err(|e| e.to_string())?;
+        let mut ran = Ran::default();
+        ran.success = out.status.success();
+        ran.stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        ran.stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        Ok(ran)
+    }
+}
 
 /// A game made by `new` from `template` in `root/game`, on this engine.
 fn game(root: &Path, template: &str) -> Project {
@@ -103,18 +122,11 @@ fn a_blank_game_gets_the_grid_parts_fence_and_passes_it() {
     assert!(!again.result.as_ref().expect("a result").changed);
     assert_eq!(files(&blank.root), after);
 
-    let tested = shuyi_cli::cargo_command()
-        .args(["test", "-p", "game-rules"])
-        .current_dir(&blank.root)
-        .output()
+    let tested = OwnBuild
+        .run(&blank.root, &["test", "-p", "game-rules"])
         .expect("cargo test runs");
-    assert!(
-        tested.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&tested.stdout),
-        String::from_utf8_lossy(&tested.stderr)
-    );
-    let clean = lint(&ThisMachine, &loaded, &LintInput::default());
+    assert!(tested.success, "{}{}", tested.stdout, tested.stderr);
+    let clean = lint(&OwnBuild, &loaded, &LintInput::default());
     assert!(clean.ok, "{clean:?}");
     assert!(
         !clean.limits.iter().any(|l| l.contains("rules")),
@@ -131,7 +143,7 @@ fn a_blank_game_gets_the_grid_parts_fence_and_passes_it() {
              std::collections::HashMap::<u8, u8>::new().len() as f64\n}}\n"
         ),
     );
-    let fenced = lint(&ThisMachine, &loaded, &LintInput::default());
+    let fenced = lint(&OwnBuild, &loaded, &LintInput::default());
     assert!(!fenced.ok, "{fenced:?}");
     let found = format!("{:?}", fenced.result);
     assert!(found.contains("HashMap"), "{found}");
