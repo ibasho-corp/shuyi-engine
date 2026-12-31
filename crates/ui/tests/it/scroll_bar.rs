@@ -88,7 +88,9 @@ fn with_bar() -> Harness<Toy> {
 
 /// The list's focus and first row shown.
 fn list(h: &Harness<Toy>) -> (usize, usize) {
-    let screen = h.screen::<Shop>().expect("the list's screen");
+    let screen = h
+        .screen::<Shop>()
+        .unwrap_or_else(|| panic!("not the list's screen"));
     (screen.list.focus(), screen.list.first_shown())
 }
 

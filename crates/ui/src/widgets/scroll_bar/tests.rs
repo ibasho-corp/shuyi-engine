@@ -236,7 +236,7 @@ fn the_thumb_says_when_it_is_hovered_and_held() {
 fn a_bar_whose_rows_all_show_is_a_track_alone_that_takes_nothing() {
     let mut b = bar(10, 10);
     let buf = painted(&b, COLUMN);
-    assert!(buf.hits().is_empty());
+    assert_eq!(buf.hits(), []);
     let cells: String = (0..10)
         .filter_map(|row| buf.get(2, 1 + row))
         .map(|c| c.glyph)
@@ -247,6 +247,7 @@ fn a_bar_whose_rows_all_show_is_a_track_alone_that_takes_nothing() {
 
 #[test]
 fn the_hits_say_their_parts_top_to_bottom() {
+    use ScrollPart::{Above, Below, Down, Thumb, Up};
     let b = bar(100, 10).with_first(45);
     let buf = painted(&b, COLUMN);
     let parts: Vec<_> = buf
@@ -258,7 +259,6 @@ fn the_hits_say_their_parts_top_to_bottom() {
             (part, h.rect.y / 16, h.rect.h / 16)
         })
         .collect();
-    use ScrollPart::{Above, Below, Down, Thumb, Up};
     let expected = [
         (Up, 1, 1),
         (Above, 2, 4),
@@ -309,38 +309,36 @@ fn the_thumb_takes_the_roles_of_its_state() {
 
 #[test]
 fn as_a_widget_it_measures_its_column_and_answers_the_pointer_alone() {
-    let mut c = ctx();
-    let mut b = bar(100, 10);
-    let widget: &mut dyn Widget<crate::toy::Toy> = &mut b;
+    let mut toy = ctx();
+    let mut column = bar(100, 10);
+    let widget: &mut dyn Widget<crate::toy::Toy> = &mut column;
     assert_eq!(widget.kind(), "scroll_bar");
     assert_eq!(widget.key(), KEY);
     let room = Size { w: 9, h: 10 };
-    assert_eq!(widget.measure(&c, room), Size { w: 1, h: 10 });
+    assert_eq!(widget.measure(&toy, room), Size { w: 1, h: 10 });
     let low = Size { w: 9, h: 1 };
-    assert_eq!(widget.measure(&c, low), Size { w: 1, h: 3 });
+    assert_eq!(widget.measure(&toy, low), Size { w: 1, h: 3 });
 
     let action = shuyi_assets::keymap::sample::Action::CursorDown;
     let keys = WidgetInput::new(Some(action), None);
-    assert_eq!(widget.handle(&mut c, &keys), Handled::Unused);
-    assert!(widget.keeps().is_empty());
+    assert_eq!(widget.handle(&mut toy, &keys), Handled::Unused);
+    assert_eq!(widget.keeps(), []);
 
-    let mut buf = frame(&c);
-    widget.paint(&PaintCtx::new(&c, COLUMN), &mut buf);
-    let (x, y) = at(9);
-    let mut p = PointerInput::at(x, y);
-    p.over = buf.hit_at(x, y);
-    let still = WidgetInput::new(None, Some(&p));
-    assert_eq!(widget.handle(&mut c, &still), Handled::Unused);
-    p.pressed = true;
-    let click = WidgetInput::new(None, Some(&p));
+    let mut buf = frame(&toy);
+    widget.paint(&PaintCtx::new(&toy, COLUMN), &mut buf);
+    let mut down = PointerInput::at(at(9).0, at(9).1);
+    down.over = buf.hit_at(down.at.0, down.at.1);
+    let still = WidgetInput::new(None, Some(&down));
+    assert_eq!(widget.handle(&mut toy, &still), Handled::Unused);
+    down.pressed = true;
+    let click = WidgetInput::new(None, Some(&down));
     let changed = Handled::Event(WidgetEvent::Changed);
-    assert_eq!(widget.handle(&mut c, &click), changed);
-    let (x, y) = at(0);
-    let mut top = PointerInput::at(x, y);
-    top.over = buf.hit_at(x, y);
+    assert_eq!(widget.handle(&mut toy, &click), changed);
+    let mut top = PointerInput::at(at(0).0, at(0).1);
+    top.over = buf.hit_at(top.at.0, top.at.1);
     top.released = true;
     let release = WidgetInput::new(None, Some(&top));
-    assert_eq!(widget.handle(&mut c, &release), Handled::Used);
+    assert_eq!(widget.handle(&mut toy, &release), Handled::Used);
 }
 
 /// What the pointer does in the property below.
