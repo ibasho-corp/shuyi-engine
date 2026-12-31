@@ -26,9 +26,9 @@ largest `SKILL.md` of a new grid game at 23,100 bytes
 modules', and dialogue is no module.
 
 So `cargo xtask check-context --game`, a step of CI's `checks` job
-(`.github/workflows/ci.yml:329`), should fail on this tree. A size over its
-cap is an error whether or not the branch touched the file (`check_cap`,
-`crates/xtask/src/context.rs:142`). This was read from the code, not run.
+(`.github/workflows/ci.yml:329`), should warn on this tree: since 3989, a size
+over its cap is an error only on a branch that grew the text (`check_cap`,
+`crates/xtask/src/context.rs`). This was read from the code, not run.
 **The worker confirms it first**, from `main`'s last `checks` job or by
 running the command.
 
