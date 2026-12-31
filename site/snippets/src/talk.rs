@@ -97,17 +97,57 @@ mod tests {
 
     const RAIN: &str = "@scene rain\n> Rain.\n> Thunder.\n> Quiet.\n@end\n";
 
+    fn start(ctx: &mut Ctx<Data>) -> Reading {
+        let (scenes, _) = parse_dlg::<NoDirective>("rain.dlg", RAIN);
+        let player = DialoguePlayer::new(&scenes[0].scene, Plain, &Present::Everyone);
+        Reading::new(ctx, player)
+    }
+
+    /// The page in the text box.
     fn text(reading: &Reading) -> String {
-        reading.player.current().text.unwrap_or_default().into()
+        reading.text.page_lines().join(" ")
+    }
+
+    #[test]
+    fn confirm_shows_the_whole_page_then_the_next_line() {
+        let mut h = game().harness();
+        let ctx = h.ctx_mut();
+        let mut reading = start(ctx);
+        assert_eq!(text(&reading), "Rain.");
+        let press = |action| FrameInput::new(vec![action], 0.0, vec![]);
+        reading.update(ctx, &press(UiAction::Cancel), false);
+        assert!(!reading.text.is_revealed(), "another action does nothing");
+        reading.update(ctx, &press(UiAction::Confirm), false);
+        assert!(reading.text.is_revealed());
+        assert_eq!(text(&reading), "Rain.");
+        reading.update(ctx, &press(UiAction::Confirm), false);
+        assert_eq!(text(&reading), "Thunder.");
+    }
+
+    #[test]
+    fn a_page_waits_while_its_voice_sounds() {
+        let mut h = game().harness();
+        let mut reading = start(h.ctx_mut());
+        // As if the line had a clip: this game has none.
+        reading.clip = Some(VoiceClip::asked());
+        let line = reading.player.line().cloned();
+        let idle = FrameInput::new(vec![], 0.25, vec![]);
+        // Still "Rain." after four seconds of voice, then on once it ends.
+        for (sounding, frames, page) in [(line.as_ref(), 16, "Rain."), (None, 2, "Thunder.")] {
+            let game = h.app_mut().game_mut().unwrap();
+            game.set_voice_playing(sounding);
+            for _ in 0..frames {
+                reading.update(h.ctx_mut(), &idle, true);
+            }
+            assert_eq!(text(&reading), page);
+        }
     }
 
     #[test]
     fn a_talk_reads_on_by_itself_and_goes_back_in_its_log() {
-        let (scenes, _) = parse_dlg::<NoDirective>("rain.dlg", RAIN);
-        let player = DialoguePlayer::new(&scenes[0].scene, Plain, &Present::Everyone);
         let mut h = game().harness();
         let ctx = h.ctx_mut();
-        let mut reading = Reading::new(ctx, player);
+        let mut reading = start(ctx);
         let idle = FrameInput::new(vec![], 0.25, vec![]);
 
         for _ in 0..40 {

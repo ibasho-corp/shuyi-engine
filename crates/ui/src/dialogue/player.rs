@@ -494,11 +494,10 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
                 break;
             }
             player.advance();
-            match player.text_box_line() {
-                Some(line) => lines.push(line.clone()),
-                None if player.is_choosing() => {}
-                None => break,
+            if player.is_finished() {
+                break;
             }
+            lines.extend(player.text_box_line().cloned());
         }
         lines
     }
