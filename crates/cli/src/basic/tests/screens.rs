@@ -46,6 +46,9 @@ static BARE: &[(&str, &[u8])] = &[
 
 type Toy = Ctx<BasicData<UiAction>>;
 
+/// The toy's list of its screens.
+type ToyScreens = fn(&mut Toy) -> Vec<Box<dyn Screen<BasicData<UiAction>>>>;
+
 /// A screen that draws what its function says.
 struct Page(&'static str, fn(&Toy) -> String);
 
@@ -86,7 +89,7 @@ fn help(ctx: &Toy) -> String {
 
 fn pages(
     files: &'static [(&'static str, &'static [u8])],
-    screens: fn(&mut Toy) -> Vec<Box<dyn Screen<BasicData<UiAction>>>>,
+    screens: ToyScreens,
 ) -> Answer<CheckOutput> {
     let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
     let game =

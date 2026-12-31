@@ -162,6 +162,12 @@ impl<'a> DrawnScreen<'a> {
 /// ([`draw_each_screen`]).
 const AS_MADE: &str = "as the screens are made";
 
+/// Makes every screen a game lists on a context.
+type Listed<'a, G> = dyn Fn(&mut Ctx<G>) -> Vec<Box<dyn Screen<G>>> + 'a;
+
+/// Makes the game showing a screen.
+type ShownAt<'a, G> = dyn Fn(Ctx<G>, Box<dyn Screen<G>>) -> Result<Game<G>, String> + 'a;
+
 /// Draws each screen `screens` makes, once, and hands it to `each`: what a
 /// game's [`GameTools::draw_screens`] is made of. Each screen is made on a
 /// context of its own from `ctx`, which `game` turns into the game showing
@@ -170,8 +176,8 @@ const AS_MADE: &str = "as the screens are made";
 /// "as the screens are made". An error (of `ctx` or of `game`) stops it.
 pub fn draw_each_screen<G: GameData>(
     ctx: &mut dyn FnMut() -> Result<Ctx<G>, String>,
-    screens: &dyn Fn(&mut Ctx<G>) -> Vec<Box<dyn Screen<G>>>,
-    game: &dyn Fn(Ctx<G>, Box<dyn Screen<G>>) -> Result<Game<G>, String>,
+    screens: &Listed<'_, G>,
+    game: &ShownAt<'_, G>,
     each: &mut dyn FnMut(DrawnScreen<'_>),
 ) -> Result<(), String> {
     for at in 0.. {

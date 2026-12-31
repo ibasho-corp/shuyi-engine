@@ -79,7 +79,7 @@ impl<G: GameData> Ctx<G> {
     /// was called.
     pub fn take_text_faults(&mut self) -> Vec<TextFault> {
         let found = self.faults.get_mut().as_mut();
-        found.map(core::mem::take).unwrap_or_default()
+        found.map_or_else(Vec::new, core::mem::take)
     }
 
     /// Whether faults are collected.

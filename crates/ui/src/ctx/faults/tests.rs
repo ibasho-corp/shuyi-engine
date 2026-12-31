@@ -112,7 +112,7 @@ fn nothing_is_collected_until_asked_and_the_text_is_the_same() {
         );
     }
     assert_eq!(off.take_text_faults(), Vec::new());
-    assert!(!on.take_text_faults().is_empty());
+    assert_ne!(on.take_text_faults(), Vec::new());
 }
 
 #[test]
@@ -121,14 +121,10 @@ fn the_missing_key_message_is_written_once() {
     fn sources(dir: &std::path::Path, found: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).expect("a folder") {
             let path = entry.expect("an entry").path();
-            let name = path
-                .file_name()
-                .expect("a name")
-                .to_string_lossy()
-                .into_owned();
-            if path.is_dir() && name != "tests" {
+            let stem = path.file_stem().expect("a name").to_string_lossy();
+            if path.is_dir() && stem != "tests" {
                 sources(&path, found);
-            } else if name.ends_with(".rs") && !name.ends_with("tests.rs") {
+            } else if path.extension().is_some_and(|e| e == "rs") && !stem.ends_with("tests") {
                 found.push(std::fs::read_to_string(&path).expect("a source"));
             }
         }
