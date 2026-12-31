@@ -145,7 +145,7 @@ colours or the frame's text.
    `h.set_wall_time(WallTime(ms))`: set one, write the save, set a later
    one, then load. Test the limit and a clock set back (0 seconds) too.
    A turn game whose time moves by itself sends it with
-   `shuyi::ui::TimedTurns` and `ctx.work_time()`: in the Harness, steps
+   `shuyi::ui::timed_turns::TimedTurns` and `ctx.work_time()`: in the Harness, steps
    owed go one slice a frame. End its test with `check_record`.
 
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify

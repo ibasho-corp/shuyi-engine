@@ -318,10 +318,7 @@ impl<R: TurnRules> TimedTurns<R> {
     /// played for months takes it whenever it keeps its state, which the
     /// commands after it start from.
     pub fn take_record(&mut self) -> Vec<R::Command> {
-        self.record
-            .as_mut()
-            .map(core::mem::take)
-            .unwrap_or_default()
+        self.record.as_mut().map_or_default(core::mem::take)
     }
 
     /// In a build with debug assertions, checks that the record replayed

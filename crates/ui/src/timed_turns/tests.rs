@@ -176,7 +176,7 @@ fn a_record_taken_goes_on_empty_and_none_is_kept_until_asked() {
     run(&mut time, &mut bed, 3, WorkTime::none());
     let kept = bed.clone();
     assert_eq!(time.take_record(), [Command::Advance(3)]);
-    assert!(time.record().is_empty());
+    assert_eq!(time.record(), []);
     run(&mut time, &mut bed, 2, WorkTime::none());
     assert_eq!(time.record(), [Command::Advance(2)]);
     time.check_record(&kept, &bed);
@@ -184,7 +184,8 @@ fn a_record_taken_goes_on_empty_and_none_is_kept_until_asked() {
     let mut unrecorded = TimedTurns::<Bed>::new(Command::Advance, merge);
     run(&mut unrecorded, &mut bed, 2, WorkTime::none());
     let _ = unrecorded.send(Command::Plant, |command| bed.apply(command));
-    assert!(unrecorded.record().is_empty() && unrecorded.take_record().is_empty());
+    assert_eq!(unrecorded.record(), []);
+    assert_eq!(unrecorded.take_record(), []);
 }
 
 #[test]

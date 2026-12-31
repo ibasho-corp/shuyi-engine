@@ -204,37 +204,35 @@ and replay with it:
 
 A turn game advances them by one where its turn ends, in `apply`. A real-time game
 advances them by one in each step, stepping its rules once for each of `input.ticks()`,
-so a timer fires on the same step at 30 and at 60 frames a second. `input.dt()` is the
-seconds since the last frame, for what only looks, such as a glide or a blink: a rule
-timed by it would change with the frame rate, and replays would stop agreeing.
+so a timer fires on the same step at 30 and at 60 frames a second. `input.dt()`, the
+seconds since the last frame, is for what only looks, such as a glide: a rule timed by it
+would change with the frame rate.
 
 ### A turn game driven by time
 
-In an idle or a management game, time moves by itself. Its screen keeps a `TimedTurns`
-(`shuyi::ui`): `update` sends the rules one command a frame, such as `Advance(steps)`,
-and `send` the player's between. `owe(steps)` catches up on hours at once in slices, over
-several frames, and `catching_up()` gives the progress for a bar. Its docs have an example.
+In an idle game, time moves by itself: the screen keeps a `TimedTurns`
+(`shuyi::ui::timed_turns`), whose `update` sends one advance command a frame, between
+the player's. `owe(steps)` spends hours in slices over several frames.
 
 ## Rules in fixed steps
 
-A real-time game's rules implement `shuyi_core::TickSim` instead of `TurnRules`.
+A real-time game's rules implement `shuyi_core::TickSim`, not `TurnRules`.
 There are no commands: each step gets a `TickInput`, what each player pressed, held
-and let go of since the last step, and answers with what happened. Here a bee flies
+and let go of since the last, and answers with what happened. Here a bee flies
 over the garden while Left or Right is held, a plot every 10 steps:
 
 {{ snippet(file="src/rules.rs", anchor="tick") }}
 
 `ActionId(2)` is an action by its place in the game's list of actions,
-counting from 0: the rules name actions that way, so they need nothing but the
-engine's core.
+counting from 0, so the rules need nothing but the engine's core.
 
 {% newcomer(to="programming", topic="comparing two true-or-false values") %}
 `left == right` is true when neither is held, and when both are.
 {% end %}
 
-The contract is `TurnRules`' first one: the same state and input always give the same
-events and the same new state. Events are also the only way out of a step: a sound or
-a picture comes from what `step` returns, never from inside it.
+As in `TurnRules`, the same state and input always give the same events and the same new
+state. Events are the only way out of a step: a sound comes from what `step` returns,
+never from inside it.
 
 A screen doesn't step the rules itself. It keeps a `TickDriver` (`shuyi::ui::tick`), and
 its `update` calls `driver.update(&mut self.bee, input)` with the frame's input. The
@@ -263,9 +261,8 @@ plays, and `tick::replay` plays it again, giving the state's hash after each ste
 `vec![UiAction::Right]` is the list of actions held in each of those frames.
 {% end %}
 
-The record holds what each step saw, after the driver handed out the presses, so it
-replays the same whatever frame rate made it. A record from another build is refused,
-naming what differs: a new version of the rules may step the same inputs differently.
+The record holds what each step saw, so it replays the same whatever frame rate made it.
+A record from another build is refused, naming what differs.
 
 ## Positions and angles
 
