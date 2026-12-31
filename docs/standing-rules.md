@@ -66,6 +66,7 @@ The engine and Visions of Shuyi.
 - [`D-2026-12-21.2`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): quad-snd goes before 0.1.0.
 - [`D-2026-12-21.6`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Visions of Shuyi has no Intel Mac build.
 - [`D-2026-12-24.3`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): No page a reader of the engine sees names the game until it is out.
+- [`D-2026-12-30.5`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): A game's request for Playdate work is questioned too.
 
 ## parking
 
@@ -185,6 +186,7 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
 - [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
 - [`D-2026-12-21.8`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): The ECS is for 0.2.0.
+- [`D-2026-12-30.6`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Translation is in 0.2.0.
 
 ## examples
 
@@ -233,7 +235,7 @@ The systems a game is exported to.
 - [`D-2026-10-20.2`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): Steam goes under it, behind the `steam` feature
 - [`D-2026-10-20.3`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): What stays the game's
 - [`D-2026-11-08.5`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 1
-- [`D-2026-11-08.6`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 2
+- [`D-2026-11-08.6`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 2 (narrowed by [`D-2026-12-30.4`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far))
 - [`D-2026-11-08.7`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 3
 - [`D-2026-11-08.8`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): A tier orders the targets; it doesn't unpark any.
 - [`D-2026-11-24.9`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The Steam Deck is a follow-up
@@ -245,6 +247,9 @@ The systems a game is exported to.
 - [`D-2026-12-03.5`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A Linux package needs `libasound.so.2` to start.
 - [`D-2026-12-03.6`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A player without it is told so, in words.
 - [`D-2026-12-21.6`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Visions of Shuyi has no Intel Mac build.
+- [`D-2026-12-30.4`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): The Playdate ships later than the releases lined up so far, unless a game requests it.
+- [`D-2026-12-30.5`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): A game's request for Playdate work is questioned too.
+- [`D-2026-12-30.7`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Phones are in 0.3.0.
 
 ## platform
 
@@ -583,6 +588,9 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-26.1`](decisions.md#2026-12-26-3052-counts-as-a-fix-so-the-next-release-is-011): The next release is 0.1.1, with 3052 counted as a fix.
 - [`D-2026-12-26.2`](decisions.md#2026-12-26-3052-counts-as-a-fix-so-the-next-release-is-011): What a release's number says is a general rule.
 - [`D-2026-12-27.1`](decisions.md#2026-12-27-the-online-play-fix-joins-011): 2654 is in 0.1.1, and the release (4727) waits for it.
+- [`D-2026-12-30.4`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): The Playdate ships later than the releases lined up so far, unless a game requests it.
+- [`D-2026-12-30.6`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Translation is in 0.2.0.
+- [`D-2026-12-30.7`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Phones are in 0.3.0.
 
 ## security
 

@@ -12,6 +12,7 @@
 - **Extended by [ADR-0036](0036-the-short-path-ready-made-parts-beside-the-long-form.md):** (the format registry)
 - **Extended by [ADR-0057](0057-import-settings-a-meta-file-beside-a-file-and-folder-defaults-typed-sections-the-nearest-wins.md):** §5 (import settings per file and per folder, beside the game-wide choices)
 - **Extended by [ADR-0180](0180-a-games-own-tables-in-json-and-csv.md):** §7 (what is standard: a game's own data table)
+- **Extended by [ADR-0270](0270-tables-of-rows-keyed-by-id.md):** (a kind made of several files)
 <!-- /changed-by -->
 
 ## Context

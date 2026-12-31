@@ -1932,7 +1932,7 @@ the engine's words. None changes what the game gets.
 | 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame, with hours at once spread over frames |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
-| 3848 | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
+| 3848 (done) | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
@@ -2108,7 +2108,7 @@ pin moves past its engine ticket:
 | 3202 | A sprite-test debug screen | game#1212 |
 | 3203 | The grid kit's skins paint edge arrows and a range outline | game#1213 |
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
-| 3205 | A how-many question widget | game#1215 |
+| 3205 (done) | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
 | 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
@@ -2116,7 +2116,7 @@ pin moves past its engine ticket:
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
 | 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
-| 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
+| 2578 (done) | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
 | 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
 | 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
