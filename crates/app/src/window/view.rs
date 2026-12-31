@@ -4,10 +4,18 @@
 //! camera the window is drawn with, asks here, never macroquad's
 //! `screen_width`, `screen_height` and `set_default_camera`.
 
+// The backend's `unsafe` (game ADR-0034): macroquad's clip is only
+// reachable through `get_internal_gl`.
+#![allow(unsafe_code)]
+
 use macroquad::camera::{set_camera, set_default_camera};
+use macroquad::color::Color;
 use macroquad::math::Mat4;
 use macroquad::miniquad;
-use macroquad::window::{screen_dpi_scale, screen_height, screen_width};
+use macroquad::shapes::draw_rectangle;
+use macroquad::window::{
+    clear_background, get_internal_gl, screen_dpi_scale, screen_height, screen_width,
+};
 
 use crate::render::viewport_camera;
 
@@ -46,7 +54,9 @@ pub(crate) fn matrix() -> Mat4 {
 }
 
 /// Sets the camera the window is drawn with: macroquad's default one, or
-/// its view on the screen's pixels alone.
+/// its view on the screen's pixels alone. macroquad then clips to the
+/// window's size as miniquad rounds it, a row short of the screen at 175 %,
+/// so the clip is set too, for the rest of the frame.
 pub(crate) fn set_window_camera() {
     match filled() {
         None => set_default_camera(),
@@ -54,7 +64,26 @@ pub(crate) fn set_window_camera() {
             #[allow(clippy::cast_possible_truncation)] // whole pixels
             let viewport = (0, 0, w as i32, h as i32);
             set_camera(&viewport_camera(size(), viewport, None));
+            // macroquad counts a clip's rows from the top of miniquad's
+            // height: this one starts at the window's bottom row.
+            #[allow(clippy::cast_possible_truncation)] // whole pixels
+            let top = (miniquad::window::screen_size().1 - h) as i32;
+            // SAFETY: called on macroquad's thread, within a frame, and the
+            // reference is dropped at once.
+            unsafe { get_internal_gl() }
+                .quad_gl
+                .scissor(Some((0, top, viewport.2, viewport.3)));
         }
+    }
+}
+
+/// Clears the window to `color`. macroquad's clear leaves out the rows
+/// miniquad rounds off, so they are painted.
+pub(crate) fn clear(color: Color) {
+    clear_background(color);
+    if filled().is_some() {
+        let (w, h) = size();
+        draw_rectangle(0.0, 0.0, w, h, color);
     }
 }
 

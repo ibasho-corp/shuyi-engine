@@ -24,11 +24,17 @@
 // the window's rectangles and style, and set its rectangle and region.
 #![allow(unsafe_code)]
 
-use winapi::shared::windef::{HWND, RECT};
+use std::sync::atomic::{AtomicPtr, Ordering};
+
+use winapi::shared::minwindef::{LPARAM, LRESULT, WPARAM};
+use winapi::shared::windef::{HHOOK__, HWND, RECT};
+use winapi::um::processthreadsapi::GetCurrentThreadId;
 use winapi::um::wingdi::{CreateRectRgn, DeleteObject};
 use winapi::um::winuser::{
-    GWL_STYLE, GetClientRect, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic,
-    SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, SetWindowRgn, WS_POPUP,
+    CBT_CREATEWNDW, CallNextHookEx, GWL_STYLE, GetClientRect, GetSystemMetrics, GetWindowLongPtrW,
+    GetWindowRect, HCBT_CREATEWND, IsIconic, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SetWindowRgn, SetWindowsHookExW, UnhookWindowsHookEx,
+    WH_CBT, WINDOWPOS, WS_POPUP,
 };
 
 /// How many columns the window that fills the screen has past the screen's
@@ -128,6 +134,75 @@ pub(crate) fn filled() -> Option<(i32, i32)> {
     picture(style_of(hwnd), (client.w, client.h), screen())
 }
 
+/// The hook of [`open_composed`], null when there is none.
+static OPENING: AtomicPtr<HHOOK__> = AtomicPtr::new(std::ptr::null_mut());
+
+/// Makes the window miniquad is about to open on this thread, which fills
+/// the screen, one that stays composed from the start: a driver takes a
+/// window of exactly the screen before the first frame, where [`Composed`]
+/// first sees it. Windows hands a hook a window's first rectangle to
+/// change (`HCBT_CREATEWND`).
+pub(crate) fn open_composed() {
+    // SAFETY: `opening` is a hook procedure of this program, for this
+    // thread alone, and it takes itself off.
+    let hook = unsafe {
+        SetWindowsHookExW(
+            WH_CBT,
+            Some(opening),
+            std::ptr::null_mut(),
+            GetCurrentThreadId(),
+        )
+    };
+    OPENING.store(hook, Ordering::Relaxed);
+}
+
+/// [`open_composed`]'s hook: widens the first window made that fills the
+/// screen, and takes itself off.
+unsafe extern "system" fn opening(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HCBT_CREATEWND {
+        // SAFETY: for this code Windows passes a `CBT_CREATEWNDW` whose
+        // `CREATESTRUCTW` the hook may change.
+        let made = unsafe { &mut *(*(lparam as *const CBT_CREATEWNDW)).lpcs };
+        let screen = screen();
+        let window = Area {
+            x: screen.x,
+            y: screen.y,
+            w: made.cx,
+            h: made.cy,
+        };
+        let to = mended(made.style.cast_unsigned(), window, screen);
+        if let Some(to) = to.filter(|_| window == screen) {
+            (made.x, made.y, made.cx, made.cy) = (to.x, to.y, to.w, to.h);
+            let hook = OPENING.swap(std::ptr::null_mut(), Ordering::Relaxed);
+            // SAFETY: the hook set in `open_composed`, taken off once.
+            unsafe { UnhookWindowsHookEx(hook) };
+            return 0;
+        }
+    }
+    // SAFETY: what this hook was handed, passed on.
+    unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) }
+}
+
+/// Before Windows moves or sizes `hwnd` to `to`: a window about to be made
+/// exactly the screen is made wider instead. miniquad sets that size at
+/// each change of mode, and again after a start in full screen, and a
+/// driver takes the window if a slow frame (the game loading) follows.
+pub(crate) fn moving(hwnd: HWND, to: &mut WINDOWPOS) {
+    let asked = Area {
+        x: to.x,
+        y: to.y,
+        w: to.cx,
+        h: to.cy,
+    };
+    let screen = screen();
+    if to.flags & (SWP_NOSIZE | SWP_NOMOVE) == 0
+        && asked == screen
+        && let Some(wider) = mended(style_of(hwnd), asked, screen)
+    {
+        to.cx = wider.w;
+    }
+}
+
 /// Keeps the window that fills the screen in the desktop's composition.
 #[derive(Debug, Default)]
 pub(crate) struct Composed {
@@ -139,12 +214,15 @@ impl Composed {
     /// Makes a window that fills the screen exactly the one that stays
     /// composed, and takes the region off one that no longer fills it.
     /// Asked before each frame is drawn, since miniquad carries a change of
-    /// mode out later than it is asked, just before the next frame: so no
-    /// frame is shown in a window the driver would take.
+    /// mode out later than it is asked, just before the next frame.
     pub(crate) fn keep(&mut self) {
-        let Some(hwnd) = crate::drops::miniquad_window() else {
-            return;
-        };
+        if let Some(hwnd) = crate::drops::miniquad_window() {
+            self.keep_window(hwnd);
+        }
+    }
+
+    /// [`keep`](Self::keep) on `hwnd`.
+    fn keep_window(&mut self, hwnd: HWND) {
         // SAFETY: `hwnd` is a live window of this thread.
         if unsafe { IsIconic(hwnd) } != 0 {
             return;
@@ -157,10 +235,14 @@ impl Composed {
             }
             return;
         }
-        let window = read(hwnd, GetWindowRect);
-        let Some(to) = window.and_then(|window| mended(style, window, screen)) else {
+        let Some(window) = read(hwnd, GetWindowRect) else {
             return;
         };
+        let to = mended(style, window, screen);
+        if to.is_none() && self.cut {
+            return;
+        }
+        let to = to.unwrap_or(window);
         // SAFETY: as above. The system owns the region once it is set, and
         // it is deleted here if it wasn't.
         unsafe {
@@ -177,7 +259,10 @@ impl Composed {
 
 #[cfg(test)]
 mod tests {
-    use winapi::um::winuser::{WS_CAPTION, WS_SYSMENU, WS_VISIBLE};
+    use winapi::um::winuser::{
+        CreateWindowExW, DestroyWindow, GetWindowRgnBox, SetWindowLongPtrW, WS_CAPTION, WS_SYSMENU,
+        WS_VISIBLE,
+    };
 
     use super::*;
 
@@ -238,5 +323,76 @@ mod tests {
         let screen = SCREENS[0];
         assert_eq!(picture(FULL, (800, 600), screen), None);
         assert_eq!(picture(WINDOWED, (2562, 1600), screen), None);
+    }
+
+    /// The size of `hwnd`'s region, `None` without one.
+    fn region(hwnd: HWND) -> Option<(i32, i32)> {
+        read(hwnd, GetWindowRgnBox).map(|cut| (cut.w, cut.h))
+    }
+
+    /// The whole path on a real window, never shown: opened to fill the
+    /// screen, put back to exactly the screen as miniquad does, and made a
+    /// window again.
+    #[test]
+    fn a_real_window_opens_and_stays_wider_than_the_screen_and_cut_to_it() {
+        let screen = screen();
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        open_composed();
+        // SAFETY: a system class, its name nul-terminated, and null where
+        // null is allowed.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                0,
+                class.as_ptr(),
+                class.as_ptr(),
+                WS_POPUP,
+                0,
+                0,
+                screen.w,
+                screen.h,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert!(!hwnd.is_null());
+        assert_eq!(read(hwnd, GetWindowRect), Some(screen.filling()));
+        assert!(OPENING.load(Ordering::Relaxed).is_null(), "the hook is off");
+
+        let mut composed = Composed::default();
+        composed.keep_window(hwnd);
+        assert_eq!(region(hwnd), Some((screen.w, screen.h)));
+
+        // SAFETY: the window is this thread's, here and below.
+        unsafe {
+            let quiet = SWP_NOZORDER | SWP_NOACTIVATE;
+            let none = std::ptr::null_mut();
+            SetWindowPos(hwnd, none, 0, 0, screen.w, screen.h, quiet);
+        }
+        composed.keep_window(hwnd);
+        assert_eq!(read(hwnd, GetWindowRect), Some(screen.filling()));
+        assert_eq!(region(hwnd), Some((screen.w, screen.h)));
+
+        // What miniquad asks is widened before Windows does it; a move
+        // alone, or a window's size, is left as it is.
+        let widened = |cx: i32, flags: u32| {
+            // SAFETY: a `WINDOWPOS` is plain numbers and pointers.
+            let mut to: WINDOWPOS = unsafe { std::mem::zeroed() };
+            (to.cx, to.cy, to.flags) = (cx, screen.h, flags);
+            moving(hwnd, &mut to);
+            to.cx
+        };
+        assert_eq!(widened(screen.w, 0), screen.filling().w);
+        assert_eq!(widened(screen.w, SWP_NOSIZE), screen.w);
+        assert_eq!(widened(500, 0), 500);
+
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(hwnd, GWL_STYLE, isize::try_from(WINDOWED).unwrap()) };
+        composed.keep_window(hwnd);
+        assert_eq!(region(hwnd), None);
+        assert_eq!(widened(screen.w, 0), screen.w);
+        // SAFETY: as above; nothing uses it after.
+        unsafe { DestroyWindow(hwnd) };
     }
 }

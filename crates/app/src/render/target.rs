@@ -139,6 +139,7 @@ pub(crate) fn viewport_camera(
 /// The window's first `size` pixels as drawn so far this frame, counted
 /// from the bottom left, bottom row first: macroquad's `get_screen_data` of
 /// a window with more than the game's picture in it.
+#[cfg(any(feature = "link", feature = "capture"))]
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a screen's sides
 pub(crate) fn screen_data(size: (f32, f32)) -> Image {
     // Setting a camera draws what waits for the last one.

@@ -173,7 +173,10 @@ impl Macroquad {
         #[cfg(windows)]
         let mut composed = Composed::default();
         #[cfg(windows)]
-        composed.keep();
+        {
+            drops::install();
+            composed.keep();
+        }
         Self {
             player_files: PlayerFiles::new(&storage_at),
             facts: facts_of(
@@ -486,7 +489,7 @@ impl Macroquad {
     /// `App` logs a failed load, and [`draw_game`](Self::draw_game) a
     /// renderer that can't start.
     fn draw_errors(text: &str) {
-        clear_background(BLACK);
+        view::clear(BLACK);
         let mut y = 40.0;
         for line in crate::wrap(text, crate::ERROR_WIDTH).lines() {
             draw_text(line, 20.0, y, 22.0, RED);
@@ -523,7 +526,7 @@ impl Macroquad {
         count: Option<(u32, u32)>,
         scale: ScaleMode,
     ) {
-        clear_background(color(card.background()));
+        view::clear(color(card.background()));
         let below = self.draw_card_face(card, scale);
         if let Some(count) = count {
             let bar = card_bar(view::size(), below, count);
@@ -723,7 +726,7 @@ impl Platform for Macroquad {
                 look,
                 ..
             } => self.draw_game(frame, buffer, background, look),
-            _ => clear_background(BLACK),
+            _ => view::clear(BLACK),
         }
         self.tell_ime(frame);
         if !self.picture_errors.is_empty() {

@@ -51,7 +51,9 @@ mod target;
 
 use masks::{Masks, Pass, edge_reach, material_for};
 use target::Target;
-pub(crate) use target::{Stretch, screen_data, viewport_camera};
+#[cfg(any(feature = "link", feature = "capture"))]
+pub(crate) use target::screen_data;
+pub(crate) use target::{Stretch, viewport_camera};
 
 /// The colour of what is missing: the fallback glyph drawn for a glyph the
 /// atlas lacks, and the rectangle drawn for a sprite whose image has no
@@ -244,7 +246,7 @@ impl Renderer {
         let placed = placement(buf.spec(), self.scale, view::size(), dpi);
         let frame = frame_of(buf.spec());
         if placed.is_whole(frame) {
-            clear_background(color(self.clear));
+            view::clear(color(self.clear));
             let window = physical(view::size(), dpi);
             for bar in bars(placed, window) {
                 let [x, y, w, h] = in_units(bar, dpi);
@@ -260,7 +262,7 @@ impl Renderer {
             self.pass = Pass::Window;
             self.draw_frame(buf, &fit, dpi, Surface::Window { height: window_h });
         } else {
-            clear_background(BLACK);
+            view::clear(BLACK);
             let mut stretch = core::mem::take(&mut self.stretch);
             stretch.draw(frame, placed, dpi, color(self.clear), |target| {
                 let fit = Layout {
