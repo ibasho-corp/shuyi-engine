@@ -99,8 +99,8 @@ None.
   names a file the branch changed, `claims_of` doesn't call `base_keys`, and
   the row says the branch changed that file.
 
-**Either order with 3989:** if 3989 is done, `check-book` and
-`check-context` follow its rule with no change; if not, nothing to do.
+**From 3989 (done):** `check-book` and `check-context` fail a text over its
+cap only on the branch that grew it, and need no change here.
 
 **Either order with 4209:** if 4209 is done, put these checks in its
 concurrent run; if not, 4209 takes them with the other fast gates.

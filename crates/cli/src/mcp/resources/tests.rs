@@ -157,6 +157,14 @@ fn a_page_reads_as_its_twin() {
 }
 
 #[test]
+fn a_guide_reads_as_its_file() {
+    let read = read("shuyi://guides/isometric.md").unwrap();
+    let file = include_str!("../../../../../docs/guides/isometric.md").replace("\r\n", "\n");
+    assert_eq!(read["contents"][0]["text"], file.trim_end());
+    assert_eq!(read["contents"][0]["mimeType"], MARKDOWN);
+}
+
+#[test]
 fn a_schema_reads_as_shuyi_schema_prints_it() {
     let files = crate::contract::schemas();
     for name in ["run.output", "session.step.output"] {
@@ -171,24 +179,27 @@ fn a_schema_reads_as_shuyi_schema_prints_it() {
 }
 
 #[test]
-fn the_list_is_the_skills_on_the_old_protocol_then_the_pages_then_the_schemas() {
+fn the_list_is_the_skills_on_the_old_protocol_then_the_pages_the_guides_and_the_schemas() {
     let skills = Pack::embedded().skills.len();
     let pages = corpus::learn_pages().len();
+    let guides = corpus::guides().len();
     let schemas = crate::contract::schemas().len();
     let old = list(false);
     let new = list(true);
-    assert_eq!(old.len(), skills + pages + schemas);
-    assert_eq!(new.len(), pages + schemas);
+    assert_eq!(old.len(), skills + pages + guides + schemas);
+    assert_eq!(new.len(), pages + guides + schemas);
     assert_eq!(old[skills..], new[..]);
     let uris: Vec<&str> = old.iter().map(|r| r["uri"].as_str().unwrap()).collect();
     let (skill_md, rest) = uris.split_at(skills);
-    let (learn, schema) = rest.split_at(pages);
+    let (learn, rest) = rest.split_at(pages);
+    let (guide, schema) = rest.split_at(guides);
     assert!(
         skill_md
             .iter()
             .all(|u| u.starts_with(SKILL) && u.ends_with("/SKILL.md"))
     );
     assert!(learn.iter().all(|u| u.starts_with(LEARN)), "{learn:?}");
+    assert!(guide.iter().all(|u| u.starts_with(GUIDES)), "{guide:?}");
     assert!(schema.iter().all(|u| u.starts_with(SCHEMA)), "{schema:?}");
     assert!(skill_md.is_sorted() && learn.is_sorted(), "{uris:?}");
     let input = &old[uris
@@ -201,6 +212,11 @@ fn the_list_is_the_skills_on_the_old_protocol_then_the_pages_then_the_schemas() 
         .position(|u| *u == "shuyi://learn/book/actions.md")
         .unwrap()];
     assert_eq!(actions["title"], "Actions, never keys");
+    let isometric = old
+        .iter()
+        .find(|r| r["uri"] == "shuyi://guides/isometric.md")
+        .unwrap();
+    assert_eq!(isometric["title"], "Isometric (planned)");
     // Each one listed reads.
     for uri in uris {
         assert!(read(uri).is_some(), "{uri}");
@@ -212,6 +228,8 @@ fn an_unknown_uri_is_none() {
     for uri in [
         "shuyi://learn/nope.md",
         "shuyi://learn/",
+        "shuyi://guides/nope.md",
+        "shuyi://guides/",
         "shuyi://schema/nope",
         "skill://shuyi-input/nope.md",
         "skill://nope/SKILL.md",
