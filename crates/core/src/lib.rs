@@ -122,7 +122,7 @@ pub use bots::{
     BalanceSettings, Balanced, Bot, Determinize, Evaluate, Horizon, Knob, Order, Persona,
     PlanSearch, PlanSettings, PlayError, Playout, RandomBot, Ranked, Report, Rollout,
     RolloutSearch, RolloutSettings, Sides, Stop, TurnPlan, UnknownFeature, Unordered, Weighted,
-    Weights, autobalance, autobalance_by, play, play_observed, ranked_order,
+    Weights, autobalance, autobalance_beating, autobalance_by, play, play_observed, ranked_order,
 };
 pub use character::CharacterId;
 pub use ease::{Ease, Easing, Family, Lerp, Tween};

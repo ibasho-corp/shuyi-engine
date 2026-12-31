@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -117,6 +117,10 @@ ticket.
 - Property: the search with and without the early stop.
 - Unit: the check in both builds, the cargo arguments, the lines.
 - Snapshot: `shuyi playtest`'s output, unchanged.
+
+## Progress
+
+- Step 2 (the copy's check once a game in release, `Checking` in `rollout.rs`) and its tests: done. Next: step 1's measurements on hello-grid, step 3's `autobalance_beating` in core.
 
 ## Completion notes
 
