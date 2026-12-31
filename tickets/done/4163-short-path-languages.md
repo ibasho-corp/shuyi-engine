@@ -214,7 +214,7 @@ by `check` and `lang-status`.
   languages: the page has *Add a language*. The page's word cap has 2 words
   left here: the merge has to cut some.
 
-Size: 1,587 counted lines, the reader, its use and their tests are one change: a
+Size: 1,620 counted lines, the reader, its use and their tests are one change: a
 part alone would bake packs no game reads, or read packs no release bakes.
 
 Behaviour: shuyi-assets: a problem of a key in the source's screen text and in a pack's `ui.ron` or `data.ron` names its line (`xx/ui.ron:3: "a.one": …`, was `xx/ui.ron: "a.one": …`); the game quotes one whole in `crates/content/src/lang/data_tests.rs`.
