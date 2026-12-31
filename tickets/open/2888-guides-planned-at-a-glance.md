@@ -98,6 +98,10 @@ None.
   caller is `site_data::write_all`, which `site-data` and `book-pad` both
   run: return the new error through it; if not, the caller is `main.rs`'
   `site_data`, and 4402 moves it.
+- **Either order with 4413** (an `llms.txt` of 10,000 bytes): if 4413 is
+  done, the guides' lines are in the list on `/learn/book/guides/index.md`,
+  so `Planned: ` is looked for there; if not, in `llms.txt`, and 4413 moves
+  the lines.
 
 **Out (do not do):**
 - Changing which guides exist, their text or their statuses.
@@ -134,7 +138,8 @@ None.
       come after a "Guides still to come" line.
 - [ ] The top line of `learn/book/guides/first-person/` says Planned,
       and that of `learn/book/guides/top-down-grid/` says Ready.
-- [ ] `llms.txt`'s line for First person starts its description with
+- [ ] The line for First person in `llms.txt` (in the guides' list, once
+      4413 is done) starts its description with
       `Planned: `.
 - [ ] `site/check-build.sh` fails when a planned guide's page lacks the
       mark. Try it once by hand (drop the mark from the template, run,
