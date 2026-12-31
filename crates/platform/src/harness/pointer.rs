@@ -146,7 +146,8 @@ impl<G: GameData> Harness<G> {
 
     /// The place of the click `at` aims at, in the frame shown.
     pub(crate) fn click_place(&self, click: &ClickAt) -> Result<(i32, i32), String> {
-        let buffer = self.game().buffer();
+        let game = self.app().game();
+        let buffer = game.ok_or("click: the game is still loading")?.buffer();
         let At::Text(text) = &click.at else {
             return click.hit_in(buffer);
         };

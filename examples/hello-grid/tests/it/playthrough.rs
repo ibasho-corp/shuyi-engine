@@ -8,11 +8,12 @@ use hello_grid::rules::{Outcome, Side, TRIP_PERCENT};
 use hello_grid::screens::{End, Leave, StageScreen, Talk, Title};
 use shuyi::assets::dialogue::{DialogueTable, NoDirective, parse_dlg};
 use shuyi::core::prelude::{Pos, Sides, SimRng};
+use shuyi::platform::script::{Script, Step};
 use shuyi::prelude::grid::MapUnit;
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::{Game, GameHooks};
 
-use crate::{play_out, stage, title, title_on, to_the_foe, to_the_goal, walk_to};
+use crate::{play_out, stage, title, title_on, to_the_foe, to_the_goal, walk_by_pointer, walk_to};
 
 #[test]
 fn the_title_opens_the_stage_with_its_scene_read_over_it() {
@@ -369,4 +370,32 @@ fn the_foes_trip_is_said_until_your_next_move() {
     let said = s.view(h.ctx()).message;
     assert_eq!(said == "The foe tripped!", s.tripped, "{said}");
     assert_eq!(s.stage.foe() == Pos::new(9, 7), s.tripped);
+}
+
+/// A script's click on the title's Play opens the stage as Confirm does
+/// (ticket 3472), and the stage is then played to its end by clicks.
+#[test]
+fn a_script_clicks_play_and_the_stage_is_won_or_lost_by_pointer_alone() {
+    let play = Step::ClickText {
+        text: "Play".to_owned(),
+        right: false,
+        double: false,
+    };
+    let (mut by_script, mut by_keys) = (title(7), title(7));
+    let settle = Step::Wait(0.1);
+    Script::new(vec![play, settle.clone()]).play(&mut by_script);
+    Script::new(vec![Step::Act("Confirm".to_owned()), settle]).play(&mut by_keys);
+    assert_eq!(by_script.screens(), by_keys.screens());
+    assert_eq!(by_script.screens(), ["title", "stage", "talk"]);
+    let mut h = by_script;
+    Script::new(vec![Step::Act("Cancel".to_owned())]).play(&mut h);
+    assert_eq!(h.screens(), ["title", "stage"]);
+    for _ in 0..30 {
+        if h.top_screen() != "stage" {
+            break;
+        }
+        let to = to_the_goal(&stage(&h).stage);
+        walk_by_pointer(&mut h, to);
+    }
+    assert_eq!(h.top_screen(), "end");
 }

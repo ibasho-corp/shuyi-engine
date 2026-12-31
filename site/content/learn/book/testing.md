@@ -103,7 +103,7 @@ That command makes this:
 
 {{ try_it(name="book-frame-png") }}
 
-`--keys`, `--pad`, `--act` (an action by name, pressed by its key) and `--wait` are the steps, `--scale` the size, and `--target <id>` a
+`--keys`, `--pad`, `--act` (an action by name, pressed by its key), `--hold Right:0.5`, `--click-text Play` and `--wait` are the steps, `--scale` the size, and `--target <id>` a
 target's display. The picture is for people; tests read the state.
 
 Motion needs more than one picture. `--every 0.05 --count 8` paints 8 frames, the first

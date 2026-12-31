@@ -511,8 +511,9 @@ impl Script {
         each: &mut dyn FnMut(&crate::harness::Harness<G>),
     ) -> Result<(), String> {
         check_waits(&self.steps, crate::harness::MAX_WAIT)?;
-        let size = h.game().buffer().spec().px();
-        let mut so_far = plan::Planner::new(Some(size), h.pointer_at());
+        // No console to measure while the game loads.
+        let size = h.app().game().map(|game| game.buffer().spec().px());
+        let mut so_far = plan::Planner::new(size, h.pointer_at());
         let mut played = Ok(());
         for (i, step) in self.steps.iter().enumerate() {
             played =

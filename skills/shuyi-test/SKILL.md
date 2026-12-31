@@ -150,7 +150,9 @@ colours or the frame's text.
    keymap, how it is won and lost, and its scenarios. Then add a scenario
    to `play.ron` (at the game's root) for each thing the game must do: a
    name, the start options, the steps as a script writes them
-   (`act("Confirm")`, `keys("Enter Up")`, `wait(0.5)`), and what must
+   (`act("Confirm")`, `keys("Enter Up")`, `wait(0.5)`, held and pointer
+   steps `hold(keys: "Right", seconds: 0.5)`, `click_text(text: "Play")`,
+   `click_hit(widget: 0, item: 2, right: true)`), and what must
    hold after them, each at a pointer into `run`'s answer:
 
    ```ron

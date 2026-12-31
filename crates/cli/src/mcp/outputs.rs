@@ -34,7 +34,18 @@ use PathRole::{Makes, NotAPath, Reads, Writes};
 macro_rules! steps {
     ($at:literal) => {
         [
+            (concat!($at, "[]"), NotAPath),
             (concat!($at, "[].act"), NotAPath),
+            (concat!($at, "[].act_down"), NotAPath),
+            (concat!($at, "[].act_up"), NotAPath),
+            (concat!($at, "[].click_text.text"), NotAPath),
+            (concat!($at, "[].down"), NotAPath),
+            (concat!($at, "[].hold.act"), NotAPath),
+            (concat!($at, "[].hold.keys"), NotAPath),
+            (concat!($at, "[].hold.pad"), NotAPath),
+            (concat!($at, "[].pad_down"), NotAPath),
+            (concat!($at, "[].pad_up"), NotAPath),
+            (concat!($at, "[].up"), NotAPath),
             (concat!($at, "[].debug"), NotAPath),
             (concat!($at, "[].drop"), Reads),
             (concat!($at, "[].keys"), NotAPath),
