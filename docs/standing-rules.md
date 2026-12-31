@@ -280,6 +280,7 @@ The in-house platform layer and what it replaces.
 - [`D-2026-11-24.10`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The build stays parked
 - [`D-2026-11-24.11`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): Controller support on desktop is a toggle, on by default.
 - [`D-2026-11-24.12`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The web (whose pad reading costs nothing to speak of) and the consoles (their own backends) are not part of the toggle.
+- [`D-2026-12-30.8`](decisions.md#2026-12-30-the-new-renderer-is-in-030): The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.
 
 ## sound
 
@@ -591,6 +592,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-30.4`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): The Playdate ships later than the releases lined up so far, unless a game requests it.
 - [`D-2026-12-30.6`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Translation is in 0.2.0.
 - [`D-2026-12-30.7`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Phones are in 0.3.0.
+- [`D-2026-12-30.8`](decisions.md#2026-12-30-the-new-renderer-is-in-030): The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.
 
 ## security
 
