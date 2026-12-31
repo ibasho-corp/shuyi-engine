@@ -113,6 +113,9 @@ and 0 `docs` runs, against 17 calls that read the source.
 - Re-run the release smoke test's box pusher (the `release-smoke-test`
   skill) and record in the completion notes how many times the agent read
   the engine's source and how many `docs` calls it made.
+- **Either order with 4414:** if 4414 is done, the `docs` line this ticket
+  moves also names `docs --read`: move it whole; if not, 4414 adds that
+  where the line then is.
 - **Either order with 3763:** 3763 makes a smoke run that never reaches
   `llms.txt`, the MCP server or `docs` a break. If 3763 is done, the run
   above is judged by its rule, and a run with no `docs` reach is filed

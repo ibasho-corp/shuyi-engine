@@ -226,7 +226,7 @@ newer ADR's forward line.
 | [0194](0194-a-local-run-reads-a-ticket-branch-by-its-diff.md) | A local run with no title reads a `t<NNNN>-` branch by its diff too | Accepted |
 | [0195](0195-every-exhaustive-type-moved-or-argued-before-release.md) | Before a crate's first release, every exhaustive type is under ADR-0039 or argued, and no rename keeps an alias | Accepted; extended by ADR-0209 §1 (an argued type's `//` reason is held by `cargo xtask api`) |
 | [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted; amended by ADR-0242 §2 (items are pushed and put in draw order at a seal, not inserted in it); amended by ADR-0245 §1 (a painted picture carries a key of its own; the bands have names) |
-| [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted; amended by ADR-0291 §2 (inside the margin or over the budget, the branch that grew Learn fails and any other is warned) |
+| [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted; amended by ADR-0291 §2 (inside the margin or over the budget, the branch that grew Learn fails and any other is warned); amended by ADR-0292 §1 (a page read by name has its line in its section's twin, not in `llms.txt`); superseded by ADR-0292 §2 (the margin), §3 (the budget of `llms-full.txt`) |
 | [0198](0198-one-type-per-concept-picture-rects-clip-clock-fractions.md) | One type per concept before 1.0: `ImageRect` for a picture's pixels, `PxRect` an alias of the frame's `Rect`, `Ctx::clock_ms` for a clip, and `Fixed<16>` for a fraction | Accepted |
 | [0199](0199-fx-products-and-directions-that-round-toward-zero.md) | `Fx` products that round toward zero beside the floor, directions that mirror, and `F` held at 30 or less | Accepted |
 | [0200](0200-the-roadmaps-marks-and-list-written-by-the-bot.md) | The roadmap's done marks and its list *Left before the release* are written by the adr-index bot on main, and a PR only warns about them | Accepted; amended by ADR-0236 (its *Consequences*: the bot builds the light xtask, once) |
@@ -315,7 +315,8 @@ newer ADR's forward line.
 | [0287](0287-saves-read-their-older-versions-through-typed-steps.md) | A save format may read its older versions, through steps in Rust types, and a kept file of each version holds it | Accepted |
 | [0288](0288-a-game-may-take-no-pointer.md) | A game may take no pointer: a statement on its data, every pointer event left out, and a bare touch screen refused | Accepted |
 | [0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md) | One painter per widget, in a look of roles that the screen's colours pick | Accepted |
-| [0291](0291-a-text-budget-fails-only-the-branch-that-grew-the-text.md) | A text budget fails only the branch that grew the text, and a raise gives a new reason | Accepted |
+| [0291](0291-a-text-budget-fails-only-the-branch-that-grew-the-text.md) | A text budget fails only the branch that grew the text, and a raise gives a new reason | Accepted; amended by ADR-0292 §3 (its rule holds each topic and `llms.txt`, in place of `llms-full.txt`) |
+| [0292](0292-the-docs-by-topic.md) | The docs by topic: a small llms.txt, a capped file per topic cut at headings, and no cap on llms-full.txt | Accepted |
 
 <!-- /adr-index -->
 

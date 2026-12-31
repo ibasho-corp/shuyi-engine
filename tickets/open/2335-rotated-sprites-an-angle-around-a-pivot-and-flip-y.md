@@ -14,6 +14,8 @@ completed:
 
 # 2335 — Rotated sprites: an angle around a pivot, and flip_y
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): turned sprites and Aseprite's and Tiled's files are in this release, after the new renderer and the phones.
+
 ## Context
 
 Found by the 2026-10-20 comparison with Bevy 0.20, Godot 4.7, Unity 6

@@ -733,14 +733,29 @@ the shape of <https://llmstxt.org/>:
   (`templates/base.html`);
 - `llms.txt`: [`llms-header.md`](llms-header.md), written by hand, with
   its `install_line` shortcodes expanded the same way, the version and the
-  commit, then a list of links for each section of Learn,
-  the contract, the API docs, the released versions' copies
-  (`fetch-released-docs.sh` takes them from the GitHub Releases) and the
-  optional reading;
-- `llms-full.txt`: every twin but a project's (a section whose `_index.md`
+  commit, then a line per topic, a line per section whose pages are read
+  one at a time, the contract, the change feed, the API, the released
+  versions' copies (`fetch-released-docs.sh` takes them from the GitHub
+  Releases) and the optional reading. An agent reads it first and whole, so
+  its cap is `INDEX_BUDGET_BYTES`, 10 000 bytes;
+- `llms/<id>.md`: Learn by topic (ticket 4413,
+  [ADR-0292](../docs/adr/0292-the-docs-by-topic.md)), a file for each part
+  of [`data/doc-parts.toml`](data/doc-parts.toml), whose header says how a
+  part names a page or a page's sections. **A new page of Learn joins a part
+  there**, unless `llms-full.txt` leaves it out or only lists it (a step of a
+  project, a guide, a how-to page, a problem code, a page for a newcomer), or the tool fails, naming the file. A PR that grows a part, or
+  `llms.txt`, past its cap fails, naming what it grew; any other PR and
+  `main` are warned (ADR-0291). Shorten its pages, or move a page or a
+  section to another part;
+- the lists: the twin of a project's own page, the guides', the how-to
+  pages' and the problem codes' ends with a line for each of its pages,
+  which are in no topic, as each is read on its own;
+- `llms/api.md`: each crate's API docs, a line a crate;
+- `llms-full.txt`, to download and search, with no cap: every twin but a
+  project's (a section whose `_index.md`
   has `extra.project = true`), which teaches people from nothing, a how-to
-  page's (`extra.skills = true`), as an agent has the skills themselves and
-  their 174 KB would crowd the budget, and a page
+  page's (`extra.skills = true`), as an agent has the skills themselves,
+  and a page
   written whole for a newcomer to programming, to making games or to Rust
   (`extra.newcomer`), nor the passages marked for one: an agent has the
   chapters, the API docs and the steps' sources. It keeps the passages for a
@@ -751,17 +766,13 @@ the shape of <https://llmstxt.org/>:
   true`, the problem codes' (`errors.sh` sets it) and the guides'
   (`cargo xtask site-data` sets it, ticket 2895), keeps its own page and
   lists its pages under it, each title linked to its twin, since each is
-  read on its own, by name (ADR-0197). It is one file, of at most
-  `FULL_BUDGET_BYTES` (400 000 bytes, about 100 000 tokens). Over it, or
-  within `FULL_MARGIN_BYTES` (20 000) of it, a PR that grew Learn fails,
-  naming the pages it grew, and any other PR and `main` are warned
-  (ADR-0291). Raising it is a change in a PR, on purpose;
+  read on its own, by name (ADR-0197). Each release attaches its own;
 - the contract's schemas, `crates/cli/schemas/`, at
   `/contract/schemas/v<N>/`, with an `index.md`.
 
 Before it, `cargo xtask api-text --out public/api` (`crates/xtask/src/api_text.rs`,
 ticket 3413) writes each crate's API as text beside its HTML,
-`/api/<crate>.txt`, which `llms.txt` links: a line per item of its
+`/api/<crate>.txt`, which `llms/api.md` links: a line per item of its
 `cargo-public-api` listing, with its first doc sentence, its doc aliases
 and its deprecation from rustdoc's JSON. It needs the `api` job's nightly
 and `cargo-public-api` (the consts in `crates/xtask/src/api.rs`), which
@@ -891,12 +902,12 @@ bash check-build.sh
 ```
 
 then builds the site once more and runs `cargo xtask llms` over it, so a
-shortcode left unexpanded, a broken `llms.txt` link or a PR that grows a
-full file near its budget fails before the merge, and runs `node tests/ron-paint.mjs` and
+shortcode left unexpanded, a broken link of the docs for agents, a page in
+no topic or a PR that grows a topic past its cap fails before the merge, and runs `node tests/ron-paint.mjs` and
 `node tests/search.mjs` over that build ([The playground](#the-playground),
 [The search](#the-search)). The API docs aren't built there, so
 their files are checked by `pages.yml`; the CI build holds each API link
-to a crate of `data/api.toml`, the one list `llms.txt` and `api-text`
+to a crate of `data/api.toml`, the one list `llms/api.md` and `api-text`
 both read, and fails a published `shuyi*` crate with no row there, or a
 row naming no crate (ticket 3955).
 
