@@ -15,6 +15,7 @@
     "layout_picker.legend.rewind": "rewind",
     "layout_picker.help_first": "{up} {down} choose · {confirm} pick",
     "layout_picker.help_change": "{CursorUp} {CursorDown} choose · {Confirm} pick · {Cancel} back",
+    "language.machine_note": "(machine translation)",
     "text_box.help": "{done} done · {delete} delete · {cancel} cancel",
     "pause.title": "Paused",
     "pause.resume": "Resume",

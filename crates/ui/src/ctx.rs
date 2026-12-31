@@ -1437,7 +1437,7 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Whether `code` is the game's debug language ([`GameData::debug_lang`]).
-    fn is_debug_lang(&self, code: &LangCode) -> bool {
+    pub(crate) fn is_debug_lang(&self, code: &LangCode) -> bool {
         self.game.debug_lang() == Some(code.as_str())
     }
 
@@ -1445,9 +1445,7 @@ impl<G: GameData> Ctx<G> {
     /// source ([`SourceLang::name`](shuyi_assets::lang::SourceLang::name)),
     /// then every pack in tag order
     /// ([`LangInfo::name`](shuyi_assets::lang::LangInfo::name)). The
-    /// debug language only with [`debug_tools`](Self::debug_tools). A game
-    /// that labels a machine translation builds its own row on it
-    /// ([`RowValue::names`](crate::screens::options::RowValue::names)).
+    /// debug language only with [`debug_tools`](Self::debug_tools).
     pub fn languages_offered(&self) -> Vec<(LangCode, String)> {
         let lang = self.game.lang();
         let source = lang.source_lang();
