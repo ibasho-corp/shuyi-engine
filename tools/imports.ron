@@ -96,12 +96,21 @@
             why: "the RON format a game's own file kind is read with, where it registers that kind, and a save's text read, written and checked in a test, as the saves chapter and the test skill show",
         ),
         (
+            path: "shuyi::assets::table",
+            in: ["site/snippets/src/assets.rs", "skills/shuyi-new-game"],
+            why: "a game's own tables of rows keyed by id, named by their module where the game loads its data, as the assets chapter shows",
+        ),
+        (
             path: "shuyi::assets::json",
             why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
             path: "shuyi::assets::csv",
             why: "a table of the game's own kind read from CSV or TSV rows (`Csv<T, R>`), behind the assets' `csv` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
+        ),
+        (
+            path: "shuyi::assets::sheet",
+            why: "a table of the game's own kind read from a sheet of an XLSX or ODS workbook (`Workbook<T, R>`), behind the assets' `workbook` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
             path: "shuyi::assets::palette",
@@ -243,6 +252,7 @@
             path: "shuyi::ui::widgets",
             in: [
                 "examples/hello-grid/src",
+                "examples/hello-grid/tests/it/onebit.rs",
                 "site/snippets/src/frame.rs",
                 "site/content/learn/book/assets-and-formats.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
@@ -251,6 +261,11 @@
                 "skills/shuyi-screen",
             ],
             why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, and the contract a widget of the game's own implements (the book's seed ring), named by their module in the screens that show them and the pages that list them",
+        ),
+        (
+            path: "shuyi::ui::layout",
+            in: ["site/snippets/src/frame.rs", "skills/shuyi-screen"],
+            why: "the rows and columns that place a screen's widgets, named by their module in a screen that lays itself out, as the widgets are: `Node`, `Style` and `Length` are too general for a prelude",
         ),
         (
             path: "shuyi::ui::screens",
@@ -558,6 +573,11 @@
             path: "shuyi_core::rng::mix_at",
             in: ["skills/shuyi-procgen"],
             why: "the seed mixer a level generator draws a floor's seed with: no rule of play names it",
+        ),
+        (
+            path: "shuyi::ui::platform_facts::ScreenColor",
+            in: ["examples/hello-grid/src/tools.rs"],
+            why: "whether a screen has colours, which the example's Harness on a black and white target sets as that target's backend does: a game's screens ask `ctx.widget_look()`",
         ),
         (
             path: "shuyi::ui::PlatformFacts",

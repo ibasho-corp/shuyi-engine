@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PlaytestInput",
-  "description": "What `playtest` plays. A number left out is the game's default\n([`GameTools::playtest_defaults`]).",
+  "description": "What `playtest` plays; numbers left out are the game's.",
   "type": "object",
   "properties": {
     "entrants": {
-      "description": "The entrants that play, by name or by a group's name; the game's\ndefault ones if empty.",
+      "description": "Entrants or groups; the game's default ones if empty.",
       "type": "array",
       "default": [],
       "items": {
@@ -13,25 +13,33 @@
       }
     },
     "every_stage": {
-      "description": "Every stage of the game, in its order, a report each.",
+      "description": "Every stage, in order, a report each.",
       "type": "boolean",
       "default": false
     },
     "history": {
-      "description": "The folder the history is kept in, from the project's\n([`DEFAULT_HISTORY`] if left out); only [`kept`] keeps one.",
+      "description": "History folder ([`DEFAULT_HISTORY`] if unset).",
       "type": [
         "string",
         "null"
       ],
       "default": null
     },
+    "merge": {
+      "description": "`--report` files of one run split by seed, judged as one instead of\nplaying.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
     "no_history": {
-      "description": "Keep no history, and compare with none.",
+      "description": "Keep and compare no history.",
       "type": "boolean",
       "default": false
     },
     "seed": {
-      "description": "The first try's seed; each next try takes the next.",
+      "description": "The first try's seed; the next take the next.",
       "type": [
         "integer",
         "null"
@@ -41,7 +49,7 @@
       "minimum": 0
     },
     "stage": {
-      "description": "The stage, one of the game's; needed when it has several, unless\n`every_stage`.",
+      "description": "The stage; needed if there are several, unless `every_stage`.",
       "type": [
         "string",
         "null"
@@ -49,7 +57,7 @@
       "default": null
     },
     "start": {
-      "description": "The game's own options, in the order given.",
+      "description": "The game's options, in order.",
       "type": "array",
       "default": [],
       "items": {
@@ -57,7 +65,7 @@
       }
     },
     "threads": {
-      "description": "The threads to play on; one a core if left out. The report never\ndepends on it.",
+      "description": "Threads, one a core if unset; reports don't change.",
       "type": [
         "integer",
         "null"
@@ -67,7 +75,7 @@
       "minimum": 0
     },
     "time": {
-      "description": "Stop after this many seconds, with the tries of the seeds every\nentrant finished.",
+      "description": "Stop after these seconds, keeping seeds all finished.",
       "type": [
         "integer",
         "null"
@@ -77,7 +85,7 @@
       "minimum": 0
     },
     "tries": {
-      "description": "How many tries of each entrant.",
+      "description": "Tries of each entrant.",
       "type": [
         "integer",
         "null"
@@ -87,7 +95,7 @@
       "minimum": 0
     },
     "turns": {
-      "description": "The turn a try stops at if it hasn't ended; in a game that steps in\ntime, the steps it stops after.",
+      "description": "The turn (tick game: step) a try stops at.",
       "type": [
         "integer",
         "null"

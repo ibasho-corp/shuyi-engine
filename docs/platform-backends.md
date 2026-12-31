@@ -124,6 +124,13 @@ serial)` with the cap applied and the latest serial it was handed, then
 `vsync` and `fps` (the frames a second it measured) assigned. Until a
 report has that serial, the game's request for the cap is pending.
 
+**At rest** (nobody touches the game and its picture hardly changes),
+`frame.rest` is the frames a second to show until it is `None` again
+([ADR-0286](adr/0286-a-resting-game-shows-fewer-frames.md)). `App` finds
+it, by the game's `GameSettings::REST`; the backend paces the next frames
+to the lowest of it, the cap and the background's (below), sets the report's `resting`, and shows the
+frame after the rest without waiting out the rest's period.
+
 `shuyi-app`'s pacer (`crates/app/src/pacing.rs`) is the one to read:
 
 - it keeps deadlines (the next frame is due a period after the last was
@@ -144,9 +151,17 @@ report has that serial, the game's request for the cap is pending.
   runs is never refused: one the page forces (the canvas was resized, and
   so cleared) runs the game early and moves the deadline.
 
+While the window has no focus, a game's frame also carries the game's cap
+for that (`frame.background_cap`, `None` with the focus). A backend that
+paces takes the lower of the two (`Off` is no limit), keeps the player's
+serial, sets `Pacing::background` where the background's is the cap
+applied, and makes the next frame due at once when the field is `None`
+again
+([ADR-0285](adr/0285-a-background-frame-cap-beside-the-players.md)).
+
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
-confirmed. A backend that never reports leaves every request pending.
+confirmed, and ignores `frame.rest`. A backend that never reports leaves every request pending.
 
 ## What one frame does
 
@@ -296,7 +311,8 @@ and the web miniquad 0.4.11 does nothing with these calls (3329 does them
 on winit). The headless backend keeps it (`Presented::Game`'s `typing`),
 and `Harness::typing()` reads it.
 `frame.frame_cap` and `frame.frame_cap_serial` are the frame cap the
-backend paces the next frames to (*The frame cap*, above).
+backend paces the next frames to, and `frame.rest` the lower rate of a
+game at rest (*The frame cap*, above).
 `Show`, `Frame` and `DisplayInfo` are `#[non_exhaustive]`: match with a
 `_` arm, since later tickets add to them (more than one screen, 3023).
 So are the input types a backend reads or builds (`RawInputEvent`,
@@ -349,8 +365,8 @@ Add what the system said since the last call:
 
 | Event | When | What `App` does |
 | ----- | ---- | --------------- |
-| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
-| `Resume` | the game runs again | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
+| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background; on the web, the tab is hidden or the page is left, in a frame run inside the browser's event | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
+| `Resume` | the game runs again; on the web, the tab is shown or the page is come back to | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
 | `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; on `FocusLost` over the screen its `Start::pause_on_focus_lost` names, `App` opens the engine's pause menu over it (`shuyi_ui::screens::run::PauseMenu`); the game's hook hears both after `App`'s part |
 | `QuitRequested` | the player closes the game (a window's close button) | the game's hook saves, then `FrameOutcome::Quit` |
 | `LowBattery` | the battery is nearly empty | the game's hook may save |
@@ -365,8 +381,12 @@ backend reads focus from miniquad's minimize and restore
 (`crates/app/src/focus.rs`), which every desktop and the web send on a
 focus change: a second minimize in a row is dropped (Windows sends two),
 and a key or mouse press while unfocused means focus is back (macOS says
-minimized when the window moves, with no restore). It hands focus events
-over before the fullscreen shortcut and the close button, and while
+minimized when the window moves, with no restore). On the web it sends
+`Suspend` and `Resume` too, right after the focus events, which may come
+in the same frame or in another (`crates/app/src/lifecycle.rs`,
+`crates/cli/web/lifecycle.js`): the frame of a `Suspend` runs inside the
+browser's event, so a save the game's hook makes is kept when the tab
+closes. It hands focus events over before the fullscreen shortcut and the close button, and while
 unfocused hands `poll_input` no pad presses, only the releases of what
 pads held; a button held across the change counts once pressed again.
 In debug builds it logs each system event it sends (a dropped file by
@@ -549,6 +569,17 @@ failed to load, which then plays nothing. A backend writes its
   backend can't say, and each clock runs from the play, as on the
   headless `Speaker`. `shuyi-app` says it from the mixer's queue
   (`Remote::reached`);
+- **provided, for files that arrive while the game runs** (ticket 4174):
+  `still_arriving(file, files)`, whether a sound file that can't be loaded now
+  may be later. The player asks it of a file that failed to load: on `true` the
+  file waits, with no warning. The backend then calls
+  `PlayerDevice::load_waiting(files, most)` once a frame until it answers 0: it
+  loads at most `most` of the files no longer on their way, and one that fails
+  then gets its warning. While a file waits, a sound played once plays nothing,
+  then or later, and one started with a handle starts when its file is ready,
+  unless it was stopped. `false` by default: every file is there from the start.
+  `shuyi-app` says `true` on the web while the page streams the pack or the
+  browser reads the file, and loads two a frame;
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's
@@ -577,13 +608,17 @@ the window reaches the game (`file_drops`: the backend's to say with
 `with_file_drops`, since a profile doesn't; `shuyi-app` says `Heard` on
 `desktop` and `web`), where the game's storage is (`storage_place`, with
 `with_storage_place`: its folder, or the browser's site storage under its
-prefix) and whether a file picker opens (`file_picker`, with
+prefix), how many bytes the storage held at the start and may hold
+(`storage_used` and `storage_quota`, with `with_storage_usage`: `shuyi-app`
+says them on the web, from `navigator.storage.estimate()`) and whether a file picker opens (`file_picker`, with
 `with_file_picker`: `Opens` on the web alone), and how much motion it shows
 (`graphics`, the profile's `GraphicsTier`; `shuyi-app` shows another in a
 debug build when `SHUYI_GRAPHICS` names one, with `with_graphics`), and the
 system's preferred languages, most preferred first (`languages`, with
 `with_languages`, as the system writes them: each read as a tag, what
-doesn't read dropped; a profile has none). A game picks its first language
+doesn't read dropped; a profile has none), and whether the window opened
+filling the screen (`window_mode`, with `with_window_mode`: the Fullscreen
+setting where none is saved; `Windowed` otherwise). A game picks its first language
 from them (`FirstLanguage::System`), so a backend that can ask the system
 says them: `shuyi-app` reads `sys-locale` on a desktop (its
 `system-languages` feature, on by default) and `navigator.languages` on the
@@ -741,9 +776,17 @@ computer's `profiles`), one RON value,
 - At the next launch the window opens at the record's size, clamped to
   320 × 200 and 16384 a side, and in its mode, with no windowed frame
   before fullscreen: the backend starts in that mode, and the loading
-  card's and the errors' frames don't change it. Without a record it
-  opens at the game's `Window` size, windowed. A record that doesn't
-  parse, or of another version, is ignored with one warning.
+  card's and the errors' frames don't change it. A record that doesn't
+  parse, or of another version, is ignored with one warning and counts as
+  none.
+- Without a record it opens at the game's `Window` size, windowed, or
+  filling the screen where the game asks (`Window::with_fullscreen`, off by
+  default). The player's Fullscreen setting, where none is saved, starts at
+  the mode the window opened in (`PlatformFacts::window_mode`), so the
+  options screen tells the truth; leaving fullscreen then gives the game's
+  size, centred. Linux keeps a window and logs one line at the debug level,
+  since under X11 miniquad can't leave fullscreen again. The web, a capture
+  run and `open_window` ignore the wish.
 - Leaving fullscreen puts the window back at its windowed size and where
   it was (on Windows; centred in the screen if it opened fullscreen).
 - The web keeps no record (the page sizes the canvas), and neither does a
@@ -959,6 +1002,25 @@ the level, the target and the text. It goes to:
   `console.warn`, `console.info` and `console.debug`;
 - **a crash report's last lines** ([Panics](#panics)).
 
+A run of `run_app` ends its file with a line of its own, written past the
+filter and the caps (a capture run writes none):
+
+```text
+   83.400 f4980 INFO  platform: the run ended: the window was asked to close
+```
+
+Its seconds and frame are how long the run was. The reason is `the game
+quit` (`App::quit_cause`), `the window was asked to close` or `a panic`.
+Its first line ends with `, says how it ends`, and the next start, finding
+such a file without the last line, logs one warning: that run was killed,
+lost its power or stopped in a way the engine can't see, or is still open in
+another window.
+
+A frame that starts more than 2 s after the one before it, while the game
+runs with focus and hasn't just resumed or loaded, logs a warning with the
+time (`App::frame`, at most one a minute). On the web, with no file and no
+last line, the console still gets it.
+
 The files are where the saves are:
 
 | System | `latest.log` |
@@ -1042,7 +1104,7 @@ written.
 
 `shuyi_platform::headless::HeadlessPlatform` is the smallest complete
 backend: it plays input and system events queued by a test, keeps the
-last frame presented and the frame cap it asked for (`frame_cap`; it
+last frame presented, the rate it rests at (`rest`) and the frame cap it asked for (`frame_cap`; it
 doesn't pace, and reports nothing), hands over a memory storage, and
 stands in for the music player (`Speaker`). A test hands it a clock
 (`with_clock(PerfClock::fake())`, `set_clock`), whose fake reads give

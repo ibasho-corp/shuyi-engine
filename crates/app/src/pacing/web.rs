@@ -51,11 +51,21 @@ pub(crate) fn ran(now: f64) -> Option<Pacing> {
     })
 }
 
-/// Applies `cap`, which came with `serial`, from the next frame.
-pub(crate) fn set_cap(cap: FrameCap, serial: u32) {
+/// Applies `cap`, which came with `serial`, or the lower `background`
+/// ([`Pacer::set_cap`]), from the next frame.
+pub(crate) fn set_cap(cap: FrameCap, serial: u32, background: Option<FrameCap>) {
     PACER.with_borrow_mut(|pacer| {
         if let Some(pacer) = pacer {
-            pacer.pacer.set_cap(cap, serial);
+            pacer.pacer.set_cap(cap, serial, background);
+        }
+    });
+}
+
+/// Paces the next frames to `rest` frames a second ([`Pacer::set_rest`]).
+pub(crate) fn set_rest(rest: Option<u16>) {
+    PACER.with_borrow_mut(|pacer| {
+        if let Some(pacer) = pacer {
+            pacer.pacer.set_rest(rest);
         }
     });
 }
@@ -105,7 +115,7 @@ mod tests {
     /// A pacer at a cap of `fps`.
     fn web_pacer(cap: FrameCap) -> WebPacer {
         let mut web = WebPacer::new(true);
-        web.pacer.set_cap(cap, 0);
+        web.pacer.set_cap(cap, 0, None);
         web
     }
 
@@ -160,6 +170,101 @@ mod tests {
         assert!(browser(&mut web, 144.0, 144).iter().all(|f| f.1));
     }
 
+    /// At rest at 20 frames a second a 60 Hz browser's third frames run the
+    /// game, the next one after the rest does, and what was pressed between
+    /// them reaches the next that runs: it waits in macroquad's queues.
+    #[test]
+    fn at_rest_one_browsers_frame_in_three_runs_and_the_next_after_it() {
+        let mut web = web_pacer(FrameCap::Fps(60));
+        web.pacer.set_rest(Some(20));
+        let due: Vec<bool> = browser(&mut web, 60.0, 62).iter().map(|f| f.1).collect();
+        for three in due[2..].chunks(3) {
+            assert_eq!(three.iter().filter(|&&due| due).count(), 1, "{due:?}");
+        }
+        // The next that runs wakes the game: so does the one after it.
+        let next = (62..70).find(|&i| web.due(f64::from(i) / 60.0));
+        let next = f64::from(next.unwrap_or_default()) / 60.0;
+        web.pacer.ran(next);
+        web.pacer.set_rest(None);
+        assert!(web.due(next + 1.0 / 60.0));
+    }
+
+    /// The page's pacer takes the rest rate.
+    #[test]
+    fn the_pages_pacer_is_given_the_rest_rate() {
+        start(true);
+        set_rest(Some(20));
+        assert!(ran(0.0).is_some_and(|report| report.resting));
+        assert!(due(0.016));
+        assert!(!due(0.032));
+        set_rest(None);
+        assert!(due(0.048));
+    }
+
+    /// Without the focus the lower cap holds on a 60 Hz and a 144 Hz
+    /// display, and once it is back the next browser's frame runs.
+    #[test]
+    fn a_background_cap_holds_without_the_focus_and_the_next_frame_is_due_with_it() {
+        // Ten seconds of each display's frames.
+        for (hz, ticks) in [(60.0, 600), (144.0, 1440)] {
+            for (player, background, fps, is_background) in [
+                (FrameCap::Fps(60), Some(FrameCap::Fps(30)), 30, true),
+                (FrameCap::Fps(15), Some(FrameCap::Fps(30)), 15, false),
+                (FrameCap::Off, Some(FrameCap::Fps(30)), 30, true),
+                (FrameCap::Fps(60), None, 60, false),
+            ] {
+                let mut web = web_pacer(player);
+                web.pacer.set_cap(player, 0, background);
+                let ran = browser(&mut web, hz, ticks).iter().filter(|f| f.1).count();
+                assert!(ran.abs_diff(10 * fps) <= 2, "{hz} {player:?}: {ran}");
+                let report = web.pacer.pacing();
+                assert_eq!(report.background, is_background);
+                if is_background {
+                    // The focus is back, just after a frame ran.
+                    let next = (ticks..ticks + 100).find(|&i| web.due(f64::from(i) / hz));
+                    let now = next.map(|i| f64::from(i) / hz);
+                    web.pacer.ran(now.unwrap_or_default());
+                    web.pacer.set_cap(player, 0, None);
+                    let after = now.unwrap_or_default() + 1.0 / hz;
+                    assert!(web.due(after), "{hz} {player:?}");
+                }
+            }
+        }
+    }
+
+    /// The lowest of the three rates holds on a 60 Hz and a 144 Hz display.
+    #[test]
+    fn at_rest_without_the_focus_the_lowest_rate_runs() {
+        let [c15, c60] = [15, 60].map(FrameCap::Fps);
+        for (hz, ticks) in [(60.0, 600), (144.0, 1440)] {
+            for (player, background, rest, fps) in [
+                (c60, 30, Some(20), 20),
+                (c60, 15, Some(20), 15),
+                (c15, 30, Some(20), 15),
+                (c60, 30, None, 30),
+            ] {
+                let mut web = web_pacer(player);
+                web.pacer
+                    .set_cap(player, 0, Some(FrameCap::Fps(background)));
+                web.pacer.set_rest(rest);
+                let ran = browser(&mut web, hz, ticks).iter().filter(|f| f.1).count();
+                assert!(ran.abs_diff(10 * fps) <= 2, "{hz} {fps}: {ran}");
+            }
+        }
+    }
+
+    /// The page's pacer takes the background cap.
+    #[test]
+    fn the_pages_pacer_is_given_the_background_cap() {
+        start(true);
+        set_cap(FrameCap::Fps(60), 3, Some(FrameCap::Fps(30)));
+        let report = ran(0.0);
+        assert_eq!(
+            report.map(|r| (r.cap, r.serial, r.background)),
+            Some((FrameCap::Fps(30), 3, true))
+        );
+    }
+
     /// A frame forced before its time moves the deadline as one that was
     /// due does: the next is due a period later, not at the old deadline.
     #[test]
@@ -185,9 +290,9 @@ mod tests {
     fn every_frame_is_due_until_a_loop_starts() {
         assert!((0..10).all(|i| due(f64::from(i) * 0.001)));
         assert_eq!(ran(0.01), None);
-        set_cap(FrameCap::Fps(30), 1);
+        set_cap(FrameCap::Fps(30), 1, None);
         start(true);
-        set_cap(FrameCap::Fps(30), 7);
+        set_cap(FrameCap::Fps(30), 7, None);
         assert!(due(0.0));
         let report = ran(0.0);
         assert_eq!(

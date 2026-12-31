@@ -340,7 +340,7 @@ fn its_background_and_its_hook_reach_its_start() {
     let start = demo(GOOD).start();
     assert_eq!((start.background, start.on_system.is_some()), (None, false));
     let app = unfocused(&demo(GOOD));
-    assert_eq!(app.background(), Background::KEEP_RUNNING);
+    assert_eq!(app.background(), <() as GameSettings>::BACKGROUND);
     assert!(!app.is_paused() && !app.has_quit());
 
     let paused = Background::KEEP_RUNNING.paused();
@@ -396,7 +396,7 @@ fn its_scale_is_its_cards_its_first_frames_and_the_restored_one() {
 #[test]
 fn its_harness_pauses_and_hears_the_system_as_its_start_says() {
     let mut h = demo(GOOD).harness();
-    assert_eq!(h.app().background(), Background::KEEP_RUNNING);
+    assert_eq!(h.app().background(), <() as GameSettings>::BACKGROUND);
     h.system(crate::SystemEvent::FocusLost);
     assert!(!h.app().is_paused() && !h.quit_requested());
 

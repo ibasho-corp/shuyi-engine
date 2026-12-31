@@ -14,12 +14,11 @@ the music as quiet as they set it. That means keeping something after the progra
 stops.
 {% end %}
 
-On a computer, you'd write a file. But a browser has no files for you to write, a
-console has its own system, and a test shouldn't touch your disk at all. So a game never
+On a computer, you'd write a file. But a browser has no files to write, a
+console has its own system, and a test shouldn't touch your disk. So a game never
 opens a file. Its saves and the player's settings go through **storage**, which the
 platform hands it: files on desktop, the browser's `localStorage` on the web, a
-console's own save files, and memory in tests. The same code saves on every target,
-and a test needs no disk.
+console's own save files, and memory in tests.
 
 ## Storage
 
@@ -48,7 +47,7 @@ whose shape has changed? Reading it anyway can give nonsense without any error.
 {% end %}
 
 A save names the version of its format. A build reads only saves of its own version, and
-tells another's from its own, rather than reading it wrong. Here is a whole one, the
+tells another's apart, rather than reading it wrong. Here is a whole one, the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}
@@ -109,14 +108,17 @@ is a save of the same shape, kept with a `KeptSave<Save>`:
 `Save` needs to own its own.
 {% end %}
 
-A garden's text can break its rules: `at: 99` stands the player on no plot at all, and the
-next seed planted stops the game. So `Garden` has the line
-`#[serde(try_from = "SavedGarden")]`: it is read as a `SavedGarden` first, the same fields
-with nothing promised, and becomes a `Garden` only if they fit:
+A garden's text can break its rules: `at: 99` stands the player on no plot, and the
+next seed stops the game. So `Garden` has the line
+`#[serde(try_from = "SavedGarden")]`: it is read as a `SavedGarden` first, the same fields,
+and becomes a `Garden` only if they fit:
 
 {{ snippet(file="src/rules.rs", anchor="saved_garden") }}
 
 Else the save is `Damaged`, as one that doesn't parse is.
+
+Save the rest in `.on_system(hook)`, at `SystemEvent::QuitRequested` (window closes) and
+`SystemEvent::Suspend` (web tab hides or closes).
 
 {% newcomer(to="rust", topic="`TryFrom`") %}
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`
@@ -199,9 +201,8 @@ The player's settings are the engine's (text speed, full screen, the color theme
 volume for each sound group, whether voices play, the frame cap, the layout of keys, the
 language) and the game's own. The sound groups are `master` over everything, `music`, `sfx` and
 `voice` under it, and `ui`, the menus' sounds, under `sfx`; each volume goes from 0 to
-100 on a loudness curve, so every step sounds like the same change. `ctx.volume(MUSIC)`
-reads one. With `volume_curve: Linear` in the audio manifest, the number is a share of
-full volume instead: 20 plays at 20%.
+100 on a loudness curve. `ctx.volume(MUSIC)` reads one. With `volume_curve: Linear` in the audio manifest, the number is a share of
+full volume instead.
 
 A game adds groups of its own in its audio manifest (`audio.ron`), each under a parent
 (`master` if it names none) and with the volume a new player starts at; an entry may set
@@ -255,8 +256,8 @@ the profile:
 
 {% newcomer(to="rust", topic="a closure and `.unwrap()`") %}
 `|settings| settings.volumes.set(MUSIC, 40)` is a small nameless function:
-`change_settings` hands it the settings to change, and then saves them. So you can't
-forget the save. `.unwrap()` stops the test if the save failed.
+`change_settings` hands it the settings to change, and then saves them. `.unwrap()`
+stops the test if the save failed.
 {% end %}
 
 `ctx.preview_settings` changes them without saving, for an options screen that shows a
@@ -306,20 +307,27 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 `OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
-`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build.
+`OptionRow::show_frame_rate()` lets the player show `60 fps` in a corner, in any build (20 at
+rest).
+`OptionRow::choice` is the row for your own few-valued setting.
 
-What the game does while its window has no focus is the game's choice, not the player's.
-By default it runs on, with sound. To pause or go quiet, it says so in its
-`impl GameSettings`:
+A game chooses what it does while its window has no focus. It runs on, with
+sound, unless its `impl GameSettings` says to pause or go quiet:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
 Paused, the game shows its last frame and makes no
-steps. Muted, its music keeps its
-place. `Background` is in the prelude. A game on the short path, whose
-settings are `()`, says it on its `BasicGame`:
+steps. Muted, its music keeps its place. `.with_frame_cap(FrameCap::Fps(30))` shows
+fewer frames there, if the player's cap isn't lower.
+On the short path, whose settings are `()`, that cap is 30, and the `BasicGame` says
+another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
-(`Start::pause_on_focus_lost` off the short path). Over any other screen nothing opens.
-To do more, `.on_system(hook)` on its `BasicGame` hears `SystemEvent::FocusLost`.
+(`Start::pause_on_focus_lost` off the short path).
+To do more, `.on_system(hook)` hears `SystemEvent::FocusLost`.
+
+Left alone a second, its picture almost still, a game *rests*: 20 frames a second
+until input or steady motion. An exact timer or slow smooth motion calls
+`ctx.keep_awake()` each frame; `const REST: Rest = Rest::NEVER;` in its `GameSettings`
+ends the rest.
 
 ## Files the player keeps
 
@@ -360,10 +368,11 @@ hears `SystemEvent::FilesDropped` ([chapter 9](@/learn/book/targets-and-export.m
 the player: `ctx.platform.storage_place` is a folder on a desktop
 (`StoragePlace::Folder`), or the browser's storage under the game's prefix on the web
 (`StoragePlace::Browser`). `ctx.open_storage_folder(Folder::Exports)` opens the exports
-folder in the system's file manager, on a desktop.
+folder on a desktop. For a whole profile,
+`ProfilesScreen` has `.exporting`, `.importing` and `.with_place`.
 
 A browser opens its picker only just after the player pressed something, so ask in the
-frame of the press, as a menu does when its row is chosen.
+frame of the press.
 
 A test reads what was offered with `Harness::offered`, and picks a file for the next ask
 with `Harness::answer_next_ask`:
@@ -473,6 +482,13 @@ the placeholder `com.example.…` id share them. `cargo shuyi check --target` wa
 `Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
 play on.
+
+**Web saves that last.** You do nothing for these. At its first save, a web build asks
+the browser once never to clear the site's storage when the disk runs low. Firefox puts
+that to the player: `const PERSIST_STORAGE: bool = false;` in your `GameData` turns it
+off. And a save over 1 MB, or a full `localStorage`, moves the game's saves to the
+browser's larger IndexedDB, once. `ctx.platform.storage_used` and `storage_quota` say how
+many bytes the site held at the start, and may hold.
 
 ## Check yourself
 

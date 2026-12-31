@@ -229,7 +229,9 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// The same game, doing `policy` without focus ([`Start::background`]):
     /// until said, `()`'s [`GameSettings::BACKGROUND`], which keeps it
-    /// running with its sound.
+    /// running with its sound, at no more than 30 frames a second. A
+    /// policy said here keeps that cap only if it has one
+    /// ([`Background::with_frame_cap`]).
     ///
     /// [`GameSettings::BACKGROUND`]: shuyi_ui::settings::GameSettings::BACKGROUND
     #[must_use]
@@ -286,6 +288,19 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     #[must_use]
     pub fn no_controller(mut self) -> Self {
         self.controller = false;
+        self
+    }
+
+    /// The same game, taking no pointer: one played with keys or a
+    /// controller alone ([`GameData::takes_pointer`], which its data then
+    /// answers `false`). A click, the wheel and the other mouse buttons do
+    /// nothing in it and no hand is shown. `shuyi check --target` refuses it
+    /// a touch-screen target with neither a keyboard nor a table of buttons.
+    ///
+    /// [`GameData::takes_pointer`]: shuyi_ui::GameData::takes_pointer
+    #[must_use]
+    pub fn no_pointer(mut self) -> Self {
+        self.pointer = false;
         self
     }
 
@@ -412,10 +427,15 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         let source = (self.written_in)();
         let data = BasicData::load_in(self.bundle(), self.console, self.own, source)?;
         let data = data.scale(self.scale_mode());
-        Ok(if self.controller {
+        let data = if self.controller {
             data
         } else {
             data.no_controller()
+        };
+        Ok(if self.pointer {
+            data
+        } else {
+            data.no_pointer()
         })
     }
 

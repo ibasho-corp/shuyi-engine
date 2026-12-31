@@ -21,12 +21,12 @@ Found by the audit of 2026-12-22, by reading `crates/assets/src/csv.rs`
 [ADR-0180](../../docs/adr/0180-a-games-own-tables-in-json-and-csv.md)).
 Nothing was timed.
 
-**The load is quadratic on a good file.** `read_rows` works out the line
-of every record (`csv.rs:167`), and `line` counts the `\n` bytes from the
-file's first byte each time (`csv.rs:231-243`). Only the `Err` arm uses
-the number. A table of R rows and S bytes scans about R × S / 2 bytes:
+**The load is quadratic on a file of bad rows.** A good file's lines are
+counted once since 3848. For each row of a wrong length, `csv_error` calls
+`line`, which counts the `\n` bytes from the file's first byte. A table of R
+such rows and S bytes scans about R × S / 2 bytes:
 
-| Rows of 40 bytes | File | Bytes scanned today | After |
+| Bad rows of 40 bytes | File | Bytes scanned today | After |
 | ---------------- | ---- | ------------------- | ----- |
 | 1,000 | 40 KB | 20 MB | 40 KB |
 | 10,000 | 400 KB | 2 GB | 400 KB |
@@ -35,7 +35,7 @@ the number. A table of R rows and S bytes scans about R × S / 2 bytes:
 At an assumed 1 GB/s that is 20 ms, 2 s and minutes. No table in this
 repository is big enough to feel it: `Formats::standard()` doesn't
 register `Csv`, and only its tests and the fuzz registry use it. It is
-for games with big tables (3848 plans for 10,000 rows) and for a file a
+for games with big tables (3848 has a bench of 10,000 rows) and for a file a
 player hands in. 3805 counts bytes on purpose, as the `csv` crate's
 `Position::line` is one short after CRLF: keep that.
 
@@ -66,14 +66,15 @@ None.
 ## Scope
 
 **In:**
-- **A cursor for lines.** A private `Lines<'t> { bytes, byte, line }` in
-  `csv.rs` whose `at(&mut self, position) -> u32` counts only from the
-  last position asked. Records come in file order, so it moves forward;
-  asked for an earlier byte, it starts again from 0. `read_rows`,
-  `repeated` and `csv_error` use it, and `line` goes. The rule of `line`
-  (line ends and blank lines at the byte are skipped) stays, so every
-  error keeps its line. Every row's line is still worked out, not only a
-  bad row's: 3848 needs it.
+- **The cursor for lines, for the errors too.** **From 3848 (done):** the
+  cursor is `LineCounter` (`crates/assets/src/lines.rs`), and `read_rows`
+  counts a good file's lines with it once. `csv_error` still calls `line`,
+  which counts from the file's first byte, for each row of a wrong length:
+  give it `read_rows`' counter. `repeated` calls `line` too, once, for a
+  header that names a column twice, and an error of the header itself is
+  before the first row: both take the same counter, and `line` goes. The rule of `start` (line
+  ends and blank lines at the byte are skipped) stays, so every error
+  keeps its line, and so does every row's line, which a `Table` keeps.
 - **`TRUE` and `FALSE`**: a bool cell reads in any ASCII case. Anything
   else (`yes`, `1`) keeps today's message.
 - **Empty rows**: a record whose every cell is empty after trimming is
@@ -91,7 +92,7 @@ None.
   cell; the header's error.
 
 **Out (do not do):**
-- Keeping each row's file and line in the asset (3848 does it).
+- Keeping each row's file and line in the asset (3848 did it).
 - A sheet of a workbook (3852 reads it through this code).
 - The repeated ids of `crates/assets/src/names.rs`: 3857 (done) took their
   scan of the source out.
@@ -105,7 +106,8 @@ None.
    column and two rows cleared at its end, from whichever of the three
    programs is at hand. Keep the bytes as fixtures. When a program isn't
    at hand, write its fixture by hand and say so in a comment.
-2. Write `Lines` with its unit tests, and use it at the three places.
+2. Give `csv_error` and `repeated` the `LineCounter` of `read_rows`, made
+   before the header is read, and remove `line`.
 3. Read a bool in any case, and skip the empty rows.
 4. Collect the row-length errors, and replace them by the header's when
    the rule above holds.
@@ -119,8 +121,8 @@ None.
       stays in the test module as the oracle.
 - [ ] **Guard:** a test decodes a good table of 100,000 rows near the
       4 MiB limit, and one of the same size whose every row is bad. On
-      today's code each scans about 200 GB, so a return of the rescan
-      can't finish the test; no clock is read.
+      today's code the bad one scans about 200 GB, as the good one did before 3848,
+      so a return of the rescan can't finish the test; no clock is read.
 - [ ] **Guard, the class:** one table test in `crates/assets/tests` loads a
       generated good file near `TEXT_MAX_BYTES` for each text kind that
       has rows or entries (CSV, names, language pack, dialogue, audio

@@ -37,6 +37,7 @@ use shuyi::prelude::text::{Font, FontAtlasDef};
 use shuyi::prelude::{Bundle, ContentError, Game, GameData, GameHooks};
 use shuyi::ui::frame::onebit::{PatternMap, to_one_bit};
 use shuyi::ui::input::fit::{Controls, GameControls, ScreenActions};
+use shuyi::ui::platform_facts::ScreenColor;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
     AutobalanceInput, AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption,
@@ -107,9 +108,15 @@ impl Start {
         self.harness_of(crate::ctx(self.seed))
     }
 
-    /// The game in the Harness on target `target`, started so.
+    /// The game in the Harness on target `target`, started so. On a black
+    /// and white screen the engine's screens and widgets are in their
+    /// one-bit look.
     pub fn harness_on(self, target: &str) -> Harness<Hello> {
-        self.harness_of(crate::ctx_on(target, self.seed))
+        let mut ctx = crate::ctx_on(target, self.seed);
+        if is_one_bit(target) {
+            ctx.platform.screen = ScreenColor::OneBit;
+        }
+        self.harness_of(ctx)
     }
 
     fn harness_of(self, mut ctx: shuyi::prelude::Ctx<Hello>) -> Harness<Hello> {

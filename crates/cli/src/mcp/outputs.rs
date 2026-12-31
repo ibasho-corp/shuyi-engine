@@ -146,6 +146,8 @@ pub(crate) fn path_fields(op: Op, session: bool) -> &'static [(&'static str, Pat
                 ("entrants[]", NotAPath),
                 // The history's folder, a run's file written in it.
                 ("history", Writes),
+                // Reports, read.
+                ("merge[]", Reads),
                 ("stage", NotAPath),
             ],
             start!("start"),

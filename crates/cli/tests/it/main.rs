@@ -5,7 +5,8 @@
 //! them, the contract's checked-in schemas, `docs/contract.md` and the
 //! README against the contract, the skill pack against `check-skills`, and
 //! the games of several perspectives (`perspectives`), and the render
-//! card's sorted sprites as `frame-png` paints them (`draw_order`), and
+//! card's sorted sprites as `frame-png` paints them (`draw_order`), the
+//! player's message log as it paints it (`message_log`), and
 //! the tool types a game builds, built as a game builds them
 //! (`growing_types`), and a new game given a language by a folder in its
 //! files (`languages`), and a game whose engine comes from a registry
@@ -22,6 +23,7 @@ mod growing_types;
 mod languages;
 mod leaks;
 mod mcp;
+mod message_log;
 mod modules;
 mod perspectives;
 mod preview;

@@ -84,6 +84,8 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = ()> {
     console: ConsoleSpec,
     /// Whether the game takes a controller.
     controller: bool,
+    /// Whether the game takes a pointer.
+    pointer: bool,
     /// How its frame fills the window until the player picks.
     scale: ScaleMode,
     /// The font atlas.
@@ -285,6 +287,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
                 palette,
                 console,
                 controller: true,
+                pointer: true,
                 scale: <() as GameSettings>::DEFAULT_SCALE,
                 font,
                 images,
@@ -304,6 +307,15 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
     #[must_use]
     pub fn no_controller(mut self) -> Self {
         self.controller = false;
+        self
+    }
+
+    /// The same data, of a game that takes no pointer
+    /// ([`GameData::takes_pointer`]): a click does nothing in it.
+    /// `BasicGame::no_pointer` says it for a game on the short path.
+    #[must_use]
+    pub fn no_pointer(mut self) -> Self {
+        self.pointer = false;
         self
     }
 
@@ -485,6 +497,12 @@ impl<A: ActionSet, T: Debug + 'static> GameData for BasicData<A, T> {
     /// ([`BasicData::no_controller`]).
     fn takes_controller(&self) -> bool {
         self.controller
+    }
+
+    /// `true`, unless the game said otherwise
+    /// ([`BasicData::no_pointer`]).
+    fn takes_pointer(&self) -> bool {
+        self.pointer
     }
 
     /// `()`'s, unless the game said otherwise ([`BasicData::scale`]).

@@ -6,6 +6,7 @@
 use super::*;
 use crate::dialogue::tests::{HeroTokens, LIMITS};
 use crate::dialogue::{DialogueTable, NoDirective, Scene, Step, caption_key, parse_dlg};
+use crate::error::messages;
 
 /// Data text rules of the tests' game: a `tips.*` text is at most 5 cells.
 fn data_problem(key: &str, text: &str) -> Option<String> {
@@ -93,8 +94,7 @@ fn pack(data_ron: &str, dialogue: &[(&str, &str)]) -> Result<LangPack, Vec<Strin
         data: Some(("xx/data.ron", data_ron)),
         dialogue: dialogue.to_vec(),
     };
-    pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
-        .map_err(|e| e.iter().map(ToString::to_string).collect())
+    pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES).map_err(|e| messages(&e))
 }
 
 /// The errors of a pack with dialogue file `gate.ron` holding `entries`.
@@ -285,7 +285,7 @@ fn a_line_of_wide_characters_is_measured_in_cells() {
     let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &rules)
         .err()
         .unwrap_or_default();
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = messages(&errors);
     assert_eq!(
         errors,
         [format!(
@@ -310,7 +310,7 @@ fn a_packs_limits_count_its_punctuation_as_its_lang_ron_has_it() {
         let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
             .err()
             .unwrap_or_default();
-        errors.iter().map(ToString::to_string).collect::<Vec<_>>()
+        messages(&errors)
     };
     assert_eq!(errors(INFO), [] as [&str; 0]);
     let chinese =
@@ -488,7 +488,7 @@ fn a_japanese_line_is_paged_as_the_box_breaks_it() {
     let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &rules)
         .err()
         .unwrap_or_default();
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = messages(&errors);
     assert_eq!(
         errors,
         [format!(
@@ -699,7 +699,7 @@ fn a_lang_ron_reads_its_name_grid_and_none_by_default() {
         };
         pack_from_files(&sources, &BTreeMap::new(), None, &RULES)
             .map(|pack| pack.info.name_grid)
-            .map_err(|e| e.iter().map(ToString::to_string).collect::<Vec<_>>())
+            .map_err(|e| messages(&e))
     };
     assert_eq!(read(INFO), Ok(Vec::new()));
     let paged =

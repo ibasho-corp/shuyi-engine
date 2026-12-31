@@ -32,7 +32,7 @@ use alloc::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::image::{ImageRect, png_size};
 use crate::lang::{Lang, LangCode, TextAt, TextPart};
@@ -395,11 +395,7 @@ impl FontAtlasDef {
                     .map(|m| ContentError::new(png_file, m)),
             ),
         }
-        if errors.is_empty() {
-            Ok(def)
-        } else {
-            Err(errors)
-        }
+        all_ok(def, errors)
     }
 
     /// Every cell a glyph takes: `(cell index, glyph)`, a narrow glyph's
@@ -906,6 +902,7 @@ mod ink_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::messages;
     use crate::image::png_header;
 
     /// The glyphs these tests require: a few, an invisible one among them.
@@ -1300,7 +1297,7 @@ mod tests {
     fn from_source_reports_file_and_image_errors() {
         let src = "(cell_w: 8, cell_h: 16, columns: 0, glyphs: {'a': 0})";
         let errs = from_source(src, None).err().unwrap_or_default();
-        let text: Vec<String> = errs.iter().map(ToString::to_string).collect();
+        let text: Vec<String> = messages(&errs);
         assert_eq!(text.len(), 3, "{text:?}");
         assert_eq!(text[0], "a.ron: columns must be greater than 0");
         assert!(text[1].starts_with("a.ron: missing required glyphs: ' ' (U+0020)"));

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use alloc::collections::BTreeMap;
 
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok, line_of};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 
@@ -103,11 +103,7 @@ impl PaletteDef {
                 ));
             }
         }
-        if errors.is_empty() {
-            Ok(Self { colors })
-        } else {
-            Err(errors)
-        }
+        all_ok(Self { colors }, errors)
     }
 }
 
@@ -152,13 +148,12 @@ pub fn format_hex([r, g, b]: [u8; 3]) -> String {
 
 /// 1-based line of the first line containing `"key"`, for error positions.
 pub fn line_of_key(source: &str, key: &str) -> Option<u32> {
-    let needle = format!("\"{key}\"");
-    let index = source.lines().position(|l| l.contains(&needle))?;
-    u32::try_from(index + 1).ok()
+    line_of(source, &format!("\"{key}\""))
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::error::messages;
     use proptest::prelude::*;
 
     use super::*;
@@ -261,7 +256,7 @@ mod tests {
         );
         let errs = from_source("p.ron", &src).err().unwrap_or_default();
         assert_eq!(errs.len(), 3);
-        let text: Vec<String> = errs.iter().map(ToString::to_string).collect();
+        let text: Vec<String> = messages(&errs);
         assert!(text.iter().any(|t| t.contains("\"enemy\"")));
         assert!(text.iter().any(|t| t.contains("\"grass\"")));
         assert!(text.iter().any(|t| t.contains("\"road\"")));

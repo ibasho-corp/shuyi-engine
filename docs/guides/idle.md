@@ -47,12 +47,17 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
+- Keep what the game sells, makes and finds as tables of rows, whose rows
+  name each other by id (`shuyi_assets::table`,
+  [ADR-0270](../adr/0270-tables-of-rows-keyed-by-id.md)): a misspelled id
+  is an error at its line, and the rules keep a small number.
 - Don't keep a count in the screen: what the player owns is the rules',
   so a save holds it.
 
 **The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
 that flips to stay in the frame), `ListCursor`,
-`Ask`, `NameEntry` and the wrapping and column helpers (the
+`Ask`, `NameEntry` and the wrapping and column helpers, and a `layout`
+places them in rows and columns (the
 `shuyi-screen` skill, *The engine's own screens and widgets*). The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
@@ -60,7 +65,6 @@ records a `Hit` for each area the pointer can press:
 
 | What | Ticket |
 | ---- | ------ |
-| Rows and columns that place every widget | 2329 |
 | Grids of tracks, and nodes anchored to a corner | 3266 |
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
 | Button and pressable card | 4130 |

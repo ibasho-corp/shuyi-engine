@@ -433,7 +433,9 @@ fn a_tiled_recipe_names_its_file_and_what_is_missing() {
                 corners #..# (mix 9), the others \"grass\"";
     assert_eq!(e, want);
     // A tile outside the picture.
-    let small = |path: &str| farm_picture(path).map(|i| crop(&i, (20, 24)));
+    let small = |path: &str| {
+        farm_picture(path).map(|i| i.crop(ImageRect::cell((0, 0), (20, 24), (0, 0))).unwrap())
+    };
     let e = made(TILED, farm(older_tsx), small).unwrap_err();
     // Mix 2's tile, 14, is the first in column 4.
     let outside = "w.corners.ron:2: tile 14 of tiles/farm.tsx, 4×4 pixels at (25, 13), lies \
@@ -456,17 +458,6 @@ fn a_tiled_recipe_names_its_file_and_what_is_missing() {
     let recipe = recipe::parse("w.corners.ron", TILED).unwrap();
     let e = recipe.sheet(farm_picture).unwrap_err();
     assert!(e.contains("Recipe::sheet_reading"), "{e}");
-}
-
-/// The `size` picture of `image` at its top-left.
-fn crop(image: &Image, size: (u32, u32)) -> Image {
-    let mut out = Image::filled(size.0, size.1, [0; 4]);
-    for y in 0..size.1 {
-        for x in 0..size.0 {
-            put(&mut out, (x, y), image.pixel(x, y).unwrap());
-        }
-    }
-    out
 }
 
 // Patch.
