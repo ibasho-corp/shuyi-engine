@@ -86,13 +86,13 @@ and a short table of tasks in other words ("save the game") points at the page f
 network, and answers each change past the pin, oldest first: the API's signatures before and after,
 each `Breaking:` and `Behaviour:` line, and each migration's code before and after, with every place
 your code holds what it renames, by file, line and column. Run it before moving the pin: its answer is
-the plan, and the compiler finds the rest once the pin moves. `--feed <file>` reads a feed saved
+the plan, and the compiler finds the rest. `--feed <file>` reads a feed saved
 before, with no network. A pin the feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN`
 if you set it: past the feed's end it is `SH3022` (nothing newer is known until the site publishes),
 and when GitHub can't answer it is `SH3023`, never a guess. A new game runs it each Monday, and on the engine's notice, in
 `.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open issue
 labelled `engine-changes` with the answer, closed once the pin is current or past the feed's end
-(the run fails until the site publishes). Off the default branch it only logs the answer. Delete
+(the run fails until the site publishes). Off the default branch it only logs. Delete
 the file to turn it off.
 
 A game gives the tools what they need of it in its tool program

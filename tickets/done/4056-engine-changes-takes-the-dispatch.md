@@ -186,4 +186,10 @@ Behaviour: shuyi-cli: a new game's `engine-changes.yml` takes an `engine_sha` in
 
 Contract: none, no operation, field or problem code changed.
 
+Templates: none, only a test of the template's own workflow was added; the
+format and the composer are unchanged.
+
+Site: none, site/README.md says how the site is built, and the new job only
+tells the dependents after it.
+
 Follow-ups: none
