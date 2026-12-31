@@ -230,9 +230,12 @@ fn slices_go_on_until_the_time_is_used_and_at_least_one_is_sent() {
     assert_eq!(run(&mut time, &mut bed, 1, time_for(3)), [10; 4]);
     let used_up = WorkSlice::new(0, PerfClock::fake()).start();
     assert_eq!(run(&mut time, &mut bed, 1, used_up), [10]);
+    // The second read, 300, is the end to the microsecond: none is left.
+    let just_used = WorkSlice::new(200, PerfClock::fake()).start();
+    assert_eq!(run(&mut time, &mut bed, 1, just_used), [10]);
     // Time that never ends does all the rest, and no live step yet.
-    assert_eq!(run(&mut time, &mut bed, 1, no_end()), [10; 92]);
-    assert_eq!((progress(&time), time.steps_left()), (None, 5));
+    assert_eq!(run(&mut time, &mut bed, 1, no_end()), [10; 91]);
+    assert_eq!((progress(&time), time.steps_left()), (None, 6));
 }
 
 #[test]
