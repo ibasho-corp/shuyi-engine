@@ -22,9 +22,10 @@ name: Engine changes
 #
 # To run it as soon as the engine publishes a change, not only on Mondays,
 # the engine's owner adds the line `<owner>/<repo> engine-changes.yml` (this
-# game's repository) to the engine's `DEPENDENT_WORKFLOWS` variable (the
-# engine's ADR-0045). The engine then starts it with its commit as
-# `engine_sha`, after its site's deploy. The commit only says whether the
+# game's repository) to the engine's `DEPENDENT_WORKFLOWS` variable and
+# gives its token Actions: write here (the engine's ADR-0045), which they
+# can for a repository of their own. The engine then starts it with its
+# commit as `engine_sha`, after its site's deploy. The commit only says whether the
 # feed already holds it: the run is the weekly run over the feed as it is.
 # The weekly schedule stays, as a notice can be missed.
 
