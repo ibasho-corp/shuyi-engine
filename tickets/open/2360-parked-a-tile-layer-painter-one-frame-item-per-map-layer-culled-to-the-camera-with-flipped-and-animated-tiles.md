@@ -14,6 +14,8 @@ completed:
 
 # 2360 — A tile-layer painter
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): turned sprites and Aseprite's and Tiled's files are in this release, after the new renderer and the phones.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context

@@ -1,20 +1,35 @@
 # The "how do I" table `shuyi docs` answers beside its hits (ticket 3412,
-# ADR-0154): a row's `ask` lists task phrases, and `go` the one place that
-# answers them. A query matches a row when it holds every word of one of
-# its phrases (the common words, "a", "the", "to"…, left out).
+# ADR-0154, ADR-0293): a row's `ask` lists task phrases, and `go` the one
+# place that answers them. A query matches a row when it holds every word of
+# one of its phrases, in the singular or the plural (the common words, "a",
+# "the", "to"…, and a question's, "how", "do", "my"…, left out). An answer
+# holds three rows at most: the ones with the most words asked, then this
+# file's order.
 #
-# `go` is `learn/<path under site/content/>[#anchor]`, `skill/<name>` or
-# `example/<path under examples/>`. The anchor is the heading's, as Zola
-# makes it. A test fails a row whose place the embedded docs don't hold
-# (crates/cli/src/contract/docs/tests.rs).
+# `go` is one of these, the anchor the heading's, as Zola makes it:
+#
+# - `learn/<path under site/content/learn/>[#anchor]`;
+# - `guide/<file of docs/guides/>[#anchor]`;
+# - `skill/<name>[#anchor]`, a section of its `SKILL.md`;
+# - `module/<crate>`, a module that is built;
+# - `example/<path under examples/>`.
+#
+# `note`, if the engine can't do the job yet, says so, and what to do
+# meanwhile. It names no ticket. A test fails a row whose place the embedded
+# docs don't hold (crates/cli/src/contract/docs/tests.rs), and another a
+# question of evals/discovery.ron that no longer finds its page.
 
 [[row]]
-ask = ["play a sound", "sound effect", "play audio", "play music"]
+ask = ["play a sound", "play audio"]
+go = "skill/shuyi-new-game#sounds"
+
+[[row]]
+ask = ["make a sound effect", "sound effect", "new sound", "sfx file"]
+go = "skill/shuyi-new-game#sounds"
+
+[[row]]
+ask = ["play music", "music", "loop a track"]
 go = "learn/book/games-and-screens.md#the-context"
-
-[[row]]
-ask = ["make a sound effect", "new sound", "sfx file"]
-go = "skill/shuyi-new-game"
 
 [[row]]
 ask = ["make a new game", "start a game", "new project"]
@@ -30,14 +45,14 @@ go = "learn/book/quick-start.md#install-the-tools"
 
 [[row]]
 ask = ["add a screen", "make a screen", "screen trait"]
-go = "skill/shuyi-screen"
+go = "skill/shuyi-screen#steps"
 
 [[row]]
 ask = ["open a screen", "close a screen", "screen stack", "push a screen"]
 go = "learn/book/games-and-screens.md#the-stack"
 
 [[row]]
-ask = ["show text", "translate text", "language file", "localize"]
+ask = ["show text", "translate", "translation", "language file", "localize", "localization"]
 go = "learn/book/games-and-screens.md#text-by-key"
 
 [[row]]
@@ -66,7 +81,7 @@ go = "learn/book/actions.md#the-mouse-and-taps"
 
 [[row]]
 ask = ["controller", "gamepad", "pad buttons"]
-go = "skill/shuyi-input"
+go = "skill/shuyi-input#the-rules"
 
 [[row]]
 ask = ["draw a sprite", "show a picture", "add a sprite", "sprites"]
@@ -77,12 +92,20 @@ ask = ["draw the frame", "skin", "paint the view"]
 go = "learn/book/frame-and-skins.md#the-skin"
 
 [[row]]
-ask = ["animate", "tween", "ease", "particles"]
-go = "skill/shuyi-animate"
+ask = ["animate", "animation", "walk cycle"]
+go = "skill/shuyi-animate#animation-clips"
+
+[[row]]
+ask = ["tween", "ease", "easing"]
+go = "skill/shuyi-animate#ease-curves-and-tweens"
+
+[[row]]
+ask = ["particles"]
+go = "skill/shuyi-animate#particles"
 
 [[row]]
 ask = ["import art", "load images", "aseprite", "tiles from an image"]
-go = "skill/shuyi-import-art"
+go = "skill/shuyi-import-art#steps"
 
 [[row]]
 ask = ["save the game", "save file", "load a save"]
@@ -93,7 +116,7 @@ ask = ["save on quit", "save on exit", "autosave when the window closes"]
 go = "learn/book/saves-and-settings.md#saving-as-the-game-stops"
 
 [[row]]
-ask = ["settings", "options screen", "store settings"]
+ask = ["settings", "options screen", "store settings", "volume"]
 go = "learn/book/saves-and-settings.md#settings"
 
 [[row]]
@@ -113,7 +136,7 @@ ask = ["fixed step", "tick game", "real time"]
 go = "learn/book/rules-as-commands.md#rules-in-fixed-steps"
 
 [[row]]
-ask = ["timer", "time in rules", "wait seconds"]
+ask = ["timer", "time in rules", "wait seconds", "after seconds", "cooldown"]
 go = "learn/book/rules-as-commands.md#time-in-rules"
 
 [[row]]
@@ -133,12 +156,20 @@ ask = ["voice", "voice acting", "spoken lines"]
 go = "learn/book/assets-and-formats.md#voices"
 
 [[row]]
-ask = ["dialogue", "conversation", "dlg file"]
-go = "skill/shuyi-dialogue"
+ask = ["dialogue", "conversation"]
+go = "skill/shuyi-dialogue#steps"
+
+[[row]]
+ask = ["dlg file", "write a scene"]
+go = "skill/shuyi-dialogue#the-format"
+
+[[row]]
+ask = ["story variable", "remember a choice"]
+go = "skill/shuyi-dialogue#story-variables"
 
 [[row]]
 ask = ["cutscene", "cinematic"]
-go = "skill/shuyi-cinematic"
+go = "skill/shuyi-cinematic#steps"
 
 [[row]]
 ask = ["write a test", "test a screen", "harness"]
@@ -154,15 +185,15 @@ go = "learn/book/testing.md#golden-values"
 
 [[row]]
 ask = ["replay a bug", "replay a record", "record and replay", "desync"]
-go = "skill/shuyi-debug-replay"
+go = "skill/shuyi-debug-replay#steps"
 
 [[row]]
 ask = ["balance", "playtest", "bots", "difficulty"]
-go = "skill/shuyi-balance-bots"
+go = "skill/shuyi-balance-bots#steps"
 
 [[row]]
 ask = ["grid stage", "tile map", "grid game", "turn based grid"]
-go = "skill/shuyi-stage-grid"
+go = "skill/shuyi-stage-grid#steps"
 
 [[row]]
 ask = ["export the game", "package the game", "ship the game", "make a release"]
@@ -178,11 +209,11 @@ go = "learn/book/targets-and-export.md#the-targets-a-game-ships-on"
 
 [[row]]
 ask = ["licenses", "notices", "third party"]
-go = "skill/shuyi-ship"
+go = "skill/shuyi-ship#licenses"
 
 [[row]]
-ask = ["slow frames", "performance", "profile frames", "heap"]
-go = "skill/shuyi-perf"
+ask = ["slow frames", "runs slow", "performance", "profile frames", "heap"]
+go = "skill/shuyi-perf#steps"
 
 [[row]]
 ask = ["compile faster", "slow build", "fast compiles"]
@@ -197,21 +228,193 @@ ask = ["problem code", "error code", "what does this error mean"]
 go = "learn/book/tools-for-agents.md#problem-codes"
 
 [[row]]
-ask = ["before commit", "gates", "ci fails"]
-go = "skill/shuyi-gates"
+ask = ["before commit", "gates"]
+go = "skill/shuyi-gates#steps"
+
+[[row]]
+ask = ["ci fails"]
+go = "skill/shuyi-gates#when-ci-fails-and-this-machine-passes"
 
 [[row]]
 ask = ["online", "multiplayer", "network", "lockstep"]
-go = "skill/shuyi-net"
+go = "skill/shuyi-net#steps"
 
 [[row]]
-ask = ["noise", "seed", "procedural", "roguelike", "generated map"]
-go = "skill/shuyi-procgen"
+ask = ["noise", "procedural", "roguelike", "generated map"]
+go = "skill/shuyi-procgen#what-it-has"
 
 [[row]]
 ask = ["worktree", "worktrees"]
-go = "skill/shuyi-worktrees"
+go = "skill/shuyi-worktrees#steps"
 
 [[row]]
 ask = ["example game", "hello grid"]
 go = "example/hello-grid/src/lib.rs"
+
+# Screens and what they show.
+
+[[row]]
+ask = ["pause menu", "pause the game", "game over", "level select", "level menu"]
+go = "skill/shuyi-screen#the-engine-s-own-screens-and-widgets"
+
+[[row]]
+ask = ["title screen", "main menu"]
+go = "learn/book/box-pusher/01-new.md#a-screen-title-rs"
+
+[[row]]
+ask = ["text input", "text field", "type a name", "enter a name"]
+go = "skill/shuyi-screen#the-engine-s-own-screens-and-widgets"
+note = "A name can be typed (`NameEntry`). The engine has no general text field yet."
+
+[[row]]
+ask = ["health bar", "progress bar"]
+go = "skill/shuyi-screen#the-engine-s-own-screens-and-widgets"
+
+[[row]]
+ask = ["score", "hud", "counter"]
+go = "learn/book/box-pusher/08-polish.md#a-moves-counter"
+
+[[row]]
+ask = ["tooltip", "slider", "scroll bar"]
+go = "guide/idle.md#until-then"
+note = "The engine has no such widget yet: paint it as a view of your own."
+
+[[row]]
+ask = ["button", "custom widget", "widget of my own"]
+go = "learn/book/frame-and-skins.md#writing-a-widget"
+
+[[row]]
+ask = ["layout", "rows and columns"]
+go = "learn/book/frame-and-skins.md#rows-and-columns"
+
+[[row]]
+ask = ["font", "text outline"]
+go = "learn/book/frame-and-skins.md#text-off-the-grid"
+
+[[row]]
+ask = ["font from a ttf", "make a font", "font atlas"]
+go = "learn/book/assets-and-formats.md#when-a-file-is-wrong"
+
+[[row]]
+ask = ["minimap"]
+go = "learn/book/frame-and-skins.md#a-picture-the-skin-paints"
+
+[[row]]
+ask = ["screen shake", "shake the screen", "flash the screen"]
+go = "learn/book/games-and-screens.md#shaking-and-flashing-the-frame"
+
+[[row]]
+ask = ["fade between screens", "screen transition"]
+go = "learn/book/games-and-screens.md#how-the-change-looks"
+
+[[row]]
+ask = ["shader"]
+go = "learn/book/frame-and-skins.md#light-and-masks"
+note = "A game can't bring shaders of its own yet: a skin blends, tints and masks what it draws."
+
+[[row]]
+ask = ["fullscreen", "window size"]
+go = "learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path"
+
+# The game's world and its rules.
+
+[[row]]
+ask = ["move the player", "move a character"]
+go = "learn/book/box-pusher/03-walk.md#from-actions-to-commands"
+
+[[row]]
+ask = ["pathfinding", "find a path", "shortest path", "enemy ai", "enemies move"]
+go = "skill/shuyi-stage-grid#the-grid-kit"
+
+[[row]]
+ask = ["snake game", "falling blocks", "real time grid"]
+go = "skill/shuyi-stage-field#steps"
+
+[[row]]
+ask = ["tactics game", "board game", "puzzle game"]
+go = "guide/top-down-grid.md"
+
+[[row]]
+ask = ["level file", "load a level"]
+go = "learn/book/box-pusher/02-board.md#reading-it-level-rs"
+
+[[row]]
+ask = ["quest"]
+go = "learn/book/rules-as-commands.md#quests-over-the-story"
+
+[[row]]
+ask = ["many enemies", "spawn"]
+go = "learn/book/rules-as-commands.md#many-things-at-once"
+
+[[row]]
+ask = ["platformer", "gravity", "jump"]
+go = "guide/side-view.md"
+note = "The engine doesn't build a world seen from the side yet."
+
+[[row]]
+ask = ["camera follow", "scrolling camera", "collision", "free movement"]
+go = "skill/shuyi-stage-field#what-is-parked"
+note = "The engine has this on a grid only: nothing moves freely between tiles yet."
+
+[[row]]
+ask = ["detective game"]
+go = "guide/mystery.md"
+note = "The engine has no case file yet: its scenes are dialogue."
+
+[[row]]
+ask = ["3d"]
+go = "guide/first-person.md"
+note = "The engine draws no 3D yet."
+
+[[row]]
+ask = ["inventory"]
+go = "guide/party-rpg.md"
+note = "The engine has no inventory yet: keep the items in the rules' state, and list them in a menu."
+
+[[row]]
+ask = ["mod", "modding"]
+go = "learn/book/assets-and-formats.md#layers"
+
+[[row]]
+ask = ["scripting", "script a rule", "lua", "rhai"]
+go = "learn/book/games-and-screens.md#modules"
+note = "Small rules can be text, in Rhai, with the `script` feature. The game itself is Rust, and there is no Lua."
+
+# Keeping, testing and shipping the game.
+
+[[row]]
+ask = ["save slot", "achievement", "leaderboard"]
+go = "learn/book/saves-and-settings.md#storage"
+note = "The engine has none ready-made yet: keep each under a key of its own in the player's storage."
+
+[[row]]
+ask = ["unit test", "which test"]
+go = "skill/shuyi-test#which-test-for-what"
+
+[[row]]
+ask = ["screenshot", "picture of a frame"]
+go = "learn/book/testing.md#a-look"
+
+[[row]]
+ask = ["make a gif", "record a clip"]
+go = "learn/book/tools-for-agents.md#a-clip-and-two-values-side-by-side"
+
+[[row]]
+ask = ["game icon", "window icon", "name of the game"]
+go = "learn/book/targets-and-export.md#who-the-game-is"
+
+[[row]]
+ask = ["publish", "itch", "steam"]
+go = "learn/book/targets-and-export.md#releasing"
+
+[[row]]
+ask = ["crash report", "player crash"]
+go = "learn/book/targets-and-export.md#when-a-player-s-game-crashes"
+
+[[row]]
+ask = ["add a module", "turn on a module"]
+go = "learn/book/games-and-screens.md#modules"
+
+[[row]]
+ask = ["private files"]
+go = "skill/shuyi-private-files#4-change-commit-push-pull-request"

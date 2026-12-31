@@ -15,6 +15,8 @@ touches: ["crates/cli/src/contract/patch.rs", "crates/cli/src/contract/dispatch.
 
 # 4064 — `patch` answers with the errors it brought to the game's other files
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It names this gap again. Talos' FAQ (`talosengine.ai/faq`, read 2026-12-31) still says that its critic checks after every write.
+
 ## Context
 
 The research of 2026-12-21 (ticket 2934,

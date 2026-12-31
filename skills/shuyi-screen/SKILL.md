@@ -394,6 +394,10 @@ Before writing one, look for it in the engine:
   and a skin paints it in `ctx.widget_look()`: another look on a black
   and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
   your own menu so, with a title, a footer and a most rows.
+- **A bar** (health, progress, a timer) is no widget: a skin draws it in
+  cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
+  `empty` being the two `Cell`s. From two cells
+  wide, it never shows a bar as empty or full that isn't.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
   `keeps`, `paint`), as the engine's do, so a screen holds both as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with

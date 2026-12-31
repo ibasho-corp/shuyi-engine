@@ -1,12 +1,12 @@
 ---
 id: "3103"
-title: "Parked: The 3D view: a world layer of plain data in the frame, its snapshot text, and an integer software rasterizer for frame-png"
+title: "The 3D view: a world layer of plain data in the frame, its snapshot text, and an integer software rasterizer for frame-png"
 type: feature
 milestone: "Engine: 3D"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["3101", "3102", "1120", "2332"]
 nick_input: none
 completed:
@@ -14,7 +14,9 @@ completed:
 
 # 3103 — The 3D view and the software rasterizer
 
-> **Parked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.4): 3D is "still a ways out". Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release.
+
+> **Unparked** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): "by 0.4.0 we should have a first demo 3D game on our examples page". It was parked on 2026-12-21 (D-2026-12-21.4).
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the 3D slice's third ticket; 4101 shows its software raster in the window.
 
@@ -132,6 +134,10 @@ None.
   pictures of poses are wanted);
 - sorting blended triangles;
 - 2D items placed in 3D depth (billboards are the way).
+
+**Estimated size:** about 2,000 lines (code 1,100, tests 700, docs 200). A guess from the scope, written when it was unparked (2026-12-31).
+
+**Split:** past 1,000 lines, split off the software picture into a new ticket, which 3104 then waits for too; the view and its text stay.
 
 ## Implementation steps
 

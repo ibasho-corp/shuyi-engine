@@ -14,6 +14,8 @@ completed:
 
 # 3237 — Screen effect passes on today's backend
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): 2328, which waits for this ticket, is in this release for its demo, after the new renderer (3325 to 3333). If macroquad is gone (3333) when this starts, write the passes on `shuyi-gpu` only, in WGSL, against the same CPU reference; 2326 then has nothing left to port, and the PR that closes this ticket says so there.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines.
 
 ## Context

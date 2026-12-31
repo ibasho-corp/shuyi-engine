@@ -10,7 +10,7 @@ a deck builder's collection screens. The player reads pages of cards and
 lists and presses buttons, often with the pointer alone, and the numbers
 grow between presses. The engine hands the time the game was closed to
 the rules as one command, and a kit will hold a large number in integers
-(ticket 2798, parked). A template part will make `cargo shuyi new
+(ticket 2798, parked). A template part will make `shuyi new
 --kind idle` write such a game: a frame with a side menu and a header, a
 page of cards, a number that grows each step, and the gains of the time
 away (ticket 3614). That ticket writes this guide in full.
@@ -24,7 +24,7 @@ game with another: a tactics game can keep its workshop on panels.
 `blank` short name: one screen, the title, ready for the rest.
 
 ```bash
-cargo shuyi new ../my-game --template blank --name "My Game"
+shuyi new my-game --template blank --name "My Game"
 ```
 
 `--kind idle` fails until its part is built, naming these tickets.
