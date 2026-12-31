@@ -147,6 +147,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     controller: bool,
     /// The language it is written in.
     written_in: fn() -> SourceLang,
+    /// Whether it takes a pointer.
+    pointer: bool,
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -205,6 +207,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             pause_over: None,
             controller: true,
             written_in: SourceLang::default,
+            pointer: true,
         }
     }
 

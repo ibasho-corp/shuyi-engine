@@ -8,7 +8,7 @@
 //! card's sorted sprites as `frame-png` paints them (`draw_order`), the
 //! player's message log as it paints it (`message_log`), and
 //! the tool types a game builds, built as a game builds them
-//! (`growing_types`), and a new game given a language by a folder in its
+//! (`growing_types`), a new game given a language by a folder in its
 //! files (`languages`), and a game whose engine comes from a registry
 //! (`registry`).
 

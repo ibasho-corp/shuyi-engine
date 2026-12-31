@@ -68,6 +68,12 @@ fn patch_refuses_an_edit_the_game_could_not_load() {
             Some("SH2008"),
         ),
         ("en.ron", PatchOp::replace("/title.name", "7"), None),
+        // Not a message: a plural with no `other`.
+        (
+            "en.ron",
+            PatchOp::replace("/title.name", "\"{n, plural, one {# key}}\""),
+            None,
+        ),
         ("palette.ron", PatchOp::remove("/background"), None),
     ];
     for (file, op, code) in cases {

@@ -55,6 +55,7 @@ use crate::error::{ContentError, all_ok, codes};
 use crate::import_settings::{
     self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
 };
+use crate::lines::Rows;
 use crate::pack::Packed;
 use crate::refused::told_whole;
 

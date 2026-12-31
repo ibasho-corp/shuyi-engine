@@ -185,6 +185,9 @@ by `check` and `lang-status`.
 - The integration test lays the new game's files under a small title and
   options screen of the test's: the made game's own Rust isn't compiled (a
   build of the engine for one test). The title it shows is the new game's text.
+- 2558's `BasicTools::importers`, merged first, read `en.ron` as plain RON: it
+  reads it with `EnglishRon` now, so `import` and `patch` refuse the message the
+  game refuses.
 - A pack's `dialogue/*.ron` isn't checked on the short path: `BasicData` has no
   data text to check it against, so `.dlg` lines stay as written. The
   `shuyi-dialogue` skill says so.
@@ -195,7 +198,7 @@ by `check` and `lang-status`.
   paragraphs lose words said elsewhere.
 - No ADR: this follows ADR-0036 (the short path's parts) and ADR-0007.
 
-**For the merges with three finished branches**, read and not built. None has this ticket's code.
+**For the merges with two finished branches**, read and not built. None has this ticket's code.
 
 - 4162 (#1213) gives `BasicData`, `BasicGame` and `BasicTools` a settings type
   `P`. Git conflicts in `crates/ui/src/basic.rs`, `crates/platform/src/basic.rs`
@@ -207,9 +210,6 @@ by `check` and `lang-status`.
   parts that grow in *When a game outgrows the short path* needs no line for
   languages: the page has *Add a language*. The page's word cap has 2 words
   left here: the merge has to cut some.
-- 2558 (#1218) merges with no conflict (read, not built), but its
-  `BasicTools::importers` reads `en.ron` with `Ron::<English>`: `import` would
-  pass a broken message that the game refuses. Make it `EnglishRon::new()`.
 - 3811 (#1224) conflicts in `crates/ui/src/basic.rs` and
   `crates/platform/src/basic.rs`: its `load_with` takes the game's formats as
   `load_in` takes the language it is written in, and `BasicGame::data` has to
