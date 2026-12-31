@@ -15,7 +15,7 @@
       "minimum": 0
     },
     "count": {
-      "description": "How many frames to paint, 1 to 64, the first now: the session runs\n`every` idle frames between two, and stays after the last. More\nthan 1 answers one sheet of them, each labelled with its time.",
+      "description": "How many frames to paint, 1 to 64, the first now, with `every` idle\nframes between two: the session stays after the last. More than 1\nanswers one sheet of them, each labelled with its time.",
       "type": [
         "integer",
         "null"

@@ -35,6 +35,7 @@ expression: "serde_json::to_string_pretty(&summary).unwrap()"
     "worst": 100,
     "mean": 80
   },
+  "input": null,
   "spans": [],
   "heap": {
     "peak_bytes": 1130496,

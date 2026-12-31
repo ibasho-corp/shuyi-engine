@@ -223,3 +223,43 @@ fn every_example_of_the_engine_is_named_by_a_skill() {
         "name each in the skill that teaches what it shows (`skills/`): {unnamed:?}"
     );
 }
+
+/// The binary's `skills --check` on a game: 1 while its copy differs, 0
+/// once `skills` wrote it, 2 for a wrong argument (ticket 2578).
+#[test]
+fn skills_check_exits_1_on_a_difference_0_once_written_and_2_for_wrong_arguments() {
+    let dir = scratch("skills");
+    fs::create_dir_all(dir.join(".claude/skills")).unwrap();
+    fs::write(dir.join("shuyi.ron"), "()\n").unwrap();
+    let shuyi = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_shuyi"))
+            .arg("skills")
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap_or_else(|e| panic!("spawn shuyi: {e}"));
+        (
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (code, out, err) = shuyi(&["--check"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(
+        err.contains(".claude/skills/shuyi-test/SKILL.md: missing\n"),
+        "{err}"
+    );
+    let (code, out, err) = shuyi(&[]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(
+        out.contains("skills: wrote .claude/skills/shuyi-test/\n"),
+        "{out}"
+    );
+    let (code, out, err) = shuyi(&["--check"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let (code, out, err) = shuyi(&["--fast"]);
+    assert_eq!(code, Some(2), "{out}{err}");
+    assert!(err.starts_with("usage: "), "{err}");
+    fs::remove_dir_all(&dir).unwrap();
+}

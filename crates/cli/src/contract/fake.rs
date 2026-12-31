@@ -297,6 +297,9 @@ pub struct Fake {
     /// Whether the game whose controls it offers takes no controller
     /// (`GameData::takes_controller` is `false`); it takes one by default.
     pub no_controller: bool,
+    /// Whether that game takes no pointer (`GameData::takes_pointer` is
+    /// `false`); it takes one by default.
+    pub no_pointer: bool,
     /// Its one-bit skin, or why it doesn't load; `None`: it doesn't offer
     /// one.
     pub one_bit: Option<Result<OneBitSkin, String>>,
@@ -335,6 +338,7 @@ impl Default for Fake {
             sources: Some(SOURCES),
             controls: None,
             no_controller: false,
+            no_pointer: false,
             one_bit: None,
             lang: Ok(Lang::default()),
             font_atlas: Some(Ok(FontAtlasDef::default())),
@@ -647,7 +651,8 @@ impl GameTools for Fake {
         let title = ScreenActions::<Action>::undeclared("title");
         let game = GameControls::new(KeymapDef::default())
             .with(title)
-            .with_controller(!self.no_controller);
+            .with_controller(!self.no_controller)
+            .with_pointer(!self.no_pointer);
         Some(Ok(Box::new(game)))
     }
 

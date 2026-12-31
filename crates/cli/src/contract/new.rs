@@ -216,8 +216,7 @@ pub struct NewInput {
     #[serde(default)]
     pub private_url: Option<String>,
     /// Make nothing, and answer the wizard's questions instead, for the
-    /// answers given so far (`new --questions`; `new.questions.json` in
-    /// the schemas): each with who asks it, its answers, its default, its
+    /// answers given so far: each with who asks it, its answers, its default, its
     /// flag and why it is skipped.
     #[serde(default)]
     pub questions: bool,

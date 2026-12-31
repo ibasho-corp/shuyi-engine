@@ -23,8 +23,7 @@ can change their keys, a controller just works, and the help line is always righ
 
 {{ try_it(name="book-rebind") }}
 
-Only one file changed. The help line is text that asks the keymap for the key, so it
-followed.
+Only one file changed: the help line asks the keymap for the key, so it followed.
 
 ## Reacting to an action
 
@@ -60,8 +59,8 @@ and a layout is one complete set of keys for a player to pick:
 {{ snippet(file="files/keymap.ron", anchor="layouts", language="ron") }}
 
 It also gives each action's controller buttons, named by their place on the pad (`South`,
-`East`, `DpadUp`), never by a label such as "A", since the same place has a different
-label on another make of pad. Then come the timings of repeated keys, and how far a stick
+`East`, `DpadUp`), never by a label such as "A", since makes of pad label the same place
+differently. Then come the timings of repeated keys, and how far a stick
 goes before it counts as pushed:
 
 {{ snippet(file="files/keymap.ron", anchor="pad", language="ron") }}
@@ -99,8 +98,7 @@ lends a list of pairs, each a **tuple**, values side by side: here the placehold
 name, and what to put there.
 {% end %}
 
-A key's name reads like a word when it is printed like one ("Enter plant"). To make it
-stand out, a screen asks for the text with `ctx.text_styled` instead: the same words, but
+Printed plainly, a key's name reads like a word ("Enter plant"). To make it stand out, a screen asks for the text with `ctx.text_styled` instead: the same words, but
 each key's name marked as a key. Its skin prints it with `print_styled`, which takes the
 colours of each part from the palette:
 
@@ -162,10 +160,10 @@ slot:
 
 {{ shot(example="hello-grid", name="options", alt="The Key bindings screen: a table of the actions Up, Down, Left, Right, Confirm and Cancel, each with three key slots; Up's first slot is highlighted and says Press, and the line at the bottom says to press the key to put there or Escape to go back") }}
 
-You don't write any of this. It works since your code only ever asked for actions.
+You write none of this: your code only ever asked for actions.
 
-A game for keys and the mouse alone says so where it is built, and this screen then shows
-only its keys:
+A game for keys and mouse alone says so where it is built; this screen then shows only
+keys:
 
 {{ snippet(file="src/actions.rs", anchor="no_controller") }}
 
@@ -176,14 +174,14 @@ bindings, the profiles, the layout picker, a question, the letter grid): the row
 under it takes the focus as it moves, a click or a tap does what Confirm does there, and a
 click on the `◄` or `►` of a value does what Left or Right does. It is no key, so
 nothing binds it, and it is never the only way: a menu takes its keys as before, and a
-target with no pointer (the Playdate) loses nothing. A screen of your own hands its menu
+target with no pointer (the Playdate) loses nothing. `.no_pointer()` turns clicks off. A screen of your own hands its menu
 the frame's pointer beside its actions, with `menu.point_with_sound(input.pointer(), &mut
 ctx.audio)`; a question takes it with `ask.point(input.pointer(), &mut ctx.audio)`. The
 wheel scrolls a menu that shows fewer rows than it has, and a list of your own with
 `cursor.scroll_by(-pointer.wheel, rows_shown, enabled)`. On a grid map
 `skin.tile_at(&scene, area, pixel)` gives the tile under it. A pointer moves the cursor and gives the click; only the command a key would send
 reaches the rules, so a game played with the mouse keeps the same record. It works in
-your desktop build and your web build, and on a touch screen a tap is a click.
+desktop and web builds, and on a touch screen a tap is a click.
 
 The engine times the pointer, never your screen, so a replay sees what the player saw. A
 press held on a hit area repeats as a held key does: `pointer.repeats` counts 1 after the
@@ -315,8 +313,7 @@ last frame.
 
 ## When it goes wrong
 
-`cargo shuyi check` reads the keymap and the language file, and these are its real
-answers.
+`cargo shuyi check` reads the keymap and the language file. Its real answers:
 
 A misspelled action. It says what it knows, and that the real one is now missing:
 

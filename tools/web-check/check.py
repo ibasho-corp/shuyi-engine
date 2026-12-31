@@ -35,7 +35,10 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         what was pressed between two of the
                                         game's frames is lost or out of
                                         order, when a resize waits for the
-                                        next due frame, or when a wasm
+                                        next due frame, when the game at
+                                        rest (ticket 3345) runs or paints
+                                        more than 20 frames a second or
+                                        a key doesn't wake it, or when a wasm
                                         without the export doesn't run
     check.py frame <dir>                the page inside another site's frame
                                         (ticket 3505): fails when a key
@@ -43,6 +46,12 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         click, after the site adds the
                                         frame, shows it late, or
                                         fullscreens it
+    check.py lifecycle <dir>            Hello, Grid's debug build (ticket 3043),
+                                        which logs the system's events: fails
+                                        when the game hasn't heard Suspend by
+                                        the time the browser's event for a
+                                        hidden or a left page returns, when it
+                                        hears no Resume after, or on an error
     check.py js-tests <dir>             the shell's JS tests (ticket 3598),
                                         `js-tests/index.html` served beside
                                         the shell's files in <dir>
@@ -380,6 +389,31 @@ DUE_DRIVER = """(() => {
     });
 })();
 """
+
+# Hides the page or leaves it, and shows it again, as the browser's events
+# say: `shuyiLifecycle.<step>()`. `hide` and `leave` log a marker before the
+# event and one after, in one task, so no animation frame comes between.
+LIFECYCLE_DRIVER = """(() => {
+    const read = (state) => Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+    const change = (state) => { read(state); document.dispatchEvent(new Event("visibilitychange")); };
+    const page = (name) => window.dispatchEvent(new PageTransitionEvent(name, { persisted: true }));
+    const marked = (name, event) => () => {
+        console.log(`shuyi-lifecycle: ${name} begins`);
+        event();
+        console.log(`shuyi-lifecycle: ${name} ends`);
+    };
+    window.shuyiLifecycle = {
+        hide: marked("hide", () => change("hidden")),
+        show: () => change("visible"),
+        leave: marked("leave", () => page("pagehide")),
+        back: () => page("pageshow"),
+    };
+})();
+"""
+
+# What a debug build logs of the events `lifecycle` reads.
+SUSPEND_LINE = "system event: Suspend"
+RESUME_LINE = "system event: Resume"
 
 # Decodes a PNG in a blank page and counts the colours in it, up to two.
 COUNT_COLOURS = """async (url) => {
@@ -951,7 +985,9 @@ def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
             if not why:
                 page.evaluate("(exported) => shuyiDue.watch(exported)", exported)
                 page.mouse.move(*DUE_POINTER)
-                step(page, 60)
+                # Under the 60 of the game's frames it rests after, with the
+                # case's own.
+                step(page, 40)
                 why = case(page)
                 (out / f"{name}.png").write_bytes(base64.b64decode(picture(page).partition(",")[2]))
             (out / f"{name}.txt").write_text(record.text(), encoding="utf-8", newline="\n")
@@ -985,6 +1021,7 @@ def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
         opened("cadence", cadence)
         if failures:
             return failures
+        opened("resting", resting)
         opened("resize", resized)
         opened("no-export", every_frame, exported=False)
         # Between two of the game's frames come two of the browser's: the
@@ -1003,6 +1040,64 @@ def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
     finally:
         server.shutdown()
         server.server_close()
+    return failures
+
+
+def lifecycle(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
+    """Why `folder`'s page (a debug build) isn't suspended inside the browser's event, if it isn't.
+
+    The page is hidden and shown, then left and come back to. Its frame cap
+    is 30, so the frame run inside the event is often one that isn't due.
+    """
+    server = serve(folder)
+    host, port = server.server_address[:2]
+    out.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(viewport={"width": 784, "height": 784}, device_scale_factor=1)
+    record = Record()
+    failures: list[str] = []
+    try:
+        page = context.new_page()
+        page.add_init_script(LIFECYCLE_DRIVER)
+        for key, value in DUE_SAVED.items():
+            page.add_init_script(f"localStorage.setItem({json.dumps(key)}, {json.dumps(value)});")
+        page.on("console", record.on_console)
+        page.on("pageerror", record.on_page_error)
+        page.goto(f"http://{host}:{port}/index.html", wait_until="load")
+        waited(page, SETTLED, seconds)
+        failures = not_running(page.evaluate(PANEL))
+        if not failures:
+            # The first frames load the game.
+            page.wait_for_timeout(2000)
+            for away, back in (("hide", "show"), ("leave", "back")):
+                page.evaluate(f"shuyiLifecycle.{away}()")
+                page.wait_for_timeout(500)
+                page.evaluate(f"shuyiLifecycle.{back}()")
+                page.wait_for_timeout(500)
+                failures.extend(suspended(away, [text for _, text in record.console]))
+        (out / "console.txt").write_text(record.text(), encoding="utf-8", newline="\n")
+        return failures + record.failures()
+    finally:
+        context.close()
+        server.shutdown()
+        server.server_close()
+
+
+def suspended(away: str, console: list[str]) -> list[str]:
+    """Why `console` doesn't show one Suspend inside `away`'s event and one Resume after it, if it doesn't."""
+    markers = [f"shuyi-lifecycle: {away} {end}" for end in ("begins", "ends")]
+    if any(marker not in console for marker in markers):
+        return [f"{away}: the event didn't return"]
+    begins, ends = (console.index(marker) for marker in markers)
+
+    def heard(line: str, lines: list[str]) -> int:
+        return sum(line in text for text in lines)
+
+    failures = []
+    inside, after = console[begins:ends], console[ends:]
+    if heard(SUSPEND_LINE, inside) != 1:
+        failures.append(f"{away}: the game heard Suspend {heard(SUSPEND_LINE, inside)} times inside the browser's event, not once")
+    if heard(RESUME_LINE, inside) != 0 or heard(RESUME_LINE, after) != 1:
+        failures.append(f"{away}: the game heard Resume {heard(RESUME_LINE, after)} times after the page came back, not once")
     return failures
 
 
@@ -1034,6 +1129,35 @@ def cadence(page: Page) -> list[str]:
         failures.append(f"{len(early)} frames painted with the game not due: {early[0]} draw calls and clears in the first")
     if any(frame["ran"] and not frame["paints"] for frame in frames):
         failures.append("a frame that ran the game painted nothing")
+    return failures
+
+
+def resting(page: Page) -> list[str]:
+    """Why the title, left alone, doesn't rest at 20 frames a second until a key, if it doesn't."""
+    step(page, 150)
+    frames = step(page, 60)
+    ran = [index for index, frame in enumerate(frames) if frame["ran"]]
+    failures = []
+    if not ran or ran[0] > 2 or ran != list(range(ran[0], 60, 3)):
+        failures.append(f"{len(ran)} of 60 frames ran the game at rest, not one in three")
+    early = [frame["paints"] for frame in frames if not frame["ran"] and frame["paints"]]
+    if early:
+        failures.append(f"{len(early)} frames painted with the resting game not due")
+    if any(frame["ran"] and not frame["paints"] for frame in frames):
+        failures.append("a frame that ran the resting game painted nothing")
+    before = picture(page)
+    page.keyboard.press("ArrowDown")
+    # The rest's next frame reads the key, and the one after it is due at once.
+    woken = [bool(frame["ran"]) for frame in step(page, 33)]
+    first = woken.index(True) if True in woken else len(woken)
+    if first > 2 or not all(woken[first:first + 2]):
+        failures.append("the frame after a key pressed at rest waited for the rest's rate")
+    # Then the player's cap of 30 holds.
+    after = woken[first + 2:]
+    if not after or any(a == b for a, b in zip(after, after[1:])):
+        failures.append(f"{sum(woken)} of 33 frames ran after a key pressed at rest, not every other one")
+    if picture(page) == before:
+        failures.append("a key pressed at rest changed nothing")
     return failures
 
 
@@ -1123,7 +1247,7 @@ def fixtures(browser: Browser, out: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["boot", "capture", "due", "errors", "fixtures", "frame", "js-tests"])
+    parser.add_argument("mode", choices=["boot", "capture", "due", "errors", "fixtures", "frame", "js-tests", "lifecycle"])
     parser.add_argument("dir", nargs="?", type=Path, help="the folder of the page (index.html)")
     parser.add_argument("--seconds", type=float, default=5, help="how long boot runs (5 unless given)")
     parser.add_argument("--size", type=size, default=size(DEFAULT_SIZE), help=f"the page's size, WxH ({DEFAULT_SIZE} unless given)")
@@ -1134,7 +1258,7 @@ def main() -> int:
     # The capture lines have `×` in them, whatever the terminal's code page.
     sys.stdout.reconfigure(encoding="utf-8")
     if (args.dir is None) != (args.mode == "fixtures"):
-        parser.error("boot, capture, due, errors, frame and js-tests take a folder; fixtures takes none")
+        parser.error("every mode but fixtures takes a folder; fixtures takes none")
     if args.coverage is not None and args.mode not in ("boot", "errors", "js-tests"):
         parser.error("only boot, errors and js-tests take --coverage")
     if args.no_black and args.mode != "boot":
@@ -1156,6 +1280,9 @@ def main() -> int:
             if args.mode == "due":
                 failures = due(browser, args.dir, args.seconds * 4, out)
                 return 0 if report(f"due {args.dir}", failures, out) else 1
+            if args.mode == "lifecycle":
+                failures = lifecycle(browser, args.dir, args.seconds * 4, out)
+                return 0 if report(f"lifecycle {args.dir}", failures, out) else 1
             if args.mode == "frame":
                 failures = framed(browser, args.dir, min(args.seconds, 2))
                 return 0 if report(f"frame {args.dir}", failures, out) else 1

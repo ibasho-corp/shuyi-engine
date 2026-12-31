@@ -87,6 +87,7 @@ fn profile(id: &str) -> TargetProfile {
         "playdate" => include_str!("../../../../assets/targets/playdate.ron"),
         "steam-deck" => include_str!("../../../../assets/targets/steam-deck.ron"),
         "desktop" => include_str!("../../../../assets/targets/desktop.ron"),
+        "android" => include_str!("../../../../assets/targets/android.ron"),
         _ => unreachable!("{id}"),
     };
     TargetProfile::from_source(id, id, source).unwrap()
@@ -617,4 +618,45 @@ fn a_key_a_fixed_key_of_another_action_takes_isnt_listed() {
         .listed();
     let keys: Vec<_> = listed[0].actions.iter().map(|a| a.keys.clone()).collect();
     assert_eq!(keys, [vec!["g"], vec!["s", "F3"]]);
+}
+
+/// ADR-0288: a game that takes no pointer is refused a touch screen with no
+/// keyboard and no table of buttons, and judged as before everywhere else.
+#[test]
+fn a_game_that_takes_no_pointer_is_refused_only_a_bare_touch_screen() {
+    let taking = GameControls::new(keymap(&[])).with(ScreenActions::undeclared("title"));
+    assert!(taking.takes_pointer());
+    let keys_only = taking.clone().with_pointer(false);
+    assert!(!keys_only.takes_pointer());
+    let android = keys_only.fit(&profile("android"));
+    assert_eq!(rules(&android), [FitRule::Undeclared, FitRule::TouchOnly]);
+    assert!(android[1].is_error());
+    assert_eq!(android[1].screen, None);
+    assert!(android[1].actions.is_empty() && android[1].inputs.is_empty());
+    assert!(android[1].message.contains("takes no pointer, and android"));
+    // Taking a pointer, the same target lacks only a table.
+    assert_eq!(
+        rules(&taking.fit(&profile("android"))),
+        [FitRule::Undeclared, FitRule::NoLayout]
+    );
+    // A keyboard is enough.
+    assert_eq!(
+        rules(&keys_only.fit(&profile("desktop"))),
+        [FitRule::Undeclared]
+    );
+    // With no touch screen the missing table is the problem.
+    let mut no_touch = profile("android");
+    no_touch.input.touch = false;
+    assert_eq!(
+        rules(&keys_only.fit(&no_touch)),
+        [FitRule::Undeclared, FitRule::NoLayout]
+    );
+    // A table of buttons is judged as ever.
+    let table = keymap(&[("steam-deck", layout(&playdate("CrankForward")))]);
+    let deck = profile("steam-deck");
+    let with_table = GameControls::new(table).with(battle(&SEVEN));
+    assert_eq!(
+        rules(&with_table.clone().with_pointer(false).fit(&deck)),
+        rules(&with_table.fit(&deck))
+    );
 }

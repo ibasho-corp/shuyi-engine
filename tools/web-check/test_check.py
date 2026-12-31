@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check import JS_TESTS, SHELL, JsTestsHandler, shell_file
+from check import JS_TESTS, SHELL, JsTestsHandler, shell_file, suspended
 
 
 def served(path: str) -> Path:
@@ -71,6 +71,28 @@ class ShellFile(unittest.TestCase):
             copy = Path(folder) / "net.js"
             copy.write_bytes((SHELL / "net.js").read_bytes() + b"\n")
             self.assertIsNone(shell_file(f"{self.ORIGIN}/net.js", self.ORIGIN, Path(folder)))
+
+
+class Suspended(unittest.TestCase):
+    BEGINS, ENDS = "shuyi-lifecycle: hide begins", "shuyi-lifecycle: hide ends"
+    SUSPEND, RESUME = "0.1 INFO platform: system event: Suspend", "0.2 INFO platform: system event: Resume"
+
+    def test_a_suspend_inside_the_event_and_a_resume_after_pass(self) -> None:
+        self.assertEqual(suspended("hide", [self.BEGINS, self.SUSPEND, self.ENDS, self.RESUME]), [])
+
+    def test_a_suspend_after_the_event_fails(self) -> None:
+        failures = suspended("hide", [self.BEGINS, self.ENDS, self.SUSPEND, self.RESUME])
+        self.assertEqual(failures, ["hide: the game heard Suspend 0 times inside the browser's event, not once"])
+
+    def test_no_resume_or_two_fail(self) -> None:
+        for resumes in (0, 2):
+            with self.subTest(resumes=resumes):
+                failures = suspended("hide", [self.BEGINS, self.SUSPEND, self.ENDS] + [self.RESUME] * resumes)
+                self.assertEqual(len(failures), 1)
+                self.assertIn(f"heard Resume {resumes} times", failures[0])
+
+    def test_an_event_that_never_returns_fails(self) -> None:
+        self.assertEqual(suspended("hide", [self.BEGINS, self.SUSPEND]), ["hide: the event didn't return"])
 
 
 if __name__ == "__main__":

@@ -125,6 +125,8 @@ pub(crate) struct Macroquad {
     facts: PlatformFacts,
     /// The frame cap the last frame presented asked for, and its serial.
     frame_cap: (FrameCap, u32),
+    /// The rate it rests at.
+    rest: Option<u16>,
     /// Its cap for a window without focus, if it had none.
     background_cap: Option<FrameCap>,
     /// The input of frames that didn't run the game, for the next that
@@ -193,6 +195,7 @@ impl Macroquad {
             started: false,
             sounds_waiting: 0,
             frame_cap: (FrameCap::DEFAULT, 0),
+            rest: None,
             background_cap: None,
             held: Held::default(),
             #[cfg(feature = "link")]
@@ -219,6 +222,12 @@ impl Macroquad {
     /// The frame cap the last frame presented asked for, and its serial.
     pub(crate) fn frame_cap(&self) -> (FrameCap, u32) {
         self.frame_cap
+    }
+
+    /// The rate the last frame presented rests at: `None` for a game that
+    /// isn't at rest.
+    pub(crate) fn rest(&self) -> Option<u16> {
+        self.rest
     }
 
     /// The last frame presented's cap for a window without focus: `None`
@@ -680,6 +689,7 @@ impl Platform for Macroquad {
 
     fn present(&mut self, frame: &Frame<'_>) {
         self.frame_cap = (frame.frame_cap, frame.frame_cap_serial);
+        self.rest = frame.rest;
         self.background_cap = frame.background_cap;
         self.pointed.0 = Pointed::of(frame);
         if let Some(wanted) = wanted_fullscreen(frame)
@@ -728,6 +738,8 @@ impl Platform for Macroquad {
         self.held.take_system(out);
         let start = out.len();
         self.focus.events(out);
+        #[cfg(target_arch = "wasm32")]
+        crate::lifecycle::events(out);
         if keys::fullscreen_shortcut() {
             out.push(SystemEvent::ToggleFullscreen);
         }
