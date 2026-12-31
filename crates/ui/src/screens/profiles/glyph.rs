@@ -235,12 +235,6 @@ mod tests {
         buf
     }
 
-    /// Row `y` of `buf`, trimmed.
-    fn row(buf: &GlyphBuffer, y: i32) -> String {
-        let glyphs = (0..i32::from(buf.width())).map(|x| buf.get(x, y).map_or(' ', |c| c.glyph));
-        glyphs.collect::<String>().trim().to_owned()
-    }
-
     fn profile(label: &str, current: bool, focused: bool) -> RowView {
         RowView {
             kind: RowKind::Profile(ProfileId::FIRST),
@@ -283,21 +277,32 @@ mod tests {
             add,
         ]);
         let buf = painted(&c, &v);
-        assert!(row(&buf, PANEL_Y).starts_with("┌─ Profile ─"));
-        let first = row(&buf, PANEL_Y + 2);
+        assert!(buf.row_text(PANEL_Y).trim().starts_with("┌─ Profile ─"));
+        let first = buf.row_text(PANEL_Y + 2);
+        let first = first.trim();
         assert_eq!(first, format!("│   {:<20}in use{:>10}", "Player 1", "│"));
-        assert!(row(&buf, PANEL_Y + 3).starts_with("│   Mei "));
-        assert_eq!(row(&buf, PANEL_Y + 4), row(&buf, PANEL_Y + 1));
-        assert!(row(&buf, PANEL_Y + 5).starts_with("│   Add a profile"));
+        assert!(buf.row_text(PANEL_Y + 3).trim().starts_with("│   Mei "));
+        assert_eq!(
+            buf.row_text(PANEL_Y + 4).trim(),
+            buf.row_text(PANEL_Y + 1).trim()
+        );
+        assert!(
+            buf.row_text(PANEL_Y + 5)
+                .trim()
+                .starts_with("│   Add a profile")
+        );
         // The add row that does nothing is dim; the focused row is lit.
         let label_x = PANEL_X + LABEL_DX;
         let dim = c.palette.engine(EngineColor::TextDim);
         assert_eq!(buf.get(label_x, PANEL_Y + 5).map(|c| c.fg), Some(dim));
         let bar = c.palette.engine(EngineColor::Focus);
         assert_eq!(buf.get(label_x, PANEL_Y + 3).map(|c| c.bg), Some(bar));
-        assert_eq!(row(&buf, PANEL_Y + 6), row(&buf, PANEL_Y + 1));
-        assert!(row(&buf, PANEL_Y + 7).starts_with('└'));
-        assert_eq!(row(&buf, 31), "help");
+        assert_eq!(
+            buf.row_text(PANEL_Y + 6).trim(),
+            buf.row_text(PANEL_Y + 1).trim()
+        );
+        assert!(buf.row_text(PANEL_Y + 7).trim().starts_with('└'));
+        assert_eq!(buf.row_text(31).trim(), "help");
     }
 
     #[test]
@@ -307,9 +312,12 @@ mod tests {
         v.message = Some("There can be at most 8 profiles.".to_owned());
         let buf = painted(&c, &v);
         let bottom = PANEL_Y + 5;
-        assert!(row(&buf, bottom).starts_with('└'));
-        assert_eq!(row(&buf, bottom + 1), "");
-        assert_eq!(row(&buf, bottom + 2), "There can be at most 8 profiles.");
+        assert!(buf.row_text(bottom).trim().starts_with('└'));
+        assert_eq!(buf.row_text(bottom + 1).trim(), "");
+        assert_eq!(
+            buf.row_text(bottom + 2).trim(),
+            "There can be at most 8 profiles."
+        );
     }
 
     #[test]
@@ -332,8 +340,8 @@ mod tests {
         });
         let buf = painted(&c, &v);
         let top = (i32::from(PC.rows) - ask::glyph::HEIGHT) / 2;
-        assert!(row(&buf, top + 2).contains("║ Delete Mei?  ║"));
-        assert!(row(&buf, top + 3).contains("║  Yes     No  ║"));
+        assert!(buf.row_text(top + 2).trim().contains("║ Delete Mei?  ║"));
+        assert!(buf.row_text(top + 3).trim().contains("║  Yes     No  ║"));
     }
 
     #[test]
@@ -350,9 +358,13 @@ mod tests {
         });
         let buf = painted(&c, &v);
         let top = (i32::from(PC.rows) - 6) / 2;
-        assert!(row(&buf, top).contains("╔═ Mei ═"), "{}", row(&buf, top));
-        assert!(row(&buf, top + 2).contains("║  Rename  ║"));
-        assert!(row(&buf, top + 3).contains("║  Delete  ║"));
+        assert!(
+            buf.row_text(top).trim().contains("╔═ Mei ═"),
+            "{}",
+            buf.row_text(top).trim()
+        );
+        assert!(buf.row_text(top + 2).trim().contains("║  Rename  ║"));
+        assert!(buf.row_text(top + 3).trim().contains("║  Delete  ║"));
         let bar = c.palette.engine(EngineColor::Focus);
         let lit: String = (0..i32::from(PC.cols))
             .filter_map(|x| buf.get(x, top + 2))
@@ -366,9 +378,9 @@ mod tests {
         }
         let buf = painted(&c, &v);
         assert!(
-            row(&buf, top).contains("╔═ Abcdefghijkl ═══╗"),
+            buf.row_text(top).trim().contains("╔═ Abcdefghijkl ═══╗"),
             "{}",
-            row(&buf, top)
+            buf.row_text(top).trim()
         );
     }
 
@@ -392,7 +404,11 @@ mod tests {
         assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
         // Its title is the panel's, as before.
         let top = panel(1, &buf).y;
-        assert!(row(&buf, top).contains("Profile"), "{}", row(&buf, top));
+        assert!(
+            buf.row_text(top).trim().contains("Profile"),
+            "{}",
+            buf.row_text(top).trim()
+        );
     }
 
     #[test]
@@ -415,7 +431,8 @@ mod tests {
             title: "Mei".to_owned(),
             menu: Menu::new(items.collect::<Vec<MenuItem<()>>>()).view(),
         });
-        let line = row(&painted(&c, &v), 29);
+        let line = painted(&c, &v).row_text(29);
+        let line = line.trim();
         assert!(line.contains("║          ║"), "{line}");
     }
 
@@ -426,11 +443,12 @@ mod tests {
         let path = format!("C:/{}/farm", "deep".repeat(40));
         v.place = Some(PlaceView::new("Saves:", path));
         let buf = painted(&c, &v);
-        let line = row(&buf, 29);
+        let line = buf.row_text(29);
+        let line = line.trim();
         assert!(line.starts_with("Saves: …"), "{line}");
         assert!(line.ends_with("/farm"), "{line}");
         assert_eq!(line.chars().count(), 96);
         v.place = Some(PlaceView::new("Saves:", "C:/farm"));
-        assert_eq!(row(&painted(&c, &v), 29), "Saves: C:/farm");
+        assert_eq!(painted(&c, &v).row_text(29).trim(), "Saves: C:/farm");
     }
 }

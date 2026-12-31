@@ -43,6 +43,7 @@ mod backdrop;
 mod caps;
 mod copy;
 mod lost;
+mod readers;
 #[cfg(test)]
 pub(crate) mod rebuilds;
 mod runs;
@@ -2104,6 +2105,8 @@ mod cut_tests;
 #[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]
+mod item_reader_tests;
+#[cfg(test)]
 mod sort_tests;
 #[cfg(test)]
 mod sprite_tests;
@@ -2114,7 +2117,10 @@ mod window_tests;
 
 #[cfg(test)]
 mod tests {
+    use alloc::collections::BTreeMap;
+
     use proptest::prelude::*;
+    use shuyi_assets::font::FontAtlasDef;
 
     use super::*;
 
@@ -2138,11 +2144,65 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    /// The glyphs of row `y` as a string.
-    fn row(b: &GlyphBuffer, y: i32) -> String {
-        (0..i32::from(b.width()))
-            .map(|x| b.get(x, y).unwrap().glyph)
-            .collect()
+    #[test]
+    fn the_text_readers_read_the_cells() {
+        let mut b = buf(6, 2);
+        b.print_fg(1, 0, "ab", FG);
+        assert_eq!(b.row_text(0), " ab   ");
+        assert_eq!(b.row_text(1), "      ");
+        assert_eq!(
+            (b.row_text(-1), b.row_text(2)),
+            (String::new(), String::new())
+        );
+        assert_eq!(b.rows(), [" ab   ", "      "]);
+        // A span past an edge reads as spaces, and no width is empty.
+        assert_eq!(b.text_at(-2, 0, 4), "   a");
+        assert_eq!(b.text_at(5, 0, 3), "   ");
+        assert_eq!(b.text_at(0, 9, 2), "  ");
+        assert_eq!(b.text_at(1, 0, 0), "");
+        assert_eq!(b.text_at(1, 0, -3), "");
+        assert!(b.shows("ab"));
+        assert!(!b.shows("ba"));
+    }
+
+    #[test]
+    fn text_cut_by_a_clip_or_wrapped_reads_as_the_cells_hold_it() {
+        let mut b = buf(6, 3);
+        b.print_fg(3, 0, "CLEAR", FG);
+        assert_eq!(b.row_text(0), "   CLE");
+        assert!(!b.shows("CLEAR"));
+        b.print_fg(1, 1, "LEVEL", FG);
+        b.print_fg(0, 2, "CLEAR", FG);
+        assert!(b.shows("LEVEL") && b.shows("CLEAR"));
+        assert!(!b.shows("LEVEL CLEAR"));
+    }
+
+    #[test]
+    fn a_wide_letter_is_read_once_and_a_combining_mark_keeps_its_cell() {
+        let mut b = buf(8, 2);
+        b.set_widths(CellWidths::wide(['直']));
+        b.print_fg(0, 0, "直a", FG);
+        b.print_fg(0, 1, "e\u{301}x", FG);
+        assert_eq!(b.row_text(0), "直a     ");
+        assert_eq!(b.row_text(1), "e\u{301}x     ");
+        assert_eq!(b.text_at(1, 0, 2), "a");
+        assert!(b.shows("直a"));
+    }
+
+    #[test]
+    fn the_glyphs_a_font_lacks_are_listed_once_in_reading_order() {
+        // Narrow: a space, `a`, and `直`; wide: `あ`.
+        let mut font = FontAtlasDef::new(8, 16, [(' ', 0), ('a', 1), ('直', 2)].into(), 8);
+        font.wide.insert('あ', 4);
+        let mut b = buf(8, 2).with_widths(CellWidths::wide(['あ', '直', '漢']));
+        assert_eq!(b.glyphs_missing(&font), Vec::<char>::new());
+        b.print_fg(0, 0, "aあ直漢", FG);
+        b.print_fg(0, 1, "z\u{301}az", FG);
+        // `直` falls back to its narrow glyph, as a renderer does.
+        assert_eq!(b.glyphs_missing(&font), ['漢', 'z', '\u{301}']);
+        // A font with no space lacks the one every bare cell holds.
+        let font = FontAtlasDef::new(8, 16, BTreeMap::new(), 8);
+        assert_eq!(buf(2, 1).glyphs_missing(&font), [' ']);
     }
 
     fn glyph(b: &GlyphBuffer, x: i32, y: i32) -> char {
@@ -2255,18 +2315,18 @@ mod tests {
     fn print_writes_and_counts() {
         let mut b = buf(5, 2);
         assert_eq!(b.print(1, 1, "abc", RED, BLUE), 3);
-        assert_eq!(row(&b, 1), " abc ");
+        assert_eq!(b.row_text(1), " abc ");
         assert_eq!(b.get(1, 1), Some(&Cell::new('a', RED, BLUE)));
-        assert_eq!(row(&b, 0), "     ");
+        assert_eq!(b.row_text(0), "     ");
     }
 
     #[test]
     fn print_clips_right_left_and_rows() {
         let mut b = buf(5, 2);
         assert_eq!(b.print(3, 0, "wxyz", RED, BG), 2);
-        assert_eq!(row(&b, 0), "   wx");
+        assert_eq!(b.row_text(0), "   wx");
         assert_eq!(b.print(-2, 1, "abcd", RED, BG), 2);
-        assert_eq!(row(&b, 1), "cd   ");
+        assert_eq!(b.row_text(1), "cd   ");
         let before = b.clone();
         assert_eq!(b.print(0, 2, "abc", RED, BG), 0);
         assert_eq!(b.print(0, -1, "abc", RED, BG), 0);
@@ -2280,7 +2340,7 @@ mod tests {
     fn a_no_break_space_is_printed_as_a_space() {
         let mut b = buf(5, 1);
         assert_eq!(b.print(0, 0, "a\u{a0}b", RED, BG), 3);
-        assert_eq!(row(&b, 0), "a b  ");
+        assert_eq!(b.row_text(0), "a b  ");
         assert_eq!(glyph(&b, 1, 0), ' ');
     }
 
@@ -2288,7 +2348,7 @@ mod tests {
     fn print_one_char_per_cell() {
         let mut b = buf(4, 1);
         assert_eq!(b.print(0, 0, "é♣≈", RED, BG), 3);
-        assert_eq!(row(&b, 0), "é♣≈ ");
+        assert_eq!(b.row_text(0), "é♣≈ ");
     }
 
     /// A `w × h` buffer where `あ` and `い` are wide.
@@ -2490,44 +2550,44 @@ mod tests {
         let mut b = buf(4, 3);
         let c = Cell::new('#', RED, BLUE);
         b.fill_rect(Rect::new(1, 1, 2, 1), c);
-        assert_eq!(row(&b, 0), "    ");
-        assert_eq!(row(&b, 1), " ## ");
-        assert_eq!(row(&b, 2), "    ");
+        assert_eq!(b.row_text(0), "    ");
+        assert_eq!(b.row_text(1), " ## ");
+        assert_eq!(b.row_text(2), "    ");
         b.fill_rect(Rect::new(-1, -1, 2, 2), c);
-        assert_eq!(row(&b, 0), "#   ");
+        assert_eq!(b.row_text(0), "#   ");
         b.fill_rect(Rect::new(3, 2, 10, 10), c);
-        assert_eq!(row(&b, 2), "   #");
+        assert_eq!(b.row_text(2), "   #");
     }
 
     #[test]
     fn draw_box_single_and_double() {
         let mut b = buf(5, 4);
         b.draw_box(Rect::new(0, 0, 5, 4), BoxStyle::Single, RED, BLUE);
-        assert_eq!(row(&b, 0), "┌───┐");
-        assert_eq!(row(&b, 1), "│   │");
-        assert_eq!(row(&b, 2), "│   │");
-        assert_eq!(row(&b, 3), "└───┘");
+        assert_eq!(b.row_text(0), "┌───┐");
+        assert_eq!(b.row_text(1), "│   │");
+        assert_eq!(b.row_text(2), "│   │");
+        assert_eq!(b.row_text(3), "└───┘");
         assert_eq!(b.get(0, 0), Some(&Cell::new('┌', RED, BLUE)));
         assert_eq!(b.get(1, 1), Some(&BLANK));
         let mut b = buf(4, 3);
         b.draw_box(Rect::new(1, 0, 3, 3), BoxStyle::Double, RED, BLUE);
-        assert_eq!(row(&b, 0), " ╔═╗");
-        assert_eq!(row(&b, 1), " ║ ║");
-        assert_eq!(row(&b, 2), " ╚═╝");
+        assert_eq!(b.row_text(0), " ╔═╗");
+        assert_eq!(b.row_text(1), " ║ ║");
+        assert_eq!(b.row_text(2), " ╚═╝");
     }
 
     #[test]
     fn draw_box_clipped_keeps_corners_of_real_rect() {
         let mut b = buf(3, 3);
         b.draw_box(Rect::new(-1, -1, 3, 3), BoxStyle::Single, RED, BLUE);
-        assert_eq!(row(&b, 0), " │ ");
-        assert_eq!(row(&b, 1), "─┘ ");
-        assert_eq!(row(&b, 2), "   ");
+        assert_eq!(b.row_text(0), " │ ");
+        assert_eq!(b.row_text(1), "─┘ ");
+        assert_eq!(b.row_text(2), "   ");
         let mut b = buf(3, 3);
         b.draw_box(Rect::new(1, 1, 5, 5), BoxStyle::Double, RED, BLUE);
-        assert_eq!(row(&b, 0), "   ");
-        assert_eq!(row(&b, 1), " ╔═");
-        assert_eq!(row(&b, 2), " ║ ");
+        assert_eq!(b.row_text(0), "   ");
+        assert_eq!(b.row_text(1), " ╔═");
+        assert_eq!(b.row_text(2), " ║ ");
     }
 
     #[test]
@@ -2556,7 +2616,7 @@ mod tests {
             ['┌', '│', '└']
         );
         b.draw_box(Rect::new(0, 0, 3, 1), BoxStyle::Single, RED, BLUE);
-        assert_eq!(row(&b, 0), "┌─┐");
+        assert_eq!(b.row_text(0), "┌─┐");
     }
 
     #[test]
@@ -2591,18 +2651,18 @@ mod tests {
         src.print(0, 1, "cd", RED, BLUE);
         let mut b = buf(3, 3);
         b.blit(&src, 1, 1);
-        assert_eq!(row(&b, 0), "   ");
-        assert_eq!(row(&b, 1), " ab");
-        assert_eq!(row(&b, 2), " cd");
+        assert_eq!(b.row_text(0), "   ");
+        assert_eq!(b.row_text(1), " ab");
+        assert_eq!(b.row_text(2), " cd");
         assert_eq!(b.get(1, 1), Some(&Cell::new('a', RED, BLUE)));
         let mut b = buf(3, 3);
         b.blit(&src, -1, -1);
-        assert_eq!(row(&b, 0), "d  ");
-        assert_eq!(row(&b, 1), "   ");
+        assert_eq!(b.row_text(0), "d  ");
+        assert_eq!(b.row_text(1), "   ");
         let mut b = buf(3, 3);
         b.blit(&src, 2, 0);
-        assert_eq!(row(&b, 0), "  a");
-        assert_eq!(row(&b, 1), "  c");
+        assert_eq!(b.row_text(0), "  a");
+        assert_eq!(b.row_text(1), "  c");
         let before = b.clone();
         b.blit(&src, i32::MAX, i32::MIN);
         b.blit(&src, 3, 0);
