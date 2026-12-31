@@ -120,4 +120,6 @@ Skills: none, no schema, template, format or problem code changed
 No guide changes: no direction, module or move. No break of the public
 API, and no behaviour changes.
 
+Game: game#1400, which puts the game's own leak check on the engine's.
+
 Follow-ups: none
