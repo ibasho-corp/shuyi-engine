@@ -35,8 +35,81 @@ fn stop_words_are_left_out_and_others_lowercased() {
     assert_eq!(terms("Play a sound in the Game"), ["play", "sound", "game"]);
     assert_eq!(terms("the a of to is and in it"), Vec::<String>::new());
     assert_eq!(terms("  , . ; "), Vec::<String>::new());
+    // So are the words a question is asked with.
+    assert_eq!(terms("How do I move my player?"), ["move", "player"]);
     // A stop word inside a snake word is left out too.
     assert_eq!(terms("a_b"), ["a_b", "b"]);
+}
+
+#[test]
+fn a_plural_is_its_singular() {
+    for (plural, singular) in [
+        ("animations", "animation"),
+        ("AddSprites", "AddSprite"),
+        ("enemies", "enemy"),
+        ("boxes", "box"),
+        ("classes", "class"),
+        ("matches", "match"),
+        ("caches", "cache"),
+        ("flashes", "flash"),
+    ] {
+        assert_eq!(terms(plural), terms(singular), "{plural}");
+    }
+    // Words that only end as a plural does, short ones and names.
+    for kept in ["class", "status", "axis", "gas", "add_all_s", "maps2"] {
+        assert_eq!(tokens(kept)[0], kept);
+    }
+    assert_eq!(terms("ties flies"), ["tie", "fly"]);
+}
+
+#[test]
+fn a_problem_code_ranks_last_unless_the_query_is_about_its_error() {
+    let mut code = chunk(
+        "SH1.md",
+        0,
+        "SH0001: The pause steps open nothing",
+        "pause pause pause menu while a run waits for the player",
+    );
+    code.kind = HitKind::Code;
+    let index = Index::new(vec![
+        code,
+        chunk("a.md", 0, "Notes", "the pause and other words, and more"),
+        chunk("b.md", 0, "Steps", "the words of another page, open to all"),
+    ]);
+    let first = |query: &str| {
+        let found = index.search(&terms(query));
+        index.chunks[found[0].chunk].path.as_str()
+    };
+    assert_eq!(first("pause"), "a.md");
+    assert_eq!(index.search(&terms("pause")).len(), 2, "it is still found");
+    assert_eq!(first("SH0001"), "SH1.md");
+    // Most of its title's four words, and not half of them.
+    assert_eq!(first("pause steps nothing"), "SH1.md");
+    assert_ne!(first("pause steps"), "SH1.md");
+    // Five words of its page, all of the query's, and not four.
+    assert_eq!(first("menu while run waits player"), "SH1.md");
+    assert_eq!(first("pause menu while waits"), "a.md");
+    assert_eq!(first("pause menu while run waits zzz"), "a.md");
+}
+
+#[test]
+fn a_match_is_weak_when_it_lacks_more_than_it_holds() {
+    let index = Index::new(vec![
+        chunk("a.md", 0, "t", "common rare"),
+        chunk("b.md", 0, "t", "common"),
+        chunk("c.md", 0, "t", "common other"),
+    ]);
+    assert_eq!(index.weak(0, &terms("common rare")), None);
+    assert_eq!(index.weak(1, &terms("common")), None);
+    assert_eq!(
+        index.weak(1, &terms("common rare")),
+        Some(vec!["rare".to_owned()])
+    );
+    // A word no chunk has weighs more than the rarest that one has.
+    assert_eq!(
+        index.weak(0, &terms("rare nowhere")),
+        Some(vec!["nowhere".to_owned()])
+    );
 }
 
 #[test]

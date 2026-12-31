@@ -74,7 +74,7 @@ something or an input asks for something new. While it stays the same, a newer e
 every field your script reads, and may add more. So a script that reads `--json` checks that number,
 and skips any field or value it doesn't know instead of stopping on it.
 
-`cargo shuyi docs <words>` searches this book, the skills, the examples and the problem codes' pages,
+`cargo shuyi docs <words>` searches this book, the direction guides, the modules, the skills, the examples and the problem codes' pages,
 as the engine your game pins has them, with nothing sent over the network: `cargo shuyi docs play a
 sound` answers the section that says how first, and `cargo shuyi docs add_sprite` the places that use
 that name. Each hit names its file, its section and this page's Markdown copy on the site. It finds
@@ -275,7 +275,8 @@ The server tells the agent to call `docs` before it guesses a name.
 It also serves what `docs` finds, to read whole, at the engine version the game builds with. Each skill of the pack is served as a skill to a client that speaks MCP's
 skills extension: Claude Code lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work
 needs it. Each page of this book is a **resource**, a document the agent lists and reads by its URI:
-`shuyi://learn/book/actions.md` is the chapter on actions, as its Markdown twin reads. A skill's
+`shuyi://learn/book/actions.md` is the chapter on actions, as its Markdown twin reads. A direction
+guide (`shuyi://guides/isometric.md`) and a skill's
 files are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
 (`shuyi://schema/run.output`).
 

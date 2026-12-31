@@ -57,6 +57,16 @@
           "description": "A problem code's page (`crates/cli/errors`).",
           "type": "string",
           "const": "code"
+        },
+        {
+          "description": "A direction guide's section (`docs/guides`).",
+          "type": "string",
+          "const": "guide"
+        },
+        {
+          "description": "A module that is built (`docs/modules.ron`).",
+          "type": "string",
+          "const": "module"
         }
       ]
     }

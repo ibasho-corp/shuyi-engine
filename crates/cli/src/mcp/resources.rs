@@ -1,11 +1,12 @@
 //! What the MCP server serves to read whole (ADR-0154 §6), as it embeds it
 //! at the engine's revision it was built from: the skill pack, the Learn
-//! pages and the contract's schemas.
+//! pages, the direction guides and the contract's schemas.
 //!
 //! | URI | Is | Listed by |
 //! | --- | -- | --------- |
 //! | `skill://<name>/<path>` | a file of the skill `name`, its bytes as they are | `skills/list` (2026-07-28), and `resources/list` its `SKILL.md` on the old protocol |
 //! | `shuyi://learn/<path>` | the Learn page at `site/content/learn/<path>`: `# <title>`, then its text as its Markdown twin reads it | `resources/list` |
+//! | `shuyi://guides/<file>` | the direction guide at `docs/guides/<file>`, as it is written | `resources/list` |
 //! | `shuyi://schema/<name>` | the schema `shuyi schema <name>` prints | `resources/list` |
 //!
 //! The skills are MCP's **skills extension** (`io.modelcontextprotocol/
@@ -30,9 +31,12 @@ use crate::skills::{self, Frontmatter, Pack, Skill};
 pub const SKILL: &str = "skill://";
 /// The start of a Learn page's URI.
 pub const LEARN: &str = "shuyi://learn/";
+/// The start of a direction guide's URI.
+pub const GUIDES: &str = "shuyi://guides/";
 /// The start of a schema's URI.
 pub const SCHEMA: &str = "shuyi://schema/";
-/// The type of a Markdown file: a skill's `.md` files and the Learn pages.
+/// The type of a Markdown file: a skill's `.md` files, the Learn pages
+/// and the guides.
 pub const MARKDOWN: &str = "text/markdown";
 /// The type of a skill's other files.
 pub const PLAIN: &str = "text/plain";
@@ -111,7 +115,7 @@ pub fn skill(uri: &str) -> Option<Value> {
 /// The entries of `resources/list`: on the old protocol (not `stateless`)
 /// each skill's `SKILL.md` first, for a client that doesn't speak the
 /// skills extension; then the Learn pages in path order, then the
-/// schemas.
+/// guides, each titled with its status, then the schemas.
 pub fn list(stateless: bool) -> Vec<Value> {
     let mut out = Vec::new();
     if !stateless {
@@ -134,6 +138,14 @@ pub fn list(stateless: bool) -> Vec<Value> {
             "uri": format!("{LEARN}{}", page.path),
             "name": page.path,
             "title": page.title,
+            "mimeType": MARKDOWN,
+        }));
+    }
+    for guide in corpus::guides() {
+        out.push(json!({
+            "uri": format!("{GUIDES}{}", guide.path),
+            "name": guide.path,
+            "title": corpus::guide_title(&guide),
             "mimeType": MARKDOWN,
         }));
     }
@@ -166,7 +178,10 @@ fn text(uri: &str) -> Option<(String, &'static str)> {
             .find(|file| file.name == format!("{name}.json"))?;
         return Some((file.text, JSON));
     }
-    let page = corpus::learn_page(uri.strip_prefix(LEARN)?)?;
+    let page = match uri.strip_prefix(GUIDES) {
+        Some(guide) => corpus::guide(guide)?,
+        None => corpus::learn_page(uri.strip_prefix(LEARN)?)?,
+    };
     Some((format!("# {}\n\n{}", page.title, page.text), MARKDOWN))
 }
 

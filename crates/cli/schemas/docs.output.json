@@ -72,14 +72,14 @@
       "type": "object",
       "properties": {
         "hits": {
-          "description": "The chunks it matched, best first, then by path and position.",
+          "description": "The chunks it matched, best first, then by path and position. The\nproblem codes' pages come after the rest, unless the query names or\nquotes the error.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Hit"
           }
         },
         "how": {
-          "description": "The \"how do I\" rows the query asked, in the table's order.",
+          "description": "The \"how do I\" rows the query asked, the one with the most words\nasked first, then in the table's order: three at most.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/HowRow"
@@ -164,6 +164,16 @@
           "description": "A problem code's page (`crates/cli/errors`).",
           "type": "string",
           "const": "code"
+        },
+        {
+          "description": "A direction guide's section (`docs/guides`).",
+          "type": "string",
+          "const": "guide"
+        },
+        {
+          "description": "A module that is built (`docs/modules.ron`).",
+          "type": "string",
+          "const": "module"
         }
       ]
     },
@@ -183,12 +193,19 @@
           "type": "string"
         },
         "go": {
-          "description": "Where it is answered, as the table writes it\n(`learn/book/games-and-screens.md#the-context`, `skill/shuyi-input`,\n`example/hello-grid/src/lib.rs`).",
+          "description": "Where it is answered, as the table writes it\n(`learn/book/games-and-screens.md#the-context`,\n`skill/shuyi-new-game#sounds`, `example/hello-grid/src/lib.rs`).",
           "type": "string"
         },
         "kind": {
           "description": "What that is.",
           "$ref": "#/$defs/HitKind"
+        },
+        "note": {
+          "description": "What to know before going there: what of it the engine can't do yet.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "path": {
           "description": "Its source in the engine's repository.",

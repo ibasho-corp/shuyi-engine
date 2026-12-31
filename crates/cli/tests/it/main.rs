@@ -14,6 +14,7 @@
 mod binary;
 mod blender;
 mod builds;
+mod discovery;
 mod docs;
 mod doctor;
 mod draw_order;

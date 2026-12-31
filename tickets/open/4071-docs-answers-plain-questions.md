@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -193,6 +193,13 @@ new ticket.
 - Unit: the terms (question words, endings), the codes' rank, a weak
   match's limit, one module chunk, the rows' order and their cap.
 - Integration: every case of `evals/discovery.ron`.
+
+## Progress
+
+- Steps 1 to 5 written: before the change 42 of the 67 questions missed
+  their page, now none. (a) and (c) fixed none, so they aren't in; (b)
+  fixed two and is. Schemas, contract, book, skills, docs map and
+  ADR-0293 are written. Next: the gates, the notes, the PR.
 
 ## Completion notes
 
