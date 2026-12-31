@@ -12,6 +12,7 @@ use super::*;
 use crate::frame_png::Step;
 
 mod formats;
+mod importers;
 mod refused;
 
 include!("../../../ui/src/basic/template_files.rs");

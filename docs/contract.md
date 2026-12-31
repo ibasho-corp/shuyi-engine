@@ -2645,8 +2645,9 @@ file as its own bytes, stamped with its id and version). Its `importers`,
 which `import` and `patch` use, are `Importers::standard()`'s kinds and,
 read as the game loads them, its keymap, the English of `en.ron` alone and
 `palette.ron` with the engine's colours required (a palette of another name
-needs none). `BasicTools::with_importers` adds the game's own formats and
-kinds on top: `importers.formats.register(format)`, then
+needs none). The formats of `BasicGame::formats` are read too, with no second
+registration. `BasicTools::with_importers` adds the game's own kinds, and
+other formats, on top: `importers.formats.register(format)`, then
 `importers.kind::<K>(summary)`. A stage adds to it,
 each optional and a function of the game's types (ticket 3465):
 `with_scene` (the scene of a stage screen `S`: its map's text and its data,

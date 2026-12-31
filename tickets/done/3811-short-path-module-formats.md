@@ -150,8 +150,12 @@ show how `own` checks a file that names pictures.
 - The probe game calls `.formats(shuyi_probe::formats)`, reads its own
   part with `format_set()` and bakes with `BasicTools` in its test.
   `docs/modules.md` says a short-path game adds a module's formats.
-- 2558, 3808 and 2571 were not on `main`: their clauses that named this
-  ticket now say what each does.
+- 2558 landed first: `BasicTools::importers` runs `added_formats()` on the
+  importers' `formats` after the short path's and before `with_importers`'
+  function (test). An error of `add` isn't said there, where nothing can
+  carry it: the load and the bake say it.
+- 3808 and 2571 were not on `main`: their clauses that named this ticket
+  now say what each does.
 - The book's line is inside a sentence of *A format of your own*, with a
   few words cut beside it: the page's cap is 4,400.
 
@@ -162,9 +166,6 @@ For whoever merges second:
   `load` is in `load_with`, so its themes and fonts are read there with
   the caller's `formats`; `reload` reads them with `&self.formats.0`; in
   `BasicGame::data` its scale check stays before `format_set`.
-- 2558: `BasicTools::importers` runs `added_formats()` on the importers'
-  `formats` before `with_importers`' function, with a test. Both add a
-  `mod` line to `crates/cli/src/basic/tests.rs`.
 - 4163: its `load_in` body goes into `load_with`, which keeps `formats`
   and takes its `source` as a separate argument.
 

@@ -1,15 +1,16 @@
 //! A game's own formats and import settings (`BasicGame::formats`) in the
-//! tools: the bake, `check --baked` and the one-bit skin.
+//! tools: the bake, `check --baked`, the one-bit skin and `import`.
 
 use serde::Deserialize;
 use shuyi_assets::error::ContentError;
-use shuyi_assets::format::{AssetPath, DecodeCx, Format, Formats, RegisterError};
+use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, RegisterError};
 use shuyi_assets::image::ImageInfo;
 use shuyi_assets::import_settings::ImportSettings;
 use shuyi_assets::palette::PaletteRon;
 
 use super::*;
 use crate::contract::check::{CheckInput, check};
+use crate::contract::import::{ImportInput, import};
 
 /// A toy picture format: `<width> <height>` in text.
 #[derive(Debug, Clone, Copy)]
@@ -147,4 +148,49 @@ fn the_bake_and_the_one_bit_skin_read_with_the_games_formats() {
             .is_some_and(|e| e.contains("BasicGame::formats")),
         "{skin:?}"
     );
+}
+
+#[test]
+fn import_reads_with_the_games_formats_before_with_importers_adds() {
+    let dir = super::importers::folder("added");
+    std::fs::write(dir.join("coin.toy"), "4 4").unwrap();
+    let with = |game: BasicGame<UiAction>, file: &str| {
+        import(
+            &BasicTools::new(game).importers(),
+            &dir,
+            &ImportInput::new(file),
+        )
+    };
+    let coin = with(game().formats(module), "coin.toy");
+    assert!(coin.ok, "{coin:?}");
+    let read_as = coin.result.unwrap().read_as;
+    assert!(
+        read_as.iter().any(|read| read.kind == ImageInfo::NAME),
+        "{read_as:?}"
+    );
+    assert!(!with(game(), "coin.toy").ok);
+    // The game's palette, in place of the short path's.
+    let mut input = ImportInput::new("palette.ron");
+    input.kind = Some(PaletteDef::NAME.to_owned());
+    let accented = BasicTools::new(game().formats(accented)).importers();
+    let palette = import(&accented, &dir, &input);
+    assert!(!palette.ok, "{palette:?}");
+    assert!(format!("{palette:?}").contains("accent2"), "{palette:?}");
+    // `with_importers`' function comes after: the format is there already.
+    let tools = BasicTools::new(game().formats(module)).with_importers(|mut importers| {
+        let again = importers.formats.register(Toy);
+        assert!(
+            matches!(again, Err(RegisterError::Id { format: "toy", .. })),
+            "{again:?}"
+        );
+        importers
+    });
+    assert!(
+        tools
+            .importers()
+            .formats
+            .ids::<ImageInfo>()
+            .contains(&"toy")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

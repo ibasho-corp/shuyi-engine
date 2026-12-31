@@ -66,14 +66,11 @@ None.
   (`Painter::new` stays as it is, over `Formats::standard()`), so no
   game's tools break. A long-path game's own tools use it with their
   formats.
-- **Either order with 2558:** if 2558 is done, `BasicTools::picture`
-  paints with the game's own formats that `with_importers` gave it,
-  through this ticket's constructor; if not, nothing to do there (2558
-  does it, by its own clause).
-- **From 3811 (done):** `basic_config` (`crates/app/src/lib.rs`) gives
-  `AppConfig` the game's formats (`BasicGame::format_set`) through this
-  ticket's hook, and `BasicTools::picture` paints with the same ones, not
-  with those of `with_importers`.
+- **From 3811 and 2558 (done):** `basic_config` (`crates/app/src/lib.rs`)
+  gives `AppConfig` the game's formats (`BasicGame::format_set`) through
+  this ticket's hook, and `BasicTools::picture` paints with the same ones
+  through this ticket's constructor, not with those of
+  `BasicTools::with_importers`, which are for `import` and `patch`.
 - New public items follow ADR-0039 and ADR-0151. Say in the completion
   notes that nothing breaks, or give a `Breaking:` line.
 - `docs/formats.md`'s *Writing a format plugin* says how a game's picture

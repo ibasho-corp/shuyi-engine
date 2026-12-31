@@ -14,7 +14,7 @@ use crate::contract::patch::{PatchInput, PatchOp, patch};
 
 /// A scratch folder holding the template's `en.ron`, `keymap.ron` and
 /// `palette.ron`.
-fn folder(name: &str) -> PathBuf {
+pub(super) fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("shuyi-basic-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
