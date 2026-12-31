@@ -331,7 +331,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look for it in the engine: options, key rebinding, the layout
-picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, `Ask`,
+picker, player profiles, credits (`CreditsScreen`) in `shuyi::ui::screens`; a menu, a list's focus, `Ask`,
 `Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
@@ -346,11 +346,6 @@ Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage rea
 file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.
-
-The credits are a `CreditsScreen` (`shuyi::ui::screens::credits`), rolling the list
-`shuyi::assets::credits::merge` makes: `CreditsScreen::new(ctx, &credits)`, with
-`.with_section(..)` for your own thanks and `.with_music(cue)`. Its words are your
-`credits.*` keys.
 
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,

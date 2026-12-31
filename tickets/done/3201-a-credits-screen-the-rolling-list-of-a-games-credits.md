@@ -214,6 +214,8 @@ are the pattern to follow; if not, nothing to do (Options' is).
   sound). **4135 (#1260):** nothing to reconcile; this screen keeps the
   `▲`/`▼` marks. **3257 (#1237):** both add to `screens.rs`'s module
   comment, the toy's `en.ron`, the book section and `shuyi-screen`.
+- About 1,300 counted lines. It would split between the screen and its
+  snapshots and builders, but the Scope is one screen.
 - Coordinated: no peers told (the conductor's instruction).
 
 Follow-ups: none
