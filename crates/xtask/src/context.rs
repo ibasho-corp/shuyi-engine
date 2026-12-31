@@ -3,31 +3,26 @@
 //! in [`BUDGET`], and the `run-gates` skill's table of gates held to
 //! [`crate::gates::GATES`].
 //!
-//! Each capped file has its most bytes, and the files together a total.
-//! A cap is at most 5 % above its file, rounded up to the next 100
-//! ([`cap_for`]): a file that shrinks locks the saving in, as
-//! `tools/compile-budget.ron`'s count does (ADR-0049). Bytes are counted
-//! with CRLF read as LF, so a checkout's line endings change nothing.
-//!
-//! The check reads whole files on every PR, so two PRs merged one after the
-//! other can break it together (the `run-gates` skill's
-//! `reference/tickets.md`, *A new check over repo-wide state*). A file over
-//! its cap is one a person settles, cutting text or raising the cap with a
-//! reason: an error. A cap left more than 5 % above its file is an error
-//! only where the branch changed the file or the cap from its base, and a
-//! warning elsewhere, so two PRs that each shrink a file a little pass
-//! together too; the next PR that touches the file lowers the cap.
+//! Each capped file has its most bytes, and the files together a total. A
+//! file over its cap fails only the branch that grew it or moved its cap,
+//! and warns elsewhere, and a raise has a new comment line saying why
+//! ([`crate::text_budget`], ADR-0291). A cap more than 5 % above its file,
+//! rounded up to the next 100 ([`cap_for`]), is a warning with the number to
+//! write. Bytes are counted with CRLF read as LF, so a checkout's line
+//! endings change nothing.
 
-use std::collections::BTreeSet;
+#[cfg(feature = "engine")]
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::text_budget::{self, Base, Cap, Text, Verdict, Was};
 #[cfg(feature = "engine")]
-use crate::template_lines;
-use crate::{adr_index, docs_rules, gates, generated};
+use crate::{adr_index, template_lines};
+use crate::{gates, generated};
 
 /// The budget, from the repository's root.
 pub const BUDGET: &str = "tools/context-budget.ron";
@@ -41,8 +36,8 @@ pub const END: &str = "<!-- End of the gates. -->";
 /// The command that writes the table.
 const WRITE: &str = "cargo xtask check-context --write";
 /// What an error over a cap says to do.
-const OVER: &str = "Move detail to where it is read when needed, or raise the cap with a \
-                    comment saying why.";
+const OVER: &str = "Move detail to where it is read when needed, or raise the cap with a new \
+                    comment line saying why.";
 
 /// [`BUDGET`]'s contents.
 #[derive(Debug, Deserialize)]
@@ -136,30 +131,37 @@ pub fn thousands(n: u64) -> String {
     out
 }
 
-/// Holds `label`'s `size` to `cap`. Over the cap is an error; a cap more
-/// than 5 % above the size is an error when `changed`, and a warning
-/// otherwise.
-pub fn check_cap(label: &str, size: u64, cap: u64, changed: bool, outcome: &mut Outcome) {
-    if size > cap {
-        outcome.errors.push(format!(
-            "{label}: {} bytes, over its cap of {} ({BUDGET}). {OVER}",
+/// Holds `label`'s `size` to `cap` ([`text_budget::hold`]); a cap more than
+/// 5 % above the size is a warning.
+pub fn check_cap(
+    label: &str,
+    size: u64,
+    cap: u64,
+    was: impl FnOnce() -> Was,
+    outcome: &mut Outcome,
+) {
+    let text = Text {
+        size,
+        cap,
+        unit: "bytes",
+        over: format!(
+            "{label}: {} bytes, over its cap of {} ({BUDGET})",
             thousands(size),
             thousands(cap)
-        ));
-    } else if cap > cap_for(size) {
-        let text = format!(
-            "{label}: its cap of {} is more than 5 % above its {} bytes; write {} ({BUDGET}).",
+        ),
+        fix: OVER.to_owned(),
+    };
+    match text_budget::hold(&text, was) {
+        Verdict::Error(error) => outcome.errors.push(error),
+        Verdict::Warning(warning) => outcome.warnings.push(warning),
+        Verdict::Fine if cap > cap_for(size) => outcome.warnings.push(format!(
+            "{label}: its cap of {} is more than 5 % above its {} bytes; write {} ({BUDGET}) to \
+             keep the saving.",
             thousands(cap),
             thousands(size),
-            thousands(cap_for(size)).replace(',', "")
-        );
-        if changed {
-            outcome.errors.push(text);
-        } else {
-            outcome.warnings.push(format!(
-                "{text} This branch changed neither: the next PR that changes it lowers the cap."
-            ));
-        }
+            cap_for(size)
+        )),
+        Verdict::Fine => {}
     }
 }
 
@@ -167,52 +169,6 @@ pub fn check_cap(label: &str, size: u64, cap: u64, changed: bool, outcome: &mut 
 pub fn parse(text: &str) -> Result<Budget, String> {
     ron::from_str(text).map_err(|e| format!("{BUDGET}: {e}"))
 }
-
-/// What the branch changed from its base: the paths, and the budget the
-/// base held. `None` on `main`, where nothing is the branch's own.
-pub struct Changes {
-    /// Paths changed, committed or not, from the root.
-    pub paths: BTreeSet<String>,
-    /// The base's budget; `None` when it has none, or none that reads.
-    pub base: Option<Budget>,
-}
-
-impl Changes {
-    /// Whether the branch changed `paths` (a file, or anything under a
-    /// folder), or `cap` from the base's.
-    fn touched(&self, paths: &[&str], cap: impl Fn(&Budget) -> Option<u64>, now: u64) -> bool {
-        let Some(base) = &self.base else {
-            return true;
-        };
-        cap(base) != Some(now)
-            || self.paths.iter().any(|changed| {
-                paths.iter().any(|path| {
-                    changed == path
-                        || changed
-                            .strip_prefix(path)
-                            .is_some_and(|rest| rest.starts_with('/'))
-                })
-            })
-    }
-}
-
-/// The branch's [`Changes`]: `Ok(None)` on `main`, and an error when its
-/// base can't be read (every row is then held strictly).
-fn changes(root: &Path) -> Result<Option<Changes>, String> {
-    let Some(base) = adr_index::guard_base(root)? else {
-        return Ok(None);
-    };
-    let diff = docs_rules::git(root, &["diff", "--name-only", &base, "--"])?;
-    let paths = diff.lines().map(str::to_owned).collect();
-    let base = adr_index::base_file(root, &base, BUDGET)
-        .ok()
-        .and_then(|text| parse(&text).ok());
-    Ok(Some(Changes { paths, base }))
-}
-
-/// Whether a branch changed a row: its paths, the cap as the base's budget
-/// held it, and the cap now.
-type Changed<'a> = dyn Fn(&[&str], &dyn Fn(&Budget) -> Option<u64>, u64) -> bool + 'a;
 
 /// The check on the repository at `root`.
 pub fn run(root: &Path) -> Outcome {
@@ -242,68 +198,105 @@ pub fn run_game(root: &Path) -> Outcome {
 /// The check, with the capped files and the skill's table when `docs`.
 fn run_parts(root: &Path, docs: bool) -> Outcome {
     let mut outcome = Outcome::default();
-    let budget = match fs::read_to_string(root.join(BUDGET))
+    let read = fs::read_to_string(root.join(BUDGET))
         .map_err(|e| format!("{BUDGET}: {e}"))
-        .and_then(|text| parse(&text))
-    {
-        Ok(budget) => budget,
+        .and_then(|text| Ok((parse(&text)?, text)));
+    let (budget, text) = match read {
+        Ok(read) => read,
         Err(e) => {
             outcome.errors.push(e);
             return outcome;
         }
     };
-    let diff = match changes(root) {
-        Ok(diff) => diff,
-        Err(e) => {
-            outcome.warnings.push(format!(
-                "{e}: every cap is held to the 5 % rule as if this branch changed it"
-            ));
-            Some(Changes {
-                paths: BTreeSet::new(),
-                base: None,
-            })
-        }
-    };
-    let changed = |paths: &[&str], cap: &dyn Fn(&Budget) -> Option<u64>, now: u64| {
-        diff.as_ref().is_some_and(|c| c.touched(paths, cap, now))
-    };
+    let (base, warning) = Base::of(root);
+    outcome.warnings.extend(warning);
     if docs {
-        check_files(root, &budget, &changed, &mut outcome);
+        check_files(root, &budget, &base, &mut outcome);
+        outcome.errors.extend(raises(&text, &budget, &base));
     } else {
         outcome
             .table
             .push_str("| File | Bytes | Cap | Read by |\n| --- | ---: | ---: | --- |\n");
     }
-    game(root, &budget.game, &changed, &mut outcome);
+    game(root, &budget.game, &base, &mut outcome);
     if docs && let Some(error) = skill_table_error(root) {
         outcome.errors.push(error);
     }
     outcome
 }
 
+/// The base's budget, when it has one that reads.
+fn base_budget(base: &Base) -> Option<Budget> {
+    parse(&base.read(BUDGET)?).ok()
+}
+
+/// Each cap of `budget`, whose text is `text`, raised above the base's with
+/// no new reason ([`text_budget::raises`]).
+fn raises(text: &str, budget: &Budget, base: &Base) -> Vec<String> {
+    let (Some(base_text), Some(was)) = (base.read(BUDGET), base_budget(base)) else {
+        return Vec::new();
+    };
+    let cap = |name: &str, line: String, was, now| Cap {
+        name: name.to_owned(),
+        line,
+        was,
+        now,
+    };
+    let mut caps: Vec<Cap> = budget
+        .files
+        .iter()
+        .map(|row| {
+            let line = format!("path: \"{}\"", row.path);
+            cap(&row.path, line, file_cap(&was, &row.path), row.max_bytes)
+        })
+        .collect();
+    let (old, new) = (&was.game, &budget.game);
+    for (name, was, now) in [
+        ("total", was.total, budget.total),
+        ("agents", old.agents, new.agents),
+        ("largest_skill", old.largest_skill, new.largest_skill),
+    ] {
+        caps.push(cap(name, format!("{name}:"), Some(was), now));
+    }
+    text_budget::raises(BUDGET, text, &base_text, &caps)
+}
+
+/// The cap `budget` gives the file `path`.
+fn file_cap(budget: &Budget, path: &str) -> Option<u64> {
+    let row = budget.files.iter().find(|row| row.path == path)?;
+    Some(row.max_bytes)
+}
+
 /// The capped files, their total and the report rows: checked into
 /// `outcome`, and each written as a row of its table.
-pub fn check_files(root: &Path, budget: &Budget, changed: &Changed<'_>, outcome: &mut Outcome) {
+pub fn check_files(root: &Path, budget: &Budget, base: &Base, outcome: &mut Outcome) {
     let measured = measure(root, budget, &mut outcome.errors);
+    let before =
+        |read: &text_budget::Read, path: &str| read(path).map_or(0, |text| bytes(text.as_bytes()));
     let mut sum = 0;
-    let mut any_changed = false;
     for (row, size) in budget.files.iter().zip(&measured) {
         let Some(size) = *size else { continue };
         sum += size;
-        let cap = |b: &Budget| {
-            b.files
-                .iter()
-                .find(|r| r.path == row.path)
-                .map(|r| r.max_bytes)
+        let was = || {
+            base.was(|read| {
+                let cap = base_budget(base).and_then(|b| file_cap(&b, &row.path));
+                (before(read, &row.path), cap)
+            })
         };
-        let touched = changed(&[row.path.as_str()], &cap, row.max_bytes);
-        any_changed |= touched;
-        check_cap(&row.path, size, row.max_bytes, touched, outcome);
+        check_cap(&row.path, size, row.max_bytes, was, outcome);
     }
-    let total_changed = any_changed || changed(&[], &|b| Some(b.total), budget.total);
     // With a file missing, the total measures less than the budget holds.
     if measured.iter().all(Option::is_some) {
-        check_cap("the total", sum, budget.total, total_changed, outcome);
+        let was = || {
+            base.was(|read| match base_budget(base) {
+                Some(b) => {
+                    let files = b.files.iter().map(|row| before(read, &row.path));
+                    (files.sum(), Some(b.total))
+                }
+                None => (0, None),
+            })
+        };
+        check_cap("the total", sum, budget.total, was, outcome);
     }
     let table = &mut outcome.table;
     table.push_str("| File | Bytes | Cap | Read by |\n| --- | ---: | ---: | --- |\n");
@@ -370,7 +363,7 @@ fn folder_bytes(path: &Path) -> Option<u64> {
 /// all code, so CI's `checks` job, which runs `cargo xtask check-context`,
 /// sees every change to it.
 #[cfg(not(feature = "engine"))]
-fn game(_: &Path, caps: &Game, _: &Changed<'_>, outcome: &mut Outcome) {
+fn game(_: &Path, caps: &Game, _: &Base, outcome: &mut Outcome) {
     let _ = writeln!(
         outcome.table,
         "| a new `{}` game | not counted here: `cargo xtask check-context` counts it | {} and {} | its agent |",
@@ -383,7 +376,7 @@ fn game(_: &Path, caps: &Game, _: &Changed<'_>, outcome: &mut Outcome) {
 /// The game's rows: its instruction files and its largest skill, capped,
 /// and its pack's skills' total, reported.
 #[cfg(feature = "engine")]
-fn game(root: &Path, caps: &Game, changed: &Changed<'_>, outcome: &mut Outcome) {
+fn game(root: &Path, caps: &Game, base: &Base, outcome: &mut Outcome) {
     let files = match template_lines::template(root)
         .and_then(|template| template_lines::composed(root, &template, &caps.template))
     {
@@ -395,21 +388,26 @@ fn game(root: &Path, caps: &Game, changed: &Changed<'_>, outcome: &mut Outcome) 
             return;
         }
     };
-    // A game's text comes from the template and the pack it embeds.
-    let inputs = ["templates", "skills"];
     let game = format!("a new `{}` game", caps.template);
-    let mut agents = 0;
-    for path in GAME_AGENTS {
-        match files.get(path) {
-            Some(text) => agents += bytes(text),
-            None => outcome
-                .errors
-                .push(format!("{game}: no `{path}`, listed in {BUDGET}'s `game`")),
-        }
+    for path in GAME_AGENTS
+        .iter()
+        .filter(|path| !files.contains_key(**path))
+    {
+        outcome
+            .errors
+            .push(format!("{game}: no `{path}`, listed in {BUDGET}'s `game`"));
     }
+    let agents = agents_bytes(&files);
     let label = format!("{game}'s {}", GAME_AGENTS.join(" and "));
-    let touched = changed(&inputs, &|b| Some(b.game.agents), caps.agents);
-    check_cap(&label, agents, caps.agents, touched, outcome);
+    let was_agents = || match (base, agents_before(root, &caps.template)) {
+        // A template this build can't read excuses nothing.
+        (Base::At(_), Err(_)) => Was::Unknown,
+        (_, size) => base.was(|_| {
+            let cap = base_budget(base).map(|b| b.game.agents);
+            (size.unwrap_or(0), cap)
+        }),
+    };
+    check_cap(&label, agents, caps.agents, was_agents, outcome);
     let skills: Vec<(&String, u64)> = files
         .iter()
         .filter(|(path, _)| {
@@ -425,8 +423,19 @@ fn game(root: &Path, caps: &Game, changed: &Changed<'_>, outcome: &mut Outcome) 
         return;
     };
     let label = format!("{game}'s largest skill, `{largest}`");
-    let touched = changed(&inputs, &|b| Some(b.game.largest_skill), caps.largest_skill);
-    check_cap(&label, *size, caps.largest_skill, touched, outcome);
+    // The pack copies each skill's file as `skills/` has it.
+    let was_skill = || {
+        base.was(|read| {
+            let before = |path: &str| {
+                let text = read(&path.replacen(GAME_SKILLS, "skills/", 1));
+                text.map_or(0, |text| bytes(text.as_bytes()))
+            };
+            let largest = skills.iter().map(|(path, _)| before(path)).max();
+            let cap = base_budget(base).map(|b| b.game.largest_skill);
+            (largest.unwrap_or(0), cap)
+        })
+    };
+    check_cap(&label, *size, caps.largest_skill, was_skill, outcome);
     let table = &mut outcome.table;
     let _ = writeln!(
         table,
@@ -447,6 +456,30 @@ fn game(root: &Path, caps: &Game, changed: &Changed<'_>, outcome: &mut Outcome) 
         skills.len(),
         thousands(skills.iter().map(|(_, size)| size).sum())
     );
+}
+
+/// The bytes of a game's [`GAME_AGENTS`] together, among its `files`.
+#[cfg(feature = "engine")]
+fn agents_bytes(files: &BTreeMap<String, Vec<u8>>) -> u64 {
+    let texts = GAME_AGENTS.iter().filter_map(|path| files.get(*path));
+    texts.map(|text| bytes(text)).sum()
+}
+
+/// [`agents_bytes`] of the game the branch's base makes.
+#[cfg(feature = "engine")]
+fn agents_before(root: &Path, name: &str) -> Result<u64, String> {
+    let rev = adr_index::guard_base(root)?.ok_or("no base")?;
+    let tree = text_budget::Tree::at(root, &rev, &["templates"])?;
+    agents_of(tree.root(), name)
+}
+
+/// [`agents_bytes`] of the game the templates under `root` make.
+#[cfg(feature = "engine")]
+fn agents_of(root: &Path, name: &str) -> Result<u64, String> {
+    let template = template_lines::template(root)?;
+    Ok(agents_bytes(&template_lines::composed(
+        root, &template, name,
+    )?))
 }
 
 /// The generated block of [`SKILL`] as [`gates::skill_table`] writes it.
