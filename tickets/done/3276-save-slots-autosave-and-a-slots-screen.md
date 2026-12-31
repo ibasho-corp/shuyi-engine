@@ -192,6 +192,9 @@ Deviations from the plan:
 - `docs/modules.md` is unchanged: slots are part of `shuyi-ui`, not a
   module. The guides are unchanged: no direction, module or move.
 
+4652 is not done, so the slots screen paints its own rows; 4652 moves them
+to its `TextColumns`, as its text now says.
+
 To reconcile, for whichever lands second: 4134 (#1247) gives screens a
 Back mark, which this screen has no copy of yet; its Back row can go or
 stay. 4160 (#1246) adds the method a game's autosave on a stop goes in.

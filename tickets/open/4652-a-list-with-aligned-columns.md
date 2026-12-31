@@ -65,9 +65,8 @@ None.
   look.
 - **Input stays with `ListCursor` or `Menu`:** the view takes their focus and
   their window. Each row records a hit as a menu's rows do.
-- **Either order with 3276:** if 3276 is done, its slots screen paints its rows
-  with this, its snapshot unchanged or the change named in the notes; if not,
-  3276 uses it when it lands.
+- **From 3276 (done):** the slots screen paints its rows in
+  `crates/ui/src/screens/save_slots/glyph.rs`: move them to `TextColumns`.
 - Additive only: no API break. The game's PR that moves the pin follows.
 
 **Out (do not do):**
