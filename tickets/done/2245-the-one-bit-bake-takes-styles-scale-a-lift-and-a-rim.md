@@ -197,12 +197,3 @@ Skills: none, `shuyi-ship` is at its size cap and says only where a picture's on
 Game: game#1221
 
 Follow-ups: none
-
-## Progress
-
-*(For the worker that takes this over; delete it before landing.)*
-
-- The code, tests and docs are done; the pull request is #1228. GitHub has 2daa8c1f4. e0266cf58 merges `origin/main` at 6d1a4a881 without a conflict and is local only, as is this section's commit.
-- `clippy`, `wasm` and `eval (2/3)` failed on 2daa8c1f4 for one cause, none of it this ticket's: `run` in `crates/app/src/lib.rs` had 104 lines of 100 allowed. `main`'s own run at 4b83e5339 fails the same three jobs. The `FAILED Scene` lines in eval's log are also in this branch's earlier green run.
-- On e0266cf58 these pass here: clippy of `shuyi-app`, `shuyi-assets` (also with all features) and `snake`, clippy of `shuyi-app` for wasm32, the tests and rustdoc of `shuyi-assets`, `gates --fast`, `check-book`, `check-context`, `check-links`, `docs-rules`, `check-docs`, `pr-size`, `api-text --check`, and the web build of `examples/hello-grid`. The other examples' web builds were not run.
-- Next: delete this section, `shuyi-crew report`, then `shuyi-crew land` with a fresh read id, put the new gates block in the pull request's body, and read CI. `site` failing only on the budget of `llms-full.txt` is known until #1244 merges.
