@@ -165,9 +165,10 @@ against each commit in CI's `modules` job:
 
 A game on the short path installs a module made from its loaded data
 through `BasicGame::modules`, whose function is given the game's context:
-`.modules(|ctx| vec![Box::new(Probe::new(ctx.game.own.clone()))])`. It
-can't yet show a module's debug entries (3285) or add its formats
-(3811): until then a game that needs them builds its `Game` with
+`.modules(|ctx| vec![Box::new(Probe::new(ctx.game.own.clone()))])`, and
+adds a module's formats with `BasicGame::formats`
+(`.formats(shuyi_probe::formats)`). It can't yet show a module's debug
+entries (3285): until then a game that needs them builds its `Game` with
 `Game::new` and `with_module`, as `probe-game` does.
 
 **Which engine versions it names**
