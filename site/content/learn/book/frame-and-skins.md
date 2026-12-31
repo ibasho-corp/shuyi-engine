@@ -225,6 +225,13 @@ has both, and its options switch between them. Here is one turn of its stage in 
 
 </div>
 
+The kit's skins also mark what a map says without a painter of yours. When the map is
+bigger than the view, set the scene's `more` (`MapEdges::of_view`): a `GlyphStyle`
+with `with_edges` puts an arrow on the middle tile of each such side, steady, fading or
+blinking, and a sprite skin's `with_edge_marks` paints your own pictures there. A style
+with `with_outline` draws a line round the ranges you name, so what stands on them stays
+readable; give the style `RangeLook::Fill` and list them in its `skip` to drop the fill.
+
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
 water) whose pictures it picks from the tiles around, so a map names its terrain and no more.

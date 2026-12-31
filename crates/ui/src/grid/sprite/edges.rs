@@ -14,7 +14,7 @@ use crate::grid::scene::MapScene;
 /// The pictures of the arrows on the middle tile of each side the map goes
 /// on past ([`MapScene::edge_tiles`]), for
 /// [`SpriteSkin::with_edge_marks`](super::SpriteSkin::with_edge_marks).
-/// Each arrow sits `inset_px` of the art in from the view's edge, centred
+/// Each arrow sits `inset_px` of the art in from the view's edge, centered
 /// along it, above the glyph skin's
 /// [`foot_px`](crate::grid::glyph::GlyphSkin::foot_px) (counted in the art's
 /// pixels, so zoomed with it).

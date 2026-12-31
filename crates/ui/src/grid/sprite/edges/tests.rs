@@ -1,6 +1,5 @@
 use proptest::prelude::*;
 use shuyi_assets::image::ImageRect;
-use shuyi_core::Pos;
 
 use super::*;
 use crate::frame::glyph_buffer::{Item, PxRect};
@@ -8,7 +7,7 @@ use crate::grid::glyph::{EdgeArrows, GlyphStyle};
 use crate::grid::scene::{Ends, MapEdges};
 use crate::grid::skin::{GridSkin, NoUnits};
 use crate::grid::sprite::SpriteSkin;
-use crate::grid::sprite::tests::{blank, fill, p, plains, sheets, skin};
+use crate::grid::sprite::tests::{blank, fill, p, sheets, skin};
 use crate::grid::testing::{any_area, any_scene};
 use crate::toy::grid::{GLYPH, GRASS, Kit, Piece, SPRITE_WALK, sprite, tiles};
 
@@ -138,17 +137,23 @@ fn on_the_glyph_ground_the_glyph_skins_arrows_show() {
     let glyph = GLYPH.with_style(GlyphStyle::PLAIN.with_edges(arrows));
     let skin =
         SpriteSkin::new(None, glyph, SPRITE_WALK).with_edge_marks(marks(&kit, EdgeShow::Steady));
-    let mut scene = plains();
-    scene.more = MapEdges::of_view(Pos::new(0, 0), scene.size, (9, 2));
+    let mut scene = open();
     let mut buf = blank();
-    let area = Rect::new(0, 0, 6, 2);
+    let area = Rect::new(0, 0, 6, 3);
     skin.paint(&kit.looks(), &scene, area, &NoUnits, &mut buf);
-    assert_eq!(buf.get(5, 0).map(|c| c.glyph), Some('>'));
+    let glyph = |x, y| buf.get(x, y).map(|c| c.glyph);
+    assert_eq!(
+        [glyph(5, 1), glyph(2, 2), glyph(0, 1), glyph(2, 0)],
+        [Some('>'), Some('v'), Some('<'), Some('^')]
+    );
     assert_eq!(buf.items(), []);
-    // Without the option, the plain ground.
+    // A map that fits: the plain ground, as without the option.
+    scene.more = MapEdges::NONE;
+    let mut fits = blank();
+    skin.paint(&kit.looks(), &scene, area, &NoUnits, &mut fits);
     let mut plain = blank();
     sheets().paint(&kit.looks(), &scene, area, &NoUnits, &mut plain);
-    assert_ne!(plain.get(5, 0).map(|c| c.glyph), Some('>'));
+    assert_eq!(fits, plain);
 }
 
 proptest! {

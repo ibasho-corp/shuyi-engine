@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3203 — The grid kit's skins paint the scene's edge arrows, and a range as its outline
@@ -130,20 +130,20 @@ the same PR takes `RangeOutline`. Name it in game#1213.
 
 ## Acceptance criteria
 
-- [ ] A scene with `more` on all four sides gets an arrow on each
+- [x] A scene with `more` on all four sides gets an arrow on each
       side's middle tile in the glyph skin, and in the sprite skin both
       with and without terrain tiles. A scene that fits gets none (tests).
-- [ ] `Fade` is full at 0 ms, `faintest` at half a period, and stays
+- [x] `Fade` is full at 0 ms, `faintest` at half a period, and stays
       between them (a property test). `Blink` paints nothing in its
       second half.
-- [ ] A sprite arrow never covers the `foot_px` pixels at its tile's
+- [x] A sprite arrow never covers the `foot_px` pixels at its tile's
       foot (a test at zoom 1 and 2).
-- [ ] An outlined range has a line on exactly the sides whose visible
+- [x] An outlined range has a line on exactly the sides whose visible
       neighbor is outside it, and none at the view's edge (a test).
-- [ ] An outlined range has no line on a tile about to change (a test).
-- [ ] Every existing snapshot is unchanged (`PLAIN` has neither option).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] An outlined range has no line on a tile about to change (a test).
+- [x] Every existing snapshot is unchanged (`PLAIN` has neither option).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -153,11 +153,42 @@ the same PR takes `RangeOutline`. Name it in game#1213.
   set.
 - Snapshot: the glyph skin with arrows and an outlined range.
 
-## Progress
-
-- Branch and ticket set up. Next: `edge_tiles`, `EdgeShow`, the glyph arrows and the outline.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`MapScene::edge_tiles`; `GlyphStyle::with_edges` (`EdgeArrows`,
+`EdgeShow`) and `with_outline` (`RangeOutline`), in
+`grid::glyph`; `SpriteSkin::with_edge_marks` (`grid::sprite::EdgeMarks`).
+The book's *The skin* section and the `shuyi-stage-grid` skill say each.
+No game that sets neither option paints differently, and no snapshot
+changed.
+
+Deviations:
+
+- The arrows and the outline ship together, past the 600 lines the steps
+  set for a split (967 counted, over half of them tests): both were
+  written and tested before the count, and finished code is not taken out
+  (`work-ticket` §3).
+- `foot_px` is counted in the art's pixels, so a sprite arrow clears a
+  mark drawn on the art at any zoom; an arrow too tall for the space is
+  also clipped there.
+- An outline's upright lines stop at its flat ones, so no pixel is in two
+  (a one-bit frame would flip it back), and `px` is held to half a tile.
+- The outline follows a range's spread. The sprite skin paints no
+  outline: its glyph ground is in the plain style.
+- The arrows and outline painting live in `grid/glyph/marks.rs` and
+  `grid/sprite/edges.rs`, not in `style.rs` and `sprite.rs`.
+
+Only a person's look would show how the arrows' fade and the outline read
+on screen: no window was opened, and no example sets either option.
+
+If #1272 (4636) lands first, the one call to `marks::draw_outline` goes at
+the end of its `tiles_keeping`; if this lands first, #1272 keeps that call
+there. #1270 (3206) edits the skill's bullet above the one added here.
+#1267 and #1264 share no file.
+
+Follow-ups: none
+Game: game#1213
+Book: `frame-and-skins.md` updated.
+Coordinated: no peers told (the conductor's instruction)
+
+No break.
