@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["4185"]
 nick_input: none
 completed:
@@ -166,6 +166,11 @@ budget if its count fell. If not, 3341 does all three.
   the batches are never more than in the plain order.
 - Integration: the render card gains the frame named above, desktop and
   web.
+
+## Progress
+
+- Steps 1 to 6: `render/order.rs` and `draw_items` written. Next: its
+  tests, the render card's frame, the ADR, the docs.
 
 ## Completion notes
 

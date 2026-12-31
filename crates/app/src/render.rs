@@ -46,9 +46,11 @@ use crate::painted::PaintedTextures;
 use crate::pictures::{Fresh, Remake, src_fits};
 
 mod masks;
+mod order;
 mod target;
 
 use masks::{Masks, Pass, edge_reach, material_for};
+use order::{Alike, Order};
 pub(crate) use target::Stretch;
 use target::Target;
 
@@ -130,6 +132,8 @@ pub struct Renderer {
     pass: Pass,
     /// The buffer's masks, and the materials of masks and blends.
     masks: Masks,
+    /// What orders a layer's items, its room kept between frames.
+    order: Order<Alike>,
 }
 
 impl Renderer {
@@ -174,6 +178,7 @@ impl Renderer {
             formats,
             pass: Pass::Window,
             masks: Masks::default(),
+            order: Order::default(),
         })
     }
 
@@ -478,10 +483,11 @@ impl Renderer {
         self.draw_items((buf, pictures), Layer::Over, origin, (scale, unit));
     }
 
-    /// Draws `buf`'s items of `layer`, in order, its painted items from
-    /// `pictures`. `origin` is the buffer's top-left corner and `scale` the
-    /// size of one of its pixels, `unit` physical pixels to the camera's
-    /// one. A half-step nine-slice's part is laid out in whole physical
+    /// Draws `buf`'s items of `layer`, its painted items from `pictures`,
+    /// in order, but that one may go earlier, past items it shares no pixel
+    /// with, to share a draw call (`order`). `origin` is the buffer's
+    /// top-left corner and `scale` the size of one of its pixels, `unit`
+    /// physical pixels to the camera's one. A half-step nine-slice's part is laid out in whole physical
     /// pixels ([`Sprite::on_screen`]), as `frame-png` lays it out.
     ///
     /// Each item binds the material that draws it, the default one
@@ -496,54 +502,79 @@ impl Renderer {
         origin: (f32, f32),
         (scale, unit): (f32, f32),
     ) {
-        for item in buf.items().iter().filter(|item| item.layer() == layer) {
-            let visible = item.visible();
-            #[allow(clippy::cast_precision_loss)] // console pixels < 2^21
-            let (x, y, size) = (
-                origin.0 + visible.x as f32 * scale,
-                origin.1 + visible.y as f32 * scale,
-                vec2(visible.w as f32, visible.h as f32) * scale,
-            );
-            match item {
-                Item::Rect(rect) => self.draw_rect(rect, (x, y, size)),
-                Item::Sprite(sprite) if sprite.band.is_some() => {
-                    // Whole physical pixels a console pixel: the placement's
-                    // scale.
-                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                    let whole = (scale * unit).round().max(1.0) as u32;
-                    for part in sprite.on_screen(whole) {
-                        let c = part.clip;
-                        #[allow(clippy::cast_precision_loss)] // physical pixels < 2^21
-                        let (x, y, size) = (
-                            origin.0 + c.x as f32 / unit,
-                            origin.1 + c.y as f32 / unit,
-                            vec2(c.w as f32, c.h as f32) / unit,
-                        );
-                        self.draw_sprite(&part, (x, y, size), (scale, unit));
-                    }
-                }
-                Item::Sprite(sprite) => self.draw_sprite(sprite, (x, y, size), (scale, unit)),
-                Item::Painted(painted) => self.draw_painted(painted, pictures, x, y, size),
-                // One rectangle a run of whole console pixels, by
-                // `frame::shape`'s rules, so the window equals `frame-png`.
-                #[allow(clippy::cast_precision_loss)] // console pixels < 2^21
-                Item::Gizmo(gizmo) => {
-                    gl_use_default_material();
-                    gizmo.for_each_run(|row, x0, x1| {
-                        draw_rectangle(
-                            origin.0 + x0 as f32 * scale,
-                            origin.1 + row as f32 * scale,
-                            (x1 - x0) as f32 * scale,
-                            scale,
-                            color(gizmo.color),
-                        );
-                    });
-                }
-                // A kind of item this backend doesn't know yet draws nothing.
-                _ => {}
+        let place = (origin, (scale, unit));
+        let items = buf.items();
+        let spec = buf.spec();
+        let size = (
+            u32::from(buf.width()) * u32::from(spec.cell_w),
+            u32::from(buf.height()) * u32::from(spec.cell_h),
+        );
+        let mut order = core::mem::take(&mut self.order);
+        if let Some(order) = order.of_layer(items, layer, size) {
+            for &index in order {
+                self.draw_item(&items[index as usize], pictures, place);
+            }
+        } else {
+            for item in items.iter().filter(|item| item.layer() == layer) {
+                self.draw_item(item, pictures, place);
             }
         }
+        self.order = order;
         gl_use_default_material();
+    }
+
+    /// Draws one item, as [`draw_items`](Self::draw_items) says.
+    fn draw_item(
+        &mut self,
+        item: &Item,
+        pictures: &PaintedTable,
+        (origin, (scale, unit)): ((f32, f32), (f32, f32)),
+    ) {
+        let visible = item.visible();
+        #[allow(clippy::cast_precision_loss)] // console pixels < 2^21
+        let (x, y, size) = (
+            origin.0 + visible.x as f32 * scale,
+            origin.1 + visible.y as f32 * scale,
+            vec2(visible.w as f32, visible.h as f32) * scale,
+        );
+        match item {
+            Item::Rect(rect) => self.draw_rect(rect, (x, y, size)),
+            Item::Sprite(sprite) if sprite.band.is_some() => {
+                // Whole physical pixels a console pixel: the placement's
+                // scale.
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let whole = (scale * unit).round().max(1.0) as u32;
+                for part in sprite.on_screen(whole) {
+                    let c = part.clip;
+                    #[allow(clippy::cast_precision_loss)] // physical pixels < 2^21
+                    let (x, y, size) = (
+                        origin.0 + c.x as f32 / unit,
+                        origin.1 + c.y as f32 / unit,
+                        vec2(c.w as f32, c.h as f32) / unit,
+                    );
+                    self.draw_sprite(&part, (x, y, size), (scale, unit));
+                }
+            }
+            Item::Sprite(sprite) => self.draw_sprite(sprite, (x, y, size), (scale, unit)),
+            Item::Painted(painted) => self.draw_painted(painted, pictures, x, y, size),
+            // One rectangle a run of whole console pixels, by
+            // `frame::shape`'s rules, so the window equals `frame-png`.
+            #[allow(clippy::cast_precision_loss)] // console pixels < 2^21
+            Item::Gizmo(gizmo) => {
+                gl_use_default_material();
+                gizmo.for_each_run(|row, x0, x1| {
+                    draw_rectangle(
+                        origin.0 + x0 as f32 * scale,
+                        origin.1 + row as f32 * scale,
+                        (x1 - x0) as f32 * scale,
+                        scale,
+                        color(gizmo.color),
+                    );
+                });
+            }
+            // A kind of item this backend doesn't know yet draws nothing.
+            _ => {}
+        }
     }
 
     /// Draws the visible part of `sprite` (its `clip`) at `(x, y)`, `size`
