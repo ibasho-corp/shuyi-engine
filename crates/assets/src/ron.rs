@@ -328,8 +328,12 @@ pub fn to_string_pretty<T: ?Sized + serde::Serialize>(
 /// `e` as an error of `file`.
 pub(crate) fn error(file: &str, e: &::ron::error::SpannedError) -> ContentError {
     // `span.end` is the offending token; `span.start` can be the
-    // whitespace before it.
-    let pos = e.span.end;
+    // whitespace before it. A refused number is the other way round: its
+    // own text is read before it is refused, so `ron` has moved on, past
+    // the lines that follow it (ADR-0300 §3).
+    let number = matches!(&e.code, ::ron::Error::Message(m)
+        if m.starts_with(shuyi_core::dec::ERROR_PREFIX));
+    let pos = if number { e.span.start } else { e.span.end };
     ContentError::new(file, e.code.to_string())
         .at(line_u32(pos.line), Some(line_u32(pos.col)))
         .with_code(codes::PARSE)

@@ -4,6 +4,7 @@
 
 mod bounded_history;
 mod constructors;
+mod decimals;
 mod fuzz;
 mod growing_types;
 mod hot;
