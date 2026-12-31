@@ -71,8 +71,9 @@ None.
 - **The cut** is in Rust, with its number as a constant.
 - **The feed is fetched with patience:** the step keeps today's `curl
   --retry 40` line and gives `--feed`.
-- **The workflow** becomes checkout, Rust, the cache, setup, the fetch and
-  one `cargo shuyi changes --issue --feed …` step.
+- **The workflow** becomes checkout, Rust, the cache, setup, the fetch,
+  4056's `engine_sha` step (below) and one
+  `cargo shuyi changes --issue --feed …` step.
 - **`ci.yml`:** the step, `yq` and its pin go. The step before it (`changes
   over a fixture feed`) and actionlint stay.
 - An ADR that amends ADR-0171 §6 and ADR-0219 §5: who keeps the issue.
@@ -120,8 +121,9 @@ about 230 lines of YAML and shell removed.
       that writes.
 - [ ] `ChangesInput` and the schemas are unchanged.
 - [ ] `--issue` with no `GITHUB_REF` is refused, exit 2.
-- [ ] The template's workflow has no `jq`, no `grep` and no `gh`, and passes
-      actionlint and zizmor. `ci.yml` names no `yq`.
+- [ ] The template's workflow has no `jq` but in 4056's `engine_sha` step,
+      no `grep` and no `gh`, and passes actionlint and zizmor. `ci.yml` names
+      no `yq`.
 - [ ] A body over the limit is cut at a character's edge and says so.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
