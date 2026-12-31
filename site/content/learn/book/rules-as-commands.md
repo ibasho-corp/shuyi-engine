@@ -224,7 +224,7 @@ over the garden while Left or Right is held, a plot every 10 steps:
 {{ snippet(file="src/rules.rs", anchor="tick") }}
 
 `ActionId(2)` is an action by its place in the game's list of actions,
-counting from 0, so the rules need nothing but the engine's core.
+from 0, so the rules need nothing but the engine's core.
 
 {% newcomer(to="programming", topic="comparing two true-or-false values") %}
 `left == right` is true when neither is held, and when both are.
