@@ -14,6 +14,8 @@ completed:
 
 # 4335 — One cursor plays a dialogue scene
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.7): the visual novel is in this release, beside the match-3 and the card battle.
+
 ## Context
 
 Found by the audit of 2026-12-22, read in the code.

@@ -8,10 +8,10 @@ part = "chapters"
 chapter = 10
 +++
 
-A coding **agent** is an AI that writes code by reading your files and running commands: it
-can't look at your window, and it can't watch a game play. A person often can't either, on a
-build server, or at the moment a test fails. So Shuyi Engine is built so that you and your
-agent can make, run, see, test and replay a game without a window and without guessing.
+A coding **agent** is an AI that writes code by reading your files and running commands:
+it can't look at your window or watch a game play, and often neither can a person, on a
+build server or when a test fails. So Shuyi Engine lets you and your agent make, run, see,
+test and replay a game without a window or guessing.
 
 You have been using this all along. Every `cargo shuyi` command in this book is one set of
 operations, the **tool contract**, offered three ways: the `shuyi` command line, an MCP server,
@@ -42,8 +42,8 @@ limits:
 
 That isn't an error. It's the tool being plain that there was something it couldn't tell you.
 
-`cargo shuyi <op>` prints the answer for people, and with `--json` as one JSON document, for a
-program, whose **exit code** says its class: 0 when `ok`, 1 when it ran and found something, 2 for
+`cargo shuyi <op>` prints the answer for people, and with `--json` as one JSON document,
+whose **exit code** says its class: 0 when `ok`, 1 when it ran and found something, 2 for
 a wrong command, 3 for a setup to fix. `cargo shuyi --help` lists every command.
 
 {% newcomer(to="programming", topic="JSON and an exit code") %}
@@ -69,31 +69,32 @@ The [contract's page](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs
 each operation answers, and every input and answer has a **JSON schema**, a description of a
 document's shape that a program can read: `cargo shuyi schema run.output` prints one.
 
-Every answer also says `contract`, the contract's version. It goes up only when an answer loses
-something or an input asks for something new. While it stays the same, a newer engine's answers keep
-every field your script reads, and may add more. So a script that reads `--json` checks that number,
-and skips any field or value it doesn't know instead of stopping on it.
+Every answer also says `contract`, the contract's version, which goes up only when an
+answer loses something or an input asks for something new. While it stays the same, newer
+engines keep every field your script reads and may add more, so a script reading `--json`
+checks that number and skips fields or values it doesn't know.
 
-`cargo shuyi docs <words>` searches this book, the skills, the examples and the problem codes' pages,
-as the engine your game pins has them, with nothing sent over the network: `cargo shuyi docs play a
-sound` answers the section that says how first, and `cargo shuyi docs add_sprite` the places that use
-that name. Each hit names its file, its section and this page's Markdown copy on the site. It finds
-the words the pages use, so a name you know beats a sentence (`Sprite`, not "a picture that moves"),
-and a short table of tasks in other words ("save the game") points at the page for each.
+`cargo shuyi docs <words>` searches this book, the direction guides, the modules, the skills,
+the examples and the problem codes' pages, as the engine your game pins has them, offline:
+`cargo shuyi docs play a sound` answers the section that says how first, and `cargo shuyi docs
+add_sprite` the places that use that name. Each hit names its file, section and Markdown copy
+on the site. It finds the words the pages use, so `Sprite` beats "a picture that moves", and a
+table of tasks in other words ("save the game") points at the page for each.
 
-`cargo shuyi changes` says what changed in the engine since your game's pin, the engine's commit in
-`Cargo.lock`. It reads the engine's change feed on its website, the one operation that uses the
-network, and answers each change past the pin, oldest first: the API's signatures before and after,
-each `Breaking:` and `Behaviour:` line, and each migration's code before and after, with every place
-your code holds what it renames, by file, line and column. Run it before moving the pin: its answer is
-the plan, and the compiler finds the rest once the pin moves. `--feed <file>` reads a feed saved
-before, with no network. A pin the feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN`
-if you set it: past the feed's end it is `SH3022` (nothing newer is known until the site publishes),
-and when GitHub can't answer it is `SH3023`, never a guess. A new game runs it each Monday in
-`.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open issue
-labelled `engine-changes` with the answer, closed once the pin is current or past the feed's end
-(the run fails until the site publishes). Off the default branch it only logs the answer. Delete
-the file to turn it off.
+`cargo shuyi changes` says what changed in the engine since your game's pin, the engine's
+commit in `Cargo.lock`. It reads the change feed on the engine's website, the one
+operation that uses the network, and answers each change past the pin, oldest first: the
+API's signatures before and after, each `Breaking:` and `Behaviour:` line, and each
+migration's code before and after, with every place your code holds what it renames, by
+file, line and column. Run it before moving the pin: its answer is the plan, and the
+compiler finds the rest. `--feed <file>` reads a saved feed, with no network. A pin the
+feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN` if set: past the feed's
+end it is `SH3022` (nothing newer is known until the site publishes), and when GitHub
+can't answer it is `SH3023`, never a guess. A new game runs it each Monday in
+`.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, keeping one open issue
+labelled `engine-changes` with the answer, closed once the pin is current or past the
+feed's end (the run fails until the site publishes). Off the default branch it only logs
+the answer. Delete the file to turn it off.
 
 A game gives the tools what they need of it in its tool program
 ([A new game](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files)). On the short path that is `BasicTools`:
@@ -106,19 +107,19 @@ the English and the palette as the game loads them, and `with_importers` adds th
 and kinds. A game with turn bots writes its own `GameTools`, adds those, and calls `BasicTools` for
 the rest; a `grid` game's stage has one to read.
 
-`shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`, the
-`features` it is built with and the `args` before each command's. `shuyi` builds and runs it with
-`cargo run -p <package>`, which turns on only the features that package needs, so the crates it
-shares with the rest of a workspace are compiled again with other features. A game whose
-`cargo test --workspace` already built them adds `workspace`, the folder of its cargo workspace from
-the project's: `shuyi` then builds the program from that workspace's `Cargo.toml` with no `-p`, as
-`cargo test` there does, and compiles nothing again. The engine's examples set
-`workspace: "../.."`. It needs the program named by `example` or `bin`, a name no other member's
-program has, and a workspace whose plain `cargo build` builds every member: no package of its own
-in the workspace's root `Cargo.toml`, and no `default-members`. Without a name `shuyi` builds the
-package alone. A game made by `shuyi new` needs none of this: its game crate's tests depend on the
-crate with `tools` on, so `cargo test --workspace` builds the tools' crates with their features, and
-the first `cargo shuyi` compiles nothing again.
+`shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`,
+the `features` it is built with and the `args` before each command's. `shuyi` runs it with
+`cargo run -p <package>`, which turns on only that package's features, so crates shared
+with the rest of a workspace are compiled again. A game whose `cargo test --workspace`
+already built them adds `workspace`, its cargo workspace's folder from the project's:
+`shuyi` then builds from that workspace's `Cargo.toml` with no `-p`, and compiles nothing
+again. The engine's examples set `workspace: "../.."`. It needs the program named by
+`example` or `bin`, a name no other member's program has, and a workspace whose plain
+`cargo build` builds every member: no package of its own in the root `Cargo.toml`, and no
+`default-members`. Without a name `shuyi` builds the package alone. A game made by `shuyi
+new` needs none of this: its game crate's tests depend on the crate with `tools` on, so
+`cargo test --workspace` builds the tools' crates with their features, and the first `cargo shuyi` compiles
+nothing again.
 
 ## One value of the game
 
@@ -151,18 +152,18 @@ stage holds needs the same line, `#[cfg_attr(feature = "schema", derive(schemars
 
 ## A clip, and two values side by side
 
-A picture of one frame shows a look; a feel needs the game moving. `cargo shuyi clip` plays the game
-the way `run` does, with no window, and writes the frames of a stretch of the run as a GIF:
+A picture of one frame shows a look; a feel needs motion. `cargo shuyi clip` plays the
+game as `run` does, with no window, and writes a stretch of the run as a GIF:
 
 ```bash
 cargo shuyi clip jump.gif --script "Enter Space" --frames 60 --stride 2 --scale 2
 ```
 
-That plays the keys, then 60 frames more, and keeps every second frame. `--from` and `--to` pick the
-stretch by frame number, as `run` counts frames. A run with no window plays the same way each time, so
-the same command writes the same bytes, and its answer says them as a `digest` you can compare. It paints
-at most 120 frames unless `--max-frames` says otherwise (600 at most), and refuses a GIF bigger than
-`--max-bytes`.
+That plays the keys, then 60 frames more, keeping every second one. `--from` and `--to`
+pick the stretch by frame number, as `run` counts frames. A windowless run plays the same
+each time, so the same command writes the same bytes, and its answer gives them as a
+`digest` to compare. It paints at most 120 frames unless `--max-frames` says otherwise
+(600 at most), and refuses a GIF bigger than `--max-bytes`.
 
 `cargo shuyi compare` answers the question a tuning change asks: which feels better? It plays the same
 run twice, one value in one of your data files set two ways, and puts the two clips side by side:
@@ -171,11 +172,11 @@ run twice, one value in one of your data files set two ways, and puts the two cl
 cargo shuyi compare --file tuning.ron --field first_period --a 8 --b 6 --script "Enter" --frames 120
 ```
 
-The file keeps its comments and layout; only that value changes, and only for the comparison, never on
-disk. The answer lists the numbers of the scene's data at the end of each run, those that differ first,
-so you can see the change in numbers as well as in pictures. The same value on both sides gives two
-identical halves. A game on the short path has it through `BasicTools`; a game with its own
-`GameTools` writes `session_edited` for it.
+The file keeps its comments and layout; only that value changes, only for the comparison
+and never on disk. The answer lists the
+numbers of the scene's data at the end of each run, those that differ first; the same value
+on both sides gives identical halves. A game on the short path has it through
+`BasicTools`; one with its own `GameTools` writes `session_edited` for it.
 
 ## Changing a data file
 
@@ -223,20 +224,21 @@ cargo shuyi mcp install
 cargo shuyi mcp --ready
 ```
 
-`install` shows what it would write for each agent it finds (Claude Code's `.mcp.json` always;
-Cursor's, VS Code's and Gemini CLI's when found) and asks first; `--dry-run` writes nothing.
-`--ready` builds the server and the game's tool program, so the first call waits for no build.
-The server speaks both MCP generations: 2026-07-28 to a client that asks for it (Claude Code v2),
-and the older one, started by `initialize`, to others (Codex, older Claude Code).
-On 2026-07-28, to a client with MCP tasks, the long tools (`start`, `playtest`, `autobalance`,
-`bake`, `export`) answer a task the agent polls and can stop, so a cold build doesn't outlast the
-client's timeout; without tasks, the call waits. A stopped task ends the game's tool program and
-what it started, but what it wrote may stay: `check` or the files say. A working task's status says
-its step and time (`building: 212 units done, 3m10s`), and a call with a `progressToken` hears each
-step, with or without tasks. A fresh worktree's first `start` builds for minutes, later ones in
+`install` shows what it would write for each agent it finds (Claude Code's `.mcp.json`
+always; Cursor's, VS Code's and Gemini CLI's when found) and asks first; `--dry-run`
+writes nothing. `--ready` builds the server and the game's tool program, so the first call
+waits for no build. The server speaks both MCP generations: 2026-07-28 to a client that
+asks for it (Claude Code v2), the older one, started by `initialize`, to others (Codex,
+older Claude Code). On 2026-07-28, to a client with MCP tasks, the long tools (`start`,
+`playtest`, `autobalance`, `bake`, `export`) answer a task the agent polls and can stop, so
+a cold build doesn't outlast the client's timeout; without tasks, the call waits. A
+stopped task ends the game's tool program and what it started, but what it wrote may
+stay: `check` or the files say. A working task's status says its step and time
+(`building: 212 units done, 3m10s`), and a call with a `progressToken` hears each step,
+with or without tasks. A fresh worktree's first `start` builds for minutes, later ones for
 seconds: `build_seconds` and `cold_build` say which, and `server_seconds` how long another
-worktree's server, still starting, took. `playtest` and `autobalance` take `time`, a limit in
-seconds, and report their wall time and seconds per try.
+worktree's server, still starting, took. `playtest` and `autobalance` take `time`, a limit
+in seconds, and report wall time and seconds per try.
 
 The server keeps one game running headless between calls, a **session**, so an agent can press a key,
 look, and press another, as you would:
@@ -272,23 +274,24 @@ and errors since the last answer that read it, naming the first in its limits.
 
 The server tells the agent to call `docs` before it guesses a name.
 
-It also serves what `docs` finds, to read whole, at the engine version the game builds with. Each skill of the pack is served as a skill to a client that speaks MCP's
-skills extension: Claude Code lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work
-needs it. Each page of this book is a **resource**, a document the agent lists and reads by its URI:
-`shuyi://learn/book/actions.md` is the chapter on actions, as its Markdown twin reads. A skill's
-files are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
+It also serves what `docs` finds, to read whole, at the engine version the game builds with. Each
+skill of the pack is served as a skill to a client that speaks MCP's skills extension: Claude Code
+lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work needs it. Each page of this
+book is a **resource**, read by its URI: `shuyi://learn/book/actions.md` is the chapter on actions,
+as its Markdown twin reads. A direction guide (`shuyi://guides/isometric.md`) and a skill's files
+are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
 (`shuyi://schema/run.output`).
 
-The tool list costs the agent too: its client reads every tool's description and schemas before the
-first call. So each tool says what it does to the world, in MCP's
-`annotations`: `readOnlyHint` for the tools that only read (`docs`, `check`, `scene`, ...),
-`destructiveHint` for those that may lose something (`export` replaces its folder, `start`, `reset`
-and `stop` end the running game, `autobalance` writes over a stage, `clip`, `bake` and `sfx` write
-over a file of the same name), and a `title`; a client uses them to know which calls to ask you
-about. A path a tool writes stays inside its folder: through the server, `out: "../x.gif"` or an
-absolute path is refused, and nothing is written. The answers' schemas leave out each field's words: `cargo shuyi schema session.step.output` prints them. A test holds the list
-under a budget that only falls. And when an agent needs only some tools, list only
-those groups:
+The tool list costs the agent too: its client reads every tool's description and schemas
+before the first call. So each tool's MCP `annotations` say what it does to the world:
+`readOnlyHint` for tools that only read (`docs`, `check`, `scene`, ...), `destructiveHint`
+for those that may lose something (`export` replaces its folder, `start`, `reset` and
+`stop` end the running game, `autobalance` writes over a stage, `clip`, `bake` and `sfx`
+write over a file of the same name), and a `title`; a client uses them to know which calls
+to ask you about. A tool's writes stay inside its folder: through the server, `out:
+"../x.gif"` or an absolute path is refused. The answers' schemas leave out each field's
+words, which `cargo shuyi schema session.step.output` prints. A test holds the list under a
+budget that only falls. An agent needing only some tools can list only those groups:
 
 ```bash
 cargo shuyi mcp install --tools play,look
@@ -306,13 +309,13 @@ answers given so far: each with its `id`, who asks it, its answers with their st
 The agent asks each one, lists again as the answers change what is asked, then calls `new` with them.
 
 Without `--template`, the flags pick the parts: `--perspective top-down-grid`, `--targets
-desktop,web`, `--id io.github.<you>.moon-garden`, the game's unique id, and `--storage`, the name
-of the folder your players' saves are kept in (the id without). An answer that isn't built yet is
-refused, with the tickets that build it, and in a terminal it is shown greyed under its list.
-`--examples` keeps the engine skills' worked examples (`bots.rs`, `playtest.ron`…) for you and your
-agent to read, and `--no-examples` leaves only the skills; the game runs the same either way. At
-the end, `shuyi new` prints the one command that makes the same game again with nothing asked, and
-keeps the answers in `shuyi.ron` under `created_with`.
+desktop,web`, `--id io.github.<you>.moon-garden` (the game's unique id) and `--storage`,
+the folder name your players' saves are kept in (the id without it). An answer not built
+yet is refused with the tickets that build it, and greyed under its list in a terminal.
+`--examples` keeps the engine skills' worked examples (`bots.rs`, `playtest.ron`…) for you
+and your agent to read, `--no-examples` only the skills; the game runs the same. At the
+end, `shuyi new` prints the command that makes the same game with nothing asked, and keeps
+the answers in `shuyi.ron` under `created_with`.
 
 ## Which prelude to import
 
@@ -353,11 +356,11 @@ words as a table.
 
 ## The skills
 
-An agent that knows the tools still has to know what to do with them. The engine's **skill pack** teaches
-an agent each kind of task on a game: starting one, a screen, input, a grid stage, dialogue, tests,
-replays, bots, performance, shipping. Each skill says when to use it, its steps, the tools it calls, and
-what to do on each problem code, and each has a worked example that the engine's CI runs on a new game, so
-a skill that has gone wrong fails there first.
+An agent that knows the tools still has to know what to do with them. The engine's **skill
+pack** teaches each kind of task on a game: starting one, a screen, input, a grid stage,
+dialogue, tests, replays, bots, performance, shipping. Each skill says when to use it, its
+steps and tools, and what to do on each problem code, with a worked example that the
+engine's CI runs on a new game, so a skill gone wrong fails there first.
 
 - `shuyi new` copies the skills into the game's `.claude/skills/`, `shuyi add <module>` a module's, and
   `cargo shuyi skills` brings them up to a newer engine (CI checks them).
@@ -373,16 +376,17 @@ a skill that has gone wrong fails there first.
   [`skills/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/skills), the layout the common skill
   installers read. Copy the folders into your agent's skills folder.
 
-A game's own `AGENTS.md` holds the rules a game on the engine keeps (this book's chapters 2, 4 and 5, in
-short), for any agent that reads it, and stays short, as an agent loads it whole every session: the checks
-to run before a push (the game's CI runs the full list on every pull request), which skill holds each task,
-and the questions only you answer, such as whether to push a release's tag. When the engine itself seems
-wrong (a skill naming a command that doesn't exist, a tool failing with no problem code), the agent stops
-after one try, writes what it ran and saw in `engine-notes.md`, and tells you: reporting it to the engine
-is your call. It also links the engine's rules and docs, those of the engine the game
-builds with: for a game on a release, that version's `llms-full.txt`; for a game on `main`, the site's `llms.txt` and `llms-full.txt`; for a game on a commit
-(`--engine-rev`), this book's Markdown at that commit; for a game on a checkout (`--engine-path`), the same
-files in that folder.
+A game's own `AGENTS.md` holds the rules a game on the engine keeps (this book's chapters
+2, 4 and 5, in short), for any agent that reads it, and stays short, as an agent loads it whole every session: the
+checks to run before a push (CI runs the full list on every pull request), which skill
+holds each task, and the questions only you answer, such as whether to push a release's
+tag. When the engine seems wrong (a skill naming a command that doesn't exist, a tool
+failing with no problem code), the agent stops after one try, writes what it ran and saw
+in `engine-notes.md`, and tells you: reporting it is your call. It also links the rules and
+docs of the engine the game builds with: for a release, that version's `llms-full.txt`; for
+`main`, the site's `llms.txt` and `llms-full.txt`; for a commit (`--engine-rev`), this
+book's Markdown at that commit; for a checkout (`--engine-path`), the files in that
+folder.
 
 ## Problem codes
 
@@ -435,23 +439,23 @@ limits:
 {% check() %}
 A command run with `--json` exits with code 3. What does that say?
 
-- [x] There is a setup to fix: the tools couldn't get as far as looking at the game. — Check that you are in the game's folder, then run `cargo shuyi doctor` ([when it goes wrong](#when-it-goes-wrong)).
-- [ ] It ran and found something wrong in the game. — That is exit code 1, and code 0 is `ok` ([the tool contract](#the-tool-contract)).
-- [ ] The command was written wrong. — A wrong command is exit code 2 ([the tool contract](#the-tool-contract)).
+- [x] There is a setup to fix: the tools couldn't get as far as looking at the game. — Check the folder, then run `cargo shuyi doctor` ([when it goes wrong](#when-it-goes-wrong)).
+- [ ] It ran and found something wrong in the game. — That is exit code 1 ([the tool contract](#the-tool-contract)).
+- [ ] The command was written wrong. — That is exit code 2.
 {% end %}
 
 {% check() %}
 An agent's call gives an error. What should the agent branch on?
 
-- [ ] The words of the message. — A message's words may improve over time, so a program that matches them would break ([problem codes](#problem-codes)).
-- [x] The problem code, such as `SH1002`. — Every error has a stable code, and the code won't change ([problem codes](#problem-codes)).
-- [ ] Whether `limits` is empty. — `limits` says what an answer couldn't determine, not what went wrong, and an `ok` answer can have them too ([the tool contract](#the-tool-contract)).
+- [ ] The words of the message. — Words may improve over time ([problem codes](#problem-codes)).
+- [x] The problem code, such as `SH1002`. — The code won't change.
+- [ ] Whether `limits` is empty. — `limits` says what an answer couldn't determine, even on `ok` ([the tool contract](#the-tool-contract)).
 {% end %}
 
 {% check() %}
 An agent changed the game's code, but the MCP session still plays the old game. What brings in the new code?
 
-- [ ] Calling `reset`. — `reset` starts the game again as `start` did, from the same build ([the MCP server](#the-mcp-server)).
-- [ ] Calling `step` with no keys, so that frames run. — `step` plays the game the session already has ([the MCP server](#the-mcp-server)).
-- [x] Calling `start` again. — `start` builds the game's tool program, and the session runs the game as it was at `start` ([when it goes wrong](#when-it-goes-wrong)).
+- [ ] Calling `reset`. — `reset` uses the same build ([the MCP server](#the-mcp-server)).
+- [ ] Calling `step` with no keys, so that frames run. — `step` plays the session's game.
+- [x] Calling `start` again. — `start` builds the tool program ([when it goes wrong](#when-it-goes-wrong)).
 {% end %}

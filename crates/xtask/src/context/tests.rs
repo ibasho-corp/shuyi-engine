@@ -48,32 +48,53 @@ fn budget(files: &[(&str, u64)], total: u64) -> Budget {
     }
 }
 
-/// The check of `budget`'s files under `root`, every row taken as changed
-/// by the branch when `changed`.
-fn check(root: &Path, budget: &Budget, changed: bool) -> Outcome {
+/// The check of `budget`'s files under `root`, on a branch from `base`.
+fn check(root: &Path, budget: &Budget, base: &Base) -> Outcome {
     let mut outcome = Outcome::default();
-    check_files(root, budget, &|_, _, _| changed, &mut outcome);
+    check_files(root, budget, base, &mut outcome);
     outcome
 }
 
-fn one(size: u64, cap: u64, changed: bool) -> Outcome {
+/// A base holding `files`, each a path and its text.
+fn at(files: &[(&str, &str)]) -> Base {
+    let files: Vec<(String, String)> = files
+        .iter()
+        .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
+        .collect();
+    Base::At(Box::new(move |path| {
+        let (_, text) = files.iter().find(|(held, _)| held == path)?;
+        Some(text.clone())
+    }))
+}
+
+/// A budget file of `a.md` under `cap`, its row's comment lines `why`.
+fn budget_text(cap: u64, total: u64, why: &str) -> String {
+    format!(
+        "Budget(\n    files: [\n{why}        (path: \"a.md\", read_by: \"every session\", \
+         max_bytes: {cap}),\n    ],\n    total: {total},\n    report: [],\n    game: (\n        \
+         template: \"grid\",\n        agents: 0,\n        largest_skill: 0,\n    ),\n)\n"
+    )
+}
+
+/// `a.md` held on a branch whose base can't be read.
+fn one(size: u64, cap: u64) -> Outcome {
     let mut outcome = Outcome::default();
-    check_cap("a.md", size, cap, changed, &mut outcome);
+    check_cap("a.md", size, cap, || Was::Unknown, &mut outcome);
     outcome
 }
 
 #[test]
 fn a_file_over_its_cap_fails_naming_its_size_and_cap() {
-    let outcome = one(9_912, 9_800, false);
+    let outcome = one(9_912, 9_800);
     assert_eq!(
         outcome.errors,
         [format!(
             "a.md: 9,912 bytes, over its cap of 9,800 ({BUDGET}). Move detail to where it is \
-             read when needed, or raise the cap with a comment saying why."
+             read when needed, or raise the cap with a new comment line saying why."
         )]
     );
     // Exactly at the cap passes.
-    let at = one(9_800, 9_800, true);
+    let at = one(9_800, 9_800);
     assert!(at.errors.is_empty() && at.warnings.is_empty(), "{at:?}");
 }
 
@@ -90,27 +111,115 @@ fn the_5_percent_rule_rounds_up_to_the_next_hundred() {
 }
 
 #[test]
-fn a_cap_past_5_percent_fails_with_the_number_to_write() {
+fn a_cap_past_5_percent_warns_with_the_number_to_write() {
     // 10,000 bytes: 5 % above is 10,500, 6 % 10,600.
-    assert_eq!(one(10_000, 10_500, true).errors, Vec::<String>::new());
-    let loose = one(10_000, 10_600, true);
+    assert_eq!(one(10_000, 10_500).warnings, Vec::<String>::new());
+    let loose = one(10_000, 10_600);
+    assert!(loose.errors.is_empty(), "{loose:?}");
     assert_eq!(
-        loose.errors,
+        loose.warnings,
         [format!(
             "a.md: its cap of 10,600 is more than 5 % above its 10,000 bytes; write 10500 \
-             ({BUDGET})."
+             ({BUDGET}) to keep the saving."
         )]
     );
 }
 
+/// The race of 2026-12-16: two PRs that each fitted left the `run-gates`
+/// skill at 8,006 bytes of 8,000.
 #[test]
-fn a_loose_cap_the_branch_didnt_change_only_warns() {
-    let outcome = one(10_000, 10_600, false);
-    assert!(outcome.errors.is_empty(), "{outcome:?}");
+fn a_race_over_a_cap_warns_on_main_and_fails_the_next_pr_that_grows_the_file() {
+    let root = scratch("race");
+    let budget = budget(&[("a.md", 8_000)], 8_400);
+    let raced = "a".repeat(8_006);
+    let base = || at(&[("a.md", &raced), (BUDGET, &budget_text(8_000, 8_400, ""))]);
+    write(&root, &[("a.md", raced.as_bytes())]);
+    // `main`, and a PR that doesn't touch the file.
+    for base in [Base::None, base()] {
+        let outcome = check(&root, &budget, &base);
+        assert!(outcome.errors.is_empty(), "{outcome:?}");
+        assert!(
+            outcome.warnings[0].starts_with("a.md: 8,006 bytes, over its cap of 8,000"),
+            "{outcome:?}"
+        );
+    }
+    // One byte more.
+    write(&root, &[("a.md", "a".repeat(8_007).as_bytes())]);
+    let outcome = check(&root, &budget, &base());
+    assert_eq!(outcome.errors.len(), 1, "{outcome:?}");
     assert!(
-        outcome.warnings[0].contains("write 10500") && outcome.warnings[0].contains("next PR"),
+        outcome.errors[0].starts_with(&format!(
+            "a.md: 8,007 bytes, over its cap of 8,000 ({BUDGET}); it was 8,006 bytes at this \
+             branch's base."
+        )),
         "{outcome:?}"
     );
+    // One less, still over.
+    write(&root, &[("a.md", "a".repeat(8_005).as_bytes())]);
+    let outcome = check(&root, &budget, &base());
+    assert!(outcome.errors.is_empty(), "{outcome:?}");
+    assert_eq!(outcome.warnings.len(), 1, "{outcome:?}");
+}
+
+#[test]
+fn the_total_is_held_against_the_base_s_files() {
+    let root = scratch("total-base");
+    let budget = budget(&[("a.md", 1_000)], 900);
+    let base = |size| {
+        let text = "a".repeat(size);
+        at(&[("a.md", &text), (BUDGET, &budget_text(1_000, 900, ""))])
+    };
+    write(&root, &[("a.md", &[b'a'; 950])]);
+    let left = check(&root, &budget, &base(950));
+    assert!(left.errors.is_empty(), "{left:?}");
+    let grew = check(&root, &budget, &base(949));
+    assert_eq!(grew.errors.len(), 1, "{grew:?}");
+    assert!(grew.errors[0].contains("the total: 950 bytes"), "{grew:?}");
+}
+
+#[test]
+fn a_raised_cap_or_total_needs_a_new_comment_line() {
+    let old = "        // Why once.\n";
+    let new = "        // Why once.\n        // Why again.\n";
+    let base = at(&[(BUDGET, &budget_text(100, 500, old))]);
+    let errors = |text: &str| raises(text, &parse(text).unwrap(), &base);
+    assert_eq!(errors(&budget_text(100, 500, old)), Vec::<String>::new());
+    let raised = errors(&budget_text(160, 500, old));
+    assert_eq!(raised.len(), 1, "{raised:?}");
+    assert!(raised[0].contains("`a.md` is raised from 100 to 160"));
+    assert_eq!(errors(&budget_text(160, 500, new)), Vec::<String>::new());
+    let total = errors(&budget_text(100, 600, old));
+    assert_eq!(total.len(), 1, "{total:?}");
+    assert!(total[0].contains("`total` is raised from 500 to 600"));
+}
+
+/// A game's text is weighed as it is made: a part the game leaves out, or a
+/// folder of the template under a new name, changes nothing.
+#[cfg(feature = "engine")]
+#[test]
+fn a_games_text_grows_only_by_what_the_game_holds() {
+    let root = scratch("game");
+    let template = root.join("templates/shuyi-default");
+    crate::tries::copy_tree(&repo().join("templates"), &root.join("templates")).unwrap();
+    let before = agents_of(&root, "grid").unwrap();
+    assert!(before > 0);
+    let add = |path: &str| {
+        let text = fs::read_to_string(template.join(path)).unwrap();
+        fs::write(template.join(path), text + "More.\n").unwrap();
+    };
+    add("private-files/AGENTS.md");
+    assert_eq!(agents_of(&root, "grid").unwrap(), before);
+    fs::rename(template.join("base"), template.join("common")).unwrap();
+    let ron = fs::read_to_string(template.join("template.ron")).unwrap();
+    fs::write(
+        template.join("template.ron"),
+        ron.replace("\"base\"", "\"common\""),
+    )
+    .unwrap();
+    assert_eq!(agents_of(&root, "grid").unwrap(), before);
+    add("common/AGENTS.md");
+    assert_eq!(agents_of(&root, "grid").unwrap(), before + 6);
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -120,7 +229,7 @@ fn the_total_over_its_cap_fails_though_each_file_is_under_its_own() {
     let outcome = check(
         &root,
         &budget(&[("a.md", 1_000), ("b.md", 1_000)], 1_900),
-        true,
+        &Base::Unknown,
     );
     assert_eq!(outcome.errors.len(), 1, "{outcome:?}");
     assert!(
@@ -130,7 +239,7 @@ fn the_total_over_its_cap_fails_though_each_file_is_under_its_own() {
     let passes = check(
         &root,
         &budget(&[("a.md", 1_000), ("b.md", 1_000)], 2_100),
-        true,
+        &Base::Unknown,
     );
     assert!(passes.errors.is_empty(), "{passes:?}");
 }
@@ -138,7 +247,7 @@ fn the_total_over_its_cap_fails_though_each_file_is_under_its_own() {
 #[test]
 fn a_listed_file_that_is_missing_fails() {
     let root = scratch("missing");
-    let outcome = check(&root, &budget(&[("gone.md", 100)], 100), true);
+    let outcome = check(&root, &budget(&[("gone.md", 100)], 100), &Base::Unknown);
     assert_eq!(
         outcome.errors,
         [format!("gone.md: listed in {BUDGET} but missing")]
@@ -160,7 +269,7 @@ fn crlf_counts_the_bytes_lf_does() {
     write(&root, &[("a.md", crlf.as_bytes())]);
     let cap = lf.len() as u64;
     assert_eq!(
-        check(&root, &budget(&[("a.md", cap)], cap), true).errors,
+        check(&root, &budget(&[("a.md", cap)], cap), &Base::Unknown).errors,
         Vec::<String>::new()
     );
 }
@@ -172,7 +281,7 @@ fn a_report_row_never_fails_however_large() {
         &root,
         &[("a.md", b"a\n"), ("big.md", &vec![b'x'; 1_000_000])],
     );
-    let outcome = check(&root, &budget(&[("a.md", 100)], 100), true);
+    let outcome = check(&root, &budget(&[("a.md", 100)], 100), &Base::Unknown);
     assert!(outcome.errors.is_empty(), "{outcome:?}");
     assert!(
         outcome
@@ -197,60 +306,15 @@ fn a_malformed_budget_names_the_file() {
     assert!(error.starts_with(BUDGET), "{error}");
 }
 
+/// The repository's own sizes are the check's to hold, so that a cap two
+/// PRs passed together fails no other branch's tests (ticket 3989).
 #[test]
-fn a_branch_changes_a_row_by_its_file_or_its_cap() {
-    let cap = |b: &Budget| b.files.first().map(|r| r.max_bytes);
-    let changes = |paths: &[&str]| Changes {
-        paths: paths.iter().map(|p| (*p).to_owned()).collect(),
-        base: Some(budget(&[("a.md", 100)], 100)),
-    };
-    assert!(!changes(&["b.md"]).touched(&["a.md"], cap, 100));
-    assert!(changes(&["a.md"]).touched(&["a.md"], cap, 100));
-    assert!(changes(&[]).touched(&["a.md"], cap, 200));
-    // A folder covers what is under it, not a name it starts.
-    assert!(changes(&["templates/x/AGENTS.md"]).touched(&["templates"], cap, 100));
-    assert!(!changes(&["templates2/x"]).touched(&["templates"], cap, 100));
-    // With no budget on the base, the branch adds every row.
-    let new = Changes {
-        paths: BTreeSet::new(),
-        base: None,
-    };
-    assert!(new.touched(&["a.md"], cap, 100));
-}
-
-/// The repository's budget, as `tools/context-budget.ron` holds it.
-fn repo_budget() -> Budget {
-    parse(&fs::read_to_string(repo().join(BUDGET)).unwrap()).unwrap()
-}
-
-#[test]
-fn the_work_ticket_skill_fails_one_byte_past_its_cap() {
-    let budget = repo_budget();
-    let path = ".claude/skills/work-ticket/SKILL.md";
-    let row = budget.files.iter().find(|r| r.path == path).unwrap();
-    let size = bytes(&fs::read(repo().join(path)).unwrap());
-    // A cap left loose by two PRs merged apart is a warning on `main`
-    // (ADR-0220 §5), so only the size is held under it here.
-    assert!(size <= row.max_bytes);
-    // Text appended up to the cap passes, and one byte more fails.
-    let room = row.max_bytes - size;
-    assert_eq!(
-        one(size + room, row.max_bytes, true).errors,
-        Vec::<String>::new()
-    );
-    let over = one(size + room + 1, row.max_bytes, true);
-    assert!(over.errors[0].contains("over its cap"), "{over:?}");
-}
-
-#[test]
-fn the_repository_is_within_its_budget_and_its_table_of_gates_is_written() {
+fn the_repository_has_its_budgets_files_and_its_table_of_gates_written() {
     let outcome = run(&repo());
-    // A loose cap left by two PRs merged apart is the check's own warning
-    // or the tickets job's error; any other error fails here.
     let errors: Vec<_> = outcome
         .errors
         .iter()
-        .filter(|e| !e.contains("more than 5 % above"))
+        .filter(|e| !e.contains("over its cap") && !e.contains("is raised from"))
         .collect();
     assert!(errors.is_empty(), "{errors:#?}");
     let skill = fs::read_to_string(repo().join(SKILL)).unwrap();
