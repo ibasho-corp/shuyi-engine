@@ -244,6 +244,21 @@ fn slices_go_on_until_the_time_is_used_and_at_least_one_is_sent() {
 }
 
 #[test]
+fn the_context_gives_a_frame_the_time_the_platform_set_and_none_without() {
+    let mut ctx = crate::toy::ctx();
+    let (mut time, mut bed) = (time().with_slice(10), bed());
+    time.owe(1_000);
+    assert_eq!(run(&mut time, &mut bed, 0, ctx.work_time()), [10]);
+    // Time for three slices more, in each frame anew.
+    ctx.set_work_slice(Some(WorkSlice::new(1_300, PerfClock::fake())));
+    assert_eq!(run(&mut time, &mut bed, 0, ctx.work_time()), [10; 4]);
+    assert_eq!(run(&mut time, &mut bed, 0, ctx.work_time()), [10; 4]);
+    ctx.set_work_slice(None);
+    assert_eq!(run(&mut time, &mut bed, 0, ctx.work_time()), [10]);
+    assert_eq!(progress(&time), Some((100, 1_000)));
+}
+
+#[test]
 fn owing_nothing_is_not_catching_up_and_a_slice_of_none_is_one_step() {
     let (mut time, mut bed) = (time().with_slice(0), bed());
     time.owe(0);
