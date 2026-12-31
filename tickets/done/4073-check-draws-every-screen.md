@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/cli/src/contract/check.rs", "crates/cli/src/basic.rs", "crates/ui/src/ctx.rs", "docs/contract.md"]
 ---
 
@@ -134,25 +134,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A blank game with an options screen, one of its keys removed from
+- [x] A blank game with an options screen, one of its keys removed from
   `en.ron`: `check` fails and names the key and the screen.
-- [ ] Three keys removed, one drawn by `text`, one by `text_with` with a
+- [x] Three keys removed, one drawn by `text`, one by `text_with` with a
   placeholder and one by a `Label::Key`: one `check` names all three as
   errors, with no warning of a panic.
-- [ ] A screen that passes `count` to a text with `{n}` fails `check`,
+- [x] A screen that passes `count` to a text with `{n}` fails `check`,
   which names the key, `n` and `count`.
-- [ ] A screen that passes `"1"` to a plural fails `check`; one that
+- [x] A screen that passes `"1"` to a plural fails `check`; one that
   passes `1`, or a number past an `i64`, doesn't.
-- [ ] Guard: a test finds the message "text key not in the source text"
+- [x] Guard: a test finds the message "text key not in the source text"
   once in `crates/ui/src`, its test files left out.
-- [ ] A listed screen that panics without its state gives a warning, and
+- [x] A listed screen that panics without its state gives a warning, and
   `check` still passes.
-- [ ] Every template's new game and every example passes `check`.
-- [ ] Outside `check`, a missing key still panics in a debug build.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] Every template's new game and every example passes `check`.
+- [x] Outside `check`, a missing key still panics in a debug build.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -161,11 +161,37 @@ None.
 - Integration: the criteria above, on a blank game and a toy with two
   screens.
 
-## Progress
-
-- Step 1 done: the collector (`crates/ui/src/ctx/faults.rs`) and its tests. Next: the draw in `crates/cli`.
-- Steps 2 and 3 done: `GameTools::draw_screens`, `BasicGame::game_at`, `check/screens.rs`, SH2014 to SH2016 and their pages (2144 plans SH2011 to SH2013). Next: examples and templates, then docs.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`Ctx::collect_text_faults` collects a missing key, a placeholder nothing
+fills and a plural with no number; `check` draws each listed screen once
+(`GameTools::draw_screens`, made of `draw_each_screen`) and lists them as
+`SH2014`, `SH2015` and `SH2016`. A panic is a warning.
+
+Deviations:
+
+- The codes are `SH2014` to `SH2016`: the open ticket 2144 plans
+  `SH2011` to `SH2013`.
+- `Ctx` had a third `debug_assert!`, in `text_styled_with_spans`; all
+  three call the one check now.
+- The draw is a public function, `draw_each_screen`, so hello-grid, which
+  has tools of its own, draws its screens with it; the grid template's
+  tools pass `draw_screens` on.
+- `BasicGame::game_at` makes the game at a listed screen.
+- No character check: 4195 isn't done, so it adds that warning.
+- The engine's own `keys.*` are named too when a game's English lacks
+  them: naming a key reads them, and a debug build panics there.
+
+Size: 1,222 counted lines, under the 1,500 limit; the collector and the
+draw test each other only together.
+
+Follow-ups: none
+Guard: `the_missing_key_message_is_written_once` in `shuyi-ui`
+Skills: `shuyi-screen` says what `check` draws.
+Book: `games-and-screens.md`'s missing key case is updated.
+Behaviour: shuyi-cli: `check` draws the listed screens and fails on a missing text key, an unfilled placeholder or a plural with no number.
+
+No break. Nothing in the game must change for the API (new items and a
+provided method); a screen of the game's with such a fault now fails
+`check`, and a game with tools of its own gets a `limits` line until it
+gives `draw_screens`.

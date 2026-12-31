@@ -269,6 +269,25 @@ fn a_game_that_lists_no_screen_gets_a_limit() {
 }
 
 #[test]
+fn a_context_or_a_game_that_cant_be_made_stops_the_draw() {
+    let no_ctx = crate::game::draw_each_screen::<BasicData<UiAction>>(
+        &mut || Err("no files".to_owned()),
+        &|_| Vec::new(),
+        &|_, _| Err("unused".to_owned()),
+        &mut |_| {},
+    );
+    assert_eq!(no_ctx, Err("no files".to_owned()));
+    let tools = tools(GOOD);
+    let no_game = crate::game::draw_each_screen(
+        &mut || tools.game.ctx(),
+        &|_| vec![Box::new(Page("options", options))],
+        &|_, _| Err("no module".to_owned()),
+        &mut |_| {},
+    );
+    assert_eq!(no_game, Err("no module".to_owned()));
+}
+
+#[test]
 fn screens_wait_for_content_that_loads() {
     let answer = check(&tools(BROKEN), &CheckInput::default());
     assert!(
