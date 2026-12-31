@@ -46,7 +46,7 @@ None.
 - Q1 [technical] What is the API's shape? | default: as `menu` | settled by agent: Scope, *Settled by the cold read*
 - Q2 [fact] What is 2415's modifier field? | default: `held` | settled by doc: `crates/ui/src/input/pointer.rs`
 - Q3 [technical] (needs Q1) Who moves focus among cards? | default: the screen | settled by agent: Scope, *Settled by the cold read*
-- Q4 [look] How do hover, pressed, focused and disabled look in the glyph skin? | default: the menu's focus style, the dim role for disabled | open
+- Q4 [look] How do hover, pressed, focused and disabled look in the glyph skin? | default: the menu's focus style, the dim role for disabled | settled by agent: the default, as Completion notes say
 - Q5 [technical] (needs Q1) A picture's row height? | default: rounded up to whole cells | settled by agent: Scope, *Settled by the cold read*
 
 ## Scope
