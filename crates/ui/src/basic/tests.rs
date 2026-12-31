@@ -42,6 +42,9 @@ fn the_standard_files_load_into_the_games_data() {
     let found = &data.audio_manifest().sounds;
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(data.console(), CONSOLE);
+    // One text size, the console's own.
+    let own = crate::frame::TextSize::new("options.value.normal", 1);
+    assert_eq!(data.text_sizes(), [own]);
     assert!(data.font.glyphs.len() >= BASIC_GLYPHS.chars().count());
     // The font's picture is the font's, not a picture of the game's.
     assert!(data.images.images.is_empty(), "{:?}", data.images.images);
@@ -54,8 +57,10 @@ fn a_game_takes_a_controller_until_it_says_it_takes_none() {
     assert!(data.takes_controller());
     let keys_only = data.no_controller();
     assert!(!keys_only.takes_controller());
+    assert!(keys_only.takes_pointer());
     // Nothing else of the game changes with it.
     assert_eq!(keys_only.console(), CONSOLE);
+    assert!(!keys_only.no_pointer().takes_pointer());
 }
 
 #[test]

@@ -1,7 +1,8 @@
 //! Reusable pieces screens are built from: a [`menu`], the [`ListCursor`]
 //! that moves its focus (and any other list's), the [`GridCursor`] that
 //! does the same over rows of cells, a question over the screen
-//! ([`Ask`]), the last lines of a message log ([`LogBox`]), a name typed or spelled on a letter grid
+//! ([`Ask`]), a how-many question ([`Count`]), the last lines of a message
+//! log ([`LogBox`]), a name typed or spelled on a letter grid
 //! ([`name_entry`]), a pop-up menu beside an anchor ([`popup`]), a label
 //! drawn as a text run in a rectangle of pixels
 //! ([`TextLabel`]), [`word_wrap`] and [`wrap_hanging`] for text boxes, and
@@ -9,12 +10,13 @@
 //! for text in columns measured in cells. Each widget says what it shows as
 //! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
 //! for glyphs) in a [`WidgetLook`], one for a screen with colours and one for
-//! a black and white one. The menus, the question, the name boxes and the
+//! a black and white one. The menus, the questions, the name boxes and the
 //! label, and a game's own widgets, implement one contract, [`Widget`]
 //! ([`contract`]). A [layout](crate::layout) places them in rows and columns.
 
 pub mod ask;
 pub mod contract;
+pub mod count;
 pub mod grid_cursor;
 pub mod list;
 pub mod log_box;
@@ -29,6 +31,7 @@ pub use contract::{
     BuildWidget, Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput,
     WidgetKindError, WidgetKinds,
 };
+pub use count::{Count, CountEvent, CountView};
 pub use grid_cursor::{GoalColumn, GridCursor};
 pub use list::{ListCursor, Scroll};
 pub use log_box::{LogBox, LogView};

@@ -244,6 +244,79 @@ fn suspended_ten_minutes_the_game_steps_at_most_once_after_resuming() {
     assert!(log.borrow()[updates].dt.abs() < f32::EPSILON);
 }
 
+/// A web page runs one frame as its tab closes: the hook's save is in the
+/// storage when that frame returns.
+#[test]
+fn a_save_on_suspend_is_kept_by_the_frame_that_read_it() {
+    let mut app = App::running(toy::game());
+    app.set_system_hook(|game, event| {
+        if event == SystemEvent::Suspend {
+            let _ = game.ctx_mut().storage.write("save", "where it was");
+        }
+    });
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    let saved = |app: &App<Toy>| running(app).ctx().storage.read("save");
+    assert_eq!(saved(&app), Ok(None));
+    p.push_system(SystemEvent::Suspend);
+    let _ = app.frame(&mut p, Millis(1));
+    assert_eq!(saved(&app), Ok(Some("where it was".into())));
+}
+
+/// A hidden tab loses the focus and is suspended in either order, in one
+/// frame or across two, and so it comes back.
+#[test]
+fn hidden_and_shown_the_order_of_focus_and_suspend_changes_nothing() {
+    use SystemEvent::{FocusGained, FocusLost, Resume, Suspend};
+    /// Plays `events` in one frame, or one a frame, 17 ms apart.
+    fn hear(
+        app: &mut App<Toy>,
+        p: &mut HeadlessPlatform,
+        now: &mut u64,
+        events: [SystemEvent; 2],
+        apart: bool,
+    ) {
+        for event in events {
+            p.push_system(event);
+            if apart {
+                *now += 17;
+                let _ = app.frame(p, Millis(*now));
+            }
+        }
+        *now += 17;
+        let _ = app.frame(p, Millis(*now));
+    }
+    let keep = Background::KEEP_RUNNING;
+    for background in [keep, keep.paused()] {
+        for hide in [[FocusLost, Suspend], [Suspend, FocusLost]] {
+            for show in [[Resume, FocusGained], [FocusGained, Resume]] {
+                for apart in [false, true] {
+                    let case = format!("{background:?} {hide:?} {show:?} apart: {apart}");
+                    let (game, log) = steps_game();
+                    let mut app = App::running(game);
+                    app.background = background;
+                    let mut p = HeadlessPlatform::new();
+                    let mut now = 17;
+                    let _ = app.frame(&mut p, Millis(now));
+                    hear(&mut app, &mut p, &mut now, hide.clone(), apart);
+                    assert!(app.is_suspended() && !app.is_focused(), "{case}");
+                    let updates = log.borrow().len();
+                    // Ten minutes hidden.
+                    now += 10 * 60 * 1000;
+                    hear(&mut app, &mut p, &mut now, show.clone(), apart);
+                    assert!(!app.is_suspended() && app.is_focused(), "{case}");
+                    let after: Vec<Seen> = log.borrow()[updates..].to_vec();
+                    let first = after.first().unwrap_or_else(|| panic!("{case}: no update"));
+                    assert!(first.dt.abs() < f32::EPSILON, "{case}: {after:?}");
+                    // A frame apart is a step or two; ten minutes are 36 000.
+                    let ticks = after.iter().map(|s| s.ticks).sum::<u32>();
+                    assert!(ticks <= 2, "{case}: {after:?}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn the_card_shows_first_then_the_load_runs_behind_it_then_the_game() {
     let (game, log) = steps_game();
@@ -1359,6 +1432,44 @@ fn a_measured_frame_is_a_record_of_its_parts() {
         let (update, draw, paint, present, frame) = times(record);
         assert!(update + draw + paint + present <= frame, "{record:?}");
     }
+}
+
+/// Frame 1 starts at 100 and frame 2 at 2900 (the test above): a key
+/// frame 1 read was on the screen 2800 after it was read.
+#[test]
+fn the_frame_after_one_that_read_input_has_its_latency() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = clocked();
+    p.push_input(&press(Key::F));
+    for n in 0..3 {
+        let _ = app.frame(&mut p, Millis(16 * n));
+    }
+    let found: Vec<_> = app.perf().records().map(|r| r.input_us).collect();
+    assert_eq!(found, [None, Some(2800), None]);
+}
+
+/// What a frame read before the game was suspended has no latency: the next
+/// frame measured comes after the time away.
+#[test]
+fn an_input_before_an_unmeasured_frame_has_no_latency() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = clocked();
+    p.push_input(&press(Key::F));
+    let _ = app.frame(&mut p, Millis(0));
+    p.push_system(SystemEvent::Suspend);
+    let _ = app.frame(&mut p, Millis(16));
+    p.push_system(SystemEvent::Resume);
+    for n in 2..5 {
+        let _ = app.frame(&mut p, Millis(16 * n));
+    }
+    let records: Vec<_> = app
+        .perf()
+        .records()
+        .map(|r| (r.frame, r.input_us))
+        .collect();
+    assert_eq!(records, [(1, None), (4, None), (5, None)]);
 }
 
 #[test]

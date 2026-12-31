@@ -26,7 +26,8 @@ under that and nothing on top:
 - player profiles (2310, done; `ProfileId::key` in `crates/ui/src/profiles.rs`
   prefixes a key per profile);
 - `SaveFormat` and `SaveHeader` (`crates/core/src/save.rs`): a save names its
-  version and a build reads only its own; 2110 (open) adds migrations;
+  version, and a build reads the older ones its format has an `upgrade`
+  for (2110, done);
 - save bundles (2138, 3312, done) and stamped saves (2111, done).
 
 So every game that has more than one save writes its own slot list, its own
@@ -90,10 +91,9 @@ None.
   (`shuyi_assets::ron`) and answers with `shuyi_core::save::SaveError`:
   the slots keep no second error type. `KeptSave` (`shuyi_ui::storage`)
   keeps one save under one key, and holds the writes after a failed read.
-- **Either order with 2110:** if 2110 is done, `list()` reports a slot its
-  chain can migrate as `Migratable(v)`, and loading it runs the chain; if
-  not, nothing to do (2110 adds that when it lands, its Scope names this
-  ticket).
+- **From 2110 (done):** `list()` reports a slot of an older version its
+  format reads (`SaveHeader::check` is `Ok`, `is_current` is false) as
+  `Migratable(v)`, and loading it through `read_save` runs the chain.
 - **Either order with 4160:** if 4160 is done, an autosave as the game stops
   goes in the screen's stop method it adds, for all four ways a game
   stops. If not, 4160 moves it there.
@@ -121,7 +121,7 @@ None.
 ## Implementation steps
 
 1. Read `crates/ui/src/storage.rs`, `storage/bundle.rs`, `profiles.rs`,
-   `crates/core/src/save.rs` and `hash.rs`, and 2110's ticket.
+   `crates/core/src/save.rs` and `hash.rs`, and ADR-0287.
 2. `crates/ui/src/saves.rs`: `Slot`, `SlotHeader`, `SlotState`, `SaveSlots`
    with autosave, and its errors (each a problem code in
    `crates/cli/src/contract/codes` if surfaced through `check` or the
@@ -136,7 +136,9 @@ None.
 - [ ] Three slots and an autosave written, then `list()` answers four headers
       without reading a save body.
 - [ ] A slot with a damaged header is `Unreadable` and the others still list.
-- [ ] A slot of another version is listed and refused on load with its version.
+- [ ] A slot of a version its format doesn't read is listed and refused on
+      load with its version; one of an older version it reads is listed as
+      `Migratable` and loads.
 - [ ] Slot 1 written at 100,000 played steps and then slot 2 at 500:
       `newest()` is slot 2. Slot 1 written again: it is slot 1.
 - [ ] A power cut between a slot's two writes: a first write leaves a slot

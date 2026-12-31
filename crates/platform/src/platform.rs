@@ -235,6 +235,15 @@ pub struct Frame<'a> {
     /// The serial of the cap's latest change: the backend reports it with
     /// the cap it applied.
     pub frame_cap_serial: u32,
+    /// The frames a second to show while the game is at rest
+    /// ([`Rest`](shuyi_ui::frame_cap::Rest)), never over
+    /// [`frame_cap`](Self::frame_cap) or
+    /// [`background_cap`](Self::background_cap): `None` while it isn't. A backend that
+    /// paces its frames paces the next ones to this rate, says so in its
+    /// report ([`Pacing::resting`](shuyi_ui::frame_cap::Pacing::resting)),
+    /// and once it is `None` again shows the next frame without waiting for
+    /// the rest's. One that runs at a fixed rate ignores it.
+    pub rest: Option<u16>,
     /// The game's cap for a window without focus
     /// ([`Background::frame_cap`](shuyi_ui::settings::Background::frame_cap)),
     /// on a game's frame while the window has none; else `None`. A backend
@@ -295,6 +304,7 @@ impl<'a> Frame<'a> {
             fullscreen: false,
             frame_cap: FrameCap::DEFAULT,
             frame_cap_serial: 0,
+            rest: None,
             background_cap: None,
             reload_errors: &[],
             loading: None,

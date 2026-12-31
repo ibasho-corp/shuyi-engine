@@ -18,12 +18,13 @@ use shuyi_core::save::{SaveError, SaveFormat};
 pub enum Kept<F> {
     /// Nothing is kept yet, as on a player's first run.
     Nothing,
-    /// The save.
+    /// The save, of this version or of an older one its format reads
+    /// ([`SaveFormat::upgrade`]); the next write keeps it in this version.
     Save(F),
     /// The save's text is damaged, and this is the one before it, from the
     /// copy the storage keeps ([`Storage::read_previous`]).
     Recovered(F),
-    /// A save of another version: [`SaveError::Newer`] or
+    /// A save of a version this build doesn't read: [`SaveError::Newer`] or
     /// [`SaveError::TooOld`].
     OtherVersion(SaveError),
     /// The save's text is damaged, and there is no good copy.
@@ -454,6 +455,53 @@ mod tests {
         assert_eq!(
             KeepError::Storage(StorageError::Backend("full".to_owned())).to_string(),
             "storage error: full"
+        );
+    }
+
+    /// A save whose version 1 named its gold `coins`.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    struct Chain {
+        version: u32,
+        gold: u32,
+    }
+
+    impl SaveFormat for Chain {
+        const NAME: &'static str = "Toy";
+        const VERSION: u32 = 2;
+        const OLDEST: u32 = 1;
+
+        fn upgrade<'de, D: serde::Deserializer<'de>>(_: u32, from: D) -> Result<Self, D::Error> {
+            #[derive(Deserialize)]
+            #[serde(rename = "Toy")]
+            struct V1 {
+                coins: u32,
+            }
+            let gold = V1::deserialize(from)?.coins;
+            Ok(Self { version: 2, gold })
+        }
+    }
+
+    #[test]
+    fn an_older_save_its_format_reads_is_the_save_and_a_write_makes_it_new() {
+        let old = "(version:1,coins:5)";
+        let mut storage = holding(&[old]);
+        let mut kept = KeptSave::<Chain>::new(KEY);
+        let save = Chain {
+            version: 2,
+            gold: 5,
+        };
+        assert_eq!(kept.read(&storage), Kept::Save(save.clone()));
+        // Reading writes nothing.
+        assert_eq!(text(&storage).as_deref(), Some(old));
+        kept.write(&mut storage, &save).unwrap();
+        assert_eq!(text(&storage).as_deref(), Some("(version:2,gold:5)"));
+        // The copy before a damaged one reads the same way.
+        let storage = holding(&[old, DAMAGED]);
+        assert_eq!(kept.read(&storage), Kept::Recovered(save));
+        let storage = holding(&["(version:0)"]);
+        assert_eq!(
+            kept.read(&storage),
+            Kept::OtherVersion(SaveError::TooOld { found: 0, reads: 1 })
         );
     }
 }

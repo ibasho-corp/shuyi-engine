@@ -37,7 +37,7 @@ completed:
    template after a generic parse: it has to do it on the text. The
    engine already reads a RON text for where its pieces are without
    rewriting it (`ron_text::parse`, `crates/assets/src/ron_text.rs`,
-   line 979: a tree of `Node`s with byte offsets). 3848 plans tables of
+   line 979: a tree of `Node`s with byte offsets). 3848 wrote tables of
    rows keyed by id and 2230 (done) a game's own kinds in JSON and CSV;
    neither plans templates. `cargo shuyi docs template` finds only
    `shuyi new`'s game templates.
@@ -110,11 +110,13 @@ None.
   the `shuyi-import-art` skill's data part if it names RON tables.
 - New public types follow ADR-0039: `Expanded` is `#[non_exhaustive]`
   with accessors; the lists' type is built with a constructor.
-- **Either order with 3848:** if 3848 is done, its `Table<T>` read from
-  RON takes templates (its rows file read through `Ron::templated`), and
-  a duplicate id made by two copies is reported on the template's line
-  with both entries; if not, nothing to do (3848 reads RON rows through
-  `Ron::templated` when it lands).
+- **From 3848 (done):** a `Table<T>` (`shuyi_assets::table`) is an asset
+  kind, so `Ron::<Table<T>>::templated` reads one once `Ron` has it. This
+  ticket gives its copies their places: `Ron::templated` notes each copy's
+  line as its template's (`DecodeCx::note_rows`), an id two copies share is
+  reported there with both entries, and a wrong reference in a copy is
+  placed through `Expanded`. Today `table/places.rs` finds one by counting
+  the items of the file's own list, which a template makes wrong.
 
 - **Settled when written:**
   - `Over(<list>, <row>)` is RON a parser already accepts, so editors,
@@ -133,7 +135,7 @@ None.
 - Arithmetic or conditions in placeholders: a field of the entry holds
   any per-entry value.
 - Inheritance between rows (a row extending another).
-- Checking ids and references between rows: 3848.
+- Checking ids and references between rows: 3848 did it.
 - A map entry written once over a list (a text map's templated keys): a
   ticket of its own, filed with `write-ticket` when this one is closed.
 

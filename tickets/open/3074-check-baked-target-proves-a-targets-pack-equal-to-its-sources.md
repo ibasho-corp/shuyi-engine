@@ -2,7 +2,7 @@
 id: "3074"
 title: "The Playdate export proves the pack it ships equal to its sources, as the desktop and web exports do"
 type: bug
-milestone: After MVP
+milestone: "Engine: Playdate"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -12,6 +12,8 @@ completed:
 ---
 
 # 3074 — The Playdate export proves the pack it ships
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

@@ -7,7 +7,8 @@
 //! volume ([`RowValue::Volume`]), or something Confirm does
 //! ([`RowValue::Action`]). The engine's own settings come as rows ready
 //! made ([`OptionRow::text_speed`], [`OptionRow::fullscreen`],
-//! [`OptionRow::frame_cap`], [`OptionRow::scale`], a volume per sound group
+//! [`OptionRow::frame_cap`], [`OptionRow::scale`],
+//! [`OptionRow::text_size`], a volume per sound group
 //! ([`OptionRow::volumes`]), [`OptionRow::language`],
 //! [`OptionRow::restore_defaults`]). A change of the language shows on
 //! every screen at once, and Discard puts it back.
@@ -83,6 +84,8 @@ pub const FULLSCREEN_ROW: &str = "options.row.fullscreen";
 /// Text key of the Show frame rate row's name
 /// ([`OptionRow::show_frame_rate`]).
 pub const SHOW_FRAME_RATE_ROW: &str = "options.row.show_frame_rate";
+/// Text key of the Text size row's name ([`OptionRow::text_size`]).
+pub const TEXT_SIZE_ROW: &str = "options.row.text_size";
 /// Text key of the help line on a volume.
 pub const HELP_VOLUME: &str = "options.help.volume";
 /// Text key of the help line while the volume box is open on a
@@ -555,6 +558,34 @@ impl<G: GameData> OptionRow<G> {
         )
     }
 
+    /// How big the text is (in the settings,
+    /// [`Settings::text_size`](crate::settings::Settings::text_size)): one
+    /// of the sizes the game offers ([`GameData::text_sizes`]), each by its
+    /// label. The frame has it from the next drawing on, and Discard puts
+    /// it back. The options screen leaves the row out where there is one
+    /// size ([`OptionsScreen::rows`]).
+    pub fn text_size() -> Self {
+        Self::new(
+            TEXT_SIZE_ROW,
+            RowValue::choice(
+                |ctx| ctx.text_sizes().iter().map(|size| size.label).collect(),
+                |ctx| {
+                    let picked = usize::from(ctx.settings().text_size);
+                    // Past the list, the first is drawn.
+                    if picked < ctx.text_sizes().len() {
+                        picked
+                    } else {
+                        0
+                    }
+                },
+                |ctx, i| {
+                    let picked = u8::try_from(i).unwrap_or(0);
+                    ctx.preview_settings(|s| s.text_size = picked)
+                },
+            ),
+        )
+    }
+
     /// How loud everything plays: the [`MASTER`] group's volume (in the
     /// settings).
     pub fn master_volume() -> Self {
@@ -933,13 +964,18 @@ impl<G: GameData> OptionsScreen<G> {
     /// The rows `ctx` shows, top to bottom: the game's, less the
     /// Fullscreen row ([`OptionRow::fullscreen`]'s key) where the game
     /// isn't in a window ([`PlatformFacts::windowed`]): a device that is
-    /// always full screen.
+    /// always full screen; and less the Text size row
+    /// ([`OptionRow::text_size`]'s key) where there is one size
+    /// ([`Ctx::text_sizes`]).
     ///
     /// [`PlatformFacts::windowed`]: crate::PlatformFacts::windowed
     pub fn rows(&self, ctx: &Ctx<G>) -> Vec<OptionRow<G>> {
         let mut rows = (self.rows)(ctx);
         if !ctx.platform.windowed {
             rows.retain(|row| row.key != FULLSCREEN_ROW);
+        }
+        if ctx.text_sizes().len() < 2 {
+            rows.retain(|row| row.key != TEXT_SIZE_ROW);
         }
         rows
     }

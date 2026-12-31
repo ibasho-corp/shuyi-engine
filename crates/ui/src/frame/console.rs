@@ -3,8 +3,10 @@
 //! ([`place`], ADR-0140).
 
 mod place;
+mod text_size;
 
 pub use place::{Factor, MAX_DRAW_PX, Placement, SNAP, ScaleMode, place, scale};
+pub use text_size::{MAX_GLYPH_SCALE, TextSize};
 
 /// A console's size: `cols × rows` cells of `cell_w × cell_h` logical
 /// pixels. The frame ([`GlyphBuffer`](super::GlyphBuffer)) keeps the spec

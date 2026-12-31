@@ -26,7 +26,7 @@ removed**. Read by serde, an id that no row has can only be an error, and
 one error fails the whole save. For a game played for months, one renamed
 item would cost every player their save.
 
-2110's `Migrate` can fix a rename: the game raises `VERSION`, reads the old
+2110's `SaveFormat::upgrade` can fix a rename: the game raises `VERSION`, reads the old
 ids as strings and maps them. That is a version, a frozen type and a step
 for each content change, and it can't keep a row that was removed.
 
@@ -91,7 +91,11 @@ None.
 
 ## Implementation steps
 
-1. Read 3848's module as merged and the game's three pieces above.
+1. Read 3848's module as merged and the game's three pieces above. The
+   scoped context is `table::with_names` (`table/names.rs`), a `RowId` is
+   read by name in its `Deserialize` (`table.rs`), whose error names the id
+   and not yet the table's file, and `Table::find` searches the ids by
+   their hash.
 2. `Row::was`, and its two checks in the table's load.
 3. Names to ids: 3848's lookup gains the old ids. Keep them in a map of
    their own, so the bijection of ids and places stays as it was.

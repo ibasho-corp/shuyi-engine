@@ -43,10 +43,14 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   away*](../../site/content/learn/book/saves-and-settings.md#the-time-away)).
   Don't read a clock in the game or its rules, and don't loop one step a
   second for a week away: work the gains out from the count, or spend the
-  hours in slices over several frames (ticket 3613 builds the runner).
+  hours in slices over several frames (ticket 3616 builds the runner).
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
+- Keep what the game sells, makes and finds as tables of rows, whose rows
+  name each other by id (`shuyi_assets::table`,
+  [ADR-0270](../adr/0270-tables-of-rows-keyed-by-id.md)): a misspelled id
+  is an error at its line, and the rules keep a small number.
 - Don't keep a count in the screen: what the player owns is the rules',
   so a save holds it.
 
@@ -54,7 +58,10 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 that flips to stay in the frame), `ListCursor`,
 `Ask`, `NameEntry` and the wrapping and column helpers, and a `layout`
 places them in rows and columns (the
-`shuyi-screen` skill, *The engine's own screens and widgets*). The rest
+`shuyi-screen` skill, *The engine's own screens and widgets*). The frame
+itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
+header that stay while the page beside them, an ordinary screen, swaps,
+with a hook run every frame for the rules' time. The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
 records a `Hit` for each area the pointer can press:
@@ -65,7 +72,6 @@ records a `Hit` for each area the pointer can press:
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
 | Button and pressable card | 4130 |
 | A slot grid for a long list | 4131 |
-| Pages that swap inside a frame whose side menu and header stay | 4132 |
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |

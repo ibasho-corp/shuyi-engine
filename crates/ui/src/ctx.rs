@@ -31,7 +31,7 @@ use shuyi_core::{AwayFor, WallTime};
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
-use crate::frame::console::{ConsoleSpec, ScaleMode};
+use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
 use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
@@ -128,6 +128,19 @@ pub trait GameData: Debug + Sized + 'static {
     /// The console the game starts on ([`Ctx::console`]).
     fn console(&self) -> ConsoleSpec;
 
+    /// The text sizes the player picks from
+    /// ([`OptionRow::text_size`](crate::screens::options::OptionRow::text_size)),
+    /// the first the one a new player has: each the
+    /// [`console`](Self::console)'s frame with its cells that many times
+    /// bigger and as many fewer ([`TextSize::on`]). By default the
+    /// console's own size alone. Sprites and rectangles, placed in pixels,
+    /// stay as they are, so lay every screen out from the buffer's size. A
+    /// one-bit screen has the console's own size whatever this gives
+    /// ([`Ctx::text_sizes`]).
+    fn text_sizes(&self) -> Vec<TextSize> {
+        vec![OWN_SIZE]
+    }
+
     /// The proportional fonts the game draws text runs in, by id
     /// ([`GlyphBuffer::add_text`], ADR-0178). A game builds its table once,
     /// from the image table it hands the platform as `Look::images`
@@ -168,6 +181,19 @@ pub trait GameData: Debug + Sized + 'static {
     /// target with no keyboard. A button the keymap file still binds
     /// keeps acting: the engine takes nothing away (ADR-0246).
     fn takes_controller(&self) -> bool {
+        true
+    }
+
+    /// Whether the game takes a pointer (a mouse, or a finger on a touch
+    /// screen): `true` by default. A game played with keys or a controller
+    /// alone answers `false` (on the short path, `BasicGame::no_pointer`
+    /// says it). [`Game`](crate::Game) then leaves every pointer event out
+    /// before anything reads it: moves, the primary button, the wheel and
+    /// the other mouse buttons' keys. A click ends no wait for a key,
+    /// picks nothing and shows no hand. `shuyi check --target` refuses such
+    /// a game a touch-screen target that has neither a keyboard nor a table
+    /// of buttons (ADR-0288).
+    fn takes_pointer(&self) -> bool {
         true
     }
 
@@ -224,6 +250,24 @@ pub trait GameData: Debug + Sized + 'static {
     /// line's only clip.
     fn voice_variant(&self) -> Self::Voice {
         Self::Voice::default()
+    }
+
+    /// The language whose voice clips play, from the player's settings and
+    /// the language text is shown in ([`Ctx::effective_lang`]): a game may
+    /// follow the text, or keep a setting of its own for the voices. The
+    /// platform asks each frame, and reads that language's voice folder
+    /// when the answer changes: the voice playing stops, and the clips
+    /// loaded ahead are let go. Without a folder for it the wider
+    /// language's is read (`pt` for `pt-BR`), never the source language's
+    /// unless the game names it; without any, the game has no voices.
+    /// `None`, the default, plays the one folder the game gives its
+    /// backend.
+    fn voice_lang(
+        &self,
+        _settings: &Settings<Self::Settings>,
+        _shown: &LangCode,
+    ) -> Option<LangCode> {
+        None
     }
 
     /// The clips that may be played, from the text of the voice manifest
@@ -363,6 +407,9 @@ pub fn named_look<G: GameData>(game: &G, look: PanelLook) -> PanelLook {
 /// The fonts of a game that has none ([`GameData::fonts`]).
 static NO_FONTS: FontTable = FontTable::new();
 
+/// The one text size of a game that offers no other: its console's own.
+const OWN_SIZE: TextSize = TextSize::new("options.value.normal", 1);
+
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]): a
 /// switch the platform turns on, and tests leave off. A screen's idle
 /// decoration reads [`Ctx::shows_idle_motion`], which is off too while the
@@ -419,6 +466,16 @@ struct SessionState {
     save: bool,
 }
 
+/// Whether the game was asked to stay awake ([`Ctx::keep_awake`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Awake {
+    /// It may rest.
+    #[default]
+    No,
+    /// It was asked to.
+    Asked,
+}
+
 /// The autoload, or singleton: resources shared by every screen, the
 /// engine's, and the game's in [`game`](Self::game).
 ///
@@ -468,8 +525,13 @@ pub struct Ctx<G: GameData> {
     pub palette: Palette,
     /// The console the frame is drawn on: the game's
     /// ([`GameData::console`]) unless a front end sets its own before the
-    /// [`Game`](crate::Game) starts.
+    /// [`Game`](crate::Game) starts, at the text size the player picked:
+    /// the game changes it with
+    /// [`Settings::text_size`], so a screen reads it each time and never
+    /// keeps it.
     pub console: ConsoleSpec,
+    /// How many times its size the font is drawn on `console`.
+    glyph_scale: u8,
     /// Which characters take two cells of the console: those the font
     /// atlas has wide, where no language says more. Nothing is wide here;
     /// the platform sets the atlas's when the game has loaded
@@ -535,6 +597,9 @@ pub struct Ctx<G: GameData> {
     frame_cap_serial: u32,
     /// The platform's last report of its pacing; `None` until one.
     pacing: Option<Pacing>,
+    /// Whether the game was asked to stay awake since the platform last
+    /// took it ([`keep_awake`](Self::keep_awake)).
+    awake: Awake,
     /// Whether debug tools are offered: the Debug action
     /// ([`GameHooks::debug`](crate::GameHooks::debug)) and whatever else
     /// the game offers only to developers. On in debug builds and with the
@@ -696,6 +761,7 @@ impl<G: GameData> Ctx<G> {
         let lang = game.lang().source_lang().code.clone();
         let mut ctx = Self {
             console: game.console(),
+            glyph_scale: 1,
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
             game,
@@ -713,6 +779,7 @@ impl<G: GameData> Ctx<G> {
             settings,
             frame_cap_serial: 0,
             pacing: None,
+            awake: Awake::No,
             debug_tools: crate::DEBUG_TOOLS,
             session: SessionState::default(),
             file_requests: Vec::new(),
@@ -773,6 +840,42 @@ impl<G: GameData> Ctx<G> {
     #[must_use]
     pub fn clock_ms(&self) -> u64 {
         crate::ease::millis_f64(self.clock_s)
+    }
+
+    /// The text sizes the player picks from here: the game's
+    /// ([`GameData::text_sizes`]), or the console's own alone on a one-bit
+    /// screen ([`PlatformFacts::screen`]), whose cells can't grow, and for
+    /// a game that gives none.
+    pub fn text_sizes(&self) -> Vec<TextSize> {
+        if self.platform.screen == ScreenColor::OneBit {
+            return vec![OWN_SIZE];
+        }
+        let mut sizes = self.game.text_sizes();
+        if sizes.is_empty() {
+            sizes.push(OWN_SIZE);
+        }
+        sizes
+    }
+
+    /// How many console pixels wide and high a pixel of the font is now, at
+    /// the text size the player picked: the frame's
+    /// ([`GlyphBuffer::glyph_scale`](crate::frame::GlyphBuffer::glyph_scale)),
+    /// for a widget that measures a text run before it has the frame to
+    /// draw it in ([`measure_scaled`](crate::frame::text::measure_scaled)).
+    pub fn glyph_scale(&self) -> u8 {
+        self.glyph_scale
+    }
+
+    /// Puts the console at the text size the player picked, the first one
+    /// if there is none so far down the list, given the console at its own
+    /// size, `own`: whether that changed it.
+    pub(crate) fn use_text_size(&mut self, own: ConsoleSpec) -> bool {
+        let sizes = self.text_sizes();
+        let picked = sizes.get(usize::from(self.settings.text_size));
+        let size = picked.or(sizes.first()).copied().unwrap_or(OWN_SIZE);
+        let before = (self.console, self.glyph_scale);
+        (self.console, self.glyph_scale) = size.on(own);
+        before != (self.console, self.glyph_scale)
     }
 
     /// The system's time now, for a save to hold when it was written
@@ -988,6 +1091,14 @@ impl<G: GameData> Ctx<G> {
         written
     }
 
+    /// [`widths`](Self::widths) as a frame with this context's
+    /// [key caps](Self::key_caps) measures text: with a cap's extra cells
+    /// and the arrow cluster's picture's. What a screen wraps or lines up
+    /// styled text with before it has the frame.
+    pub fn frame_widths(&self) -> CellWidths {
+        KeyCaps::frame_widths(self.widths().clone(), self.key_caps().as_ref())
+    }
+
     /// How the frame draws a key's name in styled text: as the game's key
     /// caps ([`GameData::key_caps`]) in the palette's colours, placed by
     /// the font's ink ([`widths`](Self::widths)); `None` where the game
@@ -998,12 +1109,8 @@ impl<G: GameData> Ctx<G> {
         if self.platform.screen == ScreenColor::OneBit && !style.one_bit {
             return None;
         }
-        Some(KeyCaps::new(
-            style,
-            &self.palette,
-            self.widths(),
-            self.console,
-        ))
+        let caps = KeyCaps::new(style, &self.palette, self.widths(), self.console);
+        Some(caps.with_glyph_scale(self.glyph_scale))
     }
 
     /// Sets the font atlas's widths, which [`widths`](Self::widths) are
@@ -1174,7 +1281,7 @@ impl<G: GameData> Ctx<G> {
     /// rules, with `device`, `target` and the player's keys.
     pub fn fill_text(&self, text: &str, lang: &str, args: &Args<'_>) -> String {
         let form = message::Form::of(text);
-        self.fill_styled(&form, lang, self.help_keys(), args, &[])
+        self.fill_styled(&form, lang, self.help_keys(), args, &[], &[])
             .plain()
     }
 
@@ -1231,13 +1338,30 @@ impl<G: GameData> Ctx<G> {
         let lang = self.game.lang();
         debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, keys, args, key_args)
+        self.fill_styled(&form, code, keys, args, key_args, &[])
+    }
+
+    /// [`text_styled`](Self::text_styled), with each value of `key_spans`
+    /// put in as its spans, roles kept: keys a screen built itself, such as
+    /// two actions' keys as `w/s`. A name `key_spans` has is filled from it
+    /// before the game's own
+    /// ([`key_text_styled`](crate::GameData::key_text_styled)); a space in
+    /// a span becomes a no-break space, so it stays on one line.
+    pub fn text_styled_with_spans(
+        &self,
+        key: &str,
+        key_spans: &[(&str, &StyledText)],
+    ) -> StyledText {
+        let lang = self.game.lang();
+        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        let (form, code) = lang.form_in(self.effective_lang(), key);
+        self.fill_styled(&form, code, self.help_keys(), &[], &[], key_spans)
     }
 
     /// `form`, a text in language `lang`, filled as
     /// [`text_styled_with_keys`](Self::text_styled_with_keys) fills a
     /// key's: `args`, then the built-in `device` and `target`, then
-    /// `key_args` and the names `keys` has.
+    /// `key_args`, `key_spans` and the names `keys` has.
     fn fill_styled(
         &self,
         form: &message::Form<'_>,
@@ -1245,6 +1369,7 @@ impl<G: GameData> Ctx<G> {
         keys: HelpKeys<'_, G::Action>,
         args: &Args<'_>,
         key_args: &Args<'_>,
+        key_spans: &[(&str, &StyledText)],
     ) -> StyledText {
         let device = self.device.message_value();
         let target = self.platform.target.as_str();
@@ -1256,7 +1381,12 @@ impl<G: GameData> Ctx<G> {
                 _ => None,
             })
         };
-        let lookup = |name: &str| self.game.key_text_styled(name, keys);
+        let lookup = |name: &str| {
+            let given = key_spans.iter().find(|(arg, _)| *arg == name);
+            given
+                .map(|&(_, spans)| spans.clone())
+                .or_else(|| self.game.key_text_styled(name, keys))
+        };
         crate::text::fill_form(form, lang, value, key_args, lookup)
     }
 
@@ -1411,6 +1541,30 @@ impl<G: GameData> Ctx<G> {
                 Playable::default()
             }
         };
+    }
+
+    /// Takes the voice manifest of another language in place of the one
+    /// there is, or `None` when it has no voices: the voice playing stops
+    /// and the clips loaded ahead or kept are let go, as they are the
+    /// other language's. A screen that keeps a set names it again
+    /// ([`keep_voices`](Self::keep_voices)).
+    pub fn replace_voice_manifest(&mut self, source: Option<&str>) {
+        if self.has_voices() {
+            self.audio.stop_voice();
+            self.audio.preload_voices(Vec::new());
+            self.audio.keep_voices(Vec::new());
+        }
+        self.voices = Playable::default();
+        if let Some(source) = source {
+            self.set_voice_manifest(source);
+        }
+    }
+
+    /// The language the game wants its voices in now
+    /// ([`GameData::voice_lang`]); `None` for the one folder it gives its
+    /// backend.
+    pub fn voice_lang(&self) -> Option<LangCode> {
+        self.game.voice_lang(&self.settings, self.effective_lang())
     }
 
     /// The clip `line` would play now, if voices are on and it has one
@@ -2004,6 +2158,41 @@ impl<G: GameData> Ctx<G> {
     /// Takes the platform's report ([`Game::set_pacing`](crate::Game::set_pacing)).
     pub(crate) fn set_pacing(&mut self, pacing: Pacing) {
         self.pacing = Some(pacing);
+    }
+
+    /// Keeps the game from resting in this frame
+    /// ([`Rest`](crate::frame_cap::Rest)): it shows frames at the frame cap,
+    /// though nothing on the screen moves and nobody touches it. Call it in
+    /// each frame it matters:
+    ///
+    /// - while a timer runs that must fire on time (at rest it may fire up
+    ///   to one rest period late), or a slow motion plays that must stay
+    ///   smooth;
+    /// - in every frame of a real-time stage, whose picture may hold still
+    ///   while its world moves.
+    ///
+    /// A game that is never at rest says so once, with
+    /// [`GameSettings::REST`].
+    ///
+    /// ```
+    /// use shuyi_ui::{Ctx, GameData};
+    ///
+    /// /// The seconds left on a bomb's fuse, `dt` later.
+    /// fn burn<G: GameData>(ctx: &mut Ctx<G>, fuse: f32, dt: f32) -> f32 {
+    ///     if fuse > 0.0 {
+    ///         ctx.keep_awake();
+    ///     }
+    ///     (fuse - dt).max(0.0)
+    /// }
+    /// ```
+    pub fn keep_awake(&mut self) {
+        self.awake = Awake::Asked;
+    }
+
+    /// Whether [`keep_awake`](Self::keep_awake) was called since the last
+    /// call of this: for the platform's `App`, once a frame.
+    pub fn take_keep_awake(&mut self) -> bool {
+        core::mem::take(&mut self.awake) == Awake::Asked
     }
 
     /// The frame cap changed: it takes the next serial.

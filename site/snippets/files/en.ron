@@ -22,10 +22,18 @@
     "garden.won": "Every plot grows. {Confirm} back",
     "garden.lost": "Out of seeds. {Confirm} back",
     // ANCHOR_END: garden
+    // ANCHOR: garden_hints
+    "garden.hint.plant": "{Confirm} plant",
+    "garden.hint.leave": "{Cancel} leave",
+    // ANCHOR_END: garden_hints
     // ANCHOR: hint
     // A key's name filled in by the code that builds the line.
     "hint.plant": "{key} plants",
     // ANCHOR_END: hint
+
+    // The hub's pages.
+    "hub.garden": "Garden",
+    "hub.about": "About",
 
     // Asked over the garden.
     "leave.question": "Leave the garden?",

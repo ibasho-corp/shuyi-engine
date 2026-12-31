@@ -83,6 +83,36 @@ pub enum Gizmo {
     },
 }
 
+impl Gizmo {
+    /// The same shape `(dx, dy)` pixels away.
+    fn moved(self, (dx, dy): (i32, i32)) -> Self {
+        let point = |(x, y): (i32, i32)| (x.saturating_add(dx), y.saturating_add(dy));
+        match self {
+            Self::Rect { rect } => {
+                let (x, y) = point((rect.x, rect.y));
+                let rect = PxRect::new(x, y, rect.w, rect.h);
+                Self::Rect { rect }
+            }
+            Self::Line { from, to } => Self::Line {
+                from: point(from),
+                to: point(to),
+            },
+            Self::Cross { at, size } => Self::Cross {
+                at: point(at),
+                size,
+            },
+            Self::Circle { center, radius } => Self::Circle {
+                center: point(center),
+                radius,
+            },
+            Self::Label { at, text } => Self::Label {
+                at: point(at),
+                text,
+            },
+        }
+    }
+}
+
 /// A kind of thing the debug view shows, turned on and off as one from
 /// the debug menu: a stable `snake_case` id (`grid`, `collision`), which
 /// is what is saved, and a label for the menu.
@@ -214,6 +244,30 @@ impl Gizmos {
                 role,
                 gizmo,
             });
+        }
+    }
+
+    /// An empty list with the same channels on, for a drawing of `size`
+    /// pixels shown in a part of this frame: its own pixels start at 0.
+    /// [`add_part`](Self::add_part) takes it back.
+    pub(crate) fn for_part(&self, (w, h): (i32, i32)) -> Self {
+        Self {
+            frame: PxRect::new(0, 0, w, h),
+            on: self.on.clone(),
+            all: self.all,
+            offered: Vec::new(),
+            drawn: Vec::new(),
+        }
+    }
+
+    /// Adds what `part` ([`for_part`](Self::for_part)) gathered, its pixel
+    /// (0, 0) being `at` in this frame.
+    pub(crate) fn add_part(&mut self, part: Self, at: (i32, i32)) {
+        for channel in part.offered {
+            self.channel_on(channel);
+        }
+        for drawn in part.drawn {
+            self.push(drawn.channel, drawn.role, drawn.gizmo.moved(at));
         }
     }
 

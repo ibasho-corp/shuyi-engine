@@ -179,7 +179,8 @@
 //!
 //! On the web the game's binary must link with `--allow-undefined`: the
 //! JS plugins' functions (`crates/cli/web/gamepad.js`'s, `mouse.js`'s, `player-files.js`'s,
-//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s) are
+//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s,
+//! `lifecycle.js`'s) are
 //! imports the page provides, not link errors. A link argument only
 //! reaches the binary from its own build script
 //! (`crates/cli/web/README.md` shows how).
@@ -207,6 +208,8 @@ mod image_textures;
 mod ime;
 pub mod keys;
 mod languages;
+#[cfg(any(target_arch = "wasm32", test))]
+mod lifecycle;
 #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
 mod link;
 pub mod log_sink;
@@ -235,6 +238,7 @@ mod sessions;
 #[cfg(not(target_arch = "wasm32"))]
 mod start_check;
 pub mod storage;
+mod voice_folder;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
 #[cfg(all(
@@ -281,6 +285,7 @@ pub use crate::pack_file::{
     OpenedPack, PACK_EXTENSION, PackFileError, pack_beside_program, pack_file_name,
 };
 pub use crate::recipient::recipient;
+use crate::voice_folder::VoiceFolder;
 
 /// The web has no folders to watch.
 #[cfg(target_arch = "wasm32")]
@@ -449,7 +454,9 @@ pub use shuyi_platform::WindowIcon as Icon;
 pub struct VoiceFiles {
     /// The folder beside the game, e.g. `voice`.
     pub folder: &'static str,
-    /// The script's language, whose folder is read, e.g. `en`.
+    /// The language whose folder is read, e.g. `en`, for a game that names
+    /// none (`GameData::voice_lang`); one that does plays from that
+    /// language's folder in [`folder`](Self::folder) instead.
     pub lang: &'static str,
     /// The manifest's file name in that folder, e.g. `voice.ron`.
     pub manifest: &'static str,
@@ -681,19 +688,7 @@ async fn run<G: GameData>(
         return;
     }
     storage::ask_to_keep(G::PERSIST_STORAGE);
-    // Voices (game ADR-0046): none, and nothing said, without the folder.
-    let voice_dir = config
-        .voices
-        .map(|v| audio::voice::platform_voice_dir(v.folder, v.lang));
-    let mut voice_manifest = None;
-    if let (Some(voices), Some(dir)) = (&config.voices, &voice_dir) {
-        match read_voice_manifest(dir, voices.manifest).await {
-            Ok(manifest) => voice_manifest = manifest,
-            Err(e) => {
-                log::warn!(target: "audio", "no voices: {e}");
-            }
-        }
-    }
+    let voice_manifest = first_voices(config.voices).await;
     let recorded_manifest = voice_manifest.clone();
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
@@ -704,6 +699,7 @@ async fn run<G: GameData>(
     crash::install(config.crash, move || crash_storage.open());
     let panic_at = crash::panic_at_frame(config.crash);
     let records_play = config.crash.records_play();
+    let mut voices = VoiceFolder::new(config.voices);
     let mut platform = Macroquad::new(&mut config, facts, storage_at.clone(), &opened);
     let mut app = App::new(start);
     app.set_log_filter(log_filter);
@@ -759,12 +755,14 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
+        if let Some(dir) = voices.follow(&mut app) {
+            platform.set_voice_dir(dir);
+        }
         if platform.started() {
             // The sounds the page brought since (the web).
             platform.load_waiting(&config.sounds).await;
         } else {
-            let voice_dir = voice_dir.as_deref().unwrap_or_default();
-            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
+            start_loaded(&mut app, &mut platform, &config.sounds, voices.dir()).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
@@ -777,6 +775,18 @@ async fn run<G: GameData>(
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
     }
+}
+
+/// The text of the manifest of the voices in [`VoiceFiles::lang`]: none, and
+/// nothing said, without `files` or the folder.
+async fn first_voices(files: Option<VoiceFiles>) -> Option<String> {
+    let files = files?;
+    let dir = audio::voice::platform_voice_dir(files.folder, files.lang);
+    let manifest = read_voice_manifest(&dir, files.manifest).await;
+    manifest.unwrap_or_else(|e| {
+        log::warn!(target: "audio", "no voices: {e}");
+        None
+    })
 }
 
 /// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
@@ -904,7 +914,10 @@ fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) 
     let background = platform.background_cap();
     #[cfg(target_arch = "wasm32")]
     pacing::web::set_cap(cap, serial, background);
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::set_rest(platform.rest());
     pacer.set_cap(cap, serial, background);
+    pacer.set_rest(platform.rest());
     if cfg!(target_arch = "wasm32") {
         return;
     }

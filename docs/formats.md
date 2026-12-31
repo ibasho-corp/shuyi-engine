@@ -868,6 +868,22 @@ The format reads what the type says: a game's rules use integers
 into the pack like any kind ([*The pack*](#the-pack)), and `shuyi import`
 reads it once the game registers the format and the kind.
 
+### Tables of rows keyed by id
+
+A table whose rows name each other's rows is a `table::Table<T>`
+([ADR-0270](adr/0270-tables-of-rows-keyed-by-id.md)): an asset kind made
+from a list of rows of the game's type `T: Row`, so `Ron::<Table<T>>`,
+`Json::<Table<T>>`, `Csv::<Table<T>, T>` and a
+[workbook's sheet](#a-sheet-of-a-workbook) all read it. A
+`table::TableSet` loads a game's tables together, each from one file or
+several, and reports the ids that are empty or written twice and the
+references no row answers, all at once. A wrong reference is at its line
+and column in RON and JSON, and at its line with its column's header in
+CSV. A workbook's sheet and a format of the game's own give no lines:
+their rows are named by their file (ticket 3890 names a sheet's row). The
+module's docs (`shuyi_assets::table`)
+say how the rules and a save name a row.
+
 ### A sheet of a workbook
 
 `sheet::Workbook<T, R>` reads one sheet of an XLSX or ODS file as a table

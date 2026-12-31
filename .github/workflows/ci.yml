@@ -763,6 +763,28 @@ jobs:
             echo "::error::check.py due didn't fail the page that never asks whether a frame is due"
             exit 1
           fi
+      # Ticket 3043: a hidden or a left page suspends the game inside the
+      # browser's event, so its save lands. A debug build logs the system's
+      # events; a copy whose plugin runs no frame must fail.
+      - name: A hidden page suspends the game inside the event
+        run: |
+          (cd examples/hello-grid && cargo shuyi web)
+          rm -rf target/web/hello-grid-debug
+          mkdir -p target/web/hello-grid-debug
+          cp -r examples/hello-grid/dist/web/. target/web/hello-grid-debug/
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle target/web/hello-grid-debug \
+            --out target/web-check/lifecycle-hello-grid
+          page="$RUNNER_TEMP/no-frame-in-the-event"
+          cp -r target/web/hello-grid-debug "$page"
+          sed -i '/wasm_exports\.frame();/d' "$page/lifecycle.js"
+          code=0
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle "$page" \
+            --out target/web-check/no-frame-in-the-event > "$RUNNER_TEMP/no-frame-in-the-event.txt" || code=$?
+          cat "$RUNNER_TEMP/no-frame-in-the-event.txt"
+          if [ "$code" != 1 ] || ! grep -qF "hide: the game heard Suspend 0 times inside" "$RUNNER_TEMP/no-frame-in-the-event.txt"; then
+            echo "::error::check.py lifecycle didn't fail the page that runs no frame in the event"
+            exit 1
+          fi
       # Ticket 3300: the release export reads its files from the pack beside
       # the page, which the page fetches before the game starts. A release
       # web export needs wasm-opt (ticket 3099).
@@ -1190,6 +1212,7 @@ jobs:
           cargo shuyi check --target all
           cargo shuyi check-keys
           cargo shuyi check-skills .claude/skills
+          cargo shuyi skills --check
           cargo shuyi lint
           cargo shuyi doctor
       # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
@@ -2014,6 +2037,7 @@ jobs:
           expect 0 burns-in-frame-5 desktop ""
           expect 1 holds-11-mb playdate "holds-11-mb on playdate: the heap's peak reached"
           expect 0 holds-11-mb desktop ""
+          expect 0 resolves-10000-rows desktop ""
       - name: The toy's long-run fixtures fail where they must
         working-directory: crates/cli/toy
         run: |
@@ -2553,7 +2577,8 @@ jobs:
   # no shortcode left unexpanded, every llms.txt link resolving but the API
   # docs' (pages.yml builds those), each API link naming a crate of
   # site/data/api.toml, every published engine crate with its row there
-  # (ticket 3955), and llms-full.txt under its budget.
+  # (ticket 3955), and llms-full.txt's budget, which fails the PR that grew
+  # the file past it.
   # The feature cards' statuses come from their tickets (ticket 2815), the
   # playground's files from Hello, Grid's (ticket 2814), the Examples
   # cards' previews from each example's preview.png (ticket 2811), and the
@@ -2566,9 +2591,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The PR's base, HEAD^1 of GitHub's merge: `check-book` fails a
-          # cap of tools/book-budget.ron raised above the base's with no
-          # comment saying why (ticket 2890).
+          # The PR's base, HEAD^1 of GitHub's merge: `check-book` and `llms`
+          # fail the PR that grew a text over its budget, and `check-book` a
+          # cap raised with no new comment saying why (ADR-0291).
           fetch-depth: 2
       - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -2613,7 +2638,10 @@ jobs:
         run: |
           out="$RUNNER_TEMP/site"
           (cd site && zola build --base-url "$BASE_URL" --output-dir "$out" --force)
-          cargo xtask llms --public "$out" --base-url "$BASE_URL" --commit "$GITHUB_SHA"
+          # A PR's base; none on main, where the budget only warns (ADR-0291).
+          base=()
+          if [ -n "$GITHUB_BASE_REF" ]; then base=(--base HEAD^1); fi
+          cargo xtask llms --public "$out" --base-url "$BASE_URL" --commit "$GITHUB_SHA" "${base[@]}"
       # The playground's editors color RON and dialogue as Zola colors a
       # `ron` or `dlg` block (ticket 2832): ron-paint.js against Zola's
       # output for Hello, Grid's and the book's project's `.ron`, `.map` and

@@ -2,7 +2,7 @@
 id: "3076"
 title: "A panic on the Playdate leaves a crash report, written without allocating and offered at the next start"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
@@ -12,6 +12,8 @@ completed:
 ---
 
 # 3076 — A crash report on the Playdate
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

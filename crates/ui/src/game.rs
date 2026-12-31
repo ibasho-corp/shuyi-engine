@@ -9,6 +9,7 @@
 //! with [`Game::with_module`] ([`crate::module`]).
 
 use crate::prelude::*;
+use alloc::borrow::Cow;
 use core::any::Any;
 use core::fmt;
 
@@ -27,6 +28,7 @@ use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
 use crate::frame::EngineColor;
+use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::transition::{TransitionLook, compose, progress};
@@ -40,6 +42,7 @@ use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
 use crate::perf::{self, TagClass};
+use crate::platform_facts::ScreenColor;
 use crate::screen::{FrameInput, Screen, ScreenStack, Transition};
 use effects::{Effects, Rules};
 use pads::PadMerge;
@@ -297,6 +300,11 @@ pub struct Game<G: GameData> {
     ctx: Ctx<G>,
     hooks: GameHooks<G>,
     buffer: GlyphBuffer,
+    /// The console at its own size, before the player's text size.
+    own_console: ConsoleSpec,
+    /// The text size the buffer has, and the screen it was worked out for:
+    /// what [`sync_text_size`](Self::sync_text_size) compares.
+    text_size: (u8, ScreenColor),
     quit: bool,
     music: MusicState,
     /// The ducking rules' multipliers (ADR-0099), stepped every frame.
@@ -393,13 +401,19 @@ impl<G: GameData> Game<G> {
         let duck = DuckState::new(&ctx.game.audio_manifest().ducks);
         ctx.sound_groups = SoundGroups::new(&ctx.game.audio_config(), ctx.game.audio_manifest());
         let gains = GroupGains::of(&ctx.sound_groups, &ctx.settings().volumes);
+        let own_console = ctx.console;
+        ctx.use_text_size(own_console);
         let mut game = Self {
             stack,
             input,
             pads: PadMerge::default(),
             pointer: Pointer::default(),
             keys_down: KeysDown::default(),
-            buffer: GlyphBuffer::with_spec(ctx.console, blank).with_widths(ctx.widths().clone()),
+            buffer: GlyphBuffer::with_spec(ctx.console, blank)
+                .with_glyph_scale(ctx.glyph_scale())
+                .with_widths(ctx.widths().clone()),
+            own_console,
+            text_size: (ctx.settings().text_size, ctx.platform.screen),
             ctx,
             hooks,
             quit: false,
@@ -535,9 +549,9 @@ impl<G: GameData> Game<G> {
     /// [`frame`](Self::frame): its screen reads it as
     /// [`FrameInput::resumed`], and a tick stage's
     /// [`TickDriver`](crate::tick::TickDriver) forgets the presses it kept
-    /// from before. That frame lets go of every key and button held before
-    /// the suspend ([`InputState::release_all`]) before it applies its
-    /// events, so a key let go while suspended doesn't stay held, and one
+    /// from before. That frame lets go of every key, button and pointer press
+    /// held before the suspend ([`InputState::release_all`]) before it applies
+    /// its events, so a key let go while suspended doesn't stay held, and one
     /// pressed in that frame counts. The platform's `App` calls it on the
     /// system's `Resume`.
     pub fn set_resumed(&mut self) {
@@ -559,12 +573,21 @@ impl<G: GameData> Game<G> {
         drop_presses(&mut self.slow_events);
     }
 
-    /// In the frame after a resume (`resumed`), lets go of every key and
-    /// button held before the suspend, ahead of the frame's presses: a key
+    /// Whether the player holds a key or button bound to an action, or a
+    /// pointer press, as of the last [`frame`](Self::frame): input goes on
+    /// with no event of its own (a key's repeats, a walk). The platform's
+    /// `App` keeps such a game from resting ([`Rest`](crate::frame_cap::Rest)).
+    pub fn holds_input(&self) -> bool {
+        self.input.holds_any() || self.pointer.is_pressed()
+    }
+
+    /// In the frame after a resume (`resumed`), lets go of every key, button
+    /// and pointer press held before the suspend, ahead of the frame's presses: a key
     /// let go while the game was suspended never came up.
     fn release_after_resume(&mut self, resumed: bool) {
         if resumed {
             self.input.release_all();
+            self.pointer.let_go();
             self.keys_down.forget();
         }
     }
@@ -749,6 +772,17 @@ impl<G: GameData> Game<G> {
         (self.gains).update_ducked(&self.ctx.sound_groups, volumes, &self.duck);
     }
 
+    /// What of `events` the game hears: all of them, but for a game that
+    /// takes no pointer ([`GameData::takes_pointer`]) none of the pointer's,
+    /// left out before anything reads them.
+    fn heard<'a>(&self, events: &'a [RawInputEvent]) -> Cow<'a, [RawInputEvent]> {
+        if self.ctx.game.takes_pointer() {
+            Cow::Borrowed(events)
+        } else {
+            Cow::Owned(without_pointer(events))
+        }
+    }
+
     /// One frame's update: `events` in order, `dt` seconds, and the fixed
     /// steps due with whether the game just resumed, as the debug pause
     /// and slow motion let it ([`Pace`]). Returns the time the game's
@@ -756,6 +790,8 @@ impl<G: GameData> Game<G> {
     fn step(&mut self, events: &[RawInputEvent], dt: f32, (ticks, resumed): (u32, bool)) -> f32 {
         // Bindings changed between frames (a test rebinding keys).
         self.sync_keymap();
+        let events = self.heard(events);
+        let events = events.as_ref();
         let pace = self.pace(events);
         let Some((kept, dt, ticks)) = self.paced(pace, events, (dt, ticks), resumed) else {
             return 0.0;
@@ -1203,7 +1239,15 @@ impl<G: GameData> Game<G> {
     /// photosensitivity rules, and after the look is composed the frame
     /// takes the shake's offset and, while a flash shows, its veil, in
     /// place of a fade's. With idle motion off they are dropped.
+    ///
+    /// Once the player picks another text size ([`Settings::text_size`])
+    /// the frame is a new buffer of that size's console
+    /// ([`Ctx::console`]), and a look playing stops, as it plays between
+    /// two frames of one size.
+    ///
+    /// [`Settings::text_size`]: crate::settings::Settings::text_size
     pub fn redraw(&mut self) {
+        self.sync_text_size();
         if let Some(look) = self.ctx.take_transition_look() {
             self.start_look(look);
         }
@@ -1255,6 +1299,25 @@ impl<G: GameData> Game<G> {
         self.draw_frame_rate(now_ms);
         self.draw_gizmos();
         self.buffer.seal();
+    }
+
+    /// Takes the text size the settings say, if it isn't the frame's: a
+    /// new buffer, and no frame kept of the old size.
+    fn sync_text_size(&mut self) {
+        let wanted = (self.ctx.settings().text_size, self.ctx.platform.screen);
+        if self.text_size == wanted {
+            return;
+        }
+        self.text_size = wanted;
+        if self.ctx.use_text_size(self.own_console) {
+            let blank = self.ctx.game.blank_cell(&self.ctx.palette);
+            let mut buffer = GlyphBuffer::with_spec(self.ctx.console, blank)
+                .with_glyph_scale(self.ctx.glyph_scale());
+            buffer.watch_lost_text(self.buffer.watches_lost_text());
+            self.buffer = buffer;
+            self.look = None;
+            self.stack_frame = None;
+        }
     }
 
     /// Starts playing `look` from the screens' last drawing, or from the
@@ -1523,6 +1586,26 @@ fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
 }
 
+/// `events` without the pointer's: its moves, its primary button, the
+/// wheel and the mouse buttons that arrive as keys (ADR-0213).
+fn without_pointer(events: &[RawInputEvent]) -> Vec<RawInputEvent> {
+    let of_pointer = |event: &RawInputEvent| match *event {
+        RawInputEvent::Down(chord) => chord.key.is_mouse(),
+        RawInputEvent::Up(key) => key.is_mouse(),
+        RawInputEvent::PointerMoved { .. }
+        | RawInputEvent::PointerLeft
+        | RawInputEvent::PointerDown
+        | RawInputEvent::PointerUp
+        | RawInputEvent::Wheel(_)
+        | RawInputEvent::WheelX(_) => true,
+        RawInputEvent::Text(_)
+        | RawInputEvent::PadDown(..)
+        | RawInputEvent::PadUp(..)
+        | RawInputEvent::PadRemoved(_) => false,
+    };
+    events.iter().copied().filter(|e| !of_pointer(e)).collect()
+}
+
 /// Drops the presses from `events` (a key's, a button's, the pointer's,
 /// and the text typed with them), keeping the releases and removals in
 /// order: what was held is let go, and the pads' merge still hears each
@@ -1646,5 +1729,7 @@ mod pads;
 mod restart_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_size_tests;
 #[cfg(test)]
 mod transition_tests;

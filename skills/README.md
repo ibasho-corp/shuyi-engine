@@ -20,8 +20,13 @@ open [Agent Skills](https://agentskills.io) format. Each skill is a folder:
   [How-to](https://shuyi.dev/learn/how-to/), written from its `SKILL.md`
   at each build, for a person to follow by hand.
 - **In a new game:** `shuyi new` copies the pack into the game's
-  `.claude/skills/`, all but the skills of the engine's modules. `shuyi
+  `.claude/skills/`, all but the skills of the engine's modules it leaves
+  off. `shuyi
   add <module>` copies a module's skill when it turns the module on.
+- **After the engine moves:** `cargo shuyi skills` writes the game's
+  `.claude/skills/shuyi-*` again from the pinned engine's pack, and leaves
+  the game's own skills alone. `cargo shuyi skills --check` names each
+  difference and writes nothing; a new game's CI runs it.
 - **As a Claude Code plugin:** this repository is a plugin marketplace
   (`.claude-plugin/marketplace.json`), and its plugin is this folder:
 

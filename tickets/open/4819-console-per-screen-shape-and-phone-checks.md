@@ -14,6 +14,8 @@ completed:
 
 # 4819 — A game has a console for tall screens beside its wide one, and check says where a phone's text or touch areas are too small
 
+> **For 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.7): phones are in this release.
+
 ## Context
 
 1. **The request:** a request from the game Tarrowby Idle

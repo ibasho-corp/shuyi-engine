@@ -42,6 +42,10 @@
 //! frame), `perf` (its record), and `app` for the rest; the game's own
 //! frame tags `update`, `draw` and its spans.
 //!
+//! `App` finds when the game is at rest, by its [`GameSettings::REST`]
+//! policy (ADR-0286): it compares each frame's picture with the last, and
+//! hands the backend the rate to show frames at ([`Frame::rest`]).
+//!
 //! `App` also records a run, when told ([`App::record`], ADR-0072): it notes
 //! each value where it reads it from the [`Platform`], since only it sees
 //! the order of a frame's calls, the keyboard's handshake and the load.
@@ -82,6 +86,10 @@ use crate::player_files::{self, Offered};
 use crate::session::{Recorder, SessionRecord};
 use crate::text_input::TextInput;
 use crate::tick::TickClock;
+
+mod rest;
+
+use rest::Resting;
 
 /// What a frame tells the backend's loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -240,7 +248,10 @@ pub struct Setup {
     /// A seed from the clock, different each launch: the music's random
     /// picks, and a game's own luck where it wants that.
     pub seed: u64,
-    /// The text of the voice manifest the backend read, if it found one.
+    /// The text of the voice manifest the backend read, if it found one:
+    /// the one of a game that names no language for its voices
+    /// (`GameData::voice_lang`). One that does is handed its language's
+    /// once it has loaded ([`App::set_voice_manifest`]).
     pub voice_manifest: Option<String>,
     /// Where the game runs: the target's id, whether the game may quit,
     /// whether its window goes full screen, and the keyboard, pointer and
@@ -261,7 +272,8 @@ pub struct Setup {
 
 impl Setup {
     /// `ctx` on this platform: its saves and settings in the platform's
-    /// storage, the voices the voice manifest allows, idle motion on, the
+    /// storage, the voices the voice manifest allows (none yet for a game
+    /// that names their language, `GameData::voice_lang`), idle motion on, the
     /// platform's facts and the key prompt the backend says, and the music
     /// seeded from the clock so each launch picks differently. The facts go
     /// in before the settings load, so the system's languages among them
@@ -277,7 +289,9 @@ impl Setup {
         ctx.platform = self.platform;
         ctx.set_wall_time(self.wall_time);
         let mut ctx = ctx.with_storage(self.storage);
-        if let Some(manifest) = &self.voice_manifest {
+        if let Some(manifest) = &self.voice_manifest
+            && ctx.voice_lang().is_none()
+        {
             ctx.set_voice_manifest(manifest);
         }
         ctx
@@ -631,6 +645,8 @@ struct Elapsed {
     now: Millis,
     /// Seconds since the last frame, for the screens.
     dt: f32,
+    /// The same time, exact.
+    time: Duration,
     /// Fixed simulation steps due.
     ticks: u32,
 }
@@ -655,6 +671,7 @@ impl Clock {
         Elapsed {
             now,
             dt: elapsed.as_secs_f32(),
+            time: elapsed,
             ticks: self.ticks.advance(elapsed),
         }
     }
@@ -667,6 +684,7 @@ impl Clock {
         Elapsed {
             now: Millis(0).after(self.driven),
             dt,
+            time: elapsed,
             ticks: self.ticks.advance(elapsed),
         }
     }
@@ -743,6 +761,8 @@ struct Perf {
     /// The end of the last frame measured; `None` after a frame that
     /// wasn't, so the time away isn't counted as a wait.
     last_end: Option<u64>,
+    /// The start of the last frame measured, if it read input.
+    input_at: Option<u64>,
     records: PerfRing,
     /// The sequence number of the first record [`App::take_new_perf`]
     /// hasn't given.
@@ -760,6 +780,7 @@ impl Perf {
             start: None,
             paint_us: None,
             last_end: None,
+            input_at: None,
             records: PerfRing::new(PERF_FRAMES),
             read: 0,
         }
@@ -858,6 +879,8 @@ pub struct App<G: GameData> {
     /// What the game does without focus: its settings'
     /// [`GameSettings::BACKGROUND`], or its start's [`Start::background`].
     background: Background,
+    /// Whether the game is at rest, by its [`GameSettings::REST`].
+    resting: Resting,
     /// How the loading card fills the window: the settings'
     /// [`GameSettings::DEFAULT_SCALE`], or its start's [`Start::scale`]
     /// (the player's settings aren't read yet).
@@ -884,6 +907,10 @@ pub struct App<G: GameData> {
     /// The backend's report of its pacing, until the next frame that runs
     /// the game hands it over ([`set_pacing`](Self::set_pacing)).
     pacing: Option<Pacing>,
+    /// The voice manifest the backend handed over, empty for none, until
+    /// the next frame that runs the game takes it
+    /// ([`set_voice_manifest`](Self::set_voice_manifest)).
+    voice_manifest: Option<String>,
     /// The build's stamp ([`Start::made`]).
     made: Option<Made>,
     /// The game's own state hash ([`Start::state_hash`]).
@@ -974,6 +1001,7 @@ impl<G: GameData> App<G> {
             suspended: false,
             focused: true,
             background: <G::Settings as GameSettings>::BACKGROUND,
+            resting: Resting::new(<G::Settings as GameSettings>::REST),
             card_scale: <G::Settings as GameSettings>::DEFAULT_SCALE,
             quit: None,
             stops: Stops::default(),
@@ -995,6 +1023,7 @@ impl<G: GameData> App<G> {
             log_read: 0,
             perf: Perf::new(),
             pacing: None,
+            voice_manifest: None,
             made: None,
             game_hash: None,
             crash_record: None,
@@ -1080,6 +1109,20 @@ impl<G: GameData> App<G> {
         self.pacing = Some(pacing);
     }
 
+    /// Takes the text of the voice manifest of the language the game wants
+    /// its voices in (`GameData::voice_lang`), or `None` when there is none,
+    /// or none yet. A backend with voice clips calls this between frames
+    /// when the game's answer ([`Ctx::voice_lang`]) has changed and it has
+    /// read that language's folder, and plays clips from that folder from
+    /// then on. The next frame that runs the game hands it over before the
+    /// update ([`Ctx::replace_voice_manifest`]): the voice playing stops,
+    /// and what was loaded ahead is let go. A later call before that frame
+    /// replaces it. A recording keeps it, with its frame
+    /// ([`FrameRecord::voice_manifest`](crate::session::FrameRecord::voice_manifest)).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) {
+        self.voice_manifest = Some(manifest.unwrap_or_default().to_owned());
+    }
+
     /// Presents the last frame again without running one: no input is
     /// read, nothing steps and no time passes for the game. For a backend
     /// whose display wants a picture on a frame the game isn't due (the
@@ -1092,9 +1135,15 @@ impl<G: GameData> App<G> {
             } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
             Phase::Running(game) => {
-                present_tagged(platform, game, self.look, self.background_cap());
+                let background_cap = self.background_cap();
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.rate_under(cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
-            Phase::Failed(errors) => platform.present(&Frame::new(Show::Errors(errors))),
+            Phase::Failed(errors) => {
+                let rest = self.resting.rate_under(FrameCap::DEFAULT);
+                platform.present(&errors_frame(errors, rest));
+            }
         }
     }
 
@@ -1262,6 +1311,7 @@ impl<G: GameData> App<G> {
     /// Ends this frame's measuring: its record, if it stepped the game and
     /// presented it, with the platform's memory read at its end.
     fn end_perf(&mut self, platform: &mut impl Platform) {
+        let input_at = self.perf.input_at.take();
         let Some(start) = self.perf.start.take() else {
             self.perf.last_end = None;
             return;
@@ -1285,6 +1335,10 @@ impl<G: GameData> App<G> {
         record.times.paint_us = paint_us;
         record.times.present_us = present_us;
         record.times.frame_us = present_us.saturating_add(micros(start, end));
+        record.input_us = input_at.map(|at| micros(at, start));
+        if !self.lists.input.is_empty() {
+            self.perf.input_at = Some(start);
+        }
         record.heap = platform.memory().map(|memory| memory.heap);
         self.perf.last_end = Some(end);
         self.perf.records.push(record);
@@ -1363,6 +1417,9 @@ impl<G: GameData> App<G> {
         self.refuse_too_much(&mut events);
         if let Some(recorder) = &mut self.recorder {
             recorder.system(&events);
+        }
+        if !events.is_empty() {
+            self.resting.disturb();
         }
         for event in events.drain(..) {
             self.on_system_event(platform, event);
@@ -1476,6 +1533,7 @@ impl<G: GameData> App<G> {
         let background_cap = self.background_cap();
         match &mut self.phase {
             Phase::Loading { card, load, shown } => {
+                // A load never rests: its frames count towards none.
                 if *shown && self.quit.is_none() {
                     loading = load.take();
                 } else {
@@ -1493,7 +1551,10 @@ impl<G: GameData> App<G> {
                         .audio()
                         .play(&silent(&[], &[], game.gains()), elapsed.now);
                 }
-                present_tagged(platform, game, self.look, background_cap);
+                let read = !self.lists.input.is_empty();
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.still(read, elapsed.time, cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
             Phase::Running(game) if self.quit.is_none() => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
@@ -1506,8 +1567,12 @@ impl<G: GameData> App<G> {
                         recorder.handed_pacing(pacing);
                     }
                 }
+                if let Some(manifest) = self.voice_manifest.take() {
+                    hand_voices(game, manifest, recorder.as_deref_mut());
+                }
                 let told = tell_changed(platform, game, &mut self.lists.changed);
                 if told {
+                    self.resting.disturb();
                     // A reloaded font atlas may have new wide glyphs.
                     use_look_widths(game, self.look);
                 }
@@ -1525,19 +1590,28 @@ impl<G: GameData> App<G> {
                     platform.audio().stop_all();
                     self.quit = Some(QuitCause::Game);
                 }
+                let read = !self.lists.input.is_empty();
+                let rest = self
+                    .resting
+                    .game(game, self.look, read, elapsed.time, background_cap);
                 let painting = self.perf.now(game);
-                present_tagged(platform, game, self.look, background_cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
                 let painted = self.perf.now(game);
                 self.perf.paint_us = painting.zip(painted).map(|(from, to)| micros(from, to));
             }
             Phase::Running(game) => {
                 // The game has quit: its last frame, in silence.
                 drain(platform, &mut self.lists.input);
-                present_tagged(platform, game, self.look, background_cap);
+                let read = !self.lists.input.is_empty();
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.still(read, elapsed.time, cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
             Phase::Failed(errors) => {
-                platform.present(&Frame::new(Show::Errors(errors)));
                 drain(platform, &mut self.lists.input);
+                let read = !self.lists.input.is_empty();
+                let rest = self.resting.still(read, elapsed.time, FrameCap::DEFAULT);
+                platform.present(&errors_frame(errors, rest));
             }
         }
         if let Some(load) = loading {
@@ -1627,7 +1701,7 @@ impl<G: GameData> App<G> {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
-                present_game(platform, &game, self.look, self.background_cap());
+                present_game(platform, &game, self.look, None, self.background_cap());
                 self.cues = Cues::new(game.ctx().music_seed);
                 self.phase = Phase::Running(game);
                 self.give_clock();
@@ -1897,6 +1971,13 @@ fn card_frame(card: &Card, count: Option<(u32, u32)>, scale: ScaleMode) -> Frame
     frame
 }
 
+/// The frame of why the game couldn't start, at the rate it rests at.
+fn errors_frame(errors: &str, rest: Option<u16>) -> Frame<'_> {
+    let mut frame = Frame::new(Show::Errors(errors));
+    frame.rest = rest;
+    frame
+}
+
 /// Reads the input into `input`, where nothing takes it: it stays there
 /// until the next frame, for a session record.
 fn drain(platform: &mut impl Platform, input: &mut Vec<RawInputEvent>) {
@@ -1961,6 +2042,15 @@ struct FrameAudio<'a, V> {
     lists: &'a mut Lists<V>,
     cues: &'a mut Cues,
     muted: bool,
+}
+
+/// Hands `game` the voice `manifest`, empty for none, and notes it.
+fn hand_voices<G: GameData>(game: &mut Game<G>, manifest: String, recorder: Option<&mut Recorder>) {
+    let source = Some(manifest.as_str()).filter(|text| !text.is_empty());
+    game.ctx_mut().replace_voice_manifest(source);
+    if let Some(recorder) = recorder {
+        recorder.handed_voices(manifest);
+    }
 }
 
 /// One frame of the running game: the input, the system keyboard's
@@ -2043,11 +2133,13 @@ fn step<G: GameData>(
 }
 
 /// Presents `game`'s last frame, on its background, in the window mode,
-/// at the frame cap and the scale its settings ask for.
+/// at the frame cap and the scale its settings ask for, and the rate it
+/// rests at.
 fn present_game<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
+    rest: Option<u16>,
     background_cap: Option<FrameCap>,
 ) {
     let ctx = game.ctx();
@@ -2060,6 +2152,7 @@ fn present_game<G: GameData>(
     frame.fullscreen = ctx.settings().fullscreen;
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
+    frame.rest = rest;
     frame.background_cap = background_cap;
     frame.reload_errors = ctx.reload_errors();
     frame.scale = ctx.scale_mode();
@@ -2073,10 +2166,11 @@ fn present_tagged<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
+    rest: Option<u16>,
     background_cap: Option<FrameCap>,
 ) {
     let tagged = enter(game.ctx().memory_scopes(), "paint");
-    present_game(platform, game, look, background_cap);
+    present_game(platform, game, look, rest, background_cap);
     leave(tagged);
 }
 

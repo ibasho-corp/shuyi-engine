@@ -112,6 +112,13 @@
                 "shuyi_core::rng::SimRng", "shuyi_core::save::SaveHeader", "shuyi_core::search::Solver",
                 "shuyi_core::threat::GoalDistance", "shuyi_core::threat::Threats", "shuyi_core::timer::Countdown",
                 "shuyi_core::timer::Every", "shuyi_core::toy::Dot",
+
+                // A bounded history's fields keep rules (how many commands it
+                // holds, where its checkpoint is), so all are private and only
+                // its functions build one: a new field breaks no game.
+                "shuyi_core::BoundedHistory", "shuyi_core::history::BoundedHistory",
+                "shuyi_core::prelude::BoundedHistory",
+
                 // The threat queries' types (2152) hold only private fields: a game
                 // makes each with its constructors and reads it with its methods, so a
                 // new field breaks none.
@@ -187,6 +194,10 @@
                 // by `new`, `ods` or `named`: no game builds one by literal
                 // (3852).
                 "shuyi_assets::sheet::Workbook",
+                // A row's number and the kind of its row, both private and
+                // built by `new`: a number is all it may ever hold, as it is
+                // `Copy` and is its number in a binary form (3848).
+                "shuyi_assets::table::RowId",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
@@ -243,6 +254,10 @@
                 // The four edges of a rectangular screen: a set that can't grow.
                 "shuyi_ui::frame::transition::Edge",
 
+                // A how-many question answers a number or backs out: the two
+                // answers its one job has (ticket 3205).
+                "shuyi_ui::widgets::CountEvent", "shuyi_ui::widgets::count::CountEvent",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::FileDrops", "shuyi_ui::FilePicker", "shuyi_ui::IdleMotion", "shuyi_ui::KeyPrompt",
                 "shuyi_ui::Keyboard", "shuyi_ui::ctx::IdleMotion", "shuyi_ui::ctx::KeyPrompt",
@@ -259,6 +274,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Its fields are private, built only by `Count::new` and its
+                // methods (3205).
+                "shuyi_ui::widgets::Count", "shuyi_ui::widgets::count::Count",
                 // The log, its box and its history screen: every field is
                 // private, so they are made only by `MessageLog::new` and
                 // `with_cap`, `LogBox::new` and `LogHistory::new` (2766).
@@ -270,6 +288,9 @@
                 // Its fields are private, set by `LevelSelect::new`, `with_options`
                 // and `kept_as`: no game builds one by literal (4123).
                 "shuyi_ui::screens::levels::LevelSelect",
+                // Its fields are private, set by `PageHost::new` and its `with_`
+                // methods: no game builds one by literal (4132).
+                "shuyi_ui::screens::pages::PageHost",
                 // Its one field is private, set only by the frame that drew the
                 // run: no game builds one by literal (2334).
                 "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",

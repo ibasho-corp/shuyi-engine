@@ -236,3 +236,33 @@ proptest! {
         prop_assert_eq!(layout(&face(), &text, &style), layout(&face(), &text, &style));
     }
 }
+
+#[test]
+fn a_scaled_run_is_the_run_with_every_pixel_that_many_times_bigger() {
+    let run = style(|s| {
+        s.max_width = Some(12);
+        s.align = TextAlign::Right;
+        s.outline = Some(Rgb::new(0, 0, 0));
+        s.shadow = Some(Shadow::new(Rgb::new(9, 9, 9), 2, -1));
+    });
+    let small = layout(&face(), "AVj B", &run);
+    assert_eq!(layout_scaled(&face(), "AVj B", &run, 0), small);
+    for scale in 1..=3_u8 {
+        let by = i32::from(scale);
+        let grown = |r: PxRect| Rect::new(r.x * by, r.y * by, r.w * by, r.h * by);
+        let mut wide = run;
+        wide.max_width = Some(12 * u16::from(scale));
+        let big = layout_scaled(&face(), "AVj B", &wide, scale);
+        assert_eq!(big.rect, grown(small.rect));
+        assert_eq!(measure_scaled(&face(), "AVj B", &wide, scale), big.rect);
+        assert_eq!(big.glyphs.len(), small.glyphs.len());
+        for ((g, at), (own, first)) in big.glyphs.iter().zip(&small.glyphs) {
+            assert_eq!(*at, grown(*first));
+            assert_eq!(g.advance, own.advance * by);
+        }
+    }
+    // The width stays in the console's pixels: twice as big, `AB` breaks.
+    let narrow = style(|s| s.max_width = Some(12));
+    assert_eq!(layout(&face(), "AB", &narrow).rect.h, 8);
+    assert_eq!(layout_scaled(&face(), "AB", &narrow, 2).rect.h, 32);
+}

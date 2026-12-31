@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2794", "2798", "3613", "4132", "4130", "2894"]
+blocked_by: ["3616", "2798", "4132", "4130"]
 nick_input: none
 completed:
 ---
@@ -52,7 +52,7 @@ None.
 **In:**
 - A template part, `when: Picked("kind", "idle")`, beside `base`
   (`docs/templates.md`, *`template.ron`* and *Stages*): a rules crate
-  on the turn path (time driven by 3613's `TimedTurns`, which also
+  on the turn path (time driven by 3616's `TimedTurns`, which also
   spends 2794's `AwayFor` over frames after a load, a `BigNum` resource
   and one generator to buy), a `PageHost` shell with a side menu and a header showing the
   number, a page of `Card`s and `Button`s and a second page, all played
@@ -84,7 +84,8 @@ None.
 
 **Out (do not do):**
 - The kit: the time away (2794), `BigNum` and the example (2798).
-- `TimedTurns`: 3613, or the ticket its split makes.
+- `TimedTurns`: 3616. A bounded history, if the part keeps one, is
+  3613's `BoundedHistory` (done).
 - The widgets: 4130, 4131, 4132.
 - Cloud saves and offline notifications (2794's Out).
 

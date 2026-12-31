@@ -74,20 +74,18 @@ pub struct AttachInput {
     /// The first log line to answer, by its number: 0 for every line kept,
     /// the last answer's `log_next` for the lines since.
     pub log_since: u64,
-    /// The first frame's record to answer, by its number, if wanted: 0
-    /// for every record kept, the last answer's `perf_next` for the
-    /// records since. With `perf_follow`, where the following starts.
+    /// The first frame's record to answer, by its number: 0 for all
+    /// kept, the last answer's `perf_next` for those since. With `perf_follow`, where the following starts.
     pub perf_since: Option<u64>,
-    /// A file to follow the build's frames into (from the working folder):
-    /// each new frame's record written as a line as the build runs, for
-    /// `follow_for` seconds or until the build quits.
+    /// A file (from the working folder) to write each new frame's record
+    /// into as the build runs, a line each, for `follow_for` seconds or
+    /// until it quits.
     pub perf_follow: Option<String>,
     /// How many seconds to follow, 1 to 3,600: 10 if not said.
     #[schemars(range(min = 1, max = 3600))]
     pub follow_for: Option<u32>,
-    /// Take a heap snapshot with the records: with `perf_since`, one now;
-    /// with `perf_follow`, one as the following starts and one as it ends,
-    /// and the diff between them.
+    /// Take a heap snapshot with the records: with `perf_follow`, one at
+    /// its start, one at its end, and their diff.
     pub perf_snapshot: bool,
 }
 
