@@ -139,7 +139,7 @@ fn late_frames_in_a_row_are_told_as_one() {
 }
 
 #[test]
-fn a_game_always_late_is_told_once_a_minute_of_frames() {
+fn a_game_always_late_is_told_every_sixty_frames() {
     let mut run = Run::new(false);
     for frame in 1..=2 * u64::from(LATE_FRAMES) {
         // Six steps a frame: two are dropped.

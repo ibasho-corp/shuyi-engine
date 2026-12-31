@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3386 — A running game is told the wall time it did not step
@@ -185,24 +185,24 @@ plans and the live link's refusal) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] A Harness game suspended for 600 s gets exactly one `Away { ms: 600_000, cause: Suspended }` on the first frame after `Resume`, and that frame runs at most `MAX_STEPS` steps.
-- [ ] A single 2.5 s frame gives one `LateFrame` equal, to the millisecond, to 2.5 s less the time of the four steps run.
-- [ ] With two fake clocks, the frame clock standing still while the system's moves 600 s, the next frame gets one `Away { ms: 600_000, cause: Suspended }`; a system clock that moves 1 s, or back, gives none.
-- [ ] A `Resume` with no `Suspend`, 600 s after the last frame, gives one `Away` of 600 s with cause `Suspended`.
-- [ ] A game that pauses without focus gets one `Away` with cause `Unfocused` at `FocusGained`, for the time it was paused.
-- [ ] One real sleep of a few minutes on Linux or macOS gives the game its time (tried by hand, the system and the numbers in the completion notes; if no such machine is at hand, the notes say so).
-- [ ] A suspend of 600 s under an overlay reaches the screen below on its
+- [x] A Harness game suspended for 600 s gets exactly one `Away { ms: 600_000, cause: Suspended }` on the first frame after `Resume`, and that frame runs at most `MAX_STEPS` steps.
+- [x] A single 2.5 s frame gives one `LateFrame` equal, to the millisecond, to 2.5 s less the time of the four steps run.
+- [x] With two fake clocks, the frame clock standing still while the system's moves 600 s, the next frame gets one `Away { ms: 600_000, cause: Suspended }`; a system clock that moves 1 s, or back, gives none.
+- [x] A `Resume` with no `Suspend`, 600 s after the last frame, gives one `Away` of 600 s with cause `Suspended`.
+- [x] A game that pauses without focus gets one `Away` with cause `Unfocused` at `FocusGained`, for the time it was paused.
+- [x] One real sleep of a few minutes on Linux or macOS gives the game its time (tried by hand, the system and the numbers in the completion notes; if no such machine is at hand, the notes say so).
+- [x] A suspend of 600 s under an overlay reaches the screen below on its
       first update after it is uncovered, and is counted once.
-- [ ] With two screens pushed over one, an `Away` during each cover adds up
+- [x] With two screens pushed over one, an `Away` during each cover adds up
       to one total for the bottom screen, and the middle screen gets only
       what arrived while it was covered.
-- [ ] A session replay hands the game the same `Away` values and ends on the same hash.
-- [ ] `shuyi run --plan` with `{ "away": 3600 }` gives the game one `Away`; the live link refuses the step with its code.
-- [ ] A scenario in `play.ron` with an `away` step of an hour passes `shuyi verify`, and the game gets one `Away` there, so a game needs no debug switch of its own to test time away (the same game, now Tarrowby Idle, https://github.com/ibasho-corp/tarrowby-idle, keeps one for it, `docs/architecture.md`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A session replay hands the game the same `Away` values and ends on the same hash.
+- [ ] ~~`shuyi run --plan` with `{ "away": 3600 }` gives the game one `Away`; the live link refuses the step with its code.~~ (not done: moved to 4903)
+- [ ] ~~A scenario in `play.ron` with an `away` step of an hour passes `shuyi verify`, and the game gets one `Away` there, so a game needs no debug switch of its own to test time away (the same game, now Tarrowby Idle, https://github.com/ibasho-corp/tarrowby-idle, keeps one for it, `docs/architecture.md`).~~ (not done: moved to 4903)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -214,12 +214,46 @@ plans and the live link's refusal) into a new ticket.
 - Integration: the Harness suspend test; a session replay; the plans'
   `away` step and the live link's refusal.
 
-## Progress
-
-- Steps 1-4, 6 done: the time missed, its tests, ADR-0308, the book. Split at 1,000 lines: the plans' `away` step is 4903. Next: clippy, wasm32, the small gates, the notes, the PR.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Done on 2026-12-31. `App` adds up every stretch no step ran for, in the
+tick clock's own units, and tells the screen on top once
+(`FrameInput::away`), and a covered screen when it is on top again
+([ADR-0308](../../docs/adr/0308-the-time-a-running-game-missed.md), which
+has each platform's clock and what it counts while the machine sleeps).
+
+**Deviations:**
+
+- `Away` and `AwayCause` are in `shuyi-core`, beside `AwayFor`: `shuyi-ui`
+  hands them to screens and can't see `shuyi-platform`, which re-exports them.
+- A session record holds the time slept (`slept`, an optional field), not the
+  `Away`. The playback's `App` works out the same `Away` from it, the frames'
+  times and the system's events, with no clock.
+- Late frames in a row are one `Away`, told at the next frame that isn't
+  late, or after 60 in a row: a machine that is always late would never hear.
+- A frame held by a suspend or a pause adds nothing to the tick clock. Its
+  whole time is missed, and the part of a step owed before it is kept.
+- A date set forward by over 2 s looks like a sleep, as **Out** says. A game's
+  limit (`Away::limited_to`) holds it, and years overflow nothing.
+- The plans' `away` step is 4903, split off at the **Split:** line.
+
+**What only a real sleep would show** (no Linux or macOS machine was at
+hand, and this one was not put to sleep): that the frame clock stops in a
+sleep there, which the systems' pages say, and that a window's first frame
+after it carries the time. By hand, on Linux or macOS: in a scratch game's
+first screen, log `input.away()` whenever it is `Some`; run it in its window;
+note the time and put the computer to sleep for five minutes; wake it. One
+line should say `Suspended` and about 300,000 ms. On Windows the same gives
+one line that says `LateFrame`.
+
+No break: every public item is new, and `Platform::time_slept` has a default.
+The game's code was searched for `TickClock`, `SystemEvent::Resume`,
+`FrameInput::new`, `.resumed()` and `wall_time` (`gh search code`): it uses
+`FrameInput::new`, whose signature is unchanged, and `.resumed()`, which this
+leaves alone.
+
+Behaviour: shuyi-platform: a frame's time spent suspended or paused without focus no longer adds to the part of a step owed, so the first frame after it may run its next step up to one step later or earlier.
+
+Coordinated: none told, as the conductor said to send no messages; #1246 (4160) and #1269 (4634) touch `game.rs` and `backend.rs` too, and the later to land resolves a small conflict.
+
+Follow-ups: 4903

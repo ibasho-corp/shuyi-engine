@@ -20,8 +20,7 @@ completed:
 [ADR-0308](../../docs/adr/0308-the-time-a-running-game-missed.md)), and a
 test fakes it with `Harness::away(Duration)`. The contract's script
 (`shuyi_platform::script::Step`, ADR-0082) can't, so an idle game keeps a
-debug switch of its own to test it in `play.ron` (Tarrowby Idle,
-https://github.com/ibasho-corp/tarrowby-idle, `docs/architecture.md`).
+debug switch of its own to test it in `play.ron`.
 Split from 3386 at its **Split:** line, as that change passed 1,000 lines.
 
 3472 adds steps to the same enum: whichever lands second merges the other's.

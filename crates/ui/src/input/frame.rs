@@ -233,8 +233,6 @@ impl<A: ActionSet> FrameInput<A> {
     /// its rules [`Away::limited_to`]'s seconds in a command, from one
     /// screen: two screens that each credit it count it twice. Any other
     /// game leaves it.
-    #[doc(alias = "NOTIFICATION_APPLICATION_RESUMED")]
-    #[doc(alias = "OnApplicationPause")]
     pub fn away(&self) -> Option<Away> {
         self.away
     }
