@@ -18,6 +18,9 @@ fn topologies() -> [Topology; 5] {
     ]
 }
 
+/// A step from one tile to another, as `(x, y)` pairs.
+type Step = ((i32, i32), (i32, i32));
+
 /// A map of tile costs where some steps are forbidden one way.
 #[derive(Debug, Clone)]
 struct Walls {
@@ -26,7 +29,7 @@ struct Walls {
 }
 
 impl Walls {
-    fn new(rows: &[&str], closed: &[((i32, i32), (i32, i32))]) -> Self {
+    fn new(rows: &[&str], closed: &[Step]) -> Self {
         Walls {
             costs: Costs::parse(rows),
             closed: closed
@@ -57,11 +60,6 @@ impl Walls {
         self.step(from, to)?.checked_mul(weight)
     }
 
-    /// The tiles beside `tile`, any direction.
-    fn around(&self, tile: Pos) -> impl Iterator<Item = Pos> {
-        Dir8::ALL.into_iter().map(move |dir| tile.step8(dir))
-    }
-
     /// The cheapest cost from `start` to each tile it can walk to, walking
     /// on only from the tiles `may_leave` keeps.
     fn slow_reach(
@@ -81,7 +79,7 @@ impl Walls {
                 let Some(&so_far) = best.get(&from).filter(|_| may_leave(from)) else {
                     continue;
                 };
-                for to in self.around(from) {
+                for to in around(from) {
                     let Some(total) = self
                         .edge(topology, from, to)
                         .map(|e| so_far + e)
@@ -123,7 +121,7 @@ impl Walls {
         loop {
             let mut changed = false;
             for from in self.costs.positions().filter(|&t| stands(t)) {
-                for to in self.around(from) {
+                for to in around(from) {
                     let Some(total) = self
                         .edge(topology, from, to)
                         .and_then(|e| Some(best.get(&to)? + e))
@@ -141,6 +139,11 @@ impl Walls {
             }
         }
     }
+}
+
+/// The tiles beside `tile`, any direction.
+fn around(tile: Pos) -> impl Iterator<Item = Pos> {
+    Dir8::ALL.into_iter().map(move |dir| tile.step8(dir))
 }
 
 fn costs_of(reach: &Reach, walls: &Walls) -> BTreeMap<Pos, u32> {
@@ -207,10 +210,7 @@ fn a_path_goes_round_a_door_that_opens_from_the_other_side() {
     let step = |a, b| walls.step(a, b);
     let round = find_path_by(3, 2, p(0, 0), p(2, 0), PathOptions::DEFAULT, step).unwrap();
     assert_eq!(round.cost, 4);
-    assert_eq!(
-        round.tiles,
-        [p(0, 0), p(0, 1), p(1, 1), p(1, 0), p(2, 0)]
-    );
+    assert_eq!(round.tiles, [p(0, 0), p(0, 1), p(1, 1), p(1, 0), p(2, 0)]);
     let back = find_path_by(3, 2, p(2, 0), p(0, 0), PathOptions::DEFAULT, step).unwrap();
     assert_eq!(back.tiles, [p(2, 0), p(1, 0), p(0, 0)]);
 }
@@ -225,7 +225,10 @@ fn a_stop_is_entered_from_the_neighbour_the_rule_lets_step() {
     let reach = reachable_with_stops_by(Topology::Square4, 3, 3, p(0, 0), 9, step, stops);
     assert!(reach.is_stop(p(1, 1)));
     assert_eq!(reach.cost(p(1, 1)), Some(2));
-    assert_eq!(reach.path_to(p(1, 1)), Some(vec![p(0, 0), p(0, 1), p(1, 1)]));
+    assert_eq!(
+        reach.path_to(p(1, 1)),
+        Some(vec![p(0, 0), p(0, 1), p(1, 1)])
+    );
     let closed = [p(0, 0), p(1, 0), p(1, 1)];
     assert_eq!(
         walk_cost_by(Topology::Square4, &closed, step, stops),

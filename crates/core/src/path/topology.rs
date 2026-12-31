@@ -200,7 +200,7 @@ impl Topology {
     /// The step from `from` in direction `dir`, if this topology has it
     /// and `look` and `corner` let it be taken, with what `look` answered
     /// for the tile.
-    fn step_toward<T>(
+    pub(crate) fn step_toward<T>(
         self,
         from: Pos,
         dir: Dir8,

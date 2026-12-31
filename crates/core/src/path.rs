@@ -704,16 +704,20 @@ fn dijkstra<L: Copy>(
         };
         // A corner is open whether or not it was expanded; a tile already
         // expanded is never stepped onto, and `edge` isn't asked about it.
-        let beside = |next: Pos, q: Pos| {
-            (inside(width, height, q) && corner(pos, next, q)).then_some(())
-        };
+        let beside =
+            |next: Pos, q: Pos| (inside(width, height, q) && corner(pos, next, q)).then_some(());
         let look = |q: Pos| {
             if !inside(width, height, q) || done.contains(q) {
                 return None;
             }
             edge(pos, left, q)
         };
-        for (next, weight, entry) in topology.steps_by(pos, beside, look) {
+        // A plain loop over the directions, not `steps_by`'s iterator,
+        // which compiles to about a third more instructions here.
+        for dir in Dir8::ALL {
+            let Some((next, weight, entry)) = topology.step_toward(pos, dir, &beside, &look) else {
+                continue;
+            };
             let Some(next_cost) = entry
                 .checked_mul(weight)
                 .and_then(|step| c.checked_add(step))

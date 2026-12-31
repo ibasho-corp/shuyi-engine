@@ -185,8 +185,8 @@ pub mod prelude {
         TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween,
         WallTime, check_no_dead_ends, check_no_dead_ends_keyed, find_path, find_path_by,
         flow_field, flow_field_by, flow_field_on, reachable, reachable_by, reachable_on,
-        reachable_with_stops, reachable_with_stops_by, reachable_with_stops_on, solve,
-        solve_keyed, state_hash, walk_cost, walk_cost_by, walk_cost_on,
+        reachable_with_stops, reachable_with_stops_by, reachable_with_stops_on, solve, solve_keyed,
+        state_hash, walk_cost, walk_cost_by, walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

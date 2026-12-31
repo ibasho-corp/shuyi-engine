@@ -58,6 +58,9 @@ All of it is in the default engine: no module to turn on.
 - **Zones of control.** `reachable_with_stops` takes which tiles end a
   move when entered, and `walk_cost` checks a path the player draws tile
   by tile: its cost, or the step where it goes wrong and why.
+- **One-way steps.** A one-way passage or a ledge is a rule for each
+  step, `(from, to)`, which the `_by` forms take (`reachable_by`,
+  `flow_field_by`, `find_path_by`, `walk_cost_by`).
 - **Who could strike here.** `ThreatPlanner` answers it for a piece on
   each tile the cursor visits, and `ThreatAreas` for every piece where it
   stands, with all the danger in one `union`. Each foe is searched once,
