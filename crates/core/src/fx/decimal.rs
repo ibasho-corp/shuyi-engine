@@ -2,7 +2,7 @@
 //! `#[serde(with = "shuyi_core::fx::decimal")]`. A `Fixed` otherwise
 //! serializes as its raw `i32`, and still does without this.
 //!
-//! It reads what [`dec`](crate::dec) reads and refuses a value the binary
+//! It reads what [`dec`] reads and refuses a value the binary
 //! fraction can't hold exactly: `0.5` in a `Fixed<8>` is the raw 128, and
 //! `0.45` is refused. It writes the shortest exact text, and the raw `i32`
 //! in a binary format. A JSON schema of the field still describes the raw
@@ -200,7 +200,7 @@ mod tests {
     }
 
     #[test]
-    fn a_field_reads_and_writes_text() -> Result<(), Box<dyn std::error::Error>> {
+    fn a_field_reads_and_writes_text() -> Result<(), Box<dyn core::error::Error>> {
         let half = Speed(Fx::from_raw(-128));
         assert_eq!(ron::to_string(&half)?, "(-0.5)");
         assert_eq!(ron::from_str::<Speed<8>>("(-0.5)")?, half);

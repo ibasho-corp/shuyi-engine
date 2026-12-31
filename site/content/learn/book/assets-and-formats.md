@@ -155,10 +155,8 @@ must keep ids of its own.
 
 ## Decimal numbers
 
-Rules hold no floats, so a rate or a price is a `Dec<2>` (`shuyi_core`), a whole number
-of hundredths: `23.45` in RON or a CSV cell reads as 2345. JSON writes it quoted,
-`"23.45"`. A value with a third place is an error at its line, never rounded. A unit of
-your own, such as a percent written `62%`, implements the `Scaled` trait.
+Rules hold no floats: a `Dec<2>` reads `23.45` as 2345 hundredths, never rounding (quoted in
+JSON). A unit of your own, such as `62%`, implements `Scaled`.
 
 ## When a file is wrong
 

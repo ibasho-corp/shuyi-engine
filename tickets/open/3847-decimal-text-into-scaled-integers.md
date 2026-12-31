@@ -139,6 +139,47 @@ new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_core` has `Dec<DIGITS>`, the `Scaled` trait, `DecError`, the
+`dec::serialize`, `dec::deserialize`, `dec::read` and `dec::write`
+functions, and the `fx::decimal` serde module (ADR-0300). The RON route
+was proven by the crate's own tests (bare, quoted, in a list, after
+`Some(`, in a variant, with comments, written back), so RON reads a bare
+decimal and the fallback wasn't needed.
+
+Deviations:
+
+- `Scaled` also has `MIN_RAW` (default `-MAX_RAW`; 0 for a unit that is
+  never negative) and `to_text`, so a unit writes back its own form. A
+  whole number goes through `parse_text` as its digits, so there is no
+  second entry for it.
+- `Dec` is listed in `tools/exhaustive.ron` as `private`, not `closed`: its
+  field is private, which is what that kind says.
+- `ron` moves past the value before the error is made, so
+  `crates/assets/src/ron.rs` places a `DecError` at the span's start, on
+  the value's line (ADR-0300 §3).
+- A zero after the last place a type holds is refused too (`1.500` into
+  `Dec<2>`): too many places, never cut.
+- CSV has no writer in the engine, so its golden round trip writes with
+  the `csv` crate, as a game's tool would.
+
+The requesting game's `crates/rules/src/units/dec.rs` (729 lines):
+
+- It can delete the `Scaled` trait (22-47), most of `DecError` and its
+  `Display` (145-185), the decimal reading (189-286: `split_decimal`,
+  `exact`, `parse_scaled`, `format_scaled`), the `Dec` and `SDec` wrappers
+  with their visitors (374-482), and their tests. A percent of a unit at
+  `DIGITS` places is `dec::read(number, DIGITS - 2, range)`.
+- It can't delete the units' own forms (75-141 and 291-372: duration,
+  chance, money, weight), which become `parse_text` and `to_text`; the
+  money's "no hundredths" message becomes `DecError::Expected`.
+- The engine's raw value is an `i64`, so a unit whose raw value reaches
+  `u64::MAX` (its money) stops at `i64::MAX`.
+
+Book: the data chapter has a *Decimal numbers* section.
+Skills: none, no schema, template, format or problem code changed: decimals are a type a game writes in Rust
+Behaviour: shuyi-assets: a RON error whose message starts `decimal: ` is placed at the value, not at the next token
+No break. The public API only gains items; data that read before reads the same.
+
+Size: 1,516 counted lines, the `fx::decimal` module (the split point) was already finished and tested
+
+Follow-ups: none
