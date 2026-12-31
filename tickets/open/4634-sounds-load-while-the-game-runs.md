@@ -114,6 +114,48 @@ new ticket: the slices serve both platforms until then.
   the test holds.
 - Integration: the fake backend's run above; the web check.
 
+## Progress
+
+- **Step 1 (measured, release build, Windows, 40 files, six of 40 s, no
+  output opened, by a scratch test since removed; "before" is the eager
+  `Player::load`):** WAV: before, one wait of 161 ms; now 19 frames with the
+  thread, longest share 2.2 ms, and 36 frames without it, longest 6.0 ms.
+  The long ones as `tools/sound-parity/corpus/long.ogg` (its length not
+  checked): 123 ms before; 0.4 ms with the thread, 4.2 ms without. Over
+  100 ms, so the ticket goes on. **Not measured: the browser.**
+- **Step 2 (done, d4283d43a):** `Player::unloaded`, `load_first`,
+  `Backend::load_ahead` and the queue; `app/tests/sounds.rs` has the slow
+  backend.
+- **Steps 3 and 4 (done, 92acd6c6c):** `in_house/loader.rs` (slices),
+  `loader/thread.rs` (the worker), `vets.rs`; the menu's cues go first.
+  `Held` and `KeptPress` are gone, as every frame runs the game. The game's
+  thread reads the files (`Files` isn't `Sync`), the worker only decodes: a
+  deviation for the ADR and the notes.
+- **Checks:** the lib tests of `shuyi-app` and `shuyi-platform` pass, their
+  clippy (all targets and features) too, and `shuyi-app`'s for wasm32. No
+  gates, docs checks or whole-crate tests were run.
+- **Failing:** `pr-size` counts 2,171 lines, over 1,500: the notes need a
+  `Size:` line (the code past the split point is finished and tested).
+- **Next, step 5 and the web check:**
+  1. The web check: an option of `tools/web-check/check.py boot` for the
+     longest gap between frames after the first, a fixture that fails it, and
+     a run in CI's `web-render` on a pack with 40 made-up WAVs; then
+     `crates/cli/web/README.md`, whose *Checked in CI* still says a game that
+     waits for the browser's answer steps nothing. The system's Python has no
+     Playwright.
+  2. The ADR is **0303** (the conductor's word: 0299 to 0302 are taken), and
+     `in_house.rs` cites it: reserve it with `cargo xtask next-id reserve adr
+     0303`. Amends ADR-0128 §2, ADR-0267 §§2–4, ADR-0271 §§2 and 5.
+  3. `docs/platform-backends.md` (`Macroquad::start`, `present_again`,
+     `still_arriving`), `docs/formats.md`'s line on late sounds, and the
+     book's `games-and-screens.md` or a `Book:` line.
+  4. 2424 is a property over `Held::take_input`, which is gone: drop or
+     rewrite it. Handover lines in 4618 and 4635.
+  5. Notes: `Behaviour:` (a one-shot in the first frames may be silent; the
+     game steps during the load on the web; a `.flac` or `.mp3` effect is
+     decoded by the mixer's decoder), `Game:` after a search of the game's
+     code, what only ears or a real browser would show.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done,

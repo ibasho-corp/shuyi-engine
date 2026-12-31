@@ -33,7 +33,7 @@
 //! takes a frame at least; one whose bytes the page brings later is asked about once
 //! they are there. A `.sfx.ron`, `.flac` or `.mp3` sound is never asked about.
 //!
-//! **The bank loads while the game runs** (ADR-0299): on a thread of its own, and in
+//! **The bank loads while the game runs** (ADR-0303): on a thread of its own, and in
 //! the browser a few milliseconds of each frame ([`loader`]).
 
 use std::borrow::Cow;
