@@ -12,9 +12,15 @@
 //! ([`Ctx::module_state`]), put there by its
 //! [`install`](crate::module::Module::install) and listed.
 
+mod faults;
+
+pub use faults::{TextFault, TextSource};
+
+use self::faults::Filled;
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
+use core::cell::RefCell;
 use core::fmt::Debug;
 
 use shuyi_assets::audio::AudioManifest;
@@ -728,6 +734,10 @@ pub struct Ctx<G: GameData> {
     /// The flash asked for since `Game` last took one
     /// ([`flash`](Self::flash)).
     flash: Option<Flash>,
+    /// The faults of the text asked for, while a tool collects them
+    /// ([`collect_text_faults`](Self::collect_text_faults)). A cell, as
+    /// [`text`](Self::text) takes `&self`.
+    faults: RefCell<Option<Vec<TextFault>>>,
 }
 
 /// Where the layout in use came from ([`Ctx::layout`]).
@@ -808,6 +818,7 @@ impl<G: GameData> Ctx<G> {
             transition_look: None,
             shakes: Vec::new(),
             flash: None,
+            faults: RefCell::new(None),
         };
         if ctx.default_layout().is_some() {
             ctx.resolve_layout();
@@ -1254,10 +1265,12 @@ impl<G: GameData> Ctx<G> {
     /// ([`Lang::chain`]) made from today's source text, else the source's.
     ///
     /// A key the source lacks is a bug in the screen: it panics in debug
-    /// builds, and shows as the key itself in release builds.
+    /// builds, and shows as the key itself in release builds, and while
+    /// faults are collected
+    /// ([`collect_text_faults`](Self::collect_text_faults)).
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         lang.text(self.effective_lang(), key)
     }
 
@@ -1281,7 +1294,8 @@ impl<G: GameData> Ctx<G> {
     /// rules, with `device`, `target` and the player's keys.
     pub fn fill_text(&self, text: &str, lang: &str, args: &Args<'_>) -> String {
         let form = message::Form::of(text);
-        self.fill_styled(&form, lang, self.help_keys(), args, &[], &[])
+        let (of, keys) = (Filled::Text(text), self.help_keys());
+        self.fill_styled(of, &form, lang, keys, args, &[], &[])
             .plain()
     }
 
@@ -1336,9 +1350,9 @@ impl<G: GameData> Ctx<G> {
         key_args: &Args<'_>,
     ) -> StyledText {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, keys, args, key_args, &[])
+        self.fill_styled(Filled::Key(key), &form, code, keys, args, key_args, &[])
     }
 
     /// [`text_styled`](Self::text_styled), with each value of `key_spans`
@@ -1353,17 +1367,20 @@ impl<G: GameData> Ctx<G> {
         key_spans: &[(&str, &StyledText)],
     ) -> StyledText {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, self.help_keys(), &[], &[], key_spans)
+        let keys = self.help_keys();
+        self.fill_styled(Filled::Key(key), &form, code, keys, &[], &[], key_spans)
     }
 
     /// `form`, a text in language `lang`, filled as
     /// [`text_styled_with_keys`](Self::text_styled_with_keys) fills a
     /// key's: `args`, then the built-in `device` and `target`, then
     /// `key_args`, `key_spans` and the names `keys` has.
+    #[allow(clippy::too_many_arguments)]
     fn fill_styled(
         &self,
+        of: Filled<'_>,
         form: &message::Form<'_>,
         lang: &str,
         keys: HelpKeys<'_, G::Action>,
@@ -1381,11 +1398,32 @@ impl<G: GameData> Ctx<G> {
                 _ => None,
             })
         };
+        // The names the screen passed, and the plurals with no number:
+        // read only while faults are collected.
+        let mut passed: Vec<&str> = Vec::new();
+        let mut uncounted = Vec::new();
+        if self.collects_faults() {
+            passed.extend(args.iter().chain(key_args).map(|&(name, _)| name));
+            passed.extend(key_spans.iter().map(|&(name, _)| name));
+            let chosen_by =
+                |name: &str| value(name).or_else(|| crate::text::value_of(key_args, name));
+            uncounted = self.plurals_with_no_number(form, of, chosen_by, &passed);
+        }
+        // Asked for a name no argument fills: one it can't name either is
+        // left as written.
         let lookup = |name: &str| {
             let given = key_spans.iter().find(|(arg, _)| *arg == name);
-            given
+            let found = given
                 .map(|&(_, spans)| spans.clone())
-                .or_else(|| self.game.key_text_styled(name, keys))
+                .or_else(|| self.game.key_text_styled(name, keys));
+            if found.is_none() && self.collects_faults() && !uncounted.contains(&name) {
+                self.fault(TextFault::Unfilled {
+                    source: of.source(),
+                    placeholder: name.to_owned(),
+                    given: passed.iter().map(|&name| name.to_owned()).collect(),
+                });
+            }
+            found
         };
         crate::text::fill_form(form, lang, value, key_args, lookup)
     }

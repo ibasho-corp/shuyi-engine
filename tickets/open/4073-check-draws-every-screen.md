@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -160,6 +160,10 @@ None.
   drawn either way.
 - Integration: the criteria above, on a blank game and a toy with two
   screens.
+
+## Progress
+
+- Step 1 done: the collector (`crates/ui/src/ctx/faults.rs`) and its tests. Next: the draw in `crates/cli`.
 
 ## Completion notes
 
