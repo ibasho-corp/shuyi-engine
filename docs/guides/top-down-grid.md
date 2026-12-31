@@ -15,8 +15,8 @@ The engine's template, with the perspective `top-down-grid`, the
 default, or its `grid` short name:
 
 ```bash
-cargo shuyi new ../my-game --no-input --perspective top-down-grid --name "My Game"
-cargo shuyi new ../my-game --template grid --name "My Game"
+shuyi new my-game --no-input --perspective top-down-grid --name "My Game"
+shuyi new my-game --template grid --name "My Game"
 ```
 
 Both make the same game. The other answers it takes are the catalog's
@@ -101,9 +101,10 @@ assert!(wait.advance(1));
 
 - **`TickSim` and fixed ticks** (`shuyi_core::tick`): a world that moves
   on its own, a fixed number of steps a second. A turn game never needs
-  it; see *In real time* below.
-- **The `shuyi-stage-field` skill**: a real-time stage, which the engine
-  doesn't build yet.
+  it; a grid in real time does: see *In real time* below.
+- **The `shuyi-stage-field` skill**: a real-time stage. On a grid it is
+  ready, and is the other way to run this board; off the grid it is
+  parked.
 - **`shuyi-physics`** (parked, ticket 1128), and the movers
   and collision kit: bodies that slide and bounce in a free world, for
   [top-down free](top-down-free.md) and [side view](side-view.md). A
@@ -123,9 +124,10 @@ a playtest, an autobalance search and the tool contract. Then the book's
 project, a box-pushing puzzle built step by step
 ([`site/tutorial/`](../../site/tutorial/)).
 
-## In real time (planned)
+## In real time
 
-A grid that steps in real time is [Snake](../../examples/snake/README.md)
+A grid can also step in real time, and that is built: a snake, a
+falling-block puzzle, a maze chase. One is [Snake](../../examples/snake/README.md)
 ([ADR-0148](../adr/0148-a-grid-stage-may-run-in-real-time.md)): its rules
 are a `TickSim` timed in steps with `shuyi_core::timer`'s `Every`, never
 with `dt`, stepped by `TickDriver` and drawn through `MapScene` as a turn
@@ -134,6 +136,14 @@ seven of them bots, and moves its riders at a speed of its own: a
 `TickSim` of one round moves every rider a cell a step, and another,
 stepped 60 times a second, latches the player's turns, fills the bots'
 seats and steps the round every few steps; its skin paints each cell in a
-picture of 6 × 6 pixels. The template part that starts one (`--template
-arcade`) and this section in full wait for ticket 2787. A turn game times
-its rules in turns, with the same `Countdown` and `Every`.
+picture of 6 × 6 pixels. A turn game times its rules in turns, with the
+same `Countdown` and `Every`.
+
+Start one from the `blank` template, read Snake, and follow the
+`shuyi-stage-field` skill's *Steps*:
+
+```bash
+shuyi new my-game --template blank --name "My Game"
+```
+
+A template part that writes the stage too is ticket 2787's.

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3989 — A text budget fails only the PR that grew the text
@@ -78,9 +78,10 @@ None.
   read as LF.
 - **`llms-full.txt`** is built from the Learn pages, so the branch "changed
   it" when the Learn sources' total bytes (the pages, and the files the
-  copy scripts put into them) grew from the base to the head. Inside the
-  margin, such a PR fails, and names what to trim. The base's site is not
-  built.
+  copy scripts put into them) grew from the base to the head. As built: when
+  the file the base's Learn makes, rendered by the same code, is smaller.
+  Inside the margin, such a PR fails, and names what to trim. The base's site
+  is not built.
 - **A text over its cap that the PR shrank** passes with the warning, even
   if it is still over: trimming is never refused.
 - **Under a cap is no error.** `check-book` prints the lower number, as a
@@ -95,6 +96,12 @@ None.
   in the file stay as they are.
 - A new ADR amends ADR-0197 and ADR-0220 with the rule. The headers of the
   two `.ron` files and `site/README.md` say it.
+- **Either order with 4413** (the docs as a file per topic): if 4413 is
+  done, `llms-full.txt` has no cap: the rule holds each part's cap
+  (`site/data/doc-parts.toml`) and `llms.txt`'s own in its place. A branch
+  "changed" a part when the bytes of its pages' sources grew, a cut page's
+  counted by section, and the criteria on `llms-full.txt` are met on a part.
+  If not, build it as written above, and 4413 moves it to the parts.
 
 **Out (do not do):**
 - Raising a budget, trimming a text, or a new budget file or command.
@@ -124,26 +131,26 @@ nothing to do.
 
 ## Acceptance criteria
 
-- [ ] With a text over its cap, `main` passes with a warning, and so does a
+- [x] With a text over its cap, `main` passes with a warning, and so does a
       PR that doesn't touch the text (a test for each of the three checks).
-- [ ] A PR that adds a byte to a text over its cap fails, naming the text,
+- [x] A PR that adds a byte to a text over its cap fails, naming the text,
       both sizes and the cap.
-- [ ] A PR that adds bytes to Learn while `llms-full.txt` is inside its
+- [x] A PR that adds bytes to Learn while `llms-full.txt` is inside its
       margin fails, and one that adds none passes.
-- [ ] The two races replay as tests: `run-gates` at 8,006 of 8,000 bytes,
+- [x] The two races replay as tests: `run-gates` at 8,006 of 8,000 bytes,
       and `llms-full.txt` 954 bytes over. `main` passes with a warning, and
       the next PR that grows the file fails.
-- [ ] A page 10 % under its cap passes, and the lower number is printed.
-- [ ] A row with a comment at 100 in the base, raised to 160 with the same
+- [x] A page 10 % under its cap passes, and the lower number is printed.
+- [x] A row with a comment at 100 in the base, raised to 160 with the same
       comment, fails; with a second comment line it passes (a test for each
       `.ron` file, and one for `default`).
-- [ ] A page of 2,310 words over its cap of 2,300 fails with a message that
+- [x] A page of 2,310 words over its cap of 2,300 fails with a message that
       names 2,500, its count plus 5 % rounded up to the next 100.
-- [ ] No text of an ADR, a skill or a budget file still says that over the
+- [x] No text of an ADR, a skill or a budget file still says that over the
       budget fails every PR.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -153,6 +160,42 @@ nothing to do.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`crates/xtask/src/text_budget.rs` holds the rule (`hold`) and the raise rule
+(`raises`), and the three checks call them. ADR-0291 amends ADR-0197 and
+ADR-0220.
+
+Run by hand on this branch over a real build, with `llms-full.txt` at 400,764
+bytes of 400,000: `cargo xtask llms` passes with a warning with no base and
+with `--base origin/main`, and fails once a line is added to `testing.md`,
+naming the page and its 12 bytes. So `site` passes on `main` even before 4412
+trims the file.
+
+Deviations:
+
+- **The base's file is made, not estimated from its sources' bytes**
+  (`crates/xtask/src/llms/growth.rs`): the base's Learn goes to a temporary
+  folder and the same code renders it, in about a second. A passage for a
+  newcomer, a step of the project, an anchor's name or a renamed page is in the
+  sources and not in the file, and would have failed a PR that adds nothing.
+  The sizes are by page, which 4413's parts can add up. A new game's
+  `AGENTS.md` files are weighed the same way (CodeRabbit's review of #1240).
+- **`touched` and `Changes` went** from `context.rs`: the rule compares sizes
+  at the base, so nothing asks which paths changed.
+- **`check-context`'s loose cap** (more than 5 % above its file) is a warning
+  on every branch, as the Scope's *Under a cap is no error* says of all three.
+- **A raise's comment is read on a row of one line**, as both budget files
+  write theirs. CodeRabbit asked for rows over several lines too: there a raise
+  fails with what to write, and passes nothing it shouldn't.
+- **Two tests asserted the repository's own sizes**, so a race failed the
+  `test` job of every PR too. They no longer do.
+
+Inside the margin (380,000 to 400,000 bytes), a PR that adds to Learn now has
+to trim as much. 4412 leaves the file at about 393,000, so this holds for every
+such PR until 4413 replaces the cap with one for each topic.
+
+Size: 2,011 counted lines, the rule, its three callers and their tests land together: a check left on the old rule would still fail every PR after a race, and about 460 of the lines are the old rules taken out
+Guard: `text_budget`'s tests hold the function every text budget goes through, `a_race_over_a_cap_warns_on_main_and_fails_the_next_pr_that_grows_the_file`, `a_page_over_its_cap_fails_only_the_branch_that_grew_it` and `the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it` hold each check
+Book: none, the budgets are the repository's own checks, and no game sees them
+Skills: none, no schema, template, format or problem code changed
+Coordinated: none told, the conductor asked its workers to send no messages
+Follow-ups: none
