@@ -58,6 +58,7 @@ reserved for the PR's head (`<owner>/<repo>:<branch>`), naming the fix,
 | `46xx` | Frame, screens and skins, continued from `41xx` since 2026-12-22 |
 | `47xx` | Repository and foundation, continued from `42xx` since 2026-12-22 |
 | `48xx` | Export targets, continued from `33xx` since 2026-12-22 |
+| `49xx` | Tools and AI support, continued: `45xx` filled up on 2026-12-31 |
 | `37xx` in `tools/moved-tickets.ron` | Moved to Shuyi Crew on 2026-12-12 (3758), keeping their numbers: written `crew#NNNN` here (3702, listed `retired`, was deleted as replaced) |
 
 Any other four-digit id in a ticket's text is the **game repository's**
