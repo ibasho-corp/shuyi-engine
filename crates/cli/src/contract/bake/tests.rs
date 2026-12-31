@@ -381,7 +381,7 @@ fn a_content_root_is_baked_by_the_tool_program_built_with_it() {
         example: Some("tools".to_owned()),
         features: vec!["tools".to_owned()],
         args: Vec::new(),
-        workspace: None,
+        ..GameProgram::default()
     };
     let input = BakeInput {
         target: Some("playdate".to_owned()),

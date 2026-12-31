@@ -1041,6 +1041,89 @@ mod tests {
         let got = (plan.checks)(&["a"]);
         assert!(got.is_empty(), "{got:?}");
     }
+
+    /// Lowers the stage's one number.
+    struct Lower;
+
+    impl Knob<i64> for Lower {
+        fn name(&self) -> &'static str {
+            "lower"
+        }
+
+        fn range(&self) -> std::ops::RangeInclusive<i32> {
+            0..=9
+        }
+
+        fn apply(&self, stage: &i64, step: i32) -> Option<i64> {
+            Some(stage - i64::from(step))
+        }
+
+        fn describe(&self, step: i32) -> String {
+            format!("{step} lower")
+        }
+    }
+
+    /// A game's own stage, which knows [`TunableStage::search`] alone.
+    struct Own(Tunable<i64>);
+
+    impl TunableStage for Own {
+        fn search(
+            &self,
+            settings: &BalanceSettings,
+            evaluate: &mut Evaluate<'_>,
+            should_stop: &mut dyn FnMut() -> bool,
+            apply: bool,
+        ) -> Result<Searched, String> {
+            self.0.search(settings, evaluate, should_stop, apply)
+        }
+    }
+
+    #[test]
+    fn a_stage_that_knows_no_early_stop_plays_whole_runs_for_the_same_answer() {
+        let tunable = || {
+            Tunable::new(
+                9_i64,
+                vec![Box::new(Lower) as Box<dyn Knob<i64>>],
+                Box::new(|&stage: &i64, _, seed, _| {
+                    let tried = shuyi_core::bots::playtest::Tried {
+                        seed,
+                        outcome: None,
+                        turns: 1,
+                        measures: [("won".to_owned(), i64::from(seed % 10 >= stage as u64))].into(),
+                    };
+                    Ok(PlayedTry::new(tried, 1))
+                }),
+                Box::new(|_: &i64| Ok(vec!["s.ron".to_owned()])),
+            )
+        };
+        let won = shuyi_core::bots::playtest::Condition::new("won").with_min(Some(1));
+        let checks = [Check::rate("a", vec![won], Band { min: 30, max: 60 })];
+        let settings = BalanceSettings::new(Tries::new(10)).with_quick(10);
+        let search = |stage: &dyn TunableStage| {
+            let mut beats = Vec::new();
+            let found = stage.search_beating(
+                &settings,
+                &mut |one, tries, beat| {
+                    beats.push(beat.is_some());
+                    let played: Result<Vec<_>, String> =
+                        tries.seeds().map(|s| Ok(one(0, s, 1)?.tried)).collect();
+                    let parts = vec![("a".to_owned(), played?)];
+                    shuyi_core::bots::playtest::judge(parts, &checks).map_err(|e| e.to_string())
+                },
+                &mut || false,
+                true,
+            );
+            (found.unwrap(), beats)
+        };
+        let (own, whole) = search(&Own(tunable()));
+        let (cut, told) = search(&tunable());
+        assert_eq!(own, cut);
+        assert_eq!(own.balanced.changes[0].step, 2);
+        assert_eq!(own.written, Some(Ok(vec!["s.ron".to_owned()])));
+        // 9 whole, 8 and 7 against the best so far, then 8 again is known.
+        assert_eq!(told, [false, true, true]);
+        assert_eq!(whole, [false; 3]);
+    }
 }
 
 #[cfg(test)]

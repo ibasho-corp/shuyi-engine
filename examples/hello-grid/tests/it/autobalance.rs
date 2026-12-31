@@ -5,6 +5,7 @@
 //! limit, and `--apply` writing the tuning found.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use hello_grid::Hello;
 use hello_grid::rules::{Stage, Tuning};
@@ -12,6 +13,7 @@ use hello_grid::tools::{
     BALANCE_FILE, ENTRANTS, HelloTools, autobalance_plan, balance, knobs, playtest_checks,
 };
 use shuyi::prelude::test::{BalanceSettings, Change, Entrant, Stop, Tries};
+use shuyi_cli::game::{Evaluate, EvaluateBeating, Searched, TunableStage};
 use shuyi_cli::prelude::{
     AutobalanceInput, AutobalanceOutput, AutobalancePlan, GameArg, GameLang, GameOption, GameTools,
     Script, Shot, autobalance,
@@ -205,4 +207,106 @@ fn apply_writes_the_tuning_found_to_balance_ron() {
         hello_grid::tools::balance_text(&read).unwrap_or_else(|e| panic!("{e}"))
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Hello, Grid's stage, counting the tries a search plays: `cut` as
+/// `autobalance` plays them, else each run whole, as a game's own
+/// [`TunableStage`] that knows only [`search`](TunableStage::search) has it.
+struct Counted {
+    stage: Box<dyn TunableStage>,
+    cut: bool,
+    tries: &'static AtomicU32,
+}
+
+impl TunableStage for Counted {
+    fn search(
+        &self,
+        settings: &BalanceSettings,
+        evaluate: &mut Evaluate<'_>,
+        should_stop: &mut dyn FnMut() -> bool,
+        apply: bool,
+    ) -> Result<Searched, String> {
+        self.stage.search(settings, evaluate, should_stop, apply)
+    }
+
+    fn search_beating(
+        &self,
+        settings: &BalanceSettings,
+        evaluate: &mut EvaluateBeating<'_>,
+        should_stop: &mut dyn FnMut() -> bool,
+        apply: bool,
+    ) -> Result<Searched, String> {
+        self.stage.search_beating(
+            settings,
+            &mut |one, tries, beat| {
+                let one = |entrant: usize, seed: u64, turns: u32| {
+                    self.tries.fetch_add(1, Ordering::Relaxed);
+                    one(entrant, seed, turns)
+                };
+                evaluate(&one, tries, beat.filter(|_| self.cut))
+            },
+            should_stop,
+            apply,
+        )
+    }
+}
+
+/// Hello, Grid's tools, their search [`Counted`].
+struct Counting {
+    cut: bool,
+    tries: &'static AtomicU32,
+}
+
+impl GameTools for Counting {
+    fn frame_options(&self) -> &[GameOption] {
+        HelloTools.frame_options()
+    }
+
+    fn frame(
+        &self,
+        options: &[GameArg],
+        script: &Script,
+        scale: Option<u32>,
+    ) -> Result<Shot, String> {
+        HelloTools.frame(options, script, scale)
+    }
+
+    fn lang(&self) -> Result<GameLang, String> {
+        HelloTools.lang()
+    }
+
+    fn autobalance_plan(
+        &self,
+        stage: Option<&str>,
+        input: &AutobalanceInput,
+    ) -> Result<AutobalancePlan, String> {
+        let mut plan = HelloTools.autobalance_plan(stage, input)?;
+        plan.stage = Box::new(Counted {
+            stage: plan.stage,
+            cut: self.cut,
+            tries: self.tries,
+        });
+        Ok(plan)
+    }
+}
+
+#[test]
+fn a_setting_that_cant_win_is_dropped_for_the_same_answer_in_fewer_tries() {
+    static WHOLE: AtomicU32 = AtomicU32::new(0);
+    static CUT: AtomicU32 = AtomicU32::new(0);
+    // On one thread, so no entrant plays only to keep a thread busy.
+    let input = input(|i| i.threads = Some(1));
+    let (whole, cut) = (
+        Counting {
+            cut: false,
+            tries: &WHOLE,
+        },
+        Counting {
+            cut: true,
+            tries: &CUT,
+        },
+    );
+    assert_eq!(found(&cut, &input), found(&whole, &input));
+    let tries = [&WHOLE, &CUT].map(|tries| tries.load(Ordering::Relaxed));
+    assert_eq!(tries, [360, 310]);
 }

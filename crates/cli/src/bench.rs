@@ -69,7 +69,7 @@ use crate::contract::session::{Session, measure_with_a_fake_clock, measured_star
 use crate::contract::target;
 use crate::frame_png::{self, Script};
 use crate::game::{GameArg, GameTools, check_start, code_of, is_unsupported};
-use crate::project::{FILE, Project};
+use crate::project::{FILE, GameProgram, Project};
 
 pub(crate) use report::Report;
 use report::{Budget, FrameCounts, Package, Run};
@@ -635,19 +635,7 @@ impl Built {
         if instructions {
             callgrind::check().map_err(|e| (codes::TOOLCHAIN, e))?;
         }
-        let mut args: Vec<String> = program.cargo_build_args();
-        let profile = [
-            "--profile".to_owned(),
-            PROFILE.to_owned(),
-            "--message-format=json-render-diagnostics".to_owned(),
-        ];
-        let config = [
-            format!("profile.{PROFILE}.inherits=\"release\""),
-            format!("profile.{PROFILE}.debug-assertions=true"),
-            format!("profile.{PROFILE}.strip=false"),
-        ];
-        let config = config.into_iter().flat_map(|c| ["--config".to_owned(), c]);
-        args.splice(1..1, profile.into_iter().chain(config));
+        let args = build_args(program);
         eprintln!("bench: building the game's tool program (profile {PROFILE})");
         let output = crate::cargo_command()
             .args(&args)
@@ -675,6 +663,29 @@ impl Built {
             instructions,
         })
     }
+}
+
+/// Cargo's arguments that build `program` with bench's own profile, in
+/// place of the one the project names: cargo takes one.
+fn build_args(program: &GameProgram) -> Vec<String> {
+    let program = GameProgram {
+        profile: None,
+        ..program.clone()
+    };
+    let mut args = program.cargo_build_args();
+    let profile = [
+        "--profile".to_owned(),
+        PROFILE.to_owned(),
+        "--message-format=json-render-diagnostics".to_owned(),
+    ];
+    let config = [
+        format!("profile.{PROFILE}.inherits=\"release\""),
+        format!("profile.{PROFILE}.debug-assertions=true"),
+        format!("profile.{PROFILE}.strip=false"),
+    ];
+    let config = config.into_iter().flat_map(|c| ["--config".to_owned(), c]);
+    args.splice(1..1, profile.into_iter().chain(config));
+    args
 }
 
 /// The program cargo built, from its JSON messages `stdout`: the last
