@@ -216,7 +216,7 @@ by `check` and `lang-status`.
   hand over both. Make one body with the two, `load`, `load_in` and `load_with`
   calling it; `reload` reads the languages with its kept formats.
 
-Size: 1,576 counted lines, the reader, its use and their tests are one change: a
+Size: 1,587 counted lines, the reader, its use and their tests are one change: a
 part alone would bake packs no game reads, or read packs no release bakes.
 
 Behaviour: shuyi-assets: a problem of a key in the source's screen text and in a pack's `ui.ron` or `data.ron` names its line (`xx/ui.ron:3: "a.one": …`, was `xx/ui.ron: "a.one": …`); the game quotes one whole in `crates/content/src/lang/data_tests.rs`.
