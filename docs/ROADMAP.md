@@ -1108,7 +1108,7 @@ is done.
 | Ticket | What |
 | ------ | ---- |
 | 3045 (done) | Saves that survive a power cut: flushed writes and the last good copy kept |
-| 2110 | Save migrations: an opt-in chain of typed steps from older versions (after 4316) |
+| 2110 (done) | Save migrations: an opt-in chain of typed steps from older versions (after 4316) |
 | 4344 | The engine's own records read their older versions, and one it can't read is kept aside (after 2110) |
 | 2111 (done) | Stamped records: the engine, the game and the content that made a record or a save |
 | 2228 (done) | `Bundle::versions`: every layer's copy of a file, for loaders that merge layers |
