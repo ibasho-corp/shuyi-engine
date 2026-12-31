@@ -16,8 +16,8 @@ this game builds with, read:
   (beside `crates/game`): no I/O, no clock, no floats, no randomness but
   a seeded `SimRng` in the state, and the state changes only through
   commands (`shuyi::core::TurnRules`), so the same seed and commands
-  always replay the same game. `shuyi add rules` adds the crate. Its
-  `AGENTS.md` has the fence; `shuyi-gates` says what each error wants.
+  always replay the same game. `shuyi add rules` adds the crate; its
+  `crates/rules/AGENTS.md` has the fence, `shuyi-gates` each fix.
 - Time a rule in turns or steps with `shuyi_core::timer` (`Countdown`,
   `Every`), never with `input.dt()`, which is for what only looks.
 - `crates/game` is everything else: the game's data (`files/`), its
