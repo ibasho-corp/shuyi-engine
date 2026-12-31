@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4596 — shuyi check-leaks looks for every private line in one pass over a file, with the same findings
@@ -74,13 +74,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On random texts and patterns, overlapping ones and one inside another among them, the new search gives exactly the slow answer's list.
-- [ ] The completion notes give the time before and after on the same two trees, and the made-up tree takes at most a third of it, or the notes say step 1 stopped the work.
-- [ ] Every existing test of `check_leaks` passes unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On random texts and patterns, overlapping ones and one inside another among them, the new search gives exactly the slow answer's list.
+- [x] The completion notes give the time before and after on the same two trees, and the made-up tree takes at most a third of it, or the notes say step 1 stopped the work.
+- [x] Every existing test of `check_leaks` passes unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -90,6 +90,34 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**Done.** `Sources::find` searches each line once for every short line and
+map row, with `aho-corasick` (MIT OR Unlicense; `shuyi-cli` alone, so no
+game gets bigger), built at the first search and dropped when a source is
+added. A run of words is a slice of one string of the text's words. The
+findings are the old ones: a property test holds `find` equal to the old
+loops, kept in the tests.
+
+**Timing.** `quotes` alone, `shuyi-cli` optimized as a game builds it
+(`opt-level = 2`), the same files before and after, 4 runs each, on
+Windows with other sessions building:
+
+| Tree | Before | After |
+| --- | --- | --- |
+| Made up: 20,000 files, 1.2 million lines, 500 short lines and rows | 18.1–30.5 s | 2.6–3.1 s, and 9.5 s on a first, cold run |
+| The game: 1,834 files, 1.18 million lines, 502 short lines and rows | 19.4–25.5 s | 2.2–4.2 s |
+
+An earlier, quieter run of the old loops took 14.7 s and 8.2–8.9 s, so
+step 1 did not stop the work. Of the made-up tree's time after, reading
+the files alone takes about 1.4 s. No threads: the largest repository at
+hand is under 5 s.
+
+A table of our own was not timed: `aho-corasick` met the bar.
+
+Book: none, the check finds and says what it did before
+
+Skills: none, no schema, template, format or problem code changed
+
+No guide changes: no direction, module or move. No break of the public
+API, and no behaviour changes.
+
+Follow-ups: none

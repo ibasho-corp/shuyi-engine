@@ -79,25 +79,23 @@ None.
   done, the private `.ron` files of `files/en/` are read as the private
   `en.ron` is, and the tracked ones count as public text; if not, nothing
   to do (3885 adds the folder here).
-- Two cheap losses in the code this touches: `run` calls `tracked` (`git
-  ls-files`) once, not twice, and `find` looks up each run of words as a
-  borrowed slice instead of 7 cloned strings.
+- A cheap loss in the code this touches: `run` calls `tracked` (`git
+  ls-files`) once, not twice.
 
 **What stays open, said in the skill:** a private line copied into the
 public `en.ron` itself is taken for public. The check can't tell a leak
 there from a string both files share. The printed count is what shows it.
 
-**Either order with 4596** (one pass over a file): if 4596 is done, the
-strings this ticket adds go into its pass, and its lookup of words is
-already borrowed; if not, nothing to do (4596 takes them into its pass).
+**From 4596 (done):** a file is searched in one pass, so a string added
+with `add_string` goes into it, and runs of words are already looked up
+without copying a word.
 
 **Out (do not do):**
 - A new default of `Leaks::text`: a game that sets its own list would
   replace it and lose `en.ron`.
 - The `csv` crate: `shuyi-cli` doesn't depend on it, and the reader stays
   about 30 lines.
-- An index over the private lines: 4596 does it, since a game's check with
-  the same loops takes 29 to 52 s. Threads neither.
+- An index over the private lines: 4596 did it. Threads neither.
 - The workflow half and its template test (4012 does it), and CI's log text
   (3784 does it).
 
@@ -119,11 +117,9 @@ already borrowed; if not, nothing to do (4596 takes them into its pass).
    dropped. A quote that is never closed is an error naming the file only,
    as a broken RON or JSON table is: read on, it would swallow the rest of
    the file into one cell.
-5. `numbered_words` gives the words and their lines as two lists, so
-   `find` can use `self.phrases.get(run)` on a `&[String]`.
-6. Replace "no private script or map" with the counts, or with "no private
+5. Replace "no private script or map" with the counts, or with "no private
    text" when there is none.
-7. Update the module's docs, the skill's §6 (*Packs and tables*) and the
+6. Update the module's docs, the skill's §6 (*Packs and tables*) and the
    book's paragraph on `check-leaks` in `targets-and-export.md`.
 
 ## Acceptance criteria
