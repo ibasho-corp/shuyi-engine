@@ -3,7 +3,7 @@
 //! window ([`ScaleMode::Fit`], ADR-0140), drawn at a whole scale into a
 //! texture that is then stretched to fill with linear filtering ("sharp
 //! bilinear": a pixel's edge blends over one window pixel at most). The buffer's items are drawn
-//! scaled, in the order they were added: `Under` ones after the cell
+//! scaled, as if in the order they were added (`order`): `Under` ones after the cell
 //! backgrounds, `Over` ones after the glyphs. A rectangle is a
 //! fill at its opacity; a sprite is part of an image's texture, or of a
 //! recoloured copy of it when the sprite is solid, dimmed or shaded,

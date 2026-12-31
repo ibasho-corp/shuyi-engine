@@ -23,15 +23,23 @@ use super::masks::Meet;
 use super::paint_choice;
 use crate::image_textures::Recolour;
 
+// Measured in the release profile on an Intel Core Ultra 9 275HX, native
+// and as WebAssembly in wasmtime (ADR-0301 has the table): with these, a
+// layer costs at most about 0.14 ms native and 0.27 ms as WebAssembly, for
+// 4,000 items that can't join.
+
 /// A square's side, in console pixels, doubled until the console has at
-/// most [`SQUARES`] of them.
+/// most [`SQUARES`] of them. At 8, the entries of a grid on a console 320
+/// wide touch each other's squares: 101 batches, against 5 at 4.
 const SQUARE: u32 = 4;
 /// The most squares a console is cut into: 1280 × 720 pixels by 4.
 const SQUARES: usize = 57_600;
 /// How many batches an item looks back over for one like it, the newest
-/// included.
+/// included. 48 saved two batches of 103 in a grid of unlike pictures, and
+/// made the worst layer half as slow again.
 const LOOK_BACK: usize = 32;
-/// The most squares a layer's items read and write.
+/// The most squares a layer's items take, each counted once an item: a
+/// grid of 48 entries that fills 1280 × 720 takes three quarters of it.
 const WORK: usize = 196_608;
 
 /// What an item is drawn from.
