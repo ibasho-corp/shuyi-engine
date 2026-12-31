@@ -1257,3 +1257,6 @@ fn entrant_line(played: &Played, width: usize) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod workflow;

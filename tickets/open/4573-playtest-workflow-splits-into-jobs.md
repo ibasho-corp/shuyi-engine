@@ -146,4 +146,4 @@ None.
 
 ## Progress
 
-- `--part` and `--merge` over several stages, with their tests: done. Next: the schemas, the workflow, the ADR (0299 is reserved), the docs.
+- `--part`, `--merge` over several stages, the schemas, the workflow with its scripts' tests, and the leak test's exception: done. Next: the ADR (0299 is reserved), the docs (contract, skill, book), the follow-up ticket for a real run, the gates.

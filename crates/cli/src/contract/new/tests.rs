@@ -1619,6 +1619,17 @@ const SEAL_STEP: &str = "Seal the package";
 /// The folder below the game's that holds the sealed files, and only them.
 const SEALED_DIR: &str = "/dist/sealed/";
 
+/// The one plain file a job with the private files may upload (ADR-0299
+/// §1): the report of a part of the playtest, by its exact path.
+const PART_REPORT: &str = "${{ runner.temp }}/playtest-part-${{ matrix.part }}.json";
+
+/// What the step that writes [`PART_REPORT`] runs: the playtest with
+/// `--part`, whose report holds no record of a try.
+const PART_REPORT_WRITTEN: [&str; 2] = [
+    "report=\"$RUNNER_TEMP/playtest-part-$PART.json\"\n",
+    " --part \"$PART/$JOBS\" --report \"$report\"'\n",
+];
+
 /// A workflow the test reads: the game it is in (its short name) or
 /// `engine`, its path there, and its YAML.
 struct Workflow {
@@ -1796,6 +1807,17 @@ fn uploads_sealed(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -
     !condition.is_empty() && only_sealed && sealed_first
 }
 
+/// Whether an upload takes the report of a playtest's part and nothing
+/// else, after the step that writes it.
+fn uploads_a_parts_report(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -> bool {
+    let path = text_of(step.get("with").and_then(|w| w.get("path")));
+    path == PART_REPORT
+        && earlier.last().is_some_and(|play| {
+            let run = text_of(play.get("run"));
+            PART_REPORT_WRITTEN.iter().all(|line| run.contains(line))
+        })
+}
+
 /// How one step of a job with the private files lets them out, if it does,
 /// after the job's `earlier` steps.
 fn step_leak(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -> Option<String> {
@@ -1826,11 +1848,13 @@ fn step_leak(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -> Opt
                 .split("||")
                 .map(str::trim)
                 .all(|c| c == NO_PRIVATE_FILES || UPLOAD_INPUTS.contains(&c));
-        return (!guarded && !uploads_sealed(step, earlier)).then(|| {
+        let kept =
+            guarded || uploads_sealed(step, earlier) || uploads_a_parts_report(step, earlier);
+        return (!kept).then(|| {
             format!(
                 "uploads an artifact, and its if: isn't {NO_PRIVATE_FILES} or one of \
-                 {UPLOAD_INPUTS:?}, nor does it take only what `{SEAL_STEP}` sealed: \
-                 `{condition}`"
+                 {UPLOAD_INPUTS:?}, nor does it take only what `{SEAL_STEP}` sealed, or \
+                 {PART_REPORT}, which the step before it wrote: `{condition}`"
             )
         });
     }
@@ -2145,6 +2169,40 @@ fn each_rule_on_a_job_with_the_private_files_refuses_its_leak() {
     assert_kept(
         "on: pull_request_target\njobs:\n  a:\n    steps:\n      - uses: actions/cache@v4\n",
     );
+}
+
+#[test]
+fn a_job_with_the_private_files_uploads_a_parts_report_and_nothing_beside_it() {
+    let play = "      - name: Play\n        run: |\n          \
+                report=\"$RUNNER_TEMP/playtest-part-$PART.json\"\n          \
+                eval \"$COMMAND\"' --part \"$PART/$JOBS\" --report \"$report\"'\n";
+    let upload = |path: &str| {
+        format!(
+            "      - name: Upload\n        uses: actions/upload-artifact@v7\n        \
+             with:\n          path: {path}\n"
+        )
+    };
+    let kept = upload(PART_REPORT);
+    assert_kept(&private_job("workflow_call", &format!("{play}{kept}")));
+    for path in [
+        // A second path, a glob, a folder, the program.
+        format!("|\n            {PART_REPORT}\n            target/release/tools"),
+        "${{ runner.temp }}/playtest-part-*.json".to_owned(),
+        "${{ runner.temp }}".to_owned(),
+        "${{ runner.temp }}/".to_owned(),
+        "target/release/tools".to_owned(),
+    ] {
+        let steps = format!("{play}{}", upload(&path));
+        assert_refused(&private_job("workflow_call", &steps), "uploads an artifact");
+    }
+    // The report of a whole run has each try's record, and a step after the
+    // play could write another file there.
+    let whole = play.replace(" --part \"$PART/$JOBS\"", "");
+    let between = format!("{play}      - run: cp target/release/tools \"$REPORT\"\n");
+    for before in ["", &whole, &between] {
+        let steps = format!("{before}{kept}");
+        assert_refused(&private_job("workflow_call", &steps), "uploads an artifact");
+    }
 }
 
 /// The grid game with private files.
