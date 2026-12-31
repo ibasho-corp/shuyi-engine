@@ -39,8 +39,8 @@ const FILE_NAME: &str = "sheet.ron";
 /// The pixels kept clear around each cut picture of a sheet read alone.
 const PADDING: u32 = 1;
 
-/// The padding at both of a page's edges.
-const MARGINS: u32 = 2 * PADDING;
+/// [`PADDING`] at both of a page's edges.
+const MARGINS: u32 = 2;
 
 /// Whether the file at `path` is a sheet's.
 pub(crate) fn is_sheet(path: &str) -> bool {

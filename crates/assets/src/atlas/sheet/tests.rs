@@ -469,6 +469,9 @@ impl Format for Named {
 fn a_page_holds_the_longest_picture_and_the_margins_round_it() {
     let sheet = "(image: \"sheet.png\", cell: (7, 7), names: [\"a\"])";
     assert_eq!(read(sheet, &marked(7, 7)).unwrap().page_size(), 16);
+    // 14 px and its two margins are exactly 16.
+    let exact = "(image: \"sheet.png\", cell: (14, 14), names: [\"a\"])";
+    assert_eq!(read(exact, &marked(14, 14)).unwrap().page_size(), 16);
     let format = SheetRon::new();
     assert_eq!(Format::extensions(&format), [] as [&str; 0]);
     assert_eq!(Format::file_names(&format), ["sheet.ron"]);
