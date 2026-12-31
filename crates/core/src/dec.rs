@@ -725,6 +725,7 @@ mod tests {
         total -= Cents::from_raw(55);
         total *= 3;
         assert_eq!(total, Cents::from_raw(600));
+        assert_eq!(total.raw(), 600);
         assert_eq!(total + total - total * 2, Cents::ZERO);
         assert!(Cents::MIN < Cents::default() && Cents::default() < Cents::MAX);
         assert_eq!(Cents::MAX + Cents::from_raw(1), Cents::MAX);
@@ -842,6 +843,42 @@ mod tests {
         // serde's own values take a newtype for any other value.
         assert_eq!(low.as_deref(), Ok("-7"));
         assert_eq!(high.as_deref(), Ok("7"));
+    }
+
+    #[test]
+    fn a_narrow_float_of_serde_itself_is_refused_too() {
+        use serde::de::value::{Error, F32Deserializer};
+        let read = read_text(F32Deserializer::<Error>::new(1.5)).map_err(|e| e.to_string());
+        assert!(
+            read.as_ref().is_err_and(|m| m.contains("quote it")),
+            "{read:?}"
+        );
+    }
+
+    #[test]
+    fn a_unit_is_as_far_below_zero_as_above_unless_it_says() {
+        #[derive(Debug, Clone, Copy)]
+        struct Margin(i64);
+        impl Scaled for Margin {
+            const DIGITS: u32 = 0;
+            const MAX_RAW: i64 = 5;
+            fn from_raw(raw: i64) -> Self {
+                Margin(raw)
+            }
+            fn raw(self) -> i64 {
+                self.0
+            }
+        }
+        assert_eq!(Margin::MIN_RAW, -5);
+        assert_eq!(Margin::parse_text("-5").map(Margin::raw), Ok(-5));
+        assert!(Margin::parse_text("-6").is_err());
+        assert!(Margin::parse_text("6").is_err());
+    }
+
+    #[test]
+    fn a_quoted_text_with_an_escape_is_left_quoted_to_be_refused() {
+        assert_eq!(unwrap_ron(r#""1\n""#), r#""1\n""#);
+        assert_eq!(unwrap_ron(r#""1""#), "1");
     }
 
     #[test]

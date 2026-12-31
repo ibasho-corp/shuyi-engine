@@ -192,6 +192,10 @@ mod tests {
     fn the_narrowest_and_the_widest_fraction() {
         assert_eq!(read::<0>("7").map(Fixed::raw), Ok(7));
         assert!(read::<0>("0.5").is_err());
+        // Both ends of the widest whole part.
+        assert_eq!(read::<0>("2147483647").map(Fixed::raw), Ok(i32::MAX));
+        assert_eq!(read::<0>("-2147483648").map(Fixed::raw), Ok(i32::MIN));
+        assert_eq!(write(Fixed::<8>::ZERO), "0");
         assert_eq!(write(Fixed::<0>::from_raw(-7)), "-7");
         let least = "0.000000000931322574615478515625";
         assert_eq!(write(Fixed::<30>::from_raw(1)), least);
