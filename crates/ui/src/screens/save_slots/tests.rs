@@ -428,7 +428,7 @@ fn another_painter_and_step_rate_are_taken() {
         });
     press(&mut s, &mut c, &[]);
     assert_eq!(s.view(&c).rows[1].played, "4:10");
-    assert!(painted(&s, &c).hits().is_empty());
+    assert_eq!(painted(&s, &c).hits(), []);
     s.uncovered(&mut c, None);
     assert_eq!(Screen::name(&s), "save_slots");
     let actions = Screen::actions(&s).unwrap();

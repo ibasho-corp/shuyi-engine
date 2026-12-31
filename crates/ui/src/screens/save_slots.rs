@@ -433,7 +433,7 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
                     SlotState::Saved(header) | SlotState::Migratable(header) => {
                         row.label = label_text(ctx, &header.label);
                         row.played = played_text(header.played_steps, self.steps_a_second);
-                        row.saved = header.saved_at.map(date_text).unwrap_or_default();
+                        row.saved = header.saved_at.map_or_else(String::new, date_text);
                     }
                     SlotState::Empty => row.label = say(ctx, "slots.empty", &[]),
                     SlotState::OtherVersion(_) => {
@@ -675,12 +675,11 @@ where
                 self.message = None;
                 answer = asking.ask.handle(action, &mut ctx.audio);
             }
-            let transition = match answer {
-                Some(answer) => self.answered(ctx, &asking, answer),
-                None => {
-                    self.asking = Some(asking);
-                    Transition::None
-                }
+            let transition = if let Some(answer) = answer {
+                self.answered(ctx, &asking, answer)
+            } else {
+                self.asking = Some(asking);
+                Transition::None
             };
             self.listed(ctx);
             return transition;

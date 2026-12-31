@@ -163,6 +163,9 @@ pub struct SlotRead<F> {
     pub older_header: bool,
 }
 
+/// A slot that holds a save, and its header as it reads.
+type Held = (Slot, Result<SlotHeader, SaveError>);
+
 /// The save slots of one profile, over the computer's storage.
 ///
 /// ```
@@ -251,7 +254,7 @@ impl<'a, F: SaveFormat + Serialize + DeserializeOwned> SaveSlots<'a, F> {
     }
 
     /// The slots that hold a save, each with its header as it reads.
-    fn saved(&self) -> Result<Vec<(Slot, Result<SlotHeader, SaveError>)>, StorageError> {
+    fn saved(&self) -> Result<Vec<Held>, StorageError> {
         let keys: BTreeSet<String> = self.storage.list()?.into_iter().collect();
         let held = self
             .slots()
