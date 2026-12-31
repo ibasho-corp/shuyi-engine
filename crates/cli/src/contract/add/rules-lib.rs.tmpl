@@ -1,0 +1,108 @@
+//! The game's rules, pure and deterministic over the engine's
+//! [`TurnRules`]. This first state only counts turns up to a goal: put your
+//! game's state, commands and events in its place, each change with a test.
+#![cfg_attr(not(test), deny(clippy::float_arithmetic))]
+
+use serde::{Deserialize, Serialize};
+use shuyi_core::prelude::TurnRules;
+
+/// The game's state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct State {
+    /// The turns taken.
+    pub turn: u32,
+    /// The turn that wins.
+    pub goal: u32,
+}
+
+impl State {
+    /// A new game, won at turn `goal`.
+    pub fn new(goal: u32) -> Self {
+        Self { turn: 0, goal }
+    }
+}
+
+/// What a player asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Command {
+    /// Lets one turn pass.
+    Wait,
+}
+
+/// What happened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Event {
+    /// A turn passed.
+    Turned,
+    /// The goal was reached.
+    Won,
+}
+
+/// Why a command was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// The game has ended.
+    Over,
+}
+
+/// How the game ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// The goal was reached.
+    Won,
+}
+
+impl TurnRules for State {
+    type Command = Command;
+    type Event = Event;
+    type Error = Refusal;
+    type Outcome = Outcome;
+
+    fn check(&self, _command: &Command) -> Result<(), Refusal> {
+        match self.outcome() {
+            Some(_) => Err(Refusal::Over),
+            None => Ok(()),
+        }
+    }
+
+    fn apply(&mut self, command: &Command) -> Result<Vec<Event>, Refusal> {
+        self.check(command)?;
+        self.turn += 1;
+        let mut events = vec![Event::Turned];
+        if self.outcome().is_some() {
+            events.push(Event::Won);
+        }
+        Ok(events)
+    }
+
+    fn legal_commands(&self) -> Vec<Command> {
+        match self.outcome() {
+            Some(_) => Vec::new(),
+            None => vec![Command::Wait],
+        }
+    }
+
+    fn outcome(&self) -> Option<Outcome> {
+        (self.turn >= self.goal).then_some(Outcome::Won)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_turn_wins_and_ends_the_game() {
+        let mut state = State::new(2);
+        assert_eq!(state.apply(&Command::Wait), Ok(vec![Event::Turned]));
+        assert_eq!(
+            state.apply(&Command::Wait),
+            Ok(vec![Event::Turned, Event::Won])
+        );
+        assert_eq!(state.outcome(), Some(Outcome::Won));
+        assert_eq!(state.apply(&Command::Wait), Err(Refusal::Over));
+        assert!(state.legal_commands().is_empty());
+    }
+}

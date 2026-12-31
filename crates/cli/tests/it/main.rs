@@ -26,6 +26,7 @@ mod modules;
 mod perspectives;
 mod preview;
 mod registry;
+mod rules;
 mod schemas;
 mod skills;
 mod targets;

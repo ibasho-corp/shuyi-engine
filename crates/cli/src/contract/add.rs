@@ -15,6 +15,11 @@
 //! Run twice, the second run changes nothing and says so (`changed:
 //! false`). A name that is no module of the engine fails with
 //! [`codes::UNKNOWN_MODULE`] and the names there are.
+//!
+//! `add rules` is no module: it gives a game without one its fenced rules
+//! crate, `crates/rules` (see the `rules` module).
+
+mod rules;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -40,7 +45,8 @@ pub const BESIDE: &str = "beside-its-alternatives";
 #[non_exhaustive]
 pub struct AddInput {
     /// The module, by its crate's name with or without `shuyi-`
-    /// (`physics` or `shuyi-physics`).
+    /// (`physics` or `shuyi-physics`), or `rules` for the game's rules
+    /// crate.
     pub module: String,
 }
 
@@ -61,12 +67,12 @@ impl AddInput {
 // without `..`.
 #[non_exhaustive]
 pub struct AddOutput {
-    /// The module's crate (`shuyi-physics`).
+    /// The module's crate (`shuyi-physics`), or `rules`.
     pub module: String,
-    /// Its feature of the `shuyi` crate (`physics`).
+    /// Its feature of the `shuyi` crate (`physics`); empty for `rules`.
     pub feature: String,
     /// Whether the game's `Cargo.toml` changed; `false` when the module
-    /// was on already.
+    /// was on already, or the rules crate there already.
     pub changed: bool,
     /// Where its skill was copied, from the game's folder; absent when
     /// none was (the limits say why).
@@ -82,10 +88,16 @@ pub struct AddOutput {
     pub install: Option<String>,
     /// The line for the game's `formats()`, when the module adds formats.
     pub formats: Option<String>,
+    /// The files `rules` wrote or edited, from the game's folder.
+    #[serde(default)]
+    pub written: Vec<String>,
 }
 
 /// `add` on the game of `project`, in the engine it builds with.
 pub fn add(project: &Project, input: &AddInput) -> Answer<AddOutput> {
+    if input.module == rules::NAME {
+        return answer(rules::add(&project.root));
+    }
     match catalog::engine_root(&project.root).and_then(|root| Catalog::read(&root)) {
         Ok(catalog) => add_in(&project.root, &catalog, input),
         Err(e) => Answer::failed(Op::Add, codes::ENGINE_DEPENDENCY, e),
@@ -94,7 +106,15 @@ pub fn add(project: &Project, input: &AddInput) -> Answer<AddOutput> {
 
 /// `add` on the game at `game`, with the engine's `catalog`.
 pub fn add_in(game: &Path, catalog: &Catalog, input: &AddInput) -> Answer<AddOutput> {
-    match added(game, catalog, input) {
+    if input.module == rules::NAME {
+        return answer(rules::add(game));
+    }
+    answer(added(game, catalog, input))
+}
+
+/// What `add` answers.
+fn answer(added: Result<(AddOutput, Vec<String>), (codes::Code, String)>) -> Answer<AddOutput> {
+    match added {
         Ok((output, limits)) => Answer::new(Op::Add, true, output, limits),
         Err((code, e)) => Answer::failed(Op::Add, code, e),
     }
@@ -219,6 +239,7 @@ fn added(
         beside,
         install,
         formats,
+        written: Vec::new(),
     };
     Ok((output, limits))
 }
@@ -229,7 +250,8 @@ pub fn usage(command: &str) -> String {
         "usage: {command} add <module> [--json]\n\n\
          Turns on a module of the game's engine (`physics` or `shuyi-physics`): its feature\n\
          of `shuyi` in Cargo.toml, its skill copied, what it is for. `{command} modules`\n\
-         lists them."
+         lists them. `{command} add rules` writes the fenced crates/rules into a game\n\
+         without one."
     )
 }
 
@@ -243,6 +265,17 @@ pub fn parse_args(args: &[String]) -> Result<AddInput, String> {
 
 /// What `add` did, for people.
 pub fn text(output: &AddOutput) -> String {
+    if output.module == rules::NAME {
+        if !output.changed {
+            return "add: crates/rules was there already: nothing changed\n".to_owned();
+        }
+        let mut out = format!("add: {}\n", output.about);
+        for path in &output.written {
+            // Writing to a `String` can't fail.
+            let _ = writeln!(out, "  {path}");
+        }
+        return out;
+    }
     let mut out = if output.changed {
         format!(
             "add: {} on (the feature `{}` of shuyi in Cargo.toml)\n",
