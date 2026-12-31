@@ -4154,7 +4154,8 @@ and it would hold the release for docs a game can do without.
   guides' planned directions, the genre packs, tier 2's kinds of game)
   starts once Shuyi Crew and Shuyi Studio are fully ready. Process
   investment is meant to pay off there: the line where it does is the
-  point where they are ready. **Narrowed by:** D-2026-12-21.3, D-2026-12-21.4, D-2026-12-31.7, D-2026-12-31.8.
+  point where they are ready. **Narrowed by:** D-2026-12-21.3,
+  D-2026-12-21.4, D-2026-12-31.3, D-2026-12-31.7, D-2026-12-31.8.
 - **The release drops 15 process blockers and the cookbook.**
   `D-2026-12-16.4` (releases) 2035, 2786, 3560, 3563, 3580, 3583, 3904,
   3907, 3916, 3934, 3935, 3936, 3937, 3938 and 3960 leave 2005's
@@ -4813,6 +4814,39 @@ What follows is the session's reading of Nick's reason, not their words: the
 renderer comes before the phone work, so that phones are tested once. 4817
 waits for 3332, after which the new web build is the default one. The tickets
 titled `Parked:` keep that title until Nick unparks them.
+
+## 2026-12-31: black and white art is finished in 0.2.0, and the games' other Playdate requests wait
+
+Source: Nick, asked under `D-2026-12-30.5` whether to finish 2245 (black and
+white art baked from color pictures), and move the six other open Playdate
+requests of the games to after 0.3.0. Nick first asked:
+
+> "how nearly done is it? how many tickets?"
+
+and, once told:
+
+> "fine finish the one ticket"
+
+**Rules:**
+
+- **2245 is finished, in 0.2.0.** `D-2026-12-31.1` (targets, releases)
+- **The games' six other open Playdate requests ship after 0.3.0.**
+  `D-2026-12-31.2` (targets, game, releases) They are 3078, 3091, 3290, 4646,
+  4807 and 4816.
+
+Nick's answer names only the one ticket. That the six others wait is the
+session's reading of it, from the question it answered.
+
+## 2026-12-31: the large number for idle games is unparked, for 0.2.0
+
+Source: Nick, asked whether to unpark 2798 (a large-number type and an idle
+example) for 0.2.0, which the session recommended because 3614, the idle
+template a game asked for, needs it:
+
+> "yes"
+
+**Rule:** `D-2026-12-31.3` (parking, releases) 2798 is unparked and is in
+0.2.0. The other genre work still waits, as `D-2026-12-16.3` says.
 
 ## 2026-12-31: what an outside review found goes in 0.3.0 and 0.4.0
 
