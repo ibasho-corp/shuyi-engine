@@ -1,6 +1,6 @@
 //! Which folder of the project the web build's `music` and `voice` are
 //! copied from: the one `export.beside` ships under that name, else the
-//! project's folder of that path (ticket 4811).
+//! project's folder of that path.
 
 use std::fs;
 use std::path::Path;

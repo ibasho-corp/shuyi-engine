@@ -136,11 +136,10 @@ Ship only what `check --target` passes.
      ```
 
      `music` and `voice` name folders of `.ogg` tracks and voice clips
-     copied beside the page, and `features` the package's features a
+     copied beside the page (a `beside` one first), and `features` the package's features a
      `--<feature>` flag turns on;
    - `crates/game/build.rs`, so the binary links with the page's JS
-     plugins (storage, controllers), which the page gives it when it
-     runs:
+     plugins (storage, controllers), which the page gives it:
 
      ```rust
      fn main() {
