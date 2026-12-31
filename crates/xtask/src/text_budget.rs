@@ -221,7 +221,9 @@ pub fn raises(file: &str, text: &str, base: &str, caps: &[Cap]) -> Vec<String> {
 }
 
 /// The comment lines of the first line of `text` that holds `needle`: the
-/// `//` lines right above it, and the one at its end.
+/// `//` lines right above it, and the one at its end. Both budget files keep a
+/// row on one line, so a comment past a row broken over several isn't read,
+/// and its raise fails.
 fn comment<'a>(text: &'a str, needle: &str) -> BTreeSet<&'a str> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let is_comment = |line: &&&str| line.starts_with("//");

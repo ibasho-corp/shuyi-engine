@@ -80,9 +80,8 @@ None.
   it" when the Learn sources' total bytes (the pages, and the files the
   copy scripts put into them) grew from the base to the head. As built: when
   the file the base's Learn makes, rendered by the same code, is smaller.
-  Zola doesn't build the base's site. Inside the
-  margin, such a PR fails, and names what to trim. The base's site is not
-  built.
+  Inside the margin, such a PR fails, and names what to trim. The base's site
+  is not built.
 - **A text over its cap that the PR shrank** passes with the warning, even
   if it is still over: trimming is never refused.
 - **Under a cap is no error.** `check-book` prints the lower number, as a
@@ -178,6 +177,9 @@ Deviations:
   at the base, so nothing asks which paths changed.
 - **`check-context`'s loose cap** (more than 5 % above its file) is a warning
   on every branch, as the Scope's *Under a cap is no error* says of all three.
+- **A raise's comment is read on a row of one line**, as both budget files
+  write theirs. CodeRabbit asked for rows over several lines too: there a raise
+  fails with what to write, and passes nothing it shouldn't.
 - **Two tests asserted the repository's own sizes**, so a race failed the
   `test` job of every PR too. They no longer do.
 
@@ -185,24 +187,9 @@ Inside the margin (380,000 to 400,000 bytes), a PR that adds to Learn now has
 to trim as much. 4412 leaves the file at about 393,000, so this holds for every
 such PR until 4413 replaces the cap with one for each topic.
 
-Size: 1,870 counted lines, the rule, its three callers and their tests land together: a check left on the old rule would still fail every PR after a race, and about 460 of the lines are the old rules taken out
+Size: 2,011 counted lines, the rule, its three callers and their tests land together: a check left on the old rule would still fail every PR after a race, and about 460 of the lines are the old rules taken out
 Guard: `text_budget`'s tests hold the function every text budget goes through, `a_race_over_a_cap_warns_on_main_and_fails_the_next_pr_that_grows_the_file`, `a_page_over_its_cap_fails_only_the_branch_that_grew_it` and `the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it` hold each check
 Book: none, the budgets are the repository's own checks, and no game sees them
 Skills: none, no schema, template, format or problem code changed
 Coordinated: none told, the conductor asked its workers to send no messages
 Follow-ups: none
-
-## Progress
-
-Delete this section before the push: the lint fails a done ticket that keeps one.
-
-- Done: PR #1240 is open, pushed once at c5d08424d. CodeRabbit reviewed it there: six inline threads, two findings in the summary (review 6571395507). Never request it again.
-- Done, committed and **not pushed**: the base's text is made by the same code instead of estimated. `text_budget::Tree` writes the base's folders to a temporary folder; `llms/growth.rs` (`learn_at`, `Weight`) renders Learn from it, and `context.rs` (`agents_before`) composes a game from its templates. Meant to settle context.rs:406 and 455-457 and growth.rs:53, 121-122, 139 and 148 together.
-- Done: book/tests.rs:948 was right. `book::run_on` takes the base, and the folder test gives `Base::Unknown`. The `llms`, `context`, `book` and `text_budget` tests also pass with `GITHUB_ACTIONS=true GITHUB_REF_NAME=main`.
-- Checked on this code: clippy of xtask clean, `cargo test -p xtask` with no failure. Not run since the change: `gates --fast`, the light checks, `xtask-process` (the build without `engine`), rustdoc, `llms --base` over a real site build.
-- Next: decide text_budget.rs:185 (comments around a RON row of several lines; both budget files keep one line per row today): a small fix with a test, or a reason. It has no thread.
-- Next: read ADR-0291, `usage.txt`, `site/README.md` and this ticket's Scope and Guard for words of the old estimate; correct `Size:` from `cargo xtask pr-size`.
-- Next: merge `origin/main`, run the checks above, put the new gates block and the new method in the PR's body, push once.
-- Next: answer each thread in one line ending `_🤖 Addressed by [Claude Code](https://claude.com/claude-code)_`, then resolve it. `target/t3989-threads.sh` prints the thread ids.
-- Next: wait for every check but `site`, delete the compiler output, hand back. Never merge, no auto-merge.
-- Learned: a local site build leaves ignored pages under `site/content/learn/` that fail the `imports` and `llms` tests; delete them after. `land --ack` wants a new id from `shuyi-crew charter`.
