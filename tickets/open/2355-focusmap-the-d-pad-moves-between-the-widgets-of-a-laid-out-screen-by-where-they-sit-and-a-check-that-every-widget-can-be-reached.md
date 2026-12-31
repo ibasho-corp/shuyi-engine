@@ -189,8 +189,6 @@ None.
 5. **`UiAction::dir`. From 2354 (done):** `UiAction::dir(self) ->
    Option<Dir>` exists in `crates/assets/src/keymap/action_set.rs`:
    use it.
-   **Either order with 3206:** if 3206 is done, `UiAction::dir`
-   exists: use it; if not, add it here (3206 then uses it).
 6. **The pointer. From 2405 (done):** `PointerInput`
    (`crates/ui/src/input/pointer.rs`), `WidgetKey` and `Hit`
    (`crates/ui/src/frame/hit.rs`), `Menu::keyed` and `Menu::point`

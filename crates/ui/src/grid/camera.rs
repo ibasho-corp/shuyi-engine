@@ -44,9 +44,12 @@ impl Camera {
 
 /// One axis of [`Camera::follow`].
 fn follow_axis(origin: i32, target: i32, map_len: u16, view: i32, margin: i32) -> i32 {
-    let margin = margin.clamp(0, (view - 1) / 2);
-    let lowest = target - (view - 1 - margin);
+    // A view of no tiles (a skin's in an area under one tile) puts the
+    // origin on the target, as `centered_on` does.
+    let view = view.max(0);
+    let margin = margin.clamp(0, ((view - 1) / 2).max(0));
     let highest = target - margin;
+    let lowest = (target - (view - 1 - margin)).min(highest);
     clamp_axis(origin.clamp(lowest, highest), map_len, view)
 }
 
@@ -193,12 +196,13 @@ mod tests {
             ox in -100..100i32, oy in -100..100i32,
             tx in 0..64i32, ty in 0..64i32,
             w in 1u16..65, h in 1u16..65, margin in 0..10i32,
-            view in (1..40i32, 1..40i32),
+            view in (0..40i32, 0..40i32),
         ) {
             let target = Pos::new(tx.min(i32::from(w) - 1), ty.min(i32::from(h) - 1));
             let mut c = cam(ox, oy);
             c.follow(target, w, h, view, margin);
-            prop_assert!(visible(target, c, view));
+            // A view with no tiles on an axis shows nothing.
+            prop_assert_eq!(visible(target, c, view), view.0 > 0 && view.1 > 0);
             for (o, len, view) in [(c.origin.x, w, view.0), (c.origin.y, h, view.1)] {
                 let len = i32::from(len);
                 if len > view {
