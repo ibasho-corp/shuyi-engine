@@ -100,7 +100,8 @@ impl Fixture {
         // The one list of the crates the site documents, by rustdoc name.
         put(&root, "site/data/api.toml", API_TOML_ROWS);
         let public = root.join("public");
-        for url in BUILT {
+        // And the pages outside Learn that its text links.
+        for url in BUILT.iter().chain(&["changelog/", "news/"]) {
             put(&public, &format!("{url}index.html"), "<!doctype html>\n");
         }
         Self { root, public }
@@ -117,35 +118,47 @@ impl Fixture {
     }
 
     fn run(&self) -> Outcome {
-        self.run_with(&self.options(), FULL_BUDGET_BYTES)
+        self.run_with(&self.options())
     }
 
-    fn run_with(&self, options: &Options, budget: usize) -> Outcome {
-        self.run_margin(options, budget, FULL_MARGIN_BYTES)
-    }
-
-    fn run_margin(&self, options: &Options, budget: usize, margin: usize) -> Outcome {
-        self.run_since(options, budget, margin, None)
-    }
-
-    /// On a branch from the Learn under `learn_before`, or with no base.
-    fn run_since(
-        &self,
-        options: &Options,
-        budget: usize,
-        margin: usize,
-        learn_before: Option<&Path>,
-    ) -> Outcome {
+    fn run_with(&self, options: &Options) -> Outcome {
         run(
             &self.root,
             options,
             &Env {
                 date: &fixed_date,
-                budget,
-                margin,
-                learn_before,
+                learn_before: None,
             },
         )
+    }
+
+    /// On a branch from the Learn under `before`.
+    fn run_since(&self, before: &Self) -> Outcome {
+        run(
+            &self.root,
+            &self.options(),
+            &Env {
+                date: &fixed_date,
+                learn_before: Some(&before.root),
+            },
+        )
+    }
+
+    fn replace(&self, file: &str, from: &str, to: &str) {
+        let text = fs::read_to_string(self.root.join(file)).unwrap();
+        assert!(text.contains(from), "{file}: {from}");
+        put(&self.root, file, &text.replace(from, to));
+    }
+
+    /// Adds a part `id` that holds `pages` to the fixture's.
+    fn add_part(&self, id: &str, pages: &[&str]) {
+        let path = self.root.join(parts::FILE);
+        let mut list = fs::read_to_string(&path).unwrap();
+        let _ = write!(
+            list,
+            "\n[[part]]\nid = \"{id}\"\ntitle = \"{id}\"\nanswers = \"What?\"\npages = {pages:?}\n"
+        );
+        fs::write(path, list).unwrap();
     }
 
     fn passes(&self) -> Outcome {
@@ -644,15 +657,6 @@ fn every_page_but_the_draft_has_its_twin() {
 fn sections_and_pages_go_by_weight_then_by_name() {
     let fixture = Fixture::new("order");
     fixture.passes();
-    let llms = fixture.read("llms.txt");
-    let at = |part: &str| {
-        llms.find(part)
-            .unwrap_or_else(|| panic!("no {part} in {llms}"))
-    };
-    assert!(at("## Learn") < at("## The book"));
-    assert!(at("## The book") < at("## The guide"));
-    assert!(at("[Start]") < at("[Later]"));
-    assert!(at("[Tips]") < at("[The map]"));
     let full = fixture.read("llms-full.txt");
     let titles: Vec<&str> = full.lines().filter(|line| line.starts_with("# ")).collect();
     assert_eq!(
@@ -710,7 +714,12 @@ fn the_api_links_name_each_shuyi_crate_by_rustdoc_s_folder() {
         "{:?}",
         outcome.notes
     );
-    let llms = fixture.read("llms.txt");
+    assert!(
+        fixture
+            .read("llms.txt")
+            .contains(&format!("({BASE}llms/api.md)"))
+    );
+    let llms = fixture.read("llms/api.md");
     for lib in ["shuyi", "shuyi_core", "shuyi_window"] {
         assert!(
             llms.contains(&format!("({BASE}api/{lib}/index.html)")),
@@ -802,62 +811,194 @@ fn llms_txt_lists_the_released_copies_newest_first() {
     assert!(!llms.contains("None yet"));
 }
 
-/// Past the budget, and inside its margin, `main` and a PR that adds
-/// nothing to Learn are warned, and a PR that adds a byte fails (tickets
-/// 2876 and 3989).
+/// The full file is a download, with no cap (ticket 4413).
 #[test]
-fn the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it() {
-    let fixture = Fixture::new("budget");
-    let noted = fixture.passes();
+fn a_full_file_over_400_000_bytes_passes() {
+    let fixture = Fixture::new("no-cap");
+    for n in 0..11 {
+        let page = format!("long-{n}");
+        put(
+            &fixture.root,
+            &format!("site/content/learn/guide/{page}.md"),
+            &format!("+++\ntitle = \"Long\"\n+++\n\n{}\n", "words ".repeat(6_200)),
+        );
+        let html = format!("learn/guide/{page}/index.html");
+        put(&fixture.public, &html, "");
+        fixture.add_part(&page, &[&format!("guide/{page}.md")]);
+    }
+    let outcome = fixture.passes();
+    assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
     let size = fixture.read("llms-full.txt").len();
+    assert!(size > 400_000, "{size}");
     assert!(has(
-        &noted.notes,
+        &outcome.notes,
         &format!("llms-full.txt: {size} bytes, about {} tokens", size / 4)
     ));
-    let margin = 10;
-    // The same Learn, and one with a page a byte shorter.
-    let same = Fixture::new("budget-same");
-    let shorter = Fixture::new("budget-shorter");
-    let start = "site/content/learn/book/start.md";
-    let text = fs::read_to_string(shorter.root.join(start)).unwrap();
-    put(&shorter.root, start, &text.replace("A garden:", "A garden"));
-    let run = |budget, before: Option<&Fixture>| {
-        let before = before.map(|fixture| fixture.root.as_path());
-        fixture.run_since(&fixture.options(), budget, margin, before)
+}
+
+/// Two PRs that each fit put the topic `start` a byte over its cap: `main`,
+/// and a PR that adds nothing to it or adds to another topic, are warned,
+/// and a PR that adds a byte or a section to it fails (tickets 3989 and
+/// 4413).
+#[test]
+fn a_topic_over_its_cap_fails_only_the_pr_that_grew_it() {
+    let learn = "site/content/learn";
+    let capped = |name: &str, edits: &[(&str, &str, &str)]| {
+        let fixture = Fixture::new(name);
+        fixture.replace(parts::FILE, "cap = 40_000", "cap = 1_038");
+        for (file, from, to) in edits {
+            fixture.replace(file, from, to);
+        }
+        fixture
     };
-    // At the margin: nothing to say, even to a PR that grew it.
-    let far = run(size + margin, Some(&shorter));
-    assert!(far.errors.is_empty() && far.warnings.is_empty(), "{far:?}");
-    let shown = thousands(size as u64);
-    for (budget, says) in [
-        (size + margin - 1, "9 under its budget of"),
-        (size, "0 under its budget of"),
-        (size - 954, "over its budget of"),
+    let (start, tips) = (
+        format!("{learn}/book/start.md"),
+        format!("{learn}/guide/tips.md"),
+    );
+    let fixture = capped("topic", &[]);
+    let same = capped("topic-same", &[]);
+    let other = capped("topic-other", &[(&tips, "page short", "page")]);
+    let over = "llms/start.md is 1,039 bytes, over its cap of 1,038 (`cap` in \
+                site/data/doc-parts.toml)";
+    for left in [
+        fixture.run(),
+        fixture.run_since(&same),
+        fixture.run_since(&other),
     ] {
-        for before in [None, Some(&same)] {
-            let left = run(budget, before);
-            assert!(left.errors.is_empty(), "{left:?}");
-            assert_eq!(left.warnings.len(), 1, "{left:?}");
-            assert!(left.warnings[0].contains(says), "{left:?}");
-        }
-        let grew = run(budget, Some(&shorter));
-        assert!(grew.warnings.is_empty(), "{grew:?}");
-        assert_eq!(grew.errors.len(), 1, "{grew:?}");
-        for part in [
-            &format!("llms-full.txt is {shown} bytes"),
-            says,
-            &thousands(budget as u64),
-            &format!("it was {} bytes", thousands(size as u64 - 1)),
-            "this branch grew site/content/learn/book/start.md by 1",
-        ] {
-            assert!(grew.errors[0].contains(part), "{part}: {grew:?}");
-        }
+        assert!(left.errors.is_empty(), "{left:?}");
+        assert_eq!(left.warnings.len(), 1, "{left:?}");
+        assert!(left.warnings[0].starts_with(over), "{left:?}");
     }
+    let shorter = capped("topic-shorter", &[(&start, "A garden:", "A garden")]);
+    let moved = capped(
+        "topic-moved",
+        &[
+            (parts::FILE, ", \"book/later.md\"]", "]"),
+            (
+                parts::FILE,
+                "[\"book/later.md#the-rows\"",
+                "[\"book/later.md\"",
+            ),
+        ],
+    );
+    for (before, grew) in [
+        (
+            &shorter,
+            "this branch grew site/content/learn/book/start.md by 1.",
+        ),
+        (
+            &moved,
+            "this branch grew site/content/learn/book/later.md by ",
+        ),
+    ] {
+        let outcome = fixture.run_since(before);
+        assert!(outcome.warnings.is_empty(), "{outcome:?}");
+        assert_eq!(outcome.errors.len(), 1, "{outcome:?}");
+        assert!(outcome.errors[0].starts_with(over), "{outcome:?}");
+        assert!(outcome.errors[0].contains(grew), "{outcome:?}");
+    }
+    // The branch that adds the topics is held to every cap.
+    fs::remove_file(same.root.join(parts::FILE)).unwrap();
+    let first = fixture.run_since(&same);
+    assert_eq!(first.errors.len(), 1, "{first:?}");
 }
 
 #[test]
-fn the_margin_is_under_the_budget() {
-    const { assert!(FULL_MARGIN_BYTES < FULL_BUDGET_BYTES / 10) };
+fn an_llms_txt_over_its_budget_fails_only_the_pr_that_grew_it() {
+    let fixture = Fixture::new("index");
+    let before = Fixture::new("index-before");
+    fixture.passes();
+    let size = fixture.read("llms.txt").len();
+    let header = fs::read_to_string(fixture.root.join(HEADER)).unwrap();
+    let pad = |fixture: &Fixture, bytes: usize| {
+        let text = format!("{}\n\n{}", header.trim_end(), "a".repeat(bytes));
+        put(&fixture.root, HEADER, &text);
+    };
+    let fits = INDEX_BUDGET_BYTES - size - 2;
+    pad(&fixture, fits);
+    pad(&before, fits);
+    let outcome = fixture.passes();
+    assert!(outcome.warnings.is_empty(), "{outcome:?}");
+    assert_eq!(fixture.read("llms.txt").len(), INDEX_BUDGET_BYTES);
+
+    pad(&fixture, fits + 1);
+    let over = "llms.txt is 10,001 bytes, over its cap of 10,000";
+    let outcome = fixture.passes();
+    assert_eq!(outcome.warnings.len(), 1, "{outcome:?}");
+    assert!(outcome.warnings[0].starts_with(over), "{outcome:?}");
+    let grew = fixture.run_since(&before);
+    assert_eq!(grew.errors.len(), 1, "{grew:?}");
+    assert!(grew.errors[0].starts_with(over), "{grew:?}");
+    let named = "this branch grew site/llms-header.md by 1.";
+    assert!(grew.errors[0].contains(named), "{grew:?}");
+    pad(&before, fits + 1);
+    let left = fixture.run_since(&before);
+    assert!(left.errors.is_empty(), "{left:?}");
+    assert_eq!(left.warnings.len(), 1, "{left:?}");
+}
+
+/// A new page of Learn asks for its part, by the file to edit.
+#[test]
+fn a_new_page_in_no_part_fails_naming_the_list() {
+    let fixture = Fixture::new("no-part");
+    put(
+        &fixture.root,
+        "site/content/learn/guide/new.md",
+        "+++\ntitle = \"New\"\n+++\n\nA page.\n",
+    );
+    put(&fixture.public, "learn/guide/new/index.html", "");
+    let outcome = fixture.run();
+    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+    assert!(
+        outcome.errors[0].starts_with("site/data/doc-parts.toml: no part has `guide/new.md`"),
+        "{:?}",
+        outcome.errors
+    );
+    // The full file alone reads no parts.
+    let options = Options {
+        dir: fixture.root.join("out"),
+        full_only: true,
+        ..fixture.options()
+    };
+    let outcome = fixture.run_with(&options);
+    assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+    fixture.add_part("new", &["guide/new.md"]);
+    fixture.passes();
+    assert!(fixture.read("llms/new.md").contains("A page."));
+
+    fs::remove_file(fixture.root.join(parts::FILE)).unwrap();
+    let outcome = fixture.run();
+    assert!(
+        has(&outcome.errors, "site/data/doc-parts.toml: "),
+        "{:?}",
+        outcome.errors
+    );
+}
+
+#[test]
+fn the_fixture_s_part() {
+    let fixture = Fixture::new("part");
+    fixture.passes();
+    insta::assert_snapshot!("part-guide", fixture.read("llms/guide.md"));
+}
+
+/// A part's links are checked, by its own name.
+#[test]
+fn a_part_s_broken_link_fails_naming_the_part() {
+    let fixture = Fixture::new("part-links");
+    put(
+        &fixture.root,
+        "site/content/learn/guide/tips.md",
+        "+++\ntitle = \"Tips\"\n+++\n\nSee [nothing](/gone/).\n",
+    );
+    let outcome = fixture.run();
+    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+    assert!(
+        outcome.errors[0].starts_with("llms/guide.md:")
+            && outcome.errors[0].contains("/gone/ names no file"),
+        "{:?}",
+        outcome.errors
+    );
 }
 
 #[test]
@@ -865,7 +1006,9 @@ fn a_page_zola_didnt_build_fails() {
     let fixture = Fixture::new("unbuilt");
     fs::remove_file(fixture.public.join("learn/guide/tips/index.html")).unwrap();
     let outcome = fixture.run();
-    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+    // And the map's link to it, in its topic.
+    assert_eq!(outcome.errors.len(), 2, "{:?}", outcome.errors);
+    assert!(has(&outcome.errors, "llms/guide.md:"));
     assert!(
         outcome.errors[0].starts_with(
             "site/content/learn/guide/tips.md:1: Zola built no /learn/guide/tips/index.html"
@@ -933,7 +1076,14 @@ fn a_broken_llms_txt_link_fails_on_its_line() {
         dirs: &["api/"],
         api_libs: &["shuyi"],
     };
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &unbuilt);
+    let errors = check_links(
+        "llms.txt",
+        &llms,
+        &facts,
+        &fixture.root,
+        &fixture.public,
+        &unbuilt,
+    );
     assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
         errors[0].starts_with(&format!(
@@ -950,7 +1100,14 @@ fn a_broken_llms_txt_link_fails_on_its_line() {
         dirs: &[],
         api_libs: &["shuyi"],
     };
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &built);
+    let errors = check_links(
+        "llms.txt",
+        &llms,
+        &facts,
+        &fixture.root,
+        &fixture.public,
+        &built,
+    );
     assert!(has(&errors, "llms.txt:5: "), "{errors:?}");
 }
 
@@ -975,7 +1132,14 @@ fn an_api_link_to_a_crate_of_no_row_fails_without_the_api_folder() {
         dirs: &["api/", "changes/"],
         api_libs: &["shuyi", "shuyi_core"],
     };
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &unbuilt);
+    let errors = check_links(
+        "llms.txt",
+        &llms,
+        &facts,
+        &fixture.root,
+        &fixture.public,
+        &unbuilt,
+    );
     assert_eq!(errors.len(), 3, "{errors:?}");
     assert!(
         errors[0].starts_with(&format!(
@@ -1008,7 +1172,7 @@ fn a_published_crate_with_no_row_fails_and_an_unpublished_one_passes() {
         full_only: true,
         ..fixture.options()
     };
-    let outcome = fixture.run_with(&options, FULL_BUDGET_BYTES);
+    let outcome = fixture.run_with(&options);
     assert_eq!(outcome.errors, [missing]);
 
     // A row naming no package is named, by `llms` and its list alike.
@@ -1034,7 +1198,7 @@ fn full_only_writes_llms_full_txt_alone() {
     };
     // No Zola output: nothing reads it.
     fs::remove_dir_all(&fixture.public).unwrap();
-    let outcome = fixture.run_with(&options, FULL_BUDGET_BYTES);
+    let outcome = fixture.run_with(&options);
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
     let written: Vec<String> = fs::read_dir(&out)
         .unwrap()
@@ -1056,8 +1220,6 @@ fn a_commit_with_no_date_fails() {
         &fixture.options(),
         &Env {
             date: &|commit: &str| Err(format!("no commit {commit}")),
-            budget: FULL_BUDGET_BYTES,
-            margin: FULL_MARGIN_BYTES,
             learn_before: None,
         },
     );
@@ -1261,10 +1423,17 @@ fn a_project_has_its_twins_and_lines_but_stays_out_of_the_full_file() {
     let fixture = with_project("project");
     fixture.passes();
     let llms = fixture.read("llms.txt");
-    assert!(llms.contains("learn/book/box-pusher/index.md"), "{llms}");
     assert!(
-        llms.contains("learn/book/box-pusher/01-new/index.md"),
+        llms.contains("learn/book/box-pusher/index.md), the list of its 1 pages\n"),
         "{llms}"
+    );
+    assert!(!llms.contains("01-new"), "{llms}");
+    let project = fixture.read("learn/book/box-pusher/index.md");
+    assert!(
+        project.ends_with(&format!(
+            "From nothing.\n\n## Its pages\n\n- [A new game]({BASE}learn/book/box-pusher/01-new/index.md)\n"
+        )),
+        "{project}"
     );
     let full = fixture.read("llms-full.txt");
     assert!(!full.contains("First steps."), "{full}");
@@ -1291,10 +1460,10 @@ fn a_how_to_page_keeps_its_twin_and_is_out_of_the_full_file() {
     put(&fixture.public, "learn/how-to/index.html", "");
     put(&fixture.public, "learn/how-to/shuyi-input/index.html", "");
     fixture.passes();
-    let llms = fixture.read("llms.txt");
+    let list = fixture.read("learn/how-to/index.md");
     assert!(
-        llms.contains(&format!("{BASE}learn/how-to/shuyi-input/index.md")),
-        "{llms}"
+        list.contains(&format!("{BASE}learn/how-to/shuyi-input/index.md")),
+        "{list}"
     );
     assert!(
         fixture
@@ -1314,7 +1483,7 @@ fn with_lookup(name: &str) -> Fixture {
     put(
         &fixture.root,
         "site/content/learn/guide/codes/_index.md",
-        "+++\ntitle = \"Codes\"\nweight = 30\nsort_by = \"weight\"\n\n[extra]\nlookup = true\n+++\n\nEach code's page.\n",
+        "+++\ntitle = \"Codes\"\ndescription = \"By name.\"\nweight = 30\nsort_by = \"weight\"\n\n[extra]\nlookup = true\n+++\n\nEach code's page.\n",
     );
     put(
         &fixture.root,
@@ -1324,7 +1493,7 @@ fn with_lookup(name: &str) -> Fixture {
     put(
         &fixture.root,
         "site/content/learn/guide/codes/sh0001.md",
-        "+++\ntitle = \"SH0001: the first\"\nweight = 1\n+++\n\nWhat the first means.\n",
+        "+++\ntitle = \"SH0001: the first\"\ndescription = \"It comes first.\"\nweight = 1\n+++\n\nWhat the first means.\n",
     );
     for url in ["codes/", "codes/sh0001/", "codes/sh0002/"] {
         put(&fixture.public, &format!("learn/guide/{url}index.html"), "");
@@ -1336,14 +1505,14 @@ fn with_lookup(name: &str) -> Fixture {
 fn a_lookup_sections_pages_are_listed_in_the_full_file_not_held() {
     let fixture = with_lookup("lookup");
     fixture.passes();
-    // Each page keeps its twin and its line in llms.txt.
+    // Each page keeps its twin, and its line in its section's.
+    insta::assert_snapshot!("list-codes", fixture.read("learn/guide/codes/index.md"));
     let llms = fixture.read("llms.txt");
-    for code in ["sh0001", "sh0002"] {
-        assert!(
-            llms.contains(&format!("{BASE}learn/guide/codes/{code}/index.md")),
-            "{llms}"
-        );
-    }
+    assert!(
+        llms.contains("learn/guide/codes/index.md), the list of its 2 pages: By name.\n"),
+        "{llms}"
+    );
+    assert!(!llms.contains("sh0001"), "{llms}");
     assert!(
         fixture
             .read("learn/guide/codes/sh0001/index.md")
@@ -1477,7 +1646,17 @@ fn a_page_for_a_newcomer_to_programming_stays_out_of_the_full_file() {
             "",
         );
     }
+    fixture.add_part("engine", &["book/engine.md"]);
     fixture.passes();
+    // In no topic and no list, it keeps its line in llms.txt.
+    let llms = fixture.read("llms.txt");
+    assert!(
+        llms.contains(&format!(
+            "- [before.md]({BASE}learn/book/before/index.md)\n"
+        )),
+        "{llms}"
+    );
+    assert!(!llms.contains("book/engine/index.md"), "{llms}");
     assert!(
         fixture
             .read("learn/book/before/index.md")
@@ -1498,6 +1677,7 @@ fn with_marks(name: &str) -> Fixture {
         "+++\ntitle = \"Marked\"\n+++\n\nFor everyone.\n\n{% newcomer(to=\"programming\", topic=\"a file\") %}\nA file holds text.\n{% end %}\n\n{% newcomer(to=\"rust\", topic=\"`struct`\") %}\nA `struct` holds fields:\n\n{{ snippet(file=\"src/garden.rs\", anchor=\"rows\") }}\n{% end %}\n\n{% newcomer(to=\"games\", topic=\"a frame\") %}\nA game draws a frame many times a second.\n{% end %}\n\n{% newcomer(to=\"shuyi\", topic=\"a screen\") %}\nA screen draws the game.\n{% end %}\n\nThe end.\n",
     );
     put(&fixture.public, "learn/book/marked/index.html", "");
+    fixture.add_part("marked", &["book/marked.md"]);
     fixture
 }
 
@@ -1557,6 +1737,7 @@ fn with_new_to(name: &str, extra: &str) -> Fixture {
         ),
     );
     put(&fixture.public, "learn/book/words/index.html", "");
+    fixture.add_part("words", &["book/words.md"]);
     fixture
 }
 
@@ -1655,6 +1836,7 @@ fn a_new_to_table_in_a_marked_passage_is_filtered_before_it_is_quoted() {
         "+++\ntitle = \"Words\"\n+++\n\nEvery word.\n\n{% newcomer(to=\"shuyi\", topic=\"words\") %}\n| Word | New to |\n| ---- | ------ |\n| Screen | Shuyi |\n| Linker | Rust |\n{% end %}\n\nThe end.\n",
     );
     put(&fixture.public, "learn/book/words/index.html", "");
+    fixture.add_part("words", &["book/words.md"]);
     fixture.passes();
     let full = fixture.read("llms-full.txt");
     assert!(full.contains("> | Screen | Shuyi |"), "{full}");
@@ -1676,6 +1858,7 @@ fn with_checks(name: &str) -> Fixture {
         "+++\ntitle = \"Checked\"\n+++\n\nText.\n\n## Check yourself\n\n{% check() %}\nWhat does `apply` do with a refused command?\n\n- [ ] It panics. — Nothing stops ([refusals](#refusals)).\n- [x] It returns the refusal. — The state is untouched.\n{% end %}\n\n{% check(to=\"rust\") %}\nWhat does `?` do?\n\n- [x] It returns an `Err` early. — That is its job.\n- [ ] It ignores the error. — `let _ =` does that.\n{% end %}\n",
     );
     put(&fixture.public, "learn/book/checked/index.html", "");
+    fixture.add_part("checked", &["book/checked.md"]);
     fixture
 }
 
@@ -1719,6 +1902,7 @@ fn an_exercise_is_its_task_where_it_is_done_and_its_hint_in_the_twin() {
          Hint: Red is `#ff0000`.\n{% end %}\n",
     );
     put(&fixture.public, "learn/book/exercised/index.html", "");
+    fixture.add_part("exercised", &["book/exercised.md"]);
     fixture.passes();
     let twin = fixture.read("learn/book/exercised/index.md");
     assert!(

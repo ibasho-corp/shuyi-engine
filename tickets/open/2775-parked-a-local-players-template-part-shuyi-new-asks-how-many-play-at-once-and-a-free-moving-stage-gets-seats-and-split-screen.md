@@ -33,7 +33,7 @@ written, not copied by hand from the example.
 
 Kinds of game that use it: any top-down free-moving game for two to
 four local players (arena, racing seen from above, co-op shooters), and
-platformers through `stage-side-view` (the clause with 1127 below).
+platformers through `stage-side-view` (the clause with 3618 below).
 
 The stage it extends, `stage-top-down`, is 3610's. The sprint of
 2026-12-15 moved it there from 1122.
@@ -81,10 +81,10 @@ None. Unparking is Nick's call, as for every parked ticket.
   `templates/shuyi-default/local-players/shared/`): seats and
   per-seat input as above, one view whose camera follows the middle of
   the seats' movers, no split, and its Harness test.
-- **Either order with 1127:** if 1127 is done, the `when` of both parts
+- **Either order with 3618:** if 3618 is done, the `when` of both parts
   also holds on a `stage-side-view` stage, and a test makes a two-player
   side-view game and runs its Harness test. If not, nothing to do here
-  (1127 does it, its clause says so).
+  (3618 does it, its clause says so).
 - **Docs**: the wizard's page and the templates' page in `docs/` (what
   the `document` skill says), and the line in the `shuyi-stage-field`
   skill's split-screen section that `shuyi new` writes it.
@@ -104,7 +104,7 @@ None. Unparking is Nick's call, as for every parked ticket.
    (2774).
 2. Add the concern to the catalog.
 3. Write the two parts from the example's code, with their tests.
-4. The either-order part for 1127.
+4. The either-order part for 3618.
 5. Docs and the skill line.
 6. Run the gates.
 

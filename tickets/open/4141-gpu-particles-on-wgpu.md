@@ -14,6 +14,8 @@ completed:
 
 # 4141 — Particles on the GPU
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): the rest of the 2D effects is in this release, built on the new renderer.
+
 ## Context
 
 From the game-vocabulary list of 2026-12-13 (`docs/ROADMAP.md`, *A
