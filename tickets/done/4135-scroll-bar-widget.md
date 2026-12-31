@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4135 — A scroll bar widget
@@ -159,19 +159,19 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a list of 100 rows with 10 shown, a click on the down arrow makes the first row 1; a click on the track below the thumb makes it 10; a drag of the thumb to the track's last cell makes it 90.
-- [ ] While `total - shown >= track - thumb_len`, a drag to any cell the
+- [x] On a list of 100 rows with 10 shown, a click on the down arrow makes the first row 1; a click on the track below the thumb makes it 10; a drag of the thumb to the track's last cell makes it 90.
+- [x] While `total - shown >= track - thumb_len`, a drag to any cell the
       thumb can start at paints the thumb at that cell; a first row of 0
       paints it at the track's top and one of `total - shown` at its end
       (a property test).
-- [ ] The first row never goes below 0 nor above `total - shown` by any click, drag or wheel (a property test).
-- [ ] A list whose rows all show paints a track alone and ignores clicks on it.
-- [ ] The thumb is one cell long at least on a list of 10,000 rows.
-- [ ] The list's keys and focus behave as before beside a bar (an existing list's Harness test passes with a bar added).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The first row never goes below 0 nor above `total - shown` by any click, drag or wheel (a property test).
+- [x] A list whose rows all show paints a track alone and ignores clicks on it.
+- [x] The thumb is one cell long at least on a list of 10,000 rows.
+- [x] The list's keys and focus behave as before beside a bar (an existing list's Harness test passes with a bar added).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -184,6 +184,18 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `ScrollBar`, `ScrollBarView` and `ScrollPart` in `widgets/scroll_bar.rs`,
+  with its glyph painter and widget contract. `ScrollPart` and
+  `ScrollBarView::hit` are beyond the Scope, so that a skin of a game's own
+  can record the bar's hit areas.
+- `view` takes the column's height, which the thumb's place depends on. A
+  column under 3 cells is a track alone. A hit's item carries the part and
+  the track's length, which a drag needs.
+- A thumb pressed and not moved moves nothing. A drag to the track's end
+  always reaches the last row.
+- 3233, 3234 and 4131 are not done: the thumb follows the held press, and
+  `ScrollPanel` and `SlotGrid` offer the bar when they land.
+- The chapter gains one paragraph, kept short for `llms-full.txt`'s budget.
+- Skills: no change; no schema, template, format or problem code changed.
+
+Follow-ups: none

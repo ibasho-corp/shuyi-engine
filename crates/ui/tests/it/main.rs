@@ -30,6 +30,7 @@ mod run_screens;
 mod scene_camera;
 mod screens;
 mod scripts;
+mod scroll_bar;
 mod secondary_click;
 mod sessions;
 mod shake_flash;

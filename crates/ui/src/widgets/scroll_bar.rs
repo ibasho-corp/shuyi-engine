@@ -51,13 +51,7 @@ pub enum ScrollPart {
 }
 
 impl ScrollPart {
-    const ALL: [Self; 5] = [
-        Self::Up,
-        Self::Above,
-        Self::Thumb,
-        Self::Below,
-        Self::Down,
-    ];
+    const ALL: [Self; 5] = [Self::Up, Self::Above, Self::Thumb, Self::Below, Self::Down];
     /// The low bits of a hit's item that say the part; the rest is the
     /// track's length, which a drag needs.
     const BITS: u32 = 3;
