@@ -14,6 +14,8 @@ completed:
 
 # 3788 — New-only answers by default, and two fewer tools
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It is with 3789 and 4068: what the MCP server costs an agent to use.
+
 ## Context
 
 The harness audit of 2026-12-13 (see 3945's Context), on the `shuyi`
