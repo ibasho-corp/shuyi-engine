@@ -64,7 +64,9 @@ Japanese), its units of time.
 - `text::fill` and `Message::format`, which know a language only by its
   tag, write a style as English does; `Ctx` and `Message::format_by` write
   it as the language does.
-- The pack format's version goes up (34).
+- The pack format's version goes up, to 35. There is no 34: it is the byte
+  of `"`, and an export's search for packs (ADR-0070) read a program's text
+  `"SHUYIPAK"` as one of that version.
 
 ## Alternatives considered
 

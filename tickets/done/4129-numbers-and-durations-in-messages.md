@@ -176,6 +176,10 @@ has them.
 
 - `numbers.ron` is a file of its own beside `lang.ron`, the source's folder
   too, as the source has no `lang.ron`.
+- The pack format goes from 33 to 35. 34 is the byte of `"`, and the export's
+  search for packs in a program took its text `"SHUYIPAK"` for a pack of
+  that version and refused every export, which CI found. The gate is as
+  strict as before.
 - A bad `numbers.ron` value (an empty suffix, a group mark that is the
   decimal mark) is an error of the file, with no line.
 - The game's data text of a source that isn't English isn't checked for its
@@ -213,7 +217,7 @@ between, a space before `%`). No table was copied, CLDR's among them.
   Both add to the book's page *Assets and formats*, which is at its cap.
 - #1237 (3257, a language picker) shares `ctx.rs` and the `shuyi-screen`
   skill, in other places: text only.
-- Any other PR that raises `pack::VERSION` to 34: the second takes 35, and
+- Any other PR that raises `pack::VERSION`: it takes 36, never 34, and
   blesses the pack's snapshots.
 
 2798 (parked) now says that `BigNum` becomes an `Arg` of this path, and the
@@ -221,17 +225,17 @@ idle guide says how to show a number.
 
 Size: 2,400 counted lines, not split: the code past the split point (the duration) was finished and tested with the rest, over the same formatter and file (1,036 lines are tests)
 
-Breaking: shuyi-assets: pack format `VERSION` 34 (a language pack's binary form holds how it writes numbers): a game bakes its packs again; a version 33 pack is refused.
+Breaking: shuyi-assets: pack format `VERSION` 35 (a language pack's binary form holds how it writes numbers): a game bakes its packs again; a version 33 pack is refused.
 
 ```migration
 since: 0.1.1
-what: The pack format is version 34 (a language pack holds how it writes numbers), so a pack baked before is refused.
+what: The pack format is version 35 (a language pack holds how it writes numbers), so a pack baked before is refused.
 old: pack format version 33
-new: pack format version 34
+new: pack format version 35
 before: |
   cargo shuyi bake   # a pack of version 33
 after: |
-  cargo shuyi bake   # bake again: a pack of version 34
+  cargo shuyi bake   # bake again: a pack of version 35
 ```
 
 Breaking: shuyi-assets: golden value `language pack: lang-pack`: a game whose golden table holds a decoded language pack blesses it again (`cargo xtask golden --bless`).

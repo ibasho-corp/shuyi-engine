@@ -142,8 +142,9 @@ impl About {
 with the player's own key for it. Never format a number by hand: write
 its style in the text (`{gold, number, ::compact-short}`,
 `{left, duration}`), or call `ctx.number(gold, NumberStyle::Integer)` and
-`ctx.duration(left)` where there is no text
-([the styles](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md)).
+`ctx.duration(left)` where there is no text (every style: *A language's
+numbers* of the engine's `docs/formats.md`, whose place the project's
+`AGENTS.md` names).
 
 The skin paints the view into the `GlyphBuffer`, a console of glyph
 cells: `fill_rect`, `draw_box`, `print` (it returns how many cells it
