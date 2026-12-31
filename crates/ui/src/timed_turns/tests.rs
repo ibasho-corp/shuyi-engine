@@ -69,6 +69,11 @@ impl TurnRules for Bed {
     }
 }
 
+/// An empty record, and a frame that sent no advance: typed, as a bare `[]`
+/// is ambiguous where another crate compares lists too.
+const NO_COMMANDS: [Command; 0] = [];
+const NO_STEPS: [u32; 0] = [];
+
 /// A bed of one plant in a season with no end.
 fn bed() -> Bed {
     Bed {
@@ -176,7 +181,7 @@ fn a_record_taken_goes_on_empty_and_none_is_kept_until_asked() {
     run(&mut time, &mut bed, 3, WorkTime::none());
     let kept = bed.clone();
     assert_eq!(time.take_record(), [Command::Advance(3)]);
-    assert_eq!(time.record(), []);
+    assert_eq!(time.record(), NO_COMMANDS);
     run(&mut time, &mut bed, 2, WorkTime::none());
     assert_eq!(time.record(), [Command::Advance(2)]);
     time.check_record(&kept, &bed);
@@ -184,8 +189,8 @@ fn a_record_taken_goes_on_empty_and_none_is_kept_until_asked() {
     let mut unrecorded = TimedTurns::<Bed>::new(Command::Advance, merge);
     run(&mut unrecorded, &mut bed, 2, WorkTime::none());
     let _ = unrecorded.send(Command::Plant, |command| bed.apply(command));
-    assert_eq!(unrecorded.record(), []);
-    assert_eq!(unrecorded.take_record(), []);
+    assert_eq!(unrecorded.record(), NO_COMMANDS);
+    assert_eq!(unrecorded.take_record(), NO_COMMANDS);
 }
 
 #[test]
@@ -215,7 +220,7 @@ fn steps_owed_are_one_slice_a_frame_with_no_clock_and_live_steps_wait() {
     assert_eq!(run(&mut time, &mut bed, 1, WorkTime::none()), [60]);
     assert_eq!((progress(&time), time.steps_left()), (None, 3));
     // The live steps that waited join the next.
-    assert_eq!(run(&mut time, &mut bed, 0, WorkTime::none()), []);
+    assert_eq!(run(&mut time, &mut bed, 0, WorkTime::none()), NO_STEPS);
     assert_eq!(run(&mut time, &mut bed, 1, WorkTime::none()), [4]);
     assert_eq!((bed.steps, time.steps_left()), (264, 0));
     assert_eq!(time.record(), [Command::Advance(264)]);
