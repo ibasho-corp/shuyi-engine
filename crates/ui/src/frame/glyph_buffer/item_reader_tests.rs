@@ -107,3 +107,22 @@ fn a_sprite_clipped_by_a_panel_is_not_found_where_the_panel_cut_it() {
     assert_eq!(buf.items_at(10, 8), Vec::<&Item>::new());
     assert_eq!(buf.items_at(5, 8).len(), 1);
 }
+
+#[test]
+fn a_rectangle_reads_every_cell_it_touches_and_none_past_them() {
+    let mut buf = GlyphBuffer::new(4, 4, BLANK);
+    for y in 0..4 {
+        buf.print_fg(0, y, "@@@@", INK);
+    }
+    buf.print_fg(1, 1, " ", INK);
+    // Cell (1, 1), up to its last pixel on each side.
+    assert!(buf.nothing_drawn_in(Rect::new(8, 16, 8, 16)));
+    for wider in [
+        Rect::new(7, 16, 9, 16),
+        Rect::new(8, 16, 9, 16),
+        Rect::new(8, 15, 8, 17),
+        Rect::new(8, 16, 8, 17),
+    ] {
+        assert!(!buf.nothing_drawn_in(wider), "{wider:?}");
+    }
+}

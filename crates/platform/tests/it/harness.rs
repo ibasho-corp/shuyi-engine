@@ -2,9 +2,14 @@
 //! frame's readers answer for it.
 
 use shuyi_assets::font::FontAtlasDef;
+use shuyi_assets::image::{ImageInfo, ImageTable};
 use shuyi_platform::harness::{Harness, Scripts};
-use shuyi_ui::frame::{Item, PxRect, Rect, Sprite};
-use shuyi_ui::toy::{self, Toy};
+use shuyi_ui::frame::color::Rgb;
+use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+use shuyi_ui::frame::{Item, Layer, PxRect, Rect, Sprite};
+use shuyi_ui::screen::{FrameInput, Screen, Transition};
+use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
+use shuyi_ui::{Game, GameHooks};
 
 struct Wrapper(Harness<Toy>);
 
@@ -95,4 +100,38 @@ fn a_font_that_lacks_one_drawn_glyph_is_told_which() {
     let glyphs = drawn.iter().copied().filter(|&c| c != lacked).zip(0..);
     let font = FontAtlasDef::new(8, 16, glyphs.collect(), 16);
     assert_eq!(h.glyphs_missing(&font), [lacked]);
+}
+
+/// A screen that draws one picture, at the console pixel `(8, 8)`.
+struct Coin;
+
+impl Screen<Toy> for Coin {
+    fn name(&self) -> &'static str {
+        "coin"
+    }
+
+    fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &ToyCtx, buf: &mut GlyphBuffer) {
+        let table = ImageTable::new([("coin.png", ImageInfo::new(8, 8))].into());
+        let coin = table.id("coin.png").unwrap_or_else(|| panic!("no coin"));
+        let src = Rect::new(0, 0, 8, 8);
+        buf.add_sprite(Sprite::new(coin, src, Rect::new(8, 8, 8, 8), Layer::Over));
+        buf.print_fg(0, 0, "coin", Rgb::new(255, 255, 255));
+    }
+}
+
+#[test]
+fn the_harness_finds_the_pictures_its_frame_draws() {
+    let game = Game::new(toy::ctx(), Box::new(Coin), GameHooks::default());
+    let mut h = Harness::new(game);
+    h.wait(0.1);
+    assert!(h.shows("coin"));
+    assert!(!h.shows("gem"));
+    assert_eq!(h.items_at(9, 9).len(), 1);
+    assert_eq!(h.items_in(Rect::new(0, 0, 9, 9)).len(), 1);
+    assert_eq!(h.sprites_of("coin.png").len(), 1);
+    assert!(!h.nothing_drawn_in(Rect::new(9, 9, 1, 1)));
 }
