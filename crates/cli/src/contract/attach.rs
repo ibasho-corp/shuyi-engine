@@ -814,13 +814,7 @@ pub(crate) fn played(link: &mut Connection, input: &AttachInput) -> Result<Seen,
     let steps = input.link_steps();
     let mut played = None;
     if !steps.is_empty() && status(link)?.phase != Phase::Failed {
-        let frames: u32 = steps
-            .iter()
-            .map(|s| match s {
-                Step::Wait(seconds) => wait_frames(*seconds),
-                _ => 2,
-            })
-            .sum();
+        let frames = link_frames(&steps);
         let wait = ANSWER + Duration::from_secs(u64::from(frames / 30));
         match link.answer(&Request::Play { steps }, wait)? {
             Line::Played(done) => played = Some(done),
@@ -842,6 +836,25 @@ pub(crate) fn played(link: &mut Connection, input: &AttachInput) -> Result<Seen,
         screenshot: None,
         perf: None,
     })
+}
+
+/// How many frames the link takes to play `steps`, at most: what sizes the
+/// wait for its answer.
+fn link_frames(steps: &[Step]) -> u32 {
+    let frames = steps.iter().map(|step| match step {
+        Step::Wait(seconds) => wait_frames(*seconds),
+        Step::Hold { seconds, .. } => wait_frames(*seconds).max(1).saturating_add(1),
+        Step::Click { double, .. } | Step::ClickHit { double, .. } => {
+            if *double {
+                5
+            } else {
+                3
+            }
+        }
+        _ => 2,
+    });
+    // And the frame that lets go of what is left down.
+    frames.fold(1, u32::saturating_add)
 }
 
 /// The build's log lines numbered `since` or more, over `link`.

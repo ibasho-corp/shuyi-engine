@@ -785,6 +785,16 @@ fn scenario_words(scenario: &Scenario) -> String {
     parts.join("; ")
 }
 
+/// What a click is called.
+fn click_words(right: bool, double: bool) -> &'static str {
+    match (right, double) {
+        (false, false) => "click",
+        (true, false) => "right-click",
+        (false, true) => "double-click",
+        (true, true) => "double right-click",
+    }
+}
+
 /// `step` in words: `press Confirm`, `wait 0.5 s`.
 fn step_words(step: &Step) -> String {
     match step {
@@ -795,6 +805,40 @@ fn step_words(step: &Step) -> String {
         Step::Crank(degrees) => format!("crank {degrees} degrees"),
         Step::Debug(channels) => format!("debug {channels}"),
         Step::Drop(file) => format!("drop {file}"),
+        Step::Down(keys) => format!("hold down {keys}"),
+        Step::Up(keys) => format!("let go of {keys}"),
+        Step::PadDown(buttons) => format!("hold down pad {buttons}"),
+        Step::PadUp(buttons) => format!("let go of pad {buttons}"),
+        Step::ActDown(action) => format!("hold down {action}"),
+        Step::ActUp(action) => format!("let go of {action}"),
+        Step::Hold {
+            keys,
+            pad,
+            act,
+            seconds,
+        } => format!("hold {keys}{pad}{act} {seconds} s"),
+        Step::Point { x, y } => format!("point at {x},{y}"),
+        Step::Click {
+            x,
+            y,
+            right,
+            double,
+        } => format!("{} {x},{y}", click_words(*right, *double)),
+        Step::ClickText {
+            text,
+            right,
+            double,
+        } => format!("{} \"{text}\"", click_words(*right, *double)),
+        Step::ClickHit {
+            widget,
+            item,
+            right,
+            double,
+        } => format!("{} item {widget}:{item}", click_words(*right, *double)),
+        Step::Wheel(notches) => format!("wheel {notches}"),
+        Step::LeavePointer => "the pointer leaves".to_owned(),
+        Step::PointerDown => "press the pointer".to_owned(),
+        Step::PointerUp => "let the pointer go".to_owned(),
         other => format!("{other:?}"),
     }
 }
