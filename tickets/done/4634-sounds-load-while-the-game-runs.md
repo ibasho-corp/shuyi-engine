@@ -135,14 +135,17 @@ opened, 40 WAV files, six of them 40 s long, by a test since removed:
 **In a browser,** the same 40 files in Snake (the web check's own script in
 headless Chromium on Windows, with software drawing): the game's first
 frame takes 230 ms, then the longest gap between two frames is 21 ms, and
-50 ms with the processor slowed four times. CI's number is
-added once its run is over.
+50 ms with the processor slowed four times. In CI's `web-render` (#1269) the
+game's first frame took 68.9 ms, and the longest gap of the 303 frames after
+it was 21.2 ms.
 
 **What the first run in CI found:** a gap of 128 ms, 0.62 s after the
-first frame. Reproduced here, it was `new AudioContext()`: the output opened with the first
+loading card. Its log doesn't say what the page did then. Here the same page
+had one long gap, `new AudioContext()`: the output opened with the first
 sound to load, which now came after the title was up. It opens in the game's
 first frame again, as before this ticket. The page of before that fix fails
-the check at 269 ms with the processor slowed four times.
+the check here at 269 ms with the processor slowed four times, and CI's gap
+was gone in the next run.
 
 **Deviations:**
 - The game's thread reads the files and the worker only decodes: a game's
