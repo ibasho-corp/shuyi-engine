@@ -600,6 +600,14 @@
             "null"
           ]
         },
+        "lines": {
+          "description": "The plan's own lines of it ([`PlaytestPlan::lines`](crate::game::PlaytestPlan::lines)),\nprinted under its line.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "measures": {
           "description": "The game's measures over its tries, by name.",
           "type": "object",
@@ -753,6 +761,14 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Played"
+          }
+        },
+        "notes": {
+          "description": "The plan's lines on the stage\n([`PlaytestPlan::notes`](crate::game::PlaytestPlan::notes)), printed\nunder the title.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
           }
         },
         "previous": {

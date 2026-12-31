@@ -39,6 +39,7 @@ use crate::pool;
 use crate::progress::{self, Step};
 
 mod history;
+mod lines;
 mod merge;
 mod summary;
 
@@ -114,6 +115,10 @@ pub struct Played {
     /// The plan's summary items over its tries, in order: `won 83/100`.
     #[serde(default)]
     pub summary: Vec<String>,
+    /// The plan's own lines of it ([`PlaytestPlan::lines`](crate::game::PlaytestPlan::lines)),
+    /// printed under its line.
+    #[serde(default)]
+    pub lines: Vec<String>,
     /// Its headline number in the last run, if it played there:
     /// `was 47/100 succeed` from its first rate check, else its first
     /// summary item, `was won 63/100`.
@@ -157,6 +162,7 @@ impl Played {
             label,
             seconds_per_try: rounded(seconds, 6),
             summary: Vec::new(),
+            lines: Vec::new(),
             was: None,
             outcomes: BTreeMap::new(),
             turns: None,
@@ -255,6 +261,11 @@ pub struct PlaytestOutput {
     pub stage: Option<String>,
     /// The plan's title.
     pub title: String,
+    /// The plan's lines on the stage
+    /// ([`PlaytestPlan::notes`](crate::game::PlaytestPlan::notes)), printed
+    /// under the title.
+    #[serde(default)]
+    pub notes: Vec<String>,
     /// The tries and the checks' verdicts.
     pub report: PlaytestReport,
     /// Every entrant that played, in report order.
@@ -351,7 +362,7 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             Ok(report) => report,
             Err(e) => return failed(codes::GAME_ERROR, e),
         };
-        summarize(&plan, &mut output);
+        describe(&plan, &mut output);
         if let Some(time) = input.time.filter(|_| output.played < tries.count) {
             limits.push(format!(
                 "{on}the time limit of {time} seconds ran out: each entrant played {} of its {} \
@@ -363,6 +374,7 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
         outputs.push(PlaytestOutput {
             stage,
             title: plan.title,
+            notes: lines::split(&plan.notes),
             report: output.report,
             entrants: output.entrants,
             asked: None,
@@ -370,6 +382,9 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             tries_played: output.played,
             seconds: rounded(started.elapsed().as_secs_f64(), 3),
         });
+    }
+    if let Err(e) = lines::check(&outputs) {
+        return failed(codes::GAME_ERROR, e);
     }
     let ok = outputs.iter().all(|o| !o.report.blocked);
     Answer::new(Op::Playtest, ok, outputs, limits)
@@ -403,8 +418,8 @@ fn tries_heard(on: &str) -> impl FnMut(usize, usize) + '_ {
     }
 }
 
-/// Each entrant's summary items of `plan` over its tries.
-fn summarize(plan: &PlaytestPlan, stage: &mut StagePlayed) {
+/// Each entrant's summary items and own lines of `plan` over its tries.
+fn describe(plan: &PlaytestPlan, stage: &mut StagePlayed) {
     for (played, tries) in stage.entrants.iter_mut().zip(&stage.report.entrants) {
         let at = plan.entrants.iter().position(|(n, _)| *n == played.name);
         let items = at.and_then(|at| plan.summary.get(at));
@@ -413,6 +428,9 @@ fn summarize(plan: &PlaytestPlan, stage: &mut StagePlayed) {
             .flatten()
             .map(|item| item.text(&tries.tries))
             .collect();
+        if let (Some(at), Some(of)) = (at, &plan.lines) {
+            played.lines = lines::split(&of(at, &tries.tries));
+        }
     }
 }
 
@@ -1075,10 +1093,10 @@ pub(crate) fn seconds(s: f64) -> String {
 /// The width an entrant's line wraps past.
 const LINE: usize = 100;
 
-/// What `playtest` found, for people: for each stage, the plan's title,
-/// the report's table, then a line per entrant with its label, its
-/// summary, its speed and what it was in the last run, and that run's
-/// date and commit. A stage with no checks, a plain bot run, then has
+/// What `playtest` found, for people: for each stage, the plan's title and
+/// notes, the report's table, then a line per entrant with its label, its
+/// summary, its speed and what it was in the last run (the plan's own lines
+/// under it), and that run's date and commit. A stage with no checks, a plain bot run, then has
 /// each entrant's outcomes counted and the spread of its turns and
 /// measures.
 pub fn text(outputs: &[PlaytestOutput]) -> String {
@@ -1096,9 +1114,13 @@ fn render(outputs: &[PlaytestOutput], brief: bool) -> String {
         .iter()
         .map(|output| {
             let mut out = String::new();
-            if !output.title.is_empty() {
+            let title = Some(&output.title).filter(|t| !t.is_empty());
+            for line in title.into_iter().chain(&output.notes) {
                 // Writing to a `String` can't fail.
-                let _ = writeln!(out, "{}\n", output.title);
+                let _ = writeln!(out, "{line}");
+            }
+            if !out.is_empty() {
+                out.push('\n');
             }
             if brief {
                 out.push_str(&output.report.brief());
@@ -1169,7 +1191,8 @@ fn tally_lines(played: &Played, name: Option<(&str, usize)>) -> String {
 
 /// `played`'s line, its name padded to `width`: its label, its summary
 /// items, its speed and what it was, ` · ` between them, wrapped past
-/// [`LINE`] characters onto lines indented under its first item.
+/// [`LINE`] characters onto lines indented under its first item. The plan's
+/// own lines of it follow, indented the same.
 fn entrant_line(played: &Played, width: usize) -> String {
     let mut head = format!("{:<width$} · ", played.name);
     if let Some(label) = &played.label {
@@ -1200,6 +1223,13 @@ fn entrant_line(played: &Played, width: usize) -> String {
     }
     out.push_str(&line);
     out.push('\n');
+    for own in &played.lines {
+        if !own.is_empty() {
+            out.push_str(&indent);
+            out.push_str(own);
+        }
+        out.push('\n');
+    }
     out
 }
 

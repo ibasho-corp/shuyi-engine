@@ -747,6 +747,11 @@ stage's wall time (`seconds`, to the millisecond) and `tries_played`:
 the times change with the machine, and are never part of the report.
 Each entrant's line carries the
 plan's summary items (`won 83/100 · turns median 12`, its `summary`).
+A plan may add lines of its own: `notes` on the stage, under its title,
+and each entrant's `lines`, worked out from its tries, under its line
+(`--brief` keeps both). Each is split at line breaks, and one equal to a
+stage's title fails with `SH3002`. A merge makes them again from the
+joined tries, and refuses parts whose `notes` differ.
 Every run is kept as a JSON line in a history file per stage, entrants
 and game options (`<stage>-<entrants joined by +>[-<options>].jsonl` in
 `target/playtest-history/` under the project, or `--history`'s folder),

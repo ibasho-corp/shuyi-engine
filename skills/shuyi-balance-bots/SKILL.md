@@ -126,6 +126,29 @@ same report on every machine and every thread count.
    `most: scout 41×`, and `Median` and `Max` `items median 1`. Each takes
    a `label`; a missing measure counts as 0.
 
+   For more than one number, the plan writes lines itself: `notes` (lines
+   on the stage, under its title) and `lines`, called once an entrant with
+   its index and its tries in seed order, whose lines print under its own.
+   A table by key, here damage by piece over measures named `damage <piece>`:
+
+   ```rust
+   plan.notes = vec![format!("{} waves", stage.waves)];
+   plan.lines = Some(Box::new(|_entrant, tries| {
+       let mut by_piece = BTreeMap::new();
+       for (name, &dealt) in tries.iter().flat_map(|t| &t.measures) {
+           if let Some(piece) = name.strip_prefix("damage ") {
+               *by_piece.entry(piece).or_insert(0) += dealt;
+           }
+       }
+       let all = by_piece.values().sum::<i64>().max(1);
+       let row = |(piece, dealt)| format!("{piece}: {dealt} ({}%)", dealt * 100 / all);
+       by_piece.into_iter().map(row).collect()
+   }));
+   ```
+
+   Make them from the arguments alone, so they never depend on the threads;
+   a line equal to a stage's title is refused.
+
 6. **Run it:**
 
    ```bash
@@ -150,7 +173,8 @@ same report on every machine and every thread count.
    `MaybeAbove`, and `found.Rate.interval` its 95% interval, `[lo, hi]`;
    `found.Gap.verdict` is `Within` or `Over`), `blocked`,
    each entrant's seconds per try and the stage's `seconds`, the numbers
-   that change with the machine, and each entrant's `summary` lines.
+   that change with the machine, the stage's `notes`, and each entrant's
+   `summary` and `lines`.
 
    Every run is kept in a history, one JSON line per run in
    `target/playtest-history/<stage>-<entrants>[-<options>].jsonl`

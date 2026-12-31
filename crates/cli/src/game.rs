@@ -25,7 +25,7 @@ use shuyi_assets::palette::PaletteDef;
 use shuyi_ui::input::fit::Controls;
 
 use shuyi_core::bots::playtest::{
-    Check, PlayedTry, PlaytestReport, TickEntrant, Tries, play_tick_try,
+    Check, PlayedTry, PlaytestReport, TickEntrant, Tried, Tries, play_tick_try,
 };
 use shuyi_core::tick::TickSim;
 use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_by};
@@ -263,6 +263,13 @@ pub struct PlaytestPlan {
     /// order, printed on its line: `won 83/100 · turns median 12`. An
     /// entrant past the end, or with none, has no summary.
     pub summary: Vec<Vec<Summary>>,
+    /// Lines on the stage, printed under the title: what it was set up
+    /// with, say. Empty from [`new`](Self::new). A line with a line break
+    /// is split there, and one equal to the title is refused.
+    pub notes: Vec<String>,
+    /// Lines of the game's own under each entrant's, worked out from its
+    /// tries: a table by piece or card, say ([`PlaytestLines`]).
+    pub lines: Option<PlaytestLines>,
     /// Whether a try keeps its commands, `true` by default. `false` for a
     /// try of millions of turns: the command keeps no record of a try
     /// (the count of its commands stays), and [`play`](Self::play) should
@@ -275,7 +282,8 @@ pub struct PlaytestPlan {
 impl PlaytestPlan {
     /// The plan titled `title`: `entrants` judged by `checks`, a try played
     /// by `play`. It has no [`groups`](Self::groups) and no
-    /// [`summary`](Self::summary), and every entrant plays unless
+    /// [`summary`](Self::summary), [`notes`](Self::notes) or
+    /// [`lines`](Self::lines), and every entrant plays unless
     /// `--entrant` says ([`default_entrants`](Self::default_entrants)
     /// empty).
     pub fn new(
@@ -292,6 +300,8 @@ impl PlaytestPlan {
             checks,
             play,
             summary: Vec::new(),
+            notes: Vec::new(),
+            lines: None,
             keep_commands: true,
         }
     }
@@ -331,6 +341,13 @@ impl PlaytestPlan {
 /// A plan's checks ([`PlaytestPlan::checks`]): given the names of the
 /// entrants that play, the checks over them.
 pub type PlaytestChecks = Box<dyn Fn(&[&str]) -> Vec<Check> + Send + Sync>;
+
+/// A plan's own lines of an entrant ([`PlaytestPlan::lines`]): given its
+/// index in [`PlaytestPlan::entrants`] and its tries in seed order, the
+/// lines printed under its own. Called once for each entrant that played,
+/// after the tries are judged (again from the joined tries by a merge), so
+/// lines that depend only on these never depend on the thread count.
+pub type PlaytestLines = Box<dyn Fn(usize, &[Tried]) -> Vec<String> + Send + Sync>;
 
 /// A plan's one try ([`PlaytestPlan::play`]): entrant index, seed, the
 /// turn it stops at (a tick game's: the steps).

@@ -10,8 +10,8 @@ use serde_json::Value;
 use shuyi_core::bots::playtest::{Check, Tried, judge};
 
 use super::{
-    Played, PlaytestAsked, PlaytestInput, PlaytestOutput, StagePlayed, TryKept, rounded, summarize,
-    unfinished_limit,
+    Played, PlaytestAsked, PlaytestInput, PlaytestOutput, StagePlayed, TryKept, rounded, describe,
+    lines, unfinished_limit,
 };
 use crate::contract::codes::{self, Code};
 use crate::contract::{Answer, Op};
@@ -60,7 +60,8 @@ struct Joined {
 }
 
 /// `playtest --merge`'s answer: `input`'s parts, read from `root`, as one
-/// run judged by the first part's checks, with `game`'s summary items.
+/// run judged by the first part's checks, with `game`'s summary items and
+/// lines made again from the joined tries.
 pub(super) fn merged(
     game: &dyn GameTools,
     root: &Path,
@@ -193,6 +194,7 @@ fn agree(parts: &[Part]) -> Result<(), Refused> {
             ("turn cap", part.asked.turns != first.asked.turns),
             ("start options", part.asked.start != first.asked.start),
             ("checks", part.checks() != first.checks()),
+            ("list of notes", part.output.notes != first.output.notes),
             ("commit", part.asked.commit != first.asked.commit),
         ];
         if let Some((what, _)) = differs.iter().find(|(_, differs)| *differs) {
@@ -328,7 +330,7 @@ fn joined_run(
         played,
         took: Duration::ZERO,
     };
-    summarize(&plan, &mut stage);
+    describe(&plan, &mut stage);
 
     let on = first
         .output
@@ -346,19 +348,19 @@ fn joined_run(
     }
     limits.extend(unfinished_limit(&on, &stage.report, asked.turns));
     let seconds = parts.iter().map(|p| p.output.seconds).sum();
-    Ok((
-        PlaytestOutput {
-            stage: first.output.stage.clone(),
-            title: first.output.title.clone(),
-            report: stage.report,
-            entrants: stage.entrants,
-            asked: Some(asked),
-            previous: None,
-            tries_played: played,
-            seconds: rounded(seconds, 3),
-        },
-        limits,
-    ))
+    let output = PlaytestOutput {
+        stage: first.output.stage.clone(),
+        title: first.output.title.clone(),
+        notes: lines::split(&plan.notes),
+        report: stage.report,
+        entrants: stage.entrants,
+        asked: Some(asked),
+        previous: None,
+        tries_played: played,
+        seconds: rounded(seconds, 3),
+    };
+    lines::check(std::slice::from_ref(&output)).map_err(|e| (codes::GAME_ERROR, e))?;
+    Ok((output, limits))
 }
 
 #[cfg(test)]
