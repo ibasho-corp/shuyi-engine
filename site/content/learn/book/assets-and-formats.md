@@ -155,8 +155,8 @@ must keep ids of its own.
 
 ## Decimal numbers
 
-Rules hold no floats: a `Dec<2>` reads `23.45` as 2345 hundredths, never rounding (quoted in
-JSON). A unit of your own, such as `62%`, implements `Scaled`.
+A `Dec<2>` reads `23.45` as 2345 hundredths, never rounding (quoted in JSON).
+Your own unit, such as `62%`, implements `Scaled`.
 
 ## When a file is wrong
 
