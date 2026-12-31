@@ -11,7 +11,7 @@ use core::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 use shuyi_assets::grid_map::MapLook;
-use shuyi_core::{Pos, TerrainId};
+use shuyi_core::{Dir, Pos, TerrainId};
 
 use super::skin::Terrains;
 
@@ -418,6 +418,24 @@ impl<U> MapScene<U> {
         }
         let (dx, dy) = (usize::try_from(dx).ok()?, usize::try_from(dy).ok()?);
         Some(dy * usize::try_from(self.size.0).ok()? + dx)
+    }
+
+    /// The tile each side in [`more`](Self::more) is marked on, in
+    /// [`Dir::ALL`] order: the middle tile of the view's column or row along
+    /// that side (the first of the two middle ones when there are two).
+    /// Nothing for a view with no tiles.
+    pub fn edge_tiles(&self) -> impl Iterator<Item = (Dir, Pos)> {
+        let (origin, (w, h), more) = (self.origin, self.size, self.more);
+        Dir::ALL.into_iter().filter_map(move |dir| {
+            let (set, dx, dy) = match dir {
+                Dir::Right => (more.right(), w - 1, (h - 1) / 2),
+                Dir::Down => (more.down(), (w - 1) / 2, h - 1),
+                Dir::Left => (more.left(), 0, (h - 1) / 2),
+                Dir::Up => (more.up(), (w - 1) / 2, 0),
+            };
+            let at = || Pos::new(origin.x.saturating_add(dx), origin.y.saturating_add(dy));
+            (set && w > 0 && h > 0).then(|| (dir, at()))
+        })
     }
 
     /// The tile `dx` right of and `dy` below the origin, if in the view.
