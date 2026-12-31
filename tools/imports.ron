@@ -101,6 +101,11 @@
             why: "a game's own tables of rows keyed by id, named by their module where the game loads its data, as the assets chapter shows",
         ),
         (
+            path: "shuyi::assets::tiled_tileset",
+            in: ["site/content/learn/book/frame-and-skins.md", "skills/shuyi-import-art"],
+            why: "a tool's read of a Tiled tileset, behind the assets' `corners` feature, named by its module where the corner recipes are told",
+        ),
+        (
             path: "shuyi::assets::json",
             why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
