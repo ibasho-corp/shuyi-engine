@@ -988,3 +988,118 @@ fn a_perf_snapshot_is_answered_after_the_frame_and_requests_behind_it_wait() {
     assert_eq!(answer.snapshot.map(|s| s.frame), Some(2));
     assert!(matches!(b.answer(), Answer::Status(_)));
 }
+
+fn held(keys: &str, seconds: f32) -> Step {
+    Step::Hold {
+        keys: keys.to_owned(),
+        pad: String::new(),
+        act: String::new(),
+        seconds,
+    }
+}
+
+#[test]
+fn held_and_pointer_steps_play_over_the_server_as_on_the_harness() {
+    let click = |x, y, right, double| Step::Click {
+        x,
+        y,
+        right,
+        double,
+    };
+    plays_as_the_harness(&[held("Down", 0.1), keys("f")]);
+    plays_as_the_harness(&[
+        Step::Down("Down".to_owned()),
+        Step::ActDown("Confirm".to_owned()),
+        wait(3),
+        Step::Up("Down".to_owned()),
+    ]);
+    plays_as_the_harness(&[
+        Step::Point { x: 4, y: 4 },
+        Step::PointerDown,
+        Step::Point { x: 40, y: 40 },
+        Step::Wheel(1),
+        Step::LeavePointer,
+        click(8, 8, false, true),
+        click(8, 8, true, false),
+        Step::PadDown("South".to_owned()),
+    ]);
+    // An item of a menu shown, found when the click plays.
+    let h = harness_play_on(toy::lobby(), &[wait(1)]);
+    let hit = *h
+        .game()
+        .buffer()
+        .hits()
+        .iter()
+        .find(|h| h.item().is_some())
+        .unwrap();
+    let steps = [
+        wait(1),
+        Step::ClickHit {
+            widget: hit.widget.0,
+            item: hit.item,
+            right: false,
+            double: false,
+        },
+    ];
+    let h = harness_play_on(toy::lobby(), &steps);
+    let mut b = build_of(toy::lobby());
+    let answer = b.play(steps.to_vec());
+    assert!(matches!(answer, Answer::Played(_)), "{answer:?}");
+    assert_eq!(b.app.frame_number(), h.frame_count());
+    assert_eq!(b.game().screens(), h.screens());
+}
+
+#[test]
+fn a_click_text_step_is_refused_and_a_click_on_nothing_lets_go() {
+    let steps = vec![Step::ClickText {
+        text: "Play".to_owned(),
+        right: false,
+        double: false,
+    }];
+    let error = check_play(&steps).unwrap_err();
+    assert!(error.contains("doesn't read the frame's words"), "{error}");
+    assert!(
+        check_play(&[Step::Up("Right".to_owned())])
+            .unwrap_err()
+            .contains("isn't down")
+    );
+    let mut b = toy_build();
+    let answer = b.play(vec![
+        Step::Down("Right".to_owned()),
+        Step::ClickHit {
+            widget: 9,
+            item: 9,
+            right: false,
+            double: false,
+        },
+    ]);
+    let Answer::Error { error } = answer else {
+        panic!("{answer:?}");
+    };
+    assert!(error.starts_with("click_hit: no hit area"), "{error}");
+    b.frame();
+    let right = Chord::parse("Right").unwrap();
+    assert_eq!(
+        b.inputs.concat(),
+        [RawInputEvent::Down(right), RawInputEvent::Up(right.key)]
+    );
+}
+
+#[test]
+fn a_play_dropped_half_way_lets_go_in_the_next_frame() {
+    let mut b = toy_build();
+    let play = Request::Play {
+        steps: vec![held("Right", 1.0)],
+    };
+    assert_eq!(b.send(&play.to_line()), Handled::Later);
+    b.frame();
+    b.frame();
+    assert_eq!(b.send(&Request::Detached.to_line()), Handled::Detached);
+    b.frame();
+    b.frame();
+    let right = Chord::parse("Right").unwrap();
+    assert_eq!(
+        b.inputs.concat(),
+        [RawInputEvent::Down(right), RawInputEvent::Up(right.key)]
+    );
+}
