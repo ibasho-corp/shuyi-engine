@@ -1980,6 +1980,12 @@ What the same game, now Tarrowby Idle
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
 
+And on 2026-12-30, from a play session:
+
+| Ticket | What |
+| --- | --- |
+| 4647 | On Windows, a game in full screen never shows an old frame when an overlay opens over it |
+
 What the same game asked on 2026-12-30, to ship on iPhone and then on
 Android after its first release. They split 3015, which stays parked, and
 nothing else waits for them:
