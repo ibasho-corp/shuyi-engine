@@ -191,3 +191,18 @@ Book: none, the budgets are the repository's own checks, and no game sees them
 Skills: none, no schema, template, format or problem code changed
 Coordinated: none told, the conductor asked its workers to send no messages
 Follow-ups: none
+
+## Progress
+
+Delete this section before the push: the lint fails a done ticket that keeps one.
+
+- Done: PR #1240 is open, pushed once at c5d08424d. CodeRabbit reviewed it there: six inline threads, two findings in the summary (review 6571395507). Never request it again.
+- Done, committed and **not pushed**: the base's text is made by the same code instead of estimated. `text_budget::Tree` writes the base's folders to a temporary folder; `llms/growth.rs` (`learn_at`, `Weight`) renders Learn from it, and `context.rs` (`agents_before`) composes a game from its templates. Meant to settle context.rs:406 and 455-457 and growth.rs:53, 121-122, 139 and 148 together.
+- Done: book/tests.rs:948 was right. `book::run_on` takes the base, and the folder test gives `Base::Unknown`. The `llms`, `context`, `book` and `text_budget` tests also pass with `GITHUB_ACTIONS=true GITHUB_REF_NAME=main`.
+- Checked on this code: clippy of xtask clean, `cargo test -p xtask` with no failure. Not run since the change: `gates --fast`, the light checks, `xtask-process` (the build without `engine`), rustdoc, `llms --base` over a real site build.
+- Next: decide text_budget.rs:185 (comments around a RON row of several lines; both budget files keep one line per row today): a small fix with a test, or a reason. It has no thread.
+- Next: read ADR-0291, `usage.txt`, `site/README.md` and this ticket's Scope and Guard for words of the old estimate; correct `Size:` from `cargo xtask pr-size`.
+- Next: merge `origin/main`, run the checks above, put the new gates block and the new method in the PR's body, push once.
+- Next: answer each thread in one line ending `_🤖 Addressed by [Claude Code](https://claude.com/claude-code)_`, then resolve it. `target/t3989-threads.sh` prints the thread ids.
+- Next: wait for every check but `site`, delete the compiler output, hand back. Never merge, no auto-merge.
+- Learned: a local site build leaves ignored pages under `site/content/learn/` that fail the `imports` and `llms` tests; delete them after. `land --ack` wants a new id from `shuyi-crew charter`.
