@@ -330,9 +330,9 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 
 ## The engine's own screens and widgets
 
-Before writing a screen, look for it in the engine. Options, key rebinding, the layout
-picker and player profiles are in `shuyi::ui::screens`; a menu, a list's focus, a question
-box, name entry and word wrap are in `shuyi::ui::widgets`.
+Before writing a screen, look for it in the engine: options, key rebinding, the layout
+picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, `Ask`,
+`Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
 Resume (Cancel too) and back to the title. A `RunOver` says how the run ended, in a title
@@ -354,12 +354,13 @@ and the options' rows if it should offer them, `.with_options(option_rows)`; wit
 after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
 ([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
 
-Levels past the furthest reached are dim and not yet open. A level's screen pops with
-`LevelWon(n)` when it's won, and the select opens the next one and keeps it in the
-player's storage ([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
+It lists every level, those not yet open dim, and Options under them when you give its
+rows. Confirm opens a level, and Cancel goes back. A level's screen pops with
+`LevelWon(n)` when it's won, and the select opens the next and keeps it in the player's storage
+([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
 the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
-and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
-`{Cancel}`).
+and `levels.help`, which may name keys by action (`{Cursor}`, `{Confirm}`, `{Cancel}`).
+A long list scrolls.
 
 A side menu and a header that stay while the page beside them changes are a `PageHost`, in
 `shuyi::ui::screens::pages`. Each page is an ordinary screen, drawn in the cells you give:
@@ -369,7 +370,14 @@ A side menu and a header that stay while the page beside them changes are a `Pag
 Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes back
 to the page before, unless the page shown declares it.
 
-A context menu is a `PopupMenu`. Your own action opens it, by a right click or a key: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
+where a `×` marks what can't be chosen. So does your own menu, painted with
+`menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
+sets its title, its footer and the most rows it takes.
+
+A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+
+What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.

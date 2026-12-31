@@ -2,8 +2,9 @@
 //! gives: the [`layout_picker`], the [`key_bindings`] screen, the
 //! [`options`] screen, the player [`profiles`] screen, the pause menu
 //! and end of a run over a game's stage ([`run`]), the level select
-//! of a game with levels ([`levels`]), and a frame whose pages swap while
-//! its menu and header stay ([`pages`]). Each
+//! of a game with levels ([`levels`]), every line of a message log
+//! ([`log_history`]), and a frame whose pages swap while its menu and
+//! header stay ([`pages`]). Each
 //! says what it shows as plain data (a view) and a skin paints it
 //! (`glyph` for glyphs).
 

@@ -350,6 +350,14 @@ Before writing one, look for it in the engine:
   `.every_frame(..)` runs the simulation whatever page is shown. A page's
   `Pop` goes back to the page before. Declare each page's `actions`, or
   the host counts as undeclared.
+- **The player's messages** (`MessageLog`): don't keep your
+  own list of strings. `MessageLog::push` takes a `LogLine` (a text key,
+  `with_arg` for numbers and names, `with_key` for a name that is a text
+  key, `with_color`); repeats fold, `set_cap` bounds it, `set_turn` says
+  which lines are new, and it serializes with your save. `LogBox`
+  shows the last lines and scrolls; push `LogHistory`
+  with a clone for all of them. Text keys: `log.title`, `log.help`,
+  `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
   `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write

@@ -426,8 +426,9 @@ pub struct Toy {
     /// Whether it takes a controller ([`GameData::takes_controller`]): it
     /// does, until a test says otherwise.
     pub controller: bool,
-    /// Its console ([`GameData::console`]): 40 by 20 cells.
-    pub console: ConsoleSpec,
+    /// Whether it takes a pointer ([`GameData::takes_pointer`]): it does,
+    /// until a test says otherwise.
+    pub pointer: bool,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
     /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
@@ -444,6 +445,8 @@ pub struct Toy {
     /// ([`GameData::first_language`]): the engine's default,
     /// [`FirstLanguage::System`].
     pub first_language: FirstLanguage,
+    /// The console it starts on ([`GameData::console`]): 40 × 20 cells.
+    pub console: ConsoleSpec,
     /// Whether it has its day and night palettes as themes.
     themes: bool,
     /// Its key caps' style ([`GameData::key_caps`]): none.
@@ -740,13 +743,14 @@ impl Toy {
             old_keys: Vec::new(),
             default_layout: None,
             controller: true,
-            console: ConsoleSpec::text(40, 20),
+            pointer: true,
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
             fonts: FontTable::new(),
             lights: grid::lights(),
             frames: BTreeMap::new(),
             level: None,
             first_language: FirstLanguage::System,
+            console: ConsoleSpec::text(40, 20),
             themes: true,
             key_caps: None,
             key_text: crate::text::key_text,

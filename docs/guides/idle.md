@@ -56,7 +56,8 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 
 **The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
 that flips to stay in the frame), `ListCursor`,
-`Ask`, `NameEntry` and the wrapping and column helpers (the
+`Ask`, `NameEntry` and the wrapping and column helpers, and a `layout`
+places them in rows and columns (the
 `shuyi-screen` skill, *The engine's own screens and widgets*). The frame
 itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
 header that stay while the page beside them, an ordinary screen, swaps,
