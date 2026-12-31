@@ -306,7 +306,7 @@ fn a_web_package_of_the_projects_own_folders_is_as_it_was() {
     ] {
         let (cx, report, names) = exported(name, &files, &items, None);
         assert_eq!(sounds(&names), ["music/a.ogg", "voice/l.ogg"]);
-        assert!(report.beside.is_empty());
+        assert_eq!(report.beside, []);
         let shipped = WEB.shipped(&cx, &report);
         assert_eq!(shipped.sources["music/a.ogg"].1, "web.music: music/a.ogg");
         assert_eq!(shipped.sources["voice/l.ogg"].1, "web.voice: voice/l.ogg");

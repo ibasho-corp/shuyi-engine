@@ -1246,7 +1246,7 @@ fn web(project: &Project, args: &[String]) -> Outcome {
     let beside = export.map_or(&[][..], |part| &part.beside);
     let folders = export::web_folders::Folders::of(&project.root, rules, beside);
     let result = game.and_then(|game| {
-        options.folders = folders.map_err(|e| e.message().to_owned())?;
+        options.folders = folders.map_err(|e| e.message().clone())?;
         web::run(rules, &project.root, &options, &game)
     });
     Ok(match result {

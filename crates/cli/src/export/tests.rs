@@ -36,7 +36,7 @@ pub(super) fn cx(name: &str, target: &str) -> ExportCx {
             voice: None,
             dist: "dist/web".to_owned(),
         }),
-        web_folders: Default::default(),
+        web_folders: crate::export::web_folders::Folders::default(),
         app: None,
         features: Vec::new(),
         turned_on: Vec::new(),
