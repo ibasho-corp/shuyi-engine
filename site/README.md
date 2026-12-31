@@ -168,8 +168,10 @@ no author, and the `release` tag).
 - Each chapter and step holds at most its cap of words in
   [`tools/book-budget.ron`](../tools/book-budget.ron) (ticket 2890), counted
   outside its newcomer marks, checks and exercises: `cargo xtask check-book`
-  fails one over, names the lower cap of one 10 % under, and fails a raise
-  with no comment saying why the words can't go to another page.
+  fails the branch that grew a page past its cap and warns any other
+  ([ADR-0291](../docs/adr/0291-a-text-budget-fails-only-the-branch-that-grew-the-text.md)),
+  notes the lower cap of one 10 % under, and fails a raise with no new
+  comment line saying why the words can't go to another page.
 - Each chapter stands on its own: it says what an idea is for before its
   name, explains each word of Rust or of the engine its code uses, or links
   where a step does, and has a section *When it goes wrong* with real
@@ -749,10 +751,11 @@ the shape of <https://llmstxt.org/>:
   true`, the problem codes' (`errors.sh` sets it) and the guides'
   (`cargo xtask site-data` sets it, ticket 2895), keeps its own page and
   lists its pages under it, each title linked to its twin, since each is
-  read on its own, by name (ADR-0197). It is one file, which fails above
-  `FULL_BUDGET_BYTES` (400 000 bytes, about 100 000 tokens) and warns, on
-  the PR, within `FULL_MARGIN_BYTES` (20 000) of it. Raising it is a
-  change in a PR, on purpose;
+  read on its own, by name (ADR-0197). It is one file, of at most
+  `FULL_BUDGET_BYTES` (400 000 bytes, about 100 000 tokens). Over it, or
+  within `FULL_MARGIN_BYTES` (20 000) of it, a PR that grew Learn fails,
+  naming the pages it grew, and any other PR and `main` are warned
+  (ADR-0291). Raising it is a change in a PR, on purpose;
 - the contract's schemas, `crates/cli/schemas/`, at
   `/contract/schemas/v<N>/`, with an `index.md`.
 
@@ -888,8 +891,8 @@ bash check-build.sh
 ```
 
 then builds the site once more and runs `cargo xtask llms` over it, so a
-shortcode left unexpanded, a broken `llms.txt` link or a full file over
-its budget fails before the merge, and runs `node tests/ron-paint.mjs` and
+shortcode left unexpanded, a broken `llms.txt` link or a PR that grows a
+full file near its budget fails before the merge, and runs `node tests/ron-paint.mjs` and
 `node tests/search.mjs` over that build ([The playground](#the-playground),
 [The search](#the-search)). The API docs aren't built there, so
 their files are checked by `pages.yml`; the CI build holds each API link
