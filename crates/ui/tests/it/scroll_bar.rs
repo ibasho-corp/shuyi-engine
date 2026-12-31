@@ -83,7 +83,7 @@ fn shop(bar: Option<ScrollBar>) -> Harness<Toy> {
 }
 
 fn with_bar() -> Harness<Toy> {
-    shop(Some(ScrollBar::new(ROWS, SHOWN)))
+    shop(Some(ScrollBar::new(ROWS).with_shown(SHOWN)))
 }
 
 /// The list's focus and first row shown.

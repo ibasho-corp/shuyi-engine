@@ -17,7 +17,7 @@ const COLUMN: Rect = Rect::new(2, 1, 1, 10);
 const CELL: (i32, i32) = (8, 16);
 
 fn bar(total: usize, shown: usize) -> ScrollBar {
-    ScrollBar::new(total, shown).keyed(KEY)
+    ScrollBar::new(total).with_shown(shown).keyed(KEY)
 }
 
 fn ctx() -> ToyCtx {

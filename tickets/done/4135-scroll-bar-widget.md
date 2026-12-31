@@ -188,6 +188,9 @@ None.
   with its glyph painter and widget contract. `ScrollPart` and
   `ScrollBarView::hit` are beyond the Scope, so that a skin of a game's own
   can record the bar's hit areas.
+- It is built `ScrollBar::new(total).with_shown(shown)`, not the Scope's
+  `new(total, shown)`: two numbers side by side can be swapped unseen
+  (ADR-0151, which the `api` job holds).
 - `view` takes the column's height, which the thumb's place depends on. A
   column under 3 cells is a track alone. A hit's item carries the part and
   the track's length, which a drag needs.

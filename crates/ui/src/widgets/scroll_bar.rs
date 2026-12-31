@@ -21,7 +21,7 @@
 //! use shuyi_ui::widgets::ScrollBar;
 //!
 //! // 100 rows, 10 of them shown, in a column 10 cells high.
-//! let bar = ScrollBar::new(100, 10).with_first(90);
+//! let bar = ScrollBar::new(100).with_shown(10).with_first(90);
 //! let view = bar.view(10);
 //! assert_eq!((view.track, view.thumb, view.len), (8, 7, 1));
 //! assert!(view.up && !view.down);
@@ -157,16 +157,24 @@ pub struct ScrollBar {
 }
 
 impl ScrollBar {
-    /// A bar over `total` rows, `shown` of which show, from the first.
-    pub fn new(total: usize, shown: usize) -> Self {
+    /// A bar over `total` rows, none of them shown yet, from the first:
+    /// say how many show [`with_shown`](Self::with_shown).
+    pub fn new(total: usize) -> Self {
         Self {
             total,
-            shown,
+            shown: 0,
             first: 0,
             widget: WidgetKey::default(),
             hover: false,
             drag: None,
         }
+    }
+
+    /// The same bar with `shown` of its rows showing.
+    #[must_use]
+    pub fn with_shown(mut self, shown: usize) -> Self {
+        self.set_rows(self.total, shown);
+        self
     }
 
     /// The same bar with `first` the first row shown, at most
