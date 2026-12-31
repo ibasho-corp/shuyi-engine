@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3277 — Floating text
@@ -59,15 +59,15 @@ run (`Event::Caught`).
 
 ## Acceptance criteria
 
-- [ ] A text pushed at step 10 lasting 30 steps is at its start at step 10,
+- [x] A text pushed at step 10 lasting 30 steps is at its start at step 10,
       `rise` pixels up at step 40, and gone at step 41.
-- [ ] The same steps give the same frame on every platform (golden scene).
-- [ ] In Hello, Grid, a foe that trips has a floating word over its tile,
+- [x] The same steps give the same frame on every platform (golden scene).
+- [x] In Hello, Grid, a foe that trips has a floating word over its tile,
       read from the scene, and it is gone when its time is up.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -75,3 +75,34 @@ run (`Event::Caught`).
 - Snapshot: the scene with two texts at once.
 
 ## Completion notes
+
+- **What shipped.** `shuyi_ui::floating`: `FloatingTexts`, `Floating` (a
+  `Label`, a cell or a pixel, the start step, how many steps, the rise, an
+  `EngineColor`), `FloatingView`, and `floating::paint`. A text is eased
+  out (`Out(Quad)`) from the step alone.
+- **Painted as glyphs**, moved off the cell grid to the pixel with each
+  cell's `GlyphStyle`; no font or picture is needed. A sprite over the
+  glyphs (a piece on the tile above, in Hello, Grid's tile look) still
+  covers it.
+- **Fading** is the glyphs' colour stepping toward the cell's background:
+  whole, then two thirds from half way, a third in the last quarter. A
+  one-bit screen blinks it in the last quarter instead.
+- **Deviations.** `view(ctx, now)` reads the language, motion and screen
+  from the context; `drop_finished(now)` forgets the finished ones, since
+  `draw` holds the screen shared. The colour role is an `EngineColor`.
+- **Hello, Grid** floats "Oops!" for 60 frames, 16 pixels, over a tripped
+  foe's tile, and dumps it in the stage's scene (`floating`, left out when
+  empty). The frames are a count the stage screen keeps; no rule reads it.
+- Its golden rows "asset en.ron" and "fingerprint files" moved with the new
+  English, and its golden session was remade.
+- Golden scene: the `two_texts_at_once` snapshot in `crates/ui`.
+- Not looked at in a real window: headless tests and snapshots cover it.
+- Guides: none, this adds no direction, module or move.
+- Book: none, the `floating` module's docs and `shuyi-animate` say how to
+  use it; the Learn pages are at their size budget.
+- Skills: `shuyi-animate` gets a *Floating text* bullet.
+- Game: nothing to adopt, a game uses it when it wants it.
+
+Breaking: hello-grid: tests/golden/hello-grid.ron "asset en.ron" and "fingerprint files": the example's English has the trip word; a game changes nothing.
+
+Follow-ups: none
