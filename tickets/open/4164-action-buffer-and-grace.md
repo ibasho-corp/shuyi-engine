@@ -24,7 +24,7 @@ animation states (2104). This half needs only the tick simulation, which is done
 
 A game feels right when a press made a few steps too early still works,
 and so does one made a few steps too late. Two tickets each plan it for
-one kind of game: 1127 counts coyote time and a jump buffer for the
+one kind of game: 3618 counts coyote time and a jump buffer for the
 platformer with `shuyi_core::timer::Countdown`, and 2793 buffers a
 fighter's motion inputs. A top-down action game or a brawler gets
 neither, so its author writes one.
@@ -45,11 +45,11 @@ None.
 - Both are plain data in the simulation's state. They clone, compare,
   hash, save and load, and hold no floats. They build on `Countdown`.
 - Lengths may be written in milliseconds and turned into steps with
-  `steps_from_ms`, as 1127 does.
+  `steps_from_ms`, as 3618 does.
 - The example simulation in `crates/core/src/toy.rs`, or a small test
   simulation, uses both.
-- **Either order with 1127:** if 1127 is done, its jump buffer and coyote
-  time move onto these with its tests unchanged. If not, 1127 uses these.
+- **Either order with 3618:** if 3618 is done, its jump buffer and coyote
+  time move onto these with its tests unchanged. If not, 3618 uses these.
 - **Either order with 2793:** if 2793 is done, its input buffer keeps the
   move it recognised in an `ActionBuffer`. If not, 2793 does. Its motion
   patterns stay its own either way.

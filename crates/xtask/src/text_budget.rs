@@ -1,6 +1,6 @@
 //! The one rule of every text held to a size (ticket 3989, ADR-0291):
-//! `llms-full.txt` (`llms.rs`), the book's pages (`book/budget.rs`) and what
-//! an agent reads whole (`context.rs`).
+//! the docs by topic and `llms.txt` (`llms/growth.rs`), the book's pages
+//! (`book/budget.rs`) and what an agent reads whole (`context.rs`).
 //!
 //! No PR re-runs on its base before it merges, so two PRs that each fit can
 //! go over together. A text over its cap therefore fails only the branch
