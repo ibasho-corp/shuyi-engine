@@ -40,7 +40,7 @@
       }
     },
     "session": {
-      "description": "Start from this session record, played to its end, in place of the\nstart options: the game's real start is the record's. A frame that\nplays differently stops it there, and the script and `frames` don't\nplay.",
+      "description": "Start from this session record, played to its end, in place of the\nstart options. A frame that plays differently stops it there, and\nthe script and `frames` don't play.",
       "anyOf": [
         {
           "$ref": "#/$defs/SessionInput"

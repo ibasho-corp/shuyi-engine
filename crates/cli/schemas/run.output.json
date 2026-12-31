@@ -484,6 +484,17 @@
             "$ref": "#/$defs/TagRow"
           }
         },
+        "input": {
+          "description": "How the input latency spread (`input_us`), over the records that\nhave one; null where no frame read input.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spread"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "paint": {
           "description": "How painting into the window spread (`paint_us`).",
           "$ref": "#/$defs/Spread"

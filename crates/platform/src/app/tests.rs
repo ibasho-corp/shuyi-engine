@@ -1361,6 +1361,44 @@ fn a_measured_frame_is_a_record_of_its_parts() {
     }
 }
 
+/// Frame 1 starts at 100 and frame 2 at 2900 (the test above): a key
+/// frame 1 read was on the screen 2800 after it was read.
+#[test]
+fn the_frame_after_one_that_read_input_has_its_latency() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = clocked();
+    p.push_input(&press(Key::F));
+    for n in 0..3 {
+        let _ = app.frame(&mut p, Millis(16 * n));
+    }
+    let found: Vec<_> = app.perf().records().map(|r| r.input_us).collect();
+    assert_eq!(found, [None, Some(2800), None]);
+}
+
+/// What a frame read before the game was suspended has no latency: the next
+/// frame measured comes after the time away.
+#[test]
+fn an_input_before_an_unmeasured_frame_has_no_latency() {
+    let (game, _) = steps_game();
+    let mut app = App::running(game);
+    let mut p = clocked();
+    p.push_input(&press(Key::F));
+    let _ = app.frame(&mut p, Millis(0));
+    p.push_system(SystemEvent::Suspend);
+    let _ = app.frame(&mut p, Millis(16));
+    p.push_system(SystemEvent::Resume);
+    for n in 2..5 {
+        let _ = app.frame(&mut p, Millis(16 * n));
+    }
+    let records: Vec<_> = app
+        .perf()
+        .records()
+        .map(|r| (r.frame, r.input_us))
+        .collect();
+    assert_eq!(records, [(1, None), (4, None), (5, None)]);
+}
+
 #[test]
 fn the_load_is_timed_and_the_clock_goes_on_in_the_games_context() {
     let (game, _) = steps_game();

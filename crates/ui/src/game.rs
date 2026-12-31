@@ -536,9 +536,9 @@ impl<G: GameData> Game<G> {
     /// [`frame`](Self::frame): its screen reads it as
     /// [`FrameInput::resumed`], and a tick stage's
     /// [`TickDriver`](crate::tick::TickDriver) forgets the presses it kept
-    /// from before. That frame lets go of every key and button held before
-    /// the suspend ([`InputState::release_all`]) before it applies its
-    /// events, so a key let go while suspended doesn't stay held, and one
+    /// from before. That frame lets go of every key, button and pointer press
+    /// held before the suspend ([`InputState::release_all`]) before it applies
+    /// its events, so a key let go while suspended doesn't stay held, and one
     /// pressed in that frame counts. The platform's `App` calls it on the
     /// system's `Resume`.
     pub fn set_resumed(&mut self) {
@@ -560,12 +560,21 @@ impl<G: GameData> Game<G> {
         drop_presses(&mut self.slow_events);
     }
 
-    /// In the frame after a resume (`resumed`), lets go of every key and
-    /// button held before the suspend, ahead of the frame's presses: a key
+    /// Whether the player holds a key or button bound to an action, or a
+    /// pointer press, as of the last [`frame`](Self::frame): input goes on
+    /// with no event of its own (a key's repeats, a walk). The platform's
+    /// `App` keeps such a game from resting ([`Rest`](crate::frame_cap::Rest)).
+    pub fn holds_input(&self) -> bool {
+        self.input.holds_any() || self.pointer.is_pressed()
+    }
+
+    /// In the frame after a resume (`resumed`), lets go of every key, button
+    /// and pointer press held before the suspend, ahead of the frame's presses: a key
     /// let go while the game was suspended never came up.
     fn release_after_resume(&mut self, resumed: bool) {
         if resumed {
             self.input.release_all();
+            self.pointer.let_go();
             self.keys_down.forget();
         }
     }
