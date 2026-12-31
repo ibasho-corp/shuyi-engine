@@ -36,16 +36,15 @@ this game builds with, read:
 
 ## Saves
 
-A type the game saves has a `VERSION`, raised for any change to its
-form, an `upgrade` for older saves, and a `check_saved_forms` test
-(`shuyi-test`).
+Saved types: raise `VERSION` with the form, `upgrade` old saves, test
+with `check_saved_forms` (`shuyi-test`).
 
 ## The gates
 
 Tests are the review, and a change is done when its scenarios pass.
 Read `cargo shuyi verify --guide` first: the game, its controls, how it
 is won and lost, and its scenarios, from `play.ron`. Add a
-scenario there for each thing the game must do. The game is finished
+scenario for each thing the game must do. The game is finished
 when `cargo shuyi verify --complete` passes: it checks `play.ron`'s
 `ship:` bar, each part missing with a code `cargo shuyi explain` reads.
 
@@ -101,7 +100,7 @@ Before a task, read its skill's `SKILL.md` in `.claude/skills/`:
 
 `cargo shuyi add <module>` adds a module's skill. `cargo shuyi
 check-skills .claude/skills` checks a skill the game writes for itself.
-After the engine moves, run `cargo shuyi skills` to bring these up to it.
+After the engine moves, run `cargo shuyi skills` to update these.
 
 ## The backlog and the decisions
 

@@ -138,7 +138,7 @@ any player's save does:
 v1_first.ron: the save can't be read: …
 The saved form of Best changed, and its version didn't: a player's save of version 1 no
 longer reads, or reads wrong. Undo the change, or raise `VERSION` to 2, keep the old files
-as they are, and add v2_first.ron. A player's save of version 1 then reads only if
+as they are, and add v2_first.ron. A player's version 1 save then reads only if
 `OLDEST` and `upgrade` in `SaveFormat` say how.
 
 (version:2,seeds:3)
@@ -149,13 +149,13 @@ saves players have.
 
 ### An older save
 
-A new `VERSION` refuses the saves players have, unless the format reads the older ones.
-Keep the old type in a module named for its version, never change it again, and say how it
-becomes the new one:
+A new `VERSION` refuses players' saves, unless the format reads older ones.
+Keep the old type in a module named for its version, never change it, and say how it
+becomes the new:
 
 {{ snippet(file="src/saves.rs", anchor="upgrade") }}
 
-`OLDEST` is the first version still read. `check_saved_forms` then checks that each old
+`OLDEST` is the first version still read. `check_saved_forms` then checks each old
 file reads as the new file with the same `<what>`.
 
 ### The time away
