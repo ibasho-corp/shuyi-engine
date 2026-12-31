@@ -356,12 +356,14 @@
                 "shuyi_ui::widgets::NameEntry", "shuyi_ui::widgets::ask::Ask", "shuyi_ui::widgets::list::ListCursor",
                 "shuyi_ui::widgets::menu::Menu", "shuyi_ui::widgets::name_entry::NameBox",
                 "shuyi_ui::widgets::name_entry::NameEntry",
-                "shuyi_ui::widgets::Button", "shuyi_ui::widgets::Card",
-                "shuyi_ui::widgets::button::Button", "shuyi_ui::widgets::card::Card",
                 // A bitset kept in a private field, built only by
                 // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
                 // literal (ADR-0213).
                 "shuyi_ui::input::ActionBits", "shuyi_ui::input::pointer::ActionBits",
+                // Every field is private and each is built by its `new` and its
+                // `with_` methods: a field added later breaks no game.
+                "shuyi_ui::widgets::Button", "shuyi_ui::widgets::Card",
+                "shuyi_ui::widgets::button::Button", "shuyi_ui::widgets::card::Card",
             ],
         ),
         "shuyi-platform": (
