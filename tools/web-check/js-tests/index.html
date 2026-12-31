@@ -119,6 +119,11 @@
 <!-- mouse.js listens to the shell's canvas, found by its id. -->
 <canvas id="glcanvas"></canvas>
 <script src="../mouse.js"></script>
+<!-- lifecycle.js runs a frame of the game: `wasm_exports` is the stub below. -->
+<script>
+  var wasm_exports;
+</script>
+<script src="../lifecycle.js"></script>
 <script>
   "use strict";
 
@@ -365,6 +370,113 @@
     history.replaceState(null, "", page);
     same(net.shuyi_net_hash_len(), 0, "no hash");
     same(net.shuyi_net_query_len(), 0, "no query");
+  });
+
+  var lifecycle = imports_of("shuyi_lifecycle");
+  var html = document.documentElement;
+
+  // Makes the page read as `state`, "hidden" or "visible", and says so.
+  function show(state) {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+
+  function page_event(name, persisted) {
+    window.dispatchEvent(new PageTransitionEvent(name, { persisted: persisted }));
+  }
+
+  // The codes queued, taken, as Rust reads them.
+  function codes() {
+    var taken = [];
+    for (var code = lifecycle.shuyi_lifecycle_poll(); code !== 0; code = lifecycle.shuyi_lifecycle_poll()) {
+      taken.push(code);
+    }
+    return taken.join(",");
+  }
+
+  // The game started: what each of its frames reads is in `frames`.
+  function started() {
+    var frames = [];
+    wasm_exports = {
+      frame: function () {
+        frames.push(codes());
+      }
+    };
+    return frames;
+  }
+
+  test("lifecycle: the plugin is shuyi_lifecycle, version 1", function () {
+    same(plugins.shuyi_lifecycle.version, 1, "the version");
+    same(codes(), "", "nothing queued");
+  });
+
+  test("lifecycle: before the game starts the codes wait", function () {
+    show("hidden");
+    show("visible");
+    same(codes(), "1,2", "both wait, in order");
+  });
+
+  test("lifecycle: hiding the page runs a frame inside the event", function () {
+    var frames = started();
+    show("hidden");
+    same(frames.join("|"), "1", "one frame, which read the suspend");
+    show("hidden");
+    page_event("pagehide", false);
+    same(frames.length, 1, "no second suspend");
+    show("visible");
+    same(frames.length, 1, "no frame for a resume");
+    same(codes(), "2", "the resume waits for the next");
+    show("visible");
+    same(codes(), "", "one resume");
+  });
+
+  test("lifecycle: leaving a page that shows suspends it, and coming back resumes it", function () {
+    var frames = started();
+    page_event("pagehide", true);
+    same(frames.join("|"), "1", "the suspend");
+    page_event("pageshow", false);
+    same(codes(), "", "a page loaded afresh wasn't left");
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    page_event("pageshow", true);
+    same(codes(), "", "back, but hidden");
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    page_event("pageshow", true);
+    same(codes(), "2", "back and shown");
+    page_event("pageshow", true);
+    same(codes(), "", "one resume");
+  });
+
+  test("lifecycle: a frame that throws is logged, and the event goes on", function () {
+    var logged = [];
+    var log = console.error;
+    var thrown = new Error("the frame's");
+    wasm_exports = {
+      frame: function () {
+        throw thrown;
+      }
+    };
+    console.error = function (error) {
+      logged.push(error);
+    };
+    try {
+      show("hidden");
+    } finally {
+      console.error = log;
+    }
+    same(logged.length, 1, "one line");
+    same(logged[0], thrown, "the error");
+    show("visible");
+    same(codes(), "1,2", "the code nobody read waits");
+  });
+
+  test("lifecycle: a game that stopped on an error runs no frame", function () {
+    var frames = started();
+    html.setAttribute("data-shuyi", "error");
+    show("hidden");
+    html.removeAttribute("data-shuyi");
+    same(frames.length, 0, "no frame");
+    show("visible");
+    same(codes(), "1,2", "the codes wait");
   });
 
   var mouse = imports_of("shuyi_mouse");
@@ -669,6 +781,38 @@
       window.dispatchEvent(new Event("pagehide"));
       page = await open_page();
       same(page.get("game/a") + page.get("game/b"), "23", "both written");
+    });
+
+    // The save is made while a transaction runs, whose end a closed page
+    // never hears: it must go in one of its own, before the event is over.
+    await test_saves("storage: a save in the frame of a hidden page is on its way when the event returns", async function () {
+      // The cases before this one left the page.
+      show("visible");
+      codes();
+      var page = await open_page();
+      page.move("game/a");
+      page.set("game/a", "1");
+      await until(function () { return localStorage.getItem("game/.moved") === "1"; }, "the move");
+      var put_so_far = [];
+      var put_save = IDBObjectStore.prototype.put;
+      await with_stub(IDBObjectStore.prototype, "put", function (value, key) {
+        put_so_far.push(key + "=" + value);
+        return put_save.call(this, value, key);
+      }, async function () {
+        page.set("game/a", "2");
+        wasm_exports = {
+          frame: function () {
+            codes();
+            page.set("game/a", "3");
+          }
+        };
+        show("hidden");
+        same(put_so_far.indexOf("game/a=3") >= 0, true, "the save, put inside the event");
+      });
+      show("visible");
+      codes();
+      page = await open_page();
+      same(page.get("game/a"), "3", "on the next page");
     });
 
     await test_saves("storage: the game starts though IndexedDB never answers", async function () {

@@ -365,8 +365,8 @@ Add what the system said since the last call:
 
 | Event | When | What `App` does |
 | ----- | ---- | --------------- |
-| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
-| `Resume` | the game runs again | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
+| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background; on the web, the tab is hidden or the page is left, in a frame run inside the browser's event | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
+| `Resume` | the game runs again; on the web, the tab is shown or the page is come back to | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
 | `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; on `FocusLost` over the screen its `Start::pause_on_focus_lost` names, `App` opens the engine's pause menu over it (`shuyi_ui::screens::run::PauseMenu`); the game's hook hears both after `App`'s part |
 | `QuitRequested` | the player closes the game (a window's close button) | the game's hook saves, then `FrameOutcome::Quit` |
 | `LowBattery` | the battery is nearly empty | the game's hook may save |
@@ -381,8 +381,12 @@ backend reads focus from miniquad's minimize and restore
 (`crates/app/src/focus.rs`), which every desktop and the web send on a
 focus change: a second minimize in a row is dropped (Windows sends two),
 and a key or mouse press while unfocused means focus is back (macOS says
-minimized when the window moves, with no restore). It hands focus events
-over before the fullscreen shortcut and the close button, and while
+minimized when the window moves, with no restore). On the web it sends
+`Suspend` and `Resume` too, right after the focus events, which may come
+in the same frame or in another (`crates/app/src/lifecycle.rs`,
+`crates/cli/web/lifecycle.js`): the frame of a `Suspend` runs inside the
+browser's event, so a save the game's hook makes is kept when the tab
+closes. It hands focus events over before the fullscreen shortcut and the close button, and while
 unfocused hands `poll_input` no pad presses, only the releases of what
 pads held; a button held across the change counts once pressed again.
 In debug builds it logs each system event it sends (a dropped file by

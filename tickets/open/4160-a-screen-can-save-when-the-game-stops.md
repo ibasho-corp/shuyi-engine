@@ -57,9 +57,11 @@ None.
 - The headless harness sends each cause, so a game can test it.
 - The book's saves chapter and the `shuyi-screen` skill show it, and one
   example that keeps a run uses it.
-- **Either order with 3043:** if 3043 is done, its `Suspend` for a hidden
-  tab calls the method like any other. If not, 3043 needs no call of its
-  own.
+- **From 3043 (done):** a hidden or a left web tab sends `Suspend` in a
+  frame run inside the browser's event, so it calls the method like any
+  other. A test shows the method's write is in the storage when that one
+  `App::frame` returns (as `a_save_on_suspend_is_kept_by_the_frame_that_read_it`
+  in `crates/platform/src/app/tests.rs` does for the hook).
 - **Either order with 4633** (the system ends the session): if 4633 is
   done, a test shows the method called for its `QuitRequested`. If not,
   nothing to do (4633 sends that same event).

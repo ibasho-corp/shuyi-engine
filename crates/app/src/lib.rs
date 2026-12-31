@@ -179,7 +179,8 @@
 //!
 //! On the web the game's binary must link with `--allow-undefined`: the
 //! JS plugins' functions (`crates/cli/web/gamepad.js`'s, `mouse.js`'s, `player-files.js`'s,
-//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s) are
+//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s,
+//! `lifecycle.js`'s) are
 //! imports the page provides, not link errors. A link argument only
 //! reaches the binary from its own build script
 //! (`crates/cli/web/README.md` shows how).
@@ -207,6 +208,8 @@ mod image_textures;
 mod ime;
 pub mod keys;
 mod languages;
+#[cfg(any(target_arch = "wasm32", test))]
+mod lifecycle;
 #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
 mod link;
 pub mod log_sink;
@@ -681,19 +684,7 @@ async fn run<G: GameData>(
         return;
     }
     storage::ask_to_keep(G::PERSIST_STORAGE);
-    // Voices (game ADR-0046): none, and nothing said, without the folder.
-    let voice_dir = config
-        .voices
-        .map(|v| audio::voice::platform_voice_dir(v.folder, v.lang));
-    let mut voice_manifest = None;
-    if let (Some(voices), Some(dir)) = (&config.voices, &voice_dir) {
-        match read_voice_manifest(dir, voices.manifest).await {
-            Ok(manifest) => voice_manifest = manifest,
-            Err(e) => {
-                log::warn!(target: "audio", "no voices: {e}");
-            }
-        }
-    }
+    let (voice_dir, voice_manifest) = voices(config.voices).await;
     let recorded_manifest = voice_manifest.clone();
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
@@ -777,6 +768,21 @@ async fn run<G: GameData>(
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
     }
+}
+
+/// The folder of the voices' clips and the text of their manifest: none, and
+/// nothing said, without `files` or the folder.
+async fn voices(files: Option<VoiceFiles>) -> (Option<String>, Option<String>) {
+    let Some(files) = files else {
+        return (None, None);
+    };
+    let dir = audio::voice::platform_voice_dir(files.folder, files.lang);
+    let manifest = read_voice_manifest(&dir, files.manifest).await;
+    let manifest = manifest.unwrap_or_else(|e| {
+        log::warn!(target: "audio", "no voices: {e}");
+        None
+    });
+    (Some(dir), manifest)
 }
 
 /// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
