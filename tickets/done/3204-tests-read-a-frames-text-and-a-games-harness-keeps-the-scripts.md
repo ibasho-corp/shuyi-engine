@@ -219,3 +219,5 @@ None.
 - Coordinated: no message sent to the course's other runs, as the
   conductor asked.
 - No API break.
+
+Size: 1522 counted lines, kept whole: the row readers can only go once the readers exist, and the guard holds both in one change; the excess is 22 lines of finished, tested work.
