@@ -1,18 +1,18 @@
 //! The glyph look of an [`Ask`](super::Ask): paints an [`AskView`] in a
 //! double-bordered box in the middle of the buffer, over whatever is under
 //! it. The question is on the first line; under it, the answers in a line
-//! with the one in focus as a highlight bar, or the dim line naming the
-//! keys that answer. Everything about the look lives here; nothing here
+//! with the one in focus as a highlight bar, and a yes/no's dim line naming
+//! the keys that answer. Everything about the look lives here; nothing here
 //! decides what the question shows. Another look is another `paint` of the
 //! same view.
 //!
 //! It records the pointer's hit areas under the view's key
-//! ([`AskView::widget`]): the box as [`Hit::AREA`], then each answer (its
-//! name and the space either side) as its index in
-//! [`AskView::answers`]. A yes/no, which shows no answers, records its box
-//! alone. A game's own painter records the same, so
+//! ([`AskView::widget`]): the whole frame as [`Ask::OUTSIDE`], the box as
+//! [`Hit::AREA`], then each answer (its name and the space either side) as
+//! its index in [`AskView::answers`]. A game's own painter records the same, so
 //! [`Ask::point`](super::Ask::point) finds them.
 
+use super::Ask;
 use super::view::AskView;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Palette};
@@ -25,7 +25,8 @@ use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
 /// Height of the box: its two lines, a blank row above and below, and the
-/// border.
+/// border. A question with both answers and a line of keys is a row taller
+/// ([`size`]).
 pub const HEIGHT: i32 = 6;
 /// Cells between two answers.
 const ANSWER_GAP: usize = 3;
@@ -50,14 +51,14 @@ fn answers_line<T>(view: &AskView<T>, widths: &CellWidths) -> (String, Vec<usize
 
 /// The size of the box `view` is painted in, measured with `widths`: as
 /// wide as its widest line and a margin of two cells either side,
-/// [`HEIGHT`] tall.
+/// [`HEIGHT`] tall, or a row more for answers over a line of keys.
 pub fn size<T>(view: &AskView<T>, widths: &CellWidths) -> (i32, i32) {
-    let under = match &view.keys {
-        Some(keys) => keys.width(widths),
-        None => text_width(&answers_line(view, widths).0, widths),
-    };
-    let widest = text_width(&view.text, widths).max(under);
-    (i32::try_from(widest).unwrap_or(0) + 4, HEIGHT)
+    let keys = view.keys.as_ref().map_or(0, |keys| keys.width(widths));
+    let answers = text_width(&answers_line(view, widths).0, widths);
+    let widest = text_width(&view.text, widths).max(keys).max(answers);
+    let both = view.keys.is_some() && !view.answers.is_empty();
+    let h = HEIGHT + i32::from(both);
+    (i32::try_from(widest).unwrap_or(0) + 4, h)
 }
 
 /// The box `view` is painted in on `buf`: its [`size`], in the middle.
@@ -126,14 +127,15 @@ fn paint_looking<T>(
 ) -> Option<Rect> {
     let c = |e| palette.engine(e);
     let (bg, text) = (boxed.bg, c(EngineColor::Text));
+    buf.hit(buf.pixel_bounds(), view.widget, Ask::<bool>::OUTSIDE);
     buf.panel(rect, boxed, None);
     buf.hit_cells(rect, view.widget, Hit::AREA);
     let (x, y) = (rect.x + 2, rect.y + 2);
     buf.print(x, y, &view.text, text, bg);
     if let Some(keys) = &view.keys {
         let colors = palette.text_colors_on(c(look.hint), bg);
-        buf.print_styled(x, y + 1, keys, colors);
-        return None;
+        let under = 1 + i32::from(!view.answers.is_empty());
+        buf.print_styled(x, y + under, keys, colors);
     }
     let mut focused = None;
     let bar = c(look.bar);

@@ -445,11 +445,11 @@ fn every_widget_records_its_hits_in_its_rectangle_under_its_key() {
         assert_eq!(widget.key(), KEY, "{kind}");
         for hit in buf.hits() {
             assert_eq!(hit.widget, KEY, "{kind}");
-            // The pop-up places itself, and it and the how-many question take
-            // the clicks outside them.
+            // The pop-up places itself, and it and the questions take the
+            // clicks outside them.
             let px = Rect::new(rect.x * 8, rect.y * 16, rect.w * 8, rect.h * 16);
             let inside = hit.rect.intersect(&px) == Some(hit.rect);
-            let outside = matches!(kind, "popup_menu" | "count");
+            let outside = matches!(kind, "popup_menu" | "count" | "question");
             assert!(inside || outside, "{kind}: {hit:?}");
         }
     }

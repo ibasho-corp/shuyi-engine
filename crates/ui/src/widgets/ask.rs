@@ -1,7 +1,7 @@
 //! A question over the screen: a line of text and the answers to it, one
 //! in focus ("Keep these changes? Keep · Discard · Back"), or a yes/no
-//! answered by Confirm and Cancel alone, its keys named under it
-//! ([`Ask::yes_no`]).
+//! that Confirm and Cancel answer, its two answers to click and its keys
+//! named under it ([`Ask::yes_no`]).
 //!
 //! The screen holds an [`Ask`] while the question is open and hands it
 //! each action ([`Ask::handle`]): the cursor moves between the answers,
@@ -12,10 +12,11 @@
 //! level?" are the same widget.
 //!
 //! The pointer answers too ([`Ask::point`], beside the keys): hover moves
-//! the focus, a click on an answer gives it. [`glyph::paint`] records the
-//! box and each answer as hit areas under the question's key
+//! the focus, a click on an answer gives it, and a click outside the box
+//! gives what Cancel does. [`glyph::paint`] records the frame round the
+//! box, the box and each answer as hit areas under the question's key
 //! ([`Ask::keyed`]); a game's own painter records the same (its module
-//! says how). A yes/no shows no answers and takes no pointer.
+//! says how).
 
 mod contract;
 pub mod glyph;
@@ -34,6 +35,24 @@ use crate::frame::hit::{Hit, WidgetKey};
 use crate::input::help_keys::HelpKeys;
 use crate::input::pointer::PointerInput;
 
+/// The text key of a yes/no's yes.
+const YES_KEY: &str = "ask.yes";
+/// The text key of a yes/no's no.
+const NO_KEY: &str = "ask.no";
+/// The mark of an affirming control in a game without its text.
+pub(crate) const YES_MARK: &str = "√";
+/// The mark of a control that backs out in a game without its text.
+pub(crate) const NO_MARK: &str = "◄";
+
+/// What a click picked on a question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Picked {
+    /// The answer at this place in the order shown.
+    Answer(usize),
+    /// What Cancel answers: the click was outside the box.
+    Outside,
+}
+
 /// A question and its answers, each a `T` the screen acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask<T> {
@@ -45,9 +64,11 @@ pub struct Ask<T> {
     cursor: ListCursor,
     /// What Cancel answers; `None`: Cancel does nothing.
     cancel: Option<T>,
-    /// The text key of the line naming the keys that answer, shown instead
-    /// of the answers (a yes/no).
+    /// The text key of the line naming the keys that answer (a yes/no):
+    /// no key moves the focus, which stays on the first answer.
     keys: Option<&'static str>,
+    /// The answer of a yes/no the pointer is over.
+    over: Option<usize>,
     /// The key its skin records its hit areas under.
     widget: WidgetKey,
 }
@@ -57,6 +78,10 @@ impl<T: Copy + PartialEq> Ask<T> {
     /// screen that shows it to declare
     /// ([`Screen::actions`](crate::screen::Screen::actions)).
     pub const ACTIONS: &[UiAction] = crate::input::NAVIGATION;
+
+    /// The item its skin records the whole frame as, before the box, under
+    /// the question's widget key: a click on it is a click outside the box.
+    pub const OUTSIDE: u32 = u32::MAX - 1;
 
     /// The question of the text key `key` with `answers` (each an answer
     /// and the text key of its name), the first in focus. Cancel does
@@ -69,6 +94,7 @@ impl<T: Copy + PartialEq> Ask<T> {
             answers,
             cancel: None,
             keys: None,
+            over: None,
             widget: WidgetKey::default(),
         }
     }
@@ -145,10 +171,11 @@ impl<T: Copy + PartialEq> Ask<T> {
     /// still never takes the focus back from the keys). A click on an
     /// answer moves the focus there and gives that answer, as Confirm
     /// does; its sound is the screen's, as for [`handle`](Self::handle).
-    /// A click anywhere else gives nothing: a question is closed by its
-    /// answers or by Cancel. A yes/no ([`Ask::yes_no`]) shows no answers,
-    /// and ignores the pointer. An answer is this question's when its hit
-    /// area has the question's key ([`keyed`](Self::keyed)).
+    /// A click outside the box ([`OUTSIDE`](Self::OUTSIDE)) gives what
+    /// Cancel does, and one on the box beside the answers nothing. On a
+    /// yes/no ([`Ask::yes_no`]) the hover only shows: Confirm still answers
+    /// yes. An answer is this question's when its hit area has the
+    /// question's key ([`keyed`](Self::keyed)).
     ///
     /// [`FrameInput::pointer`]: crate::input::FrameInput::pointer
     pub fn point<V>(
@@ -156,38 +183,69 @@ impl<T: Copy + PartialEq> Ask<T> {
         pointer: Option<&PointerInput>,
         audio: &mut AudioQueue<V>,
     ) -> Option<T> {
-        let pointer = pointer?;
-        if let Some(i) = self.answer_at(pointer.clicked) {
-            self.cursor = core::mem::take(&mut self.cursor).at(i);
-            return self.focus();
+        match self.picked(pointer?, audio)? {
+            Picked::Answer(i) => self.answers.get(i).map(|&(a, _)| a),
+            Picked::Outside => self.cancel,
         }
-        if pointer.moved
-            && let Some(i) = self.answer_at(pointer.over)
-            && i != self.cursor.focus()
-        {
-            self.cursor = core::mem::take(&mut self.cursor).at(i);
-            audio.menu(MenuSound::Move);
+    }
+
+    /// What the frame's `pointer` picks, once its hover is taken
+    /// ([`point`](Self::point)).
+    fn picked<V>(&mut self, pointer: &PointerInput, audio: &mut AudioQueue<V>) -> Option<Picked> {
+        if let Some(i) = self.answer_at(pointer.clicked) {
+            if self.keys.is_none() {
+                self.cursor = core::mem::take(&mut self.cursor).at(i);
+            }
+            return Some(Picked::Answer(i));
+        }
+        if pointer.clicked.and_then(|hit| self.item_at(hit)) == Some(Self::OUTSIDE) {
+            return self.cancel.map(|_| Picked::Outside);
+        }
+        if pointer.moved {
+            let over = self.answer_at(pointer.over);
+            let was = self.highlighted();
+            if self.keys.is_some() {
+                self.over = over;
+            } else if let Some(i) = over {
+                self.cursor = core::mem::take(&mut self.cursor).at(i);
+            }
+            if over.is_some() && over != was {
+                audio.menu(MenuSound::Move);
+            }
         }
         None
     }
 
-    /// The answer of this question at `hit`, if it is one; never for a
-    /// yes/no, which shows none.
+    /// The answer shown in focus: the cursor's, or on a yes/no the one the
+    /// pointer is over.
+    fn highlighted(&self) -> Option<usize> {
+        match self.keys {
+            Some(_) => self.over,
+            None => Some(self.cursor.focus()),
+        }
+    }
+
+    /// The item `hit` names, if it is this question's.
+    fn item_at(&self, hit: Hit) -> Option<u32> {
+        hit.item().filter(|_| hit.widget == self.widget)
+    }
+
+    /// The answer of this question at `hit`, if it is one.
     fn answer_at(&self, hit: Option<Hit>) -> Option<usize> {
-        let hit = hit.filter(|h| h.widget == self.widget && self.keys.is_none())?;
-        let i = usize::try_from(hit.item()?).ok()?;
+        let i = usize::try_from(self.item_at(hit?)?).ok()?;
         (i < self.answers.len()).then_some(i)
     }
 
-    /// Moves the focus one answer on (`forward`) or back, wrapping.
+    /// Moves the focus one answer on (`forward`) or back, wrapping; a
+    /// yes/no's stays.
     fn step<V>(&mut self, forward: bool, audio: &mut AudioQueue<V>) {
-        if self.cursor.step(forward, true, |_| true) {
+        if self.keys.is_none() && self.cursor.step(forward, true, |_| true) {
             audio.menu(MenuSound::Move);
         }
     }
 
     /// The question as it is now, as plain data for a skin to paint
-    /// ([`glyph::paint`]): its text and its answers, or the line naming
+    /// ([`glyph::paint`]): its text, its answers and a yes/no's line naming
     /// its keys, in the player's language naming the active keys.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>) -> AskView<T> {
         self.view_with_keys(ctx, ctx.help_keys(), &[])
@@ -202,22 +260,24 @@ impl<T: Copy + PartialEq> Ask<T> {
         keys: HelpKeys<'_, G::Action>,
         args: &[(&str, &dyn ToArg)],
     ) -> AskView<T> {
-        let focus = self.cursor.focus();
+        let focus = self.highlighted();
+        let label = |key| match key {
+            YES_KEY => ctx.text_or(key, YES_MARK),
+            NO_KEY => ctx.text_or(key, NO_MARK),
+            _ => ctx.text(key),
+        };
         let answers = self
             .answers
             .iter()
             .enumerate()
             .map(|(i, &(answer, key))| AnswerView {
                 answer,
-                label: ctx.text(key).to_owned(),
-                focused: i == focus,
+                label: label(key).to_owned(),
+                focused: Some(i) == focus,
             });
         AskView {
             text: ctx.text_with_keys(self.key, keys, args),
-            answers: match self.keys {
-                Some(_) => Vec::new(),
-                None => answers.collect(),
-            },
+            answers: answers.collect(),
             keys: self
                 .keys
                 .map(|key| ctx.text_styled_with_keys(key, keys, &[], &[])),
@@ -228,13 +288,14 @@ impl<T: Copy + PartialEq> Ask<T> {
 
 impl Ask<bool> {
     /// A yes/no question of the text key `key`: Confirm answers yes
-    /// (`true`) and Cancel no (`false`). It shows no answers to move
-    /// between, but the line of the text key `keys`, which names the keys
-    /// for yes and no.
+    /// (`true`) and Cancel no (`false`), and no key moves between them. It
+    /// shows the two answers for the pointer (the text keys `ask.yes` and
+    /// `ask.no`; a game without them shows a mark for each) over the line
+    /// of the text key `keys`, which names the keys for yes and no.
     pub fn yes_no(key: &'static str, keys: &'static str) -> Self {
         Self {
             keys: Some(keys),
-            ..Self::new(key, [(true, keys)]).cancelled_by(false)
+            ..Self::new(key, [(true, YES_KEY), (false, NO_KEY)]).cancelled_by(false)
         }
     }
 }

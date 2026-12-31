@@ -1,6 +1,6 @@
 //! A question and the pointer (ticket 2409): hover, a still pointer, a
-//! click on an answer, a click outside the box, a yes/no ignoring the
-//! pointer, two questions told apart by their keys, and the glyph look's
+//! click on an answer, a click outside the box, a yes/no's two answers,
+//! two questions told apart by their keys, and the glyph look's
 //! hit areas.
 
 use super::*;
@@ -129,11 +129,60 @@ fn a_click_outside_the_answers_gives_nothing() {
 }
 
 #[test]
-fn a_yes_no_ignores_the_pointer() {
-    let mut ask = Ask::yes_no("options.question.restore", "options.question.answers");
-    let (answers, sounds) = point(&mut ask, &[Some(hover(hit(0, 0))), Some(click(hit(0, 0)))]);
-    assert_eq!(answers, [None, None]);
+fn a_click_outside_the_box_gives_what_cancel_does() {
+    let outside = |key| Some(click(hit(key, Ask::<Leave>::OUTSIDE)));
+    let mut ask = three(2);
+    ask = ask.focused_on(Leave::Keep);
+    assert_eq!(point(&mut ask, &[outside(1)]).0, [None], "another's");
+    assert_eq!(point(&mut ask, &[outside(2)]).0, [Some(Leave::Back)]);
+    assert_eq!(ask.focus(), Some(Leave::Keep), "the focus stays");
+    // Hovering there does nothing, and a question Cancel does nothing on
+    // stays open.
+    let over = Some(hover(hit(2, Ask::<Leave>::OUTSIDE)));
+    assert_eq!(point(&mut ask, &[over]), (vec![None], vec![]));
+    let mut must = Ask::new("options.question.keep", [(1, "options.leave.keep")]);
+    assert_eq!(point(&mut must, &[outside(0)]).0, [None]);
+}
+
+/// The toy's yes/no, keyed 0.
+fn yes_no() -> Ask<bool> {
+    Ask::yes_no("options.question.restore", "options.question.answers")
+}
+
+#[test]
+fn a_yes_no_answers_a_click_on_either_answer_and_outside_it() {
+    let clicks = [0, 1, Ask::<bool>::OUTSIDE, Hit::AREA, 2].map(|i| Some(click(hit(0, i))));
+    let (answers, sounds) = point(&mut yes_no(), &clicks);
+    assert_eq!(answers, [Some(true), Some(false), Some(false), None, None]);
     assert!(sounds.is_empty(), "{sounds:?}");
+}
+
+#[test]
+fn a_yes_nos_hover_shows_and_confirm_still_answers_yes() {
+    let c = ctx();
+    let mut ask = yes_no();
+    assert_eq!(ask.view(&c).focused(), None);
+    let on_no = Some(hover(hit(0, 1)));
+    assert_eq!(point(&mut ask, &[on_no, on_no]).1, ["ui_move"]);
+    assert_eq!(ask.view(&c).focused(), Some(false));
+    let mut audio = AudioQueue::<Voice>::new(crate::audio::AudioConfig::default());
+    assert_eq!(ask.handle(Action::Confirm, &mut audio), Some(true));
+    // Off the answers, none is shown in focus.
+    let off = Some(hover(hit(0, Hit::AREA)));
+    assert_eq!(point(&mut ask, &[off]).1, Vec::<String>::new());
+    assert_eq!(ask.view(&c).focused(), None);
+}
+
+#[test]
+fn a_game_without_the_answers_texts_shows_a_mark_for_each() {
+    let c = crate::toy::ctx_without(&["ask.yes", "ask.no"]);
+    let labels: Vec<_> = yes_no()
+        .view(&c)
+        .answers
+        .into_iter()
+        .map(|a| a.label)
+        .collect();
+    assert_eq!(labels, [YES_MARK, NO_MARK]);
 }
 
 #[test]
@@ -182,13 +231,22 @@ fn the_glyph_look_records_its_box_and_each_answer() {
     assert_eq!(at(15, 6), answer(1));
     assert_eq!(at(32, 6), answer(2));
     assert_eq!(at(4, 3), Some((WidgetKey(3), None)), "the border: the box");
-    assert_eq!(at(3, 3), None, "outside it");
+    let outside = Some((WidgetKey(3), Some(Ask::<Leave>::OUTSIDE)));
+    assert_eq!(at(3, 3), outside, "outside it");
 }
 
 #[test]
-fn a_yes_no_records_its_box_alone() {
-    let ask = Ask::yes_no("options.question.restore", "options.question.answers");
-    let buf = painted(&ask.view(&ctx()), ConsoleSpec::text(50, 12));
-    assert_eq!(buf.hits().len(), 1);
-    assert_eq!(buf.hits()[0].item(), None);
+fn a_yes_no_records_its_answers_over_its_line_of_keys() {
+    let view = yes_no().view(&ctx());
+    let buf = painted(&view, ConsoleSpec::text(50, 13));
+    let rect = glyph::rect(&view, &buf);
+    assert_eq!(rect.h, glyph::HEIGHT + 1);
+    let items: Vec<_> = buf.hits().iter().map(|h| h.item).collect();
+    assert_eq!(items, [Ask::<bool>::OUTSIDE, Hit::AREA, 0, 1]);
+    let line = |y| {
+        let cells = (rect.x + 1..rect.x + rect.w - 1).filter_map(|x| buf.get(x, rect.y + y));
+        cells.map(|c| c.glyph).collect::<String>().trim().to_owned()
+    };
+    assert_eq!(line(3), "Yes     No");
+    assert_eq!(line(4), "f yes / d no");
 }
