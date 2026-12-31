@@ -897,7 +897,6 @@ impl<G: GameData> Game<G> {
             // chord window: that is pad input too.
             let from_pad = !buttons_down.is_empty()
                 || (!actions.is_empty() && matches!(self.ctx.device, Device::Pad(_)));
-            let away = self.away.take();
             // The actions that went down and came up, for the fixed steps.
             let downs = without_pace(self.input.presses());
             let ups = without_pace(self.input.released());
@@ -906,7 +905,6 @@ impl<G: GameData> Game<G> {
                 FrameInput::new(Vec::new(), dt, Vec::new())
                     .with_ticks(ticks)
                     .with_resumed(resumed)
-                    .with_away(away)
             } else {
                 FrameInput::new(actions, dt, held)
                     .with_presses(downs, ups)
@@ -916,9 +914,9 @@ impl<G: GameData> Game<G> {
                     .with_pad(from_pad)
                     .with_ticks(ticks)
                     .with_resumed(resumed)
-                    .with_away(away)
                     .with_pointer(pointer)
             };
+            let input = input.with_away(self.away.take());
             self.quit = self.stack.update(&mut self.ctx, &input);
             self.sync_keymap();
         }

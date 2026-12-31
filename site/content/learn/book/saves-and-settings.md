@@ -183,8 +183,22 @@ your limit, and 0 if the clock was set back:
 - A test has no clock, so 0 seconds away, until `h.set_wall_time(...)`. A [session
   record](@/learn/book/testing.md#recording-a-session) holds the time and plays back the
   same.
+- The time missed while the game runs is [the next section](#time-the-game-missed).
 - Work the gains out from the count, as `Bed` does, or spend the hours in slices over
   several frames: all in one frame would stop the picture.
+
+### Time the game missed
+
+A running game misses time too: the laptop slept, the tab was hidden, or a frame came too
+late to catch up. No step runs for it. The screen on top is told once, in `input.away()`,
+and a covered screen when it is on top again. Hand it to the same command as the [time
+away](#the-time-away) at a load:
+
+{{ snippet(file="src/away.rs", anchor="missed") }}
+
+Do it in one screen, or the time counts twice, and keep the limit: a player who sets the
+computer's date forward may miss years. In a test, `h.away(Duration::from_secs(3600))`
+lets the computer sleep. A game that credits no real time needs none of this.
 
 ### What made it
 

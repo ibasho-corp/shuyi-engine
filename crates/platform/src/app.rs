@@ -1226,6 +1226,26 @@ impl<G: GameData> App<G> {
             .add(Duration::from_millis(slept), AwayCause::Suspended);
     }
 
+    /// Counts what of a frame's time the running game misses, and tells it
+    /// what it missed if this frame runs it.
+    fn count_missed(&mut self, elapsed: Elapsed) {
+        if !self.is_running() {
+            return;
+        }
+        if self.suspended {
+            self.missed.add(elapsed.time, AwayCause::Suspended);
+        } else if self.is_paused() {
+            self.missed.add(elapsed.time, AwayCause::Unfocused);
+        } else {
+            self.missed.frame(elapsed.dropped);
+            if let Some(away) = self.missed.take()
+                && let Some(game) = self.game_mut()
+            {
+                game.set_away(away);
+            }
+        }
+    }
+
     /// Whether the game has loaded and hasn't quit: time counts for it.
     fn is_running(&self) -> bool {
         matches!(self.phase, Phase::Running(_)) && self.quit.is_none()
@@ -1278,6 +1298,7 @@ impl<G: GameData> App<G> {
     /// The rest of a frame, then the lines the game logged in it and its
     /// record.
     fn end(&mut self, platform: &mut impl Platform, elapsed: Elapsed) -> FrameOutcome {
+        self.count_missed(elapsed);
         let outcome = self.run(platform, elapsed);
         self.carry_out_file_requests(platform);
         self.take_game_log();
@@ -1601,9 +1622,6 @@ impl<G: GameData> App<G> {
         self.load_ran.left = false;
         if self.suspended && self.quit.is_none() {
             // Suspended: nothing steps and nothing is shown.
-            if self.is_running() {
-                self.missed.add(elapsed.time, AwayCause::Suspended);
-            }
             drain(platform, &mut self.lists.input);
             return FrameOutcome::Continue;
         }
@@ -1625,7 +1643,6 @@ impl<G: GameData> App<G> {
             Phase::Running(game) if paused => {
                 // Paused without focus: no update, its last frame again,
                 // and in silence if it is muted too.
-                self.missed.add(elapsed.time, AwayCause::Unfocused);
                 drain(platform, &mut self.lists.input);
                 if muted {
                     platform
@@ -1665,10 +1682,6 @@ impl<G: GameData> App<G> {
                     cues: &mut self.cues,
                     muted,
                 };
-                self.missed.frame(elapsed.dropped);
-                if let Some(away) = self.missed.take() {
-                    game.set_away(away);
-                }
                 step(platform, game, frame, elapsed, recorder);
                 self.ticks = elapsed.ticks;
                 if game.quit_requested() {

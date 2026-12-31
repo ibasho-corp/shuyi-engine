@@ -70,7 +70,7 @@ impl TickClock {
 
     /// The time owed, in sixtieths of a nanosecond.
     #[cfg(test)]
-    pub(crate) const fn owed(&self) -> u64 {
+    pub(crate) const fn owed(self) -> u64 {
         self.owed
     }
 

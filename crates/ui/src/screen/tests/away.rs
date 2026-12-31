@@ -26,13 +26,13 @@ impl Screen<Toy> for Listens {
 }
 
 /// A stack, and what its screens were told.
-struct Stack {
+struct Screens {
     stack: ScreenStack<Toy>,
     ctx: ToyCtx,
     told: Told,
 }
 
-impl Stack {
+impl Screens {
     fn new() -> Self {
         let told = Told::default();
         Self {
@@ -62,7 +62,7 @@ impl Stack {
 
 #[test]
 fn a_screen_under_an_overlay_is_told_once_when_it_is_on_top_again() {
-    let mut s = Stack::new();
+    let mut s = Screens::new();
     let slept = Away::new(600_000, Suspended);
     assert_eq!(s.update(Some(slept)), [("world", slept)]);
     s.open("pause");
@@ -75,7 +75,7 @@ fn a_screen_under_an_overlay_is_told_once_when_it_is_on_top_again() {
 
 #[test]
 fn each_covered_screen_gets_what_came_while_it_was_covered() {
-    let mut s = Stack::new();
+    let mut s = Screens::new();
     s.open("menu");
     let _ = s.update(Some(Away::new(5, LateFrame)));
     s.open("credits");
@@ -96,7 +96,7 @@ fn each_covered_screen_gets_what_came_while_it_was_covered() {
 
 #[test]
 fn a_new_screen_is_not_told_what_the_one_before_it_missed() {
-    let mut s = Stack::new();
+    let mut s = Screens::new();
     s.open("menu");
     s.open("credits");
     let slept = Away::new(9, Suspended);

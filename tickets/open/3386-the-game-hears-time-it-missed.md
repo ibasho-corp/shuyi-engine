@@ -216,7 +216,7 @@ plans and the live link's refusal) into a new ticket.
 
 ## Progress
 
-- Steps 1-4: `Away`, `TickClock::advance_counting`, `App`, records, the covered screens, the Harness and the desktop sleep written; next their tests.
+- Steps 1-4, 6 done: the time missed, its tests, ADR-0308, the book. Split at 1,000 lines: the plans' `away` step is 4903. Next: clippy, wasm32, the small gates, the notes, the PR.
 
 ## Completion notes
 
