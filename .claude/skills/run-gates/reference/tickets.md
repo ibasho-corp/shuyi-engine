@@ -101,9 +101,10 @@ a check is one of three kinds, and its PR says which, and why:
    ticket lint only warns that it is stale: the ADR index (ADR-0182), the
    roadmap's `(done)` marks and its list *Left before the release*
    (3906). Add its step to that workflow, and its paths to its `push`.
-2. **Tolerant of a parallel merge.** It warns within a margin, and fails
-   only past it, as a topic of the docs does near its cap
-   (`cargo xtask llms`, ADR-0292).
+2. **Tolerant of a parallel merge.** It fails only the branch that made it
+   worse than its base, and warns on `main` and on any other, as every
+   text's budget does (`text_budget::hold`, ADR-0291): a new cap on a text
+   calls it.
 3. **One only a person can settle.** It stays an error, and a red
    `main` reports it (3580's issue): `check_blockers`, where one PR adds a
    ticket to 2005's chain and another moves its milestone to `After MVP`,

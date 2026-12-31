@@ -2577,8 +2577,9 @@ jobs:
   # no shortcode left unexpanded, every link of llms.txt, the topics and the
   # lists resolving but the API docs' (pages.yml builds those), each API link
   # naming a crate of site/data/api.toml, every published engine crate with
-  # its row there (ticket 3955), and every page of Learn in one topic of
-  # site/data/doc-parts.toml, each topic and llms.txt under its cap (4413).
+  # its row there (ticket 3955), every page of Learn in one topic of
+  # site/data/doc-parts.toml, and the caps of each topic and of llms.txt,
+  # which fail the PR that grew the file past its own (4413, ADR-0291).
   # The feature cards' statuses come from their tickets (ticket 2815), the
   # playground's files from Hello, Grid's (ticket 2814), the Examples
   # cards' previews from each example's preview.png (ticket 2811), and the
@@ -2591,9 +2592,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The PR's base, HEAD^1 of GitHub's merge: `check-book` fails a
-          # cap of tools/book-budget.ron raised above the base's with no
-          # comment saying why (ticket 2890).
+          # The PR's base, HEAD^1 of GitHub's merge: `check-book` and `llms`
+          # fail the PR that grew a text over its budget, and `check-book` a
+          # cap raised with no new comment saying why (ADR-0291).
           fetch-depth: 2
       - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -2638,7 +2639,10 @@ jobs:
         run: |
           out="$RUNNER_TEMP/site"
           (cd site && zola build --base-url "$BASE_URL" --output-dir "$out" --force)
-          cargo xtask llms --public "$out" --base-url "$BASE_URL" --commit "$GITHUB_SHA"
+          # A PR's base; none on main, where the budget only warns (ADR-0291).
+          base=()
+          if [ -n "$GITHUB_BASE_REF" ]; then base=(--base HEAD^1); fi
+          cargo xtask llms --public "$out" --base-url "$BASE_URL" --commit "$GITHUB_SHA" "${base[@]}"
       # The playground's editors color RON and dialogue as Zola colors a
       # `ron` or `dlg` block (ticket 2832): ron-paint.js against Zola's
       # output for Hello, Grid's and the book's project's `.ron`, `.map` and

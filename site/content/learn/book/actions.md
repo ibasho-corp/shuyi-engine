@@ -16,10 +16,10 @@ written into a game's code, or into text a player reads, stops working after a r
 or it lies: the help line says "press Enter", and Enter does nothing.
 {% end %}
 
-The code never asks about keys. A screen reacts to the game's **actions**, the things
-a player can ask for (Up, Confirm, Plant). The **keymap** file says which keys and
-buttons give them, and text names a key through the player's keymap. Then every player
-can change their keys, a controller just works, and the help line is always right:
+So a screen reacts to the game's **actions**, what a player can ask for (Up, Confirm,
+Plant). The **keymap** file says which keys and buttons give them, and text names a key
+through it, so players can change keys, a controller just works, and the help line is
+right:
 
 {{ try_it(name="book-rebind") }}
 
@@ -27,13 +27,12 @@ Only one file changed: the help line asks the keymap for the key, so it followed
 
 ## Reacting to an action
 
-A screen's `update` gets a `FrameInput` of the game's actions: `input.actions` holds
-those pressed this frame, and `input.is_held(action)` says whether one is held down. A
-held action that repeats comes again at the keymap's repeat rate, so a screen never times
-key presses itself. When the game comes back from a suspend (the device slept, or the
-player switched apps), or its window loses focus, nothing is held any more: a key let go
-while it was away doesn't stay held, and one still down counts once it is pressed again.
-While the window has no focus the controllers do nothing. The garden's `update`, in
+A screen's `update` gets a `FrameInput`: `input.actions` holds the actions pressed this
+frame, and `input.is_held(action)` says whether one is held. A held action that repeats
+comes again at the keymap's repeat rate, so a screen never times key presses. After a
+suspend (the device slept, the player switched apps) or a lost focus, nothing is held: a
+key let go meanwhile doesn't stay held, and one still down counts once pressed again.
+Without focus the controllers do nothing. The garden's `update`, in
 [chapter 6](@/learn/book/games-and-screens.md#asking-the-screen-below), turns each action
 into a command of its rules.
 
@@ -177,18 +176,18 @@ keys:
 
 ## The mouse and taps
 
-A mouse or a finger points at the engine's menus and screens (the options, the key
-bindings, the profiles, the layout picker, a question, the letter grid): the row or cell
-under it takes the focus as it moves, a click or a tap does what Confirm does there, and a
-click on the `◄` or `►` of a value does what Left or Right does. It is no key, so
-nothing binds it, and it is never the only way: a menu takes its keys as before, and a
-target with no pointer (the Playdate) loses nothing. `.no_pointer()` turns clicks off. A screen of your own hands its menu
-the frame's pointer beside its actions, with `menu.point_with_sound(input.pointer(), &mut
-ctx.audio)`; a question takes it with `ask.point(input.pointer(), &mut ctx.audio)`. The
-wheel scrolls a menu that shows fewer rows than it has, and a list of your own with
+A mouse or finger points at the engine's menus and screens (options, key bindings,
+profiles, layout picker, a question, the letter grid): the row or cell under it takes the
+focus, a click or tap does what Confirm does there, and a click on a value's `◄` or `►`
+does Left or Right. It is no key, so nothing binds it, and it is never the only way: a
+menu still takes keys, and a target with no pointer (the Playdate) loses nothing.
+`.no_pointer()` turns clicks off. A screen of your own hands its menu the frame's pointer
+beside its actions, with `menu.point_with_sound(input.pointer(), &mut ctx.audio)`; a
+question takes it with `ask.point(input.pointer(), &mut ctx.audio)`. The wheel scrolls a
+menu with more rows than it shows, and a list of your own with
 `cursor.scroll_by(-pointer.wheel, rows_shown, enabled)`. On a grid map
-`skin.tile_at(&scene, area, pixel)` gives the tile under it. A pointer moves the cursor and gives the click; only the command a key would send
-reaches the rules, so a game played with the mouse keeps the same record. It works in
+`skin.tile_at(&scene, area, pixel)` gives the tile under it. Only the command a key would
+send reaches the rules, so a game played by mouse keeps the same record. It works in
 desktop and web builds, and on a touch screen a tap is a click.
 
 The engine times the pointer, never your screen, so a replay sees what the player saw. A
@@ -202,12 +201,12 @@ How soon and how near is the target's to say (`input.double_click_ms` and
 is the wheel's notches sideways, positive to the right, from a tilted wheel or a
 trackpad's swipe: scroll a wide panel by it.
 
-The system's cursor follows the screen. While a screen has something to click (a hit area
-in its last frame, as every engine menu records), the cursor stays shown however long the
-mouse rests; on a screen with none it hides after two seconds of rest and in fullscreen. It
-is a hand over what a click would choose and an arrow elsewhere, with no code of yours. A
-screen asks for another shape for one frame in its update, each frame it wants it:
-`ctx.set_cursor(CursorShape::Text)` over a text field, `Grab` for a drag, `Busy`.
+The system's cursor follows the screen: shown while there is something to click (a hit
+area in the last frame, as every engine menu records), and otherwise hidden after two
+seconds of rest and in fullscreen. It is a hand over what a click would choose and an
+arrow elsewhere, with no code of yours. For another shape, a screen calls
+`ctx.set_cursor(CursorShape::Text)` (a text field), `Grab` or `Busy` in its update, each
+frame it wants it.
 
 ### The other buttons, and a shift-click
 
@@ -381,25 +380,25 @@ If a key does nothing in a test, look at the screen's `actions` first.
 The language file has a help line with `{Confirm}` in it. What does the player read in
 its place?
 
-- [x] The key or button the player has for Confirm, from the device they pressed last. — A capitalized name in braces names an action, and the text asks the player's keymap for its key ([naming a key in text](#naming-a-key-in-text)).
-- [ ] The word "Confirm". — The braces are filled in: a capitalized name shows the player's own key for that action ([naming a key in text](#naming-a-key-in-text)).
-- [ ] Always the default key, Enter. — It shows the key the player bound, so the line stays right after a rebind ([naming a key in text](#naming-a-key-in-text)).
-- [ ] A value the screen passes in as an argument. — That is a lowercase placeholder, such as `{seeds}`; a capital names a key ([naming a key in text](#naming-a-key-in-text)).
+- [x] The key or button the player has for Confirm, from the device they pressed last. — A capitalized name is an action, looked up in the player's keymap ([naming a key in text](#naming-a-key-in-text)).
+- [ ] The word "Confirm". — A capitalized name shows the player's key.
+- [ ] Always the default key, Enter. — It shows the key the player bound.
+- [ ] A value the screen passes in as an argument. — Arguments are lowercase, such as `{seeds}`.
 {% end %}
 
 {% check() %}
 The player holds Right down. How does a screen move the cursor once per repeat?
 
-- [ ] It reads the clock and moves again once enough time has passed. — The repeats come with the actions at the keymap's rate, and a screen never times key presses itself ([reacting to an action](#reacting-to-an-action)).
-- [x] It does nothing extra: the held action comes again in `input.actions` at the keymap's repeat rate. — The keymap file gives the repeat timings, so a screen never times key presses itself ([reacting to an action](#reacting-to-an-action)).
-- [ ] It checks `input.is_held(action)` and moves on every frame it is held. — That would move once a frame, far faster than a repeat; repeats already arrive in `input.actions` ([reacting to an action](#reacting-to-an-action)).
+- [ ] It reads the clock and moves again once enough time has passed. — Repeats come with the actions, and a screen never times key presses ([reacting to an action](#reacting-to-an-action)).
+- [x] It does nothing extra: the held action comes again in `input.actions` at the keymap's repeat rate. — The keymap gives the repeat timings.
+- [ ] It checks `input.is_held(action)` and moves on every frame it is held. — That is once a frame, far faster than a repeat.
 {% end %}
 
 {% check() %}
 A screen's `update` reads `UiAction::Left`, but its `actions` leaves Left out. In a
 Harness test, what happens when Left is pressed?
 
-- [ ] Left works as usual, since `actions` is only read by `cargo shuyi check`. — In tests the Harness holds back every action a screen doesn't declare ([reacting to an action](#reacting-to-an-action)).
-- [ ] The test stops at once with an error naming the undeclared action. — Nothing names it: Left is held back, and the test fails later on what didn't change ([when it goes wrong](#when-it-goes-wrong)).
-- [x] Left does nothing, since the Harness hands a screen only the actions it declares. — So a test that walks left fails on the plot it stayed on ([when it goes wrong](#when-it-goes-wrong)).
+- [ ] Left works as usual, since `actions` is only read by `cargo shuyi check`. — The Harness holds back undeclared actions ([reacting to an action](#reacting-to-an-action)).
+- [ ] The test stops at once with an error naming the undeclared action. — Nothing names it: the test fails later on what didn't change ([when it goes wrong](#when-it-goes-wrong)).
+- [x] Left does nothing, since the Harness hands a screen only the actions it declares. — So a test that walks left fails on the plot it stayed on.
 {% end %}

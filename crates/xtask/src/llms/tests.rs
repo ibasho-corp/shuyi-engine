@@ -113,6 +113,7 @@ impl Fixture {
             full_only: false,
             base_url: BASE.to_owned(),
             commit: COMMIT.to_owned(),
+            base: None,
         }
     }
 
@@ -122,6 +123,18 @@ impl Fixture {
 
     fn run_with(&self, options: &Options) -> Outcome {
         run(&self.root, options, &Env { date: &fixed_date })
+    }
+
+    /// On a branch from the Learn under `before`.
+    fn run_since(&self, before: &Self) -> Outcome {
+        run(
+            &self.root,
+            &self.options(),
+            &Env {
+                date: &fixed_date,
+                learn_before: Some(&before.root),
+            },
+        )
     }
 
     /// Adds a part `id` that holds `pages` to the fixture's.
@@ -176,8 +189,13 @@ fn options_read_the_site_and_end_the_base_with_a_slash() {
             full_only: false,
             base_url: "https://shuyi.dev/".to_owned(),
             commit: "abc".to_owned(),
+            base: None,
         }
     );
+    let mut on_a_pr = args(&["--public", "p", "--base-url", "u", "--commit", "c"]);
+    on_a_pr.extend(args(&["--base", "HEAD^1"]));
+    let options = Options::parse(&on_a_pr).unwrap();
+    assert_eq!(options.base.as_deref(), Some("HEAD^1"));
 }
 
 #[test]
@@ -806,7 +824,7 @@ fn a_full_file_over_400_000_bytes_passes_and_a_topic_over_its_cap_fails() {
     let size = fixture.read("llms-full.txt").len();
     assert!(size > 400_000, "{size}");
     assert!(has(
-        &outcome.notes,
+        &noted.notes,
         &format!("llms-full.txt: {size} bytes, about {} tokens", size / 4)
     ));
     let list = fixture.root.join(parts::FILE);
@@ -1128,6 +1146,7 @@ fn a_commit_with_no_date_fails() {
         &fixture.options(),
         &Env {
             date: &|commit: &str| Err(format!("no commit {commit}")),
+            learn_before: None,
         },
     );
     assert_eq!(outcome.errors, [format!("no commit {COMMIT}")]);
@@ -1270,6 +1289,7 @@ fn a_shot_s_missing_file_alt_or_unknown_argument_fails() {
 #[test]
 fn the_fixture_s_twin_of_a_page_with_a_shot() {
     let fixture = Fixture::new("shot");
+    put(&fixture.root, "site/static/style.css", "");
     let page = "site/content/learn/book/later.md";
     let text = fs::read_to_string(fixture.root.join(page)).unwrap();
     let call = "{{ shot(example=\"hello-grid\", name=\"stage\", alt=\"The stage\", \
