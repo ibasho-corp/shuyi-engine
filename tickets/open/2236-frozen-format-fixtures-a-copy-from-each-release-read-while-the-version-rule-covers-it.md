@@ -190,7 +190,7 @@ None.
 - Filling in the unused fields of today's fixtures (3836 does that for
   the kinds the pack pins). A field no fixture uses isn't checked.
 - A game's own kinds and files, `template.ron` (2501 and 2505 version
-  it), saves and stored records (2110), and golden tables (2116).
+  it), saves (2110) and stored records (4344), and golden tables (2116).
 - Finding or rewriting old names in a game's files (2517).
 
 **Estimated size:** about 900 lines (code 300, fixtures and tests 450,

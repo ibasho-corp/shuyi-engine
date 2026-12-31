@@ -1108,7 +1108,8 @@ is done.
 | Ticket | What |
 | ------ | ---- |
 | 3045 (done) | Saves that survive a power cut: flushed writes and the last good copy kept |
-| 2110 | Save migrations: an opt-in chain of steps from older versions, and the engine's own records on it (after 4316) |
+| 2110 (done) | Save migrations: an opt-in chain of typed steps from older versions (after 4316) |
+| 4344 | The engine's own records read their older versions, and one it can't read is kept aside (after 2110) |
 | 2111 (done) | Stamped records: the engine, the game and the content that made a record or a save |
 | 2228 (done) | `Bundle::versions`: every layer's copy of a file, for loaders that merge layers |
 | 2229 (done) | Import settings beside any file and per folder |
@@ -1196,7 +1197,8 @@ stays first):
 1. What lets the rest be checked: 2514, 2116, 2020, 2524, 2111
    and 2518 (which waits for 2111).
 2. What keeps players' data safe, before the game ships on Steam
-   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046 and 2110.
+   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046, 2110
+   and 4344.
 3. The rest, a group at a time, each in the order of its table. The
    shipping group goes with 3004 (done), and 2112 (done) came before 3009.
 
@@ -1951,7 +1953,7 @@ the engine's words. None changes what the game gets.
 | 4129 | Messages format numbers and durations by the language pack |
 | 4130 | A button widget, a pressable card widget, and a menu item that shows a picture |
 | 4131 | A slot grid widget for long lists of one-cell entries |
-| 4132 | `PageHost`: pages swap inside a screen whose side menu and header stay |
+| 4132 (done) | `PageHost`: pages swap inside a screen whose side menu and header stay |
 | 4133 (done) | A pop-up menu opens beside a hit or the pointer |
 | 4134 | Every engine screen can be used and left with the pointer alone |
 | 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
@@ -1977,6 +1979,12 @@ What the same game, now Tarrowby Idle
 | 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
+And on 2026-12-30, from a play session:
+
+| Ticket | What |
+| --- | --- |
+| 4647 | On Windows, a game in full screen never shows an old frame when an overlay opens over it |
 
 What the same game asked on 2026-12-30, to ship on iPhone and then on
 Android after its first release. They split 3015, which stays parked, and

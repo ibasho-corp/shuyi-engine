@@ -11,8 +11,8 @@
 //!   ([`FormatCheck`] for a save of one [`SaveFormat`], [`Checks`] for
 //!   several), whether it would replace a key the storage holds, and how
 //!   the bundle's stamp differs from this build's ([`Made::check`]).
-//! - [`apply`] writes the [`Verdict::Ready`] entries the game takes, all
-//!   or nothing: on an error, and after a power cut once [`recover`] has
+//! - [`apply`] writes the entries this build reads ([`Verdict::Ready`]
+//!   and [`Verdict::Migratable`]) that the game takes, all or nothing: on an error, and after a power cut once [`recover`] has
 //!   run, the storage holds every old value or every new one.
 //!
 //! Getting the text to the player and back is the platform's
@@ -36,6 +36,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::error::codes;
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Format, TEXT_MAX_BYTES, text};
+use shuyi_assets::ron::read_save;
 use shuyi_assets::{ContentError, line_of};
 use shuyi_core::made::{Made, Mismatch};
 use shuyi_core::save::{SaveFormat, SaveHeader};
@@ -351,17 +352,26 @@ pub(crate) fn entries_of(
 pub enum Verdict {
     /// This build reads it: [`apply`] may write it.
     Ready,
-    /// A save of another version of its format.
+    /// A save of a version of its format this build doesn't read.
     Incompatible {
         /// The version the save names.
         found: u32,
-        /// The version this build reads.
+        /// The version this build writes.
         wants: u32,
     },
     /// A save of a format the game knows, which doesn't read.
     Unreadable,
     /// A key the game doesn't know.
     Unknown,
+    /// A save of an older version that its format still reads
+    /// ([`SaveFormat::upgrade`]): [`apply`] may write it, as it is. The game
+    /// reads it as it reads a save an older build left on this computer.
+    Migratable {
+        /// The version the save names.
+        from: u32,
+        /// The version this build reads it as.
+        to: u32,
+    },
 }
 
 /// Gives each entry of a bundle its [`Verdict`]: the game's knowledge of
@@ -381,10 +391,12 @@ impl<F: Fn(&str, &str) -> Verdict> EntryCheck for F {
 /// An [`EntryCheck`] for the keys a matcher picks, each a save of format
 /// `F`: [`Verdict::Unknown`] for another key; [`Verdict::Unreadable`] for
 /// a text whose version doesn't read ([`SaveHeader`]);
-/// [`Verdict::Incompatible`] for another version than
-/// [`F::VERSION`](SaveFormat::VERSION) (or outside those
-/// [`reading`](Self::reading) names); [`Verdict::Unreadable`] for one
-/// of that version that doesn't read as `F`; else [`Verdict::Ready`].
+/// [`Verdict::Ready`] for [`F::VERSION`](SaveFormat::VERSION) and
+/// [`Verdict::Migratable`] for an older version the format reads
+/// ([`SaveFormat::OLDEST`]), either [`Verdict::Unreadable`] if it doesn't
+/// read as `F`; [`Verdict::Ready`] or [`Verdict::Unreadable`] too for a
+/// version [`reading`](Self::reading) names; else
+/// [`Verdict::Incompatible`].
 pub struct FormatCheck<F> {
     matches: Box<dyn Fn(&str) -> bool>,
     reads: RangeInclusive<u32>,
@@ -401,10 +413,10 @@ impl<F: SaveFormat + DeserializeOwned> FormatCheck<F> {
         }
     }
 
-    /// The same check reading each version in `versions`, not only
-    /// [`F::VERSION`](SaveFormat::VERSION): for a game whose `F` still
-    /// reads an older form. A version outside them is
-    /// [`Verdict::Incompatible`], its `wants` still `F::VERSION`.
+    /// The same check also reading each version in `versions`, as `F`
+    /// reads it: for a game whose `F` still reads an older form with no
+    /// [`SaveFormat::upgrade`]. A version neither they nor the format read
+    /// is [`Verdict::Incompatible`], its `wants` still `F::VERSION`.
     #[must_use]
     pub fn reading(mut self, versions: RangeInclusive<u32>) -> Self {
         self.reads = versions;
@@ -428,13 +440,18 @@ impl<F: SaveFormat + DeserializeOwned> EntryCheck for FormatCheck<F> {
         let Ok(header) = ron::from_str::<SaveHeader<F>>(text) else {
             return Verdict::Unreadable;
         };
-        if !self.reads.contains(&header.version) {
-            return Verdict::Incompatible {
-                found: header.version,
-                wants: F::VERSION,
-            };
-        }
-        if ron::from_str::<F>(text).is_ok() {
+        let (found, to) = (header.version, F::VERSION);
+        if header.check().is_ok() {
+            if read_save::<F>(text).is_err() {
+                Verdict::Unreadable
+            } else if header.is_current() {
+                Verdict::Ready
+            } else {
+                Verdict::Migratable { from: found, to }
+            }
+        } else if !self.reads.contains(&found) {
+            Verdict::Incompatible { found, wants: to }
+        } else if ron::from_str::<F>(text).is_ok() {
             Verdict::Ready
         } else {
             Verdict::Unreadable
@@ -515,11 +532,12 @@ impl ImportPlan {
         self.entries.iter().find(|entry| entry.key == key)
     }
 
-    /// The entries [`apply`] can write: those [`Verdict::Ready`].
+    /// The entries [`apply`] can write: those this build reads,
+    /// [`Verdict::Ready`] or [`Verdict::Migratable`].
     pub fn ready(&self) -> impl Iterator<Item = &PlanEntry> {
         self.entries
             .iter()
-            .filter(|entry| entry.verdict == Verdict::Ready)
+            .filter(|entry| matches!(entry.verdict, Verdict::Ready | Verdict::Migratable { .. }))
     }
 }
 
@@ -562,8 +580,8 @@ pub struct Applied {
     pub replaced: Vec<String>,
 }
 
-/// Writes the entries of `plan` that are [`Verdict::Ready`] and that
-/// `take` takes, all or nothing.
+/// Writes the entries of `plan` that this build reads
+/// ([`ImportPlan::ready`]) and that `take` takes, all or nothing.
 ///
 /// It first finishes an import a power cut interrupted ([`recover`]).
 /// Then it backs up the old value of each key it will write, writes a

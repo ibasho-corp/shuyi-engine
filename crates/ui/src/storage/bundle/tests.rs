@@ -1,5 +1,6 @@
 use super::*;
-use crate::storage::{FaultyStorage, MemoryStorage};
+use crate::profiles::{ProfileId, ProfileStore};
+use crate::storage::{FaultyStorage, Kept, KeptSave, MemoryStorage};
 use proptest::prelude::*;
 use shuyi_assets::format::Formats;
 use shuyi_core::made::{ContentHash, Part};
@@ -745,6 +746,69 @@ proptest! {
     }
 }
 
+/// [`Slot`] with its version 2 read, whose gold was `coins`.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Chain {
+    version: u32,
+    gold: u32,
+}
+
+impl SaveFormat for Chain {
+    const NAME: &str = "Slot";
+    const VERSION: u32 = 3;
+    const OLDEST: u32 = 2;
+
+    fn upgrade<'de, D: serde::Deserializer<'de>>(_: u32, from: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename = "Slot")]
+        struct V2 {
+            coins: u32,
+        }
+        let gold = V2::deserialize(from)?.coins;
+        Ok(Self { version: 3, gold })
+    }
+}
+
+#[test]
+fn an_older_save_the_format_reads_is_written_as_it_is_and_read_as_the_new() {
+    let old = "(version:2,coins:10)";
+    let bundle = SaveBundle::new(
+        fixture_made(),
+        [
+            ("a", old),
+            ("b", "(version:1,coins:10)"),
+            ("c", "(version:4)"),
+            ("d", "(version:2,gold:10)"),
+            ("e", "(version:3,gold:10)"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect(),
+    );
+    let mut storage = MemoryStorage::new();
+    let check = FormatCheck::<Chain>::new(|_| true);
+    let plan = plan_import(&bundle.to_text(), &storage, &check, &fixture_made()).unwrap();
+    let verdicts: Vec<Verdict> = plan.entries.iter().map(|entry| entry.verdict).collect();
+    assert_eq!(
+        verdicts,
+        [
+            Verdict::Migratable { from: 2, to: 3 },
+            Verdict::Incompatible { found: 1, wants: 3 },
+            Verdict::Incompatible { found: 4, wants: 3 },
+            Verdict::Unreadable,
+            Verdict::Ready,
+        ]
+    );
+    let applied = apply(&plan, &mut storage, |_| true).unwrap();
+    assert_eq!(applied.written, ["a", "e"]);
+    assert_eq!(storage.read("a").unwrap().as_deref(), Some(old));
+    let gold = Chain {
+        version: 3,
+        gold: 10,
+    };
+    assert_eq!(KeptSave::new("a").read(&storage), Kept::Save(gold));
+}
+
 #[test]
 fn the_engines_keys_read_as_this_build_writes_them() {
     use crate::ctx::GameData;
@@ -828,4 +892,51 @@ fn a_format_check_reads_each_version_in_its_range() {
     }
     let only = FormatCheck::<Garden>::new(|_| true);
     assert_eq!(only.check("garden", "(version:2)"), incompatible(2, 3));
+}
+
+/// The checks of a profile's file: a game's [`Chain`] save in `slot`, then
+/// the engine's own keys, and the plan of `slot`'s text `slot` among them.
+fn profile_plan(slot: &str, storage: &dyn Storage) -> ImportPlan {
+    use crate::ctx::GameData;
+    let c = crate::toy::ctx();
+    let checks = Checks::new()
+        .with(FormatCheck::<Chain>::new(|key| key == "slot"))
+        .with(engine_checks(c.game.keymap_def()));
+    let entries = [("slot", slot), ("tips_seen", "one")].map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let text = SaveBundle::new(fixture_made(), entries.into_iter().collect()).to_text();
+    plan_import(&text, storage, &checks, &fixture_made()).unwrap()
+}
+
+#[test]
+fn an_imported_profiles_older_save_that_migrates_is_written_and_read() {
+    let mut computer = MemoryStorage::new();
+    let mut profile = ProfileStore::of(&mut computer, ProfileId::FIRST);
+    let plan = profile_plan("(version:2,coins:10)", &profile);
+    let slot = plan.entry("slot").map(|entry| entry.verdict);
+    assert_eq!(slot, Some(Verdict::Migratable { from: 2, to: 3 }));
+    let applied = apply(&plan, &mut profile, |_| true).unwrap();
+    assert_eq!(applied.written, ["slot", "tips_seen"]);
+    let gold = Chain {
+        version: 3,
+        gold: 10,
+    };
+    assert_eq!(KeptSave::new("slot").read(&profile), Kept::Save(gold));
+}
+
+#[test]
+fn an_imported_profiles_save_that_cant_be_read_is_refused_with_why() {
+    for (text, why) in [
+        ("(version:1,coins:10)", incompatible(1, 3)),
+        ("(version:4,gold:10)", incompatible(4, 3)),
+        ("(version:2,gold:10)", Verdict::Unreadable),
+    ] {
+        let mut computer = MemoryStorage::new();
+        let mut profile = ProfileStore::of(&mut computer, ProfileId::FIRST);
+        let plan = profile_plan(text, &profile);
+        let slot = plan.entry("slot").map(|entry| entry.verdict);
+        assert_eq!(slot, Some(why), "{text}");
+        let applied = apply(&plan, &mut profile, |_| true).unwrap();
+        assert_eq!(applied.written, ["tips_seen"], "{text}");
+        assert_eq!(profile.read("slot").unwrap(), None, "{text}");
+    }
 }

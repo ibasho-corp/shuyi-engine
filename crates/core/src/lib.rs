@@ -138,7 +138,7 @@ pub use path::{
 };
 pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
-pub use save::{SaveError, SaveFormat, SaveHeader};
+pub use save::{SaveError, SaveFormat, SaveHeader, read_version};
 pub use search::{
     Limits, Liveness, SearchKey, Solve, SolveError, Solver, check_no_dead_ends,
     check_no_dead_ends_keyed, solve, solve_keyed,

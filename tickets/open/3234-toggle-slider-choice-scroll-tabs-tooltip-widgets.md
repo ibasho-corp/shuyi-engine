@@ -159,7 +159,7 @@ None.
   (`screens/options/pointer_tests.rs`, `tests/it/pointer_screens.rs`)
   unchanged.
 
-- **Either order with 4132:** if 4132 is done, its `GlyphBuffer::blit_window` is there, written to this ticket's name and signature: use it; if not, write it here, and 4132 uses this one when it lands.
+- **From 4132 (done):** `GlyphBuffer::blit_window` is there, with this ticket's name and signature: use it. It brings the hits and the text caret too, moved and clipped.
 
 **Out (do not do):**
 - The widget contract itself: 3230.

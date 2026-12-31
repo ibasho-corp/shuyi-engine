@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3811 — A game on the short path adds its modules' formats and import settings
@@ -115,19 +115,19 @@ show how `own` checks a file that names pictures.
 
 ## Acceptance criteria
 
-- [ ] A short-path game that adds a module's formats bakes a `.meta`
+- [x] A short-path game that adds a module's formats bakes a `.meta`
       file of the module's section without an error (test).
-- [ ] Without the call, the bake's error names the section (test).
-- [ ] A toy picture format registered once, with `BasicGame::formats`,
+- [x] Without the call, the bake's error names the section (test).
+- [x] A toy picture format registered once, with `BasicGame::formats`,
       loads into the game's `images`, bakes, and passes `check --baked`
       (test).
-- [ ] A game's `own` that builds an `ImageTable` refuses an icon file
+- [x] A game's `own` that builds an `ImageTable` refuses an icon file
       naming a missing picture, with the file and line, and an edit of the
       icon file reloads the own part (test).
-- [ ] The public API check finds no break.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The public API check finds no break.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -137,4 +137,43 @@ show how `own` checks a file that names pictures.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `BasicGame::formats(add)` keeps `add`; `BasicGame::format_set()` is the
+  one place that builds the set (`BasicData::formats()` with `add` run on
+  top), and `BasicGame::added_formats()` hands `add` itself to a caller
+  that starts from other formats. An error `add` gives is a
+  `ContentError` of the files' layer, naming `BasicGame::formats`.
+- `BasicData::load_with(bundle, console, own, formats)` is the second
+  constructor; the data keeps the set and `reload` reads with it.
+  `Own<T>` is unchanged, and its doc shows the check of a file that names
+  pictures.
+- `BasicTools::bake` and the one-bit skin read with `format_set()`.
+- The probe game calls `.formats(shuyi_probe::formats)`, reads its own
+  part with `format_set()` and bakes with `BasicTools` in its test.
+  `docs/modules.md` says a short-path game adds a module's formats.
+- 2558 landed first: `BasicTools::importers` runs `added_formats()` on the
+  importers' `formats` after the short path's and before `with_importers`'
+  function (test). An error of `add` isn't said there, where nothing can
+  carry it: the load and the bake say it.
+- 3808 and 2571 were not on `main`: their clauses that named this ticket
+  now say what each does.
+- The book's line is inside a sentence of *A format of your own*, with a
+  few words cut beside it: the page's cap is 4,400.
+
+For whoever merges second:
+
+- 4162: `BasicGame` and `BasicData` gain the settings parameter `P`, so
+  `format_set` calls `BasicData::<A, T, P>::formats()`; the body of
+  `load` is in `load_with`, so its themes and fonts are read there with
+  the caller's `formats`; `reload` reads them with `&self.formats.0`; in
+  `BasicGame::data` its scale check stays before `format_set`.
+- 4163: its `load_in` body goes into `load_with`, which keeps `formats`
+  and takes its `source` as a separate argument.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Follow-ups: none
+
+Coordinated: the course was told before the first edit; 4163
+(af394eb28b79874d7) agreed this ticket owns `load_with`, the kept
+`formats` and `format_set()`. 2247 shares the book's page: whoever lands
+second keeps both texts under the page's cap.

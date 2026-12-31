@@ -117,10 +117,10 @@ None.
   does, and the probe's list names them; if not, `Holder` forwards
   `as_any` and `as_any_mut` (4114 turns them into `held` and `held_mut`).
 
-- **Either order with 4132:** if 4132 is done, its probe screen and its
-  listing of `Screen`'s methods exist, written for `PageHost`: use them for
-  `Holder` too; if not, write them here, and 4132 runs them over `PageHost`
-  when it lands.
+- **From 4132 (done):** a probe screen that logs each method and a
+  listing of `Screen`'s methods (`screen_methods`) exist, written for
+  `PageHost` in `crates/ui/src/screens/pages/tests.rs`: move them where
+  both can use them, and use them for `Holder` too.
 
 **Out (do not do):**
 - Games already made: their `flow.rs` stays theirs. The completion notes

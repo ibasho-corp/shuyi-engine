@@ -1,11 +1,12 @@
 //! Chapter 7, saves and settings: a best score kept in the player's storage
 //! with the version of its format, in one call each way, and never written
-//! over when it couldn't be read; a whole garden kept the same way; the
+//! over when it couldn't be read; a whole garden kept the same way; a save
+//! of an older version read as this one's; the
 //! player's settings changed and kept; a save handed to the player as a
 //! file they keep, and read back from one they pick; and the saves packed
 //! in a bundle and read back with a verdict each.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use shuyi::assets::ron::{read_save, write_save};
 use shuyi::core::prelude::{Made, SaveError, SaveFormat};
 use shuyi::platform::ChosenFile;
@@ -91,6 +92,44 @@ impl Save {
 // check-text: not player text, a storage key
 pub const SAVE_KEY: &str = "garden";
 // ANCHOR_END: save
+
+// ANCHOR: upgrade
+/// The most plots harvested in one garden.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Harvest {
+    /// The version of the format that wrote it.
+    pub version: u32,
+    /// The plots harvested: `best` in version 1.
+    pub plots: u32,
+}
+
+/// The harvest as version 1 saved it.
+mod v1 {
+    #[derive(serde::Deserialize)]
+    pub struct Harvest {
+        pub best: u32,
+    }
+}
+
+impl From<v1::Harvest> for Harvest {
+    fn from(old: v1::Harvest) -> Self {
+        Self {
+            version: Self::VERSION,
+            plots: old.best,
+        }
+    }
+}
+
+impl SaveFormat for Harvest {
+    const NAME: &'static str = "Harvest";
+    const VERSION: u32 = 2;
+    const OLDEST: u32 = 1;
+
+    fn upgrade<'de, D: Deserializer<'de>>(_version: u32, from: D) -> Result<Self, D::Error> {
+        Ok(v1::Harvest::deserialize(from)?.into())
+    }
+}
+// ANCHOR_END: upgrade
 
 // ANCHOR: files
 /// Hands the player their garden as a file they keep, after this frame: a
@@ -202,6 +241,20 @@ mod tests {
     fn the_saved_form_of_the_garden_holds() {
         let files = [("v1_start.ron", include_str!("../saves/garden/v1_start.ron"))];
         check_saved_forms(files, &Save::new(&garden()), write_save);
+    }
+
+    #[test]
+    fn a_harvest_of_version_1_reads_as_this_versions() {
+        let files = [
+            ("v1_five.ron", "(version:1,best:5)"),
+            ("v2_five.ron", "(version:2,plots:5)"),
+        ];
+        let sample = Harvest {
+            version: Harvest::VERSION,
+            plots: 5,
+        };
+        check_saved_forms(files, &sample, write_save);
+        assert_eq!(read_save(files[0].1), Ok(sample));
     }
 
     #[test]

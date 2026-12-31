@@ -15,6 +15,7 @@ use core::fmt::{self, Debug};
 
 use shuyi_assets::ContentError;
 use shuyi_assets::bundle::{Bundle, Layer};
+use shuyi_assets::format::{Formats, RegisterError};
 use shuyi_assets::keymap::ActionSet;
 use shuyi_assets::lang::{LangPack, SourceLang, pack_files};
 use shuyi_assets::pack::Bake;
@@ -45,6 +46,10 @@ pub type Screens<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Vec<Box<dyn Screen<Bas
 /// part (`ctx.game.own`): `|_| shuyi::enabled_modules()`, for those its
 /// features turn on.
 pub type Modules<A, T> = fn(&Ctx<BasicData<A, T>>) -> Vec<Box<dyn Module<BasicData<A, T>>>>;
+
+/// What adds a game's or its modules' formats to a set
+/// ([`BasicGame::formats`]).
+type AddFormats = fn(&mut Formats) -> Result<(), RegisterError>;
 
 /// The console of a game that doesn't say: 48 × 24 cells of 8 × 16 pixels.
 pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
@@ -126,6 +131,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     /// Its private files, read before every other layer, if it has them.
     private: Option<Layer>,
     own: Own<T>,
+    /// What adds its formats, if it has its own.
+    formats: Option<AddFormats>,
     first: First<A, T>,
     console: ConsoleSpec,
     screens: Option<Screens<A, T>>,
@@ -195,6 +202,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             over: None,
             private: None,
             own,
+            formats: None,
             first,
             console: BASIC_CONSOLE,
             screens: None,
@@ -506,7 +514,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// language pack in [`LANG_DIR`]), stamped
     /// [`pack_stamp`](Self::pack_stamp): what `cargo shuyi bake` and a
     /// release export write, and what its data reads back
-    /// ([`BasicData::formats`]).
+    /// ([`format_set`](Self::format_set)).
     pub fn bake(&self) -> Bake {
         let bake = BasicData::<A, T>::bake(self.pack_stamp());
         pack_files(&self.bundle(), LANG_DIR)

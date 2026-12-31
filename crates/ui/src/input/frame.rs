@@ -118,6 +118,21 @@ impl<A: ActionSet> FrameInput<A> {
         (input, missed)
     }
 
+    /// Whether it was [filtered](Self::declared) for a screen: a test's
+    /// guard is on.
+    pub(crate) fn is_guarded(&self) -> bool {
+        self.declared.is_some()
+    }
+
+    /// The frame without the player's keys, buttons and text: its time,
+    /// its fixed steps, whether the game was resumed and the pointer.
+    pub(crate) fn without_keys(&self) -> Self {
+        Self::new(Vec::new(), self.dt, Vec::new())
+            .with_ticks(self.ticks)
+            .with_resumed(self.resumed)
+            .with_pointer(self.pointer)
+    }
+
     /// The same input with the actions `presses`, pressed this frame in
     /// order without the key repeats, and `released`, let go this frame in
     /// order, as [`InputState`](super::InputState) gives them.

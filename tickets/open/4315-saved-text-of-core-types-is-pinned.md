@@ -30,7 +30,7 @@ today.
   reads with the same build, so it passes after a rename.
 - `crates/core/tests/` holds golden tables of values and no saved text.
 - The tickets around it cover other things. 2236 pins file formats
-  against releases. 2110 covers the engine's own records. 4316 lets a
+  against releases. 4344 covers the engine's own records. 4316 lets a
   game pin its own save. 2191 checks the values a save holds.
 
 `crates/core/tests/schemas.rs` already scans the crate's source for every

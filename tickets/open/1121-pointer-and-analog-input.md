@@ -146,10 +146,10 @@ coordinates. Pointer mapping is one chain: window to console pixels
    native and web.
 2. Add the axis actions and the bindings format (saved bindings get a
    new `PLAYER_KEYS_VERSION`, and the old one reads through a step in
-   `PlayerKeysFile`'s `Migrate::upgrade` (2110), with a fixture of the
+   `PlayerKeysFile`'s `SaveFormat::upgrade` (4344), with a fixture of the
    new version in `crates/ui/tests/saves/keybindings/` beside the old
-   ones; if 2110 isn't done, through the hand-written version range in
-   `PlayerKeys::from_ron`, and 2110 moves it).
+   ones; if 4344 isn't done, through the hand-written version range in
+   `PlayerKeys::from_ron`, and 4344 moves it).
 3. Add the pointer in world pixels and in `TickInput`, the cursor hook,
    the Harness's stick scripts and the tests.
 

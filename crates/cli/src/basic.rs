@@ -17,8 +17,9 @@
 //! `import` and `patch` read the game's files with
 //! [`GameTools::importers`]: the engine's standard kinds, the keymap of the
 //! game's actions, the English in `en.ron` and the engine's colours
-//! required of `palette.ron`, as the game loads them. A game's own formats
-//! and kinds are added by [`BasicTools::with_importers`].
+//! required of `palette.ron`, as the game loads them, with the formats
+//! of `BasicGame::formats`. Its own kinds, and formats only the tools read,
+//! are added by [`BasicTools::with_importers`].
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug};
@@ -283,6 +284,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     /// `add` registers its formats and kinds on top of the short path's
     /// ([`GameTools::importers`]), as
     /// `importers.formats.register(..)` and `importers.kind::<K>(summary)`.
+    /// A format given to `BasicGame::formats` is there already: only its
+    /// kind is left to add.
     #[must_use]
     pub fn with_importers(mut self, add: fn(Importers) -> Importers) -> Self {
         self.importers = Some(add);
@@ -385,7 +388,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     /// one-bit target.
     fn one_bit_skin(&self, map: &str) -> Result<OneBitSkin, String> {
         let bundle = self.game.bundle();
-        let formats = BasicData::<A, T>::formats();
+        let formats = self.game.format_set().map_err(|e| in_lines(&e))?;
         let palette = formats.load::<PaletteDef>(&bundle, PALETTE_RON);
         let patterns = formats.load::<PatternMapDef>(&bundle, map);
         Ok(OneBitSkin::new(
@@ -521,7 +524,8 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
     /// The engine's standard kinds, and the game's keymap, English and
     /// palette read as it loads them (`BasicData::formats`): the English
     /// and the engine's colours by file name, `en.ron` and `palette.ron`.
-    /// Then the game's own ([`BasicTools::with_importers`]).
+    /// Then the game's own: the formats it loads with
+    /// (`BasicGame::formats`), and [`BasicTools::with_importers`]'s.
     fn importers(&self) -> Importers {
         let mut importers = Importers::standard();
         let colors = EngineColor::ALL.iter().map(|color| color.name());
@@ -538,6 +542,11 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
             named: EnglishRon::new(),
             others: None,
         });
+        if let Some(add) = self.game.added_formats() {
+            // An error of `add` is the load's and the bake's to say
+            // (`BasicGame::format_set`): the importers have nowhere to.
+            let _ = add(&mut importers.formats);
+        }
         let importers = importers
             .kind::<KeymapDef<A>>(|keymap| format!("{} layout(s)", keymap.layouts.len()))
             .kind::<English>(|english| format!("{} text(s)", english.0.len()));
@@ -584,14 +593,14 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         self.one_bit.map(|map| self.one_bit_skin(map))
     }
 
-    /// Its files, baked as `BasicGame::bake` says and read back with
-    /// `BasicData::formats`, the same on every target.
+    /// Its files, baked as `BasicGame::bake` says and read back with its
+    /// formats (`BasicGame::format_set`), the same on every target.
     fn bake(&self, target: Option<&str>) -> Result<GameBake, String> {
         let _ = target;
         Ok(GameBake::new(
             self.game.bake(),
             self.game.bundle(),
-            BasicData::<A, T>::formats(),
+            self.game.format_set().map_err(|e| in_lines(&e))?,
         ))
     }
 }
