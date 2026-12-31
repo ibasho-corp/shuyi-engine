@@ -74,7 +74,7 @@ fn a_plural_is_its_singular() {
     for (word, other) in [
         ("status", "stat"),
         ("axis", "axe"),
-        ("class", "clas"),
+        ("boss", "bos"),
         ("bus", "bu"),
         ("the_gas", "the_ga"),
         ("setting", "set"),

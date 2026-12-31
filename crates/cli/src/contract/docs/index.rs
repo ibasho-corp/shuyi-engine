@@ -64,7 +64,7 @@ fn push(out: &mut Vec<String>, term: String) {
 /// The key a regular English plural and its singular share: `menus` and
 /// `menu`, `atlases` and `atlas`, `heroes` and `hero`, `zombies` and
 /// `zombie`. Every ending the two could differ by is cut from both, so a
-/// key may be no word (`statu`, of `status` and `statuses`): it is compared,
+/// key may be no word (that of `status` lacks its last `s`): it is compared,
 /// never shown. An irregular plural (`vertices`, `knives`) keeps its own
 /// key, as does a word of under four letters, or with anything but ASCII
 /// letters.

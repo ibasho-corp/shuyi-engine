@@ -37,7 +37,7 @@ full of common words, came before the page that explains the thing.
    tables are cut.
 4. **Terms:** the words a question is asked with are dropped beside the
    stop words, and a regular English plural and its singular share one
-   key, in the chunks and in the query. A key may be no word (`statu`), so
+   key, in the chunks and in the query. A key may be no word, so
    it is never shown. No other ending is cut: no question needed
    it, and `setting` isn't `set`.
 5. **A problem code's page** is first when the query names the code,
