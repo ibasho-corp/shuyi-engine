@@ -73,6 +73,7 @@ pub struct SpriteTestView {
 
 /// Shows a picture as sprites in each way one can be drawn; Cancel closes.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct SpriteTestScreen {
     /// The picture and its size; `None` if the game has none to show.
     card: Option<(ImageId, ImageInfo)>,

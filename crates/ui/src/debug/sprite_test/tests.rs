@@ -91,6 +91,27 @@ fn glyphs_sit_on_the_picture_drawn_under_them() {
 }
 
 #[test]
+fn the_box_holds_its_lines_two_cells_in_from_its_top_row() {
+    let ctx = ctx();
+    let buf = draw_on(&ctx, &screen(&ctx), spec());
+    let from = |x, y, len: i32| {
+        let cells = (x..x + len).map(|x| buf.get(x, y).map_or(' ', |c| c.glyph));
+        cells.collect::<String>()
+    };
+    // The box starts at cell 27, 15.
+    assert_eq!(from(28, 16, 11), " A text box");
+    assert_eq!(from(28, 17, 12), " drawn later");
+}
+
+#[test]
+fn a_test_finds_it_by_its_type() {
+    let ctx = ctx();
+    let screen = screen(&ctx);
+    let found = Screen::<Toy>::as_any(&screen).and_then(|a| a.downcast_ref());
+    assert!(matches!(found, Some(SpriteTestScreen { .. })));
+}
+
+#[test]
 fn the_view_says_what_it_shows_and_names_cancels_key() {
     let ctx = ctx();
     let view = screen(&ctx).view(&ctx, spec());
