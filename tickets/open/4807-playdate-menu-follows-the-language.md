@@ -2,7 +2,7 @@
 id: "4807"
 title: "The Playdate's system menu follows the language the player picks"
 type: bug
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
@@ -14,6 +14,8 @@ touches: ["crates/playdate/src/backend.rs", "crates/playdate/src/sdk.rs", "crate
 ---
 
 # 4807 — The Playdate's system menu follows the language
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. A game needs this ticket (game#1170), and the request was questioned (D-2026-12-30.5).
 
 ## Context
 
@@ -33,6 +35,10 @@ The first game's own front end renames them
 and `menu.rs`: it keeps the item and calls `setMenuItemTitle` when a title
 changed). It is to move onto the engine's backend (game#1170), and would lose
 that.
+
+**This ticket lands before game#1170**, whenever that one starts: moving to
+after 0.3.0 doesn't change the order. If game#1170 is to start sooner, this
+ticket goes first.
 
 `tickets/done` has no earlier fix of this.
 
