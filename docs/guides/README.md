@@ -61,7 +61,8 @@ what each stage builds from it, and which example does it.
 Built:
 
 - [Top-down grid, with turns](top-down-grid.md): tactics, board and
-  puzzle games, where the player moves pieces tile by tile.
+  puzzle games, where the player moves pieces tile by tile. Its *In real
+  time* is for a grid that moves on its own, as Snake's does.
 
 Planned, by perspective and world drawing:
 
