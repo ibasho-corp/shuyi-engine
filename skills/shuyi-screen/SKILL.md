@@ -353,7 +353,7 @@ Before writing one, look for it in the engine:
   `SaveSlotsScreen::load(3)` pops with a `SlotLoaded<F>`, and
   `SaveSlotsScreen::save(3, save, SlotHeader::new(label, steps))` with a
   `SlotSaved`; the screen below reads either in `uncovered`. It asks
-  before overwriting or deleting, and its text (`ENGLISH`, keys
+  before overwriting or deleting, and its text (keys
   `slots.*`) needs nothing in `files/en.ron`. The slots themselves are
   `SaveSlots`, in `shuyi::ui::saves` (`autosave`, `newest`). Don't write a
   slot list or a load menu by hand.

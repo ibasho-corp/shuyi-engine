@@ -291,10 +291,10 @@ None.
     `#: engine` in place of the game's `ui.ron`; if not, nothing to do
     (2227's clause does it).
 
-- **From 3276 (done):** the save slots screen keeps its English in
-  `shuyi_ui::screens::save_slots::ENGLISH` (the `slots.*` keys) and shows
-  it in a game whose text lacks a key. Move those words to the engine's
-  English file with the others, and let the screen read them there.
+- **From 3276 (done):** `crates/ui/lang/en/ui.ron` exists, holding the
+  save slots screen's `slots.*` keys, which `screens::save_slots::english`
+  reads and the screen shows in a game whose text lacks a key. Add the
+  other keys to that file, and let the screen read them as the rest do.
 - **Either order with 4080** (the six default moves can be rebound): if
   4080 is done, `UiAction` names six keys of its own,
   `key_bindings.action.up`, `.down`, `.left`, `.right`, `.confirm` and

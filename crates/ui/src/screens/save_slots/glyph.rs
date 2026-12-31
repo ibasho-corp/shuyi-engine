@@ -82,9 +82,9 @@ fn paint_row<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, row: &SlotRowView
         c(EngineColor::TextDim)
     };
     let name = if row.label.is_empty() {
-        row.name.clone()
+        row.slot_name.clone()
     } else {
-        format!("{}  {}", row.name, row.label)
+        format!("{}  {}", row.slot_name, row.label)
     };
     let inner = Rect::new(at.x + 1, at.y, at.w - 2, 1);
     if row.focused {

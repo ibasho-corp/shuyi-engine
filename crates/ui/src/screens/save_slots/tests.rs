@@ -87,7 +87,7 @@ fn question(s: &Slots, c: &ToyCtx) -> (String, Option<SlotAnswer>) {
 fn rows(s: &Slots, c: &ToyCtx) -> Vec<(String, String)> {
     let view = s.view(c);
     let rows = view.rows.into_iter();
-    rows.map(|r| (r.name, r.label)).collect()
+    rows.map(|r| (r.slot_name, r.label)).collect()
 }
 
 fn pairs(rows: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -313,6 +313,20 @@ fn a_label_the_games_text_lost_shows_nothing_and_its_values_fill_it() {
     assert_eq!(played_text(3 * 3600 * 30 + 90 * 30, 30), "3:01");
     assert_eq!(date_text(WallTime(0)), "1970-01-01");
     assert_eq!(date_text(WallTime(951_782_400_000)), "2000-02-29");
+}
+
+/// The built-in English parses and has a text for every key the screen's
+/// code names.
+#[test]
+fn every_key_of_the_screen_has_english() {
+    let english = english();
+    let code = include_str!("../save_slots.rs");
+    let keys = code.split('"').filter(|part| part.starts_with("slots."));
+    let keys: Vec<&str> = keys.filter(|k| !k.contains('*')).collect();
+    assert!(keys.len() > 20, "{keys:?}");
+    for key in keys {
+        assert!(english.contains_key(key), "{key}");
+    }
 }
 
 #[test]

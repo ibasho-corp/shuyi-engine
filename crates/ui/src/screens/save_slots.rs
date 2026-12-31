@@ -15,7 +15,7 @@
 //! alone reaches everything: rows, answers, the wheel and the `▲` and `▼`
 //! marks of a list longer than the console.
 //!
-//! **Its text** is the keys of [`ENGLISH`]. A game needs none of them: one
+//! **Its text** is the keys of [`english`]. A game needs none of them: one
 //! its text lacks shows the English here, and one its text has is shown
 //! from the game and its language packs.
 //!
@@ -27,6 +27,7 @@ pub mod glyph;
 pub mod view;
 
 use crate::prelude::*;
+use alloc::collections::BTreeMap;
 use core::fmt;
 pub use view::{SaveSlotsView, SlotRowView};
 
@@ -51,53 +52,13 @@ use crate::text::{StyledText, ToArg};
 use crate::widgets::ask::{AnswerView, AskView};
 use crate::widgets::{Ask, ListCursor};
 
-/// Every text key of the screen, with its built-in English. The questions
-/// and answers name the slot as `{slot}`.
-pub const ENGLISH: &[(&str, &str)] = &[
-    ("slots.title.save", "Save game"),
-    ("slots.title.load", "Load game"),
-    ("slots.auto", "Autosave"),
-    ("slots.slot", "Slot {n}"),
-    ("slots.empty", "Empty"),
-    ("slots.damaged", "Damaged"),
-    ("slots.other_version", "Made by another version"),
-    ("slots.back", "Back"),
-    ("slots.help.choose", "choose"),
-    ("slots.help.back", "back"),
-    ("slots.answer.load", "Load"),
-    ("slots.answer.overwrite", "Overwrite"),
-    ("slots.answer.delete", "Delete"),
-    ("slots.answer.back", "Back"),
-    ("slots.answer.yes", "Yes"),
-    ("slots.answer.no", "No"),
-    ("slots.question.load", "{slot}"),
-    (
-        "slots.question.other",
-        "{slot} was made by another version of the game.",
-    ),
-    ("slots.question.overwrite", "Overwrite {slot}?"),
-    (
-        "slots.question.overwrite_damaged",
-        "{slot} is damaged. Overwrite it?",
-    ),
-    (
-        "slots.question.overwrite_other",
-        "{slot} was made by another version. Overwrite it?",
-    ),
-    ("slots.question.delete", "Delete {slot}?"),
-    (
-        "slots.question.recover",
-        "{slot} is damaged. Load the copy from before?",
-    ),
-    ("slots.message.damaged", "This slot is damaged."),
-    (
-        "slots.message.other",
-        "Made by another version of the game.",
-    ),
-    ("slots.message.not_saved", "The game couldn't be saved."),
-    ("slots.message.not_read", "The saves couldn't be read."),
-    ("slots.message.not_deleted", "The slot couldn't be deleted."),
-];
+/// The screen's text keys (`slots.*`) with their built-in English, the
+/// file `lang/en/ui.ron` of this crate: what a game whose text lacks a key
+/// shows. The questions and answers name the slot as `{slot}`.
+pub fn english() -> BTreeMap<String, String> {
+    // A test holds that it parses.
+    ron::from_str(include_str!("../../lang/en/ui.ron")).unwrap_or_default()
+}
 
 /// The widget key of the rows' hit areas.
 pub const ROWS_WIDGET: WidgetKey = WidgetKey(0);
@@ -167,24 +128,6 @@ impl SlotAnswer {
             Self::Yes => "slots.answer.yes",
             Self::No => "slots.answer.no",
         }
-    }
-}
-
-/// The text of `key` in the player's language, or its built-in English in a
-/// game whose text lacks it, filled from `args`.
-fn say<G: GameData>(ctx: &Ctx<G>, key: &str, args: &[(&str, &dyn ToArg)]) -> String {
-    if ctx.game.lang().has(key) {
-        return ctx.text_with(key, args);
-    }
-    let english = ENGLISH.iter().find(|(k, _)| *k == key);
-    ctx.fill_text(english.map_or(key, |(_, text)| text), "en", args)
-}
-
-/// The name of `slot`: "Slot 2", "Autosave".
-fn slot_name<G: GameData>(ctx: &Ctx<G>, slot: Slot) -> String {
-    match slot {
-        Slot::Numbered(n) => say(ctx, "slots.slot", &[("n", &n)]),
-        Slot::Auto => say(ctx, "slots.auto", &[]),
     }
 }
 
@@ -272,18 +215,6 @@ impl Asking {
             ask,
         }
     }
-
-    fn view<G: GameData>(&self, ctx: &Ctx<G>) -> AskView<SlotAnswer> {
-        let name = slot_name(ctx, self.slot);
-        let answers = self.answers.iter().map(|&answer| {
-            let mut view = AnswerView::new(answer, say(ctx, answer.key(), &[]));
-            view.focused = self.ask.focus() == Some(answer);
-            view
-        });
-        let mut view = AskView::new(say(ctx, self.key, &[("slot", &name)]), answers.collect());
-        view.widget = QUESTION_WIDGET;
-        view
-    }
 }
 
 const LOAD_MENU: &[SlotAnswer] = &[SlotAnswer::Load, SlotAnswer::Delete, SlotAnswer::Back];
@@ -336,6 +267,8 @@ pub struct SaveSlotsScreen<G: GameData, F> {
     asking: Option<Asking>,
     message: Option<&'static str>,
     paint: SaveSlotsPainter<G>,
+    /// [`english`], read once.
+    english: BTreeMap<String, String>,
 }
 
 impl<G: GameData, F> fmt::Debug for SaveSlotsScreen<G, F> {
@@ -363,6 +296,7 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
             asking: None,
             message: None,
             paint: glyph::paint,
+            english: english(),
         }
     }
 
@@ -420,6 +354,51 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
         }
     }
 
+    /// The text of `key` in the player's language, or its built-in English
+    /// in a game whose text lacks it, filled from `args`.
+    fn say(&self, ctx: &Ctx<G>, key: &str, args: &[(&str, &dyn ToArg)]) -> String {
+        if ctx.game.lang().has(key) {
+            return ctx.text_with(key, args);
+        }
+        let english = self.english.get(key).map_or(key, String::as_str);
+        ctx.fill_text(english, "en", args)
+    }
+
+    /// The name of `slot`: "Slot 2", "Autosave".
+    fn slot_name(&self, ctx: &Ctx<G>, slot: Slot) -> String {
+        match slot {
+            Slot::Numbered(n) => self.say(ctx, "slots.slot", &[("n", &n)]),
+            Slot::Auto => self.say(ctx, "slots.auto", &[]),
+        }
+    }
+
+    fn question(&self, ctx: &Ctx<G>, asking: &Asking) -> AskView<SlotAnswer> {
+        let name = self.slot_name(ctx, asking.slot);
+        let answers = asking.answers.iter().map(|&answer| {
+            let mut view = AnswerView::new(answer, self.say(ctx, answer.key(), &[]));
+            view.focused = asking.ask.focus() == Some(answer);
+            view
+        });
+        let text = self.say(ctx, asking.key, &[("slot", &name)]);
+        let mut view = AskView::new(text, answers.collect());
+        view.widget = QUESTION_WIDGET;
+        view
+    }
+
+    /// The help line: the keys that choose and go back.
+    fn help(&self, ctx: &Ctx<G>) -> StyledText {
+        let key = |ui| {
+            let actions = crate::input::ui_actions::<G::Action>(&[ui]);
+            actions.first().map(|&a| key_name(ctx.help_keys(), a))
+        };
+        let choose = self.say(ctx, "slots.help.choose", &[]);
+        let back = self.say(ctx, "slots.help.back", &[]);
+        help_line_styled(&[
+            (key(UiAction::Confirm), &choose),
+            (key(UiAction::Cancel), &back),
+        ])
+    }
+
     /// The screen as it is now, as plain data for a skin to paint: a row a
     /// slot, then the row that goes back.
     pub fn view(&self, ctx: &Ctx<G>) -> SaveSlotsView {
@@ -431,24 +410,24 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
         let mut rows: Vec<SlotRowView> = listed
             .iter()
             .map(|(slot, state)| {
-                let mut row = SlotRowView::new(Some(*slot), slot_name(ctx, *slot));
+                let mut row = SlotRowView::new(Some(*slot), self.slot_name(ctx, *slot));
                 match state {
                     SlotState::Saved(header) | SlotState::Migratable(header) => {
                         row.label = label_text(ctx, &header.label);
                         row.played = played_text(header.played_steps, self.steps_a_second);
                         row.saved = header.saved_at.map_or_else(String::new, date_text);
                     }
-                    SlotState::Empty => row.label = say(ctx, "slots.empty", &[]),
+                    SlotState::Empty => row.label = self.say(ctx, "slots.empty", &[]),
                     SlotState::OtherVersion(_) => {
-                        row.label = say(ctx, "slots.other_version", &[]);
+                        row.label = self.say(ctx, "slots.other_version", &[]);
                     }
-                    SlotState::Unreadable(_) => row.label = say(ctx, "slots.damaged", &[]),
+                    SlotState::Unreadable(_) => row.label = self.say(ctx, "slots.damaged", &[]),
                 }
                 row.enabled = self.saving() || *state != SlotState::Empty;
                 row
             })
             .collect();
-        rows.push(SlotRowView::new(None, say(ctx, "slots.back", &[])));
+        rows.push(SlotRowView::new(None, self.say(ctx, "slots.back", &[])));
         if let Some(row) = rows.get_mut(self.focus) {
             row.focused = true;
         }
@@ -458,11 +437,11 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
             "slots.title.load"
         };
         SaveSlotsView {
-            title: say(ctx, title, &[]),
+            title: self.say(ctx, title, &[]),
             rows,
-            question: self.asking.as_ref().map(|asking| asking.view(ctx)),
-            message: self.message.map(|key| say(ctx, key, &[])),
-            help: help(ctx),
+            question: self.asking.as_ref().map(|a| self.question(ctx, a)),
+            message: self.message.map(|key| self.say(ctx, key, &[])),
+            help: self.help(ctx),
         }
     }
 
@@ -632,20 +611,6 @@ impl<G: GameData, F: SaveFormat + Serialize + DeserializeOwned + 'static> SaveSl
         }
         Transition::None
     }
-}
-
-/// The help line: the keys that choose and go back.
-fn help<G: GameData>(ctx: &Ctx<G>) -> StyledText {
-    let key = |ui| {
-        let actions = crate::input::ui_actions::<G::Action>(&[ui]);
-        actions.first().map(|&a| key_name(ctx.help_keys(), a))
-    };
-    let choose = say(ctx, "slots.help.choose", &[]);
-    let back = say(ctx, "slots.help.back", &[]);
-    help_line_styled(&[
-        (key(UiAction::Confirm), &choose),
-        (key(UiAction::Cancel), &back),
-    ])
 }
 
 impl<G, F> Screen<G> for SaveSlotsScreen<G, F>

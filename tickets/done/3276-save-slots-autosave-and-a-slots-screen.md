@@ -181,8 +181,9 @@ Deviations from the plan:
   the engine knows no time zone.
 - Confirm on a slot asks with the question widget what to do (there is no
   delete action to bind), and a Back row leaves by the pointer alone.
-- The screen's English is in its module (`ENGLISH`), used where a game's
-  text lacks a key; 2351 moves it.
+- The screen's English is `crates/ui/lang/en/ui.ron` (`slots.*`), used
+  where a game's text lacks a key: the engine lint allows no screen text
+  as a literal in code. It is the file 2351 planned for all of it.
 - The power-cut tests fail the second write with `FaultyStorage`; 3045's
   suite covers a cut inside each write.
 - `StateHash` serializes, for the header.

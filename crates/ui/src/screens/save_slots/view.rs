@@ -42,7 +42,7 @@ pub struct SlotRowView {
     /// Its slot; `None` for the row that goes back.
     pub slot: Option<Slot>,
     /// Its name ("Slot 2").
-    pub name: String,
+    pub slot_name: String,
     /// The save's label, or what is wrong with the slot; empty for the row
     /// that goes back.
     pub label: String,
@@ -57,12 +57,12 @@ pub struct SlotRowView {
 }
 
 impl SlotRowView {
-    /// The row of `slot` named `name`, with nothing else to say, out of
+    /// The row of `slot` named `slot_name`, with nothing else to say, out of
     /// focus and enabled.
-    pub fn new(slot: Option<Slot>, name: impl Into<String>) -> Self {
+    pub fn new(slot: Option<Slot>, slot_name: impl Into<String>) -> Self {
         Self {
             slot,
-            name: name.into(),
+            slot_name: slot_name.into(),
             label: String::new(),
             played: String::new(),
             saved: String::new(),
