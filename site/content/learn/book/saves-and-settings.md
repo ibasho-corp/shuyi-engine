@@ -122,12 +122,10 @@ gives an `Ok` with the garden, or an `Err` that says why not.
 
 ### Saving as the game stops
 
-Every open screen's `stopping` is called when the window closes, a web tab is hidden or
-left, the device sleeps or runs low, or a screen quits. The game may go on after:
+Save in a screen's `stopping(&mut self, ctx)`, called on every open screen when the
+window closes, a web tab is hidden or left, the device sleeps or runs low, or one quits:
 
 {{ snippet(file="src/saves.rs", anchor="stopping") }}
-
-{{ snippet(file="src/saves.rs", anchor="test_stopping") }}
 
 ### A changed save
 
@@ -204,10 +202,12 @@ The engine's level select,
 `LevelSelect` in `shuyi::ui::screens::levels`, keeps the furthest level reached as a
 `LevelProgress`, a save of the shape above (its `version` and its `furthest`, counted
 from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
-second list of levels apart.
+second list.
 
-It writes when a level is won, and only a further one. A save it can't read is no
-progress. After a failed read it writes nothing; a failed write is a warning in the log. A title reads it with `LevelProgress::furthest(&ctx.storage, "progress")`.
+It writes when a level is won, and only a further one. A save of another version, or one
+that doesn't parse, reads as no progress. After a failed read it writes nothing;
+a failed write is a warning in the log's `storage` category. A title reads it with
+`LevelProgress::furthest(&ctx.storage, "progress")`.
 
 ## Settings
 

@@ -720,7 +720,7 @@ const OWN: [&str; 2] = [
 
 /// The methods it passes on to its page, each called in
 /// [`every_method_passed_on_reaches_the_page`].
-const PASSED_ON: [&str; 10] = [
+const PASSED_ON: [&str; 11] = [
     "update",
     "draw",
     "debug_draw",
@@ -730,6 +730,7 @@ const PASSED_ON: [&str; 10] = [
     "as_any",
     "as_any_mut",
     "covered",
+    "stopping",
     "uncovered",
 ];
 
@@ -797,6 +798,8 @@ fn every_method_passed_on_reaches_the_page() {
     called("as_any_mut");
     host.covered(&mut c);
     called("covered");
+    host.stopping(&mut c);
+    called("stopping");
     host.uncovered(&mut c, None);
     called("uncovered");
     assert_eq!(reached, PASSED_ON);

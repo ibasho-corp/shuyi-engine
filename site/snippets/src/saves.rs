@@ -100,6 +100,16 @@ pub const SAVE_KEY: &str = "garden";
 // ANCHOR_END: save
 
 // ANCHOR: stopping
+/// Keeps `garden`: its screen calls this in `stopping`.
+pub fn keep_garden(kept: &mut KeptSave<Save>, ctx: &mut Ctx<Data>, garden: &Garden) {
+    if let Err(why) = kept.write(&mut ctx.storage, &Save::new(garden)) {
+        // check-text: not player text, a line of the log
+        let line = format!("the garden was not saved: {why}");
+        ctx.log(LogLevel::Warn, LogCategory::Storage, line);
+    }
+}
+// ANCHOR_END: stopping
+
 /// The garden, played on from where the player left it.
 pub struct KeptGarden {
     screen: GardenScreen,
@@ -120,12 +130,7 @@ impl KeptGarden {
 
 impl Screen<Data> for KeptGarden {
     fn stopping(&mut self, ctx: &mut Ctx<Data>) {
-        let save = Save::new(&self.screen.garden);
-        if let Err(why) = self.kept.write(&mut ctx.storage, &save) {
-            // check-text: not player text, a line of the log
-            let line = format!("the garden was not saved: {why}");
-            ctx.log(LogLevel::Warn, LogCategory::Storage, line);
-        }
+        keep_garden(&mut self.kept, ctx, &self.screen.garden);
     }
 
     // The rest is the garden's own.
@@ -149,7 +154,6 @@ impl Screen<Data> for KeptGarden {
         self.screen.draw(ctx, buf);
     }
 }
-// ANCHOR_END: stopping
 
 // ANCHOR: upgrade
 /// The most plots harvested in one garden.
@@ -336,7 +340,6 @@ mod tests {
         );
     }
 
-    // ANCHOR: test_stopping
     #[test]
     fn a_garden_is_kept_as_the_window_closes_and_played_on() {
         let ctx = game().ctx().unwrap();
@@ -349,7 +352,6 @@ mod tests {
         left.apply(&Command::Right).unwrap();
         assert_eq!(KeptGarden::open(h.ctx()).screen.garden, left);
     }
-    // ANCHOR_END: test_stopping
 
     #[test]
     fn a_garden_that_cant_be_kept_says_so_in_the_log() {

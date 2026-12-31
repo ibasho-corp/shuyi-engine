@@ -121,7 +121,8 @@ Deviations:
   too, and `App` would find no screen left to tell. That screen is told
   before it leaves.
 - **`PageHost` (4132, done after this ticket was written) tells every page**,
-  shown or not.
+  shown or not. The dialogue preview, the engine's other screen that holds
+  one, doesn't: its scene is a writer's, no player's run.
 - **The example that keeps a run is the book's garden**
   (`site/snippets/src/saves.rs`, `KeptGarden`): no game in `examples/` keeps
   one.
@@ -129,7 +130,7 @@ Deviations:
   key or `Harness::act` plays the quit, so it gained only its doc.
 - 4633, 3276 and 3294 aren't done: each now says what holds.
 - A cap on the saves chapter's words was kept by cutting a few words of its
-  level select section.
+  level select section, and the page shows `keep_garden` alone.
 
 The game was searched (`gh search code`) for `fn stopping`,
 `SystemEvent::QuitRequested`, `Transition::Quit` and `dyn Screen`: no screen

@@ -36,7 +36,8 @@ things kept games from saving there:
 - **The hook is unchanged:** it hears the events it heard, and still none
   for a quit the game asks for.
 - **A screen that holds others hands it on.** `PageHost` tells every page,
-  shown or not, and the template's `Flow` tells its stage.
+  shown or not, and the template's `Flow` tells its stage. The dialogue
+  preview doesn't: what it plays is a writer's scene, no player's run.
 - A write that fails is the screen's to log. The engine doesn't see it, and
   goes on to the next screen.
 
