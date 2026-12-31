@@ -78,7 +78,8 @@ and skips any field or value it doesn't know instead of stopping on it.
 examples and the problem codes' pages, as the engine your game pins has them, offline: `cargo shuyi
 docs play a sound` answers the section that says how first, and `cargo shuyi docs add_sprite` the
 places that use that name. Each hit names its file, its section and this page's Markdown copy on the
-site. It finds the words the pages use, so `Sprite` beats "a picture that moves", and a table of
+site, and ends with the command that opens it, an example's code whole: `cargo shuyi docs --read
+examples/snake/src/rules.rs` (the MCP tool's `read`). It finds the words the pages use, so `Sprite` beats "a picture that moves", and a table of
 tasks in other words ("save the game") points at the page for each.
 
 `cargo shuyi changes` says what changed in the engine since your game's pin, the engine's commit in
@@ -276,7 +277,7 @@ It also serves what `docs` finds, to read whole, at the engine version the game 
 skill of the pack is served as a skill to a client that speaks MCP's skills extension: Claude Code
 lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work needs it. Each page of this
 book is a **resource**, read by its URI: `shuyi://learn/book/actions.md` is the chapter on actions,
-as its Markdown twin reads. A direction guide (`shuyi://guides/isometric.md`) and a skill's files
+as its Markdown twin reads, and with `#<anchor>` one section of it. A direction guide (`shuyi://guides/isometric.md`) and a skill's files
 are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
 (`shuyi://schema/run.output`).
 

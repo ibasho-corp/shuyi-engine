@@ -30,6 +30,7 @@ game one part at a time.
   `cargo shuyi docs play a sound` (or the MCP tool `docs`) answers the
   book's sections, the skills, the examples and the problem codes that
   hold the words, best first, each with its file and section.
+  `--read <file>#<section>` (MCP: `read`) opens one.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
   the game's code holds what a migration renames: that is the plan.
