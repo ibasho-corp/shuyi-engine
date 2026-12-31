@@ -53,7 +53,7 @@ full of common words, came before the page that explains the thing.
 
 ## Consequences
 
-- All 67 questions find their page. A page renamed, or a new page that
+- All 68 questions (one more since) find their page. A page renamed, or a new page that
   crowds one out, fails the test with the rank.
 - A job people ask for is added as a question first, then a page's words
   or a row.

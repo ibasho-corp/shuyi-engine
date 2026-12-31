@@ -675,7 +675,7 @@ fn with_rows(page: &str, chunks: Vec<Chunk>, header: bool) -> Vec<Chunk> {
                 }
             })
             .collect();
-        section.text = prose.join("\n").trim().to_owned();
+        prose.join("\n").trim().clone_into(&mut section.text);
         if rows.is_empty() || !section.text.is_empty() {
             out.push(section);
         }

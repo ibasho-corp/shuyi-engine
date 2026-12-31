@@ -45,17 +45,17 @@ pub const EXCERPT: usize = 400;
 // arm.
 #[non_exhaustive]
 pub enum HitKind {
-    /// A Learn page's section (`site/content/learn`).
+    /// A Learn page's section.
     Learn,
-    /// A skill's section or file (`skills/`).
+    /// A skill's section or file.
     Skill,
-    /// An example's file (`examples/`).
+    /// An example's file.
     Example,
-    /// A problem code's page (`crates/cli/errors`).
+    /// A problem code's page.
     Code,
-    /// A direction guide's section (`docs/guides`).
+    /// A direction guide's section.
     Guide,
-    /// A module that is built (`docs/modules.ron`).
+    /// A module that is built.
     Module,
 }
 
@@ -96,10 +96,9 @@ impl HitKind {
 // (ADR-0039).
 #[non_exhaustive]
 pub struct DocsInput {
-    /// What to find, in words or names (`play a sound`, `add_sprite`,
-    /// `SH2003`).
+    /// What to find, in words or names.
     pub query: String,
-    /// The most hits to answer: 8 if none, at least 1 and at most 50.
+    /// The most hits: 8 if none, from 1 to 50.
     #[serde(default)]
     pub limit: Option<u32>,
     /// Only hits of these kinds; every kind if none.

@@ -81,7 +81,7 @@ go = "learn/book/actions.md#the-mouse-and-taps"
 
 [[row]]
 ask = ["controller", "gamepad", "pad buttons"]
-go = "skill/shuyi-input"
+go = "skill/shuyi-input#the-rules"
 
 [[row]]
 ask = ["draw a sprite", "show a picture", "add a sprite", "sprites"]

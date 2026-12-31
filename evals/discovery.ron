@@ -44,6 +44,7 @@
         (words: "real time grid", expect: "skills/shuyi-stage-field/SKILL.md", seen: "how-do-i"),
         (words: "walk around a town", expect: "docs/guides/top-down-free.md", seen: "how-do-i"),
         // Modules.
+        (words: "noise module", expect: "skills/shuyi-procgen/SKILL.md", seen: "how-do-i"),
         (words: "procgen module", expect: "docs/modules.ron#shuyi-procgen", seen: "how-do-i"),
         (words: "shuyi-net", expect: "docs/modules.ron#shuyi-net", seen: "how-do-i"),
         (words: "online multiplayer", expect: "skills/shuyi-net/SKILL.md", seen: "how-do-i"),

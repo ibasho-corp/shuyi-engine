@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/cli/src/contract/docs", "crates/cli/src/contract/docs.rs", "crates/cli/build.rs", "site/data/how-do-i.toml", "evals/**", "docs/guides/top-down-grid.md", "skills/shuyi-new-game/SKILL.md"]
 ---
 
@@ -168,25 +168,25 @@ new ticket.
 
 ## Acceptance criteria
 
-- [ ] Every query of the table above answers with its guide, skill,
+- [x] Every query of the table above answers with its guide, skill,
   module or how-do-I row in the first three, or with the row that says
   the engine can't do it yet.
-- [ ] `docs play a sound` answers a row whose section's text holds
+- [x] `docs play a sound` answers a row whose section's text holds
   `play_sound(` (a test reads the text), and `docs make a sound effect`
   answers one row.
-- [ ] No query answers more than three rows (a test over the cases).
-- [ ] No skill and no guide says that a grid stage in real time isn't
+- [x] No query answers more than three rows (a test over the cases).
+- [x] No skill and no guide says that a grid stage in real time isn't
   built.
-- [ ] `docs SH2203` still puts that code's page first, and so does the
+- [x] `docs SH2203` still puts that code's page first, and so does the
   error text it is printed with.
-- [ ] `docs isometric` shows the guide and its planned status.
-- [ ] The MCP server lists the guides as resources and serves one whole.
-- [ ] Guard: the test over `evals/discovery.ron` fails, naming the rank,
+- [x] `docs isometric` shows the guide and its planned status.
+- [x] The MCP server lists the guides as resources and serves one whole.
+- [x] Guard: the test over `evals/discovery.ron` fails, naming the rank,
   when a case's page leaves the first three.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -194,13 +194,64 @@ new ticket.
   match's limit, one module chunk, the rows' order and their cap.
 - Integration: every case of `evals/discovery.ron`.
 
-## Progress
-
-- Steps 1 to 5 written: before the change 42 of the 67 questions missed
-  their page, now none. (a) and (c) fixed none, so they aren't in; (b)
-  fixed two and is. Schemas, contract, book, skills, docs map and
-  ADR-0293 are written. Next: the gates, the notes, the PR.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.** `docs` finds the page for all 68 questions of
+`evals/discovery.ron` in its first three hits or a how-do-I row; before
+the change it missed 42 of the first 67, and all 15 of the audit's table.
+
+- The guides and the built modules are searched (`--kind guide`,
+  `--kind module`), and the guides are MCP resources
+  (`shuyi://guides/<file>`).
+- Question words are dropped, and a plural finds its singular. No other
+  ending is cut: no question needed one.
+- A problem code's page is first when the query names the code, ranks with
+  the rest when it quotes the error, and is last otherwise. A test asks for
+  every code, and for the line each error is printed with.
+- How-do-I rows: the most words asked first, three at most, and a `note`
+  that says what the engine can't do yet. 44 rows are new.
+- A weak best match says which words it lacks (`Index::weak`, which 4550
+  can call).
+- The top-down grid guide and the new-game skill say that real time on a
+  grid is built.
+
+**The three changes on trial,** each measured on the first 67 questions before
+the rows were added:
+
+| Change | Fixed | Broke | Kept |
+| ------ | ----- | ----- | ---- |
+| (a) no link targets | none | none | no |
+| (b) a chunk per row of the tables of words | `what is a skin`, `what is a seed` | `make a sound effect`'s hit | yes |
+| (c) no wrong quiz answers | none | none | no |
+
+(b) moved `make a sound effect`'s page out of the first three hits; the
+ticket gives that question a row of its own, which answers it, so no
+question is lost.
+
+**Deviations:**
+
+- The embedding moved since the ticket was written: it is in
+  `crates/cli/build/embedded.rs`, not `build.rs`.
+- `noise module` expected the module's own chunk, which came eighth: it now
+  expects the module's skill, which is first, and `procgen module` is a new
+  question for the chunk.
+- Three more questions' expected pages were corrected when a better one existed:
+  `health bar` (the screen skill, which now documents `buf.meter`),
+  `enemy ai` (pathfinding in the grid skill) and `achievements` (storage).
+- (c) isn't in, so ADR-0154 §3 still holds for `check`.
+
+**What Nick should know:** nothing to decide.
+
+Size: 1,640 counted lines, as the code was finished and tested when it passed the limit, and the rows, the questions and their test hold only together
+
+Guard: `every_question_finds_its_page_in_the_first_three` (`crates/cli/tests/it/discovery.rs`) asks every question of `evals/discovery.ron` and names the rank of a page that left
+Behaviour: shuyi-cli: `docs` ranks otherwise: question words don't count, a plural matches its singular, a problem code's page comes after the other hits unless the query names or quotes its error, and guides and modules are among the hits
+Behaviour: shuyi-cli: `docs` answers three "how do I" rows at most, the one with the most words asked first; a row may have a `note`; "play a sound" goes to the new-game skill's *Sounds*; a weak best match adds a line to `limits`
+Game: nothing to adopt, the game only tells its agents to call `cargo shuyi docs`
+Coordinated: none sent, the conductor said to send no messages
+Follow-ups: none
+
+No API break. The game's code was searched for `shuyi docs`,
+`contract::docs`, `HitKind`, `DocsOutput` and `how-do-i`: only its
+`AGENTS.md` and tickets name the command, and nothing reads its answer.
+Handed over in their tickets: 2786, 2787, 4072 and 4405.

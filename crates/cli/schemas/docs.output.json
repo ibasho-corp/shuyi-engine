@@ -146,32 +146,32 @@
       "description": "What a hit is from.",
       "oneOf": [
         {
-          "description": "A Learn page's section (`site/content/learn`).",
+          "description": "A Learn page's section.",
           "type": "string",
           "const": "learn"
         },
         {
-          "description": "A skill's section or file (`skills/`).",
+          "description": "A skill's section or file.",
           "type": "string",
           "const": "skill"
         },
         {
-          "description": "An example's file (`examples/`).",
+          "description": "An example's file.",
           "type": "string",
           "const": "example"
         },
         {
-          "description": "A problem code's page (`crates/cli/errors`).",
+          "description": "A problem code's page.",
           "type": "string",
           "const": "code"
         },
         {
-          "description": "A direction guide's section (`docs/guides`).",
+          "description": "A direction guide's section.",
           "type": "string",
           "const": "guide"
         },
         {
-          "description": "A module that is built (`docs/modules.ron`).",
+          "description": "A module that is built.",
           "type": "string",
           "const": "module"
         }

@@ -61,10 +61,12 @@ None.
   comes first under *Settings*. Then `### Sound groups` and `### How a
   sound plays`.
 - **What points at them:** chapter 6's link to messages, `glossary.md:98`,
-  the row "play a sound", and new how-do-I rows for a font, for plurals and
-  for a sound group's volume.
-- `crates/cli/src/contract/docs/tests.rs:206` pins the old anchor: it
-  follows.
+  and new how-do-I rows for plurals and for a sound group's volume.
+- **From 4071 (done):** the row "play a sound" now goes to
+  `skill/shuyi-new-game#sounds`: leave it. Move to the new headings the
+  rows "play music" (`games-and-screens.md#the-context`) and "font from a
+  ttf" (`assets-and-formats.md#when-a-file-is-wrong`), with the questions
+  of `evals/discovery.ron` that name an old anchor.
 
 **Out (do not do):**
 - Moving text from one page to another, or rewriting it past what a new
