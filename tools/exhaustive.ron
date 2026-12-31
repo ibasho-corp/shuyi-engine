@@ -356,6 +356,8 @@
                 "shuyi_ui::widgets::NameEntry", "shuyi_ui::widgets::ask::Ask", "shuyi_ui::widgets::list::ListCursor",
                 "shuyi_ui::widgets::menu::Menu", "shuyi_ui::widgets::name_entry::NameBox",
                 "shuyi_ui::widgets::name_entry::NameEntry",
+                "shuyi_ui::widgets::Button", "shuyi_ui::widgets::Card",
+                "shuyi_ui::widgets::button::Button", "shuyi_ui::widgets::card::Card",
                 // A bitset kept in a private field, built only by
                 // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
                 // literal (ADR-0213).
