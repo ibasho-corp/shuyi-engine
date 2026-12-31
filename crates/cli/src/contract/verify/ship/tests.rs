@@ -14,6 +14,8 @@ use shuyi_assets::lang::Lang;
 use shuyi_assets::pack::Bake;
 use shuyi_ui::input::KeymapDef;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
+use shuyi_ui::screens::credits::CreditsScreen;
+use shuyi_ui::toy::Toy;
 
 use super::super::{VerifyInput, VerifyOutput, parse, text, verify_with};
 use super::*;
@@ -627,4 +629,16 @@ fn complete_plays_every_scenario_and_no_guide() {
     let _ = fs::remove_dir_all(&dir);
     let input = super::super::parse_args(&["--complete".to_owned()]).unwrap();
     assert!(input.complete);
+}
+
+#[test]
+fn a_game_listing_the_engines_credits_screen_passes_credits_with_nothing_set() {
+    const NAME: &str = CreditsScreen::<Toy>::NAME;
+    assert_eq!(Ship::default().credits, NAME);
+    assert!(!PLAY.contains("credits:"));
+    let screens = &["title", "stage", "pause", "options", "key_bindings", NAME];
+    let shape = Shape { screens, ..SHIPPED };
+    let output = complete("engine-credits", shape, PLAY, &Ok(()));
+    let credits = output.ship.iter().find(|v| v.item == "credits").unwrap();
+    assert!(credits.passed, "{credits:?}");
 }

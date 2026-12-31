@@ -1,0 +1,40 @@
+---
+source: crates/ui/src/screens/credits/glyph/tests.rs
+expression: "draw(&s, &c, spec).to_snapshot(&c.palette)"
+---
+                                                  
+  ╔═ Credits ══════════════════════════════════╗  
+  ║                                            ║  
+  ║ Music                                      ║  
+  ║                                            ║  
+  ║   "Track00" by Ann                         ║  
+  ║     CC0-1.0 · https://example.org/Track00  ║  
+  ║                                            ║  
+  ║   "Track01" by Ann                         ║  
+  ║     CC0-1.0 · https://example.org/Track01  ║  
+  ║                                          ▼ ║  
+  ║                                            ║  
+  ╚════════════════════════════════════════════╝  
+                                                  
+         arrows scroll · f pause · d back         
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbcccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabcdddddccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabccccccccccccccccccccccccccccccccccccccccccccbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:text bg:panel
+d = fg:focus bg:panel

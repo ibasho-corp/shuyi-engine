@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -193,6 +193,10 @@ are the pattern to follow; if not, nothing to do (Options' is).
 - Unit: rows, wrapping, scrolling, the wheel, rolling, reduced motion,
   an empty list, a section at each place, actions, sounds, music,
   view and help, on a toy context. Snapshot: the glyph look at two sizes.
+
+## Progress
+
+- Steps 1-4: screen, view, glyph look, unit tests, snapshots, CLI ship test done. Next: docs, full tests of ui and cli, PR.
 
 ## Completion notes
 
