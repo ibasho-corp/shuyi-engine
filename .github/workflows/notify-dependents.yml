@@ -6,7 +6,7 @@ name: Notify dependents
 # writes, which takes the `engine_sha` sent here.
 #
 # A push to `main` sends the notice from pages.yml's `notify` job, after
-# the site's deploy, so the change feed can hold the commit (ADR-0290).
+# the site's deploy, so the change feed can hold the commit (ADR-0298).
 # This file is its start by hand. Both run scripts/notify-dependents.sh.
 #
 # The list is the repository variable DEPENDENT_WORKFLOWS, one

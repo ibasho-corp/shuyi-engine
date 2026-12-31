@@ -239,7 +239,7 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # The dependents hear once the site is out, so the change feed they read
-  # can hold the commit (ADR-0290). Also after a failed build or deploy: a
+  # can hold the commit (ADR-0298). Also after a failed build or deploy: a
   # watcher that pins by revision doesn't need the site. A run replaced by
   # a newer one gives no notice, and the newer one's covers its commits.
   notify:

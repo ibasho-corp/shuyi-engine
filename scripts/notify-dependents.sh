@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts each dependent's workflow with the engine's commit (ADR-0045,
-# ADR-0290). Called by pages.yml's `notify` job and by
+# ADR-0298). Called by pages.yml's `notify` job and by
 # notify-dependents.yml, which give it GH_TOKEN, DEPENDENTS and SHA.
 # A dependent's problem is a warning, never a red `main`.
 set -e
