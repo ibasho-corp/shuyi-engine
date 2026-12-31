@@ -18,11 +18,11 @@ and a test of the game breaks whenever a color changes.
 
 **Graphics are a skin.** A screen says *what* it shows, as plain data called its
 **view**, and a **skin** says *how* that looks. Glyph art, pixel art and bought sprite
-packs then swap without touching the rules, and a test of what happened never breaks
-because a color changed.
+packs swap without touching the rules, and a test of what happened never breaks over a
+color.
 
-The whole chain is short: the rules' **state** (everything that's true now) gives the
-**view**, and the **skin** paints the view into the **frame**.
+The rules' **state** (everything that's true now) gives the **view**, and the **skin**
+paints the view into the **frame**.
 
 {{ try_it(name="book-garden") }}
 
@@ -57,12 +57,12 @@ else { Plot::Soil }` is one `Plot`.
 
 Every screen draws into one **frame**, the picture the player sees. Its first layer is
 a **console**, a grid of **cells** like an old terminal, each holding one **glyph** (a
-character) with its colors. That grid is a `GlyphBuffer`, sized by the game: 48 × 24
-cells of 8 × 16 pixels on the short path, `BASIC_CONSOLE`, and a game sets its own with
+character) with its colors. That grid is a `GlyphBuffer`, 48 × 24 cells of 8 × 16
+pixels on the short path (`BASIC_CONSOLE`), or what a game sets with
 `BasicGame::console`. Over and under the cells go pictures from the game's images
 (sprites, tiles, a backdrop), each with a layer that says what it covers. A backdrop
 shows another frame through see-through cells, at a whole zoom or at
-`BackdropScale::Half`: a whole frame in a window half its size.
+`BackdropScale::Half`, a whole frame in a window half its size.
 
 A glyph skin paints cells: `fill_rect`, `draw_box`, `print` (which returns how many
 cells it used), `set`, and the prelude's `print_centered`. Colors come from the palette
@@ -72,53 +72,46 @@ roles, and `ctx.palette.lookup(name)` for one of the game's, from `files/palette
 {{ snippet(file="files/palette.ron", anchor="own", language="ron") }}
 
 A box with a title in its top border is a **panel**: `buf.panel(rect, &look, Some("Shop"))`
-clears the cells, draws the border and sets the title. Its `PanelLook` says how it
-looks. By default the border is box-drawing lines; `with_frame` draws it from a
-picture instead, cut in **nine slices** (its four corners kept, its edges and middle
-stretched or repeated, as every 2D engine's nine-patch does), and `with_plate` puts a
-picture behind the title. The frame may reach a few pixels past the panel
-(`PanelFrame::with_outset`), so a picture with wide corners keeps off the text: the
-text stays on its cells and the frame moves out. A panel at the buffer's edge keeps its
-corners whole, its outset cut there; a panel that is itself partly off the buffer (a
-window sliding in) keeps its frame's full size, cut by the edge. `buf.nine_slice` lays
-the same slices over any rectangle of pixels, and `buf.tiled` repeats a picture over
-one, from an origin that may scroll: a backdrop, however wide, draws only the tiles on
-the screen.
+clears the cells, draws the border and sets the title. Its `PanelLook` draws box-drawing
+lines by default; `with_frame` draws the border from a picture cut in **nine slices**
+(a nine-patch: corners kept, edges and middle stretched or repeated), and `with_plate` puts a picture
+behind the title. With `PanelFrame::with_outset` the frame reaches a few pixels past the
+panel, so wide corners keep off the text. A panel at the buffer's edge keeps its corners
+whole, its outset cut there; one partly off the buffer (a window sliding in) keeps its
+frame's full size, cut by the edge. `buf.nine_slice` lays the same slices over any
+rectangle of pixels, and `buf.tiled` repeats a picture over one, from an origin that may
+scroll, drawing only the tiles on the screen.
 
 {{ snippet(file="src/frame.rs", anchor="tiles") }}
 
 The engine's own boxes (the options, key bindings, profiles and layout picker screens,
 the dialogue text box, the question and name entry widgets and the menu) ask the game
-how to look: `GameData::panel_look(kind, look)` gets which box it is (a `PanelKind`) and
-the look the engine built, and gives back the look to draw. Give back
-`look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
-`PanelKind::TextBox` to put the speaker's name on a plate. To follow a setting, keep
-it in `apply_settings`. By default it frames each box
-in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
-single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
-which wear `"panel"` when there is no `"focus"`. A game that names none keeps the
-engine's lines. A plate on the options' title stays on the screen: the panel, rising as
-its rows grow, stops where the plate's top is still inside the buffer, and its rows
-scroll there. A frame drawn at one and a half times its picture is
-`NineSlice::with_half_step(true)`: each picture pixel is a whole number of screen pixels
-at every window scale (3 at scale 2, 4 at scale 3), and the frame still meets its
-panel's edge.
+how to look: `GameData::panel_look(kind, look)` gets the box (a `PanelKind`) and the
+look the engine built, and gives back the look to draw: `look.with_frame(..)` frames the
+options in your picture, and a `TitlePlate` on `PanelKind::TextBox` puts the speaker's
+name on a plate. To follow a setting, keep it in `apply_settings`. By default each box
+is framed in a picture the game names: `GameData::nine_slice(name)` answers `"panel"`
+for single-lined boxes and `"focus"` for double-lined ones (a question, the name boxes),
+which wear `"panel"` when there is no `"focus"`; a game that names none keeps the lines.
+A plate on the options' title stays on the screen: the panel, rising as its rows grow,
+stops while the plate's top is still inside the buffer, and its rows scroll. For a frame
+drawn at one and a half times its picture, use `NineSlice::with_half_step(true)`: each
+picture pixel is a whole number of screen pixels at every window scale (3 at scale 2,
+4 at scale 3), and the frame still meets its panel's edge.
 
-The focused row of those boxes is the game's to paint too. Each engine skin paints it
-as a bar of cells, then hands it to `GameData::focus_row(ctx, buf, row)`: a `FocusRow`
-with its box's `kind`, its `cells`, the box's `bg` and whether it is `enabled`. Put a
-picture behind it with `buf.nine_slice`, a pointer beside it with `buf.add_sprite`, or
-recolour its cells; the hook gets the whole `Ctx`, so the look can follow the settings,
-the graphics tier and the clock. By default it paints nothing, and the bar stays. A
-menu the game paints itself with `menu::glyph::paint_with` is not handed over: its
-skin paints its own focus.
+The game may paint the focused row of those boxes too. Each engine skin paints it as a
+bar of cells, then hands it to `GameData::focus_row(ctx, buf, row)`: a `FocusRow` with
+its box's `kind`, its `cells`, the box's `bg` and whether it is `enabled`. Put a picture
+behind it with `buf.nine_slice`, a pointer beside it with `buf.add_sprite`, or recolour
+its cells; the hook gets the whole `Ctx`, so the look can follow settings, graphics tier
+and clock. By default it paints nothing. A menu the game paints itself with
+`menu::glyph::paint_with` is not handed over.
 
-Three more helpers serve your skin too.
-`Rect::centered_in(outer, w, h)` places a box `w` by `h` in the middle of another, for
-example a question in the middle of `buf.bounds()`. `buf.bar_label(x, y, label, fg, bar)`
-prints the focused row of a list as a bar, with a space on each side of the label.
-`widgets::list::window_for(heights, focus, room, scroll, 0)` gives the rows a box can
-show with the focused one in view, with no `ListCursor` to keep.
+Three more helpers serve your skin. `Rect::centered_in(outer, w, h)` places a `w` by `h`
+box in the middle of another (a question in `buf.bounds()`).
+`buf.bar_label(x, y, label, fg, bar)` prints a focused list row as a bar, with a space
+on each side. `widgets::list::window_for(heights, focus, room, scroll, 0)` gives the
+rows a box can show with the focused one in view, with no `ListCursor` to keep.
 
 {% newcomer(to="programming", topic="a hex color") %}
 A color like `#7ad07a` is three pairs of digits in base 16, for how much red, green and
@@ -130,7 +123,7 @@ blue it has, from `00` to `ff`.
 Inside its layer, a sprite, rectangle or painted picture is drawn by its **sort key**
 (`SortKey`): `z`, a band, then `y`, its foot's row, then `order`. Lower is behind; equal
 keys keep the order added. The bands are `SortKey::GROUND` (0, the default), `UNITS`
-(100), `EFFECTS` (200) and `UI` (300), with room for yours between (`SortKey::band(150)`).
+(100), `EFFECTS` (200) and `UI` (300), with room between (`SortKey::band(150)`).
 
 Key each unit `sprite.with_sort(SortKey::UNITS).sorted_by_foot()` (an `atlas::sprite` too)
 and add them in any order: the lower on screen is in front. An `Over` bar beside units goes
@@ -148,15 +141,15 @@ over everything recorded before it.
 
 ### A picture that moves
 
-A clip (`AnimationClip`, in `shuyi::prelude`) is frames of a picture, each shown for some milliseconds.
-`frame_at(&clip, elapsed_ms)` gives the rectangle shown at a time, worked out from that
-time alone. The time is the game's clock in whole milliseconds, `ctx.clock_ms()`: keep
-its value when the clip starts, and pass the difference. Every rectangle of a picture is
-an `ImageRect` (a clip's frame, a tile, a glyph of a font), and `Rect::from` makes it a
+A clip (`AnimationClip`, in `shuyi::prelude`) is frames of a picture, each shown for some
+milliseconds. `frame_at(&clip, elapsed_ms)` gives the rectangle shown at a time, worked
+out from that time alone: keep `ctx.clock_ms()`, the game's clock in whole milliseconds,
+when the clip starts, and pass the difference. Every rectangle of a picture is an
+`ImageRect` (a clip's frame, a tile, a font's glyph), and `Rect::from` makes it a
 sprite's `src`: `Sprite::new(image, Rect::from(*shown), dest, Layer::Under)`. On a grid
-map the sprite skin does it for the ground: `with_motion` gives it a `TileMotion`, the
-still pictures that play a clip instead, on the scene's `clock_ms`. The
-`shuyi-animate` skill has the file of clips and the rest.
+map the sprite skin's `with_motion` gives the ground a `TileMotion`, still pictures that
+play a clip instead, on the scene's `clock_ms`. The `shuyi-animate` skill has the file
+of clips and the rest.
 
 ### Light and masks
 
@@ -211,11 +204,10 @@ Nothing else in the game knows. And a color doesn't need code at all:
 
 {{ try_it(name="book-sprout-blue") }}
 
-A second skin of the same view (sprites in place of glyphs, a one-bit look for a
-handheld) is a second function, picked by a setting. The grid kit's map
-(`shuyi::prelude::grid`) works this way: a **scene** of the visible tiles, painted by a
-glyph skin or a sprite skin, with the game's units by a painter of its own. Hello, Grid
-has both, and its options switch between them. Here is one turn of its stage in each:
+A second skin of the same view (sprites, or a one-bit look for a handheld) is a second
+function, picked by a setting. The grid kit's map (`shuyi::prelude::grid`) works this
+way: a **scene** of the visible tiles, painted by a glyph skin or a sprite skin, with
+the game's units by its own painter. Hello, Grid has both, switched in its options:
 
 <div class="figure-pair">
 
@@ -227,10 +219,10 @@ has both, and its options switch between them. Here is one turn of its stage in 
 
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
-water) whose pictures it picks from the tiles around, so a map names its terrain and no more.
-A game writes them in a `terrain-tiles` file, reads it with `TerrainTilesRon`, and makes
-the skin's tiles with `TerrainTilesDef::resolve` once its pictures and terrains are
-known. The formats page lists [what the file is checked
+water) picked from the tiles around, so a map names only its terrain. A game writes them
+in a `terrain-tiles` file, reads it with `TerrainTilesRon`, and makes the skin's tiles
+with `TerrainTilesDef::resolve` once its pictures and terrains are known. The formats
+page lists [what the file is checked
 for](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-built-in-formats).
 
 A shore is 15 pictures, one for each way the four tiles round a point can be water or not.
@@ -250,15 +242,14 @@ A game may draw them, or make them from the water's one tile with a tool it opts
 )
 ```
 
-`cargo shuyi corners files-src/water.corners.ron` writes the sheet, a PNG of 8 × 2 pictures
-that the game draws as it draws a drawn one. The corners sit round the point, so their edges
-come out rounded and meet without a seam. The tileset's corner layer names the sheet as an
-image of its own, `image: "tiles/water-corners.png"`, its 15 pictures the sheet's cells
-(`shuyi::assets::corners::sheet_layer` builds it in code), so nothing is pasted into the
-tileset's picture. A test keeps the sheet equal to its recipe:
-`shuyi_cli::corners::check`, which fails naming the file and the command that remakes it.
-The sheet is a plain picture, so a game can make it once, touch it up by hand and drop the
-recipe.
+`cargo shuyi corners files-src/water.corners.ron` writes the sheet, a PNG of 8 × 2
+pictures drawn as a hand-drawn one is. The corners sit round the point, so their edges
+come out rounded and meet without a seam. The tileset's corner layer names the sheet as
+its own image, `image: "tiles/water-corners.png"`, its 15 pictures the sheet's cells
+(`shuyi::assets::corners::sheet_layer` in code), so nothing is pasted into the tileset's
+picture. A test keeps the sheet equal to its recipe: `shuyi_cli::corners::check` fails
+naming the file and the command that remakes it. Or make the sheet once, touch it up by
+hand and drop the recipe.
 
 A shore drawn by hand needs only 5 of the 15: one corner of water, two side by side, two
 across, three, and all four. The other 10 are their quarter turns. A recipe of
@@ -280,12 +271,12 @@ tiles, each picture joined from four the RPG Maker way: `make: Quarters(image:
 Cells(...)` for a kit laid out otherwise. A terrain, a mix or a tile the kit doesn't have
 fails naming the recipe's line and the file.
 
-What no terrain says, a lamp at a gate, a map places by hand in its file's `look`:
+What no terrain says, a lamp at a gate, a map places by hand in its file:
 `look: (props: { (19, 5): "lamp" })`. The tileset's look says what each name is drawn as
-(`Look::props`); a `terrain-tiles` file writes it in the look's own `props`, a cell of the
+(`Look::props`); a `terrain-tiles` file writes it in the look's `props`, a cell of the
 image and a size in pixels: `props: { "lamp": (at: (4, 0), size: (16, 32)) }`. The sprite
-skin stands it on its tile, a taller one reaching up. The rules never see it, and the glyph
-skin draws none. `grid_map::check_looks` reports a light or prop name the game lacks, at
+skin stands it on its tile, a taller one reaching up. The rules never see it, and the
+glyph skin draws none. `grid_map::check_looks` reports an unknown light or prop name at
 its place in the map's header.
 
 A person's faces in a talk, or a card's front and back, are a **picture set**: a file for
@@ -305,12 +296,10 @@ any other:
 
 {{ snippet(file="src/frame.rs", anchor="plasma") }}
 
-The frame keeps its pictures from one frame to the next, by name. Each
-has a *revision*, a count that goes up whenever its pixels are written,
-and the window sends a picture to the graphics card again only when its
-revision moved. `update` puts the picture in only if it differs from the
-one already there, so a plasma painted afresh at every frame costs
-nothing in the frames where it didn't change.
+The frame keeps its pictures between frames, by name. Each has a *revision*, a count
+that goes up whenever its pixels are written, and the window sends a picture to the
+graphics card again only when its revision moved. `update` puts a picture in only if it differs,
+so a plasma painted afresh every frame costs nothing when it didn't change.
 
 {% newcomer(to="rust", topic="chunks, `zip` and `abs_diff`") %}
 `as_chunks_mut::<4>()` cuts the pixels' bytes into groups of
@@ -331,11 +320,10 @@ picture's revision, not its pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_plasma") }}
 
-A picture that is costly to paint gets a *tag*: a few bytes that say
-what it was made from. `tagged_or_insert_with` gives back the frame's
-picture when its tag is the one you ask for, and only otherwise runs
-your code to paint a new one. A minimap's tag is the level and the rooms
-the player has seen:
+A picture that is costly to paint gets a *tag*, a few bytes that say what it was made
+from. `tagged_or_insert_with` gives back the frame's picture when its tag is the one you
+ask for, and only otherwise runs your code to paint a new one. A minimap's tag is the
+level and the rooms seen:
 
 {{ snippet(file="src/frame.rs", anchor="minimap") }}
 
@@ -357,21 +345,17 @@ game runs (a player's avatar) goes in with `atlas::insert`: it finds free
 space on a page, or starts a new one, and only that page is sent to the
 graphics card again.
 
-A game with many made-up people (a town's villagers, a dungeon's
-monsters in colour variants) can make each one's picture from **parts**
-instead of drawing each: heads, eyes, hair and hats drawn once in grey,
-where each grey that matters is a *key* (this grey is skin, that one
-hair). It needs `shuyi-ui`'s `parts` feature. A **part set** file says
-the slots in drawing order, the keys, the colours each key may take, the
-parts and the *kinds* (a people, a species) that roll them; a kind with
-a `base` changes only what it names. The rules keep a person's seed and
-kind, never their picture. The skin works the look out from them,
-`set.appearance(kind, seed, worn)`, and paints it into a `Painted`
-picture of the set's size with `frame::parts::paint`, again only when
-the person changes. The same seed always gives the same face, on every
-machine, and each slot rolls on its own, so a mod that adds earrings
-leaves every other face of a saved game as it was. The formats page has
-[the whole
+A game with many made-up people (villagers, monsters in colour variants) can build each
+one's picture from **parts**: heads, eyes, hair and hats drawn once in grey, where each
+grey that matters is a *key* (this one is skin, that one hair). It needs `shuyi-ui`'s
+`parts` feature. A **part set** file says the slots in drawing order, the keys, the
+colours each may take, the parts and the *kinds* (a people, a species) that roll them; a
+kind with a `base` changes only what it names. The rules keep a person's seed and kind,
+never their picture: the skin calls `set.appearance(kind, seed, worn)` and paints it
+with `frame::parts::paint` into a `Painted` picture of the set's size, again only when
+the person changes. The same seed always gives the same face on every machine, and each
+slot rolls on its own, so a mod that adds earrings leaves a saved game's other faces
+alone. The formats page has [the whole
 file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part-sets-the-parts-feature).
 
 ## Text off the grid
@@ -484,12 +468,11 @@ PNG with no window. Every picture in this book is made that way. [Chapter
 
 ## Things that move
 
-A sprout that pops up, a menu that slides in, a title that bobs: the skin shows a change
-over time, and the rules never wait for it. The engine draws such a motion from *the
-time alone*. A **tween** is a value going from one end to another over a time, along an
-**ease curve** that says how it speeds up and slows down, and its value at a moment is
-worked out from how long it has run. Nothing steps it along from the frame before, so
-it looks the same at any frame rate, and a test can ask for any moment:
+A sprout that pops up, a menu that slides in: the skin shows a change over time, and the
+rules never wait for it. The engine draws such a motion from *the time alone*. A
+**tween** is a value going from one end to another over a time, along an **ease curve**
+that says how it speeds up and slows down. Nothing steps it from the frame before, so it
+looks the same at any frame rate, and a test can ask for any moment:
 
 {{ snippet(file="src/frame.rs", anchor="tween") }}
 
@@ -509,10 +492,10 @@ The API docs of `shuyi::core::ease` list them all, beside other engines' names. 
 RON file a tween is data, like everything else: `(from: 8, to: 0, duration: 300, ease:
 Out(Back))`.
 
-The time is a whole number in the unit you choose. A screen counts milliseconds: it
-keeps the moment its sprout was planted, and draws it at `sprout_offset(now -
-planted)`. The rules count steps or turns. The curves are worked out in whole numbers,
-never fractions, so they are the same on every machine, and the rules may use them too.
+The time is a whole number in the unit you choose: a screen counts milliseconds, keeps
+the moment its sprout was planted, and draws it at `sprout_offset(now - planted)`; the
+rules count steps or turns. The curves are worked out in whole numbers, so they are the
+same on every machine, and the rules may use them too.
 
 A test reads the motion at any moment, and asks when it ended:
 
@@ -556,28 +539,26 @@ reads a view, never their pixels:
 Online play offers the `net` channel (the `net` feature): a turn game's screen calls
 `shuyi::net::lockstep::debug::net_gizmos` from its `debug_draw` with its session, its
 transport's `stats()` and a `NetRates`. Its lines say the turn, the peers, whether their
-hashes agree and what went out and in, then, for each peer, its round trip, the messages
-to it the network lost, and its bytes a second on each channel. The engine's networking
-keeps no clock, so the screen samples the rates in `update` with
-`rates.sample(ctx.clock_ms(), &link.stats())`. The round trip is in the transport's own
-unit: steps on the in-memory network of the tests, milliseconds over a WebSocket on a
-desktop (the server's pong to a ping every 2 seconds), and none in a web page, which
-can't send a ping.
+hashes agree and what went out and in, then each peer's round trip, lost messages and
+bytes a second on each channel. The engine's networking keeps no clock, so the screen
+samples rates in `update` with `rates.sample(ctx.clock_ms(), &link.stats())`. The round
+trip is in the transport's unit: steps on the tests' in-memory network, milliseconds over
+a WebSocket on a desktop (a ping every 2 seconds), and none in a web page, which can't
+send one.
 
 To see the same as a picture, `cargo shuyi frame-png out.png --debug plots` turns the
 channels on from the first frame (`--debug all` turns on every one).
 
 ### Stopping on the frame that goes wrong
 
-A debug build can also pause the game, step it one update at a time and slow it down.
-Give two of your actions the engine's `UiAction::DebugPause` and `UiAction::DebugStep`
-in your action set's `ui`, like your Debug action, and give them keys in `keymap.ron`
-(they are keyboard only, and no player can rebind them). The pause key stops every screen
-of the game: nothing updates, and the keys pressed are dropped, but the debug menu still
-opens and works. Each press of the step key runs one update with the keys pressed with
-it, as one frame at 60 a second, so a game stepped through ends where it would have
-played straight. The debug menu's **Debug view** sets slow motion: one update in 2, 4 or
-8 frames, every key pressed in between kept for the next.
+A debug build can also pause the game, step it and slow it down. Give two of your actions
+the engine's `UiAction::DebugPause` and `UiAction::DebugStep` in your action set's `ui`,
+like your Debug action, and keys in `keymap.ron` (keyboard only, not rebindable). Pause
+stops every screen: nothing updates and keys pressed are dropped, but the debug menu
+still works. Each press of step runs one update with the keys pressed with it, as one
+frame at 60 a second, so a stepped game ends where it would have played straight. The
+debug menu's **Debug view** sets slow motion: one update in 2, 4 or 8 frames, keys
+pressed in between kept for the next.
 
 The **readout** channel prints a few lines about the top screen in the top-left corner,
 `paused` first while the game is paused. A screen writes them in `debug_readout`, another
@@ -621,25 +602,25 @@ palette role's pattern from the game's one-bit map.
 {% check() %}
 You change bare soil's glyph from `·` to `.` in the skin. Which test breaks?
 
-- [x] Only the test of the look, which reads `h.snapshot()`. — A test of what happened reads the view, and the view names no glyph ([why tests read the view](#why-tests-read-the-view)).
-- [ ] Both, since the view's plots are drawn with that glyph. — The view holds `Plot::Soil`, and only the skin knows it's drawn as `·` ([the view](#the-view)).
-- [ ] Neither, since tests never read cells. — A test of a look does, and `the_garden_looks_like_a_row_of_plots` looks for the `·` ([why tests read the view](#why-tests-read-the-view)).
+- [x] Only the test of the look, which reads `h.snapshot()`. — The view names no glyph ([why tests read the view](#why-tests-read-the-view)).
+- [ ] Both, since the view's plots are drawn with that glyph. — The view holds `Plot::Soil`; only the skin knows the `·` ([the view](#the-view)).
+- [ ] Neither, since tests never read cells. — A test of a look does, and `the_garden_looks_like_a_row_of_plots` looks for the `·`.
 {% end %}
 
 {% check() %}
 The skin gets a color with `ctx.palette.lookup(name).unwrap_or(c(EngineColor::Text))`.
 `palette.ron` spells the game's color `sprot`. What happens?
 
-- [ ] `cargo shuyi check` reports the missing color. — It catches a missing or bad color of the engine's, not a name of the game's own that nothing defines ([when it goes wrong](#when-it-goes-wrong)).
-- [x] The sprouts are drawn in the engine's text color, and no error is shown. — `lookup` gives `None` for a name that isn't there, and `unwrap_or` falls back to the text color ([when it goes wrong](#when-it-goes-wrong)).
-- [ ] The game stops with an error when it draws the garden. — `lookup` gives an `Option`, so a missing name is handled, not a crash ([when it goes wrong](#when-it-goes-wrong)).
+- [ ] `cargo shuyi check` reports the missing color. — It catches the engine's colors, not names only the game uses ([when it goes wrong](#when-it-goes-wrong)).
+- [x] The sprouts are drawn in the engine's text color, and no error is shown. — `lookup` gives `None`, and `unwrap_or` falls back.
+- [ ] The game stops with an error when it draws the garden. — `lookup` gives an `Option`, so nothing crashes.
 {% end %}
 
 {% check() %}
 `sprout_offset(ms)` is `SPROUT_RISE.value_at(ms)`, a tween of 300 milliseconds. The game
 drops from 60 frames a second to 30. What happens to the sprout's rise?
 
-- [ ] It takes twice as long, as it moves once a frame. — Nothing steps a tween along from the frame before ([things that move](#things-that-move)).
-- [ ] It lands at a slightly different place, as the curve rounds differently. — The curves are worked out in whole numbers, so they are the same on every machine and at every rate ([things that move](#things-that-move)).
-- [x] It still takes 300 milliseconds and is at the same place at each moment, shown in fewer frames. — Its value is worked out from the time alone, so it looks the same at any frame rate ([things that move](#things-that-move)).
+- [ ] It takes twice as long, as it moves once a frame. — Nothing steps a tween from the frame before ([things that move](#things-that-move)).
+- [ ] It lands at a slightly different place, as the curve rounds differently. — The curves use whole numbers, the same everywhere.
+- [x] It still takes 300 milliseconds and is at the same place at each moment, shown in fewer frames. — Its value comes from the time alone.
 {% end %}

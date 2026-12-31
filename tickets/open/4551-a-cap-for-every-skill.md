@@ -56,8 +56,9 @@ None.
 **In:**
 - `tools/context-budget.ron`: `game.largest_skill` becomes `game.skills`, a
   map from each skill's name to its most bytes. Each is held by `check_cap`
-  as the capped files are: at most 5 % above its size, and a raise says why
-  on its row.
+  as the capped files are (3989): over it fails only the branch that grew the
+  skill, more than 5 % above its size warns, and a raise says why in a new
+  comment line on its row.
 - The rows cover every skill in `skills/`, the two modules' too, read from
   the folder. A skill with no row, and a row with no skill, are errors that
   name the line to write.
