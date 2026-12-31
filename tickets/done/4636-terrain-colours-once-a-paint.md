@@ -107,10 +107,10 @@ None.
 
   | Scenario | Target | Before | After |
   | --- | --- | --- | --- |
-  | idle-map | desktop, steam-deck, web | 457,083 | AFTER1 |
-  | idle-map | playdate | 1,039,598 | AFTER2 |
-  | idle-map-tiles | desktop, steam-deck, web | 531,936 | AFTER3 |
-  | idle-map-tiles | playdate | 836,551 | AFTER4 |
+  | idle-map | desktop, steam-deck, web | 457,083 | 352,193 |
+  | idle-map | playdate | 1,039,598 | 932,685 |
+  | idle-map-tiles | desktop, steam-deck, web | 531,936 | 471,108 |
+  | idle-map-tiles | playdate | 836,551 | 786,727 |
 
 Game: game#1472 moves the pin.
 

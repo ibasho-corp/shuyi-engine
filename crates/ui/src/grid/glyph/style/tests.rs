@@ -701,3 +701,20 @@ fn each_paint_looks_each_terrain_up_once() {
     // The next paint looks again: a changed palette shows at once.
     assert_eq!(lookups(paint), 4);
 }
+
+#[test]
+fn draw_terrain_draws_one_tile_by_itself() {
+    let kit = Kit::new();
+    let looks = kit.looks();
+    let mut buf = console();
+    crate::grid::glyph::draw_terrain(&looks, &mut buf, GRASS, (2, 1));
+    let fg = looks.named("grass_fg", EngineColor::Text);
+    let bg = looks.named("grass_bg", EngineColor::Background);
+    assert_eq!(buf.get(2, 1), Some(&Cell::new('.', fg, bg)));
+    assert_eq!(buf.get(3, 1), Some(&Cell::new(',', fg, bg)));
+    assert_eq!(buf.get(4, 1), Some(&blank()));
+    // A terrain the game lacks draws nothing.
+    let drawn = buf.clone();
+    crate::grid::glyph::draw_terrain(&looks, &mut buf, TerrainId(99), (2, 1));
+    assert_eq!(buf, drawn);
+}
