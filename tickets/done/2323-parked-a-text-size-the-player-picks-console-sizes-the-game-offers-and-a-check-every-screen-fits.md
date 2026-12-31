@@ -231,7 +231,7 @@ None.
   select screens have a snapshot at the large size; the profiles' help
   line is cut there (4643).
 
-Size: 1,521 counted lines, finished and tested under 1,500 until `main` made `TextLabel` a widget that measures; its scale and the tests that hold it belong to this size, and the ticket's one split (4643) is taken.
+Size: 1,525 counted lines, finished and tested under 1,500 until `main` made `TextLabel` a widget that measures; its scale and the tests that hold it belong to this size, and the ticket's one split (4643) is taken.
 
 Follow-ups: 4643, 4644
 
