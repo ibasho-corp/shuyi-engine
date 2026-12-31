@@ -99,7 +99,7 @@ fn read<const F: u32>(text: &str) -> Result<Fixed<F>, DecError> {
         digits = digits * 10 + u128::from(b - b'0');
     }
     let fives = 5u128.pow(places);
-    if digits % fives != 0 {
+    if !digits.is_multiple_of(fives) {
         return Err(not_exact());
     }
     let part = i64::try_from((digits / fives) << (F - places)).map_err(|_| out_of_range())?;

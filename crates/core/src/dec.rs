@@ -598,17 +598,16 @@ fn past_blank(mut text: &str) -> &str {
 /// comments. Anything else is given back to be refused.
 fn unwrap_ron(raw: &str) -> &str {
     let value = past_blank(raw);
-    let (inner, rest) = match value.strip_prefix('"') {
-        Some(quoted) => match quoted.split_once('"') {
+    let (inner, rest) = if let Some(quoted) = value.strip_prefix('"') {
+        match quoted.split_once('"') {
             Some((inner, rest)) if !inner.contains('\\') => (inner, rest),
             _ => return value,
-        },
-        None => {
-            let end = value
-                .find(|c: char| c.is_whitespace() || c == '/')
-                .unwrap_or(value.len());
-            value.split_at(end)
         }
+    } else {
+        let end = value
+            .find(|c: char| c.is_whitespace() || c == '/')
+            .unwrap_or(value.len());
+        value.split_at(end)
     };
     if past_blank(rest).is_empty() {
         inner

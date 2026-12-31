@@ -3,6 +3,8 @@
 //! the same bytes, baked into a pack and hashed, and every refusal at its
 //! file and line.
 
+use std::fmt::Write as _;
+
 use proptest::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use shuyi_assets::csv::Csv;
@@ -58,7 +60,7 @@ impl<'de> Deserialize<'de> for Percent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Price {
+struct Offer {
     id: String,
     price: Dec<2>,
     drop: Percent,
@@ -67,8 +69,8 @@ struct Price {
     limit: Option<Dec<2>>,
 }
 
-impl Row for Price {
-    const NAME: &str = "price";
+impl Row for Offer {
+    const NAME: &str = "offer";
 
     fn id(&self) -> &str {
         &self.id
@@ -80,8 +82,8 @@ const JSON: &str = include_str!("../fixtures/decimals/prices.json");
 const CSV: &str = include_str!("../fixtures/decimals/prices.csv");
 
 /// The three golden rows, as their raw integers.
-fn golden() -> Vec<Price> {
-    let row = |id: &str, price, drop, speed, limit: Option<i64>| Price {
+fn golden() -> Vec<Offer> {
+    let row = |id: &str, price, drop, speed, limit: Option<i64>| Offer {
         id: id.into(),
         price: Dec::from_raw(price),
         drop: Percent(drop),
@@ -97,18 +99,16 @@ fn golden() -> Vec<Price> {
 
 #[test]
 fn the_golden_ron_reads_and_writes_byte_for_byte() {
-    let rows: Vec<Price> = ron::from_str(RON).unwrap_or_else(|e| panic!("{e}"));
+    let rows: Vec<Offer> = ron::from_str(RON).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(rows, golden());
     let mut written = String::from("[\n");
     for row in &rows {
-        let text = ron::ser::to_string_pretty(
-            row,
-            ron::ser::PrettyConfig::new()
-                .compact_structs(true)
-                .separator(" ".to_owned()),
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
-        written.push_str(&format!("    {text},\n"));
+        let config = shuyi_assets::ron::pretty_config()
+            .compact_structs(true)
+            .separator(" ".to_owned());
+        let text =
+            shuyi_assets::ron::to_string_pretty(row, config).unwrap_or_else(|e| panic!("{e}"));
+        writeln!(written, "    {text},").unwrap_or_else(|e| panic!("{e}"));
     }
     written.push_str("]\n");
     assert_eq!(written, RON);
@@ -116,7 +116,7 @@ fn the_golden_ron_reads_and_writes_byte_for_byte() {
 
 #[test]
 fn the_golden_json_reads_and_writes_byte_for_byte() {
-    let rows: Vec<Price> = serde_json::from_str(JSON).unwrap_or_else(|e| panic!("{e}"));
+    let rows: Vec<Offer> = serde_json::from_str(JSON).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(rows, golden());
     let written = serde_json::to_string(&rows).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(format!("{written}\n"), JSON);
@@ -124,7 +124,7 @@ fn the_golden_json_reads_and_writes_byte_for_byte() {
 
 #[test]
 fn the_golden_csv_reads_and_writes_byte_for_byte() {
-    let rows = load::<Price>(Csv::<Table<Price>, Price>::new(), "prices.csv", CSV)
+    let rows = load::<Offer>(Csv::<Table<Offer>, Offer>::new(), "prices.csv", CSV)
         .unwrap_or_else(|e| panic!("{e:#?}"));
     assert_eq!(rows, golden());
     let mut writer = csv::Writer::from_writer(Vec::new());
@@ -144,7 +144,7 @@ fn load<R: Row + Clone + serde::de::DeserializeOwned>(
     let mut formats = Formats::standard();
     formats.register(format).unwrap_or_else(|e| panic!("{e}"));
     let name = file.to_owned().leak();
-    let files = vec![(&*name, &*text.to_owned().leak().as_bytes())];
+    let files = vec![(&*name, text.to_owned().leak().as_bytes())];
     let bundle = Bundle::new(vec![Layer::table("base", files.leak())]);
     let id = name.split('.').next().unwrap_or(name);
     let set = TableSet::load(&formats, &bundle).file::<R>(id).finish()?;
@@ -157,10 +157,10 @@ fn load<R: Row + Clone + serde::de::DeserializeOwned>(
 fn told_ron(price: &str, drop: &str) -> Vec<String> {
     let text =
         format!("[\n    (id: \"a\",\n     speed: 0, limit: None, {drop}, {price}\n    ),\n]\n");
-    shown(load::<Price>(Ron::<Table<Price>>::new(), "p.ron", &text))
+    shown(load::<Offer>(Ron::<Table<Offer>>::new(), "p.ron", &text))
 }
 
-fn shown(rows: Result<Vec<Price>, Vec<ContentError>>) -> Vec<String> {
+fn shown(rows: Result<Vec<Offer>, Vec<ContentError>>) -> Vec<String> {
     rows.err()
         .unwrap_or_default()
         .iter()
@@ -184,8 +184,8 @@ fn a_refused_number_in_ron_is_told_at_its_line() {
     ] {
         // Last, with no comma: the closing bracket is on the next line.
         let told = told_ron("price: 1", drop);
-        let told_last = shown(load::<Price>(
-            Ron::<Table<Price>>::new(),
+        let told_last = shown(load::<Offer>(
+            Ron::<Table<Offer>>::new(),
             "p.ron",
             &format!(
                 "[\n    (id: \"a\", price: 1, speed: 0, limit: None,\n     {drop} // off\n    ),\n]\n"
@@ -212,8 +212,8 @@ fn a_refused_number_in_a_cell_is_told_at_its_line_and_column() {
         ("x,1%,0", "price", "`x` isn't a number"),
     ] {
         let text = format!("id,price,drop,speed,limit\na,1,1%,0,\nb,{cells},\n");
-        let told = shown(load::<Price>(
-            Csv::<Table<Price>, Price>::new(),
+        let told = shown(load::<Offer>(
+            Csv::<Table<Offer>, Offer>::new(),
             "p.csv",
             &text,
         ));
@@ -227,7 +227,7 @@ fn a_refused_number_in_a_cell_is_told_at_its_line_and_column() {
 #[test]
 fn a_bare_decimal_in_json_says_to_quote_it() {
     let row = r#"{"id":"a","price":23.45,"drop":"1%","speed":"0","limit":null}"#;
-    let message = serde_json::from_str::<Price>(row).map_err(|e| e.to_string());
+    let message = serde_json::from_str::<Offer>(row).map_err(|e| e.to_string());
     assert!(
         message
             .as_ref()
@@ -252,9 +252,9 @@ fn a_table_of_decimals_bakes_and_reads_the_same() {
     let source = Bundle::new(vec![Layer::table("base", FILES)]);
     let mut formats = Formats::standard();
     formats
-        .register(Ron::<Table<Price>>::new())
+        .register(Ron::<Table<Offer>>::new())
         .unwrap_or_else(|e| panic!("{e}"));
-    let bake = Bake::new("decimals 1").asset::<Table<Price>>("prices");
+    let bake = Bake::new("decimals 1").asset::<Table<Offer>>("prices");
     bake.register(&mut formats)
         .unwrap_or_else(|e| panic!("{e}"));
     let baked = bake
@@ -293,7 +293,7 @@ fn a_binary_form_refuses_a_raw_value_the_unit_cannot_hold() {
 proptest! {
     #[test]
     fn any_value_round_trips_through_postcard(raw in any::<i64>(), speed in any::<i32>()) {
-        let row = Price {
+        let row = Offer {
             id: "a".into(),
             price: Dec::from_raw(raw),
             drop: Percent(50),
@@ -301,6 +301,6 @@ proptest! {
             limit: Some(Dec::from_raw(raw)),
         };
         let bytes = postcard::to_allocvec(&row).unwrap_or_default();
-        prop_assert_eq!(postcard::from_bytes::<Price>(&bytes).ok(), Some(row));
+        prop_assert_eq!(postcard::from_bytes::<Offer>(&bytes).ok(), Some(row));
     }
 }
