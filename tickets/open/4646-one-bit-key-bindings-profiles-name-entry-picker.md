@@ -2,7 +2,7 @@
 id: "4646"
 title: "The one-bit look of Key bindings, Profiles, name entry and the layout picker, each fitting a 50 × 15 console"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
@@ -13,6 +13,8 @@ completed:
 ---
 
 # 4646 — The one-bit look of the screens 2371 left
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. A game asks for this ticket (game#1184), and the request was questioned (D-2026-12-30.5).
 
 ## Context
 
@@ -93,9 +95,12 @@ if not, give the picker its small layout here (4108 starts from it).
 **From 3201 (done):** `screens/credits` already paints in a
 `WidgetLook`, one-bit included.
 
-**Either order with 3235:** if 3235 is done, these screens read its look
-file, which makes a `WidgetLook`: take the look from where it gives it; if
-not, nothing to do (3235 builds on these painters).
+**Either order with 3235:** if 3235 is done, the four painters already take
+a `WidgetLook`, made from its look file over `WidgetLook::GLYPH` on every
+screen: keep that way in, start from `ONE_BIT` on a black and white screen,
+and add what is left here (the row marks, the menu's text look, the layouts
+that fit 50 × 15 and the pictures); if not, give them the look here, and 3235
+reads its file into it.
 
 **Either order with 4116:** if 4116 is done, the public
 `name_entry::glyph::paint_typing` and `paint_grid` are gone: only the

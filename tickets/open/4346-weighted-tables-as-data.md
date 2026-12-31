@@ -14,6 +14,8 @@ completed:
 
 # 4346 — Weighted tables as data: WeightedTable in the core, checked at load
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.5): the roguelike example (2735) needs it.
+
 ## Context
 
 Split from 2119 (its **Split:** line). 2114 gave every `RandomSource`

@@ -30,6 +30,12 @@ Several enums in `crates/assets/src` list their variants again and again:
 
 A new pattern or category is several edits that must agree.
 
+Amended 2026-12-31 (an audit of the game): the macro is public. The game has
+29 `ALL` lists and 17 functions that match a variant to its name or key, all
+by hand (its `main` at `d3f0d2e92`), and the audit estimates 250 lines gone
+there. A platformer's list of power-ups has the same shape. The size goes from
+about 90 lines removed to that and about 150 added for the docs and tests.
+
 ## Nick input
 
 None.
@@ -37,7 +43,7 @@ None.
 ## Scope
 
 **In:**
-- One crate-private `named_enum!` lifted from `keys!`/`buttons!`: the
+- One public `shuyi_assets::named_enum!`, lifted from `keys!`/`buttons!`: the
   enum, `ALL`, `name()`, an optional `from_name`, and per-variant docs.
   Its arms keep each enum's `ALL` type (array or slice) and its name
   spelling.
@@ -45,12 +51,16 @@ None.
 - `Base` uses it, and it also emits `Spelled`'s mirror (`Spelled::of`
   and `pattern`).
 - `plural::Category`, `GraphicsTier` and `CreditGroup` use it.
-- **Behaviour:** none. The public API listing is unchanged (same `ALL`
+- **For a game's own enum:** `$crate` paths throughout, a doc comment with an
+  example that compiles, and a test that uses it from outside the crate. The
+  `mirror` arm stays undocumented: it is for `Spelled` alone.
+- **Behaviour:** none. The public API listing gains the macro alone (same `ALL`
   types and const-ness), and `Spelled`'s serde shape is unchanged.
 
 **Out (do not do):**
 - Renaming any variant or changing any name string.
-- Enums outside `shuyi-assets`.
+- The engine's enums outside `shuyi-assets`, and the game's: each moves in
+  its own repository's time.
 
 ### Before and after
 
