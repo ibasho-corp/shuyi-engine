@@ -1054,6 +1054,30 @@ fn held_and_pointer_steps_play_over_the_server_as_on_the_harness() {
     assert!(matches!(answer, Answer::Played(_)), "{answer:?}");
     assert_eq!(b.app.frame_number(), h.frame_count());
     assert_eq!(b.game().screens(), h.screens());
+    // The server knows where its pointer is: a click where it stands moves
+    // it no more, and one after it left the window moves it again.
+    let shown = harness_play_on(toy::lobby(), &[wait(1)]);
+    let (x, y) = shown
+        .game()
+        .buffer()
+        .hit_center(hit.widget, hit.item)
+        .unwrap();
+    let click = Step::ClickHit {
+        widget: hit.widget.0,
+        item: hit.item,
+        right: false,
+        double: false,
+    };
+    for between in [Vec::new(), vec![Step::LeavePointer]] {
+        let mut steps = vec![wait(1), Step::Point { x, y }];
+        steps.extend(between);
+        steps.push(click.clone());
+        let h = harness_play_on(toy::lobby(), &steps);
+        let mut b = build_of(toy::lobby());
+        let answer = b.play(steps);
+        assert!(matches!(answer, Answer::Played(_)), "{answer:?}");
+        assert_eq!(b.app.frame_number(), h.frame_count());
+    }
 }
 
 #[test]
