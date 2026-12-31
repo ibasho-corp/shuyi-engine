@@ -1,0 +1,120 @@
+# The docs by topic (ticket 4413, ADR-0292): `cargo xtask llms` writes each
+# part at /llms/<id>.md, and its line in /llms.txt with its `answers`.
+#
+# An entry of `pages` is a page of site/content/learn/, or a page from one
+# `##` heading on (`book/x.md#the-heading`), which runs to the page's next
+# entry in any part, or to its end. A page cut so has a plain entry too, for
+# its start. Every page llms-full.txt holds is in exactly one part, but the
+# guides' and the problem codes' own, whose pages are read one at a time.
+#
+# `answers` says, in a game maker's words, what the part answers: an agent
+# picks a part by it alone.
+
+# The most bytes a part may weigh, about 10 000 tokens.
+cap = 40_000
+
+[[part]]
+id = "start"
+title = "Start here"
+answers = "How do I install the tools, make a game, run it and change it? What is the one idea of the engine, what is in the book, and why is a rebuild slow?"
+pages = [
+  "_index.md",
+  "playground.md",
+  "book/_index.md",
+  "book/quick-start.md",
+  "book/fast-compiles.md",
+]
+
+[[part]]
+id = "words"
+title = "The engine's words"
+answers = "What is Godot's, Unity's, Bevy's, GameMaker's or PICO-8's word called here? What does a word of the docs mean?"
+pages = ["book/from-another-engine.md", "book/glossary.md"]
+
+[[part]]
+id = "frame"
+title = "The frame and skins"
+answers = "How does a screen say what it shows, and how does a skin draw it? Why do tests read the view, how do I see what the game sees, and why is something not drawn?"
+pages = [
+  "book/frame-and-skins.md",
+  "book/frame-and-skins.md#why-tests-read-the-view",
+  "book/frame-and-skins.md#seeing-what-the-game-sees",
+]
+
+[[part]]
+id = "pictures"
+title = "Pictures, text, widgets and motion"
+answers = "How do I draw a sprite or a picture, put text off the grid, write a widget, lay out rows and columns, and make things move?"
+pages = [
+  "book/frame-and-skins.md#a-picture-the-skin-paints",
+  "book/frame-and-skins.md#things-that-move",
+]
+
+[[part]]
+id = "screens"
+title = "A game and its screens"
+answers = "How do I add a screen, a menu or a pause, go from one screen to another, play music and sounds, shake the screen, translate text, and split a game into modules?"
+pages = [
+  "book/games-and-screens.md",
+  "book/games-and-screens.md#modules",
+]
+
+[[part]]
+id = "story"
+title = "Story, scenes and quests"
+answers = "How do I preview dialogue for a writer, play a scene that waits for the player, and keep quests over the story?"
+pages = [
+  "book/games-and-screens.md#a-preview-for-your-writer",
+  "book/rules-as-commands.md#scenes-that-wait",
+]
+
+[[part]]
+id = "rules"
+title = "Rules as commands"
+answers = "How do I write turns, real-time steps, undo, luck, time, positions and many things at once, so that the same seed gives the same game?"
+pages = [
+  "book/rules-as-commands.md",
+  "book/rules-as-commands.md#a-rules-crate-of-their-own",
+]
+
+[[part]]
+id = "input"
+title = "Input: actions, never keys"
+answers = "How do I read keys, a controller, the mouse and taps, let the player rebind them, and name a key in text?"
+pages = ["book/actions.md"]
+
+[[part]]
+id = "assets"
+title = "Assets and formats"
+answers = "How do I load art, maps, tables of data, sounds, voices and Blender models, add a file format, reload while the game runs, and pack the files?"
+pages = ["book/assets-and-formats.md"]
+
+[[part]]
+id = "saves"
+title = "Saves and settings"
+answers = "How do I save and load a game, keep profiles, change a save's version, and store settings such as the sound's volume?"
+pages = ["book/saves-and-settings.md"]
+
+[[part]]
+id = "testing"
+title = "Testing"
+answers = "How do I test a screen, a rule or a look without a window, let bots play, prove a level can be won, and replay a session?"
+pages = ["book/testing.md"]
+
+[[part]]
+id = "tools"
+title = "Tools for agents"
+answers = "How does an agent run, see, step and change a game on the command line or over MCP? Which prelude do I import, and what is a problem code?"
+pages = ["book/tools-for-agents.md"]
+
+[[part]]
+id = "export"
+title = "Targets and export"
+answers = "Which machines can a game ship on, and how do I check it for one, build it for the web, package it, make a public demo, and make it smaller or faster?"
+pages = ["book/targets-and-export.md"]
+
+[[part]]
+id = "release"
+title = "Releasing a game"
+answers = "How do I build on GitHub, release a game, keep it secret before its reveal, give testers a closed build, and read a player's crash?"
+pages = ["book/targets-and-export.md#on-github"]

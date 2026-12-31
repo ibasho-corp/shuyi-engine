@@ -1,0 +1,14 @@
+---
+source: crates/xtask/src/llms/tests.rs
+expression: "fixture.read(\"learn/guide/codes/index.md\")"
+---
+# Codes
+
+Source: https://docs.invalid/engine/learn/guide/codes/
+
+Each code's page.
+
+## Its pages
+
+- [SH0001: the first](https://docs.invalid/engine/learn/guide/codes/sh0001/index.md)
+- [SH0002: the second](https://docs.invalid/engine/learn/guide/codes/sh0002/index.md)

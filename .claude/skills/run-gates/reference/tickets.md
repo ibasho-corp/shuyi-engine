@@ -102,8 +102,8 @@ a check is one of three kinds, and its PR says which, and why:
    roadmap's `(done)` marks and its list *Left before the release*
    (3906). Add its step to that workflow, and its paths to its `push`.
 2. **Tolerant of a parallel merge.** It warns within a margin, and fails
-   only past it, as `llms-full.txt`'s size does with `FULL_MARGIN_BYTES`
-   (2876).
+   only past it, as a topic of the docs does near its cap
+   (`cargo xtask llms`, ADR-0292).
 3. **One only a person can settle.** It stays an error, and a red
    `main` reports it (3580's issue): `check_blockers`, where one PR adds a
    ticket to 2005's chain and another moves its milestone to `After MVP`,
