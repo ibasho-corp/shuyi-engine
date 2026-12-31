@@ -126,6 +126,9 @@ whose notes differ and makes the lines again from the joined tries.
   script relies on.
 - The contract keeps version 62: fields were only added to an answer
   (`cargo xtask contract`: no break).
+- The two new answer fields put the MCP `tools/list` over its budget, so
+  the `playtest` tool's description is shorter and names the game's own
+  lines.
 - A game's search (`gh search code`) wasn't run: nothing a plan that sets
   neither field prints has changed.
 
