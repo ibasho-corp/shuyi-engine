@@ -138,5 +138,6 @@ Behaviour: shuyi-cli: a web export and `shuyi web` copy music and voice from the
 Behaviour: shuyi-cli: a web export refuses a `beside` folder named as the web folder but for case, and `shuyi web` refuses what an export would of those folders
 Book: none, the chapter's words on `beside` stay true; the site's llms-full.txt is over its budget, and docs/targets/desktop.md and docs/contract.md say the new match
 Web: none, the web shell's files didn't change, only which folder the export copies sounds from
+Playdate: none, only a test's context gained the new field; the Playdate export is unchanged
 Follow-ups: none
 Guard: `a_web_package_holds_tracks_and_voices_kept_elsewhere_once` and `a_track_of_the_projects_folder_is_never_left_out_without_a_word` (`crates/cli/src/export/tests/web_folders.rs`)
