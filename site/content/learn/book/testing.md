@@ -45,8 +45,8 @@ commands always give the same state, so such a test never **flakes**, passing on
 failing the next.
 
 A test you write checks the cases you thought of. A **property** is something that should
-hold for any input, and a property test tries hundreds of random ones for you. If one
-fails, it shrinks it down to the smallest input that still fails. With `proptest` among
+hold for any input, and a property test tries hundreds of random ones for you. A failing
+one is shrunk to the smallest input that still fails. With `proptest` among
 the dev-dependencies (crates only the tests use):
 
 {{ snippet(file="src/testing.rs", anchor="property") }}
@@ -75,6 +75,8 @@ in frames of 1/60 of a second. A test drives it and reads it:
   for, `quit_requested()` whether the game asked to quit, and `snapshot()` the frame as
   text.
 
+For a look, `shows(text)` reads the frame; a wrapper implements `Scripts`.
+
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.
 
@@ -91,15 +93,15 @@ rustflags = ["--cfg", "shuyi_no_heap_count"]
 ## A look
 
 Most tests shouldn't care how the game looks, so that a new color breaks nothing. A test of
-a look is the exception: it compares `h.snapshot()` with a file kept in the repository,
-which it writes only when asked (an environment variable the test reads). Read the new file
-before keeping it. For a picture:
+a look is the exception: it compares `h.snapshot()` with a file in the repository,
+written only when asked (by an environment variable). Read it before keeping it. For a
+picture:
 
 ```bash
 cargo shuyi frame-png garden.png --keys "Enter Right Enter" --scale 2
 ```
 
-That command makes this:
+It makes this:
 
 {{ try_it(name="book-frame-png") }}
 
