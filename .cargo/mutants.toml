@@ -87,6 +87,8 @@ exclude_re = [
     # `Widget::keeps` is an empty slice: these mutants are themselves.
     'replace Widget::key -> WidgetKey with Default::default\(\)',
     "replace Widget::keeps -> &'static\\[Dir\\] with Vec::leak\\(Vec::new\\(\\)\\)",
+    # The default `Row::was` is an empty slice: this mutant is itself.
+    'replace Row::was -> &\[String\] with Vec::leak\(Vec::new\(\)\)',
     # The default `Source::arrived` is `true` (a source with every byte at
     # once): its only viable mutant of that kind is itself.
     "replace Source::arrived -> bool with true",

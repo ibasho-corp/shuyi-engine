@@ -111,3 +111,34 @@ impl Log {
         changes
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How many changes lie one under the other, at most.
+    fn depth(cell: &OnceBox<Noted>) -> usize {
+        cell.get().map_or(0, |noted| {
+            1 + noted.next.iter().map(depth).max().unwrap_or_default()
+        })
+    }
+
+    /// A long save's changes stay a wide tree: a chain would be slow to
+    /// fill, and deep enough to overflow the stack when dropped.
+    #[test]
+    fn many_changes_are_kept_a_few_levels_deep() {
+        let log = Log::default();
+        for n in 0..5_000 {
+            let id = format!("gone-{n}");
+            log.note(&Change {
+                kind: "tool",
+                id,
+                now: None,
+            });
+        }
+        assert_eq!(log.changes().lost.len(), 5_000);
+        // Four to a level fill six and a half levels.
+        let depth = depth(&log.0);
+        assert!((7..=20).contains(&depth), "{depth}");
+    }
+}
