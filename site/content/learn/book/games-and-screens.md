@@ -572,9 +572,7 @@ only has `&self`:
 error[E0596]: cannot borrow `self.garden` as mutable, as it is behind a `&` reference
 ```
 
-**A text key isn't in the file.** This one compiles. `cargo shuyi check` draws each screen
-the game lists and fails on the key with `SH2014`, as on a `{n}` nothing fills. A screen it
-doesn't list panics in a debug build when it opens.
+**A text key isn't in the file.** It compiles, and `cargo shuyi check` fails (`SH2014`).
 
 **An action's name is misspelled in the text.** `{Confirn}` names no action, and
 `cargo shuyi check` fails on it, with its line:

@@ -191,6 +191,19 @@ Skills: `shuyi-screen` says what `check` draws.
 Book: `games-and-screens.md`'s missing key case is updated.
 Behaviour: shuyi-cli: `check` draws the listed screens and fails on a missing text key, an unfilled placeholder or a plural with no number.
 
+A game with a `GameTools` of its own keeps passing, with a `limits`
+line, until it passes the draw on at its next update (the grid template,
+the eval's reference and the book's project do already):
+
+```rust
+fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+    self.basic().draw_screens(each)
+}
+```
+
+A new grid game's own test expects no warning, so tools written over the
+template's must give it.
+
 No break. Nothing in the game must change for the API (new items and a
 provided method); a screen of the game's with such a fault now fails
 `check`, and a game with tools of its own gets a `limits` line until it

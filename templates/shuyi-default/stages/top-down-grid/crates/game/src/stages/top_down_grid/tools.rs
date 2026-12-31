@@ -20,8 +20,8 @@ use shuyi::prelude::text::FontAtlasDef;
 use shuyi::prelude::*;
 use shuyi::ui::input::fit::Controls;
 use shuyi_cli::prelude::{
-    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, Headless, Importers,
-    PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
+    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, Headless,
+    Importers, PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
 };
 
 use super::{MAP, StageRecord, StageScreen, TERRAINS};

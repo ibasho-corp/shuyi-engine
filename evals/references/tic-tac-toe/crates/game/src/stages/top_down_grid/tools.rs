@@ -24,7 +24,9 @@ use shuyi_cli::contract::playtest::PlaytestInput;
 use shuyi_cli::contract::replay::{Record, ReplayRun, turns};
 use shuyi_cli::contract::session::{Headless, Scene, Session};
 use shuyi_cli::frame_png::{Script, Shot};
-use shuyi_cli::{BasicTools, GameArg, GameBake, GameLang, GameOption, GameTools, PlaytestPlan};
+use shuyi_cli::{
+    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, PlaytestPlan,
+};
 
 use super::{StageRecord, StageScreen};
 use crate::Data;
@@ -265,6 +267,10 @@ impl GameTools for Tools {
 
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         self.basic().controls()
+    }
+
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        self.basic().draw_screens(each)
     }
 
     /// The engine's bake of the game's files: what a release export ships
