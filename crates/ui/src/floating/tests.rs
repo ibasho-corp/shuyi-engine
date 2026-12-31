@@ -9,7 +9,13 @@ fn at(x: i32, y: i32) -> FloatingAt {
 /// A text pushed at step 10 for 30 steps, rising 12 pixels.
 fn one() -> FloatingTexts {
     let mut texts = FloatingTexts::new();
-    texts.push(Floating::new(Label::Text("7".into()), at(100, 80), 10, 30, 12));
+    texts.push(Floating::new(
+        Label::Text("7".into()),
+        at(100, 80),
+        10,
+        30,
+        12,
+    ));
     texts
 }
 
@@ -99,7 +105,7 @@ fn reduced_motion_holds_it_still_for_the_same_time() {
     ctx.preview_settings(|s| s.motion = Motion::Reduced);
     let texts = one();
     assert_eq!(texts.view(&ctx, 40)[0].y, 80);
-    assert!(texts.view(&ctx, 41).is_empty());
+    assert_eq!(texts.view(&ctx, 41), []);
 }
 
 #[test]
@@ -129,8 +135,20 @@ fn it_is_painted_to_the_pixel_keeping_the_background() {
 fn a_text_off_the_console_is_clipped() {
     let ctx = toy::ctx();
     let mut texts = FloatingTexts::new();
-    texts.push(Floating::new(Label::Text("abcd".into()), at(1, 17), 0, 8, 0));
-    texts.push(Floating::new(Label::Text("up".into()), at(40, -30), 0, 8, 0));
+    texts.push(Floating::new(
+        Label::Text("abcd".into()),
+        at(1, 17),
+        0,
+        8,
+        0,
+    ));
+    texts.push(Floating::new(
+        Label::Text("up".into()),
+        at(40, -30),
+        0,
+        8,
+        0,
+    ));
     let mut buf = blank();
     paint(&ctx.palette, &texts.view(&ctx, 0), &mut buf);
     assert_eq!(buf.get(0, 0).unwrap().glyph, 'c');

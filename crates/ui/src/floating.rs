@@ -81,13 +81,7 @@ pub struct Floating {
 
 impl Floating {
     /// `text` in the palette's highlight colour.
-    pub fn new(
-        text: Label,
-        at: FloatingAt,
-        started: u32,
-        lasts: u32,
-        rise: u16,
-    ) -> Self {
+    pub fn new(text: Label, at: FloatingAt, started: u32, lasts: u32, rise: u16) -> Self {
         Self {
             text,
             at,
@@ -175,10 +169,7 @@ impl FloatingTexts {
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>, now: u32) -> Vec<FloatingView> {
         let still = ctx.settings().motion == Motion::Reduced;
         let blinks = ctx.platform.screen == ScreenColor::OneBit;
-        let (cell_w, cell_h) = (
-            i32::from(ctx.console.cell_w),
-            i32::from(ctx.console.cell_h),
-        );
+        let (cell_w, cell_h) = (i32::from(ctx.console.cell_w), i32::from(ctx.console.cell_h));
         self.texts
             .iter()
             .filter(|text| now >= text.started && !text.is_over(now))

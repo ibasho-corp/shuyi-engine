@@ -410,19 +410,21 @@ fn a_tripped_foe_has_a_word_over_its_tile_until_its_time_is_up() {
 /// gone when its time is up.
 fn floats_over_the_foe(mut h: Harness<Hello>, seed: u64) {
     let words = |h: &Harness<Hello>| {
-        let scene = hello_grid::tools::scene(h).unwrap();
+        let scene = hello_grid::tools::scene(h).unwrap_or_else(|e| panic!("{e}"));
         scene.data.get("floating").cloned()
     };
     let s = stage(&h);
     let word = &s.floating.view(h.ctx(), s.frame)[0];
-    let tile = s.tile_px(h.ctx(), s.stage.foe()).unwrap();
+    let Some(tile) = s.tile_px(h.ctx(), s.stage.foe()) else {
+        panic!("the foe isn't shown");
+    };
     assert_eq!(
         (word.text.as_str(), word.x),
         ("Oops!", tile.x + tile.w / 2),
         "seed {seed}"
     );
     assert!(word.y <= tile.y, "{} {}", word.y, tile.y);
-    assert!(words(&h).unwrap().to_string().contains("Oops!"));
+    assert!(words(&h).is_some_and(|w| w.to_string().contains("Oops!")));
     assert!(h.snapshot().contains("Oops!"));
     for _ in 0..=TRIP_FRAMES {
         h.frame(&[], 1.0 / 60.0);
