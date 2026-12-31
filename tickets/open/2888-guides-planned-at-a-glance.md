@@ -98,6 +98,9 @@ None.
   caller is `site_data::write_all`, which `site-data` and `book-pad` both
   run: return the new error through it; if not, the caller is `main.rs`'
   `site_data`, and 4402 moves it.
+- **From 4413 (done):** the guides' lines, each with its description, are in
+  the list that ends `/learn/book/guides/index.md`, not in `llms.txt`:
+  `Planned: ` is looked for there.
 
 **Out (do not do):**
 - Changing which guides exist, their text or their statuses.
@@ -120,8 +123,8 @@ None.
 4. The check in `site/check-build.sh`.
 5. The docs in *Scope*.
 6. Run `cargo xtask site-data`, `site/check-build.sh` and `cargo xtask
-   llms` on the built site. Read the First person line of `llms.txt`
-   and the contents on two book pages, one a chapter and one a guide.
+   llms` on the built site. Read the First person line of
+   `learn/book/guides/index.md` and the contents on two book pages, one a chapter and one a guide.
 
 ## Acceptance criteria
 
@@ -134,7 +137,8 @@ None.
       come after a "Guides still to come" line.
 - [ ] The top line of `learn/book/guides/first-person/` says Planned,
       and that of `learn/book/guides/top-down-grid/` says Ready.
-- [ ] `llms.txt`'s line for First person starts its description with
+- [ ] The line for First person in the guides' list
+      (`learn/book/guides/index.md`) starts its description with
       `Planned: `.
 - [ ] `site/check-build.sh` fails when a planned guide's page lacks the
       mark. Try it once by hand (drop the mark from the template, run,

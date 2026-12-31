@@ -8,23 +8,19 @@ expression: "fixture.read(\"llms.txt\")"
 
 It has two sections of Learn and four pages.
 
-This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/ibasho-corp/shuyi-engine/commit/0123456789abcdef0123456789abcdef01234567), of 2026-10-28. It follows the `main` branch and changes with each merge, so a game on a released version reads its version's copy, under *Released versions*. Each page listed under Learn's sections, but a project's, which teaches people from nothing, a how-to page, written from the skill pack an agent has, and a page written whole for a newcomer to programming, to making games or to Rust, is also in one file, without its passages for those newcomers, [llms-full.txt](https://docs.invalid/engine/llms-full.txt): 2245 bytes, about 561 tokens. A page read by name, a problem code's, is only listed there, by its title.
+This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/ibasho-corp/shuyi-engine/commit/0123456789abcdef0123456789abcdef01234567), of 2026-10-28. It follows the `main` branch and changes with each merge, so a game on a released version reads its version's copy, under *Released versions*.
 
-## Learn
+In a game, `cargo shuyi docs <words>` comes first: it searches the docs of the engine the game pins. Here, fetch the one topic whose questions are yours.
 
-- [Learn](https://docs.invalid/engine/learn/index.md): The fixture's Learn.
+## The docs by topic
 
-## The book
+Learn, cut into files of at most 40,000 bytes, without its passages for a newcomer to programming, to making games or to Rust.
 
-- [The book](https://docs.invalid/engine/learn/book/index.md): The fixture's book, a page each.
-- [Start](https://docs.invalid/engine/learn/book/start/index.md): The first page, with code.
-- [Later](https://docs.invalid/engine/learn/book/later/index.md)
+- [Start here](https://docs.invalid/engine/llms/start.md): How do I start? (1,039 bytes)
+- [The rows and the guide](https://docs.invalid/engine/llms/guide.md): What are the rows, and how long is a page? (1,037 bytes)
 
-## The guide
+## Read one page at a time
 
-- [The guide](https://docs.invalid/engine/learn/guide/index.md)
-- [Tips](https://docs.invalid/engine/learn/guide/tips/index.md): Weighed before the map, though named after it.
-- [The map](https://docs.invalid/engine/learn/guide/map/index.md): A page with its files beside it.
 
 ## Contract
 
@@ -38,11 +34,7 @@ This copy documents Shuyi Engine 0.3.0 at commit [`0123456`](https://github.com/
 
 ## API
 
-Each crate's API is rustdoc's HTML, and its items as text: a line each, its signature, its first doc sentence and the names other engines use for it (its doc aliases), to read or search whole.
-
-- [`shuyi`](https://docs.invalid/engine/api/shuyi/index.html): rustdoc's HTML, and [its items as text](https://docs.invalid/engine/api/shuyi.txt). The front door.
-- [`shuyi_core`](https://docs.invalid/engine/api/shuyi_core/index.html): rustdoc's HTML, and [its items as text](https://docs.invalid/engine/api/shuyi_core.txt). The core.
-- [`shuyi_window`](https://docs.invalid/engine/api/shuyi_window/index.html): rustdoc's HTML, and [its items as text](https://docs.invalid/engine/api/shuyi_window.txt). The backend.
+- [Each crate's API](https://docs.invalid/engine/llms/api.md): a line per crate, with its rustdoc and its items as text
 
 ## Released versions
 
@@ -52,3 +44,4 @@ None yet.
 
 - [The ADRs](https://raw.githubusercontent.com/ibasho-corp/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/adr/README.md): why each technical choice was made, a record each
 - [The roadmap](https://raw.githubusercontent.com/ibasho-corp/shuyi-engine/0123456789abcdef0123456789abcdef01234567/docs/ROADMAP.md): the order the work is done in, and what is parked
+- [Every topic in one file](https://docs.invalid/engine/llms-full.txt): 2,369 bytes to download and search, not to read whole

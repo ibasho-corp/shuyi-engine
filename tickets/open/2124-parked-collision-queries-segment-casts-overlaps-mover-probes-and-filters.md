@@ -14,6 +14,8 @@ completed:
 
 # 2124 — Collision queries: casts, overlaps, probes and filters
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): free movement, collision and the camera are in this release, after the new renderer and the phones.
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
@@ -60,7 +62,7 @@ What is planned:
 - 2120 (parked): field of view and line checks on a turn game's grid,
   tile to tile, not in free space;
 - 2317 (parked): draws tiles, boxes, triggers and mover hits, but no
-  casts. 1127 (parked) names "ground and wall probes" with no API
+  casts. 3618 names "ground and wall probes" with no API
   behind them.
 
 **Why it matters.** Visions of Shuyi is a grid game and doesn't need
@@ -218,11 +220,11 @@ None.
   `from` to the hit point (or to `to` when nothing was hit), and at a
   hit a `Cross` and a short line along the side entered, all
   `GizmoRole::Note`. If 2317 isn't done, 2317 adds it.
-- **Either order with 1127:** if 1127 is done, its ground and wall
-  checks become `probe_y` and `probe_x` calls, with its tests unchanged.
-  If its enemy that walks back and forth turns at ledges, that check
-  becomes a `cast` of a short segment down ahead of its feet: no hit
-  means no ground. If 1127 isn't done, 1127 uses them.
+- **Either order with 3618:** if 3618 is done, its ground and wall
+  checks become `probe_y` and `probe_x` calls, with its tests unchanged;
+  if not, 3618 uses them. The enemy of 1127's example that turns at
+  ledges, if 1127 is done, gets a `cast` of a short segment down ahead of
+  its feet: no hit means no ground.
 - **The module docs,** with doc tests:
   - a ground check (`probe_y`);
   - a shot that skips its shooter (`QueryFilter::skip`) and one that
@@ -251,7 +253,7 @@ None.
   overlap answers itself (2708 has `nearest` for armies);
 - moving platforms that carry what stands on them (2122's Out says it
   is a ticket of its own, parked with 1127);
-- the platformer controller (1127), pointer input (1121), and the tile
+- the platformer controller (3618), pointer input (1121), and the tile
   under the pointer on a turn game's grid map (2405);
 - `CollisionLayers` and box ids themselves (1122);
 - an example of its own: the doc tests and the fixture table show it,
@@ -280,13 +282,13 @@ None.
 5. Write the reference and the property tests.
 6. Add `probe_x` and `probe_y` to `Mover`.
 7. Write the module docs and doc tests, the fixture table, and the 2317
-   and 1127 parts if they are done.
+   and 3618 parts if they are done.
 8. Run the gates.
 
 **Size:** if the diff runs past about 600 changed lines,
-`overlap_circle` and the 2317 and 1127 parts move to a parked follow-up
+`overlap_circle` and the 2317 and 3618 parts move to a parked follow-up
 ticket (the `write-ticket` skill, blocked by this one), which takes
-over this ticket's either-order clauses with 2317 and 1127. Say so in
+over this ticket's either-order clauses with 2317 and 3618. Say so in
 the completion notes.
 
 ## Acceptance criteria

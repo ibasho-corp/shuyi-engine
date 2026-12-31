@@ -14,6 +14,8 @@ completed:
 
 # 1120 — World layers: cameras and parallax
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): free movement, collision and the camera are in this release, after the new renderer and the phones.
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): on the sprint's critical path. The `Perspective` trait and its 2D markers moved to 2184, so 3101 and 3610 start without the frame. Write a `Breaking:` line: the game's next pin bump follows.
@@ -164,7 +166,7 @@ None. Our game's frames don't change.
   `shuyi-core` stay (2184, done): they are the compile-time fence 3610's
   controller needs. `Projection` is behind `shuyi-ui`'s `grid` feature:
   move it into the frame, or keep the world layers behind that feature.
-  1126 and 1127 add `Isometric` and `SideView`.
+  1126 and 3618 add `Isometric` and `SideView`.
   - Write an ADR (`write-adr`) that amends ADR-0009 §3 for the drawing
     side alone.
   - The same PR rewrites what open tickets say of `Perspective2d` and of
