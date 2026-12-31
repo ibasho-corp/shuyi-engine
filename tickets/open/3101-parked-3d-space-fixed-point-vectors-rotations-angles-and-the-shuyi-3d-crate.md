@@ -1,12 +1,12 @@
 ---
 id: "3101"
-title: "Parked: 3D space: Fx12, vectors, rotations and Angle16, the shuyi-3d crate, and the 3D perspective markers"
+title: "3D space: Fx12, vectors, rotations and Angle16, the shuyi-3d crate, and the 3D perspective markers"
 type: feature
 milestone: "Engine: 3D"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["2139", "2184", "2003"]
 nick_input: none
 completed:
@@ -14,7 +14,9 @@ completed:
 
 # 3101 — 3D space: fixed-point vectors, rotations and the `shuyi-3d` crate
 
-> **Parked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.4): 3D is "still a ways out". Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release.
+
+> **Unparked** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): "by 0.4.0 we should have a first demo 3D game on our examples page". It was parked on 2026-12-21 (D-2026-12-21.4).
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the first ticket of the sprint's 3D slice (3101, 3102, 3103, then 4101 puts it in the window). It needs 2184's trait, not 1120's frame, so it starts on day one.
 
@@ -145,6 +147,10 @@ None.
 - collision (3105) and cameras (3106);
 - slerp (`nlerp` is enough until a camera shows it isn't);
 - the module's skill and example (3108).
+
+**Estimated size:** about 1,300 lines (code 600, tests 450, docs 250). A guess from the scope, written when it was unparked (2026-12-31).
+
+**Split:** past 1,000 lines, split off the quaternions and the perspective markers into a new ticket; the space and the angle stay.
 
 ## Implementation steps
 
