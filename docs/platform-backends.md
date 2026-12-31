@@ -804,6 +804,21 @@ computer's `profiles`), one RON value,
 - The web keeps no record (the page sizes the canvas), and neither does a
   capture run (ADR-0052).
 
+On Windows, a window that fills the screen stays in the desktop's
+composition (ticket 4647). A driver may take an OpenGL window whose client
+area is exactly the screen out of it. Measured on Windows 11 with an Intel
+chip: the display changed mode as such a window opened and each time an
+overlay closed (60 to 90 ms with no new frame), while the desktop held a
+black or an old picture of the game, which the overlay then showed. A style
+other than a popup, or non-client rows past the screen, changed nothing. So
+`shuyi-app` makes the window two columns wider than the screen, from its
+creation on, and cuts them off with a window region
+(`crates/app/src/window/win32.rs`). The game never sees them: the
+display's size, the camera, the read-back and the pointer take the screen's
+size from `window/view.rs`. Not measured: how a DX12 or Vulkan window
+presents, which 3326 tries again. The snipping tool's own overlay (Win+Shift+S)
+shows a still picture of the screen, about 0.1 s old, over any program.
+
 A new desktop backend (the winit one, 3326) keeps the same record under
 the same key, so a player's window survives the move.
 

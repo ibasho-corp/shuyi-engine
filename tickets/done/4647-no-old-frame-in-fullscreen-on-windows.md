@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: sign-off
-completed:
+completed: 2026-12-31
 ---
 
 # 4647 — No old frame in full screen on Windows
@@ -168,26 +168,29 @@ mend, if it can't reproduce the problem itself, and after it.
 
 ## Acceptance criteria
 
-- [ ] The notes have PresentMon's present mode in full screen before,
+- [ ] ~~The notes have PresentMon's present mode in full screen before,
       during and after the overlay, on the engine as it was, and say
-      whether the guess held.
-- [ ] If it held: the same trial on the mend shows one mode throughout, a
+      whether the guess held.~~ (not done: dropped, PresentMon needs an
+      administrator; the notes have the desktop's own counts instead, and
+      the guess held)
+- [x] If it held: the same trial on the mend shows one mode throughout, a
       composed one, both for a full-screen start and after a switch while
       playing.
 - [ ] If it held: a person saw no old frame, no flicker and no line at an
-      edge with Win+Shift+S, a notification and Alt+Tab.
-- [ ] If it held: a full-screen picture is the screen's size to the pixel,
+      edge with Win+Shift+S, a notification and Alt+Tab. (not done: it
+      waits for Nick's sign-off, before the pull request merges)
+- [x] If it held: a full-screen picture is the screen's size to the pixel,
       and a click in each corner reaches the cell drawn there.
-- [ ] **Guard:** a test fails if the window's rectangle or style in full
+- [x] **Guard:** a test fails if the window's rectangle or style in full
       screen is again the one the driver takes over (a popup of exactly the
       screen's size).
-- [ ] If it didn't hold: the finding is written, a ticket exists for the
-      cause, and no code changed.
-- [ ] The notes list what nobody tried: a second screen, a scale, a chip.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [ ] ~~If it didn't hold: the finding is written, a ticket exists for the
+      cause, and no code changed.~~ (not done: dropped, the guess held)
+- [x] The notes list what nobody tried: a second screen, a scale, a chip.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5): it adds none.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -200,10 +203,67 @@ mend, if it can't reproduce the problem itself, and after it.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+**The guess held, on the machine that showed the bug** (Windows 11, an RTX
+5090 laptop with an Intel chip, 240 Hz, 2560 × 1600 at 175 %). Hello, Grid,
+release builds before and after, started in full screen with an empty save
+folder. "Changes" are the display changes Windows announced
+(`WM_DISPLAYCHANGE`), "desktop" the frames a second the desktop's compositor
+completed (`DCompositionGetFrameId`; 240 when it composes all of them).
+On the Intel chip, OpenGL's default there:
+
+| Step | Before: changes, desktop | After: changes, desktop |
+|---|---|---|
+| it opens in full screen | 1, 41 | 0, 240 |
+| a small topmost window opens, closes | 0 then 1, 223 then 74 | 0, 191 to 240 |
+| a dim sheet over the screen opens, closes | 0 then 1, 176 then 64 | 0, 240 |
+| the real snipping overlay opens, closes | 0 then 1, 215 then 49 | 0, 240 |
+| F11 to a window, F11 back | 0 then 1, 240 then 67 | 0, 240 |
+
+- In the driver's mode the desktop's copy of the game was black, or stuck
+  hundreds of frames back: the old frames. Each change stopped the frames
+  for 60 to 90 ms: the flicker.
+- **NVIDIA** (the same trials, chosen for the process alone): no display
+  change and 240 before and after, so no flicker was measured there. In a
+  bare test window the desktop's count of its own presents stood still in
+  full screen and ran once an overlay opened; with the mend it ran in full
+  screen too. That is weaker evidence than Intel's.
+- **What was tried**, in that bare window: another style at the same size
+  (still taken, Intel after the first overlay), a non-client row past the
+  screen (still taken), one or two rows below or columns on the right
+  (composed on both chips). Two columns on the right were kept: neither
+  OpenGL's rows nor the mouse move.
+- **One old picture stays, and it is Windows':** the snipping overlay shows a
+  still of the screen about 0.1 s old while it is open, over a plain window
+  too. No program can change that.
+- **Found on the way and mended here,** as the picture had to be the
+  screen's size: miniquad rounds the size down on a scaled display, so the
+  screen's top row was never drawn at 175 % in full screen. In a window that
+  rounding stays as it was.
+- **Cost:** the bare window drew 120 to 240 frames a second on the Intel
+  chip, where the driver's mode kept 240. Hello, Grid keeps its 60.
+
+**Not tried by anybody:** a second screen (this machine has one), scales of
+100, 125 and 150 % on a real screen (a test covers the arithmetic), an AMD
+chip, a desktop NVIDIA card, Windows 10.
+
+**Deviations:**
+- PresentMon was not run: it needs an administrator. The compositor's own
+  counts are above.
+- The window always grows to the right, also with a screen there: a
+  maximized window reaches past its screen the same way, and the region cuts
+  it. So the tests have no neighboring screens to choose between.
+- The size is changed before Windows applies it, in the backend's window
+  procedure and a creation hook, as setting it back afterwards still let the
+  driver take the window while the game loaded.
+
+Guard: `a_window_that_fills_the_screen_is_never_exactly_the_screen` and
+`a_real_window_opens_and_stays_wider_than_the_screen_and_cut_to_it` (the
+rectangle, at its creation, at each move and after a switch);
+`only_this_module_asks_macroquad_for_the_windows_size_and_camera` (every
+reader of the size)
+Behaviour: shuyi-app: on Windows, a game in full screen stays in the desktop's composition: no flicker and no old frame of the game as an overlay opens, and perhaps a little more latency
+Behaviour: shuyi-app: on Windows on a scaled display, the game is told the screen's exact size in full screen (2560 × 1600, where it was 2558 × 1599 at 175 %)
+Book: none, no public item changed
+Skills: none, no schema, template, format or problem code changed
+Coordinated: no peers told (the course's conductor asked for no messages)
+Follow-ups: none

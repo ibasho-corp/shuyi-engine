@@ -257,6 +257,16 @@ A file of the pack that the game reads in none of those frames is not checked. A
 outside the engine, such as a server its code dials, isn't held back. CI tries Hello, Grid's
 package on each desktop system (`tools/export-check/ci.sh`).
 
+## Full screen on Windows
+
+A game that fills the screen is shown through the desktop's composition, as
+a window is, so an overlay, a notification or Alt+Tab changes nothing in how
+its frames are shown (ticket 4647). There is no setting. Its cost: a frame
+may reach the screen a little later than in a window the graphics driver
+owns alone, and on one laptop's Intel chip a bare test window at 2560 × 1600
+drew 120 to 240 frames a second where the driver's own mode kept 240. What
+the backend does: [`platform-backends.md`](../platform-backends.md#the-window-and-the-cursor-desktop).
+
 ## A game's features and the files beside its program
 
 `shuyi.ron`'s `export` part names what a build turns on and what its package

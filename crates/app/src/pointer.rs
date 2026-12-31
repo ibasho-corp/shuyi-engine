@@ -663,6 +663,27 @@ mod tests {
     }
 
     #[test]
+    fn a_click_in_each_corner_of_a_scaled_screen_reaches_the_corners_pixel() {
+        // A screen `WIDE` fills at 2x, whose sides miniquad would round
+        // down at 175 %: full screen hands its exact size over
+        // (`window::view`), divided by the display's scale.
+        let (w, h) = (1600.0, 1024.0);
+        for dpi in [1.0, 1.25, 1.5, 1.75] {
+            let at = |x: f32, y: f32| Reading {
+                at: (x / dpi, y / dpi),
+                window: (w / dpi, h / dpi),
+                dpi,
+                ..Reading::default()
+            };
+            let px = |x, y| console_px(WIDE, ScaleMode::Integer, &at(x, y));
+            assert_eq!(px(0.5, 0.5), Some((0, 0)), "at {dpi}");
+            assert_eq!(px(w - 0.5, 0.5), Some((799, 0)), "at {dpi}");
+            assert_eq!(px(0.5, h - 0.5), Some((0, 511)), "at {dpi}");
+            assert_eq!(px(w - 0.5, h - 0.5), Some((799, 511)), "at {dpi}");
+        }
+    }
+
+    #[test]
     fn a_frame_that_fills_the_window_maps_by_its_fraction() {
         // 1280 × 720: `WIDE` at 720 / 512 = 1.40625, 1125 × 720 at (77, 0).
         let filled = |at: (f32, f32)| Reading {
