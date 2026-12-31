@@ -220,6 +220,7 @@ fn item_constructors() {
         MenuItem {
             value: (),
             label: Label::Text("a".into()),
+            picture: None,
             enabled: true,
             suffix: None,
             note: None,
@@ -456,4 +457,58 @@ proptest! {
         m.handle(CursorUp);
         prop_assert_eq!(m.focus(), start);
     }
+}
+
+/// A menu of pictures: a small one, a tall one (two rows), and none; with
+/// a suffix, a disabled item and a note.
+fn pictured(c: &toy::ToyCtx) -> Menu {
+    use shuyi_assets::image::{ImageRect, Picture};
+    let picture = |h| Picture {
+        image: c.game.card(),
+        rect: ImageRect {
+            x: 0,
+            y: 0,
+            w: 16,
+            h,
+        },
+    };
+    Menu::new(vec![
+        MenuItem::new("Pick")
+            .with_picture(picture(16))
+            .with_suffix("(3)", SuffixKind::Aside),
+        MenuItem::disabled("Rod").with_picture(picture(32)),
+        MenuItem::new("Leave").with_note("Back out"),
+    ])
+}
+
+#[test]
+fn a_menu_with_pictures_snapshot() {
+    let c = toy::ctx();
+    let view = pictured(&c).view();
+    assert!(view.items[0].picture.is_some() && view.items[2].picture.is_none());
+    // Three rows of two, the note and its rule, the border.
+    assert_eq!(glyph::size(&c, &view), (15, 10));
+    insta::assert_snapshot!(painted(&c, &view));
+}
+
+#[test]
+fn a_menu_with_pictures_is_clicked_on_either_row_and_scrolls_by_items() {
+    use crate::frame::Rgb;
+    use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+
+    let c = toy::ctx();
+    let mut menu = pictured(&c).showing(2, Scroll::KeepInView);
+    let mut buf = GlyphBuffer::new(20, 12, Cell::new(' ', Rgb::new(1, 1, 1), Rgb::new(0, 0, 0)));
+    glyph::paint(&c, &menu.view(), &mut buf, 0, 0);
+    // The rows of the second item are the frame's rows 3 and 4.
+    let rows: Vec<_> = buf.hits().iter().filter(|h| h.item == 1).collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].rect.h, 32);
+    assert_eq!(buf.sprites().len(), 2);
+    // Fitted into seven rows of a box, the note takes two: two items of
+    // two rows fit.
+    let frame = glyph::MenuFrame::new().fitting(6);
+    assert_eq!(glyph::size_in(&c, &pictured(&c).view(), &frame).1, 8);
+    menu.handle(Action::CursorUp);
+    assert_eq!(menu.view().first_shown, 1);
 }
