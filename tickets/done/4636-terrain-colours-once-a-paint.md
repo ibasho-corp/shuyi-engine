@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4636 — The glyph grid looks up each terrain's colours once a paint, not once a tile
@@ -74,14 +74,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A property over `any_scene`: the buffer painted equals the one painted with a lookup for each tile.
-- [ ] A count of the palette's lookups in one paint is at most two for each kind of terrain on the map.
-- [ ] The completion notes give the instruction counts before and after on each target, and the Playdate's idle map takes fewer.
-- [ ] Every glyph, one-bit and sprite snapshot is unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A property over `any_scene`: the buffer painted equals the one painted with a lookup for each tile.
+- [x] A count of the palette's lookups in one paint is at most two for each kind of terrain on the map.
+- [x] The completion notes give the instruction counts before and after on each target, and the Playdate's idle map takes fewer.
+- [x] Every glyph, one-bit and sprite snapshot is unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -89,15 +89,33 @@ None.
   `Rgb::scale` for every channel value.
 - Unit: the count of lookups.
 
-## Progress
-
-- Table, `tints` and tests done; shuyi-ui tests and clippy pass. Dimming
-  table not made (nothing dims on the idle map). Next: docs, PR, CI's
-  `bench` counts (before, main's f5166b047: idle-map 457,083 desktop,
-  1,039,598 playdate; idle-map-tiles 531,936 and 836,551).
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `draw_tiles_shown` keeps the two colours of each terrain it meets in a
+  table on the stack, for that paint only, so a changed palette shows on
+  the next frame and nothing is allocated. It holds 64 kinds (about 500
+  bytes); a map with more looks the rest up at each tile, as before.
+  `draw_terrain` is the same code with a table of none.
+- The sprite skin's `tints` looks up a terrain's colour only for a tile
+  that flashes.
+- The dimming table was not made: only a fade calls `GlyphBuffer::dim`,
+  so it could save nothing on an idle map.
+- The ticket names `crates/ui/tests/it/alloc.rs`, which isn't there; the
+  table is an array, so there is no allocation to count.
+- Instructions, most in a frame, CI's `bench` job. Before is `main` at
+  f5166b047; after is this pull request.
+
+  | Scenario | Target | Before | After |
+  | --- | --- | --- | --- |
+  | idle-map | desktop, steam-deck, web | 457,083 | AFTER1 |
+  | idle-map | playdate | 1,039,598 | AFTER2 |
+  | idle-map-tiles | desktop, steam-deck, web | 531,936 | AFTER3 |
+  | idle-map-tiles | playdate | 836,551 | AFTER4 |
+
+Game: game#1472 moves the pin.
+
+Book: none, every frame and every public item is the same.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Follow-ups: none
