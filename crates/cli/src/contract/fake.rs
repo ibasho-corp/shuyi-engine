@@ -579,9 +579,7 @@ impl GameTools for Fake {
             Box::new(fake_checks)
         };
         let notes = fake.note.into_iter().map(str::to_owned).collect();
-        let lines: Option<PlaytestLines> = fake
-            .note
-            .map(|_| Box::new(fake_table) as PlaytestLines);
+        let lines: Option<PlaytestLines> = fake.note.map(|_| Box::new(fake_table) as PlaytestLines);
         Ok(PlaytestPlan {
             title: format!("the fake on {}", stage.unwrap_or("its stage")),
             entrants: vec![

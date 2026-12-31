@@ -85,7 +85,10 @@ fn the_note_is_under_the_title_and_the_table_under_its_entrant() {
                 ),
                 1,
             );
-        assert!(plain.contains(under_walk) && plain.contains(under_run), "{plain}");
+        assert!(
+            plain.contains(under_walk) && plain.contains(under_run),
+            "{plain}"
+        );
         assert_eq!(lined, want);
     }
 }
@@ -107,9 +110,8 @@ fn each_stage_s_lines_are_between_its_title_and_the_next() {
     let outputs = outputs(&fake(&["cave", "hard-cave"], Some(NOTE)), None);
     let text = text(&outputs);
     let lines: Vec<&str> = text.lines().collect();
-    let at = |title: &str| -> Vec<usize> {
-        (0..lines.len()).filter(|&i| lines[i] == title).collect()
-    };
+    let at =
+        |title: &str| -> Vec<usize> { (0..lines.len()).filter(|&i| lines[i] == title).collect() };
     let starts: Vec<usize> = outputs.iter().flat_map(|o| at(&o.title)).collect();
     assert_eq!(starts.len(), 2, "{text}");
     for block in [&lines[starts[0]..starts[1]], &lines[starts[1]..]] {

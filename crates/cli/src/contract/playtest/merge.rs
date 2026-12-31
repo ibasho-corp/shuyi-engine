@@ -10,8 +10,8 @@ use serde_json::Value;
 use shuyi_core::bots::playtest::{Check, Tried, judge};
 
 use super::{
-    Played, PlaytestAsked, PlaytestInput, PlaytestOutput, StagePlayed, TryKept, rounded, describe,
-    lines, unfinished_limit,
+    Played, PlaytestAsked, PlaytestInput, PlaytestOutput, StagePlayed, TryKept, describe, lines,
+    rounded, unfinished_limit,
 };
 use crate::contract::codes::{self, Code};
 use crate::contract::{Answer, Op};
