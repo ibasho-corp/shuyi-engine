@@ -868,7 +868,8 @@ fn a_new_page_in_no_part_fails_naming_the_list() {
         full_only: true,
         ..fixture.options()
     };
-    assert!(fixture.run_with(&options).errors.is_empty());
+    let outcome = fixture.run_with(&options);
+    assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
     fixture.add_part("new", &["guide/new.md"]);
     fixture.passes();
     assert!(fixture.read("llms/new.md").contains("A page."));
@@ -1388,7 +1389,7 @@ fn with_lookup(name: &str) -> Fixture {
     put(
         &fixture.root,
         "site/content/learn/guide/codes/_index.md",
-        "+++\ntitle = \"Codes\"\nweight = 30\nsort_by = \"weight\"\n\n[extra]\nlookup = true\n+++\n\nEach code's page.\n",
+        "+++\ntitle = \"Codes\"\ndescription = \"By name.\"\nweight = 30\nsort_by = \"weight\"\n\n[extra]\nlookup = true\n+++\n\nEach code's page.\n",
     );
     put(
         &fixture.root,
@@ -1398,7 +1399,7 @@ fn with_lookup(name: &str) -> Fixture {
     put(
         &fixture.root,
         "site/content/learn/guide/codes/sh0001.md",
-        "+++\ntitle = \"SH0001: the first\"\nweight = 1\n+++\n\nWhat the first means.\n",
+        "+++\ntitle = \"SH0001: the first\"\ndescription = \"It comes first.\"\nweight = 1\n+++\n\nWhat the first means.\n",
     );
     for url in ["codes/", "codes/sh0001/", "codes/sh0002/"] {
         put(&fixture.public, &format!("learn/guide/{url}index.html"), "");
@@ -1412,7 +1413,12 @@ fn a_lookup_sections_pages_are_listed_in_the_full_file_not_held() {
     fixture.passes();
     // Each page keeps its twin, and its line in its section's.
     insta::assert_snapshot!("list-codes", fixture.read("learn/guide/codes/index.md"));
-    assert!(!fixture.read("llms.txt").contains("sh0001"));
+    let llms = fixture.read("llms.txt");
+    assert!(
+        llms.contains("learn/guide/codes/index.md), the list of its 2 pages: By name.\n"),
+        "{llms}"
+    );
+    assert!(!llms.contains("sh0001"), "{llms}");
     assert!(
         fixture
             .read("learn/guide/codes/sh0001/index.md")

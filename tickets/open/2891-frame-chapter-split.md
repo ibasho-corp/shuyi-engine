@@ -82,6 +82,10 @@ None.
   section *A picture from your files* moves into the new chapter too,
   before the painted picture, and its how-do-I rows are repointed. If
   not, 4157 writes it in the new chapter.
+- **From 4413 (done):** `site/data/doc-parts.toml` cuts chapter 2 at *A
+  picture the skin paints* and *Things that move* for the topic `pictures`.
+  Those two entries become the new chapter's one, and the entries of `frame`
+  after them go; `cargo xtask llms` fails until they do.
 - `tools/book-budget.ron`: chapter 2's cap lowered to its new count
   (at most 3,300 words, from about 4,350), and a row for chapter 11.
 

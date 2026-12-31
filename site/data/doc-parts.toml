@@ -4,8 +4,9 @@
 # An entry of `pages` is a page of site/content/learn/, or a page from one
 # `##` heading on (`book/x.md#the-heading`), which runs to the page's next
 # entry in any part, or to its end. A page cut so has a plain entry too, for
-# its start. Every page llms-full.txt holds is in exactly one part, but the
-# guides' and the problem codes' own, whose pages are read one at a time.
+# its start, and writes its links inline. Every page llms-full.txt holds is
+# in exactly one part, but the guides' and the problem codes' own, whose
+# pages are read one at a time.
 #
 # `answers` says, in a game maker's words, what the part answers: an agent
 # picks a part by it alone.

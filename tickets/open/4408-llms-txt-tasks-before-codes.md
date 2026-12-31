@@ -69,11 +69,12 @@ None.
   with its title and first sentence, linked to its raw file at the commit,
   as the contract's link is.
 - An amendment to ADR-0197 §1, with the reason above.
-- **Either order with 4413** (an `llms.txt` of 10,000 bytes, a file per
-  topic): if 4413 is done, it has given the codes their one line and their
-  list: do the *Examples* section alone, inside the index's budget, and strike
-  the rest; if not, do all of the above, and 4413 drops the key and the
-  weight.
+- **From 4413 (done, ADR-0292):** the codes have their one line in
+  `llms.txt` and their list on their own page's twin, as the guides and the
+  how-to pages have, with no new key. So only the *Examples* section is left
+  here, inside the index's budget of 10,000 bytes (`INDEX_BUDGET_BYTES`).
+  Strike the other bullets, their steps and criteria, and the title's first
+  half.
 
 **Out (do not do):**
 - The guides' lines. They have `extra.lookup` too

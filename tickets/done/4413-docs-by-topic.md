@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/xtask/src/llms.rs", "crates/xtask/src/llms/**", "crates/xtask/src/main.rs", "crates/xtask/src/usage.txt", "site/data", "site/llms-header.md", "site/README.md", "docs/README.md", ".github/workflows/ci.yml", ".claude/skills/run-gates/reference/tickets.md"]
 ---
 
@@ -162,20 +162,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On the built site `llms.txt` is at most 10,000 bytes and every
+- [x] On the built site `llms.txt` is at most 10,000 bytes and every
       `/llms/<id>.md` at most 40,000. The notes give each one's bytes.
-- [ ] Every page `llms-full.txt` holds, but the lists' own pages, is in
+- [x] Every page `llms-full.txt` holds, but the lists' own pages, is in
       exactly one part, and the parts together hold every section of them.
-- [ ] A new Learn page in no part fails the `site` job with the file to edit.
-- [ ] Every page `llms.txt` listed before is linked from `llms.txt`, a part
+- [x] A new Learn page in no part fails the `site` job with the file to edit.
+- [x] Every page `llms.txt` listed before is linked from `llms.txt`, a part
       or a list, and each of those links is checked.
-- [ ] `cargo xtask llms` passes on a fixture whose `llms-full.txt` is over
+- [x] `cargo xtask llms` passes on a fixture whose `llms-full.txt` is over
       400,000 bytes.
-- [ ] `--full-only` writes the same file as before but for its first
+- [x] `--full-only` writes the same file as before but for its first
       paragraph.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -186,6 +186,37 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`cargo xtask llms` writes the topics (`crates/xtask/src/llms/parts.rs`) from
+`site/data/doc-parts.toml`, the lists at the end of the four sections' twins,
+`/llms/api.md` and a small `llms.txt`. `llms-full.txt` has no cap. ADR-0292.
+
+**Bytes**, on the site built from this branch on 2026-12-31: `llms.txt`
+8,008 (35,062 before), `api` 6,430. The parts: `start` 24,938, `words` 19,682,
+`frame` 31,164, `pictures` 22,608, `screens` 37,959, `story` 20,957, `rules`
+28,951, `input` 26,027, `assets` 34,053, `saves` 34,413, `testing` 34,044,
+`tools` 27,497, `export` 29,193, `release` 21,656.
+
+Checked by a script on that build: each of the 187 links `llms.txt` had is in
+the new one, a part, a list or `api.md`, and each `#` and `##` heading of
+`llms-full.txt` but the guides' and the codes' own pages is in a part.
+
+**Deviations**
+- *Before you start*, written whole for a newcomer to programming, is in no
+  part and no list, so it keeps a line in `llms.txt`, as any such page does.
+- The ticket gave no words for `llms-full.txt`'s first paragraph. It sends a
+  game to `cargo shuyi docs`, and says that `llms.txt` is `main`'s: a released
+  copy is read too.
+- Past the split point (`/llms/api.md`), nothing was split: it is about 30
+  finished and tested lines.
+- 3989 is at work on its own branch. Its clause on this ticket is left as it
+  is, for its worker: until it lands, a part over its cap fails every PR.
+
+**For Nick:** `screens` is 2,041 bytes under its cap, the closest. When it
+grows, move a section to another part in the list.
+
+Book: none, *Tools for agents* and the other pages that name the files are 4414's
+Skills: none, no schema, template, format or problem code changed
+Follow-ups: none
+
+The game's code names neither file but in its record of engine pins
+(`gh search code`, `llms.txt` and `llms-full.txt`): nothing there changes.
