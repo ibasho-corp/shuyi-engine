@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3850 — A sheet of equal cells is cut into named pictures
@@ -99,17 +99,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A fixture sheet of 8×4 cells with a `sheet.ron` gives 32 pictures by name, equal pixel for pixel to cutting it by hand.
-- [ ] A named cell outside the image, an empty named cell and a duplicate name are each an error naming the file and line.
-- [ ] One fixture sheet with a grid part and free rectangles gives each picture by name; a `sheet.ron` of rectangles only reads with no `cell`.
-- [ ] A rectangle off the image or 0 wide is an error naming the file and line.
-- [ ] With `skip_empty`, empty cells in a row-major list are skipped, not named.
-- [ ] `PictureSetDef` resolves `sheet.ron#name`.
-- [ ] The golden row `atlas: sheet.ron` is equal on wasm32 (CI's `determinism` job).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A fixture sheet of 8×4 cells with a `sheet.ron` gives 32 pictures by name, equal pixel for pixel to cutting it by hand.
+- [x] A named cell outside the image, an empty named cell and a duplicate name are each an error naming the file and line.
+- [x] One fixture sheet with a grid part and free rectangles gives each picture by name; a `sheet.ron` of rectangles only reads with no `cell`.
+- [x] A rectangle off the image or 0 wide is an error naming the file and line.
+- [x] With `skip_empty`, empty cells in a row-major list are skipped, not named.
+- [x] `PictureSetDef` resolves `sheet.ron#name`.
+- [x] The golden row `atlas: sheet.ron` is equal on wasm32 (CI's `determinism` job).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -119,12 +119,33 @@ None.
 - Fuzz-style: the format's decode on arbitrary bytes (ADR-0007).
 - Golden: the fixture's `state_hash`.
 
-## Progress
-
-- Steps 2-5 written: sheet format, name rule, golden row, fuzz path, `recursive`, set names, import, docs. Assets tests and clippy pass. Next: cli tests, gates, notes, PR.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`sheet.ron` is read by `shuyi_assets::atlas::SheetRon`, an atlas format found by its
+file name (`Format::file_names`, new, beside the extension rules). Its id is
+`sheet.ron`, so its golden row is named as this ticket says. `atlas.ron` gained
+`recursive` and packs a folder's sheets beside its loose images. A picture set
+value `file#name` resolves to the sheet's image and `NamedPicture::rect`, new.
+`import` reads an atlas and lists its names.
+
+Choices and deviations:
+
+- A sheet of cells alone must come out even: each side is whole cells and gaps,
+  with nothing left over, or one more gap or the origin's margin. A map with any
+  rectangle is free of this.
+- A sheet read alone keeps one pixel clear round each picture, on the smallest
+  power-of-two page that holds them.
+- A name has no `#` or `/`.
+- `recursive` and the `import --print` line stayed in this ticket: written and
+  tested before the split point was measured.
+- The book's chapter is `assets-and-formats.md`, where art is told. No guide
+  changed: no direction, module or move.
+
+Game: searched the game's code for `sheet.ron`, `NamedPicture` and `AtlasSpec`.
+It names `NamedPicture` through an alias and builds none as a literal.
+
+Follow-ups: none
+
+Behaviour: shuyi-assets: `atlas.ron` cuts a `sheet.ron` in its folder instead of ignoring it
+Behaviour: shuyi-assets: `Formats::standard()` has a second atlas format, `sheet.ron`
+Behaviour: shuyi-cli: `import` reads `atlas.ron` and `sheet.ron` as the atlas kind
