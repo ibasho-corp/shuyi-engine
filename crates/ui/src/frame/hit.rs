@@ -110,7 +110,7 @@ impl GlyphBuffer {
     /// its hit areas that shows (the one on top), the part in the frame.
     /// `None` when none shows. What clicks an area with no words, and what
     /// a test points at.
-    pub fn hit_centre(&self, widget: WidgetKey, item: u32) -> Option<(i32, i32)> {
+    pub fn hit_center(&self, widget: WidgetKey, item: u32) -> Option<(i32, i32)> {
         let frame = self.pixel_bounds();
         self.hits()
             .iter()
@@ -202,16 +202,16 @@ mod tests {
         let mut buf = GlyphBuffer::new(10, 4, blank());
         let menu = WidgetKey(1);
         buf.hit(Rect::new(0, 0, 16, 16), menu, 0);
-        assert_eq!(buf.hit_centre(menu, 0), Some((8, 8)));
+        assert_eq!(buf.hit_center(menu, 0), Some((8, 8)));
         buf.hit(Rect::new(32, 16, 16, 16), menu, 0);
-        assert_eq!(buf.hit_centre(menu, 0), Some((40, 24)), "on top");
+        assert_eq!(buf.hit_center(menu, 0), Some((40, 24)), "on top");
         // One off the frame altogether is passed over; one partly off it
         // is aimed at where it shows.
         buf.hit(Rect::new(800, 0, 16, 16), menu, 0);
-        assert_eq!(buf.hit_centre(menu, 0), Some((40, 24)));
+        assert_eq!(buf.hit_center(menu, 0), Some((40, 24)));
         buf.hit(Rect::new(-8, -8, 24, 24), menu, 2);
-        assert_eq!(buf.hit_centre(menu, 2), Some((8, 8)));
-        assert_eq!(buf.hit_centre(menu, 1), None);
-        assert_eq!(buf.hit_centre(WidgetKey(0), 0), None);
+        assert_eq!(buf.hit_center(menu, 2), Some((8, 8)));
+        assert_eq!(buf.hit_center(menu, 1), None);
+        assert_eq!(buf.hit_center(WidgetKey(0), 0), None);
     }
 }

@@ -58,7 +58,7 @@ fn a_key_let_go_while_asleep_is_let_go_after_the_resume() {
 /// The centre pixel of the title menu's first row, Play.
 fn play_row(h: &Harness<Hello>) -> (i32, i32) {
     let buffer = h.game().buffer();
-    (buffer.hit_centre(WidgetKey::default(), 0))
+    (buffer.hit_center(WidgetKey::default(), 0))
         .unwrap_or_else(|| panic!("no row: {:?}", buffer.hits()))
 }
 

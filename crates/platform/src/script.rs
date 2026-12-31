@@ -194,7 +194,7 @@ pub enum Step {
         double: bool,
     },
     /// A click on the hit area a widget recorded for an item: what has no
-    /// words (`GlyphBuffer::hit_centre`).
+    /// words (`GlyphBuffer::hit_center`).
     #[cfg_attr(
         feature = "schema",
         schemars(description = "Click a widget's item that has no text.")

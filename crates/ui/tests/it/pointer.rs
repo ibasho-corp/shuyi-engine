@@ -16,7 +16,7 @@ fn lobby() -> Harness<Toy> {
 
 /// The centre pixel of the lobby's row `item`, from the frame's hit areas.
 fn row(h: &Harness<Toy>, item: u32) -> (i32, i32) {
-    (h.game().buffer().hit_centre(WidgetKey::default(), item))
+    (h.game().buffer().hit_center(WidgetKey::default(), item))
         .unwrap_or_else(|| panic!("no row {item}"))
 }
 

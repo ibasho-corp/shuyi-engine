@@ -26,7 +26,7 @@ const LISTED: usize = 40;
 pub enum At {
     /// The first run of this text in the frame shown.
     Text(String),
-    /// A widget's item (`GlyphBuffer::hit_centre`).
+    /// A widget's item (`GlyphBuffer::hit_center`).
     Hit(WidgetKey, u32),
 }
 
@@ -59,7 +59,7 @@ impl ClickAt {
         let At::Hit(widget, item) = self.at else {
             return Err("click_text: not over the live link yet".to_owned());
         };
-        buffer.hit_centre(widget, item).ok_or_else(|| {
+        buffer.hit_center(widget, item).ok_or_else(|| {
             format!(
                 "click_hit: no hit area of widget {} item {item} is on the frame; {}",
                 widget.0,

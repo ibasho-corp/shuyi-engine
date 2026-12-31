@@ -16,7 +16,7 @@ use shuyi_ui::{Game, GameHooks, RawInputEvent, Screen, Transition};
 /// panel in the frame shown.
 fn centre(h: &Harness<Toy>, item: u32) -> (i32, i32) {
     let buffer = h.game().buffer();
-    (buffer.hit_centre(WidgetKey(0), item)).unwrap_or_else(|| panic!("no hit area of item {item}"))
+    (buffer.hit_center(WidgetKey(0), item)).unwrap_or_else(|| panic!("no hit area of item {item}"))
 }
 
 /// A pixel of the frame shown that no hit area holds.

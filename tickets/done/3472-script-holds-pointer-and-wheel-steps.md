@@ -74,7 +74,7 @@ None.
     a picture button): it clicks the hit area that a widget recorded for
     that item (`Hit`, `crates/ui/src/frame/hit.rs`). No such area is
     `SH0001`, listing the frame's hit areas.
-  - The lookup behind `ClickHit` is `GlyphBuffer::hit_centre(widget,
+  - The lookup behind `ClickHit` is `GlyphBuffer::hit_center(widget,
     item)`: the topmost match, clipped to the frame, its centre pixel. The
     Harness gets `point_hit` and `click_hit` over it, and the hand-written
     finders in `crates/ui/tests/it/cursor.rs`, `pointer_screens.rs` and
@@ -211,7 +211,7 @@ Decisions beyond the scope:
 - The MCP tool list folds the script's step into one object of every key
   (`fold_steps`, `crates/cli/src/mcp.rs`), so the new steps fit the list's
   budget; `shuyi schema` keeps each variant.
-- `GlyphBuffer::hit_centre` is new, and the tests' own hit finders use it.
+- `GlyphBuffer::hit_center` is new, and the tests' own hit finders use it.
 - Whoever of the open pull requests that change
   `crates/cli/schemas/versions.json` lands second makes the fingerprint
   line again.
@@ -221,4 +221,5 @@ lost, as the game's foe decides.
 
 Skills: `shuyi-input` and `shuyi-test` name the new steps.
 Follow-ups: none
+Size: 2955 counted lines, about half of them tests: the steps, the flags and the link are one feature that no half of ships alone.
 

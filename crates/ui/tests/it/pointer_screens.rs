@@ -22,7 +22,7 @@ fn lobby() -> Harness<Toy> {
 /// top): a box wider than the toy's small console runs off its sides.
 fn centre_of(h: &Harness<Toy>, widget: WidgetKey, item: u32) -> (i32, i32) {
     let buffer = h.game().buffer();
-    (buffer.hit_centre(widget, item))
+    (buffer.hit_center(widget, item))
         .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {:?}", buffer.hits()))
 }
 

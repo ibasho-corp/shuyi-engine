@@ -124,7 +124,7 @@ fn row(h: &Harness<Toy>, y: i32) -> String {
 /// The centre pixel of the last hit area of `widget`'s `item`.
 fn centre_of(h: &Harness<Toy>, widget: WidgetKey, item: u32) -> (i32, i32) {
     let buffer = h.game().buffer();
-    (buffer.hit_centre(widget, item))
+    (buffer.hit_center(widget, item))
         .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {:?}", buffer.hits()))
 }
 

@@ -1,8 +1,8 @@
 //! The held, pointer and wheel steps: their forms, checks and plans, and
 //! what a screen hears when the Harness plays them.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use alloc::rc::Rc;
+use core::cell::RefCell;
 
 use shuyi_ui::frame::GlyphBuffer;
 use shuyi_ui::frame::Rgb;

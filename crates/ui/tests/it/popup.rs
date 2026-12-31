@@ -122,7 +122,7 @@ fn menu_box(h: &Harness<Toy>) -> Rect {
 
 /// The centre of row `item` of the pop-up on the frame shown.
 fn row(h: &Harness<Toy>, item: u32) -> (i32, i32) {
-    (h.game().buffer().hit_centre(WidgetKey(5), item)).unwrap_or_else(|| panic!("no row {item}"))
+    (h.game().buffer().hit_center(WidgetKey(5), item)).unwrap_or_else(|| panic!("no row {item}"))
 }
 
 fn is_open(h: &Harness<Toy>) -> bool {

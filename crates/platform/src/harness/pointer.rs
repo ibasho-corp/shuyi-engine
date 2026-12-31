@@ -108,7 +108,7 @@ impl<G: GameData> Harness<G> {
     }
 
     /// Moves the pointer over the centre of `widget`'s `item`'s hit area
-    /// ([`GlyphBuffer::hit_centre`]): what a test hovers that has no words.
+    /// ([`GlyphBuffer::hit_center`]): what a test hovers that has no words.
     ///
     /// # Panics
     ///
@@ -131,7 +131,7 @@ impl<G: GameData> Harness<G> {
 
     fn hit_pixel(&self, widget: WidgetKey, item: u32) -> (i32, i32) {
         let buffer = self.game().buffer();
-        buffer.hit_centre(widget, item).unwrap_or_else(|| {
+        buffer.hit_center(widget, item).unwrap_or_else(|| {
             panic!(
                 "Harness: no hit area of {widget:?} item {item}: {:?}",
                 buffer.hits()
