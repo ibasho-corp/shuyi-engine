@@ -139,6 +139,10 @@ coordinates. Pointer mapping is one chain: window to console pixels
 **Estimated size:** about 1,300 lines (code 650, tests 450, docs 200).
 
 **Split:** past 1,000 lines, split off the pointer in world pixels and the cursor's rule into a new ticket; the stick axes stay.
+- **3472 is done:** add the script's `Stick { pad, stick, x, y }` step
+  (deflection in thousandths) and its `--stick` flag as 3472 added its
+  steps (`script/plan.rs`, `frame_png::more_step`, `step_words`, the MCP
+  step's text rows).
 
 ## Implementation steps
 

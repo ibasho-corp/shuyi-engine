@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3472 — Holds, pointer and wheel steps in the script
@@ -192,3 +192,33 @@ None.
   `examples/hello-grid/tests/it/playthrough.rs` by pointer.
 
 ## Completion notes
+
+A script now holds and lets go of keys, buttons and actions, and moves,
+clicks, drags and scrolls the pointer, in `run`, `scene`, `frame-png`,
+`clip`, `compare`, `step`, `verify`, MCP and (all but `click_text`) the
+live link. What a script leaves down is let go in one more frame, and the
+answer's limits say it; letting go of what isn't down is an error.
+
+Decisions beyond the scope:
+
+- `hold` is `{"hold": {"keys": "Right", "seconds": 0.5}}`, and `click_text`
+  is a struct (`{"click_text": {"text": "Play"}}`), so both take the fields
+  every other step does.
+- `pointer_down` and `pointer_up` are new: a drag needs them.
+- `--right` and `--double` change the click flag before them.
+- Hello, Grid's title button says "Play", not "Start": its criterion is
+  `--click-text Play` (a test).
+- The MCP tool list folds the script's step into one object of every key
+  (`fold_steps`, `crates/cli/src/mcp.rs`), so the new steps fit the list's
+  budget; `shuyi schema` keeps each variant.
+- `GlyphBuffer::hit_centre` is new, and the tests' own hit finders use it.
+- Whoever of the open pull requests that change
+  `crates/cli/schemas/versions.json` lands second makes the fingerprint
+  line again.
+
+The pointer playthrough starts on the title and ends at `end`, won or
+lost, as the game's foe decides.
+
+Skills: `shuyi-input` and `shuyi-test` name the new steps.
+Follow-ups: none
+
