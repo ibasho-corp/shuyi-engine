@@ -1033,6 +1033,47 @@ mod tests {
         );
     }
 
+    /// ADR-0288: a game that takes no pointer is refused a touch screen
+    /// with no keyboard and no table of buttons, about the keymap's table;
+    /// a desktop passes.
+    #[test]
+    fn a_game_that_takes_no_pointer_is_refused_a_touch_screen() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {
+    "android": (frame: (400, 240), scale: integer, text_px: 16),
+    "desktop": (frame: (400, 240), scale: integer, text_px: 16),
+})"#,
+        )
+        .unwrap();
+        let root = Path::new(".");
+        let game = Fake {
+            controls: Some(Ok(())),
+            no_pointer: true,
+            ..Fake::default()
+        };
+        let refused = targets(&config, root, &on("android"), Some(&game));
+        assert!(!refused.ok);
+        let out = refused.result.as_ref().unwrap();
+        assert!(
+            text(out).contains(
+                "  error: android: keymap targets.\"android\": the game takes no pointer, and \
+                 android is a touch screen with no keyboard: nothing there plays it"
+            ),
+            "{}",
+            text(out)
+        );
+        let desktop = targets(&config, root, &on("desktop"), Some(&game));
+        assert!(desktop.ok, "{:?}", desktop.result);
+        // The same game taking a pointer is refused for its missing table.
+        let taking = Fake {
+            controls: Some(Ok(())),
+            ..Fake::default()
+        };
+        let answer = targets(&config, root, &on("android"), Some(&taking));
+        let out = answer.result.as_ref().unwrap();
+        assert!(!text(out).contains("takes no pointer"), "{}", text(out));
+    }
+
     /// ADR-0246: a game that takes no controller is refused a target with
     /// no keyboard, by a code of its own; a target with one passes.
     #[test]

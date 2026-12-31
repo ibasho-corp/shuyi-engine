@@ -191,6 +191,17 @@ fn b_after_a_has_confirmed_is_b_on_its_own() {
     assert_eq!(frame(&mut s, &[(East, false)], 33), []);
 }
 
+/// A chord button that waits holds input, though it holds no action yet.
+#[test]
+fn a_waiting_button_counts_as_held_until_it_is_let_go() {
+    let mut s = playdate();
+    assert!(!s.holds_any());
+    assert_eq!(frame(&mut s, &[(West, true)], 16), []);
+    assert!(s.holds_any());
+    assert_eq!(frame(&mut s, &[(West, false)], 16), [Cancel]);
+    assert!(!s.holds_any());
+}
+
 #[test]
 fn b_alone_cancels_when_let_go() {
     for held_ms in [0, 33, 80, 2000] {

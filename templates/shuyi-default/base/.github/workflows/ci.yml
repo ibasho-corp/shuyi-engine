@@ -79,6 +79,10 @@ jobs:
         run: bash scripts/gate.sh cargo shuyi verify
       - name: Every error in the game's files
         run: bash scripts/gate.sh cargo shuyi check
+      # The skills in .claude/skills/ are the pinned engine's. It names only
+      # their files, never the game's, so it needs no scripts/gate.sh.
+      - name: The skills are this engine's
+        run: cargo shuyi skills --check
       - name: The game fits every target it ships on
         run: bash scripts/gate.sh cargo shuyi check --target all
       - name: No key hard-coded in code or text

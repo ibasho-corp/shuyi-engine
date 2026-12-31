@@ -171,6 +171,19 @@ pub trait GameData: Debug + Sized + 'static {
         true
     }
 
+    /// Whether the game takes a pointer (a mouse, or a finger on a touch
+    /// screen): `true` by default. A game played with keys or a controller
+    /// alone answers `false` (on the short path, `BasicGame::no_pointer`
+    /// says it). [`Game`](crate::Game) then leaves every pointer event out
+    /// before anything reads it: moves, the primary button, the wheel and
+    /// the other mouse buttons' keys. A click ends no wait for a key,
+    /// picks nothing and shows no hand. `shuyi check --target` refuses such
+    /// a game a touch-screen target that has neither a keyboard nor a table
+    /// of buttons (ADR-0288).
+    fn takes_pointer(&self) -> bool {
+        true
+    }
+
     /// How the frame fills the window while the player hasn't picked
     /// ([`Settings::scale`] is `None`): by default the settings'
     /// [`GameSettings::DEFAULT_SCALE`]. A game whose settings aren't its own
@@ -419,6 +432,16 @@ struct SessionState {
     save: bool,
 }
 
+/// Whether the game was asked to stay awake ([`Ctx::keep_awake`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Awake {
+    /// It may rest.
+    #[default]
+    No,
+    /// It was asked to.
+    Asked,
+}
+
 /// The autoload, or singleton: resources shared by every screen, the
 /// engine's, and the game's in [`game`](Self::game).
 ///
@@ -535,6 +558,9 @@ pub struct Ctx<G: GameData> {
     frame_cap_serial: u32,
     /// The platform's last report of its pacing; `None` until one.
     pacing: Option<Pacing>,
+    /// Whether the game was asked to stay awake since the platform last
+    /// took it ([`keep_awake`](Self::keep_awake)).
+    awake: Awake,
     /// Whether debug tools are offered: the Debug action
     /// ([`GameHooks::debug`](crate::GameHooks::debug)) and whatever else
     /// the game offers only to developers. On in debug builds and with the
@@ -713,6 +739,7 @@ impl<G: GameData> Ctx<G> {
             settings,
             frame_cap_serial: 0,
             pacing: None,
+            awake: Awake::No,
             debug_tools: crate::DEBUG_TOOLS,
             session: SessionState::default(),
             file_requests: Vec::new(),
@@ -2035,6 +2062,41 @@ impl<G: GameData> Ctx<G> {
     /// Takes the platform's report ([`Game::set_pacing`](crate::Game::set_pacing)).
     pub(crate) fn set_pacing(&mut self, pacing: Pacing) {
         self.pacing = Some(pacing);
+    }
+
+    /// Keeps the game from resting in this frame
+    /// ([`Rest`](crate::frame_cap::Rest)): it shows frames at the frame cap,
+    /// though nothing on the screen moves and nobody touches it. Call it in
+    /// each frame it matters:
+    ///
+    /// - while a timer runs that must fire on time (at rest it may fire up
+    ///   to one rest period late), or a slow motion plays that must stay
+    ///   smooth;
+    /// - in every frame of a real-time stage, whose picture may hold still
+    ///   while its world moves.
+    ///
+    /// A game that is never at rest says so once, with
+    /// [`GameSettings::REST`].
+    ///
+    /// ```
+    /// use shuyi_ui::{Ctx, GameData};
+    ///
+    /// /// The seconds left on a bomb's fuse, `dt` later.
+    /// fn burn<G: GameData>(ctx: &mut Ctx<G>, fuse: f32, dt: f32) -> f32 {
+    ///     if fuse > 0.0 {
+    ///         ctx.keep_awake();
+    ///     }
+    ///     (fuse - dt).max(0.0)
+    /// }
+    /// ```
+    pub fn keep_awake(&mut self) {
+        self.awake = Awake::Asked;
+    }
+
+    /// Whether [`keep_awake`](Self::keep_awake) was called since the last
+    /// call of this: for the platform's `App`, once a frame.
+    pub fn take_keep_awake(&mut self) -> bool {
+        core::mem::take(&mut self.awake) == Awake::Asked
     }
 
     /// The frame cap changed: it takes the next serial.

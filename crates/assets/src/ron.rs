@@ -13,6 +13,7 @@ use serde::de::{DeserializeOwned, DeserializeSeed};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes, excerpt, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
+use crate::lines::Rows;
 use crate::refused::told;
 use crate::ron_text::{RepeatedKey, repeated_keys};
 
@@ -76,9 +77,11 @@ impl<T: AssetKind + DeserializeOwned> TextFormat for Ron<T> {
         &self,
         file: &AssetPath,
         text: &str,
-        _cx: &DecodeCx<'_>,
+        cx: &DecodeCx<'_>,
     ) -> Result<T, Vec<ContentError>> {
-        parse_ron(file.shown(), text).map_err(|e| vec![e])
+        let read = parse_ron(file.shown(), text).map_err(|e| vec![e])?;
+        cx.note_rows(|| Rows::in_tree(text));
+        Ok(read)
     }
 }
 

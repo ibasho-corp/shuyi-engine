@@ -96,6 +96,11 @@
             why: "the RON format a game's own file kind is read with, where it registers that kind, and a save's text read, written and checked in a test, as the saves chapter and the test skill show",
         ),
         (
+            path: "shuyi::assets::table",
+            in: ["site/snippets/src/assets.rs", "skills/shuyi-new-game"],
+            why: "a game's own tables of rows keyed by id, named by their module where the game loads its data, as the assets chapter shows",
+        ),
+        (
             path: "shuyi::assets::json",
             why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),

@@ -13,8 +13,8 @@ use crate::frame::hit::{Hit, grid_item};
 use crate::text::Label;
 use crate::toy::{self, Action, Toy, ToyCtx, ctx};
 use crate::widgets::{
-    Ask, Menu, MenuItem, NameBox, NameEntry, NameRules, PopupMenu, Scroll, Titled, ask, menu,
-    name_entry, popup,
+    Ask, Count, Menu, MenuItem, NameBox, NameEntry, NameRules, PopupMenu, Scroll, Titled, ask,
+    menu, name_entry, popup,
 };
 use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight, CursorUp, Info};
 use WidgetEvent::{Cancelled, Changed, Chosen, Done};
@@ -78,6 +78,7 @@ fn all() -> Vec<Box<dyn Widget<Toy>>> {
         Box::new(name_box("Ana")),
         Box::new(name_entry("Ana")),
         Box::new(open_popup()),
+        Box::new(Count::new("options.question.keep", 5).keyed(KEY)),
     ]
 }
 
@@ -147,7 +148,14 @@ fn each_widget_says_its_kind() {
     let widgets = all();
     let mut kinds: Vec<_> = widgets.iter().map(|w| w.kind()).collect();
     kinds.dedup();
-    let expected = ["menu", "question", "name_box", "name_entry", "popup_menu"];
+    let expected = [
+        "menu",
+        "question",
+        "name_box",
+        "name_entry",
+        "popup_menu",
+        "count",
+    ];
     assert_eq!(kinds, expected);
 }
 
@@ -437,10 +445,12 @@ fn every_widget_records_its_hits_in_its_rectangle_under_its_key() {
         assert_eq!(widget.key(), KEY, "{kind}");
         for hit in buf.hits() {
             assert_eq!(hit.widget, KEY, "{kind}");
-            // The pop-up places itself, and takes the clicks outside it.
+            // The pop-up places itself, and it and the how-many question take
+            // the clicks outside them.
             let px = Rect::new(rect.x * 8, rect.y * 16, rect.w * 8, rect.h * 16);
             let inside = hit.rect.intersect(&px) == Some(hit.rect);
-            assert!(inside || kind == "popup_menu", "{kind}: {hit:?}");
+            let outside = matches!(kind, "popup_menu" | "count");
+            assert!(inside || outside, "{kind}: {hit:?}");
         }
     }
 }

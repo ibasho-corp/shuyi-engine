@@ -13,6 +13,7 @@ mod player_files;
 mod pointer_timing;
 #[cfg(feature = "std")]
 mod reload;
+mod rest;
 mod session;
 mod sounds;
 mod steps;

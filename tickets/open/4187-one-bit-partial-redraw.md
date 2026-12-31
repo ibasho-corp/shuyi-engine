@@ -2,7 +2,7 @@
 id: "4187"
 title: "The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen"
 type: bug
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
@@ -13,6 +13,8 @@ completed:
 ---
 
 # 4187 — The one-bit partial redraw, right and cheap
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

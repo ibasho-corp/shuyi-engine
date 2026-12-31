@@ -14,6 +14,8 @@ completed:
 
 # 4599 — The translation page shows a picture of where a line is used, and sends the work as pull requests
 
+> **For 0.2.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.6): translation is in this release.
+
 ## Context
 
 1. **The request:** a request from the game Tarrowby Idle
