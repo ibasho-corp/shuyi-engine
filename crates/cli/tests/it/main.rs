@@ -19,6 +19,7 @@ mod doctor;
 mod draw_order;
 mod exported;
 mod growing_types;
+mod held;
 mod leaks;
 mod mcp;
 mod message_log;
