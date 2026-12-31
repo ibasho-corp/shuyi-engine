@@ -27,7 +27,8 @@
 //! kit, for a tool (`corners`); with the `parts` feature, part sets, pictures made of
 //! grey-keyed parts and a look rolled from a seed (`parts`); with the
 //! `json` and `csv` features, a game's own tables in JSON (`json`) and
-//! CSV (`csv`), beside RON. Each
+//! CSV (`csv`), beside RON; with the `workbook` feature, one sheet of an
+//! XLSX or ODS workbook (`sheet`). Each
 //! is a pure parser; the game names its files, says what its own rules add,
 //! and reads them from its bundle.
 //!
@@ -111,6 +112,8 @@ pub mod ron_text;
 pub mod sequence;
 #[cfg(feature = "sfx")]
 pub mod sfx;
+#[cfg(feature = "workbook")]
+pub mod sheet;
 pub mod target;
 pub mod text;
 pub mod tileset;

@@ -7,7 +7,7 @@ use alloc::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::grid_map::DEFAULT_LIGHT;
 use crate::ron::parse_ron;
@@ -194,11 +194,7 @@ pub fn from_source(file: &str, source: &str, default: &str) -> Result<Lighting, 
         let message = format!("no light \"{default}\": it is the light of a map that names none");
         errors.push(ContentError::new(file, message));
     }
-    if errors.is_empty() {
-        Ok(Lighting { lights })
-    } else {
-        Err(errors)
-    }
+    all_ok(Lighting { lights }, errors)
 }
 
 #[cfg(test)]

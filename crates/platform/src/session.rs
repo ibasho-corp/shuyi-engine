@@ -32,8 +32,8 @@ use alloc::format;
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
-use shuyi_core::StateHash;
 use shuyi_core::made::{Made, Mismatch};
+use shuyi_core::{StateHash, WallTime};
 use shuyi_ui::frame_cap::Pacing;
 use shuyi_ui::storage::Storage;
 use shuyi_ui::system_keyboard::TextAnswer;
@@ -212,6 +212,11 @@ pub struct FrameRecord {
     /// text for no voices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_manifest: Option<String>,
+    /// The system's time at this frame, when the game's count of it starts
+    /// or starts anew: from there it follows the frames' `dt`
+    /// ([`Platform::wall_time`](crate::Platform::wall_time)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<WallTime>,
     /// The frame's hash, when it differs from the last frame's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hash: Option<u64>,
@@ -372,6 +377,9 @@ impl Playback {
         if let Some(manifest) = &frame.voice_manifest {
             app.set_voice_manifest(Some(manifest));
         }
+        if frame.wall.is_some() {
+            app.take_next_wall_time();
+        }
         self.now = self.now.wrapping_add_signed(frame.dt);
         self.hash = frame.hash.or(self.hash);
         let _ = app.frame(platform, Millis(self.now));
@@ -524,6 +532,13 @@ impl Recorder {
     pub(crate) fn handed_voices(&mut self, manifest: String) {
         if self.on {
             self.frame.voice_manifest = Some(manifest);
+        }
+    }
+
+    /// The system's time, when the count of it starts or starts anew.
+    pub(crate) fn wall(&mut self, now: WallTime) {
+        if self.on {
+            self.frame.wall = Some(now);
         }
     }
 

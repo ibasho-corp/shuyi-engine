@@ -80,13 +80,26 @@ music, jump or loop, and a test can draw any moment.
    game's own. For a game whose shots share no `actions`,
    `cinematic::from_source` reads and checks a file's text in one call.
 
-3. **Check the game's shots** with a type that implements `ShotCheck`:
+3. **Let `import` read the file**: in `stages::tools()`, give the tools
+   the game's kind:
+
+   ```rust
+   BasicTools::new(crate::game()).with_importers(|mut importers| {
+       let _ = importers.formats.register(CinematicRon::<Shot>::new());
+       importers.kind::<CinematicFile<Shot>>(|c| format!("{} shot(s)", c.shots.len()))
+   })
+   ```
+
+   `cargo shuyi import crates/game/files/intro.ron` then reads it and
+   names its errors (the times are `check`'s).
+
+4. **Check the game's shots** with a type that implements `ShotCheck`:
    `check(n, shot, problems)` adds each problem as `shot {n}: …` and
    returns the shot as the game keeps it; `finish` adds what only shows
    once every shot is seen (a shared list no shot uses). A key the
    English lacks, a picture the game doesn't have.
 
-4. **Paint the shots**: the kept shot implements `ShotPainter`. Its
+5. **Paint the shots**: the kept shot implements `ShotPainter`. Its
    `frame(ctx, shared, moment, screen)` says what a frame shows, as plain
    data, and `paint` draws that frame. A `Moment` is the shot's `index`,
    its `progress` (0 to 1), `into_ms`, `shot_ms` and `t_ms`. A shot keeps
@@ -95,7 +108,7 @@ music, jump or loop, and a test can draw any moment.
    over a picture shown as the frame's backdrop (`PanFrame`,
    `paint_pan`).
 
-5. **Play it in a screen** ([`example/intro.rs`](example/intro.rs) is a
+6. **Play it in a screen** ([`example/intro.rs`](example/intro.rs) is a
    whole one):
 
    - `CinematicPlayer::of(&def, Shot::clone)` builds each shot once.
@@ -109,7 +122,7 @@ music, jump or loop, and a test can draw any moment.
      screen)` is what shows at `t`, for a test.
    - It closes itself at `timeline().length_ms()`, and on a skip.
 
-6. **Look at a moment** headless: `--wait` lets seconds pass.
+7. **Look at a moment** headless: `--wait` lets seconds pass.
 
    ```bash
    cargo shuyi run --script "Enter" --wait 5 --frames 1
@@ -152,7 +165,7 @@ game `serde`, writes a cinematic of two shots of its own kinds
 ([`example/intro.ron`](example/intro.ron)), the stage that reads, checks
 and plays it ([`example/stages.rs`](example/stages.rs),
 [`example/intro.rs`](example/intro.rs)), and the shots' text. `check`
-passes. `run` shows the first shot, two thirds of the second's line
+passes and `import` reads the cinematic. `run` shows the first shot, two thirds of the second's line
 typed five seconds in, and the title back after six seconds or a skip;
 `frame-png` draws the moment four seconds in. A first shot at 0.5, a
 text key the English lacks and a missing comma each fail `check` with

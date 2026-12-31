@@ -136,10 +136,10 @@ None. Unparking is Nick's call, as for every parked ticket.
     an older save without it reads as no pick);
   - `Ctx::split_layout(n) -> SplitLayout`: the player's pick when the
     game allows it, else the game's default;
-  - option rows for the three counts, `split_layout_row::<N>()`,
+  - option rows for the three counts, `split_layout_row(n)`,
     written by hand on `RowValue::choice` (the layouts a game allows are
-    known only at run time, so 2314's `ChoiceSetting` doesn't fit, and
-    `N` is a const generic because its functions capture nothing),
+    known only at run time, so `OptionRow::choice`'s `&'static` values
+    don't fit; rows hold closures since 2314, so one captures `n`),
     listing only the layouts that fit n and the game allows, so a game
     puts "Two players: side by side / stacked" in its options screen
     with one line. A count with one allowed layout gives no row;

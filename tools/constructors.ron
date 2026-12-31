@@ -42,6 +42,7 @@
         (path: "shuyi_core::grid::Grid::from_cells", why: "a width then a height"),
         (path: "shuyi_core::grid::TileSet::new", why: "a map's width then its height"),
         (path: "shuyi_core::threat::GoalDistance::new", why: "a grid's width then its height"),
+        (path: "shuyi_core::threat::Moves::fixed", why: "a grid's width then its height"),
         (path: "shuyi_ui::frame::glyph_buffer::GlyphBuffer::new", why: "a width then a height"),
         (path: "shuyi_ui::frame::onebit::Image::new", why: "a width then a height"),
         (path: "shuyi_ui::dialogue::text_box::TextBox::new", why: "a line's width then the lines a page: a width then a height"),

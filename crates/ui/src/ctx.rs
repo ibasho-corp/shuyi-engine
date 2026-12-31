@@ -26,6 +26,7 @@ use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
+use shuyi_core::{AwayFor, WallTime};
 
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
@@ -55,6 +56,7 @@ use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
+use crate::widgets::WidgetLook;
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).
@@ -102,6 +104,13 @@ pub trait GameData: Debug + Sized + 'static {
     type Voice: ClipVariant;
     /// The settings the game adds to the engine's, and their saved form.
     type Settings: GameSettings;
+
+    /// Whether a web build asks the browser to keep the game's storage: by
+    /// default it does, once, at the first write. A browser may otherwise
+    /// clear a site's saves when the disk runs low. Most answer on their own;
+    /// Firefox asks the player. A game that wants no such question says
+    /// `false`. Nothing off the web. A game on the short path always asks.
+    const PERSIST_STORAGE: bool = true;
 
     /// The screen text by key, in every language.
     fn lang(&self) -> &Lang;
@@ -305,6 +314,12 @@ pub trait GameData: Debug + Sized + 'static {
     /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s
     /// `"panel"` or `"focus"`), so a game frames every engine box by
     /// naming one picture; with no frame named, the engine's lines.
+    ///
+    /// To follow one of the player's settings, keep it in
+    /// [`apply_settings`](Self::apply_settings), which hands them over as
+    /// they load and as they are previewed, changed or restored, and read
+    /// it here. A value from outside the settings (the game's skin set,
+    /// say) is read here itself, not kept in a copy.
     fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         let _ = kind;
         named_look(self, look)
@@ -598,6 +613,9 @@ pub struct Ctx<G: GameData> {
     /// milliseconds it is [`clock_ms`](Self::clock_ms), the clock a clip
     /// plays on.
     pub clock_s: f64,
+    /// The system's time, if the platform gives it
+    /// ([`wall_time`](Self::wall_time)).
+    wall_time: Option<WallTime>,
     /// Whether a screen waits for a key press before going on (and before
     /// playing music). Off here; the platform sets
     /// [`KeyPrompt::Waiting`], and `Game` moves it on to
@@ -726,6 +744,7 @@ impl<G: GameData> Ctx<G> {
             music_seed: DEFAULT_MUSIC_SEED,
             music_picks: 0,
             clock_s: 0.0,
+            wall_time: None,
             key_prompt: KeyPrompt::Off,
             crank_docked: false,
             platform: PlatformFacts::default(),
@@ -772,6 +791,40 @@ impl<G: GameData> Ctx<G> {
     #[must_use]
     pub fn clock_ms(&self) -> u64 {
         crate::ease::millis_f64(self.clock_s)
+    }
+
+    /// The system's time now, for a save to hold when it was written
+    /// (ADR-0275), so the next load knows the time away
+    /// ([`away_since`](Self::away_since)). `None` where the platform gives
+    /// none: the test Harness and the tools until they are given one, so
+    /// every run of them is the same. A session record keeps it.
+    ///
+    /// The player may set it, and it may go back: nothing on the screen is
+    /// timed by it ([`clock_ms`](Self::clock_ms) is for that), and rules
+    /// never see it.
+    #[must_use]
+    pub fn wall_time(&self) -> Option<WallTime> {
+        self.wall_time
+    }
+
+    /// Gives the context the system's time: the platform's part, each frame.
+    pub fn set_wall_time(&mut self, now: Option<WallTime>) {
+        self.wall_time = now;
+    }
+
+    /// How long the player was away, for a game that has just loaded a save
+    /// written at `written`: whole seconds, at most `limit_seconds` (the
+    /// game's data says it). The game hands it to its rules as one command,
+    /// once, and saves again with the new time.
+    ///
+    /// It is 0 when nothing is known (no `written` in the save, or no clock
+    /// here), and when the clock was set back.
+    #[must_use]
+    pub fn away_since(&self, written: Option<WallTime>, limit_seconds: u64) -> AwayFor {
+        match (self.wall_time, written) {
+            (Some(now), Some(written)) => now.away_since(written, limit_seconds),
+            _ => AwayFor(0),
+        }
     }
 
     /// Which characters take two cells of the console, for a screen that
@@ -882,6 +935,22 @@ impl<G: GameData> Ctx<G> {
     /// ```
     pub fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         self.game.panel_look(kind, look)
+    }
+
+    /// The look the engine's painters draw in on this screen
+    /// ([`PlatformFacts::screen`]): [`WidgetLook::ONE_BIT`] on a black and
+    /// white one, else [`WidgetLook::GLYPH`].
+    ///
+    /// ```
+    /// use shuyi_ui::widgets::WidgetLook;
+    /// // The toy's screen has colours.
+    /// assert_eq!(shuyi_ui::toy::ctx().widget_look(), WidgetLook::GLYPH);
+    /// ```
+    pub const fn widget_look(&self) -> WidgetLook {
+        match self.platform.screen {
+            ScreenColor::OneBit => WidgetLook::ONE_BIT,
+            ScreenColor::Color => WidgetLook::GLYPH,
+        }
     }
 
     /// The picture frame the game names for a box drawn in `style`
@@ -2049,17 +2118,23 @@ impl<G: GameData> Ctx<G> {
 
     /// Loads the settings from `storage`: the defaults if none are saved,
     /// and for each part that can't be read ([`Settings::read`]) its
-    /// defaults, with a warning. A volume saved at its
+    /// defaults, with a warning. Fullscreen's default is how the window
+    /// opened ([`PlatformFacts::window_mode`](crate::PlatformFacts)). A volume saved at its
     /// group's default is dropped, so it is the default. A layout saved under the
     /// game's old key is taken over ([`saved_layout`](Self::saved_layout)).
     /// The language in use is set from them ([`lang`](Self::lang)).
     fn load_settings(&mut self) {
         let cap_before = self.settings.frame_cap;
+        let fullscreen = self.platform.window_mode == crate::WindowMode::Fullscreen;
+        let new = Settings {
+            fullscreen,
+            ..Settings::default()
+        };
         let (settings, unread) = match self.storage.read(SETTINGS_KEY) {
-            Ok(Some(text)) => Settings::read(&text),
-            Ok(None) => (Settings::default(), Vec::new()),
+            Ok(Some(text)) => Settings::read_over(&text, fullscreen),
+            Ok(None) => (new, Vec::new()),
             // check-text: not player text (a warning for the log)
-            Err(e) => (Settings::default(), vec![format!("can't be read: {e}")]),
+            Err(e) => (new, vec![format!("can't be read: {e}")]),
         };
         self.settings = settings;
         for why in unread {

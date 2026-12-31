@@ -114,6 +114,7 @@ pub use topology::{Corners, Diagonals, Topology};
 /// to each tile. Built by [`reachable`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reach {
+    topology: Topology,
     origin: Pos,
     budget: u32,
     cost: Grid<Option<u32>>,
@@ -131,6 +132,11 @@ impl Reach {
     /// The budget the walk had.
     pub fn budget(&self) -> u32 {
         self.budget
+    }
+
+    /// How the walk stepped.
+    pub fn topology(&self) -> Topology {
+        self.topology
     }
 
     /// The cheapest cost to reach `pos`, or `None` if it is out of reach.
@@ -204,6 +210,7 @@ pub fn reachable_on(
 ) -> Reach {
     let found = dijkstra(topology, width, height, [start], budget, |_| Some(0), cost);
     Reach {
+        topology,
         origin: start,
         budget,
         cost: found.cost,
@@ -303,6 +310,7 @@ pub fn reachable_with_stops_on(
         }
     }
     Reach {
+        topology,
         origin: start,
         budget,
         cost: found.cost,

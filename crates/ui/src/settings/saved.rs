@@ -37,6 +37,7 @@ struct Record {
     motion: Bare<Motion>,
     shake_strength: Bare<u8>,
     flashing: Bare<bool>,
+    show_frame_rate: Bare<bool>,
     #[serde(skip_serializing_if = "Bare::is_none")]
     theme: Bare<Box<RawValue>>,
     /// `None` in a save from before the engine wrote its own fields.
@@ -102,6 +103,7 @@ pub(super) fn write<S: GameSettings>(settings: &Settings<S>) -> String {
         motion,
         shake_strength,
         flashing,
+        show_frame_rate,
         game,
     } = settings;
     let record = Record {
@@ -116,6 +118,7 @@ pub(super) fn write<S: GameSettings>(settings: &Settings<S>) -> String {
         motion: Bare(Some(*motion)),
         shake_strength: Bare(Some(*shake_strength)),
         flashing: Bare(Some(*flashing)),
+        show_frame_rate: Bare(Some(*show_frame_rate)),
         theme: Bare(part(theme)),
         game: Bare(part(game)),
         music_volume: None,
@@ -136,9 +139,12 @@ fn part<T: Serialize>(value: &T) -> Option<Box<RawValue>> {
 /// What `text` holds, and why each part that can't be read is at its
 /// default.
 // check-text: not player text (warnings for the log)
-pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
+pub(super) fn read<S: GameSettings>(text: &str, fullscreen: bool) -> (Settings<S>, Vec<String>) {
     let text = unnamed(text);
-    let new = Settings::<S>::default();
+    let new = Settings::<S> {
+        fullscreen,
+        ..Settings::default()
+    };
     let record: Record = match value(text) {
         Ok(record) => record,
         Err(why) => return (new, vec![why]),
@@ -175,6 +181,7 @@ pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
             .0
             .map_or(new.shake_strength, |s| s.min(MAX_SHAKE_STRENGTH)),
         flashing: record.flashing.0.unwrap_or(new.flashing),
+        show_frame_rate: record.show_frame_rate.0.unwrap_or(new.show_frame_rate),
         game: new.game,
     };
     let whole = match record.game.0 {
@@ -189,6 +196,11 @@ pub(super) fn read<S: GameSettings>(text: &str) -> (Settings<S>, Vec<String>) {
         settings
     });
     (settings, warnings)
+}
+
+/// Why `text` isn't a settings record: the engine's fields alone.
+pub(super) fn check(text: &str) -> Result<(), String> {
+    value::<Record>(unnamed(text)).map(|_| ())
 }
 
 /// The value of one of the game's parts.

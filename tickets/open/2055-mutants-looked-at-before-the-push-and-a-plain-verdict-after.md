@@ -100,10 +100,11 @@ None.
 mutation run, so the listing of missed mutants serves the diff run alone;
 if not, the same: write it for the diff run.
 
-**Either order with 3547:** if 3547 is done, `mutants.yml` is a
-workflow a game calls: put the verdict step in it so the game's call
-gets it too. If not, write it in `mutants.yml` as planned, and 3547
-keeps it in the called workflow.
+**From 3547 (done):** `mutants.yml` is a workflow a game calls: put the
+verdict step in its `mutants-result` job so a game's call gets it too. The
+job's `needs` now has `gate`, and a caller's `save` job uploads outcome
+lists of `caught` and `unviable` only, so the missed list needs its own
+upload.
 
 **Either order with 3740:** if 3740 is done, put the diff mutants'
 verdict beside its `bites` summary, so a test no mutant reaches is

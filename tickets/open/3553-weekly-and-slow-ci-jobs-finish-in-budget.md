@@ -125,7 +125,10 @@ None.
 - Every other cache key (3965 does them).
 - The diff run's verdict and its summary of missed mutants (2055 does
   them). There is no weekly listing to share.
-- Making `mutants.yml` a workflow a game calls (3547 does it).
+- Making `mutants.yml` a workflow a game calls (3547, done). From it: the
+  weekly jobs read the caller's inputs, and the sound-parity test counts
+  `(7, 2)` lists and runs, so without the two weekly lists and one
+  `--features` run it counts `(5, 1)`, not step 1's `(4, 1)`.
 - The `shuyi-contract` split and the size ratchet: 3517.
   **Either order with 3517:** if 3517 is done, `crash.rs` is in
   `shuyi-contract`: the `symbols` feature and the optional `addr2line`

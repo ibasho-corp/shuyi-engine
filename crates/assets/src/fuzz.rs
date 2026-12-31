@@ -45,6 +45,7 @@ use crate::picture_set::{PictureRules, PictureSetRon};
 use crate::quest::QuestRon;
 use crate::ron::Ron;
 use crate::sequence::SequenceRon;
+use crate::sheet::Workbook;
 use crate::target::TargetProfile;
 use crate::tileset::{TerrainTilesRon, TileRules};
 
@@ -75,7 +76,7 @@ impl AssetKind for Table {
     const NAME: &str = "table";
 }
 
-/// One row of a [`Table`] read with [`Csv`]: a column `row`.
+/// One row of a [`Table`] read with [`Csv`] or [`Workbook`]: a column `row`.
 #[derive(Debug, Deserialize)]
 struct TableRow {
     row: u8,
@@ -226,6 +227,8 @@ fn register_games(formats: &mut Formats) -> Result<(), RegisterError> {
     formats.register(Ron::<Table>::new())?;
     formats.register(Json::<Table>::new())?;
     formats.register(Csv::<Table, TableRow>::new())?;
+    formats.register(Workbook::<Table, TableRow>::new())?;
+    formats.register(Workbook::<Table, TableRow>::ods())?;
     formats.register(TerrainTilesRon::new(TILE_RULES))?;
     formats.register(PictureSetRon::new(PICTURE_RULES))?;
     formats.register(crate::parts::PartsRon)?;

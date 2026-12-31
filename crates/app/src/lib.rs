@@ -19,7 +19,8 @@
 //! A shipped build reads its files from the pack a release export bakes
 //! beside the program, [`pack_beside_program`] (ADR-0110): on the web the
 //! page streams it, the game started once its index has arrived (ADR-0128
-//! §2), and the backend hands the game the rest between frames.
+//! §2), and the backend hands the game the rest between frames. A sound that
+//! arrives after the game has started plays from then on.
 //!
 //! Every program reserves a field a closed build's overlay writes its
 //! recipient's code into (`shuyi export --recipient`, ADR-0118), which
@@ -337,6 +338,7 @@ fn watched_game<A: ActionSet, T: Debug + 'static>(
 ///     height: 480,
 ///     icon: None,
 ///     vsync: true,
+///     fullscreen: false,
 /// };
 /// ```
 #[derive(Debug, Clone, Copy)]
@@ -366,6 +368,16 @@ pub struct Window {
     /// 2 and 3 frames in turn at 144 and 165; a cap that is a multiple of 60
     /// avoids it.
     pub vsync: bool,
+    /// Whether a desktop window fills the screen when it has no record of
+    /// how the player left it, as on its first start: off by default. A
+    /// record always wins, and the player's Fullscreen setting starts at
+    /// what the window opened as. Leaving fullscreen then gives the size
+    /// asked for, centred.
+    ///
+    /// Linux keeps a window, logging one line at the debug level: under
+    /// X11 the window library can't leave fullscreen again. On the web, in
+    /// a capture run and on a device with no window it does nothing.
+    pub fullscreen: bool,
 }
 
 impl Window {
@@ -380,6 +392,7 @@ impl Window {
             height,
             icon: None,
             vsync: true,
+            fullscreen: false,
         }
     }
 
@@ -395,6 +408,13 @@ impl Window {
     #[must_use]
     pub const fn with_vsync(self, vsync: bool) -> Self {
         Self { vsync, ..self }
+    }
+
+    /// The window filling the screen the first time it opens, or not
+    /// ([`fullscreen`](Self::fullscreen)): usable in a `const` item.
+    #[must_use]
+    pub const fn with_fullscreen(self, fullscreen: bool) -> Self {
+        Self { fullscreen, ..self }
     }
 
     /// A window titled `title` that opens at the console `spec` drawn
@@ -459,7 +479,7 @@ pub struct AppConfig {
     /// The window.
     pub window: Window,
     /// The storage's name: the folder in the OS's data folder on native
-    /// ([`storage::data_dir`]), the prefix of every `localStorage` key on
+    /// ([`storage::data_dir`]), the prefix of every key in the browser on
     /// the web ([`storage::web_prefix`]). Changing it loses every save.
     pub storage_name: &'static str,
     /// Which folder a desktop keeps the storage in: the storage's name in
@@ -520,7 +540,7 @@ impl AppConfig {
 /// opened as, for the backend.
 fn window_conf(window: &Window, storage_at: &storage::StorageAt) -> (Conf, window::Opened) {
     if !keeps_window_record() {
-        let (conf, _) = window::conf_from(window, None);
+        let (conf, _) = window::conf_from(window, None, window::Unrecorded::Windowed);
         let opened = window::Opened::unkept(&conf);
         return (conf, opened);
     }
@@ -528,8 +548,10 @@ fn window_conf(window: &Window, storage_at: &storage::StorageAt) -> (Conf, windo
         Ok(text) => (text, None),
         Err(e) => (None, Some(e)),
     };
-    let (conf, warning) = window::conf_from(window, text.as_deref());
-    let opened = window::Opened::new(&conf, text.as_deref(), warning.or(unread));
+    let first = window::Unrecorded::here();
+    let (conf, warning) = window::conf_from(window, text.as_deref(), first);
+    let mut opened = window::Opened::new(&conf, text.as_deref(), warning.or(unread));
+    opened.note = window::kept_windowed(window, first, &opened);
     (conf, opened)
 }
 
@@ -559,12 +581,13 @@ fn window_icon(icon: &Icon) -> Option<miniquad::conf::Icon> {
 
 /// Opens `window` and runs `main` in it until `main` ends: for the engine's
 /// own programs that draw without a game (the render card's capture). It
-/// opens at `window`'s size, windowed, and keeps no record of it. Not part
+/// opens at `window`'s size, windowed whatever it says, and keeps no record
+/// of it. Not part
 /// of the API: semver doesn't cover it (ADR-0119).
 #[doc(hidden)]
 pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    let (conf, _) = window::conf_from(window, None);
+    let (conf, _) = window::conf_from(window, None, window::Unrecorded::Windowed);
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
@@ -595,7 +618,8 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// On a desktop the window opens as the player left it on this computer:
 /// at its last windowed size and in its mode, kept beside the game's
 /// storage (`docs/platform-backends.md`, *The window and the cursor*). The
-/// first time, it opens at [`AppConfig::window`]'s size, windowed. The
+/// first time, it opens at [`AppConfig::window`]'s size, windowed, or
+/// filling the screen where the window asks ([`Window::fullscreen`]). The
 /// system's cursor hides over the window once the mouse has rested two
 /// seconds, and at once in fullscreen, and shows again when the mouse moves
 /// or a button is pressed, or the window loses focus (on the web too).
@@ -623,6 +647,16 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
+/// Logs what the opening of the window had to say.
+fn log_window(opened: &window::Opened) {
+    if let Some(warning) = &opened.warning {
+        log::warn!(target: "platform", "window: {warning}");
+    }
+    if let Some(note) = opened.note {
+        log::debug!(target: "platform", "window: {note}");
+    }
+}
+
 /// The loop of [`run_app`], in the window it opened as `opened` says, with
 /// the game's storage at `storage_at`.
 async fn run<G: GameData>(
@@ -634,9 +668,7 @@ async fn run<G: GameData>(
     // First, inside the window: on the web the panic hook chains miniquad's,
     // which its start sets.
     let log_filter = install_log(&config, &storage_at);
-    if let Some(warning) = &opened.warning {
-        log::warn!(target: "platform", "window: {warning}");
-    }
+    log_window(&opened);
     // Read once, so every program keeps the recipient's field an overlay
     // writes, whether or not the game reads it.
     let _ = recipient();
@@ -652,6 +684,7 @@ async fn run<G: GameData>(
         capture::run(config, start, plan, facts).await;
         return;
     }
+    storage::ask_to_keep(G::PERSIST_STORAGE);
     // Voices (game ADR-0046): none, and nothing said, without the folder.
     let voice_dir = config
         .voices
@@ -669,6 +702,8 @@ async fn run<G: GameData>(
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
     backend::tag_decodes();
+    // Dropped after everything below, so after what it logs on the way out.
+    let mut last_line = LastLine(None);
     let crash_storage = storage_at.clone();
     crash::install(config.crash, move || crash_storage.open());
     let panic_at = crash::panic_at_frame(config.crash);
@@ -732,7 +767,10 @@ async fn run<G: GameData>(
         if let Some(dir) = voices.follow(&mut app) {
             platform.set_voice_dir(dir);
         }
-        if !platform.started() {
+        if platform.started() {
+            // The sounds the page brought since (the web).
+            platform.load_waiting(&config.sounds).await;
+        } else {
             start_loaded(&mut app, &mut platform, &config.sounds, voices.dir()).await;
         }
         // Native: leaving the loop closes the window. The web page can't be
@@ -740,10 +778,25 @@ async fn run<G: GameData>(
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
             kept.save_at_quit(&app);
             platform.save_window();
+            last_line.0 = app.quit_cause().map(log_sink::End::from);
             break;
         }
         pace(&mut pacer, &platform, &mut app);
         next_frame().await;
+    }
+}
+
+/// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
+/// it: why it ended, once it is set.
+struct LastLine(Option<log_sink::End>);
+
+impl Drop for LastLine {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            log_sink::end(log_sink::End::Panic);
+        } else if let Some(why) = self.0 {
+            log_sink::end(why);
+        }
     }
 }
 
@@ -812,6 +865,7 @@ fn frame_or_crash<G: GameData>(
         });
         crash::add_record(record.ok().flatten());
     }
+    log_sink::end(log_sink::End::Panic);
     std::process::exit(101);
 }
 
@@ -831,11 +885,13 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
         (None, None::<String>)
     };
     let no_folder = dir.is_none() && !cfg!(target_arch = "wasm32");
-    let in_use = log_sink::install(
+    // A capture run writes no last line: it isn't a player's run.
+    let in_use = log_sink::install_for_run(
         config.storage_name,
         config.crash.game_version,
         dir,
         filter.as_deref(),
+        keeps_window_record(),
     );
     if no_folder {
         log::warn!(target: "platform", "no data folder, so no log file");
@@ -852,9 +908,10 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
 /// paces to `app` (on the web the report goes before each frame that runs).
 fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) {
     let (cap, serial) = platform.frame_cap();
+    let background = platform.background_cap();
     #[cfg(target_arch = "wasm32")]
-    pacing::web::set_cap(cap, serial);
-    pacer.set_cap(cap, serial);
+    pacing::web::set_cap(cap, serial, background);
+    pacer.set_cap(cap, serial, background);
     if cfg!(target_arch = "wasm32") {
         return;
     }
@@ -1222,7 +1279,7 @@ mod tests {
         let broken = Icon::new(b"not a png", b"not a png", b"not a png");
         assert!(window_icon(&broken).is_none());
         let window = Window::new("A game", 640, 480).with_icon(Some(broken));
-        let (conf, _) = window::conf_from(&window, None);
+        let (conf, _) = window::conf_from(&window, None, window::Unrecorded::Windowed);
         assert!(conf.icon.is_none());
         assert_eq!(
             (
@@ -1246,13 +1303,19 @@ mod tests {
         let window = Window::new("A game", 640, 480);
         assert!(window.vsync);
         assert_eq!(
-            window::conf_from(&window, None).0.platform.swap_interval,
+            window::conf_from(&window, None, window::Unrecorded::Windowed)
+                .0
+                .platform
+                .swap_interval,
             Some(1)
         );
         let off = NO_VSYNC;
         assert!(!off.vsync);
         assert_eq!(
-            window::conf_from(&off, None).0.platform.swap_interval,
+            window::conf_from(&off, None, window::Unrecorded::Windowed)
+                .0
+                .platform
+                .swap_interval,
             Some(0)
         );
         assert!(off.with_vsync(true).vsync);

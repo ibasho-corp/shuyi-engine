@@ -20,12 +20,14 @@
 //! - [`preview`]: a preview of its dialogue for a writer (chapter 6);
 //! - [`saves`]: a save and the player's settings (chapter 7);
 //! - [`prefs`]: a setting of its own (chapter 7);
+//! - [`away`]: the time the player was away (chapter 7);
 //! - [`testing`]: bots and replays over its rules (chapter 8);
 //! - [`targets`]: its project file's targets and web build (chapter 9);
 //! - [`tools`]: the tool contract on it (chapter 10).
 
 pub mod actions;
 pub mod assets;
+pub mod away;
 pub mod frame;
 pub mod prefs;
 pub mod preview;

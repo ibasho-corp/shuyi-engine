@@ -126,6 +126,10 @@ The change:
    --workspace --exclude xtask --locked --no-fail-fast --profile ci`. A
    separate report step writes `lcov.info`, so a corrupt profile never
    fails the tests. `coverage` goes.
+**From 3547 (done):** the shards' `pr` job runs only when
+`needs.baseline.result == 'success'`: the new input's change lets it be
+`skipped` too.
+
 2. `mutants.yml` gets a boolean `baseline` input, default true, so games
    (3547) and dispatched runs keep it. `ci.yml` passes false, only on a
    run where `test` runs. `mutants-result` already accepts a skipped job.

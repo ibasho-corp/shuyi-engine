@@ -212,7 +212,7 @@ None.
   pointer and a length, never as `sapp_jsutils` objects.
 
 - **Either order with 3386:** if 3386 is done, check that a hidden tab now gives one `Away` with cause `Suspended` and no `LateFrame` (3386's fallback for a hidden tab), with a test; if not, nothing to do (3386 reads this ticket's `Suspend`/`Resume` pair when it lands).
-- **Either order with 3387:** if 3387 is done, move its IndexedDB store's flush (which listens to `pagehide` and `visibilitychange` itself) into this ticket's hide and close event; if not, nothing to do (3387 flushes inside this event when it lands).
+- **From 3387 (done):** `storage.js` listens to `pagehide` and `visibilitychange` itself and starts its waiting IndexedDB writes there (`begin`, ADR-0278 §5). It loads before `lifecycle.js`, so its listener runs before this ticket's frame, and a save made in that frame could wait behind a running transaction: have `lifecycle.js` call the flush after its frame instead, with a case in `tools/web-check/js-tests`.
 
 **Out (do not do):**
 - fewer frames in the background (4627), and the player's Mute in

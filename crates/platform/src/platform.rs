@@ -9,6 +9,7 @@ use core::time::Duration;
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::image::ImageTable;
 pub use shuyi_assets::target::Color;
+use shuyi_core::WallTime;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
@@ -234,6 +235,17 @@ pub struct Frame<'a> {
     /// The serial of the cap's latest change: the backend reports it with
     /// the cap it applied.
     pub frame_cap_serial: u32,
+    /// The game's cap for a window without focus
+    /// ([`Background::frame_cap`](shuyi_ui::settings::Background::frame_cap)),
+    /// on a game's frame while the window has none; else `None`. A backend
+    /// that paces takes the lower of this and
+    /// [`frame_cap`](Self::frame_cap), where
+    /// [`FrameCap::Off`] is no limit, and keeps the serial: it reports the
+    /// cap it applied with
+    /// [`Pacing::background`](shuyi_ui::frame_cap::Pacing::background) set
+    /// if that is this one. When this is `None` again, the next frame is
+    /// due at once.
+    pub background_cap: Option<FrameCap>,
     /// The errors of the hot reloads that failed, each with its file and
     /// line ([`Ctx::reload_errors`](shuyi_ui::Ctx::reload_errors)): a
     /// backend with a debug overlay shows them at the top of the frame. In
@@ -283,6 +295,7 @@ impl<'a> Frame<'a> {
             fullscreen: false,
             frame_cap: FrameCap::DEFAULT,
             frame_cap_serial: 0,
+            background_cap: None,
             reload_errors: &[],
             loading: None,
             scale: ScaleMode::Integer,
@@ -439,6 +452,17 @@ pub trait Platform {
         None
     }
 
+    /// The system's time now (ADR-0275): what a save holds of when it was
+    /// written, and a load works out the time away from. `App` asks at each
+    /// frame's start, but while a load waits, and goes on counting by the
+    /// frame clock until an answer is more than a second from its count (the
+    /// device slept, the player set the clock). So `None` says nothing new,
+    /// and a backend that always answers it (the default) has no such time:
+    /// a game on it was away for 0 seconds.
+    fn wall_time(&mut self) -> Option<WallTime> {
+        None
+    }
+
     /// How long one frame may run a game's load in steps for
     /// ([`Start::in_steps`](crate::Start::in_steps)), on a device whose
     /// system ends a game whose frame runs too long (the Playdate's, after
@@ -586,6 +610,7 @@ mod tests {
             (frame.frame_cap, frame.frame_cap_serial),
             (FrameCap::Fps(60), 0)
         );
+        assert_eq!(frame.background_cap, None);
     }
 
     #[test]

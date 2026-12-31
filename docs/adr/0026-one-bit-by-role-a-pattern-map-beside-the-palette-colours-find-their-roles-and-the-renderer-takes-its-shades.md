@@ -10,6 +10,7 @@
 - **Extended by [ADR-0078](0078-pictures-a-skin-paints-at-run-time-kept-in-the-frames-buffer-with-a-revision-rgba-indexed-or-one-bit-and-dithered-at-paint-time.md)**
 - **Amended by [ADR-0089](0089-one-bit-roles-draw-everything-the-inks-do-a-dots-pattern-and-a-roles-edge-and-invert.md):** §1 (a `Dots` pattern), §2–§4 and §6 (a role's `edge` and `invert`)
 - **Amended by [ADR-0107](0107-the-inks-removed-one-bit-screens-draw-only-by-roles.md):** §4 (the inks removed, one form of each renderer function)
+- **Extended by [ADR-0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md):** (what the engine's own boxes ask of a pattern map)
 <!-- /changed-by -->
 
 ## Context

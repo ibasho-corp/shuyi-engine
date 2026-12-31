@@ -6,7 +6,8 @@
 //! pixels as RGBA ([`Painted::rgba_into`]: an indexed picture through its
 //! palette). Test builds count the uploads.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use shuyi_ui::frame::painted::{Painted, PaintedId};
 
@@ -14,6 +15,8 @@ use shuyi_ui::frame::painted::{Painted, PaintedId};
 struct Uploaded<T> {
     revision: u32,
     size: (u16, u16),
+    /// The frame it was last drawn in ([`PaintedTextures::frame`]).
+    drawn: u64,
     texture: T,
 }
 
@@ -21,8 +24,8 @@ struct Uploaded<T> {
 /// renderer, anything in the tests).
 pub(crate) struct PaintedTextures<T> {
     textures: HashMap<PaintedId, Uploaded<T>>,
-    /// Those drawn since the last [`end_frame`](Self::end_frame).
-    drawn: HashSet<PaintedId>,
+    /// The frame being drawn, counted by [`end_frame`](Self::end_frame).
+    frame: u64,
     /// The last upload's RGBA, its room kept for the next.
     rgba: Vec<u8>,
     /// How many times a texture was made or updated.
@@ -35,7 +38,7 @@ impl<T> PaintedTextures<T> {
     pub(crate) fn new() -> Self {
         Self {
             textures: HashMap::new(),
-            drawn: HashSet::new(),
+            frame: 0,
             rgba: Vec::new(),
             #[cfg(test)]
             uploads: 0,
@@ -53,45 +56,50 @@ impl<T> PaintedTextures<T> {
         make: impl FnOnce(&[u8]) -> T,
         update: impl FnOnce(&T, &[u8]),
     ) -> &T {
-        self.drawn.insert(id);
         let (revision, size) = (picture.revision(), picture.size());
-        let stale = self
-            .textures
-            .get(&id)
-            .is_none_or(|old| old.revision != revision || old.size != size);
-        if stale {
-            #[cfg(test)]
-            {
-                self.uploads += 1;
+        let drawn = self.frame;
+        match self.textures.entry(id) {
+            Entry::Occupied(held) => {
+                let old = held.into_mut();
+                old.drawn = drawn;
+                if (old.revision, old.size) != (revision, size) {
+                    #[cfg(test)]
+                    {
+                        self.uploads += 1;
+                    }
+                    picture.rgba_into(&mut self.rgba);
+                    if old.size == size {
+                        update(&old.texture, &self.rgba);
+                    } else {
+                        old.texture = make(&self.rgba);
+                    }
+                    (old.revision, old.size) = (revision, size);
+                }
+                &old.texture
             }
-            picture.rgba_into(&mut self.rgba);
-            match self.textures.get_mut(&id) {
-                Some(old) if old.size == size => {
-                    update(&old.texture, &self.rgba);
-                    old.revision = revision;
+            Entry::Vacant(room) => {
+                #[cfg(test)]
+                {
+                    self.uploads += 1;
                 }
-                _ => {
-                    let texture = make(&self.rgba);
-                    self.textures.insert(
-                        id,
-                        Uploaded {
-                            revision,
-                            size,
-                            texture,
-                        },
-                    );
-                }
+                picture.rgba_into(&mut self.rgba);
+                let uploaded = Uploaded {
+                    revision,
+                    size,
+                    drawn,
+                    texture: make(&self.rgba),
+                };
+                &room.insert(uploaded).texture
             }
         }
-        // Inserted or kept just above.
-        &self.textures[&id].texture
     }
 
     /// Drops the textures of the pictures not drawn since the last call:
     /// the frame no longer has them.
     pub(crate) fn end_frame(&mut self) {
-        let drawn = std::mem::take(&mut self.drawn);
-        self.textures.retain(|id, _| drawn.contains(id));
+        let frame = self.frame;
+        self.textures.retain(|_, held| held.drawn == frame);
+        self.frame = frame.wrapping_add(1);
     }
 
     /// How many textures it holds.

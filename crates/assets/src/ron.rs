@@ -11,7 +11,7 @@ use core::marker::PhantomData;
 use serde::de::{DeserializeOwned, DeserializeSeed};
 
 use crate::bundle::Bundle;
-use crate::error::{ContentError, codes, excerpt};
+use crate::error::{ContentError, codes, excerpt, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::refused::told;
 use crate::ron_text::{RepeatedKey, repeated_keys};
@@ -84,11 +84,8 @@ impl<T: AssetKind + DeserializeOwned> TextFormat for Ron<T> {
 
 /// Loads and deserializes the RON file at `path` in `bundle`.
 pub fn load_ron<T: DeserializeOwned>(bundle: &Bundle, path: &str) -> Result<T, ContentError> {
-    let display = bundle.display_path(path);
-    let text = bundle
-        .file(path)
-        .ok_or_else(|| ContentError::not_found(&display))?;
-    parse_ron(&display, &text)
+    let (shown, text) = bundle.source(path)?;
+    parse_ron(&shown, &text)
 }
 
 /// Deserializes RON `source`; errors are attributed to `file` (a
@@ -275,8 +272,8 @@ impl TextPlace {
         let line = 1 + before.matches('\n').count();
         let column = 1 + before.rsplit('\n').next().unwrap_or("").chars().count();
         Self {
-            line: to_u32(line),
-            column: to_u32(column),
+            line: line_u32(line),
+            column: line_u32(column),
         }
     }
 }
@@ -331,12 +328,8 @@ pub(crate) fn error(file: &str, e: &::ron::error::SpannedError) -> ContentError 
     // whitespace before it.
     let pos = e.span.end;
     ContentError::new(file, e.code.to_string())
-        .at(to_u32(pos.line), Some(to_u32(pos.col)))
+        .at(line_u32(pos.line), Some(line_u32(pos.col)))
         .with_code(codes::PARSE)
-}
-
-pub(crate) fn to_u32(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
@@ -482,12 +475,6 @@ mod tests {
             let read = parse_ron::<serde::de::IgnoredAny>("t.ron", &text);
             prop_assert_eq!(read.is_err(), !walked.is_empty(), "{}", text);
         }
-    }
-
-    #[test]
-    fn huge_positions_saturate() {
-        assert_eq!(to_u32(usize::MAX), u32::MAX);
-        assert_eq!(to_u32(7), 7);
     }
 
     static FILES: &[(&str, &[u8])] = &[

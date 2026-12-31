@@ -131,6 +131,15 @@ colours or the frame's text.
    `ctx.storage.write(key, "(")` and checks that. The book's chapter on
    saves shows both.
 
+   **The time away.** A game that gives gains for the time it was closed
+   keeps `written: Option<WallTime>` in its save, from `ctx.wall_time()`,
+   and at the load hands `ctx.away_since(save.written, limit)`, an
+   `AwayFor` in whole seconds, to its rules as one command. Never read the
+   system's clock in a game: a session record couldn't play it back. The
+   Harness has no time until a test sets it with
+   `h.set_wall_time(WallTime(ms))`: set one, write the save, set a later
+   one, then load. Test the limit and a clock set back (0 seconds) too.
+
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify
    --guide` first: what the game is, its controls by screen from its
    keymap, how it is won and lost, and its scenarios. Then add a scenario
@@ -345,6 +354,27 @@ shortest line into a proven dead end: a `ContentError` naming it), or
 end; `|_| true` as the goal checks for softlocks. A state whose luck or
 turn changes every step never repeats, so such a game only reaches
 `LimitReached`: check puzzles with a key and no luck.
+
+## Mutation testing in CI
+
+`cargo mutants` changes the code a line at a time and keeps each change
+no test catches: it finds the assertion a rule's test lacks. It is slow,
+so run it in CI, over a pull request's diff. A game calls the engine's
+workflow (the templates' games don't run it yet):
+
+```yaml
+jobs:
+  mutants:
+    uses: ibasho-corp/shuyi-engine/.github/workflows/mutants.yml@<engine commit>
+    with:
+      test-exclude: <your app crate>
+      outcome-cache: true
+      save-outcomes: true
+```
+
+Every input, and the private files' secret, are in the engine's contract,
+*Mutation testing in CI* (the project's `AGENTS.md` names the engine's
+docs at its version).
 
 ## When it fails
 
