@@ -150,3 +150,8 @@ no line for this ticket.
 Coordinated: no peers told (the conductor's instruction)
 Behaviour: shuyi-cli: `check --target` fails a target whose `scale` in `shuyi.ron` isn't the one the game draws, when the game's tools offer it (`GameTools::scale`; `BasicTools` does), and an export, which runs that check, refuses it too; a game whose tools don't offer it gets one more line in `limits`, and the last limit line names the scale.
 Follow-ups: none
+
+`.cargo/mutants.toml` gains one line: hello-grid keeps the engine's default
+scale, so its `Some(Default::default())` mutant is the same function. CI's
+mutants found it, and its `None` twin, which a test of `check --target`
+now catches.

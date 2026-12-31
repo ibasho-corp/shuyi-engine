@@ -298,4 +298,8 @@ exclude_re = [
     # stereo one: dividing or multiplying by one channel gives the same frames.
     'mp3\.rs:\d+:\d+: replace / with \* in Mp3Source<\w+>::fill',
     'mp3\.rs:\d+:\d+: replace \* with / in <impl Source for Mp3Source<\w+>>::read',
+    # Hello, Grid keeps the engine's `GameSettings::DEFAULT_SCALE`, a whole
+    # scale, which is `ScaleMode::default()`: the mutant that returns
+    # `Some` of the default is the same function. Its `None` is caught.
+    '<impl GameTools for HelloTools>::scale -> .* with Some\(Default::default\(\)\)',
 ]
