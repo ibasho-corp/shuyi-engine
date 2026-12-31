@@ -94,9 +94,8 @@ None.
   writes its mark for a skipped field and feeds words as `state_hash`
   does, so a skipped field is a part too; if not, nothing to do (2188
   changes both serializers).
-- **Either order with 4319:** if 4319 is done, the tick helper passes a
-  failed hash on with its message; if not, nothing to do (4319 changes
-  the helper with the other callers of `TickSim::hash`).
+- **From 4319 (done):** `TickSim::hash` returns what `state_hash` does,
+  so the tick helper passes a failed hash on with its message (ADR-0296).
 - Pure and integer: no floats, no I/O, in `shuyi-core` (`AGENTS.md`
   rule 5).
 
