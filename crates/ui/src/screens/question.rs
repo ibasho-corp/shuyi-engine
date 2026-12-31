@@ -30,6 +30,7 @@ use crate::widgets::{Menu, MenuEvent, MenuItem};
 pub type Paint<G> = fn(&Ctx<G>, &QuestionView, &mut GlyphBuffer);
 
 /// Asks one question and pops with the answer picked, a `T`.
+#[non_exhaustive]
 pub struct QuestionScreen<G: GameData, T> {
     /// The text key of the question.
     title: &'static str,

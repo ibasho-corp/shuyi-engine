@@ -67,6 +67,7 @@ pub(crate) fn in_use<G: GameData>(ctx: &Ctx<G>) -> usize {
 
 /// The list of languages, the one in use focused. It can't be backed out
 /// of: it saves the one picked and pops.
+#[non_exhaustive]
 pub struct LanguageScreen<G: GameData> {
     menu: Menu<LangCode>,
     /// The text key of the help line.
