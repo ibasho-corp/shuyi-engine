@@ -81,8 +81,8 @@ None.
   `engine_sha`. Its check, and the look-up in the feed with its notice, are
   in the step *What changed since the pin*: they stay as they are, in a step
   of their own beside the fetch. `engine_sha` is never passed to `--to`.
-  Their cases in `ci.yml`'s step (held, unheld, bad and short) move with
-  them.
+  Their cases in `ci.yml`'s step (held, unheld, bad and short) are kept
+  when that step goes, without `yq`.
 - **Either order with 4084:** if 4084 is done, its cut below `## API` moves
   into the body's function with its guard test, which then reads the
   constant; if not, 4084 writes the cut here and not in the workflow.
