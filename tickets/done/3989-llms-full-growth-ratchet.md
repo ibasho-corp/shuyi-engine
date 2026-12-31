@@ -185,6 +185,7 @@ Inside the margin (380,000 to 400,000 bytes), a PR that adds to Learn now has
 to trim as much. 4412 leaves the file at about 393,000, so this holds for every
 such PR until 4413 replaces the cap with one for each topic.
 
+Size: 1,870 counted lines, the rule, its three callers and their tests land together: a check left on the old rule would still fail every PR after a race, and about 460 of the lines are the old rules taken out
 Guard: `text_budget`'s tests hold the function every text budget goes through, `a_race_over_a_cap_warns_on_main_and_fails_the_next_pr_that_grows_the_file`, `a_page_over_its_cap_fails_only_the_branch_that_grew_it` and `the_full_file_near_or_over_its_budget_fails_only_the_pr_that_grew_it` hold each check
 Book: none, the budgets are the repository's own checks, and no game sees them
 Skills: none, no schema, template, format or problem code changed
