@@ -187,6 +187,7 @@ type Held = (Slot, Result<SlotHeader, SaveError>);
 /// assert!(listed.iter().all(|(_, state)| *state == SlotState::Empty));
 /// # Ok::<(), shuyi_ui::storage::StorageError>(())
 /// ```
+#[non_exhaustive]
 pub struct SaveSlots<'a, F> {
     storage: &'a mut dyn Storage,
     profile: ProfileId,

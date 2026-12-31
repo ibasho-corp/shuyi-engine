@@ -257,6 +257,7 @@ pub type SaveSlotsPainter<G> = fn(&Ctx<G>, &SaveSlotsView, &mut GlyphBuffer);
 ///     Some(result?.take::<SlotLoaded<Run>>()?.save)
 /// }
 /// ```
+#[non_exhaustive]
 pub struct SaveSlotsScreen<G: GameData, F> {
     mode: Mode<F>,
     count: u8,
