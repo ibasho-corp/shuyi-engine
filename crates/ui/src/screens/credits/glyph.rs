@@ -12,11 +12,14 @@ use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::draw::PanelKind;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
-use crate::screens::{paint_scroll_marks, print_centered_styled, print_in};
+use crate::screens::{print_centered_styled, print_in};
 use crate::widgets::look::WidgetLook;
 
 /// Cells from the console's side to the panel.
 const SIDE: u16 = 2;
+/// The column a heading starts on: past the side, the border and a blank
+/// cell.
+const TEXT_X: i32 = 4;
 /// The panel's top row.
 const TOP: i32 = 1;
 /// Rows of the console the panel leaves free.
@@ -30,7 +33,7 @@ const AROUND: usize = 5;
 
 /// The panel on a console of `cols` by `rows` cells.
 fn panel(cols: u16, rows: u16) -> Rect {
-    let w = i32::from(cols.saturating_sub(2 * SIDE));
+    let w = i32::from(cols.saturating_sub(SIDE).saturating_sub(SIDE));
     let h = i32::from(rows.saturating_sub(FREE_ROWS));
     Rect::new(i32::from(SIDE), TOP, w, h)
 }
@@ -88,7 +91,7 @@ pub fn paint_in_look<G: GameData>(
     buf.panel(at, &boxed, Some(&view.title));
     let bg = boxed.bg;
     let fit = layout(spec).rows;
-    let (left, top) = (at.x + 2, at.y + 2);
+    let top = at.y + 2;
     let right = at.x + at.w - 3;
     for (y, row) in (top..).zip(view.rows.iter().take(fit)) {
         let fg = match row.kind {
@@ -96,15 +99,18 @@ pub fn paint_in_look<G: GameData>(
             CreditRowKind::Entry | CreditRowKind::Section => text,
             CreditRowKind::Detail => c(look.hint),
         };
-        let x = left + i32::try_from(indent(row.kind)).unwrap_or(0);
+        let x = TEXT_X + i32::try_from(indent(row.kind)).unwrap_or(0);
         let cells = Rect::new(x, y, right - x, 1);
         print_in(buf, cells, &row.text, fg, bg);
     }
-    let shown = usize::from(view.more_above)..usize::from(view.more_above) + fit;
-    let len = shown.end + usize::from(view.more_below);
     let last = top + i32::try_from(fit).unwrap_or(1) - 1;
-    let colors = (c(look.hint), bg);
-    paint_scroll_marks(buf, right, (top, last), &shown, len, colors);
+    let dim_mark = c(look.hint);
+    if view.more_above {
+        buf.print(right, top, "▲", dim_mark, bg);
+    }
+    if view.more_below {
+        buf.print(right, last, "▼", dim_mark, bg);
+    }
     let dim = ctx.palette.text_colors_on(c(look.hint), black);
     let bottom = i32::from(buf.height()) - 1;
     print_centered_styled(buf, bottom, &view.help, dim);

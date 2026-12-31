@@ -484,3 +484,22 @@ fn the_screen_asks_for_its_music_once_and_only_if_given() {
     pass(&mut s, &mut c, 0.0);
     assert_eq!(cues(&mut c), [] as [String; 0]);
 }
+
+#[test]
+fn a_section_is_shown_once_and_only_at_its_place() {
+    let c = pc();
+    let s = CreditsScreen::new(&c, &Credits::default()).with_section(
+        CreditsPlace::After(CreditGroup::Art),
+        "log.title",
+        ["count.done"],
+    );
+    assert_eq!(texts(&s, &c), ["Messages", "", "Done"]);
+}
+
+#[test]
+fn a_game_reaches_the_screen_on_the_stack_to_change_it() {
+    let c = pc();
+    let mut s = CreditsScreen::new(&c, &long_list());
+    let any = Screen::as_any_mut(&mut s).expect("opts into as_any_mut");
+    assert!(any.downcast_mut::<ToyCredits>().is_some());
+}

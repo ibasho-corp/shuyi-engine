@@ -345,12 +345,8 @@ impl<G: GameData> CreditsScreen<G> {
     /// Scrolls `by` rows (down when positive), with the menu's tick; nothing
     /// and no sound at an end.
     fn scroll(&mut self, ctx: &mut Ctx<G>, max_top: usize, by: i32) {
-        let step = usize::try_from(by.unsigned_abs()).unwrap_or(usize::MAX);
-        let to = if by > 0 {
-            self.top.saturating_add(step).min(max_top)
-        } else {
-            self.top.saturating_sub(step)
-        };
+        let by = isize::try_from(by).unwrap_or(0);
+        let to = self.top.saturating_add_signed(by).min(max_top);
         if to != self.top {
             self.top = to;
             ctx.audio.menu(MenuSound::Move);

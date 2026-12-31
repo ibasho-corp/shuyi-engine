@@ -5,7 +5,7 @@ use crate::ScreenColor;
 use crate::frame::color::Rgb;
 use crate::screen::Screen;
 use crate::screens::credits::tests::{ToyCredits, entry, input, long_list};
-use crate::screens::credits::{CreditRowView, CreditsScreen};
+use crate::screens::credits::{CreditRowKind, CreditRowView, CreditsScreen};
 use crate::toy::{Action, ToyCtx, ctx};
 
 fn draw(s: &ToyCredits, c: &ToyCtx, spec: ConsoleSpec) -> GlyphBuffer {
@@ -89,4 +89,27 @@ fn a_games_painter_and_layout_replace_the_glyph_look() {
             .iter()
             .all(|r: &CreditRowView| r.text.chars().count() <= 10)
     );
+}
+
+#[test]
+fn a_row_wider_than_the_panel_is_cut_before_the_marks() {
+    let spec = ConsoleSpec::text(30, 12);
+    let mut c = ctx();
+    c.console = spec;
+    let help = c.text_styled("credits.help.rolling", &[]);
+    let mut view = CreditsView::new("Credits", help);
+    view.rows = vec![CreditRowView::new(CreditRowKind::Entry, "x".repeat(80))];
+    view.more_above = true;
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(spec, Cell::new('·', black, black));
+    paint(&c, &view, &mut buf);
+    let glyph = |x| buf.get(x, 3).map(|c| c.glyph);
+    // Headings start on column 4, an entry two further; the panel's marks
+    // are on column 25 and its border on column 27.
+    assert_eq!((glyph(5), glyph(6)), (Some(' '), Some('x')));
+    assert_eq!(
+        (glyph(25), glyph(26), glyph(27)),
+        (Some('▲'), Some(' '), Some('│'))
+    );
+    assert_ne!(glyph(24), Some(' '));
 }
