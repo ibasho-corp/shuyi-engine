@@ -40,8 +40,10 @@ use crate::progress::{self, Step};
 
 mod history;
 mod merge;
+mod part;
 mod summary;
 
+pub use part::PlaytestPart;
 pub use summary::Summary;
 
 /// Where the history is kept when the input doesn't say, from the
@@ -87,6 +89,9 @@ pub struct PlaytestInput {
     /// `--report` files of one run split by seed, judged as one instead of
     /// playing.
     pub merge: Vec<String>,
+    /// Play this part of each stage's tries, for `merge`: judged by it, and
+    /// kept in no history.
+    pub part: Option<PlaytestPart>,
 }
 
 impl PlaytestInput {
@@ -244,6 +249,10 @@ pub struct PlaytestAsked {
     pub date: String,
     /// The short hash of the commit the project was on, or `unknown`.
     pub commit: String,
+    /// The part of a run it is, if it is one: `seed` and `tries` are the
+    /// part's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<PlaytestPart>,
 }
 
 /// What `playtest` found on one stage.
@@ -279,8 +288,9 @@ pub struct PlaytestOutput {
 }
 
 /// `playtest`: `input`'s tries of `game`'s plan, played on threads and
-/// judged; a report a stage, one unless `every_stage`. It keeps no
-/// history: [`kept`] does.
+/// judged; a report a stage, one unless `every_stage`. A `part` passes
+/// when it played its tries, as a share of them judges no floor. It keeps
+/// no history: [`kept`] does.
 pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<PlaytestOutput>> {
     let failed = |code: Code, error: String| Answer::failed(Op::Playtest, code, error);
     if !input.merge.is_empty() {
@@ -294,6 +304,10 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     if let Err(e) = check_tries(&tries) {
         return failed(codes::WRONG_ARGUMENTS, e);
     }
+    let own = match own_tries(input, &tries) {
+        Ok(own) => own,
+        Err(e) => return failed(codes::WRONG_ARGUMENTS, e),
+    };
     let threads = match threads(input.threads) {
         Ok(threads) => threads,
         Err(e) => return failed(codes::WRONG_ARGUMENTS, e),
@@ -306,10 +320,12 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
         Ok(stages) => stages,
         Err(e) => return failed(codes::WRONG_ARGUMENTS, e),
     };
+    // A part's plan is the whole run's, so every part has the same checks.
     let given = PlaytestInput {
         tries: Some(tries.count),
         seed: Some(tries.seed),
         turns: Some(tries.turns),
+        part: None,
         ..input.clone()
     };
     let mut outputs = Vec::new();
@@ -332,10 +348,13 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             break;
         }
         let started = Instant::now();
-        let plan = match game.playtest_plan(stage.as_deref(), &given) {
+        let mut plan = match game.playtest_plan(stage.as_deref(), &given) {
             Ok(plan) => plan,
             Err(e) => return failed(code_of(&e), e),
         };
+        // A part's report leaves its job (ADR-0299), and a record is the
+        // one thing in it the job's log doesn't print.
+        plan.keep_commands &= input.part.is_none();
         let chosen = match choose(
             &plan.entrants,
             &plan.groups,
@@ -347,7 +366,7 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
         };
         let on = stage.as_ref().map_or_default(|s| format!("{s}: "));
         let mut heard = tries_heard(&on);
-        let mut output = match play(&plan, &chosen, &tries, threads, until, &mut heard) {
+        let mut output = match play(&plan, &chosen, &own, threads, until, &mut heard) {
             Ok(report) => report,
             Err(e) => return failed(codes::GAME_ERROR, e),
         };
@@ -371,8 +390,21 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             seconds: rounded(started.elapsed().as_secs_f64(), 3),
         });
     }
-    let ok = outputs.iter().all(|o| !o.report.blocked);
+    let ok = input.part.is_some() || outputs.iter().all(|o| !o.report.blocked);
     Answer::new(Op::Playtest, ok, outputs, limits)
+}
+
+/// The tries `input` plays of a run of `tries`: its part's, or all of
+/// them.
+fn own_tries(input: &PlaytestInput, tries: &Tries) -> Result<Tries, String> {
+    let Some(part) = input.part else {
+        return Ok(*tries);
+    };
+    if input.time.is_some() {
+        // A part cut short leaves seeds no part has.
+        return Err("part: a part plays all its tries, so leave out time".to_owned());
+    }
+    part.share(tries)
 }
 
 /// The limit of the tries of `report` that reached turn `turns` without an
@@ -418,7 +450,7 @@ fn summarize(plan: &PlaytestPlan, stage: &mut StagePlayed) {
 
 /// [`playtest`], or with `merge` the parts' reports joined into one run,
 /// each stage's run saying how it was asked for, then kept in the history
-/// under `root` (unless `no_history`) and compared with the last one kept
+/// under `root` (unless `no_history`, or for a `part`) and compared with the last one kept
 /// there: each entrant's [`was`](Played::was) and the stage's
 /// [`previous`](PlaytestOutput::previous). A history that can't be
 /// written fails the answer, naming the file.
@@ -430,6 +462,8 @@ pub fn kept(
     let answer = if input.merge.is_empty() {
         let mut answer = playtest(game, input);
         let tries = input.tries(&game.playtest_defaults());
+        // One that can't be cut has no result to say it in.
+        let tries = own_tries(input, &tries).unwrap_or(tries);
         let date = history::utc_stamp(history::now());
         let commit = history::git_commit(root);
         for output in answer.result.iter_mut().flatten() {
@@ -440,13 +474,14 @@ pub fn kept(
                 start: input.start.clone(),
                 date: date.clone(),
                 commit: commit.clone(),
+                part: input.part,
             });
         }
         answer
     } else {
         merge::merged(game, root, input)
     };
-    if input.no_history {
+    if input.no_history || input.part.is_some() {
         return answer;
     }
     recorded(game, root, input.history.as_deref(), answer)
@@ -886,7 +921,7 @@ fn tally(played: &mut Played, tries: &[Tried]) {
 }
 
 /// `playtest`'s own options, for its usage.
-const OWN: [GameOption; 13] = [
+const OWN: [GameOption; 14] = [
     GameOption {
         flag: "--stage",
         value: Some("ID"),
@@ -952,6 +987,11 @@ const OWN: [GameOption; 13] = [
         value: Some("FILE..."),
         help: "play nothing: join these --report files of one run split by seed",
     },
+    GameOption {
+        flag: "--part",
+        value: Some("I/N"),
+        help: "play the I-th of N equal parts of each stage's tries, for --merge to judge",
+    },
 ];
 
 /// The game's start `options`, a line each, for a usage.
@@ -976,7 +1016,7 @@ pub fn options_text(options: &[GameOption]) -> String {
 pub fn usage(command: &str, options: &[GameOption]) -> String {
     let mut out = format!(
         "usage: {command} playtest [--stage ID | --every-stage] [--entrant NAME]... [--tries N]\n\
-         \x20      [--seed N] [--turns N] [--threads N] [--report FILE]\n\
+         \x20      [--seed N] [--turns N] [--threads N] [--part I/N] [--report FILE]\n\
          \x20      [--history DIR | --no-history] [--brief] [options] [--json]\n\
          \x20      {command} playtest --merge FILE... [--report FILE] [--brief] [--json]\n\n\
          Each of the game's bots (its entrants) plays --tries tries, seeded N, N + 1, …,\n\
@@ -1042,6 +1082,9 @@ pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<PlaytestArg
             "--tries" => input.tries = Some(small(number(&value()?)?)?),
             "--turns" => input.turns = Some(small(number(&value()?)?)?),
             "--threads" => input.threads = Some(small(number(&value()?)?)?),
+            "--part" => {
+                input.part = Some(value()?.parse().map_err(|e| format!("{arg}: {e}"))?);
+            }
             "--time" => input.time = Some(number(&value()?)?),
             "--report" => out.report = Some(PathBuf::from(value()?)),
             "--history" => input.history = Some(value()?),
@@ -1127,6 +1170,15 @@ fn render(outputs: &[PlaytestOutput], brief: bool) -> String {
                     out,
                     "previous {} · commit {}",
                     previous.date, previous.commit
+                );
+            }
+            if let Some(asked) = &output.asked
+                && let Some(part) = asked.part
+            {
+                let _ = writeln!(
+                    out,
+                    "part {part} · {} tries from seed {} · --merge judges the run",
+                    asked.tries, asked.seed
                 );
             }
             out

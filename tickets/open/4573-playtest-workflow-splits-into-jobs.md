@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3447"]
 nick_input: none
 completed:
@@ -143,3 +143,7 @@ None.
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*
+
+## Progress
+
+- `--part` and `--merge` over several stages, with their tests: done. Next: the schemas, the workflow, the ADR (0299 is reserved), the docs.
