@@ -1,0 +1,13 @@
+cap = 40_000
+
+[[part]]
+id = "start"
+title = "Start here"
+answers = "How do I start?"
+pages = ["_index.md", "book/_index.md", "book/start.md", "book/later.md"]
+
+[[part]]
+id = "guide"
+title = "The rows and the guide"
+answers = "What are the rows, and how long is a page?"
+pages = ["book/later.md#the-rows", "guide/_index.md", "guide/tips.md", "guide/map/index.md"]
