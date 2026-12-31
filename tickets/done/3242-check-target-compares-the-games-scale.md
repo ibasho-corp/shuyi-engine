@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["2333"]
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3242 — check --target compares each target's scale with the game's
@@ -112,10 +112,6 @@ fails a target whose `scale` differs (a `Behaviour:` line).
 
 - Unit: the comparison both ways, and the two limit lines (in
   `check.rs`'s tests, with `Fake`).
-
-## Progress
-
-- Code, tests and docs written; next: the gates, then the pull request.
 
 ## Completion notes
 
