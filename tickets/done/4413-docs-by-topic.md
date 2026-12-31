@@ -241,6 +241,7 @@ the new one, a part, a list or `api.md`, and each `#` and `##` heading of
 **For Nick:** `testing` has the least room, about 7,000 bytes. When a topic is
 full, move a section to another part in the list.
 
+Size: 1,810 counted lines, the new files, their check and the growth rule on them are one: without the rule, each topic's cap would fail every PR as the old one did, and about 400 lines are its tests
 Book: none, *Tools for agents* and the other pages that name the files are 4414's
 Skills: none, no schema, template, format or problem code changed
 Follow-ups: none
