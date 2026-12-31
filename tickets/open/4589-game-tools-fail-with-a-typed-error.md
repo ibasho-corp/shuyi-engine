@@ -75,6 +75,8 @@ None.
   `Message`; if not, 4075 reads the typed error from the start.
 - `Breaking:` lines with their blocks: a signature's `String` becomes
   `ToolError`; most bodies stay as they are, through `From<String>`.
+- **Either order with 4901:** if 4901 is done, the function of a `GameCommand`
+  returns `ToolError` too; if not, 4901 takes the type from the start.
 
 **Out (do not do):**
 - `format!("stage 2: {e}")` still gives a `Message` and loses the code. The
