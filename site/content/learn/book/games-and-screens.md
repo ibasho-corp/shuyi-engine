@@ -366,7 +366,11 @@ A side menu and a header that stay while the page beside them changes are a `Pag
 {{ snippet(file="src/screens.rs", anchor="pages") }}
 
 Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes
-back, unless the page shown declares it.
+back, unless the page shown declares it, and so does a click on the mark that
+`PageLayout::with_back` places.
+
+A click on `◄ Back` leaves the engine's own screens. Its text is `screen.back`, and a
+question's answers are `ask.yes` and `ask.no`.
 
 On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
 where a `×` marks what can't be chosen. So does your own menu, painted with
