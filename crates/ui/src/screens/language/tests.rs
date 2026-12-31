@@ -153,6 +153,25 @@ fn it_asks_only_with_a_pack_to_pick_and_no_language_saved() {
     assert!(!asks(&ctx()));
 }
 
+/// What the engine and a test's tools know the screen by.
+#[test]
+fn the_screen_is_named_and_declares_its_menus_actions() {
+    let c = two_packs();
+    let s = LanguageScreen::new(&c).with_help("log.help");
+    assert_eq!(s.name(), "language");
+    let actions = s.actions().unwrap_or_default();
+    for action in [Action::CursorUp, CursorDown, Confirm, Cancel] {
+        assert!(actions.contains(&action), "{actions:?}");
+    }
+    let found = s.as_any().and_then(|any| any.downcast_ref::<List>());
+    assert!(found.is_some());
+    let debug = format!("{s:?}");
+    assert!(
+        debug.contains("LanguageScreen") && debug.contains("log.help"),
+        "{debug}"
+    );
+}
+
 #[test]
 fn language_screen_snapshot() {
     let mut c = two_packs();

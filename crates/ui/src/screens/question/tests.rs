@@ -97,7 +97,28 @@ fn a_list_too_long_for_the_screen_scrolls() {
     s.draw(&c, &mut buf);
     let text = buf.to_snapshot(&c.palette);
     assert!(text.contains('▼'), "{text}");
+    // All but the title and help rows, their gaps and the border.
+    let rows = text.lines().filter(|line| line.contains("│ Yes")).count();
+    assert_eq!(rows, 26, "{text}");
     assert!(text.contains("Paused") && text.contains("back"), "{text}");
+}
+
+/// What the engine and a test's tools know the screen by.
+#[test]
+fn the_screen_is_named_and_declares_its_menus_actions() {
+    let s = question().with_help("log.help");
+    assert_eq!(s.name(), "question");
+    let actions = s.actions().unwrap_or_default();
+    for action in [Action::CursorUp, CursorDown, Confirm, Cancel] {
+        assert!(actions.contains(&action), "{actions:?}");
+    }
+    let found = s.as_any().and_then(|any| any.downcast_ref::<Question>());
+    assert!(found.is_some());
+    let debug = format!("{s:?}");
+    assert!(
+        debug.contains("pause.title") && debug.contains("log.help"),
+        "{debug}"
+    );
 }
 
 #[test]
