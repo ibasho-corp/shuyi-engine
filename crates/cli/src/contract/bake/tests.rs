@@ -422,6 +422,15 @@ fn a_content_root_is_baked_by_the_tool_program_built_with_it() {
             "--json",
         ]
     );
+    // The project's own profile gives way to it: cargo takes one.
+    let named = GameProgram {
+        profile: Some("bots".to_owned()),
+        ..program.clone()
+    };
+    assert_eq!(
+        content_cargo_args(&named, &input, &out),
+        content_cargo_args(&program, &input, &out)
+    );
     // A check of a pack through it is the same, with `--check`.
     let check = BakeInput {
         check: true,

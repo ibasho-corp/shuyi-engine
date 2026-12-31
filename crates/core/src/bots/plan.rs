@@ -184,6 +184,7 @@ impl<O, E> TurnPlan<O, E> {
                 playing: true,
             })
             .collect();
+        self.checking.made(rules.turn());
         PlanSearch {
             root: rules.clone(),
             side,

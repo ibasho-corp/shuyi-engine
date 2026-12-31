@@ -121,7 +121,7 @@ ticket.
 ## Completion notes
 
 - **Measured first** (step 1), on Hello, Grid: the grid template has no
-  bots. In an optimized build, listing and comparing the copies' commands
+  planning bot. In an optimized build, listing and comparing the copies' commands
   was 5–6 % of a rollout decision (271 decisions, five rounds each of 8
   candidates on 4 copies and 4 on 8). Its autobalance (50 tries, quick
   runs of 10) plays 310 tries in place of 360 on one thread, 14 % fewer,
@@ -136,8 +136,8 @@ ticket.
   or over never could have won. `shuyi autobalance` calls it through
   `TunableStage::search_beating`, which plays whole runs for a game's own
   stage that doesn't override it. A dropped run is still one evaluation.
-- **`game.profile`** in `shuyi.ron`. `bench` keeps its own profile: cargo
-  takes one.
+- **`game.profile`** in `shuyi.ron`. `bench` and a bake of a content root
+  keep their own profile: cargo takes one.
 - Deviation: with more threads than an entrant has tries, the next
   cheapest entrants play at the same time, so no core idles. They are
   judged one after another and those past the one that settled it are left

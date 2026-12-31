@@ -668,11 +668,7 @@ impl Built {
 /// Cargo's arguments that build `program` with bench's own profile, in
 /// place of the one the project names: cargo takes one.
 fn build_args(program: &GameProgram) -> Vec<String> {
-    let program = GameProgram {
-        profile: None,
-        ..program.clone()
-    };
-    let mut args = program.cargo_build_args();
+    let mut args = program.without_profile().cargo_build_args();
     let profile = [
         "--profile".to_owned(),
         PROFILE.to_owned(),

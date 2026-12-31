@@ -3,6 +3,7 @@
 //! ones are spared where they can't change the answer.
 
 use std::cmp::Ordering;
+use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::time::Duration;
 
@@ -73,7 +74,8 @@ impl<'a> Runner<'a> {
     }
 
     /// `tries` of each entrant by `one`: all of them, or with `beat`, only
-    /// until those that played are that far from their bands.
+    /// until those that played are that far from their bands (all of them
+    /// still if two entrants share a name).
     pub(super) fn run(
         &mut self,
         tries: &Tries,
@@ -81,8 +83,8 @@ impl<'a> Runner<'a> {
         beat: Option<u64>,
     ) -> Result<Ran, String> {
         match beat {
-            Some(beat) => self.against(tries, one, beat),
-            None => self.whole(tries, one),
+            Some(beat) if self.told_apart() => self.against(tries, one, beat),
+            _ => self.whole(tries, one),
         }
     }
 
@@ -156,7 +158,7 @@ impl<'a> Runner<'a> {
         let checks: Vec<Check> = (self.checks.iter())
             .filter(|check| {
                 let mut names = check.entrants().into_iter();
-                names.all(|name| self.first(name).is_some_and(|at| parts[at].is_some()))
+                names.all(|name| self.named(name).is_some_and(|at| parts[at].is_some()))
             })
             .cloned()
             .collect();
@@ -175,8 +177,15 @@ impl<'a> Runner<'a> {
         &self.entrants[self.chosen[at]].0
     }
 
-    /// The first of the chosen named `name`, whom a check of it judges.
-    fn first(&self, name: &str) -> Option<usize> {
+    /// Whether no two of the chosen share a name: [`judge`] takes the tries
+    /// of those who do together, so one's alone say nothing of their rate.
+    fn told_apart(&self) -> bool {
+        let names: BTreeSet<&str> = (0..self.chosen.len()).map(|at| self.name(at)).collect();
+        names.len() == self.chosen.len()
+    }
+
+    /// The one of the chosen named `name`.
+    fn named(&self, name: &str) -> Option<usize> {
         (0..self.chosen.len()).find(|&at| self.name(at) == name)
     }
 
@@ -186,7 +195,7 @@ impl<'a> Runner<'a> {
     fn alone(&self, at: usize, kept: Vec<Tried>) -> Result<PlaytestReport, String> {
         let own: Vec<Check> = (self.checks.iter())
             .filter(|check| match check {
-                Check::Rate { entrant, .. } => self.first(entrant) == Some(at),
+                Check::Rate { entrant, .. } => self.named(entrant) == Some(at),
                 _ => false,
             })
             .cloned()

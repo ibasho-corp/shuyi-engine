@@ -346,8 +346,9 @@ where
 
     /// A playout of `candidate` on `seed`: a copy from `determinize`,
     /// checked if this decision checks, with its candidate applied.
-    fn start(&self, candidate: usize, seed: u64) -> Playing<R> {
+    fn start(&mut self, candidate: usize, seed: u64) -> Playing<R> {
         let mut copy = checked_copy(&self.root, self.side, self.legal.as_deref(), seed);
+        self.bot.checking.made(self.root.turn());
         apply_candidate(&mut copy, &self.candidates[candidate], candidate, seed);
         let mut playing = Playing {
             candidate,
@@ -431,7 +432,7 @@ pub(super) fn draw_seeds(rng: &mut SimRng, samples: u32) -> Vec<u64> {
 pub(super) struct Checking {
     /// Whether every decision checks.
     pub(super) every: bool,
-    /// The turn of the bot's last decision.
+    /// The turn of the bot's last decision that made a copy.
     last: Option<u32>,
 }
 
@@ -442,12 +443,16 @@ impl Checking {
         last: None,
     };
 
-    /// Whether the decision at `turn`, which it notes, checks its copies.
-    /// A turn before the last one's is another game's.
-    pub(super) fn due(&mut self, turn: u32) -> bool {
-        let first = self.last.is_none_or(|last| turn < last);
+    /// Whether a decision at `turn` checks its copies. A turn before the
+    /// last one's is another game's.
+    pub(super) fn due(&self, turn: u32) -> bool {
+        self.every || self.last.is_none_or(|last| turn < last)
+    }
+
+    /// Notes that the decision at `turn` made a copy, checked if it was
+    /// due: a search dropped before its first leaves the check due.
+    pub(super) fn made(&mut self, turn: u32) {
         self.last = Some(turn);
-        self.every || first
     }
 }
 

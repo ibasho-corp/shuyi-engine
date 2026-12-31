@@ -426,7 +426,8 @@ pub struct GameProgram {
     pub workspace: Option<String>,
     /// The cargo profile it is built with, one of the workspace's
     /// `Cargo.toml` (`"release"`, or one of its own), for its bots to play
-    /// at speed; cargo's own, `dev`, with None. `bench` keeps its own.
+    /// at speed; cargo's own, `dev`, with None. `bench` and a bake of a
+    /// content root build it with their own.
     pub profile: Option<String>,
 }
 
@@ -445,6 +446,15 @@ impl GameProgram {
     /// it, so that run has nothing left to compile.
     pub fn cargo_build_args(&self) -> Vec<String> {
         self.selected(&["build"])
+    }
+
+    /// It without the project's profile, for a command that builds it with
+    /// a profile of its own: cargo takes one.
+    pub(crate) fn without_profile(&self) -> Self {
+        Self {
+            profile: None,
+            ..self.clone()
+        }
     }
 
     /// `first`, then the arguments that pick the program and its

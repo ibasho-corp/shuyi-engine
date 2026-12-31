@@ -92,6 +92,18 @@ fn the_cheapest_play_first_and_the_rest_not_at_all_once_the_distance_is_reached(
 }
 
 #[test]
+fn entrants_that_share_a_name_all_play_as_their_tries_are_judged_together() {
+    // The first wins every try and the second none: each is 50 % from the
+    // band, and the two together are in it.
+    let entrants = ["a", "a"].map(|name| (name.to_owned(), None));
+    let checks = [wins("a", 50, 50)];
+    let mut runner = Runner::new(&entrants, &[0, 1], &checks, 1);
+    let one = |e: usize, seed: u64, _: u32| Ok(try_of(e, seed, [0, 10][e]));
+    let ran = runner.run(&Tries::new(10), &one, Some(1)).unwrap();
+    assert_eq!((distance(&ran.report), ran.tries), (0, 20));
+}
+
+#[test]
 fn the_last_entrant_can_be_the_one_that_drops_a_setting() {
     let checks = [wins("a", 0, 100), wins("b", 0, 100), wins("c", 100, 100)];
     let (ran, _) = against(&checks, 1, 1, [0, 5, 0]);

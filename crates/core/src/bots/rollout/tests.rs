@@ -429,6 +429,16 @@ fn a_release_builds_first_decision_checks_the_commands() {
 
 #[test]
 #[should_panic(expected = "determinize changed the commands at the root")]
+fn a_search_dropped_before_its_first_copy_leaves_the_check_to_the_next() {
+    let mut bot = nim_bot(1, 1, Horizon::Sides(2), 0);
+    bot.checking.every = false;
+    let lying = Nim::lying(2, Lie::Pile);
+    assert_eq!(bot.search(&lying).advance(0), None);
+    bot.choose(&lying);
+}
+
+#[test]
+#[should_panic(expected = "determinize changed the commands at the root")]
 fn a_debug_builds_later_decisions_check_the_commands() {
     decided_once(true).choose(&Nim::lying(2, Lie::Pile));
 }
@@ -444,13 +454,20 @@ fn a_games_first_decision_is_told_by_its_turn() {
         every: false,
         ..Checking::BUILD
     };
-    let due = [3, 3, 5, 2, 2].map(|turn| release.due(turn));
+    let due = [3, 3, 5, 2, 2].map(|turn| {
+        let due = release.due(turn);
+        release.made(turn);
+        due
+    });
     assert_eq!(due, [true, false, false, true, false]);
     let mut debug = Checking {
         every: true,
         ..Checking::BUILD
     };
-    assert!([3, 3, 5].into_iter().all(|turn| debug.due(turn)));
+    assert!([3, 3, 5].into_iter().all(|turn| {
+        debug.made(turn);
+        debug.due(turn)
+    }));
 }
 
 #[test]
