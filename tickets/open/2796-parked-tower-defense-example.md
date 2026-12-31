@@ -14,6 +14,8 @@ completed:
 
 # 2796 — A tower-defense example on the grid
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.5): placed in this release by the split Nick agreed to, and **still held**: it starts when D-2026-12-16.3 lets genre work start, or when Nick says yes to it.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
