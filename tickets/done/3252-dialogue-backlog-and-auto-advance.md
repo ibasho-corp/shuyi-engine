@@ -191,6 +191,8 @@ Deviations:
   `coming_lines` names it once.
 - `TextBox::is_last_page` is new: `AutoInput::last_page` needs it, and a
   screen could only turn a copy of the box to find out.
+- The book's chapter was at its cap of words, so its voice and preview
+  sections are shorter, by about as many as the new one takes.
 - The dialogue preview loads no voices, so it is unchanged (step 4).
 
 Read the game's `auto_advance.rs`, `dialogue/history/tests.rs` and
@@ -203,4 +205,4 @@ Game: game#1413
 
 Follow-ups: none
 
-Coordinated: no message sent, as the course's conductor asked; 3811, 4132 and 4162 also change `games-and-screens.md` or `crates/ui`, in other sections, and whoever lands second merges
+Coordinated: no message sent, as the course's conductor asked; 3811 and 4132 landed first and are merged here; 4162 changes `games-and-screens.md` and `crates/ui` in other places, and whoever lands second merges
