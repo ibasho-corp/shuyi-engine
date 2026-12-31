@@ -1075,7 +1075,8 @@ mod tests {
         for (scale, drawn) in [("fit", Scale::Fit), ("integer", Scale::Integer)] {
             let same = drawn_at(&web(scale), drawn);
             assert!(same.ok, "{:?}", same.result);
-            assert!(same.result.unwrap().targets[0].problems.is_empty());
+            let found = &same.result.unwrap().targets[0].problems;
+            assert_eq!(found, &[] as &[target::TargetProblem; 0]);
             assert!(!same.limits.iter().any(|l| l.contains("isn't compared")));
         }
         for (here, draws, drawn) in [

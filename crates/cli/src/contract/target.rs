@@ -396,14 +396,14 @@ pub fn game_scale(
                     == scale_on(drawn, setting.frame, &space)
             });
     (!same).then(|| {
-        let (here, draws) = (scale_name(setting.scale), scale_name(drawn));
+        let (here, game) = (scale_name(setting.scale), scale_name(drawn));
         TargetProblem::display(
             Level::Error,
             TargetCheck::Fits,
             format!("targets.\"{id}\".scale"),
             format!(
-                "`{here}` here, but the game draws `{draws}` by default \
-                 (`GameSettings::DEFAULT_SCALE`, or `BasicGame::scale`): write `{draws}` here in \
+                "`{here}` here, but the game draws `{game}` by default \
+                 (`GameSettings::DEFAULT_SCALE`, or `BasicGame::scale`): write `{game}` here in \
                  {FILE}, or make the game's `{here}`"
             ),
         )
