@@ -75,7 +75,7 @@ None.
 - Q1 [fact] Is 3067's clock there? | default: yes, done | settled by doc: `tickets/done/3067-*`
 - Q2 [technical] Is `advance` public, so a new method is needed? | default: yes, add one beside it | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] (needs Q1) Does the frame after `Resume` also report `LateFrame`? | default: no | settled by agent: Scope, *Settled by the cold read*
-- Q4 [technical] What web gap counts as `LateFrame` while 3043 is open? | default: any frame past `MAX_STEPS` steps | settled by agent: Scope, *Settled by the cold read*
+- Q4 [technical] What web gap counts as `LateFrame`? | default: any frame past `MAX_STEPS` steps | settled by agent: Scope, *Settled by the cold read*
 - Q5 [fact] How is `Away` written in a record? | default: an additive optional field | settled by agent: Scope, *Settled by the cold read*
 - Q6 [technical] What are the `away` step's unit and the refusal's code? | default: whole seconds; the next free `SH` code | settled by agent: Scope, *Settled by the cold read*
 
@@ -113,11 +113,10 @@ None.
   own total, once, nested covers included. It is worked out from the
   recorded `Away` facts and the stack, so a session record needs no more
   for it.
-- **Either order with 3043:** if 3043 is done, its web `Suspend`/`Resume`
-  pair (a hidden tab) feeds `Suspended`; if not, a frame gap seen after
-  `FocusGained` on the web counts as `LateFrame`, and nothing more is
-  needed when 3043 lands (its pair then reaches the `Suspended` arm on
-  its own).
+- **From 3043 (done):** a hidden web tab sends `Suspend` and `Resume`,
+  which feed `Suspended`. A test shows a hidden tab gives one `Away` with
+  that cause and no `LateFrame`, in each order of the focus events beside
+  them.
 - **Either order with 3068:** if 3068 is done, the web's frame clock is
   `performance.now()`, which may not count a sleep, so the backend
   answers the time slept there too, from the change in `Date.now()`; if
@@ -127,10 +126,12 @@ None.
   `Suspend` gives one `Away`, tested on the backend's own gap rule; if
   not, nothing to do (`App` already reports a bare `Resume` when 3012
   lands).
-- **Either order with 2794:** if 2794 is done, the docs page "Time the
-  game missed" covers both facts (`AwayFor` at load, `Away` while
-  running) and 2794's example adds `Away` to its gains; if not,
-  nothing to do (2794 links this page and uses `Away` when it lands).
+- **From 2794 (done):** `AwayFor` at a load is in the book's *The time
+  away* (`site/content/learn/book/saves-and-settings.md`, ADR-0275). The
+  docs page "Time the game missed" covers both facts (`AwayFor` at load,
+  `Away` while running), and the two link each other.
+- **Either order with 2798:** if 2798 is done, its example adds `Away` to
+  its gains; if not, nothing to do (2798 uses `Away` when it lands).
 - Session records: the `Away` value is written in the frame's record
   (`crates/app/src/sessions*`), so a replay hands the game the same
   fact. A replay never reads the clock.
@@ -144,7 +145,7 @@ None.
   - 3067 is done: `App` reads the pacer's clock, and this measures from it, plus the time slept.
   - `TickClock::advance` is public: add a method beside it that also returns the dropped remainder, and keep `advance` as it is (ADR-0038).
   - The `Resume` arm restarts the clock, so the first frame after it reports no `LateFrame`: the suspended time is reported once, as `Suspended`.
-  - With 3043 open, a web frame whose elapsed time passes `MAX_STEPS` steps after `FocusGained` counts as `LateFrame`, with no other threshold.
+  - A web frame whose elapsed time passes `MAX_STEPS` steps after `FocusGained` counts as `LateFrame`, with no other threshold.
   - `Away` is an optional field of a frame's record, additive, read as absent from older records.
   - The plans' `away` takes whole seconds; the live link refuses it with the next free `SH` code, in `crates/cli/src/contract/codes.rs` with its page in `crates/cli/errors/`.
 

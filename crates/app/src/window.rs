@@ -18,6 +18,7 @@ use macroquad::window::Conf;
 use serde::{Deserialize, Serialize};
 use shuyi_platform::{Frame, Millis, Show};
 use shuyi_ui::input::CursorShape;
+use shuyi_ui::{PlatformFacts, WindowMode};
 
 use crate::Window;
 
@@ -129,18 +130,74 @@ const fn sample_count(macos: bool) -> i32 {
     if macos { 1 } else { 0 }
 }
 
+/// What a window with no record of the last time may do with its game's
+/// wish to fill the screen ([`Window::fullscreen`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unrecorded {
+    /// It opens as asked.
+    AsAsked,
+    /// It stays a window: under X11 miniquad can't leave fullscreen again.
+    Linux,
+    /// It stays a window: on the web, in a capture run and for the engine's
+    /// own programs.
+    Windowed,
+}
+
+impl Unrecorded {
+    /// What a window that keeps a record does on this system.
+    pub(crate) const fn here() -> Self {
+        Self::on(cfg!(target_os = "linux"))
+    }
+
+    /// The same, for Linux or not.
+    const fn on(linux: bool) -> Self {
+        if linux { Self::Linux } else { Self::AsAsked }
+    }
+}
+
+/// What to log where `window` asked to fill the screen, having no record,
+/// and `first` kept it a window.
+pub(crate) fn kept_windowed(
+    window: &Window,
+    first: Unrecorded,
+    opened: &Opened,
+) -> Option<&'static str> {
+    (window.fullscreen && first == Unrecorded::Linux && opened.record.is_none()).then_some(
+        // check-text: not player text (a line for the log)
+        "it stays a window: Linux can't leave fullscreen again",
+    )
+}
+
+/// `facts` with the mode the window `opened` in, which the Fullscreen setting
+/// starts at.
+pub(crate) fn facts_of(facts: PlatformFacts, opened: &Opened) -> PlatformFacts {
+    facts.with_window_mode(if opened.fullscreen {
+        WindowMode::Fullscreen
+    } else {
+        WindowMode::Windowed
+    })
+}
+
 /// The settings macroquad opens `window` with, as the record `record` (its
 /// text, if there is one) left it, and the warning if it is ignored: at the
-/// record's size and in its mode, else at `window`'s size, windowed.
-pub(crate) fn conf_from(window: &Window, record: Option<&str>) -> (Conf, Option<String>) {
+/// record's size and in its mode, else at `window`'s size, windowed or, as
+/// `window` asks and `first` allows, filling the screen.
+pub(crate) fn conf_from(
+    window: &Window,
+    record: Option<&str>,
+    first: Unrecorded,
+) -> (Conf, Option<String>) {
     let (read, warning) = match record.map(Record::read) {
         Some(Ok(read)) => (Some(read), None),
         Some(Err(warning)) => (None, Some(warning)),
         None => (None, None),
     };
-    let ((width, height), fullscreen) = read.map_or(((window.width, window.height), false), |r| {
-        (r.clamped_size(), r.fullscreen)
-    });
+    let unrecorded = (
+        (window.width, window.height),
+        window.fullscreen && first == Unrecorded::AsAsked,
+    );
+    let ((width, height), fullscreen) =
+        read.map_or(unrecorded, |r| (r.clamped_size(), r.fullscreen));
     let conf = Conf {
         window_title: window.title.to_owned(),
         window_width: width,
@@ -174,6 +231,8 @@ pub(crate) struct Opened {
     pub record: Option<Record>,
     /// Why a record was ignored.
     pub warning: Option<String>,
+    /// What to log at the debug level ([`kept_windowed`]).
+    pub note: Option<&'static str>,
     /// Whether the record is kept: on native, outside a capture run.
     pub kept: bool,
 }
@@ -187,6 +246,7 @@ impl Opened {
             windowed: (conf.window_width, conf.window_height),
             record: record.and_then(|text| Record::read(text).ok()),
             warning,
+            note: None,
             kept: true,
         }
     }
@@ -480,7 +540,7 @@ mod tests {
     /// What `conf_from` opens `WINDOW` at: its size and mode, and the
     /// warning.
     fn opens(record: Option<&str>) -> ((i32, i32), bool, Option<String>) {
-        let (conf, warning) = conf_from(&WINDOW, record);
+        let (conf, warning) = conf_from(&WINDOW, record, Unrecorded::AsAsked);
         (
             (conf.window_width, conf.window_height),
             conf.fullscreen,
@@ -491,9 +551,66 @@ mod tests {
     #[test]
     fn with_no_record_the_window_opens_at_the_games_size_windowed() {
         assert_eq!(opens(None), ((784, 784), false, None));
-        let (conf, _) = conf_from(&WINDOW, None);
+        let (conf, _) = conf_from(&WINDOW, None, Unrecorded::AsAsked);
         assert_eq!(conf.window_title, "A game");
         assert!(conf.window_resizable && conf.high_dpi);
+    }
+
+    const FILLING: Window = WINDOW.with_fullscreen(true);
+
+    /// What `conf_from` opens [`FILLING`] at, on `first`'s system.
+    fn filling(record: Option<&str>, first: Unrecorded) -> (bool, Option<String>) {
+        let (conf, warning) = conf_from(&FILLING, record, first);
+        assert_eq!((conf.window_width, conf.window_height), (784, 784));
+        (conf.fullscreen, warning)
+    }
+
+    #[test]
+    fn a_window_that_asks_to_fill_the_screen_does_so_with_no_record() {
+        assert_eq!([WINDOW, FILLING].map(|w| w.fullscreen), [false, true]);
+        assert_eq!(filling(None, Unrecorded::AsAsked), (true, None));
+        assert_eq!(filling(None, Unrecorded::Linux), (false, None));
+        assert_eq!(filling(None, Unrecorded::Windowed), (false, None));
+        let (fullscreen, warning) = filling(Some("damaged"), Unrecorded::AsAsked);
+        assert!(fullscreen && warning.is_some());
+        let windowed = Record::new((784, 784), false).to_text();
+        let as_left = filling(Some(&windowed), Unrecorded::AsAsked);
+        assert_eq!(as_left, (false, None));
+    }
+
+    #[test]
+    fn only_linux_is_kept_a_window_and_the_log_says_so() {
+        assert_eq!(Unrecorded::on(true), Unrecorded::Linux);
+        assert_eq!(Unrecorded::on(false), Unrecorded::AsAsked);
+        assert_eq!(
+            Unrecorded::here(),
+            Unrecorded::on(cfg!(target_os = "linux"))
+        );
+        let note = |window: &Window, first, record: Option<&str>| {
+            let (conf, _) = conf_from(window, record, first);
+            kept_windowed(window, first, &Opened::new(&conf, record, None))
+        };
+        assert!(note(&FILLING, Unrecorded::Linux, None).is_some());
+        assert!(note(&FILLING, Unrecorded::Linux, Some("damaged")).is_some());
+        assert_eq!(note(&WINDOW, Unrecorded::Linux, None), None);
+        assert_eq!(note(&FILLING, Unrecorded::AsAsked, None), None);
+        let record = Record::new((784, 784), false).to_text();
+        assert_eq!(note(&FILLING, Unrecorded::Linux, Some(&record)), None);
+    }
+
+    #[test]
+    fn a_first_fullscreen_start_says_so_to_the_game_and_comes_back_at_its_size() {
+        let (conf, _) = conf_from(&FILLING, None, Unrecorded::AsAsked);
+        let opened = Opened::new(&conf, None, None);
+        let facts = facts_of(PlatformFacts::default(), &opened);
+        assert_eq!(facts.window_mode, WindowMode::Fullscreen);
+        assert_eq!(WindowMemory::new(&opened).windowed(), (784, 784));
+        // Centred in the screen, on Windows.
+        let at = Place::default().leaving((784, 784), (1384, 984));
+        assert_eq!(at, (300, 100));
+        let plain = Opened::unkept(&conf_from(&WINDOW, None, Unrecorded::AsAsked).0);
+        let facts = facts_of(PlatformFacts::default(), &plain);
+        assert_eq!(facts.window_mode, WindowMode::Windowed);
     }
 
     #[test]
@@ -502,7 +619,7 @@ mod tests {
         // other system is asked for 0 (ticket 4166).
         assert_eq!(sample_count(true), 1);
         assert_eq!(sample_count(false), 0);
-        let (conf, _) = conf_from(&WINDOW, None);
+        let (conf, _) = conf_from(&WINDOW, None, Unrecorded::AsAsked);
         assert_eq!(conf.sample_count, sample_count(cfg!(target_os = "macos")));
     }
 
@@ -518,7 +635,7 @@ mod tests {
         );
         assert_eq!((DRAW_CALL_VERTICES - 4).div_ceil(4), 1023);
         assert_eq!((DRAW_CALL_INDICES - 6).div_ceil(6), 1023);
-        let (conf, _) = conf_from(&WINDOW, None);
+        let (conf, _) = conf_from(&WINDOW, None, Unrecorded::AsAsked);
         let wrapped = macroquad_conf(conf);
         assert_eq!(wrapped.draw_call_vertex_capacity, DRAW_CALL_VERTICES);
         assert_eq!(wrapped.draw_call_index_capacity, DRAW_CALL_INDICES);
@@ -563,12 +680,12 @@ mod tests {
     #[test]
     fn what_opened_keeps_the_good_record_it_read() {
         let text = "(version: 1, width: 1000, height: 700, fullscreen: true)";
-        let (conf, warning) = conf_from(&WINDOW, Some(text));
+        let (conf, warning) = conf_from(&WINDOW, Some(text), Unrecorded::AsAsked);
         let opened = Opened::new(&conf, Some(text), warning);
         assert_eq!(opened.record, Some(Record::new((1000, 700), true)));
         assert!(opened.fullscreen && opened.kept);
         assert_eq!(opened.windowed, (1000, 700));
-        let (conf, warning) = conf_from(&WINDOW, Some("broken"));
+        let (conf, warning) = conf_from(&WINDOW, Some("broken"), Unrecorded::AsAsked);
         let opened = Opened::new(&conf, Some("broken"), warning);
         assert_eq!(opened.record, None);
         assert!(opened.warning.is_some());
@@ -582,7 +699,7 @@ mod tests {
 
     /// The memory of a window opened windowed at 784 × 784 with no record.
     fn memory() -> WindowMemory {
-        let (conf, _) = conf_from(&WINDOW, None);
+        let (conf, _) = conf_from(&WINDOW, None, Unrecorded::AsAsked);
         WindowMemory::new(&Opened::new(&conf, None, None))
     }
 
@@ -610,7 +727,7 @@ mod tests {
     #[test]
     fn the_record_read_at_start_is_not_written_again() {
         let text = "(version: 1, width: 1000, height: 700, fullscreen: false)";
-        let (conf, warning) = conf_from(&WINDOW, Some(text));
+        let (conf, warning) = conf_from(&WINDOW, Some(text), Unrecorded::AsAsked);
         let mut memory = WindowMemory::new(&Opened::new(&conf, Some(text), warning));
         memory.see(at(0), (1000, 700), false);
         assert_eq!(memory.see(at(2000), (1000, 700), false), None);
@@ -638,7 +755,7 @@ mod tests {
 
     #[test]
     fn a_record_that_is_not_kept_is_never_written() {
-        let (conf, _) = conf_from(&WINDOW, None);
+        let (conf, _) = conf_from(&WINDOW, None, Unrecorded::AsAsked);
         let mut memory = WindowMemory::new(&Opened::unkept(&conf));
         memory.see(at(0), (1000, 700), false);
         assert_eq!(memory.see(at(1000), (1000, 700), false), None);

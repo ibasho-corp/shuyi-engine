@@ -76,9 +76,9 @@ None.
 is done, a test shows it called for this event; if not, nothing to do
 (4160 calls it for every `QuitRequested`).
 
-**Either order with 4632** (the log says how a run ended): if 4632 is done,
-add "the system ended the session" as a cause of its last line; if not,
-nothing to do (4632 adds it).
+**From 4632 (done):** add "the system ended the session" as a cause of the
+log's last line: a variant of `shuyi_platform::QuitCause` (or of the app's
+`log_sink::End` if `App` doesn't hear of it) with its words there.
 
 **Out (do not do):**
 - Holding or cancelling a shutdown, or a message on Windows' "this app is
@@ -89,7 +89,7 @@ nothing to do (4632 adds it).
   cancels the close to let it (`quit_requested_event`), so miniquad answers
   `NSTerminateCancel` and macOS probably stops the logout too. Nothing is
   lost. If a Mac shows it, that is a bug ticket of its own.
-- The web's closing tab (3043), and a console's or phone's suspend.
+- The web's closing tab (3043, done), and a console's or phone's suspend.
 - The winit backend: 3327 hands its events over.
 
 **Estimated size:** about 550 lines (code 260, tests 210, docs 80).

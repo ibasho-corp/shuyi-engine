@@ -30,3 +30,6 @@ disallowed-methods = [
     { path = "std::net::TcpStream::set_read_timeout", reason = "on Windows a read that times out can lose what arrives as it ends: poll a socket with a non-blocking read, and time out only a read that is the last (ticket 4224)" },
     { path = "std::net::UdpSocket::set_read_timeout", reason = "on Windows a read that times out can lose what arrives as it ends: poll a socket with a non-blocking read, and time out only a read that is the last (ticket 4224)" },
 ]
+
+# A `RowRef` as a key: its order, equality and hash read its id alone.
+ignore-interior-mutability = ["..", "shuyi_assets::table::RowRef"]

@@ -59,16 +59,12 @@ pub fn option_rows(_: &HelloCtx) -> Vec<OptionRow<Hello>> {
     vec![
         OptionRow::text_speed(),
         OptionRow::frame_cap(),
-        OptionRow::new(
+        OptionRow::show_frame_rate(),
+        OptionRow::<Hello>::choice(
             "options.row.look",
-            RowValue::choice(
-                |_| MapLook::ALL.iter().map(|&(_, key)| key).collect(),
-                |ctx| ctx.settings().game.look.index(),
-                |ctx, i| {
-                    let look = MapLook::ALL.get(i).map_or(MapLook::Glyphs, |&(l, _)| l);
-                    ctx.preview_settings(|s| s.game.look = look)
-                },
-            ),
+            &MapLook::ALL,
+            |ctx| ctx.settings().game.look,
+            |ctx, look| ctx.preview_settings(|s| s.game.look = look),
         ),
         OptionRow::scale(),
         OptionRow::new(

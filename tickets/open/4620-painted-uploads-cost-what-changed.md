@@ -81,8 +81,9 @@ change. If not, nothing to do (3341 counts what is handed to the upload).
 next upload of each picture a whole one. If not, nothing to do (3229
 clears the entries, and a picture with no entry is uploaded whole).
 
-**Either order with 4185:** if 4185 is done, `Uploaded` already has the
-frame number step 6 needs. If not, add it here (4185 then uses it).
+**From 4185 (done):** `Uploaded` has the frame number step 6 needs: `drawn`,
+the frame it was last drawn in. No painted texture is remembered outside
+the map, so dropping an entry is enough.
 
 ## Implementation steps
 

@@ -216,6 +216,11 @@ players keep after a patch.
   saved form of the game's own gets a `VERSION`, fixtures and a test that
   runs `check_saved_forms`. No part of the template has a settings file,
   so nothing else there changes.
+- **From 3254 (done):** `bundle::engine_checks`
+  (`crates/ui/src/storage/bundle/engine.rs`) refuses a settings record
+  whose `version` is past `SETTINGS_RECORD_VERSION` (1) and reads one
+  with none. The `()` form's `VERSION` here is what that constant follows,
+  and the key bindings' check reads `PlayerKeys` itself.
 - **From 4161 (done):** the engine writes its own settings for every game
   (ADR-0268, `crates/ui/src/settings/saved.rs`): the version, the fixtures
   and `Migrate` are on that one form, and a game's own part (`game`) keeps
@@ -269,12 +274,15 @@ players keep after a patch.
   form), written from `LangCode::as_str` and read with
   `language_from_text`: it is in version 1 of each form here, and in
   the `()` form's version 0. A missing `language` reads as `None`.
-- **Either order with the settings fields of 3240, 2340, 3043 and 4630,
+- **Either order with the settings fields of 3240, 2340, 4645 and 4630,
   and of the parked 2323, 2404 and 2408:** one that
   lands first is in version 1 of each form here, and in the `()`
   form's version 0. One that lands after raises the `VERSION` of each
   versioned form it changes and adds a fixture; the guard's failure
   says how.
+- **From 4630 (done):** `Settings::show_frame_rate` is a field of the
+  engine's one settings record (`crates/ui/src/settings/saved.rs`), so it
+  is in version 1. A record without it reads it off.
 - **Either order with 2747 and 2767** (both parked): if one is done,
   its saved form (2747's roster in `shuyi_rpg::roster`, 2767's `Meta`
   in `shuyi_core::meta`) joins the engine's own records here: it

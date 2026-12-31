@@ -89,7 +89,11 @@ None.
   `Breaking:` lines.
 
 **Out (do not do):**
-- 2371's one-bit `WidgetLook` and 3230's widget contract: theirs.
+- 2371's `WidgetLook` (done; `ask::glyph::look` and `menu::glyph::look`
+  are made from it) and 3230's widget contract: theirs.
+- **Either order with 4646:** if 4646 is done, the name entry's look is
+  made from `WidgetLook` too; if not, nothing to do (4646 gives the look
+  to the painters this ticket leaves).
 - A look chosen by `PanelKind`, and a `Ctx::look(kind)`.
 - Any change to how a panel looks: no snapshot may change.
 

@@ -115,9 +115,8 @@ None.
 - **Either order with 3802:** if 3802 is done, add its tune kind to the
   completeness list and the snapshot; if not, nothing to do (3802 adds
   its kind to the list when it lands).
-- **Either order with 3848:** if 3848 is done, use the newtype it wrote
-  for its rows' places as `Lines<T>`; if not, nothing to do (3848 uses
-  `Lines<T>` for them).
+- **From 3848 (done):** `Lines<T>` is written, private to the crate
+  (`crates/assets/src/lines.rs`): use it here.
 
 **Out (do not do):**
 - Letting a short-path game bake its own kinds (3849 does it).

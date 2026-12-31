@@ -2,7 +2,7 @@
 id: "3011"
 title: "Playdate on the device: run the bench scenarios on Rev A or Rev B hardware, record frame times and memory, and calibrate the playdate budgets"
 type: research
-milestone: After MVP
+milestone: "Engine: Playdate"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
@@ -12,6 +12,8 @@ completed:
 ---
 
 # 3011 — Playdate on the device
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

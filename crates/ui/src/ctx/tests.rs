@@ -653,6 +653,40 @@ fn change_settings_cant_change_the_layout() {
     assert!(!c.preview_settings(|s| *s = Settings::default().with_layout(RIGHT_HANDED)));
 }
 
+/// A launch over `storage` whose window opened filling the screen.
+fn launch_fullscreen(storage: impl Storage + 'static) -> ToyCtx {
+    let mut ctx = first_launch();
+    ctx.platform = PlatformFacts::default().with_window_mode(crate::WindowMode::Fullscreen);
+    ctx.with_storage(Box::new(storage))
+}
+
+#[test]
+fn the_fullscreen_setting_starts_as_the_window_opened_and_one_toggle_turns_it_off() {
+    let mut c = launch_fullscreen(MemoryStorage::new());
+    assert!(c.settings().fullscreen);
+    c.change_settings(|s| s.fullscreen = !s.fullscreen).unwrap();
+    assert!(!c.settings().fullscreen);
+    assert!(!launch(MemoryStorage::new()).settings().fullscreen);
+    assert!(launch_fullscreen(failing()).settings().fullscreen);
+}
+
+#[test]
+fn a_saved_fullscreen_setting_wins_over_the_mode_the_window_opened_in() {
+    for (saved, fullscreen) in [
+        ("(fullscreen:false)", false),
+        ("(fullscreen:true)", true),
+        ("(voices:false)", true),
+        ("nonsense", true),
+    ] {
+        let mut storage = MemoryStorage::new();
+        storage
+            .write(&ProfileId::FIRST.key(SETTINGS_KEY), saved)
+            .unwrap();
+        let c = launch_fullscreen(storage);
+        assert_eq!(c.settings().fullscreen, fullscreen, "{saved}");
+    }
+}
+
 #[test]
 fn unreadable_settings_give_the_defaults_and_a_warning() {
     let mut storage = MemoryStorage::new();
@@ -958,8 +992,9 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     let found = bare.keys_before_profiles();
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(bare.old_layout_key(), None);
-    // It takes a controller: a game says when it doesn't.
+    // It takes a controller and a pointer: a game says when it doesn't.
     assert!(bare.takes_controller());
+    assert!(bare.takes_pointer());
     // No fonts, and the same empty table every time: nothing is made.
     assert_eq!(bare.fonts(), &FontTable::new());
     assert!(core::ptr::eq(bare.fonts(), bare.fonts()));
@@ -1301,4 +1336,22 @@ fn idle_motion_shows_only_with_the_switch_on_and_the_players_motion_full() {
         }
     }
     assert_eq!(seen, [false, false, true, false]);
+}
+
+#[test]
+fn the_time_away_runs_from_the_saves_time_to_the_systems() {
+    let mut c = ctx();
+    let written = Some(WallTime(1_000_000));
+    assert_eq!(c.wall_time(), None);
+    assert_eq!(c.away_since(written, 600), AwayFor(0), "no clock");
+
+    let now = Some(WallTime(1_090_000));
+    c.set_wall_time(now);
+    assert_eq!(c.wall_time(), now);
+    assert_eq!(c.away_since(written, 600), AwayFor(90));
+    assert_eq!(c.away_since(written, 60), AwayFor(60), "the limit");
+    assert_eq!(c.away_since(None, 600), AwayFor(0), "no time in the save");
+
+    c.set_wall_time(None);
+    assert_eq!(c.wall_time(), None);
 }

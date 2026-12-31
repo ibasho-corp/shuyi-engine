@@ -50,10 +50,11 @@ use core::fmt;
 use once_cell::race::OnceBox;
 
 use crate::bundle::{Bundle, LayerCopy};
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes};
 use crate::import_settings::{
     self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
 };
+use crate::lines::Rows;
 use crate::refused::told_whole;
 
 mod several;
@@ -392,6 +393,9 @@ pub struct DecodeCx<'a> {
     pub limits: Limits,
     /// The bundle the file is in, if any.
     pub bundle: Option<&'a Bundle>,
+    /// Where a format that reads a list of rows says where each one is,
+    /// when a [`TableSet`](crate::table::TableSet) asks.
+    rows: Option<&'a OnceBox<Rows>>,
 }
 
 impl<'a> DecodeCx<'a> {
@@ -400,6 +404,7 @@ impl<'a> DecodeCx<'a> {
         Self {
             limits: Limits::NONE,
             bundle: None,
+            rows: None,
         }
     }
 
@@ -408,6 +413,14 @@ impl<'a> DecodeCx<'a> {
         Self {
             limits: Limits::NONE,
             bundle: Some(bundle),
+            rows: None,
+        }
+    }
+
+    /// Notes where the rows of the file just read are, if asked for.
+    pub(crate) fn note_rows(&self, rows: impl FnOnce() -> Rows) {
+        if let Some(noted) = self.rows {
+            noted.get_or_init(|| Box::new(rows()));
         }
     }
 
@@ -901,6 +914,10 @@ impl Formats {
         self.register(crate::atlas::AtlasRon::new())?;
         self.register(crate::anim::AnimationSetRon)?;
         self.register_import_settings::<bitmap::dither::OneBitSettings>()?;
+        // The sheet of a game's workbook (ticket 3852), whose format a
+        // game registers itself.
+        #[cfg(feature = "workbook")]
+        self.register_import_settings::<crate::sheet::SheetSettings>()?;
         Ok(())
     }
 
@@ -1247,18 +1264,40 @@ impl Formats {
                 Err(e) => errors.extend(e),
             }
         }
-        if errors.is_empty() {
-            Ok(assets)
-        } else {
-            Err(errors)
-        }
+        all_ok(assets, errors)
     }
 
     /// The file at `path` of `bundle`, decoded as kind `K`.
     fn read<K: AssetKind>(&self, bundle: &Bundle, path: &str) -> Result<K, Vec<ContentError>> {
+        self.read_in(DecodeCx::in_bundle(bundle), bundle, path)
+    }
+
+    /// As [`read`](Self::read), in the context `cx`.
+    fn read_in<K: AssetKind>(
+        &self,
+        cx: DecodeCx<'_>,
+        bundle: &Bundle,
+        path: &str,
+    ) -> Result<K, Vec<ContentError>> {
         let bytes = read_now(bundle, path).map_err(|e| vec![e])?;
-        let cx = DecodeCx::in_bundle(bundle).with_limits(self.limits);
+        let cx = cx.with_limits(self.limits);
         self.decode(&AssetPath::in_bundle(bundle, path), &bytes, &cx)
+    }
+
+    /// The file at `path` of `bundle`, decoded as kind `K`, a list of rows,
+    /// and where the format says each row is, if it does.
+    pub(crate) fn read_rows<K: AssetKind>(
+        &self,
+        bundle: &Bundle,
+        path: &str,
+    ) -> Result<(K, Option<Rows>), Vec<ContentError>> {
+        let noted = OnceBox::new();
+        let cx = DecodeCx {
+            rows: Some(&noted),
+            ..DecodeCx::in_bundle(bundle)
+        };
+        let read = self.read_in(cx, bundle, path)?;
+        Ok((read, noted.get().cloned()))
     }
 
     /// Every asset of kind `K` in `bundle` under directory `dir` (`""` for
@@ -1286,11 +1325,7 @@ impl Formats {
                 Err(e) => errors.extend(e),
             }
         }
-        if errors.is_empty() {
-            Ok(assets)
-        } else {
-            Err(errors)
-        }
+        all_ok(assets, errors)
     }
 
     /// Each asset of kind `K` directly inside directory `dir` of `bundle`

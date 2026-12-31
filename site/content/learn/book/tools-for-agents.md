@@ -101,8 +101,10 @@ its frame, its text, its files' errors and its controls. A stage adds what it ha
 function of the game's own types: its scene (`with_scene`), its events (`with_events`), a `--seed`
 (`with_seed`), the replay of a `TickRecord` (`with_replay`), the playtest of its pilots
 (`with_playtest`) and its look on a one-bit screen (`with_one_bit`). The engine's
-`examples/snake/src/tools.rs` uses all six. A game with turn bots or importers writes its own
-`GameTools`, adds those, and calls `BasicTools` for the rest; a `grid` game's stage has one to read.
+`examples/snake/src/tools.rs` uses all six. `shuyi import` and `shuyi patch` already read the keymap,
+the English and the palette as the game loads them, and `with_importers` adds the game's own formats
+and kinds. A game with turn bots writes its own `GameTools`, adds those, and calls `BasicTools` for
+the rest; a `grid` game's stage has one to read.
 
 `shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`, the
 `features` it is built with and the `args` before each command's. `shuyi` builds and runs it with
@@ -357,8 +359,8 @@ replays, bots, performance, shipping. Each skill says when to use it, its steps,
 what to do on each problem code, and each has a worked example that the engine's CI runs on a new game, so
 a skill that has gone wrong fails there first.
 
-- `shuyi new` copies the skills into the game's `.claude/skills/`, and `shuyi add <module>` copies a
-  module's when it turns the module on.
+- `shuyi new` copies the skills into the game's `.claude/skills/`, `shuyi add <module>` a module's, and
+  `cargo shuyi skills` brings them up to a newer engine (CI checks them).
 - As a Claude Code plugin: the engine's repository is a plugin marketplace
   (`.claude-plugin/marketplace.json`), whose plugin is its `skills/` folder:
 

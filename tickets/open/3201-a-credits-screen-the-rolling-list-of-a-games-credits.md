@@ -131,9 +131,13 @@ others).
 goes in its engine English file; if not, put it in
 `crates/ui/src/toy/en.ron` (2351 moves it with the rest).
 
-**Either order with 2371:** if 2371 is done, add `credits::onebit` in
-`WidgetLook::ONE_BIT` with its layout, picked like the other screens'
-one-bit painters; if not, nothing to do (2371 adds it with the others).
+**From 2371 (done):** the credits' painter takes a `WidgetLook`, the
+screen's own by `Ctx::widget_look()`, as `screens/options/glyph.rs` does
+(ADR-0289), with a layout for a 50 × 15 console and a one-bit snapshot. A
+painter for one bit alone only if that layout differs in structure.
+
+**Either order with 4646:** if 4646 is done, the other screens' painters
+are the pattern to follow; if not, nothing to do (Options' is).
 
 **Out (do not do):**
 - License lists, the credits pass of `check` and the credits in

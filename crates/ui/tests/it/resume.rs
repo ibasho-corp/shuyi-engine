@@ -44,6 +44,29 @@ fn a_key_let_go_while_suspended_stops_repeating_at_the_resume() {
     );
 }
 
+/// A pointer press whose release came unheard is held no more after the
+/// resume, so the game may rest; one of the resume's own frame is.
+#[test]
+fn a_press_let_go_while_suspended_is_not_held_after_the_resume() {
+    let mut game = Game::new(
+        toy::ctx(),
+        Box::new(Recorder(Log::default())),
+        GameHooks::default(),
+    );
+    let press = [
+        RawInputEvent::PointerMoved { x: 1, y: 1 },
+        RawInputEvent::PointerDown,
+    ];
+    let _ = game.frame(&press, FRAME_DT);
+    assert!(game.holds_input());
+    game.set_resumed();
+    let _ = game.frame(&[], FRAME_DT);
+    assert!(!game.holds_input());
+    game.set_resumed();
+    let _ = game.frame(&press, FRAME_DT);
+    assert!(game.holds_input());
+}
+
 #[test]
 fn a_key_pressed_in_the_first_frame_after_a_resume_counts() {
     // The Harness runs a resume in a frame of its own, so this drives the

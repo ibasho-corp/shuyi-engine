@@ -126,12 +126,10 @@ feels smooth.
   the desktop's. Then hold a direction, put the Deck to sleep for a
   minute and wake it: the log has 3012's line, the music plays and
   nothing is held. A failure gets a ticket.
-- **Either order with 3345:** if 3345 is done, measure the idle draw
-  twice, with the game's rest on (`GameSettings::REST` at its default)
-  and with `Rest::NEVER`, and record both in `docs/targets/steam-deck.md`;
-  an idle draw over 8 W with the rest on gets a follow-up ticket. If
-  not, measure as now; an idle draw over 8 W is 3345's case, so write no
-  new ticket for it, and name the number in 3345's Context.
+- **From 3345 (done):** measure the idle draw twice, with the game's
+  rest on (`GameSettings::REST` at its default) and with `Rest::NEVER`,
+  and record both in `docs/targets/steam-deck.md`; an idle draw over 8 W
+  with the rest on gets a follow-up ticket.
 
 **Out (do not do):**
 - optimizing (follow-up tickets);

@@ -31,7 +31,7 @@ use shuyi_platform::ChosenFile;
 use shuyi_platform::audio::player::{Player, PlayerDevice};
 use shuyi_platform::heap;
 use shuyi_platform::{
-    DisplayInfo, Frame, Look, Offered, Platform, Show, Storage, SystemEvent, TextInput,
+    DisplayInfo, Frame, Look, Offered, Platform, Show, Storage, SystemEvent, TextInput, WallTime,
 };
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, place};
@@ -59,7 +59,7 @@ use crate::watch::{Poller, RealDisk};
 #[cfg(windows)]
 use crate::window::Place;
 use crate::window::{
-    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory,
+    CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory, facts_of,
     wanted_fullscreen,
 };
 use crate::{AppConfig, keys, storage};
@@ -68,6 +68,10 @@ use shuyi_platform::Millis;
 /// The sound device: the shared player on the engine's own mixer and output. Before
 /// the game has loaded there is nothing to play.
 type Sound = PlayerDevice<InHouse>;
+
+/// The most sound files that arrived late loaded in one frame, as each is decoded
+/// whole on the game's thread.
+const LATE_SOUNDS: usize = 2;
 
 /// The macroquad backend.
 pub(crate) struct Macroquad {
@@ -115,10 +119,16 @@ pub(crate) struct Macroquad {
     text_input: Option<Box<dyn TextInput>>,
     /// Whether [`start`](Self::start) has run.
     started: bool,
+    /// How many of the game's sound files are still on their way.
+    sounds_waiting: usize,
     /// Where the game runs: this build's target's facts.
     facts: PlatformFacts,
     /// The frame cap the last frame presented asked for, and its serial.
     frame_cap: (FrameCap, u32),
+    /// The rate it rests at.
+    rest: Option<u16>,
+    /// Its cap for a window without focus, if it had none.
+    background_cap: Option<FrameCap>,
     /// The input of frames that didn't run the game, for the next that
     /// does (`hold_input`, on the web).
     held: Held,
@@ -157,7 +167,10 @@ impl Macroquad {
         }
         Self {
             player_files: PlayerFiles::new(&storage_at),
-            facts: player_files::facts(facts, &storage_at).with_languages(&languages::system()),
+            facts: facts_of(
+                player_files::facts(facts, &storage_at).with_languages(&languages::system()),
+                opened,
+            ),
             storage_at,
             files: config.files,
             font_png: config.font_png,
@@ -180,7 +193,10 @@ impl Macroquad {
             sound: Sound::new(InHouse::default()),
             text_input: config.text_input.take(),
             started: false,
+            sounds_waiting: 0,
             frame_cap: (FrameCap::DEFAULT, 0),
+            rest: None,
+            background_cap: None,
             held: Held::default(),
             #[cfg(feature = "link")]
             link_input: Vec::new(),
@@ -206,6 +222,18 @@ impl Macroquad {
     /// The frame cap the last frame presented asked for, and its serial.
     pub(crate) fn frame_cap(&self) -> (FrameCap, u32) {
         self.frame_cap
+    }
+
+    /// The rate the last frame presented rests at: `None` for a game that
+    /// isn't at rest.
+    pub(crate) fn rest(&self) -> Option<u16> {
+        self.rest
+    }
+
+    /// The last frame presented's cap for a window without focus: `None`
+    /// with the focus, or with no such cap.
+    pub(crate) fn background_cap(&self) -> Option<FrameCap> {
+        self.background_cap
     }
 
     /// Reads the input and the system's events of a frame that doesn't run
@@ -242,8 +270,18 @@ impl Macroquad {
         )
         .await;
         self.sound.set_player(player);
+        self.sounds_waiting = self.sound.load_waiting(sounds, 0).await;
         self.pads = Some(PadInput::new(data.keymap_def().stick));
         self.started = true;
+    }
+
+    /// Loads the sound files that have arrived since [`start`](Self::start),
+    /// at most [`LATE_SOUNDS`] a call, which `run_app` makes once a frame:
+    /// nothing once none is waited for, as where every file is there at the start.
+    pub(crate) async fn load_waiting(&mut self, sounds: &Files<'static>) {
+        if self.sounds_waiting > 0 {
+            self.sounds_waiting = self.sound.load_waiting(sounds, LATE_SOUNDS).await;
+        }
     }
 
     /// Asks the browser about every sound file the loaded `game` names that
@@ -589,7 +627,7 @@ fn draw_centred(texture: &Texture2D, scale: ScaleMode, stretch: &mut Stretch) ->
             params,
         );
     } else {
-        stretch.draw(picture, placed, dpi, |_| {
+        stretch.draw(picture, placed, dpi, BLACK, |_| {
             let s = placed.draw_scale as f32;
             let params = DrawTextureParams {
                 dest_size: Some(vec2(texture.width() * s, texture.height() * s)),
@@ -651,6 +689,8 @@ impl Platform for Macroquad {
 
     fn present(&mut self, frame: &Frame<'_>) {
         self.frame_cap = (frame.frame_cap, frame.frame_cap_serial);
+        self.rest = frame.rest;
+        self.background_cap = frame.background_cap;
         self.pointed.0 = Pointed::of(frame);
         if let Some(wanted) = wanted_fullscreen(frame)
             && wanted != self.fullscreen
@@ -698,6 +738,8 @@ impl Platform for Macroquad {
         self.held.take_system(out);
         let start = out.len();
         self.focus.events(out);
+        #[cfg(target_arch = "wasm32")]
+        crate::lifecycle::events(out);
         if keys::fullscreen_shortcut() {
             out.push(SystemEvent::ToggleFullscreen);
         }
@@ -755,6 +797,11 @@ impl Platform for Macroquad {
 
     fn clock(&self) -> Option<PerfClock> {
         Some(PerfClock::Real(now_us))
+    }
+
+    /// The system's own time, `Date.now()` on the web.
+    fn wall_time(&mut self) -> Option<WallTime> {
+        Some(WallTime(crate::sessions::unix_ms()))
     }
 
     /// The global heap counter's reading (`shuyi_alloc_count::global`):

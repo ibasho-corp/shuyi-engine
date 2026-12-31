@@ -334,19 +334,18 @@ Before writing a screen, look for it in the engine. Options, key rebinding, the 
 picker and player profiles are in `shuyi::ui::screens`; a menu, a list's focus, a question
 box, name entry and word wrap are in `shuyi::ui::widgets`.
 
-So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
-prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
-`RunOver` says how the run ended, in a title and the lines you give it, and offers play
-again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
-`RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
-such as `Label::key("over.score").with_arg("score", 12)`.
+So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
+Resume (Cancel too) and back to the title. A `RunOver` says how the run ended, in a title
+and your lines, and offers play again and back to the title (Cancel too). The stage pushes
+one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`, where
+`score` is a `Label` too, such as `Label::key("over.score").with_arg("score", 12)`.
 
-Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as it
-is uncovered, as [asking the screen below](#asking-the-screen-below) does:
+Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
+[asking the screen below](#asking-the-screen-below) does:
 `result.and_then(ScreenResult::take::<RunChoice>)`. Their words are keys in your language
 file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
-`over.title` and `over.help`, each help line naming the player's keys as `{confirm}` and
-`{cancel}`. `examples/snake` uses both.
+`over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
+`examples/snake` uses both.
 
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
@@ -619,11 +618,11 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
-as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
+player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
+seconds, at once in fullscreen, and returns as it moves or clicks. The API docs of
+`shuyi_ui` and `shuyi_app` have the details.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

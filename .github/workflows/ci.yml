@@ -428,6 +428,16 @@ jobs:
       # web build (2102) is what shows the loader runs it.
       - name: The script runtime for the web
         run: cargo clippy --target wasm32-unknown-unknown -p shuyi-script --lib --locked -- -D warnings
+      # The web loader supplies no wasm-bindgen imports, and newer releases
+      # of the workbook reader's zip bring them (ticket 3852, ADR-0283).
+      - name: A workbook's reader brings no wasm-bindgen
+        run: |
+          tree="$(cargo tree -p shuyi-assets --features workbook --target wasm32-unknown-unknown -e normal --prefix none --locked)"
+          grep -q '^zip ' <<< "$tree"
+          if grep -E '^(wasm-bindgen|js-sys) ' <<< "$tree"; then
+            echo "::error::the workbook feature brings wasm-bindgen into a web build (ADR-0283)"
+            exit 1
+          fi
       # The notices each build owes (ticket 3039): a crate, the font and a
       # vendored script of the shell. Each build is copied to
       # `target/web-builds/<example>` for one artifact of them all.
@@ -751,6 +761,28 @@ jobs:
           cat "$RUNNER_TEMP/never-asks.txt"
           if [ "$code" != 1 ] || ! grep -qF "60 of 60 frames ran the game at a cap of 30" "$RUNNER_TEMP/never-asks.txt"; then
             echo "::error::check.py due didn't fail the page that never asks whether a frame is due"
+            exit 1
+          fi
+      # Ticket 3043: a hidden or a left page suspends the game inside the
+      # browser's event, so its save lands. A debug build logs the system's
+      # events; a copy whose plugin runs no frame must fail.
+      - name: A hidden page suspends the game inside the event
+        run: |
+          (cd examples/hello-grid && cargo shuyi web)
+          rm -rf target/web/hello-grid-debug
+          mkdir -p target/web/hello-grid-debug
+          cp -r examples/hello-grid/dist/web/. target/web/hello-grid-debug/
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle target/web/hello-grid-debug \
+            --out target/web-check/lifecycle-hello-grid
+          page="$RUNNER_TEMP/no-frame-in-the-event"
+          cp -r target/web/hello-grid-debug "$page"
+          sed -i '/wasm_exports\.frame();/d' "$page/lifecycle.js"
+          code=0
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle "$page" \
+            --out target/web-check/no-frame-in-the-event > "$RUNNER_TEMP/no-frame-in-the-event.txt" || code=$?
+          cat "$RUNNER_TEMP/no-frame-in-the-event.txt"
+          if [ "$code" != 1 ] || ! grep -qF "hide: the game heard Suspend 0 times inside" "$RUNNER_TEMP/no-frame-in-the-event.txt"; then
+            echo "::error::check.py lifecycle didn't fail the page that runs no frame in the event"
             exit 1
           fi
       # Ticket 3300: the release export reads its files from the pack beside
@@ -1180,6 +1212,7 @@ jobs:
           cargo shuyi check --target all
           cargo shuyi check-keys
           cargo shuyi check-skills .claude/skills
+          cargo shuyi skills --check
           cargo shuyi lint
           cargo shuyi doctor
       # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
@@ -1358,6 +1391,17 @@ jobs:
           cd "$RUNNER_TEMP/demo"
           git init -q
           "$RUNNER_TEMP/actionlint/actionlint" -verbose
+      # Ticket 3547: a game's call of the mutants workflow names inputs and
+      # secrets it declares.
+      - name: A caller of the mutants workflow passes actionlint
+        if: matrix.template == 'blank'
+        run: |
+          mkdir -p "$RUNNER_TEMP/caller/.github/workflows"
+          cp .github/workflows/mutants.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cp tools/mutants-caller/caller.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cd "$RUNNER_TEMP/caller"
+          git init -q
+          "$RUNNER_TEMP/actionlint/actionlint" -verbose .github/workflows/caller.yml
       - name: Its release plan names its version
         run: |
           cd "$RUNNER_TEMP/demo"
@@ -1517,6 +1561,54 @@ jobs:
             echo "::error::the layers test did not name shuyi-ui"
             exit 1
           fi
+
+      # Ticket 3784 (ADR-0282): with the private files checked out, the
+      # gates its ci.yml runs through scripts/gate.sh print no line of
+      # them. A marker in a private file, a test, a scenario and a repeated
+      # key to fail on it; each gate run bare first shows the marker, so
+      # the check bites. Last: it breaks the game.
+      - name: A failing gate names nothing of the private files
+        if: matrix.template == 'grid'
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          marker=PRIVATE-MARKER-3784
+          mkdir -p private/files/data
+          sed "s/\"title\.name\": \"[^\"]*\"/\"title.name\": \"$marker\"/" crates/game/files/en.ron > private/files/en.ron
+          grep -qF "$marker" private/files/en.ron
+          printf '{ "%s": 1, "%s": 2 }\n' "$marker" "$marker" > private/files/data/notes.ron
+          sed -i 's/^    scenarios: \[$/&\n        (name: "broken on purpose", expect: [Is("\/top_screen", "nope")]),/' play.ron
+          grep -qF 'broken on purpose' play.ron
+          cat > crates/game/tests/broken.rs <<'EOF'
+          //! Fails with a frame of the private files.
+          #[test]
+          fn broken_on_purpose() {
+              let h = game::game().harness();
+              panic!("{}", h.snapshot());
+          }
+          EOF
+          sed -nE 's/^ *(- )?run: bash scripts\/gate\.sh (.*)$/\2/p' .github/workflows/ci.yml > gates.txt
+          test "$(wc -l < gates.txt)" = 6
+          while read -r gate; do
+            status=0
+            # shellcheck disable=SC2086 # a gate is words
+            bash scripts/gate.sh $gate < /dev/null > quiet.log 2>&1 || status=$?
+            cat quiet.log
+            if grep -qF "$marker" quiet.log; then
+              echo "::error::$gate printed the private files' text"
+              exit 1
+            fi
+            case "$gate" in
+              "cargo test "*) named='test failed: broken_on_purpose' ;;
+              "cargo shuyi verify") named='scenario failed: broken on purpose' ;;
+              "cargo shuyi check") named='in private/data/notes.ron' ;;
+              *) continue ;;
+            esac
+            test "$status" != 0
+            grep -qF "$named" quiet.log
+            # shellcheck disable=SC2086
+            $gate < /dev/null > bare.log 2>&1 || true
+            grep -qF "$marker" bare.log
+          done < gates.txt
 
   # Several perspectives in one game (ticket 2503, ADR-0013 §4): the
   # engine template's game for every pair of its ready perspectives, each a
@@ -1945,6 +2037,7 @@ jobs:
           expect 0 burns-in-frame-5 desktop ""
           expect 1 holds-11-mb playdate "holds-11-mb on playdate: the heap's peak reached"
           expect 0 holds-11-mb desktop ""
+          expect 0 resolves-10000-rows desktop ""
       - name: The toy's long-run fixtures fail where they must
         working-directory: crates/cli/toy
         run: |
@@ -2590,6 +2683,7 @@ jobs:
     uses: ./.github/workflows/mutants.yml
     with:
       code: ${{ needs.changes.outputs.code }}
+      adapters: true
 
   codeql:
     name: codeql

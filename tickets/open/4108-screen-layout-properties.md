@@ -85,10 +85,13 @@ None.
 - A size floor for a screen that can't fit the generator's smallest
   consoles (20 by 8): a constant in the property, with what sets it. Key
   bindings' and the picker's are at or below 48 by 24.
-- **Either order with 2371:** if 2371 is done, generate its one-bit look
-  too, start from the small layout it gave the picker, and keep the size
-  floors as it left them; if not, lay the picker out here (2371 builds
-  on it, lowers the floors and widens the generator).
+- **From 2371 (done):** Options takes a `WidgetLook`
+  (`paint_in_look`): generate `GLYPH` and `ONE_BIT` for it.
+- **Either order with 4646:** if 4646 is done, generate the one-bit look
+  of the other screens too, start from the small layout it gave the
+  picker, and keep the size floors as it left them; if not, lay the picker
+  out here (4646 builds on it, lowers the floors and widens the
+  generator).
 - **Either order with 3293:** if 3293 is done, the generator uses its
   title plates and its plate rule; if not, generate an optional
   `TitlePlate` here and 3293 reuses this generator.
@@ -105,7 +108,7 @@ None.
 **Out (do not do):**
 - The label and arrow overflow inside Options' rows (4109).
 - A grid cursor for Key bindings (2354).
-- The one-bit look (2371).
+- The one-bit look (2371, done; 4646).
 
 **Estimated size:** about 1,300 lines (code 230, tests 970, docs 100).
 
