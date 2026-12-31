@@ -2494,7 +2494,8 @@ and even then the request is questioned. Those releases are:
 
 - **0.2.0:** the ECS (2108 and the tickets that say *For 0.2.0*) and
   translation (4598, 4599 and 4641);
-- **0.3.0:** phones (4817 to 4823).
+- **0.3.0:** the new renderer (3325 to 3333), then phones (4817 to 4823)
+  ([`decisions.md`](decisions.md), D-2026-12-30.8).
 
 These Playdate and one-bit tickets, which no game asked for, moved out of
 the tables above to the milestone `Engine: Playdate`. In order:
