@@ -664,7 +664,7 @@ fn a_waived_part_is_not_checked_and_says_why() {
         );
         assert!(text(&output).contains(&format!("waived  {part}\n      waived {part}: {why}\n")));
     }
-    assert!(verdict(&output, "title").waived.is_empty());
+    assert_eq!(verdict(&output, "title").waived, []);
     assert!(text(&output).ends_with("13 of 13 part(s) of the bar held\n"));
 }
 
