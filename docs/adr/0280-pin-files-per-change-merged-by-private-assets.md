@@ -48,7 +48,9 @@ Nothing in them is about that game.
    project's `main` may not have the code for it. A merge counts as such a
    commit when its files aren't what git's own merge of its two parents
    gives (`git show --remerge-diff`, git 2.35).
-6. **The template's action** checks the base out as before. When there are
+6. **The template's action** checks the base out with its own quiet `git`,
+   not actions/checkout, which lists every branch and tag it fetches and
+   the commit's subject in the public log. When there are
    pin files it fetches every branch's history, installs `shuyi-cli` with
    `cargo install` from the source and version `Cargo.lock` pins, and runs
    `private-assets --resolve` with the key in that step alone. It never

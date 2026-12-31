@@ -147,7 +147,9 @@ merges the pin files with the engine's own `shuyi`, which it installs from
 what `Cargo.lock` pins, and only while there are some. `private-fold.yml`
 folds after a merge to `main`. The action runs that merge through
 `scripts/gate.sh` (3784), so a conflict's private file names stay out of a
-public log.
+public log. It checks the private repository out with its own quiet
+`git`, not actions/checkout, which lists every branch and tag it fetches
+and the commit's subject (the last of these since ADR-0111).
 
 Deviations:
 

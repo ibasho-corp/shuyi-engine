@@ -2191,10 +2191,7 @@ fn the_action_makes_ssh_available(action: &serde_norway::Value) -> bool {
     let keyed: Vec<usize> = steps
         .iter()
         .enumerate()
-        .filter(|(_, step)| {
-            text_of(step.get("uses")).starts_with("actions/checkout@")
-                && step.get("with").and_then(|w| w.get("ssh-key")).is_some()
-        })
+        .filter(|(_, step)| step.get("env").and_then(|env| env.get("KEY")).is_some())
         .map(|(i, _)| i)
         .collect();
     !keyed.is_empty()
