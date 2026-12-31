@@ -397,3 +397,102 @@ fn a_module_that_is_built_is_a_chunk_that_names_its_command() {
          them all."
     );
 }
+
+#[test]
+fn a_table_of_words_is_a_chunk_a_row() {
+    let page = Page {
+        path: "book/glossary.md".to_owned(),
+        title: "Glossary".to_owned(),
+        text: "Every word.\n\n## Games\n\n| Word | Means |\n| ---- | ----- |\n\
+               | Tile, tiles ([2](x.md)) | One square |\n| Bot | A player made of code |\n\n\
+               ## More\n\nText.\n\n| Word | Means |\n| ---- | ----- |\n| Seed | A number |\n"
+            .to_owned(),
+        unknown: Vec::new(),
+    };
+    let chunks = learn_chunks(&page);
+    let read: Vec<(&str, Option<&str>, &str)> = chunks
+        .iter()
+        .map(|c| (c.title.as_str(), c.anchor.as_deref(), c.text.as_str()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("Glossary", None, "Every word."),
+            (
+                "Glossary: Tile, tiles",
+                Some("games"),
+                "| Tile, tiles ([2](x.md)) | One square |"
+            ),
+            (
+                "Glossary: Bot",
+                Some("games"),
+                "| Bot | A player made of code |"
+            ),
+            ("Glossary: More", Some("more"), "Text."),
+            ("Glossary: Seed", Some("more"), "| Seed | A number |"),
+        ]
+    );
+    let positions: Vec<u32> = chunks.iter().map(|c| c.position).collect();
+    assert_eq!(positions, [0, 1, 2, 3, 4]);
+    // The other engines' table is read under its names.
+    let engines = Page {
+        path: "book/from-another-engine.md".to_owned(),
+        ..page.clone()
+    };
+    assert_eq!(
+        learn_chunks(&engines)[2].text,
+        "| Word | Means |\n| ---- | ----- |\n| Bot | A player made of code |"
+    );
+    // Any other page keeps its tables whole.
+    let other = Page {
+        path: "book/actions.md".to_owned(),
+        ..page
+    };
+    assert_eq!(learn_chunks(&other).len(), 3);
+}
+
+#[test]
+fn a_guide_reads_as_it_is_written_and_is_titled_with_its_status() {
+    let guides = guides();
+    assert!(guides.len() > 10, "{}", guides.len());
+    for guide in &guides {
+        let title = guide_title(guide);
+        let status = title.ends_with(" (ready)") || title.ends_with(" (planned)");
+        assert_eq!(status, guide.path != "README.md", "{}: {title}", guide.path);
+    }
+    let isometric = guide("isometric.md").unwrap();
+    assert_eq!(isometric.title, "Isometric");
+    assert!(
+        isometric.text.starts_with("- **Covers:**"),
+        "{}",
+        isometric.text
+    );
+    let chunks = guide_chunks(&isometric);
+    assert_eq!(chunks[1].title, "Isometric (planned): Until then");
+    assert_eq!(chunks[1].path, "docs/guides/isometric.md");
+    assert_eq!(guide("nope.md"), None);
+}
+
+#[test]
+fn a_module_that_is_built_is_a_chunk_that_names_its_command() {
+    let concerns = Concerns::parse(
+        "(concerns: [(id: \"online\", name: \"Online play\", alternatives: true, answers: [\
+         (id: \"none\", name: \"none\", by: \"default\", status: ready, tickets: []),\
+         (id: \"a\", name: \"lockstep\", by: \"shuyi-net\", status: ready, tickets: []),\
+         (id: \"b\", name: \"rooms\", by: \"shuyi-net\", status: building, tickets: []),\
+         (id: \"c\", name: \"rollback\", by: \"shuyi-net\", status: parked, tickets: []),\
+         (id: \"d\", name: \"a referee\", by: \"shuyi-judge\", status: planned, tickets: []),\
+         ])])",
+    )
+    .unwrap();
+    let chunks = module_chunks(&concerns);
+    assert_eq!(chunks.len(), 1, "{chunks:?}");
+    assert_eq!(chunks[0].title, "shuyi-net, a module");
+    assert_eq!(chunks[0].anchor.as_deref(), Some("shuyi-net"));
+    assert_eq!(
+        chunks[0].text,
+        "Online play: lockstep (ready)\nOnline play: rooms (building)\n\nA module of the \
+         engine, off until a game turns it on: `cargo shuyi add net`. `cargo shuyi modules` lists \
+         them all."
+    );
+}
