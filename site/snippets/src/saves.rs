@@ -354,6 +354,21 @@ mod tests {
     }
 
     #[test]
+    fn a_kept_garden_plays_and_looks_as_the_garden_does() {
+        let shown = |open: fn(&Ctx<Data>) -> Box<dyn Screen<Data>>| {
+            let ctx = game().ctx().unwrap();
+            let screen = open(&ctx);
+            let actions = screen.actions();
+            let mut h = Harness::new(Game::new(ctx, screen, GameHooks::default()));
+            h.act(UiAction::Right);
+            (actions, h.screens(), h.snapshot())
+        };
+        let garden = shown(|ctx| Box::new(GardenScreen::new(&ctx.game.own)));
+        assert!(garden.0.is_some());
+        assert_eq!(shown(|ctx| Box::new(KeptGarden::open(ctx))), garden);
+    }
+
+    #[test]
     fn a_garden_that_cant_be_kept_says_so_in_the_log() {
         let mut ctx = game().ctx().unwrap();
         let newer = "(version: 9, garden: ())";
