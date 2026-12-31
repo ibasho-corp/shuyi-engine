@@ -298,7 +298,7 @@ any other:
 
 The frame keeps its pictures between frames, by name. Each has a *revision*, a count
 that goes up whenever its pixels are written, and the window sends a picture to the
-graphics card again only when it moved. `update` puts a picture in only if it differs,
+graphics card again only when its revision moved. `update` puts a picture in only if it differs,
 so a plasma painted afresh every frame costs nothing when it didn't change.
 
 {% newcomer(to="rust", topic="chunks, `zip` and `abs_diff`") %}

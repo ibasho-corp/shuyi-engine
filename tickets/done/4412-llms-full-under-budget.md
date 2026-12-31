@@ -49,7 +49,7 @@ None.
 
 ## Acceptance criteria
 
-- [x] `llms-full.txt` is at least 6,000 bytes under 400,000: it is 393,046.
+- [x] `llms-full.txt` is at least 6,000 bytes under 400,000: it is 392,544.
 - [x] No heading, snippet or code block of a chapter is removed.
 - [x] `check-book`, `check-context`, `check-links`, `docs-rules` and `gates --fast` pass.
 
@@ -61,7 +61,7 @@ None.
 
 Shortened eight chapters of the book: actions, assets and formats, the frame
 and skins, the quick start, rules as commands, targets and export, testing,
-and tools for agents. `llms-full.txt` went from 400,800 bytes to 393,046.
+and tools for agents. `llms-full.txt` went from 400,800 bytes to 392,544.
 It is still inside the 20,000-byte margin, so the command warns.
 
 Coordinated: no peers (no live session was working an open ticket of this repository)

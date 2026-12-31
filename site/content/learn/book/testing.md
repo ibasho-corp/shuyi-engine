@@ -117,7 +117,7 @@ An animated picture in your README can be kept current like any file a tool make
 the arguments in a `preview` part of `shuyi.ron`, as you would type them after the file's
 name (`preview: (args: ["--keys", "Enter", "--every", "0.05", "--count", "40",
 "--apng"])`), and `cargo shuyi frame-png --preview` writes `preview.png` beside it. The
-test `shuyi_cli::frame_png::preview::check(&project, &MyTools)` then fails when what your
+test that calls `shuyi_cli::frame_png::preview::check(&project, &MyTools)` then fails when what your
 game shows changed and the picture didn't, naming the command that remakes it. Hello,
 Grid's README shows its own.
 
@@ -198,7 +198,7 @@ wins in 50"`, `{wins}` is filled in with its value, printed if the test fails.
 In a game whose tools give a playtest (a `grid` game's do), `cargo shuyi playtest --tries
 20` plays each named bot 20 times on every core and reports how each try ended, a record
 of each with `--json` for `replay`, and, when the game gives checks, whether each bot wins
-as often as the game wants. A few tries are a sample, so each share comes with its 95%
+as often as the game wants. Even a hundred tries are a sample, so each share comes with its 95%
 interval (`band 50–75% · 95% 40–58%` for 49 wins in 100): a bot is too hard or too easy
 only when the whole interval misses the band, and `~ maybe` when the share misses but the
 interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the
@@ -468,12 +468,12 @@ ship: (
 ),
 ```
 
-`ship:` holds only the game's own facts; the rest default to the engine's screens' names
-(`pause`, `options`, `key_bindings`) among others. A game that pauses without a screen of
+`ship:` holds only the game's own facts; the rest have defaults, the engine's screens' names
+(`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of
 its own (a menu over the map) says so in its scene and names that value as
 `pause_at: "/scene/data/paused"`. Each missing part has a problem code, `SH2201` to
 `SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's `play.ron`
-has the bar commented out, and fails it at first: no pause, settings, credits or music,
+has the bar written out, with comments, and fails it at first: no pause, settings, credits or music,
 and a placeholder `about`. The bar says nothing of looks or fun.
 
 ## Golden values
