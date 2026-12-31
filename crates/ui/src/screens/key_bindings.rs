@@ -747,9 +747,10 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// This frame's pointer with nothing open on the table: hover moves the
     /// focus to a slot, to Restore defaults or to the switch; a click on a
     /// slot or on Restore defaults focuses it and does what Confirm does
-    /// (on a filled slot, opens the [`CHOICES`]), one on a side of the switch focuses the switch and shows that side.
-    /// Returns whether what it did ends the frame's input (a capture, the
-    /// choices or the question opened).
+    /// (on a filled slot, opens the [`CHOICES`]), one on a side of the
+    /// switch focuses the switch and shows that side. Returns whether what
+    /// it did ends the frame's input (a capture, the choices or the
+    /// question opened).
     fn point(&mut self, ctx: &mut Ctx<G>, pointer: Option<&PointerInput>) -> bool {
         let Some(pointer) = pointer else {
             return false;

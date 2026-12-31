@@ -42,12 +42,29 @@ impl BackView {
 }
 
 /// A screen's Back mark: whether the pointer is over it.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct BackMark {
+    /// The widget key of its hit area.
+    widget: WidgetKey,
     hovered: bool,
 }
 
+impl Default for BackMark {
+    fn default() -> Self {
+        Self::keyed(BACK_WIDGET)
+    }
+}
+
 impl BackMark {
+    /// The mark whose hit area is under `widget`: one of a frame round
+    /// other screens, which have theirs under [`BACK_WIDGET`].
+    pub(crate) const fn keyed(widget: WidgetKey) -> Self {
+        Self {
+            widget,
+            hovered: false,
+        }
+    }
+
     /// The mark as plain data, where a click can reach it
     /// ([`Ctx::pointer_reaches`]).
     pub(crate) fn view<G: GameData>(self, ctx: &Ctx<G>) -> Option<BackView> {
@@ -62,7 +79,7 @@ impl BackMark {
         let Some(pointer) = pointer else {
             return false;
         };
-        let on = |hit: Option<Hit>| hit.is_some_and(|h| h.widget == BACK_WIDGET);
+        let on = |hit: Option<Hit>| hit.is_some_and(|h| h.widget == self.widget);
         let clicked = on(pointer.clicked);
         if pointer.moved || clicked {
             // A click may open a question over the screen: the mark isn't
@@ -82,6 +99,18 @@ pub fn paint_back_mark<G: GameData>(
     view: &BackView,
     buf: &mut GlyphBuffer,
     at: (i32, i32),
+    on: (PanelKind, Rgb),
+    look: &WidgetLook,
+) {
+    paint_mark(ctx, (view, BACK_WIDGET), buf, at, on, look);
+}
+
+/// [`paint_back_mark`] with its hit under `widget`.
+pub(super) fn paint_mark<G: GameData>(
+    ctx: &Ctx<G>,
+    (view, widget): (&BackView, WidgetKey),
+    buf: &mut GlyphBuffer,
+    at: (i32, i32),
     (kind, bg): (PanelKind, Rgb),
     look: &WidgetLook,
 ) {
@@ -90,7 +119,7 @@ pub fn paint_back_mark<G: GameData>(
     let shown = format!("◄ {}", view.label);
     let shown = shown.trim_end();
     let cells = Rect::new(x, y, buf.text_cells(shown) + 2, 1);
-    buf.hit_cells(cells, BACK_WIDGET, 0);
+    buf.hit_cells(cells, widget, 0);
     if view.hovered {
         ctx.focus_bar(buf, (kind, bg), at, shown, (bg, c(look.bar)));
     } else {

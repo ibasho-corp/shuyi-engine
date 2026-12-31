@@ -13,8 +13,9 @@ use shuyi_platform::harness::Harness;
 use shuyi_ui::frame::{
     Cell, ConsoleSpec, EngineColor, GlyphBuffer, Hit, Layer, Overlay, Rect, WidgetKey, grid_item,
 };
+use shuyi_ui::screens::BACK_WIDGET;
 use shuyi_ui::screens::options::{LeaveChoice, OptionsScreen};
-use shuyi_ui::screens::pages::{NAV_WIDGET, PageHost, PageLayout};
+use shuyi_ui::screens::pages::{HOST_BACK_WIDGET, NAV_WIDGET, PageHost, PageLayout};
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{Ctx, FrameInput, Game, GameHooks, Screen, Transition};
 
@@ -190,6 +191,39 @@ fn the_nav_and_the_page_take_clicks() {
     assert_eq!(mark(&h), ("two", 1));
     click(&mut h, NAV_WIDGET, 0);
     assert_eq!(mark(&h).0, "one");
+}
+
+#[test]
+fn the_hosts_back_mark_goes_back_then_leaves_by_clicks_alone() {
+    let (mut h, _) = two_counters();
+    // `beside` gives the mark no place.
+    let marks = |h: &Harness<Toy>| {
+        let hits = h.game().buffer().hits();
+        (hits.iter().filter(|hit| hit.widget == HOST_BACK_WIDGET)).count()
+    };
+    assert_eq!(marks(&h), 0);
+
+    let layout = |console| beside(console).with_back((0, 11));
+    let host = PageHost::new(layout, "menu.title", Counter::boxed("first")).with_page(
+        "levels.title",
+        Box::new(OptionsScreen::new(toy::option_rows)),
+    );
+    (h, _) = harness(host, 60, 20);
+    click(&mut h, NAV_WIDGET, 1);
+    assert!(h.screen::<OptionsScreen<Toy>>().is_some());
+    assert_eq!(marks(&h), 1);
+    // The page's own mark goes back to the page before, on the nav.
+    click(&mut h, BACK_WIDGET, 0);
+    assert_eq!(mark(&h).0, "first");
+    assert_eq!(h.screens(), ["home", "page_host"]);
+    // The host's goes from the page to the nav, and from there leaves.
+    click(&mut h, NAV_WIDGET, 0);
+    h.clear_audio();
+    click(&mut h, HOST_BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["home", "page_host"]);
+    click(&mut h, HOST_BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["home"]);
+    assert_eq!(h.sounds(), ["ui_cancel", "ui_cancel"]);
 }
 
 #[test]

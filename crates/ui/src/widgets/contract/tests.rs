@@ -98,13 +98,25 @@ fn painted(widget: &dyn Widget<Toy>, c: &ToyCtx, (x, y): (i32, i32)) -> (Rect, G
 
 /// Asserts that `widget` paints at `at` the cells and the hits `own` does.
 fn same_as(widget: &dyn Widget<Toy>, at: (i32, i32), own: impl FnOnce(&mut GlyphBuffer, Rect)) {
+    same_but(widget, at, own, None);
+}
+
+/// [`same_as`], but for the hits of `own` on the item `without`.
+fn same_but(
+    widget: &dyn Widget<Toy>,
+    at: (i32, i32),
+    own: impl FnOnce(&mut GlyphBuffer, Rect),
+    without: Option<u32>,
+) {
     let c = ctx();
     let (rect, buf) = painted(widget, &c, at);
     let mut expected = frame(&c);
     own(&mut expected, rect);
     let snapshot = |b: &GlyphBuffer| b.to_snapshot(&c.palette);
     assert_eq!(snapshot(&buf), snapshot(&expected), "{}", widget.kind());
-    assert_eq!(buf.hits(), expected.hits(), "{}", widget.kind());
+    let mut hits = expected.hits().to_vec();
+    hits.retain(|h| Some(h.item) != without);
+    assert_eq!(buf.hits(), hits, "{}", widget.kind());
 }
 
 fn act(widget: &mut dyn Widget<Toy>, c: &mut ToyCtx, action: Action) -> Handled {
@@ -173,18 +185,30 @@ fn a_menu_measures_and_paints_as_its_glyph_look() {
 #[test]
 fn a_question_measures_and_paints_as_its_glyph_look() {
     let c = ctx();
+    // Among other widgets it leaves them their clicks.
+    let among = Some(Hit::OUTSIDE);
     let view = question().view(&c);
     let middle = ask::glyph::rect(&view, &frame(&c));
     let size = question().measure(&c, ROOM);
     assert_eq!((size.w, size.h), (middle.w, middle.h));
-    same_as(&question(), (middle.x, middle.y), |buf, _| {
-        ask::glyph::paint_in(&c, &view, buf);
-    });
+    same_but(
+        &question(),
+        (middle.x, middle.y),
+        |buf, _| {
+            ask::glyph::paint_in(&c, &view, buf);
+        },
+        among,
+    );
     let view = yes_no().view(&c);
     let middle = ask::glyph::rect(&view, &frame(&c));
-    same_as(&yes_no(), (middle.x, middle.y), |buf, _| {
-        ask::glyph::paint_in(&c, &view, buf);
-    });
+    same_but(
+        &yes_no(),
+        (middle.x, middle.y),
+        |buf, _| {
+            ask::glyph::paint_in(&c, &view, buf);
+        },
+        among,
+    );
 }
 
 #[test]

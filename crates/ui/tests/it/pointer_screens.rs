@@ -359,7 +359,12 @@ fn while_a_slot_waits_for_a_key_a_click_backs_out_and_touches_no_slot() {
 #[test]
 fn the_options_are_used_and_left_by_clicks_alone() {
     use shuyi_ui::audio::groups::MUSIC as GROUP;
-    let mut h = options_clicked();
+    // Every row shows: a scrolled list's hidden rows are ticket 4198's.
+    let mut ctx = toy::ctx();
+    ctx.console = ConsoleSpec::text(100, 32);
+    let lobby_screen = Box::new(toy::Lobby::new());
+    let mut h = Harness::new(shuyi_ui::Game::new(ctx, lobby_screen, toy::hooks()));
+    h.click_text("Options");
     click_option(&mut h, THEME, 0);
     assert_ne!(
         h.ctx().settings().theme,
@@ -407,6 +412,13 @@ fn the_key_bindings_are_used_and_left_by_clicks_alone() {
         view.row(Action::Confirm).map(|row| row.slots[0].clone())
     };
     assert_eq!(slot(&view), Some(SlotView::Empty));
+    // Another's choices, closed by a click outside them.
+    let before = key_bindings(&h).bindings().clone();
+    click(&mut h, WidgetKey::default(), grid_item(3, 0));
+    assert_eq!(key_bindings(&h).choice(), Some(0));
+    h.click(1, 1);
+    assert_eq!(key_bindings(&h).choice(), None);
+    assert_eq!(key_bindings(&h).bindings(), &before);
     // The empty slot waits for a key; a click backs out.
     click(&mut h, WidgetKey::default(), confirm);
     assert!(key_bindings(&h).is_capturing());

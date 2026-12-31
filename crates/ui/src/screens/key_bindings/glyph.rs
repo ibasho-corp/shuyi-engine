@@ -522,6 +522,7 @@ fn paint_choices<G: GameData>(
     buf.panel(rect, &look, None);
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
+    buf.hit(buf.pixel_bounds(), CHOICES_WIDGET, Hit::OUTSIDE);
     buf.hit_cells(rect, CHOICES_WIDGET, Hit::AREA);
     let inner = usize::try_from(CHOICE_W - 3).unwrap_or(0);
     for (i, choice) in (0..).zip(&choices.lines) {
