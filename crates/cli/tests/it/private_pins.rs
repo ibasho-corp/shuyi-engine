@@ -143,36 +143,34 @@ fn the_action_installs_the_shuyi_cargo_lock_pins() {
 /// each of which wrote the file `changes` names for it.
 fn pinned_game(dir: &Path, changes: [&str; 2]) {
     let remote = dir.join("remote");
-    fs::create_dir_all(remote.join("files")).unwrap();
+    fs::create_dir_all(remote.join("files")).unwrap_or_else(|e| panic!("{e}"));
     git(&remote, &["init", "-q", "--initial-branch=main"]);
     git(&remote, &["config", "commit.gpgsign", "false"]);
     let commit = |file: &str, text: &str| {
-        fs::write(remote.join("files").join(file), text).unwrap();
+        fs::write(remote.join("files").join(file), text).unwrap_or_else(|e| panic!("{e}"));
         git(&remote, &["add", "--all"]);
         git(&remote, &["commit", "-q", "-m", text]);
         git(&remote, &["rev-parse", "HEAD"])
     };
     let base = commit("title.txt", "title");
-    fs::create_dir_all(dir.join("private.d")).unwrap();
-    fs::write(dir.join("private.rev"), &base).unwrap();
+    fs::create_dir_all(dir.join("private.d")).unwrap_or_else(|e| panic!("{e}"));
+    fs::write(dir.join("private.rev"), &base).unwrap_or_else(|e| panic!("{e}"));
     for (branch, file) in ["artist", "writer"].into_iter().zip(changes) {
         git(&remote, &["switch", "-q", "-c", branch, "main"]);
         let head = commit(file, branch);
-        fs::write(dir.join(format!("private.d/{branch}.rev")), head).unwrap();
+        fs::write(dir.join(format!("private.d/{branch}.rev")), head)
+            .unwrap_or_else(|e| panic!("{e}"));
     }
     // As actions/checkout leaves it.
     git(dir, &["clone", "-q", "remote", "private"]);
-    git(
-        &dir.join("private"),
-        &["checkout", "-q", "--detach", &base],
-    );
+    git(&dir.join("private"), &["checkout", "-q", "--detach", &base]);
 
     // What the step runs through, as the base template has it.
     let gate = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../templates/shuyi-default/base/scripts/gate.sh");
-    fs::create_dir_all(dir.join("scripts")).unwrap();
-    fs::copy(gate, dir.join("scripts/gate.sh")).unwrap();
-    fs::write(dir.join("Cargo.toml"), "this game can't be built").unwrap();
+    fs::create_dir_all(dir.join("scripts")).unwrap_or_else(|e| panic!("{e}"));
+    fs::copy(gate, dir.join("scripts/gate.sh")).unwrap_or_else(|e| panic!("{e}"));
+    fs::write(dir.join("Cargo.toml"), "this game can't be built").unwrap_or_else(|e| panic!("{e}"));
     fs::write(
         dir.join("shuyi.ron"),
         r#"(
@@ -186,7 +184,7 @@ fn pinned_game(dir: &Path, changes: [&str; 2]) {
     ),
 )"#,
     )
-    .unwrap();
+    .unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]

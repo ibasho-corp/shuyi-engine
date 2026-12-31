@@ -517,8 +517,7 @@ that part: `cargo shuyi private-assets` checks the private files out into
 `private/files/`, and the build lays them over the game's own files, a private
 file in place of the public one at its path. Without access, the game still builds
 and runs on its public files. The game's `AGENTS.md` says the rest, and its
-`shuyi-private-files` skill has the steps of a change: a pull request there, and one
-in the game that pins its branch in a file of its own, so several can be open at once.
+`shuyi-private-files` skill how to change them, several changes at once.
 `cargo shuyi check-leaks`, which the game's CI runs, fails on a public file that
 quotes a line of the private scripts, a row of the private maps or a string of a
 private language pack or table, or copies a private file whole, naming the
