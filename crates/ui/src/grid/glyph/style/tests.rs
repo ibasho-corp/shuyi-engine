@@ -9,8 +9,8 @@ use crate::grid::scene::ThreatView;
 use crate::grid::skin::{GridSkin, NoUnits};
 use crate::grid::testing::{any_area, any_scene};
 use crate::toy::grid::{COLORS, GLYPH, GRASS, Kit, Letters, ONE_BIT, Piece, WATER};
+use alloc::collections::BTreeSet;
 use shuyi_core::TerrainId;
-use std::collections::BTreeSet;
 
 fn p(x: i32, y: i32) -> Pos {
     Pos::new(x, y)

@@ -273,7 +273,7 @@ pub struct Palette {
 // How many names this thread has looked up, for the tests that a paint
 // looks each terrain's colors up once.
 #[cfg(all(test, feature = "std"))]
-std::thread_local! {
+thread_local! {
     pub(crate) static LOOKUPS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
