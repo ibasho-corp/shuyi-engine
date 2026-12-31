@@ -353,6 +353,17 @@ fn a_line_is_no_thicker_than_half_a_tile_and_none_below_one_pixel() {
         let skin = MARKED.with_style(MARKED.style.with_outline(outline));
         paint(&skin, &scene).overlays().clone()
     };
+    // Four lines round one tile, the upright ones between the flat ones.
+    let lines: Vec<Rect> = with(2).iter().map(|o| o.rect).collect();
+    assert_eq!(
+        lines,
+        [
+            Rect::new(16, 16, 16, 2),
+            Rect::new(16, 30, 16, 2),
+            Rect::new(16, 18, 2, 12),
+            Rect::new(30, 18, 2, 12),
+        ]
+    );
     assert_eq!(with(0), []);
     assert_eq!(with(-3), []);
     // Two flat lines of 8 cover the tile; the upright ones have no room.

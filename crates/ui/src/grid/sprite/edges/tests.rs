@@ -11,6 +11,9 @@ use crate::grid::sprite::tests::{blank, fill, p, sheets, skin};
 use crate::grid::testing::{any_area, any_scene};
 use crate::toy::grid::{GLYPH, GRASS, Kit, Piece, SPRITE_WALK, sprite, tiles};
 
+/// Away from the console's corner, so the grid's bounds start past 0.
+const AREA: Rect = Rect::new(2, 3, 30, 20);
+
 /// Boxes of the toy's tile sheet: right and left 8 × 13, down and up 13 × 8.
 const BOXES: [ImageRect; 4] = [bx(0, 8, 13), bx(8, 13, 8), bx(24, 8, 13), bx(32, 13, 8)];
 
@@ -40,8 +43,7 @@ fn open() -> MapScene<Piece> {
 fn arrows(skin: &SpriteSkin, scene: &MapScene<Piece>) -> Vec<Sprite> {
     let kit = Kit::new();
     let mut buf = blank();
-    let area = Rect::new(0, 0, 40, 30);
-    skin.paint(&kit.looks(), scene, area, &NoUnits, &mut buf);
+    skin.paint(&kit.looks(), scene, AREA, &NoUnits, &mut buf);
     buf.items()
         .iter()
         .filter_map(|item| match item {
@@ -59,7 +61,7 @@ fn each_side_has_its_box_in_from_the_views_edge_on_its_middle_tile() {
         let skin = skin(&kit)
             .zoomed(zoom)
             .with_edge_marks(marks(&kit, EdgeShow::Steady));
-        let grid = SpriteSkin::grid(&skin, &open(), Rect::new(0, 0, 40, 30));
+        let grid = SpriteSkin::grid(&skin, &open(), AREA);
         let got = arrows(&skin, &open());
         let art = [
             (p(2, 1), Rect::new(15, 4, 8, 13)),
@@ -93,7 +95,7 @@ fn an_arrow_never_covers_the_tiles_foot() {
             .zoomed(zoom)
             .with_edge_marks(marks(&kit, EdgeShow::Steady));
         let scene = open();
-        let grid = SpriteSkin::grid(&skin, &scene, Rect::new(0, 0, 40, 30));
+        let grid = SpriteSkin::grid(&skin, &scene, AREA);
         let got = arrows(&skin, &scene);
         assert_eq!(got.len(), 4);
         for (sprite, (_, tile)) in got.iter().zip(scene.edge_tiles()) {
