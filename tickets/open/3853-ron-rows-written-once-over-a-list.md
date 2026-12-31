@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -179,6 +179,10 @@ stay here.
 - Property / fuzz: the expander on random text never panics; a file
   without `Over` expands to itself.
 - Integration: `Ron::templated` on a fixture of rows with enum variants.
+
+## Progress
+
+- Steps 2–3 done: `ron_template`, `Ron::templated`, `parse_ron_templated`, table places; 24 tests pass. Next: golden row, fuzz registry, docs.
 
 ## Completion notes
 

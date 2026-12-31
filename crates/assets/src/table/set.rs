@@ -12,6 +12,7 @@ use super::{Place, Row, RowId, Table, names, no_row, walk};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, all_ok, codes, excerpt};
 use crate::format::Formats;
+use crate::lines::Copies;
 use crate::ron::TextPlace;
 
 /// A game's tables, one for each kind of row, whose references are all
@@ -97,13 +98,16 @@ impl TableLoader<'_> {
             Ok((rows, places)) => {
                 let shown = self.bundle.display_path(path);
                 self.tables.fill::<T>(|filled| {
+                    let copies = places.as_ref().and_then(|places| places.copies.clone());
                     filled.files.push(Source {
                         path: path.to_owned(),
                         first: filled.table.len(),
                         cells: places.as_ref().is_some_and(|places| places.cells),
+                        copies: copies.clone(),
                     });
                     let lines = places.map_or_default(|places| places.lines);
-                    filled.table.append(rows, shown, &lines);
+                    let entries = copies.as_deref().map_or(&[][..], |c| &c.entries);
+                    filled.table.append(rows, shown, &lines, entries);
                 });
             }
             Err(errors) => self.broken::<T>(errors),
@@ -229,6 +233,8 @@ struct Source {
     first: usize,
     /// Whether its rows are cells under a header.
     cells: bool,
+    /// What its templates were written out as, if it has any.
+    copies: Option<Arc<Copies>>,
 }
 
 /// A [`Filled`] of any kind of row.
@@ -351,7 +357,9 @@ impl<T: Row> Kind for Filled<T> {
                 Ok(wrong) => {
                     let places = match place.line {
                         Some(_) if !source.cells => {
-                            texts.places(&source.path, id.place() - source.first, &wrong)
+                            let expanded = source.copies.as_deref().map(|c| &c.expanded);
+                            let row = id.place() - source.first;
+                            texts.places(&source.path, row, &wrong, expanded)
                         }
                         _ => vec![None; wrong.len()],
                     };
