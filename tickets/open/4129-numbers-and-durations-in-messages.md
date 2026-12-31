@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -55,8 +55,8 @@ None.
 
 ## Open questions
 
-- Q1 [look] Does `::compact-short` round or cut, where does it switch, is a zero tenth or a decimal past 100 of a unit written, and how does scientific notation look? | default: cut toward zero, switch at 1000×, a zero tenth left out (`1K`), no decimal from 100 of a unit up (`100K`), `1.23e45` | open
-- Q2 [look] Which units does `{t, duration}` show, and what is padded? | default: the two largest nonzero units, minutes padded after hours (`1h 05m`), days past 24 hours (`2d 03h`), tenths under a minute when the argument has them | open
+- Q1 [look] Does `::compact-short` round or cut, where does it switch, is a zero tenth or a decimal past 100 of a unit written, and how does scientific notation look? | default: cut toward zero, switch at 1000×, a zero tenth left out (`1K`), no decimal from 100 of a unit up (`100K`), `1.23e45` | settled by agent: the default, ADR-0302 §4
+- Q2 [look] Which units does `{t, duration}` show, and what is padded? | default: the two largest nonzero units, minutes padded after hours (`1h 05m`), days past 24 hours (`2d 03h`), tenths under a minute when the argument has them | settled by agent: the default, ADR-0302 §5
 - Q3 [technical] What is the `numbers.ron` schema? | default: separators, group size, suffixes, duration units | settled by agent: Scope, *Settled by the cold read*
 - Q4 [technical] `::.00` against a `Scaled` of other digits? | default: pad or cut toward zero | settled by agent: Scope, *Settled by the cold read*
 - Q5 [fact] (needs Q3) How does 2350's check see the new glyphs? | default: the pack walk includes them | settled by agent: Scope, *Settled by the cold read*
@@ -152,6 +152,41 @@ None.
   scientific).
 - Property: removing the grouping separators gives back the digits.
 - Golden: a message per style per language.
+
+## Progress
+
+- Done and committed: the parser, `Arg::Scaled`, the formatter
+  (`crates/assets/src/message/numbers.rs`), `numbers.ron` and its checks
+  (`crates/assets/src/lang/numbers.rs`), `Ctx::number` and
+  `Ctx::duration`, pack format 34, the tests of each (unit, property, the
+  golden messages in `crates/assets/tests/it/numbers.rs` with the French
+  fixture, the table of Wurmvor Idle's cases, `ctx/lang_tests.rs`),
+  ADR-0302 (its number is reserved for this branch), `docs/formats.md`,
+  the book's paragraph and `skills/shuyi-screen`. Q1 and Q2 are settled.
+- Next, in order:
+  1. (`check-book`, `check-context` and `check-docs` pass, as do the tests
+     of `shuyi-assets` and `shuyi-ui`; nothing else has been run.)
+     `cargo xtask check-links`, `check-no-std`,
+     `check-imports`, `docs-rules`, `api-text --check`, `pr-size` (a
+     `Size:` line past 1,500), the engine lint, clippy of `shuyi-assets`
+     and `shuyi-ui`, rustdoc with `-D warnings`, `gates --fast`, and
+     `cargo test --workspace --exclude xtask --no-run`.
+  2. See that `shuyi check` on a game names file and line (it reads
+     through `from_files_in` and `LangPackRon`, both tested).
+  3. Completion notes. `Breaking:` lines: the golden row `language pack:
+     lang-pack`, the pack format's version and, if CI's `api` job says so,
+     more. `Behaviour:`: the parser's new error texts; a `numbers.ron` in
+     a language's folder is read. The facts' sources: English and French
+     written from common knowledge and the SI Brochure's rules, no table
+     copied. `fmt.rs` functions replaced: `count`, `skill`,
+     `gain`, `ql`, `duration_secs` and `duration_tenths` (not `coins`,
+     `chance`, `gain_short` and the like). It differs in 1e15 for `1000T` and in grouping whole
+     digits past 999.
+  4. 2798's *Either order with 4129* line: 4129 is done, it adds `BigNum`
+     as an `Arg`. #1261 adds `Dec`: whoever lands second gives it `ToArg`.
+     #1225 changes how the source's folder is read (its `numbers.ron` on
+     the short path): whoever lands second reconciles.
+  5. Archive, merge `origin/main`, report, land, open the pull request.
 
 ## Completion notes
 

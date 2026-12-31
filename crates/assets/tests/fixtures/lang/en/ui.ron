@@ -1,0 +1,9 @@
+{
+    "gold.short": "{n, number, ::compact-short} gold",
+    "gold.whole": "{n, number, integer} gold",
+    "price": "{price, number, ::.00} each",
+    "gain": "{n, number, ::sign-always} gold",
+    "chance": "{chance, number, ::percent} chance",
+    "left": "{t, duration} left",
+    "plain": "{n, number} gold",
+}

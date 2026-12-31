@@ -37,6 +37,7 @@ fn pack(ui: &[(&str, &str, &str)], data: &[(&str, &str, &str)]) -> LangPack {
         ui: entries(ui),
         data: entries(data),
         lines: BTreeMap::new(),
+        numbers: None,
     }
 }
 

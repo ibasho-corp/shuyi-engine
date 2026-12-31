@@ -7,6 +7,7 @@ mod constructors;
 mod fuzz;
 mod growing_types;
 mod hot;
+mod numbers;
 mod rows;
 mod tables;
 mod txtimg;

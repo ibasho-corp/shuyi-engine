@@ -621,8 +621,8 @@ What each one reads:
   (`assets@playdate/lang/ja/files/title/end.png`); without one, the
   language's copy wins over the target's plain file. Any other file in
   its folder is an error, except import settings files (below), which
-  are skipped; the source's folder holds its `ui.ron` only, and no
-  copies. A key a pack lacks, or has stale, shows from the pack of the
+  are skipped; the source's folder holds its `ui.ron` and `numbers.ron`
+  (below) only, and no copies. A key a pack lacks, or has stale, shows from the pack of the
   next shorter tag the game has (`pt-BR`, then `pt`), then from the
   source (`Lang::chain`). Its `lang.ron` holds its `name`, `made_by`, and
   two fields for wide text, both optional: `wide_font`, the font atlas's
@@ -685,7 +685,7 @@ What each one reads:
   (a screen's text, and a tip shown through `Ctx::fill_text`, have the
   built-in `device`, the kind the player pressed last, and `target`, the
   target's id, unless the caller passes its own); every choice has an `other` branch, and `{n, number}` writes plain
-  digits. An apostrophe is a letter ("l'épée"), but `''` is one and `'{'`
+  digits (with a style, as the language does: the next entry). An apostrophe is a letter ("l'épée"), but `''` is one and `'{'`
   writes a brace. A plural follows the rules of the language the text is
   in (`Lang::text_in`): a key a pack lacks shows English with English's
   rules. `message::plural` holds the rules of `de`, `en`, `es`, `fr`,
@@ -720,6 +720,44 @@ What each one reads:
   `how` must parse too, and each text they can show
   (`Message::forms`) fits the box's lines and cells; `device` and
   `target` are always known placeholders there (`tip::from_source`).
+- **A language's numbers** (`numbers.ron` in its folder, the source's too;
+  [ADR-0302](adr/0302-numbers-by-language.md),
+  `message::numbers::Numbers`) are how its texts write a number with a
+  style, and what `Ctx::number` and `Ctx::duration` write with no text:
+
+  | In a text | English | `NumberStyle` |
+  |---|---|---|
+  | `{n, number, integer}` | `1,234,567` | `Integer` |
+  | `{n, number, ::compact-short}` | `1.2M`, `1K`, `123K`, `1.23e45` | `CompactShort` |
+  | `{n, number, ::.00}` (1 to 18 zeros) | `12.50` | `Decimals(2)` |
+  | `{n, number, ::sign-always}` | `+5` | `SignAlways` |
+  | `{n, number, ::percent}` (the value in percent: 62) | `62%` | `Percent` |
+  | `{t, duration}` (in seconds) | `2d 03h`, `1h 05m`, `4.2s` | |
+
+  Every value is an integer, or `Arg::Scaled { raw, digits }` for
+  `raw` / 10^`digits`, and is **cut toward zero**, never rounded: 1,999 is
+  `1.9K`. The file:
+
+  ```ron
+  (
+      group: "\u{a0}",
+      decimal: ",",
+      percent: "{n}\u{a0}%",
+      suffixes: [(3, "\u{a0}k"), (6, "\u{a0}M"), (9, "\u{a0}Md")],
+      duration: (day: "\u{a0}j", hour: "\u{a0}h", minute: "\u{a0}min", second: "\u{a0}s"),
+  )
+  ```
+
+  `group` (may be empty), `decimal` and `percent` are required. The rest is
+  optional: `group_sizes`, from the right, the last repeated (`[3]`;
+  `[3, 2]` for `12,34,567`); `suffixes`, each after its power of ten, going
+  up; `compact_decimal`, `false` for no `1.2K`; `duration`, whose `between`
+  is a space. No line breaks at a no-break space (`\u{a0}`). A text's
+  language has the first file along its shorter tags (`pt-BR`, then `pt`),
+  else, for an English one, the engine's own (`Lang::numbers_in`). A text
+  with a style its language can't write (no file, no `suffixes`, no
+  `duration`) is an error at its line, and a piece the font lacks fails
+  `check` as any text does: write an ASCII one instead.
 - **Terrain tiles** (`terrain-tiles`, ticket 2243) are a tileset's
   ground: its `image`, `tile_px`, a tile per terrain (`terrain`), the
   `layers` painted over them and other `looks` by the name a map's look

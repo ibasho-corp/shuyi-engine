@@ -2,10 +2,13 @@
 //! the packs that overlay it (`<tag>/`): their screen text (`ui.ron`), the
 //! game's data text (`data.ron`: names, and whatever else the game hands
 //! over by key) and the dialogue's lines and captions (`dialogue/*.ron`).
+//! Either may say how its language writes numbers (`numbers.ron`,
+//! [`Numbers`]).
 //!
 //! **The source** is the language the game is written in ([`SourceLang`]):
 //! English unless the game declares another
-//! ([`Lang::with_source_lang`]), its folder holding its screen text only. A
+//! ([`Lang::with_source_lang`]), its folder holding its screen text and its
+//! `numbers.ron` only. A
 //! pack entry carries the source text it was made from; when that is no
 //! longer today's the entry is **stale**, and a key with no entry is
 //! **missing**. Neither fails anything.
@@ -46,6 +49,7 @@ mod grid;
 mod lines;
 mod matching;
 mod messages;
+mod numbers;
 mod places;
 mod source;
 mod tag;
@@ -62,6 +66,7 @@ use crate::error::{ContentError, all_ok, codes};
 use crate::font::CellWidths;
 use crate::format::AssetKind;
 use crate::import_settings::is_settings_file;
+use crate::message::numbers::Numbers;
 use crate::message::plural::Category;
 use crate::names::Names;
 use crate::ron::{TextPlace, parse_ron, parse_ron_repeats_implicit_some};
@@ -84,6 +89,10 @@ pub(crate) const INFO_FILE: &str = "lang.ron";
 
 /// File name of a pack's data text: names, tips, titles and notes.
 const DATA_FILE: &str = "data.ron";
+
+/// File name of how a language writes numbers and durations
+/// ([`Numbers`]).
+const NUMBERS_FILE: &str = "numbers.ron";
 
 /// Directory of a pack's dialogue text, one file per `.dlg` file.
 const DIALOGUE_DIR: &str = "dialogue/";
@@ -254,6 +263,8 @@ pub struct LangPack {
     data: BTreeMap<String, Entry>,
     /// Its dialogue lines and captions, by line id or caption key.
     lines: BTreeMap<String, LineEntry>,
+    /// How it writes numbers and durations, if it says.
+    numbers: Option<Numbers>,
 }
 
 impl LangPack {
@@ -328,6 +339,9 @@ pub struct Lang {
     /// What each screen and data text is, learned as it is built
     /// ([`Lang::form_in`]).
     forms: forms::Forms,
+    /// How the source writes numbers, if it says
+    /// ([`Lang::with_numbers`]).
+    numbers: Option<Numbers>,
 }
 
 impl Lang {
@@ -355,6 +369,7 @@ impl Lang {
             packs,
             places: BTreeMap::new(),
             forms,
+            numbers: None,
         }
     }
 
@@ -691,6 +706,8 @@ pub struct PackSources<'a> {
     pub data: Option<Source<'a>>,
     /// Its `dialogue/*.ron` files.
     pub dialogue: Vec<Source<'a>>,
+    /// Its `numbers.ron`, if it has one.
+    pub numbers: Option<Source<'a>>,
 }
 
 impl<'a> PackSources<'a> {
@@ -704,7 +721,15 @@ impl<'a> PackSources<'a> {
             ui,
             data: None,
             dialogue: Vec::new(),
+            numbers: None,
         }
+    }
+
+    /// These files and `numbers`, its `numbers.ron`.
+    #[must_use]
+    pub const fn with_numbers(mut self, numbers: Source<'a>) -> Self {
+        self.numbers = Some(numbers);
+        self
     }
 
     /// These files and `data`, its `data.ron`.
@@ -790,7 +815,8 @@ pub fn pack_from_sources(
 /// `source`; a name, and the game's data text, also keep to the rules of
 /// the source's (`rules`). A dialogue entry is checked as [`LineEntry`]
 /// says: one whose line the source no longer has is an orphan, not an
-/// error.
+/// error. That a text's number style is one the pack can write is checked
+/// where its language is known: by [`from_files`] and [`LangPackRon`].
 pub fn pack_from_files(
     sources: &PackSources<'_>,
     english: &BTreeMap<String, String>,
@@ -864,12 +890,16 @@ fn pack_from_files_in(
             lines::add_lines(file, data, &names, rules, &mut pack_lines, &mut errors);
         }
     }
+    let numbers = sources
+        .numbers
+        .and_then(|file| numbers::read(file, &mut errors));
     match info {
         Some(info) if errors.is_empty() => Ok(LangPack {
             info,
             ui,
             data: pack_data,
             lines: pack_lines,
+            numbers,
         }),
         _ => Err(errors),
     }
@@ -965,7 +995,9 @@ pub fn from_files(
 /// folder, named by its tag, which needs its `lang.ron` and `ui.ron` and
 /// may have a `data.ron` and `dialogue/<file>.ron` files (checked against
 /// `data`; left out without it) and its copies of the game's files,
-/// `files/<path>`, never read ([`localized_path`]). Import settings files
+/// `files/<path>`, never read ([`localized_path`]). Every folder may have a
+/// `numbers.ron` ([`Lang::numbers_in`]), which a text with a number's style
+/// or a duration needs in any language but English. Import settings files
 /// are skipped (ADR-0057); any other file is an error, a `lang.ron` in the source's
 /// folder too. `display` gives the name a path is reported under. Reports
 /// every problem found; with the source's screen text broken the packs are
@@ -992,10 +1024,12 @@ pub fn from_files_in(
             continue;
         }
         let known = match file.path.split_once('/') {
-            Some((dir, name)) if dir == source.code.as_str() => name == UI_FILE,
+            Some((dir, name)) if dir == source.code.as_str() => {
+                [UI_FILE, NUMBERS_FILE].contains(&name)
+            }
             Some((dir, name)) => {
                 dirs.insert(dir);
-                [UI_FILE, INFO_FILE, DATA_FILE].contains(&name)
+                [UI_FILE, INFO_FILE, DATA_FILE, NUMBERS_FILE].contains(&name)
                     || is_dialogue_file(name)
                     || is_copy_file(name)
             }
@@ -1019,6 +1053,11 @@ pub fn from_files_in(
         }
         None => (None, BTreeMap::new()),
     };
+    let numbers_path = |dir: &str| format!("{dir}/{NUMBERS_FILE}");
+    let own_path = numbers_path(source.code.as_str());
+    let own_numbers = find(&own_path)
+        .and_then(|_| read(&own_path, &mut errors))
+        .and_then(|text| numbers::read((&display(&own_path), text), &mut errors));
     let mut packs = BTreeMap::new();
     for dir in dirs {
         let code = match pack_code(dir) {
@@ -1036,6 +1075,8 @@ pub fn from_files_in(
         // The optional files: only read (and reported, if not text) when
         // the pack has them.
         let data_source = find(&data_path).and_then(|_| read(&data_path, &mut errors));
+        let numbers_path = numbers_path(dir);
+        let numbers_source = find(&numbers_path).and_then(|_| read(&numbers_path, &mut errors));
         let dialogue_dir = format!("{dir}/{DIALOGUE_DIR}");
         let dialogue: Vec<(String, &str)> = files
             .iter()
@@ -1047,11 +1088,13 @@ pub fn from_files_in(
         };
         let (info_name, ui_name, data_name) =
             (display(&info_path), display(&ui_path), display(&data_path));
+        let numbers_name = display(&numbers_path);
         let sources = PackSources {
             info: (&info_name, info),
             ui: (&ui_name, ui),
             data: data_source.map(|source| (data_name.as_str(), source)),
             dialogue: dialogue.iter().map(|(n, s)| (n.as_str(), *s)).collect(),
+            numbers: numbers_source.map(|source| (numbers_name.as_str(), source)),
         };
         let codes = (&source.code, Some(&code));
         match pack_from_files_in(codes, &sources, english, data.as_ref(), rules) {
@@ -1061,12 +1104,29 @@ pub fn from_files_in(
             Err(e) => errors.extend(e),
         }
     }
+    // Once every language's numbers are read: a pack's texts may use its
+    // shorter tags'.
+    let served = |tag| numbers::among(tag, (source, own_numbers.as_ref()), &packs);
+    let text_of = |path: &str| find(path).and_then(|f| f.source).unwrap_or_default();
+    if let Some(english) = &english {
+        let tag = source.code.as_str();
+        let file = (&*display(&english_path), text_of(&english_path));
+        numbers::check(file, english.iter(), (tag, served(tag)), &mut errors);
+    }
+    for (code, pack) in &packs {
+        let [ui, data] = [UI_FILE, DATA_FILE].map(|name| format!("{code}/{name}"));
+        let files = [&ui, &data].map(|path| (display(path), text_of(path)));
+        let [ui, data] = files.each_ref().map(|(name, text)| (name.as_str(), *text));
+        let tag = code.as_str();
+        pack.check_styles((ui, Some(data)), (tag, served(tag)), &mut errors);
+    }
     match english {
-        Some(english) if errors.is_empty() => {
-            Ok(Lang::with_source(english, data.unwrap_or_default(), packs)
+        Some(english) if errors.is_empty() => Ok(Lang {
+            numbers: own_numbers,
+            ..Lang::with_source(english, data.unwrap_or_default(), packs)
                 .with_places(places)
-                .with_source_lang(source.clone()))
-        }
+                .with_source_lang(source.clone())
+        }),
         _ => Err(errors),
     }
 }

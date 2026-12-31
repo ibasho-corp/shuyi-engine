@@ -437,7 +437,7 @@ mentor: Still here.
 ";
 pub(crate) const MAP: &str = "(name: \"Field\", legend: {'.': \"plain\", '~': \"water\"}, look: (tiles: \"indoor\"))\n---\n.~\n~.\n";
 pub(crate) const FILM: &str = "(id: \"title\", length: Seconds(10.0), shots: [(at: 0.0, shot: Logo), (at: 6.0, shot: Card('A'))])";
-pub(crate) use crate::fuzz::{ENGLISH_UI, PACK_UI};
+pub(crate) use crate::fuzz::{ENGLISH_UI, PACK_NUMBERS, PACK_UI};
 /// A pack's `lang.ron` with a name grid of every kind of page.
 pub(crate) const PACK_INFO: &str =
     r#"(name: "Test", made_by: Machine, name_grid: [Latin, Accented, Rows(["ab-'"])])"#;
@@ -1230,12 +1230,14 @@ fn code(code: &str) -> LangCode {
     LangCode::new(code).unwrap_or_default()
 }
 
-/// English's screen text, the pack's description and its screen text.
-pub(crate) fn pack_files() -> [(&'static str, Vec<u8>); 3] {
+/// English's screen text, the pack's description, its screen text and how it
+/// writes numbers.
+pub(crate) fn pack_files() -> [(&'static str, Vec<u8>); 4] {
     [
         ("lang/en/ui.ron", ENGLISH_UI.into()),
         ("lang/xx/lang.ron", PACK_INFO.into()),
         ("lang/xx/ui.ron", PACK_UI.into()),
+        ("lang/xx/numbers.ron", PACK_NUMBERS.into()),
     ]
 }
 
@@ -1260,7 +1262,7 @@ fn a_language_pack_is_read_from_its_lang_ron_as_the_languages_read_it() {
 
 #[test]
 fn a_settings_file_in_a_language_pack_is_no_error() {
-    let [english, info, ui] = pack_files();
+    let [english, info, ui, _] = pack_files();
     let settings = |path: &'static str| (path, b"()".to_vec());
     let files = vec![
         english,
@@ -1276,7 +1278,7 @@ fn a_settings_file_in_a_language_pack_is_no_error() {
 
 #[test]
 fn a_language_packs_copies_of_files_are_not_read() {
-    let [english, info, ui] = pack_files();
+    let [english, info, ui, _] = pack_files();
     let copies = vec![
         english.clone(),
         info.clone(),
@@ -1299,7 +1301,7 @@ fn a_language_packs_errors_name_its_files() {
     let pack = |files: Vec<(&'static str, Vec<u8>)>, path: &str| {
         shown(bundled(&lang_pack(), bundle(files), path))
     };
-    let [english, info, ui] = pack_files();
+    let [english, info, ui, _] = pack_files();
     let info_path = "lang/xx/lang.ron";
     assert_eq!(
         pack(vec![english.clone(), info.clone()], info_path),

@@ -322,6 +322,10 @@ and `lang.text_in(code, key)` gives a text with that language's tag. Every choic
 `lang.form_in(code, key)` gives it as a `Form` (plain, a message with its parse, or not a
 message), which every `ctx.text_with` fills from, so no frame parses a text.
 
+A number can take a [style](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md):
+`{gold, number, ::compact-short}` is `1.2M`, `{left, duration}` `1h 05m`, cut, never
+rounded. So do `ctx.number` and `ctx.duration`. A language but English needs a `numbers.ron`.
+
 The languages check their messages as they load. A text that doesn't parse (an unclosed
 `{`, or `{}`) fails, naming its file and key, and so does a translation that loses one of
 its source's `{name}`s, drops a branch of its source's select (the Playdate's wording,
