@@ -63,7 +63,7 @@ What is planned:
   readable errors and hosting notes; it adds no fullscreen button,
   since the game's Fullscreen setting already reaches the browser. 3053
   (After MVP) tells a running game whether it has touch, from the
-  target profile. 3043 (After MVP) suspends a hidden tab.
+  target profile. 3043 (done) suspends a hidden tab.
 - 2528 (After MVP) serves the web build on the LAN (`--lan`). It left
   the QR code of that address to this ticket.
 - 2408 (parked) leaves a phone's vibration to the tickets this one

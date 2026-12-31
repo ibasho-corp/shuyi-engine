@@ -135,6 +135,10 @@
   })();
 </script>
 <script src="mq_js_bundle.js?v=%BUILD%"></script>
+<!-- The page hidden, left and shown again (3043): our own plugin, which runs
+     a frame inside the browser's event so the game saves. Before storage.js:
+     what that listens to on the same events then comes after the save. -->
+<script src="lifecycle.js?v=%BUILD%"></script>
 <!-- The JS objects some of our plugins hand strings and bytes across with. -->
 <script src="sapp_jsutils.js?v=%BUILD%"></script>
 <!-- Saves (3033, 3387): our own plugin over the browser's localStorage and

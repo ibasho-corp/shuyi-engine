@@ -129,10 +129,12 @@ the null and headless audio, not by a check after merge.
 
 **Out (do not do):**
 - Stopping the Playdate's cues played once.
-- The web's hidden tab and its own suspend (3043). **Either order with
-  3043:** if 3043 is done, check its *Mute in background* row against this
-  change and say in the notes whether its tests still hold; if not, nothing
-  to do (3043 builds on whichever `App` it finds).
+- The web's hidden tab: it sends `Suspend` and `Resume` (3043, done), which
+  reach `App` like any other.
+- The player's *Mute in background* row (4645). **Either order with
+  4645:** if 4645 is done, check its row against this change and say in the
+  notes whether its tests still hold; if not, nothing to do (4645 builds on
+  whichever `App` it finds).
 - Any Options row: the policy is the game's, with no player choice.
 
 ## Implementation steps
