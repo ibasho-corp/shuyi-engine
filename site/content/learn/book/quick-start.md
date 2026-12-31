@@ -343,25 +343,25 @@ garden's view and the skin that paints it.
 {% check() %}
 What does `cargo shuyi run --frames 30` do?
 
-- [x] It plays 30 frames with no window, and answers in text with the top screen and what the frame shows, cell by cell. — Seeing the game as text is what lets a test or a coding agent play it ([run it](#run-it)).
-- [ ] It opens the game's window for 30 frames, then closes it. — `cargo run` opens the window, and `cargo shuyi run` plays the game headless ([run it](#run-it)).
-- [ ] It runs the game's tests 30 times over. — The tests are `cargo test --workspace`, and `run` plays the game itself ([run it](#run-it)).
+- [x] It plays 30 frames with no window, and answers in text with the top screen and what the frame shows, cell by cell. — Seeing the game as text lets a test or an agent play it ([run it](#run-it)).
+- [ ] It opens the game's window for 30 frames, then closes it. — `cargo run` opens the window.
+- [ ] It runs the game's tests 30 times over. — Tests are `cargo test --workspace`.
 {% end %}
 
 {% check() %}
 `cargo shuyi run` answers ``error: no such command: `shuyi` ``, though `shuyi doctor`
 works. What is wrong?
 
-- [ ] The engine's tools aren't installed. — `shuyi doctor` working means they are, and `cargo shuyi` comes from the game's folder, not from that install ([when it goes wrong](#when-it-goes-wrong)).
-- [x] The terminal isn't in the game's folder. — `cargo shuyi` is defined by the game's own `.cargo/config.toml`, so it only works inside the game's folder ([when it goes wrong](#when-it-goes-wrong)).
-- [ ] The C linker is missing. — A missing linker shows as ``linker `cc` not found`` or a linker error, not as an unknown command ([when it goes wrong](#when-it-goes-wrong)).
+- [ ] The engine's tools aren't installed. — `cargo shuyi` comes from the game's folder, not the install ([when it goes wrong](#when-it-goes-wrong)).
+- [x] The terminal isn't in the game's folder. — The game's `.cargo/config.toml` defines `cargo shuyi`.
+- [ ] The C linker is missing. — That shows as a linker error, not an unknown command.
 {% end %}
 
 {% check() %}
 Two players start Moon Garden with the same seed and press the same keys in the same
 order. What happens?
 
-- [ ] Their gardens may differ, since each machine's clock seeds the luck. — The rules never read a clock: their only luck is what the seed draws ([the idea](#the-idea)).
-- [x] They get the same garden, step for step, and the same state's hash. — The state changes only through commands, so the same seed and commands replay the same game on every machine ([the idea](#the-idea)).
-- [ ] The same garden only if both play in a window. — The rules don't know about the window: a headless run plays the same game ([the idea](#the-idea)).
+- [ ] Their gardens may differ, since each machine's clock seeds the luck. — Their only luck is the seed's ([the idea](#the-idea)).
+- [x] They get the same garden, step for step, and the same state's hash. — The same seed and commands replay the same game everywhere.
+- [ ] The same garden only if both play in a window. — A headless run plays the same game.
 {% end %}

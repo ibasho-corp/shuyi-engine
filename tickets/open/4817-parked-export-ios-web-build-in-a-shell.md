@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
 status: blocked
-blocked_by: []
+blocked_by: ["3332"]
 nick_input: none
 completed:
 ---
@@ -20,6 +20,8 @@ completed:
 > from the title. Nothing in the release under way waits for it.
 
 > **For 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.7): phones are in this release.
+
+It waits for 3332, after which the new renderer's web build is the default one, so that the shell wraps that build and phones are tested once (D-2026-12-30.8).
 
 ## Context
 

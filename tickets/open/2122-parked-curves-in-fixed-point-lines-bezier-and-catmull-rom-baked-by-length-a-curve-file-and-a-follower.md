@@ -14,6 +14,8 @@ completed:
 
 # 2122 — Curves in fixed point and a follower
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.5): the racer example (2795) needs it.
+
 > **After 0.1.0** (`docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. That decision's list doesn't name this ticket; its rule covers it, and 2005 in `blocked_by` holds it.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.

@@ -14,6 +14,8 @@ completed:
 
 # 2187 — Waves, encounters and boss phases
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): this release's demo uses it for its foes and its boss (3622 and 3623).
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 ## Context

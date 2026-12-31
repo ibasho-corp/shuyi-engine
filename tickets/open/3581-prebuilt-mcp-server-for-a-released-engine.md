@@ -14,6 +14,8 @@ completed:
 
 # 3581 — A prebuilt MCP server for a game on a released engine
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. In the logged run of 0.1.1 (`evals/smoke/0.1.1.md`) the agent called no MCP tool and read the engine's source 17 times. This ticket makes the tools answer from the first minute.
+
 ## Context
 
 3562 ships a prebuilt `shuyi` on each GitHub Release, installed by one
