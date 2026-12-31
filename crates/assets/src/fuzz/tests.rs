@@ -30,6 +30,7 @@ const GAMES: &[(&str, &str)] = &[
     ("quest", "quest"),
     ("language pack", "lang-pack"),
     ("table", "ron"),
+    ("templated table", "ron-templated"),
     ("table", "json"),
     ("table", "csv"),
     ("table", "xlsx"),
@@ -569,6 +570,7 @@ const NO_MAP: &[(&str, &str)] = &[
     ("sound effect", "sfx"),
     ("table", "ron"),
     ("target profile", "target-ron"),
+    ("templated table", "ron-templated"),
 ];
 
 /// Every map in brackets under `node`, `node` too, that holds an entry.

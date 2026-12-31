@@ -131,11 +131,11 @@ fn comments_in_a_row_stay_comments() {
 fn an_empty_list_makes_no_copy() {
     let lists = Lists::new().with_list("none", []);
     for (text, rows) in [
-        (r#"[Over([], 1)]"#, vec![]),
-        (r#"[Over([], 1),]"#, vec![]),
+        (r"[Over([], 1)]", vec![]),
+        (r"[Over([], 1),]", vec![]),
         (r#"[Over("none", 1), 2]"#, vec![2]),
-        (r#"[2, Over([], 1)]"#, vec![2]),
-        (r#"[2, Over([], 1), 3]"#, vec![2, 3]),
+        (r"[2, Over([], 1)]", vec![2]),
+        (r"[2, Over([], 1), 3]", vec![2, 3]),
     ] {
         let read: Vec<u8> = parse_ron_templated("t.ron", text, &lists).unwrap();
         assert_eq!(read, rows, "{text}");
@@ -216,7 +216,7 @@ fn a_named_list_with_an_entry_twice_is_an_error() {
 #[test]
 fn only_an_item_of_a_list_is_a_template() {
     for text in [
-        r#"(kind: Over(1, 2))"#,
+        r"(kind: Over(1, 2))",
         r#"Over(["a"], "{m}")"#,
         r#"[r#Over(["a"], "{m}")]"#,
         r#"[Over, (Over(1, 2), 3), {"a": Over(1, 2)}]"#,
@@ -490,10 +490,11 @@ fn a_template() -> impl Strategy<Value = String> {
     );
     let list = prop::sample::select(&["[]", "[\"a\"]", "[\"é\", \"b\"]", "\"l\""][..]);
     prop::collection::vec((list, row), 0..5).prop_map(|parts| {
-        let items = parts
+        let items: Vec<String> = parts
             .iter()
             .map(|(list, row)| format!("Over({list}, {row}),\n"))
-            .collect::<String>();
+            .collect();
+        let items = items.concat();
         format!("[{items}]")
     })
 }

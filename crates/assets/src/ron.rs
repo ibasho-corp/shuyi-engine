@@ -76,6 +76,7 @@ impl<T> fmt::Debug for Ron<T> {
         f.debug_struct("Ron")
             .field("id", &self.id)
             .field("extensions", &self.extensions)
+            .field("templates", &self.templates)
             .finish()
     }
 }
