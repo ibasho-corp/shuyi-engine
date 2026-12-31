@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3848"]
 nick_input: none
 completed:
@@ -129,6 +129,10 @@ None.
   save and writing it again keeps every id's meaning: a known one by its new
   name, a lost one byte for byte.
 - Golden: the error texts.
+
+## Progress
+
+- Steps 1 to 4 done with their tests (`crates/assets/src/table/`, `tests/it/saved_rows.rs`). Next: ADR-0297, the book, `docs/formats.md`, `tools/exhaustive.ron`, gates, PR.
 
 ## Completion notes
 
