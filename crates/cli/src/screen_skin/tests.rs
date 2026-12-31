@@ -33,6 +33,9 @@ fn a_draw_that_is_one_call_with_its_view_passes() {
         "SKINS.paint(ctx, &self.view(ctx), buf);",
         "paint(ctx, &self.view(ctx), buf);",
         "(self.paint)(ctx, &self.view(ctx), buf);",
+        "title_skin::paint(ctx, &Self::view(ctx), buf);",
+        "self.stage.draw(ctx, buf);",
+        "self.pages.shown.draw(ctx, buf)",
         "crate::skin::paint::<G>(\n    ctx,\n    &self.view(ctx),\n    buf,\n);",
     ] {
         assert_eq!(found(&screen("", body)), [], "{body}");
@@ -49,6 +52,10 @@ fn a_draw_that_does_more_is_found_at_its_line() {
         "glyph::paint(ctx, &self.view(ctx), buf, 2);",
         "self.prepare().paint(ctx, &self.view(ctx), buf);",
         "return paint(ctx, &self.view(ctx), buf);",
+        "self.draw(ctx, buf);",
+        "self.paint_all(ctx, buf);",
+        "other.stage.draw(ctx, buf);",
+        "self.stage().draw(ctx, buf);",
         "if true { paint(ctx, &self.view(ctx), buf) }",
         "let view = self.view(ctx);\n paint(ctx, &view, buf);",
         "",

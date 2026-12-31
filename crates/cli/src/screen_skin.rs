@@ -237,8 +237,10 @@ fn painting_draw(block: &[Token]) -> Option<usize> {
     None
 }
 
-/// Whether `draw`, read from its parameters on, is one call
-/// `<painter>(<ctx>, &self.view(<ctx>), <buf>)` with its own names.
+/// Whether `draw`, read from its parameters on, is one call: a painter
+/// given the view, `<painter>(<ctx>, &self.view(<ctx>), <buf>)` (or
+/// `&Self::view(<ctx>)`), or a screen it holds drawing in its place,
+/// `self.<held>.draw(<ctx>, <buf>)`; with `draw`'s own names.
 fn hands_over_its_view(draw: &[Token]) -> bool {
     let Some(params) = closing(draw, 0) else {
         return false;
@@ -273,8 +275,26 @@ fn hands_over_its_view(draw: &[Token]) -> bool {
     if args.last() == Some(&",") {
         args.pop();
     }
-    let wanted = [ctx, ",", "&", "self", ".", "view", "(", ctx, ")", ",", buf];
-    args == wanted && is_painter(&body[..call])
+    let callee = &body[..call];
+    let views = [["self", "."], ["Self", "::"]]
+        .iter()
+        .any(|&[on, by]| args == [ctx, ",", "&", on, by, "view", "(", ctx, ")", ",", buf]);
+    (views && is_painter(callee)) || (args == [ctx, ",", buf] && is_held_screen(callee))
+}
+
+/// Whether `callee` is `self.<held>.draw`: a screen held by this one, which
+/// is checked where it is written.
+fn is_held_screen(callee: &[Token]) -> bool {
+    callee.len() >= 5
+        && text(callee, 0) == "self"
+        && text(callee, callee.len() - 1) == "draw"
+        && callee.iter().enumerate().all(|(i, token)| {
+            if i % 2 == 0 {
+                token.text.starts_with(is_ident)
+            } else {
+                token.text == "."
+            }
+        })
 }
 
 /// Whether `callee` names a painter without doing anything else: a path or

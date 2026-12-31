@@ -298,7 +298,8 @@ Finds:
   `check_text.max_literals`, and every data name a screen reads.
 - `SH2105`: the screen split (`screen_skin: (dir, skip, logic, names,
   hint)`): an `impl Screen`'s `draw` that is more than one call,
-  `paint(ctx, &self.view(ctx), buf);`, and a logic file (one with a
+  `paint(ctx, &self.view(ctx), buf);` (or `self.held.draw(ctx, buf);`),
+  and a logic file (one with a
   screen, or in `logic`) naming a frame type (`names`, by default `Rgb`,
   `EngineColor`, `Rect`, `BoxStyle`, `Cell`).
 - `SH2103`: `cargo clippy` read for `disallowed_types`,

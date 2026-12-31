@@ -118,7 +118,7 @@ None.
 
 ## Progress
 
-- Steps 1 to 5 done: scan, `SH2105`, lint part, engine test, docs; `shuyi-cli` tests pass. Next: scan the examples and templates, gates.
+- Steps 1 to 5 done, examples and templates scanned (4654 written). Next: gates, then archive.
 
 ## Completion notes
 
