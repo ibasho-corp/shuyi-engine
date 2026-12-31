@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2371", "3230", "4103", "4646"]
+blocked_by: ["2371", "3230", "4103"]
 nick_input: none
 completed:
 ---
@@ -63,6 +63,10 @@ reaches every widget), 2220 (done, `Hot<T>`).
 Amended 2026-12-22 (audit): this ticket is the look file alone, so it no
 longer waits on the `.ui.ron` chain; the `.ui.ron` bindings it also held
 move to a ticket of their own in step 1.
+
+Amended 2026-12-31: it no longer waits on 4646, which moved to after 0.3.0
+with the Playdate (D-2026-12-31.2). The clause with 4646 says what it does
+without it.
 
 ## Nick input
 
@@ -125,11 +129,19 @@ expected: every existing snapshot is unchanged.
 - Moving engine screens into 3231's window layer: a follow-up when a
   game asks (3231's Out says so too).
 
+**Either order with 4646:** if 4646 is done, Key bindings, Profiles, the
+layout picker and name entry already take a `WidgetLook`: read the file into
+it; if not, this ticket gives those four painters the look (a
+`paint_in_look` beside `paint`, as `screens/options/glyph.rs` has), starting
+from `WidgetLook::GLYPH` on a black and white screen too, so that with no
+look file their pictures don't change. Their one-bit look and the layouts
+that fit a 50 × 15 console stay 4646's.
+
 **Either order with 3234:** if 3234 is done, the look file styles every
 widget it added; if not, nothing to do (3234 covers them in the look
 file).
 
-**Estimated size:** about 850 lines (code 400, tests 350, docs 100).
+**Estimated size:** about 950 lines (code 480, tests 370, docs 100).
 
 ## Implementation steps
 
