@@ -56,12 +56,12 @@ use crate::pointer::PointerReader;
 use crate::render::{Renderer, Stretch, color, decode, physical, upload};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watch::{Poller, RealDisk};
-#[cfg(windows)]
-use crate::window::Place;
 use crate::window::{
     CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory, facts_of,
-    wanted_fullscreen,
+    view, wanted_fullscreen,
 };
+#[cfg(windows)]
+use crate::window::{Place, win32::Composed};
 use crate::{AppConfig, keys, storage};
 use shuyi_platform::Millis;
 
@@ -101,6 +101,10 @@ pub(crate) struct Macroquad {
     /// Where the window was before it filled the screen (Windows).
     #[cfg(windows)]
     place: Place,
+    /// Keeps the window that fills the screen in the desktop's
+    /// composition (Windows).
+    #[cfg(windows)]
+    composed: Composed,
     /// The controllers, once the game's stick thresholds are known.
     pads: Option<PadInput>,
     /// Whether the window has focus, from miniquad's events.
@@ -165,6 +169,11 @@ impl Macroquad {
         if !cfg!(target_arch = "wasm32") {
             prevent_quit();
         }
+        // Before macroquad shows its first frame.
+        #[cfg(windows)]
+        let mut composed = Composed::default();
+        #[cfg(windows)]
+        composed.keep();
         Self {
             player_files: PlayerFiles::new(&storage_at),
             facts: facts_of(
@@ -184,6 +193,8 @@ impl Macroquad {
             memory: WindowMemory::new(opened),
             #[cfg(windows)]
             place: Place::default(),
+            #[cfg(windows)]
+            composed,
             pads: None,
             focus: WindowFocus::default(),
             pointer: (PointerReader::default(), None),
@@ -452,7 +463,7 @@ impl Macroquad {
     fn tell_ime(&mut self, frame: &Frame<'_>) {
         let caret = match frame.show {
             Show::Game { buffer, .. } if frame.typing => buffer.text_caret().map(|caret| {
-                let window = ((screen_width(), screen_height()), screen_dpi_scale());
+                let window = (view::size(), screen_dpi_scale());
                 caret_px(buffer.spec(), frame.scale, window, caret)
             }),
             _ => None,
@@ -490,12 +501,12 @@ impl Macroquad {
         let glyph = measure_text("M", None, 22, 1.0).width.max(1.0);
         // The window's width in characters: a few, whatever the window is.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let width = ((screen_width() - 24.0) / glyph).max(20.0) as usize;
+        let width = ((view::size().0 - 24.0) / glyph).max(20.0) as usize;
         let text = crate::wrap(&errors.join("\n"), width);
         let lines = text.lines().count();
         #[allow(clippy::cast_precision_loss)] // A few lines of text.
         let height = lines as f32 * 24.0 + 12.0;
-        draw_rectangle(0.0, 0.0, screen_width(), height, BLACK);
+        draw_rectangle(0.0, 0.0, view::size().0, height, BLACK);
         let mut y = 24.0;
         for line in text.lines() {
             draw_text(line, 12.0, y, 22.0, RED);
@@ -515,7 +526,7 @@ impl Macroquad {
         clear_background(color(card.background()));
         let below = self.draw_card_face(card, scale);
         if let Some(count) = count {
-            let bar = card_bar((screen_width(), screen_height()), below, count);
+            let bar = card_bar(view::size(), below, count);
             let ink = color(card.ink());
             let (track, filled) = (bar.track, bar.filled);
             draw_rectangle_lines(track.x, track.y, track.w, track.h, 2.0, ink);
@@ -525,13 +536,14 @@ impl Macroquad {
 
     /// Draws the card's line or picture: the window's row just under it.
     fn draw_card_face(&mut self, card: &shuyi_platform::Card, scale: ScaleMode) -> f32 {
-        let middle = screen_height() / 2.0;
+        let (width, height) = view::size();
+        let middle = height / 2.0;
         match card {
             shuyi_platform::Card::Text { line, ink, .. } => {
                 let size = text_size();
                 let measured = measure_text(line, None, size, 1.0);
-                let x = (screen_width() - measured.width) / 2.0;
-                let y = f32::midpoint(screen_height(), measured.offset_y);
+                let x = (width - measured.width) / 2.0;
+                let y = f32::midpoint(height, measured.offset_y);
                 draw_text(line, x, y, f32::from(size), color(*ink));
                 y - measured.offset_y + measured.height
             }
@@ -593,7 +605,7 @@ fn card_bar(window: (f32, f32), below: f32, (done, of): (u32, u32)) -> CardBar {
 
 /// The card's text size: a twelfth of the window's height, within reason.
 fn text_size() -> u16 {
-    let size = (screen_height() / 12.0).clamp(16.0, 64.0);
+    let size = (view::size().1 / 12.0).clamp(16.0, 64.0);
     // Between 16 and 64, so it fits.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let size = size as u16;
@@ -613,11 +625,7 @@ fn draw_centred(texture: &Texture2D, scale: ScaleMode, stretch: &mut Stretch) ->
     let dpi = screen_dpi_scale();
     // A texture's sides are whole pixels.
     let picture = (texture.width() as u32, texture.height() as u32);
-    let placed = place(
-        scale,
-        picture,
-        physical((screen_width(), screen_height()), dpi),
-    );
+    let placed = place(scale, picture, physical(view::size(), dpi));
     let size = |px: u32| px as f32 / dpi;
     if placed.is_whole(picture) {
         let params = DrawTextureParams {
@@ -662,9 +670,9 @@ fn window_size() -> (i32, i32) {
         return size;
     }
     let (width, height) = if cfg!(target_os = "macos") {
-        (screen_width(), screen_height())
+        view::size()
     } else {
-        miniquad::window::screen_size()
+        view::pixels()
     };
     let side = |x: f32| i32::try_from(pixels(x)).unwrap_or(i32::MAX);
     (side(width), side(height))
@@ -689,7 +697,8 @@ fn mouse_pressed() -> bool {
 impl Platform for Macroquad {
     fn display(&self) -> DisplayInfo {
         let dpi = screen_dpi_scale();
-        DisplayInfo::new(pixels(screen_width() * dpi), pixels(screen_height() * dpi))
+        let (width, height) = view::size();
+        DisplayInfo::new(pixels(width * dpi), pixels(height * dpi))
     }
 
     fn present(&mut self, frame: &Frame<'_>) {
@@ -702,6 +711,9 @@ impl Platform for Macroquad {
         {
             self.switch_fullscreen(wanted);
         }
+        #[cfg(windows)]
+        self.composed.keep();
+        view::set_window_camera();
         match frame.show {
             Show::Card(card) => self.draw_card(card, frame.loading, frame.scale),
             Show::Errors(text) => Self::draw_errors(text),

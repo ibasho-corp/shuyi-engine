@@ -14,6 +14,8 @@ use std::collections::HashMap;
 use macroquad::prelude::*;
 use shuyi_ui::frame::console::Placement;
 
+use crate::window::view;
+
 /// A texture the renderer draws into, then shows from with
 /// [`Stretch::show`]. Its texture is reachable in this module alone.
 #[derive(Clone)]
@@ -119,7 +121,7 @@ impl Camera for SameAs {
 /// A camera of `size` units, one per physical pixel, `y` down, that draws
 /// into `viewport` (left, row, width, height) of `on`, or of the window
 /// when `on` is `None`.
-pub(super) fn viewport_camera(
+pub(crate) fn viewport_camera(
     size: (f32, f32),
     viewport: (i32, i32, i32, i32),
     on: Option<&Target>,
@@ -132,6 +134,18 @@ pub(super) fn viewport_camera(
         render_target: on.map(|target| target.0.clone()),
         ..Default::default()
     }
+}
+
+/// The window's first `size` pixels as drawn so far this frame, counted
+/// from the bottom left, bottom row first: macroquad's `get_screen_data` of
+/// a window with more than the game's picture in it.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a screen's sides
+pub(crate) fn screen_data(size: (f32, f32)) -> Image {
+    // Setting a camera draws what waits for the last one.
+    view::set_window_camera();
+    let texture = render_target(size.0 as u32, size.1 as u32).texture;
+    texture.grab_screen();
+    texture.get_texture_data()
 }
 
 /// The texture a picture shown at a fraction of a pixel is drawn into at
@@ -194,7 +208,7 @@ impl Stretch {
         set_camera(&target.camera());
         clear_background(clear);
         paint(&target);
-        set_default_camera();
+        view::set_window_camera();
         #[allow(clippy::cast_precision_loss)] // whole pixels of a window
         let params = DrawTextureParams {
             dest_size: Some(vec2(placed.w as f32 / dpi, placed.h as f32 / dpi)),

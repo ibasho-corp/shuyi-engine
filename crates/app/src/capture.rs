@@ -58,7 +58,7 @@ use shuyi_ui::{GameData, PlatformFacts, RawInputEvent};
 use crate::AppConfig;
 use crate::backend::Macroquad;
 use crate::readback;
-use crate::window::{Opened, Unrecorded};
+use crate::window::{Opened, Unrecorded, view};
 
 /// The variable naming the plan to run.
 pub const PLAN_VAR: &str = "SHUYI_CAPTURE";
@@ -377,10 +377,8 @@ fn decode(formats: &Formats, path: &str, bytes: &[u8]) -> Result<raster::Image, 
 /// pixels (`Renderer::draw`'s layout).
 pub fn window_layout(buffer: &GlyphBuffer) -> Layout {
     let dpi = screen_dpi_scale();
-    let (width, height) = (
-        (screen_width() * dpi).round(),
-        (screen_height() * dpi).round(),
-    );
+    let (width, height) = view::size();
+    let (width, height) = ((width * dpi).round(), (height * dpi).round());
     layout(buffer.spec(), width, height)
 }
 

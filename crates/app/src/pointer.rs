@@ -34,7 +34,7 @@ use macroquad::input::{
     MouseButton, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released,
     mouse_position, touches,
 };
-use macroquad::window::{screen_dpi_scale, screen_height, screen_width};
+use macroquad::window::screen_dpi_scale;
 use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, frame_of};
 use shuyi_ui::input::{Chord, Key};
@@ -591,7 +591,7 @@ impl PointerReader {
 fn read_macroquad() -> Reading {
     Reading {
         at: mouse_position(),
-        window: (screen_width(), screen_height()),
+        window: crate::window::view::size(),
         dpi: screen_dpi_scale(),
         pressed: is_mouse_button_pressed(MouseButton::Left),
         released: is_mouse_button_released(MouseButton::Left),
