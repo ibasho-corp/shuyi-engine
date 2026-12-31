@@ -199,14 +199,14 @@ wins in 50"`, `{wins}` is filled in with its value, printed if the test fails.
 In a game whose tools give a playtest (a `grid` game's do), `cargo shuyi playtest --tries 20`
 plays each of its named bots 20 times on every core: how each try ended, a record of each
 with `--json` for `replay`, and, when the game gives checks, whether each bot wins as often
-as the game wants. Twenty or a hundred tries are a sample, so each share comes with its 95%
+as the game wants. Tries are a sample, so each share comes with its 95%
 interval (`band 50–75% · 95% 40–58%` for 49 wins in 100): a bot is marked too hard or too easy
 only when the whole interval misses the band, and `~ maybe` when the share misses but the
 interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the tries
 (nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth reach the mark by
-turn 80"), which a game tuned by its pacing keeps in CI. A `grid` game starts with one bot and no
-checks, a plain bot run. The plan's `notes` print under the title, and its `lines` under each
-bot's: a table by key from the bot's tries, say damage by piece. `playtest --merge` joins the `--report` files of runs split by seed.
+turn 80"), for CI. A `grid` game starts with one bot and no
+checks, a plain bot run. The plan's own `notes` and `lines` can add a table, say damage by
+piece. `playtest --merge` joins the `--report` files of runs split by seed.
 
 A game that steps in time has no commands to pick, so its bots are **pilots**, each giving
 its seat's input every step. `RandomPilot` taps random actions; `LookaheadPilot` tries a few
