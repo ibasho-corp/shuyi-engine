@@ -464,3 +464,95 @@ fn the_glyph_skin_draws_the_rows_and_a_question() {
     let shot = painted(&s, &c).to_snapshot(&c.palette);
     insta::assert_snapshot!("question", shot);
 }
+
+/// Each day from 1970 to 2500, against a calendar that counts them.
+#[test]
+fn every_date_is_the_calendars() {
+    let mut days = 0_u64;
+    for year in 1970_u64..2500 {
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        let months = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30];
+        let rest = [31, 31, 30, 31, 30, 31];
+        for (month, len) in (1..).zip(months.into_iter().chain(rest)) {
+            for day in 1..=len {
+                let at = WallTime(days * 86_400_000);
+                assert_eq!(date_text(at), format!("{year}-{month:02}-{day:02}"));
+                days += 1;
+            }
+        }
+    }
+}
+
+#[test]
+fn a_damaged_header_or_a_foreign_save_under_one_is_said() {
+    let mut c = broken("(version:1,gold:4)", Some("?"));
+    let mut s = saving(1);
+    press(&mut s, &mut c, &[OK]);
+    assert_eq!(question(&s, &c).0, "Slot 1 is damaged. Overwrite it?");
+
+    let mut c = broken("(version:7)", Some("?"));
+    let mut s = Slots::load(1);
+    press(&mut s, &mut c, &[DOWN, OK, OK]);
+    let message = s.view(&c).message.unwrap();
+    assert_eq!(message, "Made by another version of the game.");
+}
+
+/// A hit a row past the last, as a frame painted for more rows would leave.
+#[test]
+fn a_hit_past_the_rows_does_nothing() {
+    let mut c = ctx();
+    let mut s = Slots::load(2);
+    press(&mut s, &mut c, &[]);
+    let mut buf = painted(&s, &c);
+    buf.hit_cells(Rect::new(0, 0, 1, 1), ROWS_WIDGET, 4);
+    for click in [false, true] {
+        let mut pointer = PointerInput::at(0, 0);
+        pointer.over = buf.hit_at(0, 0);
+        pointer.moved = !click;
+        pointer.released = click;
+        pointer.clicked = pointer.over.filter(|_| click);
+        let input = FrameInput::new(vec![], 0.0, vec![]).with_pointer(Some(pointer));
+        assert!(matches!(s.update(&mut c, &input), Transition::None));
+        assert!(s.view(&c).rows[0].focused);
+    }
+}
+
+/// The text of the row `y` of `s` painted `width` cells wide.
+fn line(s: &Slots, c: &ToyCtx, width: u16, y: usize) -> String {
+    let black = Rgb::new(0, 0, 0);
+    let spec = ConsoleSpec::text(width, 16);
+    let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
+    s.draw(c, &mut buf);
+    let shot = buf.to_snapshot(&c.palette);
+    shot.lines().nth(y).unwrap().to_owned()
+}
+
+#[test]
+fn a_row_shows_its_date_only_where_its_name_leaves_room() {
+    let mut c = one_saved();
+    let mut s = Slots::load(1);
+    press(&mut s, &mut c, &[]);
+    assert!(line(&s, &c, 36, 4).contains("2026-12-31"));
+    assert!(!line(&s, &c, 35, 4).contains("2026"));
+}
+
+#[test]
+fn the_list_fills_the_rows_between_the_title_and_the_message() {
+    let mut c = broken("(ver", None);
+    let mut s = Slots::load(40);
+    press(&mut s, &mut c, &[]);
+    let buf = painted(&s, &c);
+    let of = |buf: &GlyphBuffer, widget| {
+        let hits = buf.hits().iter().filter(|h| h.widget == widget);
+        hits.map(|h| h.item).collect::<Vec<_>>()
+    };
+    assert_eq!(of(&buf, ROWS_WIDGET), (0..9).collect::<Vec<_>>());
+    assert_eq!(of(&buf, SCROLL_WIDGET), [1], "no way up from the top");
+    assert_eq!(cell_of(&buf, SCROLL_WIDGET, 1).1, 12);
+    press(&mut s, &mut c, &[UP]);
+    let buf = painted(&s, &c);
+    assert_eq!(of(&buf, SCROLL_WIDGET), [0]);
+    assert_eq!(cell_of(&buf, SCROLL_WIDGET, 0).1, 2);
+    press(&mut s, &mut c, &[DOWN, DOWN, OK, OK]);
+    assert!(line(&s, &c, 60, 13).contains("This slot is damaged."));
+}

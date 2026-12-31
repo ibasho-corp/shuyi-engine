@@ -99,7 +99,8 @@ fn paint_row<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, row: &SlotRowView
     let details = details.join("  ");
     let taken = buf.text_cells(&name) + 4;
     let width = buf.text_cells(&details);
-    if width > 0 && taken + width <= inner.w {
+    // No details print nothing.
+    if taken + width <= inner.w {
         buf.print(
             inner.x + inner.w - width,
             at.y,

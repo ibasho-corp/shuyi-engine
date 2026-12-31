@@ -347,3 +347,19 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_header_older_than_the_oldest_read_is_another_version() {
+    let mut storage = MemoryStorage::new();
+    slots::<Run>(&mut storage)
+        .write(ONE, &run(1), header(1))
+        .unwrap();
+    let key = format!("{}-header", ProfileId::FIRST.key("save-1"));
+    let text = storage.read(&key).unwrap().unwrap();
+    let old = text.replace("version:2", "version:0");
+    assert_ne!(old, text);
+    storage.write(&key, &old).unwrap();
+    let slots = slots::<Run>(&mut storage);
+    assert_eq!(state(&slots, ONE), SlotState::OtherVersion(0));
+    assert!(format!("{slots:?}").starts_with("SaveSlots"));
+}
