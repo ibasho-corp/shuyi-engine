@@ -28,7 +28,7 @@ use shuyi_core::bots::playtest::{
     Check, PlayedTry, PlaytestReport, TickEntrant, Tries, play_tick_try,
 };
 use shuyi_core::tick::TickSim;
-use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_by};
+use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_beating};
 use shuyi_platform::session::{SessionRecord, Stamps};
 
 use crate::contract::autobalance::AutobalanceInput;
@@ -340,8 +340,8 @@ pub type PlayTry = Box<dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Se
 /// ([`GameTools::autobalance_plan`]): who plays it and how they are judged,
 /// as a [`PlaytestPlan`] says, and the stage it may change, its type the
 /// game's ([`Tunable`]). The command picks the entrants asked for and runs
-/// the search (`shuyi_core::autobalance_by`), each setting's tries played
-/// on every core and judged once. Build it with [`AutobalancePlan::new`]
+/// the search (`shuyi_core::autobalance_beating`), each setting's tries
+/// played on every core and judged once. Build it with [`AutobalancePlan::new`]
 /// and assign the rest (ADR-0039).
 #[non_exhaustive]
 pub struct AutobalancePlan {
@@ -439,6 +439,17 @@ pub type Evaluate<'a> = dyn FnMut(
     ) -> Result<PlaytestReport, String>
     + 'a;
 
+/// [`Evaluate`], told the distance the setting has to beat, if the search
+/// asks no more of it: once the entrants that played are that far from
+/// their bands, their report may be answered without playing the rest
+/// (`shuyi_core::autobalance_beating`).
+pub type EvaluateBeating<'a> = dyn FnMut(
+        &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+        &Tries,
+        Option<u64>,
+    ) -> Result<PlaytestReport, String>
+    + 'a;
+
 /// A [`Tunable`] of any stage type, as `autobalance` runs it.
 pub trait TunableStage {
     /// The search over the stage (`shuyi_core::autobalance_by`) as
@@ -452,6 +463,21 @@ pub trait TunableStage {
         should_stop: &mut dyn FnMut() -> bool,
         apply: bool,
     ) -> Result<Searched, String>;
+
+    /// [`search`](Self::search) with an `evaluate` that may cut a run
+    /// short: what `autobalance` calls. It finds the same, sooner. Unless a
+    /// stage overrides it, as [`Tunable`] does, every run is played whole.
+    fn search_beating(
+        &self,
+        settings: &BalanceSettings,
+        evaluate: &mut EvaluateBeating<'_>,
+        should_stop: &mut dyn FnMut() -> bool,
+        apply: bool,
+    ) -> Result<Searched, String> {
+        let whole = &mut |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+                          tries: &Tries| evaluate(one, tries, None);
+        self.search(settings, whole, should_stop, apply)
+    }
 }
 
 /// What [`TunableStage::search`] found.
@@ -474,15 +500,28 @@ impl<S: Clone + Sync> TunableStage for Tunable<S> {
         should_stop: &mut dyn FnMut() -> bool,
         apply: bool,
     ) -> Result<Searched, String> {
+        let whole = &mut |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+                          tries: &Tries,
+                          _: Option<u64>| evaluate(one, tries);
+        self.search_beating(settings, whole, should_stop, apply)
+    }
+
+    fn search_beating(
+        &self,
+        settings: &BalanceSettings,
+        evaluate: &mut EvaluateBeating<'_>,
+        should_stop: &mut dyn FnMut() -> bool,
+        apply: bool,
+    ) -> Result<Searched, String> {
         let knobs: Vec<&dyn Knob<S>> = self.knobs.iter().map(AsRef::as_ref).collect();
         let play = &self.play;
-        let found = autobalance_by(
+        let found = autobalance_beating(
             &self.stage,
             &knobs,
             settings,
-            |stage, tries| {
+            |stage, tries, beat| {
                 let one = |e: usize, seed: u64, turns: u32| play(stage, e, seed, turns);
-                evaluate(&one, tries)
+                evaluate(&one, tries, beat)
             },
             should_stop,
         )?;
