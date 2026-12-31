@@ -1,11 +1,13 @@
 //! The probe game in the Harness: the outside module's hooks, its state
 //! read by a screen, its debug entry and the asset its format read.
 
-use probe_game::{Greeter, game};
+use probe_game::{Greeter, basic, game};
 use shuyi::prelude::Hook;
 use shuyi::prelude::test::{FRAME_DT, Harness};
 use shuyi::ui::debug::DebugMenuScreen;
 use shuyi::ui::text::Label;
+use shuyi_cli::basic::BasicTools;
+use shuyi_cli::game::GameTools;
 use shuyi_probe::{NAME, ProbeState, debug_label};
 
 /// The labels of the debug menu on top.
@@ -43,6 +45,15 @@ fn the_asset_is_read_with_the_modules_format_and_its_import_settings() {
     assert_eq!(game.ctx().game.own.greeting, "HELLO FROM OUTSIDE");
     let state = game.ctx().module_state::<ProbeState>().unwrap();
     assert_eq!(state.greeting, "HELLO FROM OUTSIDE");
+}
+
+#[test]
+fn its_files_bake_with_the_modules_format_and_section() {
+    let bake = BasicTools::new(basic())
+        .bake(None)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let baked = bake.bake.bake(&bake.formats, &bake.bundle, None);
+    assert!(baked.is_ok(), "{:?}", baked.err());
 }
 
 #[test]
