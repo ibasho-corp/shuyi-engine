@@ -24,9 +24,10 @@
 //! place in [`KeyBindingsView::rows`] and `j` the slot; Restore defaults
 //! as `grid_item(n, 0)` and the switch's keyboard and controller sides as
 //! `grid_item(n + 1, 0)` and `grid_item(n + 1, 1)`, `n` the number of
-//! action rows. The choices record their box ([`Hit::AREA`]) and each
-//! line, as its index, under [`CHOICES_WIDGET`]. A game's own painter
-//! records the same.
+//! action rows. The choices record the whole frame ([`Hit::OUTSIDE`]),
+//! their box ([`Hit::AREA`]) and each line, as its index, under
+//! [`CHOICES_WIDGET`]. The Back mark is on the row over the panel
+//! ([`paint_back_mark`]). A game's own painter records the same.
 
 use super::view::{ChoicesView, KeyBindingsView, RowView, SlotView, SwitchView};
 use super::{CHOICES_WIDGET, Side};
@@ -36,7 +37,9 @@ use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::prelude::*;
-use crate::screens::{cut, paint_scroll_marks, print_centered, print_centered_styled};
+use crate::screens::{
+    cut, paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
+};
 use crate::widgets::ask;
 use crate::widgets::list::{Scroll, window_for};
 use core::ops::Range;
@@ -338,6 +341,10 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
             buf.print(at.label_x, y, &view.restore.label, text, bg);
         }
         None => {}
+    }
+    if let Some(back) = &view.back {
+        let on = (PanelKind::KeyBindings, black);
+        paint_back_mark(ctx, back, buf, (at.panel.x, 0), on, &ctx.widget_look());
     }
     let colors = (c(EngineColor::Border), bg);
     let rows = (FIRST_ROW, last);

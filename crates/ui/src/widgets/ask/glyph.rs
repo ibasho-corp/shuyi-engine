@@ -7,12 +7,13 @@
 //! same view.
 //!
 //! It records the pointer's hit areas under the view's key
-//! ([`AskView::widget`]): the whole frame as [`Ask::OUTSIDE`], the box as
+//! ([`AskView::widget`]): the whole frame as [`Hit::OUTSIDE`], the box as
 //! [`Hit::AREA`], then each answer (its name and the space either side) as
-//! its index in [`AskView::answers`]. A game's own painter records the same, so
+//! its index in [`AskView::answers`]. A question a layout places among
+//! other widgets leaves the frame out, so they keep their clicks. A game's
+//! own painter records the same, so
 //! [`Ask::point`](super::Ask::point) finds them.
 
-use super::Ask;
 use super::view::AskView;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Palette};
@@ -78,6 +79,7 @@ pub fn look(palette: &Palette) -> PanelLook {
 /// [`look`], for a screen with colours: the engine's screens paint with
 /// [`paint_in`], which asks the game and the screen.
 pub fn paint<T>(palette: &Palette, view: &AskView<T>, buf: &mut GlyphBuffer) {
+    buf.hit(buf.pixel_bounds(), view.widget, Hit::OUTSIDE);
     let at = (rect(view, buf), &look(palette));
     paint_looking(palette, view, buf, at, &WidgetLook::GLYPH);
 }
@@ -109,6 +111,19 @@ pub fn paint_in_look<G: GameData, T>(
     rect: Rect,
     look: &WidgetLook,
 ) {
+    buf.hit(buf.pixel_bounds(), view.widget, Hit::OUTSIDE);
+    paint_among(ctx, view, buf, rect, look);
+}
+
+/// [`paint_in_look`] of a question laid out among other widgets, which
+/// keep their clicks: it doesn't record the frame round its box.
+pub(super) fn paint_among<G: GameData, T>(
+    ctx: &Ctx<G>,
+    view: &AskView<T>,
+    buf: &mut GlyphBuffer,
+    rect: Rect,
+    look: &WidgetLook,
+) {
     let boxed = look.asked(ctx, PanelKind::Question, look.over(&ctx.palette));
     if let Some(cells) = paint_looking(&ctx.palette, view, buf, (rect, &boxed), look) {
         ctx.focus_row(buf, &FocusRow::new(PanelKind::Question, cells, boxed.bg));
@@ -127,7 +142,6 @@ fn paint_looking<T>(
 ) -> Option<Rect> {
     let c = |e| palette.engine(e);
     let (bg, text) = (boxed.bg, c(EngineColor::Text));
-    buf.hit(buf.pixel_bounds(), view.widget, Ask::<bool>::OUTSIDE);
     buf.panel(rect, boxed, None);
     buf.hit_cells(rect, view.widget, Hit::AREA);
     let (x, y) = (rect.x + 2, rect.y + 2);

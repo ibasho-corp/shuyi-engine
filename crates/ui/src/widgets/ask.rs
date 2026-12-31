@@ -79,10 +79,6 @@ impl<T: Copy + PartialEq> Ask<T> {
     /// ([`Screen::actions`](crate::screen::Screen::actions)).
     pub const ACTIONS: &[UiAction] = crate::input::NAVIGATION;
 
-    /// The item its skin records the whole frame as, before the box, under
-    /// the question's widget key: a click on it is a click outside the box.
-    pub const OUTSIDE: u32 = u32::MAX - 1;
-
     /// The question of the text key `key` with `answers` (each an answer
     /// and the text key of its name), the first in focus. Cancel does
     /// nothing until [`cancelled_by`](Self::cancelled_by) names an answer.
@@ -171,7 +167,7 @@ impl<T: Copy + PartialEq> Ask<T> {
     /// still never takes the focus back from the keys). A click on an
     /// answer moves the focus there and gives that answer, as Confirm
     /// does; its sound is the screen's, as for [`handle`](Self::handle).
-    /// A click outside the box ([`OUTSIDE`](Self::OUTSIDE)) gives what
+    /// A click outside the box ([`Hit::OUTSIDE`]) gives what
     /// Cancel does, and one on the box beside the answers nothing. On a
     /// yes/no ([`Ask::yes_no`]) the hover only shows: Confirm still answers
     /// yes. An answer is this question's when its hit area has the
@@ -198,7 +194,7 @@ impl<T: Copy + PartialEq> Ask<T> {
             }
             return Some(Picked::Answer(i));
         }
-        if pointer.clicked.and_then(|hit| self.item_at(hit)) == Some(Self::OUTSIDE) {
+        if pointer.clicked.and_then(|hit| self.item_at(hit)) == Some(Hit::OUTSIDE) {
             return self.cancel.map(|_| Picked::Outside);
         }
         if pointer.moved {

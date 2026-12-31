@@ -132,4 +132,10 @@ LevelSelectView {
             },
         ],
     },
+    back: Some(
+        BackView {
+            label: "Back",
+            hovered: false,
+        },
+    ),
 }

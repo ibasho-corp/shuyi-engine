@@ -72,6 +72,7 @@ fn view(side: Side) -> KeyBindingsView {
             .collect(),
     };
     KeyBindingsView {
+        back: None,
         title: "Key bindings".to_owned(),
         switch: Some(SwitchView {
             keyboard: "Keyboard · Left-handed".to_owned(),

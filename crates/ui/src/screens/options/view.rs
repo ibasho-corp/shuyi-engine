@@ -7,6 +7,7 @@
 
 use super::LeaveChoice;
 use crate::prelude::*;
+use crate::screens::BackView;
 use crate::text::StyledText;
 use crate::widgets::AskView;
 
@@ -20,14 +21,18 @@ pub struct OptionsView {
     pub rows: Vec<RowView>,
     /// A message for the player (something was done, or couldn't be).
     pub message: Option<String>,
-    /// The yes/no question open over the rows, if any (no answers, but
-    /// the line naming its keys).
+    /// The yes/no question open over the rows, if any.
     pub question: Option<AskView<bool>>,
     /// The question asked on leaving with changes, if it is open: keep
     /// them, throw them away or stay.
     pub leaving: Option<AskView<LeaveChoice>>,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// What a click ends the volume box with, while the box is open to be
+    /// stepped and a click can reach it.
+    pub box_marks: Option<BoxMarksView>,
+    /// The Back mark, where a click can reach it.
+    pub back: Option<BackView>,
 }
 
 impl OptionsView {
@@ -41,6 +46,30 @@ impl OptionsView {
     pub fn row(&self, key: impl Into<&'static str>) -> Option<&RowView> {
         let key = key.into();
         self.rows.iter().find(|r| r.key == key)
+    }
+}
+
+/// The marks beside the open volume box ([`ValueView::NumberBox`]) that a
+/// click ends it with. A skin shows them after the box, with a `◄` and a
+/// `►` round it that step the number.
+///
+/// Kind 4 of ADR-0039: build it with [`BoxMarksView::new`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct BoxMarksView {
+    /// Keeps the number ("Done").
+    pub done: String,
+    /// Leaves the volume as it was ("Cancel").
+    pub cancel: String,
+}
+
+impl BoxMarksView {
+    /// The marks named `done` and `cancel`.
+    pub fn new(done: impl Into<String>, cancel: impl Into<String>) -> Self {
+        Self {
+            done: done.into(),
+            cancel: cancel.into(),
+        }
     }
 }
 

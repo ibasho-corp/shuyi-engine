@@ -2,7 +2,8 @@
 //! order shown; Cancel is [`WidgetEvent::Cancelled`], and the answer it
 //! stands for ([`Ask::cancel`]) is the screen's to read, as it may be one
 //! the question doesn't show. A click outside the box is Cancel's event,
-//! and so is one on a yes/no's no, which Cancel is the key of.
+//! and so is one on a yes/no's no, which Cancel is the key of. Painted as a
+//! widget it is one control among others, and records no outside.
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 use shuyi_core::Dir;
@@ -77,6 +78,6 @@ impl<G: GameData, T: Copy + PartialEq> Widget<G> for Ask<T> {
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
         let view = self.view(paint.ctx);
-        glyph::paint_in_look(paint.ctx, &view, buf, paint.rect, &paint.look);
+        glyph::paint_among(paint.ctx, &view, buf, paint.rect, &paint.look);
     }
 }

@@ -329,10 +329,18 @@ fn a_question_gives_its_answers_index_and_cancelled() {
     assert_eq!(point(&mut ask, &mut c, hover(KEY, 0)), Handled::Used);
     let clicked = point(&mut ask, &mut c, click(KEY, 2));
     assert_eq!(clicked, Handled::Event(Chosen(2)));
-    // A yes/no: yes is its one answer, and no is Cancel's.
+    // A yes/no: yes is Confirm's, and no is Cancel's.
     let mut ask = yes_no();
     assert_eq!(act(&mut ask, &mut c, Confirm), Handled::Event(Chosen(0)));
     assert_eq!(act(&mut ask, &mut c, Cancel), Handled::Event(Cancelled));
+    // By clicks too, on its no and outside its box.
+    let clicks = [(0, Chosen(0)), (1, Cancelled), (Hit::OUTSIDE, Cancelled)];
+    for (item, event) in clicks {
+        let clicked = point(&mut ask, &mut c, click(KEY, item));
+        assert_eq!(clicked, Handled::Event(event), "{item}");
+    }
+    assert_eq!(point(&mut ask, &mut c, hover(KEY, 1)), Handled::Used);
+    assert_eq!(point(&mut ask, &mut c, hover(KEY, 1)), Handled::Unused);
     // A question Cancel answers nothing on leaves it to the screen.
     let mut ask = Ask::new("options.question.keep", [('k', "options.leave.keep")]);
     assert_eq!(act(&mut ask, &mut c, Cancel), Handled::Unused);
@@ -445,11 +453,11 @@ fn every_widget_records_its_hits_in_its_rectangle_under_its_key() {
         assert_eq!(widget.key(), KEY, "{kind}");
         for hit in buf.hits() {
             assert_eq!(hit.widget, KEY, "{kind}");
-            // The pop-up places itself, and it and the questions take the
-            // clicks outside them.
+            // The pop-up places itself, and it and the how-many question take
+            // the clicks outside them.
             let px = Rect::new(rect.x * 8, rect.y * 16, rect.w * 8, rect.h * 16);
             let inside = hit.rect.intersect(&px) == Some(hit.rect);
-            let outside = matches!(kind, "popup_menu" | "count" | "question");
+            let outside = matches!(kind, "popup_menu" | "count");
             assert!(inside || outside, "{kind}: {hit:?}");
         }
     }

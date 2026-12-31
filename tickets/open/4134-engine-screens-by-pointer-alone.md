@@ -211,55 +211,55 @@ screens of step 3) into a new ticket; options and Key bindings stay here.
 
 ## Progress
 
-- **2026-12-31, checkpoint 1 (reading and design only).** No code is
-  written; nothing has been built, linted or tested. The branch holds
-  this ticket file alone, on f5166b047. **Next: step 2** (`Ask`).
-- **Checked:** the names in the steps still exist. 3201, 3232, 3233 and
-  3234 are open, so build on `NumberBox` and `OptionsScreen::point`. The
-  ADRs that bear on it: 0134, 0266, 0276, 0288, 0289, 0039, 0254.
-- **Step 2, plan.** `yes_no` holds `[(true, "ask.yes"), (false,
-  "ask.no")]`, the cursor stays 0, and a separate `over` holds the
-  hovered answer; `step` must do nothing for a yes/no. One private helper
-  (an answer or outside) serves `point` and `ask/contract.rs`, whose
-  `pointed` reads the cursor today. With both answers and keys the box is
-  7 rows (question, answers, keys line); `glyph::HEIGHT` stays 6 for the
-  others, and an `AskView` with keys and no answers paints as before.
-  Tests that hold the old behaviour: `ask/pointer_tests.rs`
-  (`a_yes_no_ignores_the_pointer`, `a_yes_no_records_its_box_alone`,
-  `the_glyph_look_records_its_box_and_each_answer`), `ask/tests.rs`,
-  `contract/tests.rs` (outside hits are allowed for `popup_menu` and
-  `count` only), `options/pointer_tests.rs`
-  (`a_yes_no_question_and_the_volume_box_take_no_pointer`), and
-  `while_a_slot_waits_for_a_key_the_pointer_does_nothing` in
-  `tests/it/pointer_screens.rs`.
-- **Step 3, plan.** `BACK_WIDGET` is a high key that isn't
-  `pages::NAV_WIDGET` (`u16::MAX`). A small shared state in `screens.rs`
-  holds the hover, takes the pointer and gives an `Option<BackView>`; the
-  screens hand it their pointer themselves (they aren't `Widget`s).
-- **Step 4, plan.** `Question::ask()` is rebuilt each frame, so options
-  must keep its `Ask` for the hover, under a widget key of its own (its
-  key is 0 today, the rows'). The volume box needs its own key too, an
-  outside hit, and a help line that suits a box opened by a click.
-- **Step 5, plan.** Back out of a capture on the pointer's release, not
-  its press, or the release's click opens the slot again. `restoring`
-  needs its own widget key. A click on an empty slot still captures.
-- **Not decided:**
-  - Games that lack `screen.back`, `ask.yes` and `ask.no`: `ctx.text`
-    panics in debug on a missing key, on screens they already ship.
-    Either a `Breaking:` line with its migration, or a `lang().has`
-    fallback, as PR 1237 has for its note. Read ADR-0254 first.
-  - `screens/log_history.rs` (`LogHistory`, newer than this ticket) also
-    closes on Confirm or Cancel alone. It isn't in Scope: add the mark
-    there as a noted deviation, or write its ticket.
-- **Language files with these screens' texts:** `crates/ui/src/toy/en.ron`,
-  `examples/hello-grid/files/en.ron`, the template's, and
-  `site/tutorial/06-levels` to `10-ship`, which are made by the patches in
-  `site/tutorial-steps/patches/` (`cargo xtask tutorial-steps`).
-- **Open PRs beside this one:** 1237 (3257: `screens/question.rs`,
-  `screens/language.rs`), 1213 (4162: `OptionRow::theme`), 1225 (4163:
-  language files' loading, the book). None traps the pointer; their
+- **2026-12-31, checkpoint 2.** Steps 2 to 5 are coded and committed;
+  nothing is pushed, there is no PR. Not run yet: clippy, any gate, any
+  docs check. Last run of `cargo test -p shuyi-ui`: lib 2418 passed, **1
+  failed**; `it` 217 passed, **1 failed**; the rest passed.
+- **Next, in order:**
+  1. `widgets::contract::tests::a_question_measures_and_paints_as_its_glyph_look`:
+     `ask::glyph::paint_in` now records `Hit::OUTSIDE` over the frame and
+     the widget (`paint_among`) doesn't. Compare with that hit left out.
+  2. `pointer_screens::the_options_are_used_and_left_by_clicks_alone`: the
+     toy's 40 × 20 console scrolls the row away (hidden rows are 4198's).
+     Use a 100 × 32 console, as the Key bindings test beside it does.
+  3. `key_bindings/glyph.rs`, `paint_choices`: its doc says it records
+     `Hit::OUTSIDE`, the code doesn't. Add
+     `buf.hit(buf.pixel_bounds(), CHOICES_WIDGET, Hit::OUTSIDE)` before
+     the box's `AREA` hit, and test it through the painter.
+  4. A snapshot of Key bindings with the Back mark, if the changed one
+     doesn't do. The snapshots changed by git diff were accepted by
+     `INSTA_UPDATE=always`; the first 120 lines of their diff were read,
+     the rest (profiles, log history, pages, language row) weren't.
+  5. `ask.yes`, `ask.no`, `screen.back` (and `count.done`, `count.cancel`
+     with the options screen) in `examples/hello-grid/files/en.ron`, the
+     template, and the tutorial steps 06 to 10: edit a step's folder, then
+     `cargo xtask tutorial-steps --record NN`. Then bless the template's
+     golden plans.
+  6. A new ADR amending ADR-0276 (it says `Ask` stays as it is); the
+     book's games-and-screens page and `skills/shuyi-screen/SKILL.md`, few
+     words; `tools/exhaustive.ron`; the clauses in 3201, 3232 and 3234.
+  7. Completion notes, gates, merge of `origin/main`, PR.
+- **Decided:**
+  - `Hit::OUTSIDE` (`frame/hit.rs`): an open box records the whole frame,
+    and a click there does what Cancel does. A question a layout places
+    among other widgets doesn't, so they keep their clicks.
+  - A game without the new texts gets a mark (`√`, `◄`), so no break.
+  - The Back mark shows when the platform has a pointer or touch **and**
+    the game takes the pointer (ADR-0288): a deviation. `LogHistory` gets
+    the mark too: a deviation, for the whole class (rule 14).
+  - The volume box opened by a click is stepped, with `◄ ► Done Cancel`;
+    opened by Confirm it is typed in, as before.
+  - A click on a filled slot opens its choices, on an empty one captures;
+    a click while capturing backs out. A click outside closes the
+    profiles' actions menu and name boxes.
+- **Guard:** `screens/back/tests.rs` clicks the mark of every screen that
+  Cancel leaves. A new such screen joins its `screens` list by hand.
+- **Not looked into:** `PageHost` with the focus on its nav is left by
+  Cancel alone (`screens/pages.rs`, `steer`), and has no mark. Decide: the
+  mark there, or a ticket.
+- **Open PRs beside this one:** 1237 (3257), 1213 (4162), 1225 (4163):
   options snapshots and `en.ron` lines will conflict.
-- **Coordinated:** no session was told, by the conductor's instruction.
+- **Coordinated:** none, by the conductor's instruction.
 
 ## Completion notes
 

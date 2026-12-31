@@ -130,7 +130,7 @@ fn a_click_outside_the_answers_gives_nothing() {
 
 #[test]
 fn a_click_outside_the_box_gives_what_cancel_does() {
-    let outside = |key| Some(click(hit(key, Ask::<Leave>::OUTSIDE)));
+    let outside = |key| Some(click(hit(key, Hit::OUTSIDE)));
     let mut ask = three(2);
     ask = ask.focused_on(Leave::Keep);
     assert_eq!(point(&mut ask, &[outside(1)]).0, [None], "another's");
@@ -138,7 +138,7 @@ fn a_click_outside_the_box_gives_what_cancel_does() {
     assert_eq!(ask.focus(), Some(Leave::Keep), "the focus stays");
     // Hovering there does nothing, and a question Cancel does nothing on
     // stays open.
-    let over = Some(hover(hit(2, Ask::<Leave>::OUTSIDE)));
+    let over = Some(hover(hit(2, Hit::OUTSIDE)));
     assert_eq!(point(&mut ask, &[over]), (vec![None], vec![]));
     let mut must = Ask::new("options.question.keep", [(1, "options.leave.keep")]);
     assert_eq!(point(&mut must, &[outside(0)]).0, [None]);
@@ -151,7 +151,7 @@ fn yes_no() -> Ask<bool> {
 
 #[test]
 fn a_yes_no_answers_a_click_on_either_answer_and_outside_it() {
-    let clicks = [0, 1, Ask::<bool>::OUTSIDE, Hit::AREA, 2].map(|i| Some(click(hit(0, i))));
+    let clicks = [0, 1, Hit::OUTSIDE, Hit::AREA, 2].map(|i| Some(click(hit(0, i))));
     let (answers, sounds) = point(&mut yes_no(), &clicks);
     assert_eq!(answers, [Some(true), Some(false), Some(false), None, None]);
     assert!(sounds.is_empty(), "{sounds:?}");
@@ -231,7 +231,7 @@ fn the_glyph_look_records_its_box_and_each_answer() {
     assert_eq!(at(15, 6), answer(1));
     assert_eq!(at(32, 6), answer(2));
     assert_eq!(at(4, 3), Some((WidgetKey(3), None)), "the border: the box");
-    let outside = Some((WidgetKey(3), Some(Ask::<Leave>::OUTSIDE)));
+    let outside = Some((WidgetKey(3), Some(Hit::OUTSIDE)));
     assert_eq!(at(3, 3), outside, "outside it");
 }
 
@@ -242,7 +242,7 @@ fn a_yes_no_records_its_answers_over_its_line_of_keys() {
     let rect = glyph::rect(&view, &buf);
     assert_eq!(rect.h, glyph::HEIGHT + 1);
     let items: Vec<_> = buf.hits().iter().map(|h| h.item).collect();
-    assert_eq!(items, [Ask::<bool>::OUTSIDE, Hit::AREA, 0, 1]);
+    assert_eq!(items, [Hit::OUTSIDE, Hit::AREA, 0, 1]);
     let line = |y| {
         let cells = (rect.x + 1..rect.x + rect.w - 1).filter_map(|x| buf.get(x, rect.y + y));
         cells.map(|c| c.glyph).collect::<String>().trim().to_owned()

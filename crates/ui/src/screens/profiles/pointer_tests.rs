@@ -6,10 +6,10 @@ use super::*;
 use crate::frame::Rgb;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Cell, Rect as PxRect};
-use crate::toy::{Toy, ToyCtx, ctx};
+use crate::toy::{Action, Toy, ToyCtx, ctx};
 
 type ProfilesScreen = super::ProfilesScreen<Toy>;
-type FrameInput = crate::screen::FrameInput<crate::toy::Action>;
+type FrameInput = crate::screen::FrameInput<Action>;
 
 const PC: ConsoleSpec = ConsoleSpec::text(100, 32);
 
@@ -73,7 +73,10 @@ fn each_row_and_each_item_of_the_open_menu_is_a_hit_area() {
     assert_eq!(row(&buf, 50, 16), Some((ACTIONS_WIDGET, Some(2))));
     // An item spans the box's inner width: its borders are the box's.
     let (cw, _) = PC.cell_px();
-    let area = buf.hits().iter().find(|h| h.widget == ACTIONS_WIDGET);
+    let area = buf
+        .hits()
+        .iter()
+        .find(|h| h.widget == ACTIONS_WIDGET && h.item == Hit::AREA);
     let area = area.unwrap_or_else(|| panic!("no box")).rect;
     let (x, y, right) = (area.x / cw, 14, (area.x + area.w) / cw - 1);
     assert_eq!(
@@ -167,7 +170,7 @@ fn hover_focuses_a_row_and_a_click_confirms_it() {
 }
 
 #[test]
-fn with_a_box_open_a_click_outside_it_or_on_a_row_under_it_does_nothing() {
+fn with_a_box_open_a_click_outside_it_closes_it_and_reaches_no_row_under_it() {
     let mut c = full();
     let mut s = ProfilesScreen::new(&c);
     let buf = painted(&s, &c);
@@ -175,12 +178,23 @@ fn with_a_box_open_a_click_outside_it_or_on_a_row_under_it_does_nothing() {
     let open = s.view(&c);
     assert!(open.actions.is_some());
     let buf = painted(&s, &c);
-    // Outside every box, then Di's row (row 13) under the box, then the
-    // row that adds one, under it too.
-    for at in [(1, 1), (32, 13), (50, 13), (32, 16)] {
+    // On the box, over Di's row (row 13): nothing.
+    s.update(&mut c, &pointer_at(&buf, (50, 13), false));
+    s.update(&mut c, &pointer_at(&buf, (50, 13), true));
+    assert_eq!(s.view(&c), open);
+    // Outside every box, then beside it on Di's row and on the row that
+    // adds one: it closes, and the focus stays on Mei.
+    for at in [(1, 1), (32, 13), (32, 16)] {
         s.update(&mut c, &pointer_at(&buf, at, false));
-        s.update(&mut c, &pointer_at(&buf, at, true));
         assert_eq!(s.view(&c), open, "{at:?}");
+        c.audio.take();
+        s.update(&mut c, &pointer_at(&buf, at, true));
+        let closed = s.view(&c);
+        assert_eq!(closed.actions, None, "{at:?}");
+        assert!(closed.rows[1].focused && closed.typing.is_none(), "{at:?}");
+        assert_eq!(c.audio.take().len(), 1, "the cancel sound");
+        s.update(&mut c, &FrameInput::new(vec![Action::Confirm], 0.0, vec![]));
+        assert_eq!(s.view(&c), open);
     }
     // A click on Delete opens the question; one on Yes deletes Mei.
     s.update(&mut c, &pointer_at(&buf, (50, 16), true));
@@ -197,4 +211,54 @@ fn with_a_box_open_a_click_outside_it_or_on_a_row_under_it_does_nothing() {
 fn id_of(c: &ToyCtx, name: &str) -> ProfileId {
     let profile = c.profiles().all().iter().find(|p| p.name == name);
     profile.map_or_else(|| panic!("no {name}"), |p| p.id)
+}
+
+#[test]
+fn a_click_outside_a_name_box_backs_out_and_asks_about_a_typed_name() {
+    let mut c = ctx();
+    let mut s = ProfilesScreen::new(&c);
+    let click = |s: &mut ProfilesScreen, c: &mut ToyCtx, at| {
+        let buf = painted(s, c);
+        s.update(c, &pointer_at(&buf, at, true));
+    };
+    // The row that adds one, clicked, opens the typing box.
+    let add = (50, 9);
+    click(&mut s, &mut c, add);
+    assert_eq!(s.naming(), Some(NamePurpose::Add));
+    // On the box: nothing. Outside it: closed.
+    click(&mut s, &mut c, (50, 16));
+    assert!(s.naming().is_some());
+    click(&mut s, &mut c, (1, 1));
+    assert_eq!(s.naming(), None);
+    // With a name typed it asks, and a click outside the question goes
+    // back to the box.
+    click(&mut s, &mut c, add);
+    s.update(
+        &mut c,
+        &FrameInput::new(vec![], 0.0, vec![]).with_typing(vec![], vec!['M']),
+    );
+    click(&mut s, &mut c, (1, 1));
+    assert!(s.view(&c).leaving.is_some());
+    click(&mut s, &mut c, (1, 1));
+    assert!(s.view(&c).leaving.is_none());
+    assert_eq!(s.typed(), Some("M"));
+}
+
+#[test]
+fn the_back_mark_closes_the_screen_as_cancel_does() {
+    let mut c = ctx();
+    let mut s = ProfilesScreen::new(&c);
+    let buf = painted(&s, &c);
+    let mark = (33, 6);
+    let on = hit_at(&buf, mark.0, mark.1).map(|h| h.widget);
+    assert_eq!(on, Some(crate::screens::BACK_WIDGET));
+    s.update(&mut c, &pointer_at(&buf, mark, false));
+    assert!(s.view(&c).back.is_some_and(|b| b.hovered));
+    let t = s.update(&mut c, &pointer_at(&buf, mark, true));
+    assert_eq!(format!("{t:?}"), "Pop");
+    // Not while a box is open over it.
+    s.update(&mut c, &pointer_at(&buf, (50, 7), true));
+    assert!(s.view(&c).actions.is_some());
+    let t = s.update(&mut c, &pointer_at(&buf, mark, true));
+    assert_eq!(format!("{t:?}"), "None");
 }
