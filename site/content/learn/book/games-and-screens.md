@@ -231,7 +231,7 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-For a quiet moment before the next track, ask for it after the moment.
+For a quiet moment before the next track, ask later.
 
 A track can play an intro once and then go round part of itself: its cue in the audio
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
