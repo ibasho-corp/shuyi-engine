@@ -89,6 +89,13 @@ None.
   `Rgb::scale` for every channel value.
 - Unit: the count of lookups.
 
+## Progress
+
+- Table, `tints` and tests done; shuyi-ui tests and clippy pass. Dimming
+  table not made (nothing dims on the idle map). Next: docs, PR, CI's
+  `bench` counts (before, main's f5166b047: idle-map 457,083 desktop,
+  1,039,598 playdate; idle-map-tiles 531,936 and 836,551).
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done,

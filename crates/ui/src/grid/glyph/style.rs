@@ -8,7 +8,9 @@
 use crate::prelude::*;
 
 use super::cursor::{self, CORNER_ARM, LARGE_CORNER_ARM, corner_arms};
-use super::{CELL_PX, Layout, OVERLAY_BLEND, TILE_W_CELLS, draw_terrain, tile_to_cell};
+use super::{
+    CELL_PX, Layout, OVERLAY_BLEND, TERRAINS_KEPT, TILE_W_CELLS, TerrainColors, tile_to_cell,
+};
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
 use crate::grid::layout::px_rect;
@@ -202,6 +204,21 @@ impl GlyphStyle {
         scene: &MapScene<U>,
         layout: &Layout,
     ) {
+        self.tiles_keeping::<TERRAINS_KEPT, U>(show, looks, colors, buf, scene, layout);
+    }
+
+    /// [`draw_tiles_shown`](Self::draw_tiles_shown), keeping the colors of
+    /// `N` kinds of terrain for this paint.
+    fn tiles_keeping<const N: usize, U>(
+        &self,
+        show: RangeShow,
+        looks: &Looks,
+        colors: &MapColors,
+        buf: &mut GlyphBuffer,
+        scene: &MapScene<U>,
+        layout: &Layout,
+    ) {
+        let mut terrains = TerrainColors::<N>::new();
         let tints = scene.tints();
         let grid = layout.grid();
         let clip = grid.bounds();
@@ -213,7 +230,7 @@ impl GlyphStyle {
                 let (x, y) = (layout.cell.0 + TILE_W_CELLS * dx, layout.cell.1 + dy);
                 let cells = Rect::new(x, y, TILE_W_CELLS, 1);
                 if let Some(id) = tile.terrain {
-                    draw_terrain(looks, buf, id, (x, y));
+                    terrains.draw(looks, buf, id, (x, y));
                 }
                 match self.flash {
                     FlashLook::Blend => {
@@ -255,7 +272,7 @@ impl GlyphStyle {
                     }
                 }
                 if let Some(id) = tile.becomes {
-                    draw_terrain(looks, buf, id, (x, y));
+                    terrains.draw(looks, buf, id, (x, y));
                 }
             }
         }

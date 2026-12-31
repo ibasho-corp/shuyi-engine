@@ -270,6 +270,13 @@ pub struct Palette {
     named: BTreeMap<String, Rgb>,
 }
 
+// How many names this thread has looked up, for the tests that a paint
+// looks each terrain's colors up once.
+#[cfg(all(test, feature = "std"))]
+std::thread_local! {
+    pub(crate) static LOOKUPS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
 impl Palette {
     /// Builds the palette for the colors of `C`. Fails with every one of
     /// [`required_names`] the definition lacks (a palette checked against
@@ -321,6 +328,8 @@ impl Palette {
 
     /// Looks up a data-driven color name (e.g. terrain).
     pub fn lookup(&self, name: &str) -> Option<Rgb> {
+        #[cfg(all(test, feature = "std"))]
+        LOOKUPS.with(|n| n.set(n.get() + 1));
         self.named.get(name).copied()
     }
 
