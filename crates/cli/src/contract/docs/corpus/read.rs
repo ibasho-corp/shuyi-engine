@@ -1,4 +1,4 @@
-//! What `docs --read` and `resources/read` open (ticket 4072): a file of
+//! What `docs --read` and `resources/read` open: a file of
 //! the corpus by the path a hit prints, whole or one section of it. Only
 //! what `shuyi` embeds is read, never a file on disk.
 
