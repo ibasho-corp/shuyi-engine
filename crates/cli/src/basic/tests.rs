@@ -273,6 +273,10 @@ fn the_controls_say_whether_the_game_takes_a_controller() {
     );
     // The same game taking one: the Deck needs a table of buttons.
     assert_eq!(fit(game, "steam-deck"), [FitRule::NoLayout]);
+    // A game that takes no pointer says so to the check too.
+    assert_eq!(fit(game, "android"), [FitRule::NoLayout]);
+    assert_eq!(fit(game.no_pointer(), "android"), [FitRule::TouchOnly]);
+    assert_eq!(fit(game.no_pointer(), "desktop"), []);
 }
 
 #[test]

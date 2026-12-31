@@ -31,6 +31,10 @@
 //! tables of buttons aren't checked, a target with a keyboard passes, and
 //! one without is refused ([`FitRule::NoKeyboard`], ADR-0246).
 //!
+//! **A game that takes no pointer** ([`GameData::takes_pointer`], said with
+//! [`GameControls::with_pointer`]) is refused a touch-screen target that has
+//! no keyboard and no table of buttons ([`FitRule::TouchOnly`], ADR-0288).
+//!
 //! [`Screen::actions`]: crate::screen::Screen::actions
 
 use crate::prelude::*;
@@ -117,6 +121,9 @@ pub enum FitRule {
     /// The game takes no controller, and the target has no keyboard:
     /// nothing there plays it.
     NoKeyboard,
+    /// The game takes no pointer, and the target is a touch screen with no
+    /// keyboard and no table of buttons: nothing there plays it.
+    TouchOnly,
 }
 
 impl FitRule {
@@ -368,16 +375,19 @@ pub struct GameControls<A: ActionSet> {
     screens: Vec<ScreenActions<A>>,
     /// Whether the game takes a controller.
     controller: bool,
+    /// Whether the game takes a pointer.
+    pointer: bool,
 }
 
 impl<A: ActionSet> GameControls<A> {
     /// The game whose default bindings are `keymap`, with no screens yet,
-    /// taking a controller.
+    /// taking a controller and a pointer.
     pub fn new(keymap: KeymapDef<A>) -> Self {
         Self {
             keymap,
             screens: Vec::new(),
             controller: true,
+            pointer: true,
         }
     }
 
@@ -394,6 +404,21 @@ impl<A: ActionSet> GameControls<A> {
     /// [`with_controller`](Self::with_controller) says otherwise).
     pub fn takes_controller(&self) -> bool {
         self.controller
+    }
+
+    /// The same, taking a pointer or not: what the game's data says
+    /// ([`GameData::takes_pointer`]). It changes what [`fit`](Self::fit)
+    /// says of a touch-screen target.
+    #[must_use]
+    pub fn with_pointer(mut self, takes: bool) -> Self {
+        self.pointer = takes;
+        self
+    }
+
+    /// Whether the game takes a pointer (it does, until
+    /// [`with_pointer`](Self::with_pointer) says otherwise).
+    pub fn takes_pointer(&self) -> bool {
+        self.pointer
     }
 
     /// The same, with `screen` too. Every screen the game can show is
@@ -459,7 +484,9 @@ impl<A: ActionSet> GameControls<A> {
     /// fails if it hasn't. For a game that takes no controller
     /// ([`with_controller`](Self::with_controller)) no table is checked:
     /// a target with a keyboard passes, and one without fails
-    /// ([`FitRule::NoKeyboard`]).
+    /// ([`FitRule::NoKeyboard`]). For a game that takes no pointer
+    /// ([`with_pointer`](Self::with_pointer)) a touch-screen target without
+    /// a table or a keyboard fails by [`FitRule::TouchOnly`].
     pub fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem> {
         let target = profile.id.as_str();
         let mut out: Vec<FitProblem> = self
@@ -496,6 +523,17 @@ impl<A: ActionSet> GameControls<A> {
         match self.keymap.target_buttons(target) {
             Some(layout) => out.extend(controls_fit(profile, layout, &self.screens)),
             None if profile.input.keyboard => {}
+            None if !self.pointer && profile.input.touch => out.push(FitProblem {
+                rule: FitRule::TouchOnly,
+                screen: None,
+                actions: Vec::new(),
+                inputs: Vec::new(),
+                message: format!(
+                    "the game takes no pointer, and {target} is a touch screen with no keyboard: \
+                     nothing there plays it unless the keymap file has a table for it in \
+                     `targets` (\"{target}\")"
+                ),
+            }),
             None => out.push(FitProblem {
                 rule: FitRule::NoLayout,
                 screen: None,
