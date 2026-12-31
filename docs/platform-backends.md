@@ -816,8 +816,25 @@ creation on, and cuts them off with a window region
 (`crates/app/src/window/win32.rs`). The game never sees them: the
 display's size, the camera, the read-back and the pointer take the screen's
 size from `window/view.rs`. Not measured: how a DX12 or Vulkan window
-presents, which 3326 tries again. The snipping tool's own overlay (Win+Shift+S)
-shows a still picture of the screen, about 0.1 s old, over any program.
+presents, which 3326 tries again.
+
+Whatever the window's mode, no picture older than the last may reach the
+screen on Windows. The ways one could, each measured with a frame number
+read back from the screen:
+
+| What happens | What the screen would show | What the backend does |
+|---|---|---|
+| Windows goes from showing the window's buffer itself to composing it, or back, as it may at any time, with or without an overlay | on NVIDIA, one or two frames older than the last (4 to 8 ms), in full screen and in a window; on Intel none was seen | the window is layered (`WS_EX_LAYERED`) and fully opaque, so it is always composed (`win32.rs`) |
+| the driver takes a window of exactly the screen | a black or an old picture | two columns more, as above |
+| the snipping tool opens (Win+Shift+S, Print Screen) | the tool's own still, taken a moment before it shows: 25 to 32 frames back at 240 Hz, over any window | from the keys on, the last picture is shown again and the game stands, until the tool has been in front for 3 seconds or closes (`window/still.rs`) |
+| the tool closes; the focus goes and comes back; another window covers the game and goes; F11 | the newest frame | nothing: the game draws every frame whole, covered or without the focus |
+| the window is minimized and restored | Windows' own animation, from the picture it had | nothing |
+| a frame is late, or the game rests | the last picture, longer | nothing: a buffer is swapped only after it is drawn whole |
+
+The time the game stands is not passed on to its clock, and the input is kept
+for its next frame. `SHUYI_FRAMES=<file>` in a build with debug tools draws
+the frame's number over the game and writes a line for each picture shown
+(`frame_numbers.rs`): a number that falls is an old picture.
 
 A new desktop backend (the winit one, 3326) keeps the same record under
 the same key, so a player's window survives the move.

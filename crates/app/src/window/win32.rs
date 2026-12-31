@@ -1,5 +1,5 @@
 //! The window on Windows, through the system: its size, and full screen
-//! kept in the desktop's composition.
+//! and every other mode kept in the desktop's composition.
 //!
 //! **Its size.** miniquad 0.4.11 keeps the framebuffer's size as the client
 //! area divided by the display's scale, cut to a whole number, then
@@ -19,6 +19,13 @@
 //! draws into: the screen, without them. They are on the right, where
 //! neither OpenGL's rows, counted from the bottom, nor the mouse, counted
 //! from the top left, move.
+//!
+//! **Every window.** Windows may still show a composed window's buffers
+//! itself, on a plane of the display's, and go back and forth as it likes.
+//! At each change an NVIDIA driver was seen to show one or two frames older
+//! than the last, a window that fills the screen and any other alike. A
+//! layered window (`WS_EX_LAYERED`), fully opaque, is always composed, and
+//! never went back. So [`Composed`] layers the window, whatever its mode.
 
 // The backend's `unsafe` (game ADR-0034, ADR-0104): Win32 calls that read
 // the window's rectangles and style, and set its rectangle and region.
@@ -31,10 +38,11 @@ use winapi::shared::windef::{HHOOK__, HWND, RECT};
 use winapi::um::processthreadsapi::GetCurrentThreadId;
 use winapi::um::wingdi::{CreateRectRgn, DeleteObject};
 use winapi::um::winuser::{
-    CBT_CREATEWNDW, CallNextHookEx, GWL_STYLE, GetClientRect, GetSystemMetrics, GetWindowLongPtrW,
-    GetWindowRect, HCBT_CREATEWND, IsIconic, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SetWindowRgn, SetWindowsHookExW, UnhookWindowsHookEx,
-    WH_CBT, WINDOWPOS, WS_POPUP,
+    CBT_CREATEWNDW, CallNextHookEx, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetSystemMetrics,
+    GetWindowLongPtrW, GetWindowRect, HCBT_CREATEWND, IsIconic, LWA_ALPHA, SM_CXSCREEN,
+    SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes,
+    SetWindowLongPtrW, SetWindowPos, SetWindowRgn, SetWindowsHookExW, UnhookWindowsHookEx, WH_CBT,
+    WINDOWPOS, WS_EX_LAYERED, WS_POPUP,
 };
 
 /// How many columns the window that fills the screen has past the screen's
@@ -203,7 +211,33 @@ pub(crate) fn moving(hwnd: HWND, to: &mut WINDOWPOS) {
     }
 }
 
-/// Keeps the window that fills the screen in the desktop's composition.
+/// Whether `hwnd` is layered.
+fn is_layered(hwnd: HWND) -> bool {
+    // SAFETY: `hwnd` is a live window of this thread.
+    let style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+    style & WS_EX_LAYERED.cast_signed() as isize != 0
+}
+
+/// Makes `hwnd` a layered window, fully opaque: one Windows always
+/// composes.
+fn layer(hwnd: HWND) {
+    if is_layered(hwnd) {
+        return;
+    }
+    // SAFETY: as above. A layered window shows nothing until it is told how
+    // opaque it is, so both are done together.
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(
+            hwnd,
+            GWL_EXSTYLE,
+            style | WS_EX_LAYERED.cast_signed() as isize,
+        );
+        SetLayeredWindowAttributes(hwnd, 0, u8::MAX, LWA_ALPHA);
+    }
+}
+
+/// Keeps the window in the desktop's composition.
 #[derive(Debug, Default)]
 pub(crate) struct Composed {
     /// Whether the window has the region that cuts it to the screen.
@@ -211,8 +245,8 @@ pub(crate) struct Composed {
 }
 
 impl Composed {
-    /// Makes a window that fills the screen exactly the one that stays
-    /// composed, and takes the region off one that no longer fills it.
+    /// Layers the window, makes one that fills the screen exactly the one
+    /// that drivers leave composed, and takes the region off one that no longer fills it.
     /// Asked before each frame is drawn, since miniquad carries a change of
     /// mode out later than it is asked, just before the next frame.
     pub(crate) fn keep(&mut self) {
@@ -223,6 +257,7 @@ impl Composed {
 
     /// [`keep`](Self::keep) on `hwnd`.
     fn keep_window(&mut self, hwnd: HWND) {
+        layer(hwnd);
         // SAFETY: `hwnd` is a live window of this thread.
         if unsafe { IsIconic(hwnd) } != 0 {
             return;
@@ -260,8 +295,8 @@ impl Composed {
 #[cfg(test)]
 mod tests {
     use winapi::um::winuser::{
-        CreateWindowExW, DestroyWindow, GetWindowRgnBox, SetWindowLongPtrW, WS_CAPTION, WS_SYSMENU,
-        WS_VISIBLE,
+        CreateWindowExW, DestroyWindow, GetLayeredWindowAttributes, GetWindowRgnBox, WS_CAPTION,
+        WS_SYSMENU, WS_VISIBLE,
     };
 
     use super::*;
@@ -330,6 +365,17 @@ mod tests {
         read(hwnd, GetWindowRgnBox).map(|cut| (cut.w, cut.h))
     }
 
+    /// How opaque `hwnd` is, `None` for a window that isn't layered.
+    fn opacity(hwnd: HWND) -> Option<u8> {
+        let (mut alpha, mut flags) = (0, 0);
+        // SAFETY: a live window of this thread, and null where null is
+        // allowed.
+        let told = unsafe {
+            GetLayeredWindowAttributes(hwnd, std::ptr::null_mut(), &raw mut alpha, &raw mut flags)
+        };
+        (is_layered(hwnd) && told != 0 && flags & LWA_ALPHA != 0).then_some(alpha)
+    }
+
     /// The whole path on a real window, never shown: opened to fill the
     /// screen, put back to exactly the screen as miniquad does, and made a
     /// window again.
@@ -361,8 +407,10 @@ mod tests {
         assert!(OPENING.load(Ordering::Relaxed).is_null(), "the hook is off");
 
         let mut composed = Composed::default();
+        assert_eq!(opacity(hwnd), None);
         composed.keep_window(hwnd);
         assert_eq!(region(hwnd), Some((screen.w, screen.h)));
+        assert_eq!(opacity(hwnd), Some(u8::MAX));
 
         // SAFETY: the window is this thread's, here and below.
         unsafe {
@@ -391,6 +439,7 @@ mod tests {
         unsafe { SetWindowLongPtrW(hwnd, GWL_STYLE, isize::try_from(WINDOWED).unwrap()) };
         composed.keep_window(hwnd);
         assert_eq!(region(hwnd), None);
+        assert_eq!(opacity(hwnd), Some(u8::MAX), "a window is layered too");
         assert_eq!(widened(screen.w, 0), screen.w);
         // SAFETY: as above; nothing uses it after.
         unsafe { DestroyWindow(hwnd) };

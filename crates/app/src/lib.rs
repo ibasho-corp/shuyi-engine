@@ -204,6 +204,8 @@ mod facts;
 mod focus;
 #[cfg(not(target_arch = "wasm32"))]
 mod folder;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_numbers;
 mod image_textures;
 mod ime;
 pub mod keys;
@@ -709,6 +711,9 @@ async fn run<G: GameData>(
     app.set_log_filter(log_filter);
     let kept = sessions::Kept::start(&mut app, &storage_at, recorded_manifest);
     let mut pacer = Pacer::new(config.window.vsync);
+    // How long the picture was held so far, in seconds (Windows).
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut stood = 0.0;
     // From here on the page asks which of the browser's frames are due.
     #[cfg(target_arch = "wasm32")]
     pacing::web::start(config.window.vsync);
@@ -719,6 +724,10 @@ async fn run<G: GameData>(
     loop {
         // The chunks of the pack the page received since (the web).
         pack_file::pump();
+        #[cfg(windows)]
+        {
+            stood += hold_picture(&mut app, &mut platform, &mut pacer).await;
+        }
         let start = pacing::seconds();
         // On the web every frame that comes here runs the game: the page
         // asked first whether it is due, or forces it.
@@ -730,7 +739,8 @@ async fn run<G: GameData>(
             pacer.start(start);
         }
         // The pacer's reading: one clock for the frame (it never goes back).
-        let now = Millis::from_secs_f64(start);
+        // The time the picture was held passed for the pacer, not the game.
+        let now = Millis::from_secs_f64(start - stood);
         #[cfg(feature = "link")]
         if let Some(end) = &mut link
             && !end.before_frame(&app, platform.link_input())
@@ -819,6 +829,31 @@ async fn start_loaded<G: GameData>(
     vet_sounds(app, platform, sounds).await;
     if let Some(game) = app.game() {
         platform.start(game, sounds, voice_dir.to_owned()).await;
+    }
+}
+
+/// Shows `app`'s last picture again, and runs nothing, while Windows takes a
+/// still of the screen (`window::still`): each frame keeps the input for the
+/// game's next. How long that was, in seconds.
+#[cfg(windows)]
+async fn hold_picture<G: GameData>(
+    app: &mut App<G>,
+    platform: &mut Macroquad,
+    pacer: &mut Pacer,
+) -> f64 {
+    let since = pacing::seconds();
+    if !platform.holds_picture(since) {
+        return 0.0;
+    }
+    loop {
+        platform.hold_input();
+        app.present_again(platform);
+        next_frame().await;
+        let now = pacing::seconds();
+        if !platform.holds_picture(now) {
+            pacer.stood();
+            return now - since;
+        }
     }
 }
 

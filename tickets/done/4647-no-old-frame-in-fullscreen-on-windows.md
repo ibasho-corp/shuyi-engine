@@ -233,15 +233,39 @@ On the Intel chip, OpenGL's default there:
   screen (still taken), one or two rows below or columns on the right
   (composed on both chips). Two columns on the right were kept: neither
   OpenGL's rows nor the mouse move.
-- **One old picture stays, and it is Windows':** the snipping overlay shows a
-  still of the screen about 0.1 s old while it is open, over a plain window
-  too. No program can change that.
+- **One old picture stayed after that mend:** the snipping overlay's still of
+  the screen, about 0.1 s old, over a plain window too. These notes first said
+  no program can change that. That was wrong: the next part does.
 - **Found on the way and mended here,** as the picture had to be the
   screen's size: miniquad rounds the size down on a scaled display, so the
   screen's top row was never drawn at 175 % in full screen. In a window that
   rounding stays as it was.
 - **Cost:** the bare window drew 120 to 240 frames a second on the Intel
   chip, where the driver's mode kept 240. Hello, Grid keeps its 60.
+
+**The first sign-off (2026-12-31) didn't pass:** fewer old frames, but some,
+with Win+Shift+S. So every way to the screen was measured, with a frame number
+read back from it (a bare window at 240 Hz, the real shortcut and Esc):
+
+| Window | The tool opens, twice | Other steps: alone, toast, sheet, covered, focus |
+|---|---|---|
+| first mend, Intel | back 25 and 30 frames | never back |
+| first mend, NVIDIA | back 28 and 28 | back 1 or 2 frames, 16 times in 3 runs |
+| a plain window, Intel | back 32 and 26 | not measured |
+| a plain window, NVIDIA | not measured | back 1 or 2 frames, 12 times in 2 runs |
+| layered, NVIDIA | not measured without the hold | never back, 5 runs |
+| the picture held from the keys on, Intel | never back | |
+| layered and held, NVIDIA | never back, two runs | |
+
+- **The big step was the tool's still,** not the game's buffers: the tool takes
+  it, and shows it about 0.1 s later over newer frames. The game now stands on
+  its last picture from the keys on (`window/still.rs`), in every window.
+- **The small steps were the game's own buffers** (NVIDIA): Windows changes
+  between showing them itself and composing them. Every window is now layered,
+  which Windows always composes. Waiting for the compositor after each swap
+  gave no step either and costs a frame; a copying pixel format didn't help.
+- **Cost of the hold:** the game stands for as long as Win and Shift are held
+  (2 s at most) and up to 3 s under the still. Its clock doesn't jump.
 
 **Not tried by anybody:** a second screen (this machine has one), scales of
 100, 125 and 150 % on a real screen (a test covers the arithmetic), an AMD
@@ -261,8 +285,12 @@ Guard: `a_window_that_fills_the_screen_is_never_exactly_the_screen` and
 `a_real_window_opens_and_stays_wider_than_the_screen_and_cut_to_it` (the
 rectangle, at its creation, at each move and after a switch);
 `only_this_module_asks_macroquad_for_the_windows_size_and_camera` (every
-reader of the size)
+reader of the size); the second also holds the window layered, in each mode;
+`the_snipping_tools_still_is_never_older_than_the_screen` (every rate and delay)
 Behaviour: shuyi-app: on Windows, a game in full screen stays in the desktop's composition: no flicker and no old frame of the game as an overlay opens, and perhaps a little more latency
+Behaviour: shuyi-app: on Windows, while the snipping tool opens (Win+Shift+S, Print Screen), the game stands on its last picture, for up to 3 seconds under the tool's still, and its clock leaves that time out
+Behaviour: shuyi-app: on Windows, the game's window is a layered one, fully opaque, so Windows always composes it
+Behaviour: shuyi-app: in a build with debug tools, `SHUYI_FRAMES=<file>` draws the frame's number and logs each picture shown
 Behaviour: shuyi-app: on Windows on a scaled display, the game is told the screen's exact size in full screen (2560 × 1600, where it was 2558 × 1599 at 175 %)
 Book: none, no public item changed
 Skills: none, no schema, template, format or problem code changed
