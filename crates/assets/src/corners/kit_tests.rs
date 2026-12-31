@@ -2,8 +2,8 @@
 //! a quarter kit, each against a sheet built by hand from its layout.
 
 use super::recipe::{self, Make};
-use super::tsx::{self, Kind};
 use super::*;
+use crate::tiled_tileset::{self as tsx, SetKind as Kind};
 
 use core::fmt::Write as _;
 
@@ -224,16 +224,16 @@ fn both_spellings_read_the_same_corners() {
 #[test]
 fn a_tile_is_placed_past_the_margin_and_spacing() {
     let mut read = tsx::parse(&older_tsx()).unwrap();
-    assert_eq!(read.place(0, 30), (1, 1));
-    assert_eq!(read.place(7, 30), (13, 7));
+    assert_eq!(read.tile_place(0, 30), (1, 1));
+    assert_eq!(read.tile_place(7, 30), (13, 7));
     // With no `columns`, Tiled's count: (30 − 1 + 2) / 6 = 5.
     read.columns = None;
-    assert_eq!(read.place(7, 30), (13, 7));
-    assert_eq!(read.place(7, 36), (7, 7));
+    assert_eq!(read.tile_place(7, 30), (13, 7));
+    assert_eq!(read.tile_place(7, 36), (7, 7));
     // `columns="0"` is no count: Tiled's own.
     let zero = tsx::parse(&older_tsx().replace("columns=\"5\"", "columns=\"0\"")).unwrap();
     assert_eq!(zero.columns, None);
-    assert_eq!(zero.place(7, 30), (13, 7));
+    assert_eq!(zero.tile_place(7, 30), (13, 7));
 }
 
 #[test]
@@ -261,7 +261,7 @@ proptest! {
     ) {
         let mut read = tsx::parse(&older_tsx()).unwrap();
         (read.tile, read.spacing, read.margin, read.columns) = ((side, side), spacing, margin, columns);
-        let _ = read.place(id, width);
+        let _ = read.tile_place(id, width);
     }
 }
 
@@ -825,5 +825,165 @@ proptest! {
                 }
             }
         }
+    }
+}
+
+// Loops, the tiles a recipe takes, and recipes built in code.
+
+/// Tiles 3 and 8 animated, the second's frames shared with a terrain tag.
+fn animated_tsx() -> String {
+    older_tsx().replace(
+        "</tileset>",
+        " <tile id=\"40\">\n  <animation>\n   <frame tileid=\"40\" duration=\"200\"/>\n   \
+             <frame tileid=\"41\" duration=\"100\"/>\n  </animation>\n </tile>\n \
+             <tile id=\"3\">\n  <animation>\n   <frame tileid=\"5\" duration=\"0\"/>\n  \
+             </animation>\n </tile>\n</tileset>",
+    )
+}
+
+#[test]
+fn a_tiles_animation_reads_its_frames_in_order() {
+    let read = tsx::parse(&animated_tsx()).unwrap();
+    assert_eq!(read.animations.len(), 2);
+    assert_eq!(read.animations[&40], [(40, 200), (41, 100)]);
+    assert_eq!(read.animations[&3], [(5, 0)]);
+    // The rest reads as without them.
+    let plain = tsx::parse(&older_tsx()).unwrap();
+    assert!(plain.animations.is_empty());
+    assert_eq!(read.sets, plain.sets);
+}
+
+#[test]
+fn a_stray_or_bad_frame_names_its_line_and_tile() {
+    let problem = |body: &str| {
+        let xml = format!(
+            "<tileset tilewidth=\"4\" tileheight=\"4\">\n<image source=\"a.png\"/>\n{body}\n\
+             </tileset>"
+        );
+        tsx::parse(&xml).unwrap_err().in_file("a.tsx")
+    };
+    let frame = "<frame tileid=\"1\" duration=\"9\"/>";
+    let stray = "a.tsx:3: a <frame> isn't in a <tile>'s <animation>";
+    assert_eq!(problem(frame), stray);
+    assert_eq!(problem(&format!("<animation>{frame}</animation>")), stray);
+    assert_eq!(problem(&format!("<tile id=\"2\">{frame}</tile>")), stray);
+    let animated = |id: &str, frame: &str| {
+        problem(&format!(
+            "<tile{id}>\n<animation>{frame}</animation></tile>"
+        ))
+    };
+    assert_eq!(animated("", frame), "a.tsx:3: an animated <tile> has no id");
+    let id = " id=\"2\"";
+    assert_eq!(
+        animated(id, "<frame duration=\"9\"/>"),
+        "a.tsx:4: tile 2: a <frame> has no tileid"
+    );
+    assert_eq!(
+        animated(id, "<frame tileid=\"1\"/>"),
+        "a.tsx:4: tile 2: a <frame> has no duration"
+    );
+    assert_eq!(
+        animated(id, "<frame tileid=\"1\" duration=\"slow\"/>"),
+        "a.tsx:4: tile 2: <frame>'s duration \"slow\" isn't a number"
+    );
+    let one = format!("<tile id=\"2\"><animation>{frame}</animation></tile>");
+    assert_eq!(
+        problem(&format!("{one}\n{one}")),
+        "a.tsx:4: tile 2 has two animations"
+    );
+    let e = tsx::parse("<a").unwrap_err();
+    assert_eq!(e.to_string(), "line 1: a tag isn't closed");
+    let e = tsx::parse("<a/>").unwrap_err();
+    assert_eq!(e.to_string(), "no <tileset>");
+}
+
+#[test]
+fn a_tileset_inside_a_map_reads_as_its_own_file_does() {
+    let alone = animated_tsx();
+    let tileset = alone.split_once("?>\n").unwrap().1;
+    // Another tileset, a layer's tiles and a stray frame beside it.
+    let map = format!(
+        "<?xml version=\"1.0\"?>\n<map tilewidth=\"9\">\n{tileset}\n \
+         <tileset tilewidth=\"8\" tileheight=\"8\"><image source=\"b.png\"/>\n  \
+         <tile id=\"0\" terrain=\",,,\"/><wangsets><wangset name=\"b\" type=\"corner\"/>\
+         </wangsets></tileset>\n <layer><data><tile gid=\"1\"/><frame/></data></layer>\n</map>\n"
+    );
+    assert_eq!(tsx::parse(&map), tsx::parse(&alone));
+}
+
+/// `recipe`'s make, built in code, makes the sheet the written one does.
+fn same_from_make(
+    text: &str,
+    text_of: impl Fn(&str) -> Result<String, String>,
+    picture: impl Fn(&str) -> Result<Image, String>,
+) {
+    let written = recipe::parse("w.corners.ron", text).unwrap();
+    let built = recipe::Recipe::from_make("w.corners.ron", written.make.clone());
+    assert_eq!((built.file(), built.out.as_str()), ("w.corners.ron", ""));
+    let sheet = written.sheet_reading(&text_of, &picture);
+    assert!(sheet.is_ok(), "{sheet:?}");
+    assert_eq!(built.sheet_reading(&text_of, &picture), sheet);
+}
+
+#[test]
+fn a_recipe_built_in_code_makes_what_its_written_form_does() {
+    same_from_make(TILED, farm(older_tsx), farm_picture);
+    same_from_make(PATCH, no_text, patch_picture);
+    same_from_make(QUARTERS, no_text, autotile_picture);
+    let generated = r##"(make: Generated(tile: (image: "tiles/farm.png", at: (1, 1), size: (4, 4)),
+        wobble: Some((strength: 30, cells: 4, seed: 7)),
+        rim: Some((colour: "#FFFFFF", width: 1, side: Inside))), out: "w.png")"##;
+    same_from_make(generated, no_text, farm_picture);
+    let rotated = r#"(make: Rotated(image: "tiles/farm.png", size: (4, 4),
+        pieces: [(1, 1), (7, 1), (13, 1), (19, 1), (25, 1)]), out: "w.png")"#;
+    same_from_make(rotated, no_text, farm_picture);
+}
+
+#[test]
+fn a_tiled_recipe_says_which_tile_each_mix_takes() {
+    for (text, spelling) in [
+        (TILED.to_owned(), older_tsx as fn() -> String),
+        (TILED.to_owned(), wang_tsx),
+        (
+            TILED.replace(", outside: Some(\"grass\")", ", pick: 1"),
+            older_tsx,
+        ),
+    ] {
+        let recipe = recipe::parse("w.corners.ron", &text).unwrap();
+        let tiles = recipe.tiles(farm(spelling)).unwrap();
+        assert!(tiles.keys().copied().eq(1..16u8));
+        let sheet = recipe.sheet_reading(farm(spelling), farm_picture);
+        assert_eq!(sheet, Ok(farm_sheet(|m| u8::try_from(tiles[&m]).unwrap())));
+    }
+}
+
+#[test]
+fn asking_a_recipe_for_tiles_it_cant_give_says_why() {
+    let tiles = |text: &str, spelling| {
+        let recipe = recipe::parse("w.corners.ron", text).unwrap();
+        recipe.tiles(farm(spelling)).unwrap_err()
+    };
+    assert_eq!(
+        tiles(PATCH, older_tsx),
+        "w.corners.ron: only a Tiled recipe takes a tileset's tiles"
+    );
+    let sand = TILED.replace("Soil & sand", "sand");
+    assert!(tiles(&sand, older_tsx).starts_with("w.corners.ron:2: tiles/farm.tsx: no terrain"));
+    let gone = || older_tsx().replace("<tile id=\"15\" terrain=\"1,0,0,1\"/>", "");
+    assert!(tiles(TILED, gone).contains("corners #..# (mix 9)"));
+    let gone = TILED.replace("farm.tsx", "gone.tsx");
+    assert_eq!(tiles(&gone, older_tsx), "tiles/gone.tsx: no such file");
+}
+
+proptest! {
+    #[test]
+    fn any_nesting_of_frames_is_read_or_refused_without_a_panic(
+        parts in proptest::collection::vec(prop::sample::select(vec![
+            "<map>", "</map>", "<tileset tilewidth=\"1\" tileheight=\"1\">", "</tileset>",
+            "<image source=\"a\"/>", "<tile id=\"1\">", "<tile>", "</tile>", "<animation>",
+            "</animation>", "<frame tileid=\"1\" duration=\"2\"/>", "<frame/>", "<frame ",
+        ]), 0..24),
+    ) {
+        let _ = tsx::parse(&parts.concat());
     }
 }

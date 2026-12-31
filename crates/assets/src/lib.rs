@@ -119,6 +119,8 @@ pub mod sheet;
 pub mod table;
 pub mod target;
 pub mod text;
+#[cfg(feature = "corners")]
+pub mod tiled_tileset;
 pub mod tileset;
 pub mod tip;
 pub mod voice;

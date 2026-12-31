@@ -69,7 +69,6 @@ mod kit_tests;
 pub mod recipe;
 #[cfg(test)]
 mod tests;
-mod tsx;
 
 use field::Lattice;
 

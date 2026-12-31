@@ -1,15 +1,16 @@
-//! The part of a Tiled tileset file (`.tsx`) a
-//! [`Tiled`](super::recipe::Make::Tiled) recipe reads: the tileset's image
-//! and grid, and the corners of its tiles, in either of Tiled's spellings.
-//! Not an XML parser: its elements' start tags and their attributes, the
-//! rest skipped.
+//! A Tiled tileset (`.tsx`, or a `.tmx`'s own `<tileset>`), read: its
+//! image and grid, the corners of its tiles in either of Tiled's
+//! spellings, and each tile's animation. [`parse`] reads one; a corner
+//! recipe's [`Tiled`](crate::corners::recipe::Make::Tiled) reads through
+//! it. Not an XML parser: its elements' start tags and their attributes,
+//! the rest skipped.
 //!
 //! The names are the TMX format's
 //! (`doc.mapeditor.org/en/stable/reference/tmx-map-format/`):
 //!
 //! - `<tileset>`: `tilewidth`, `tileheight`, `spacing`, `margin`,
 //!   `columns`;
-//! - its `<image>`: `source` (from the `.tsx`'s folder) and `trans`, the
+//! - its `<image>`: `source` (from the file's folder) and `trans`, the
 //!   colour that stands for nothing;
 //! - older Tiled (before 1.5): `<terraintypes>`' `<terrain name>`s, and
 //!   each `<tile id terrain>`, its corners' terrains top-left, top-right,
@@ -18,16 +19,37 @@
 //!   `type="corner"`, its `<wangcolor name>`s, and each `<wangtile tileid
 //!   wangid>`, `wangid` 8 indices from 1 (0 for none) into its colours, in
 //!   the order top, top-right, right, bottom-right, bottom, bottom-left,
-//!   left, top-left: the corners are the 2nd, 4th, 6th and 8th.
+//!   left, top-left: the corners are the 2nd, 4th, 6th and 8th;
+//! - a `<tile id>`'s `<animation>`: its `<frame tileid duration>`s, the
+//!   duration in milliseconds.
+//!
+//! ```
+//! let xml = r#"<tileset tilewidth="16" tileheight="16" columns="4">
+//!  <image source="water.png"/>
+//!  <tile id="0">
+//!   <animation>
+//!    <frame tileid="0" duration="200"/>
+//!    <frame tileid="1" duration="200"/>
+//!   </animation>
+//!  </tile>
+//! </tileset>"#;
+//! let tileset = shuyi_assets::tiled_tileset::parse(xml)?;
+//! assert_eq!(tileset.animations[&0], [(0, 200), (1, 200)]);
+//! assert_eq!(tileset.tile_place(1, 64), (16, 0));
+//! # Ok::<(), shuyi_assets::tiled_tileset::TilesetError>(())
+//! ```
 
 use crate::prelude::*;
 
+use alloc::collections::BTreeMap;
 use alloc::rc::Rc;
 
-/// What [`parse`] reads of a `.tsx`.
+/// What [`parse`] reads of a Tiled tileset. It grows
+/// (`#[non_exhaustive]`, ADR-0039) and has no constructor: it is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Tsx {
-    /// Its image's path, from the `.tsx`'s folder.
+#[non_exhaustive]
+pub struct Tileset {
+    /// Its image's path, from the file's folder.
     pub image: String,
     /// The colour that stands for nothing (`trans`), if it names one.
     pub clear: Option<[u8; 3]>,
@@ -40,14 +62,18 @@ pub(super) struct Tsx {
     /// Its tiles across (`columns`), if it says.
     pub columns: Option<u32>,
     /// Its terrain sets: the older terrains as one, then each Wang set.
-    pub sets: Vec<Set>,
+    pub sets: Vec<CornerSet>,
+    /// Each animated tile's frames by its id, in the file's order: each
+    /// the id of the tile shown and for how many milliseconds, as written.
+    pub animations: BTreeMap<u32, Vec<(u32, u32)>>,
 }
 
 /// A set of terrains whose tiles name them at their corners.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Set {
+#[non_exhaustive]
+pub struct CornerSet {
     /// What it is.
-    pub kind: Kind,
+    pub kind: SetKind,
     /// Its terrains' names, in order.
     pub names: Vec<String>,
     /// Each tile it tags, in the file's order: its id and its corners'
@@ -56,29 +82,34 @@ pub(super) struct Set {
     pub tiles: Vec<(u32, [usize; 4])>,
 }
 
-/// A [`Set`]'s kind.
+/// A [`CornerSet`]'s kind.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Kind {
+#[non_exhaustive]
+pub enum SetKind {
     /// Older Tiled's terrains (`<terraintypes>`).
     Terrains,
     /// A Wang set of corners, named.
     Corner(String),
-    /// A Wang set of another `type` (`edge`, `mixed`), named, with it.
+    /// A Wang set of another `type` (`edge`, `mixed`), named, with it. Its
+    /// tiles' corners are read from their `wangid`s as a corner set's.
     Other(String, String),
     /// A Wang set as Tiled wrote it before 1.5 (`wangid="0x…"`), named.
+    /// Its tiles aren't read.
     Old(String),
 }
 
-/// A problem in a `.tsx`, at a line (from 1) when it has one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Problem {
+/// A problem in a tileset, at a line (from 1) when it has one.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{}{what}", .line.map(|n| format!("line {n}: ")).unwrap_or_default())]
+#[non_exhaustive]
+pub struct TilesetError {
     /// The line.
     pub line: Option<usize>,
-    /// What is wrong.
+    /// What is wrong, naming the tile when it is a tile's.
     pub what: String,
 }
 
-impl Problem {
+impl TilesetError {
     fn at(line: usize, what: impl Into<String>) -> Self {
         Self {
             line: Some(line),
@@ -94,6 +125,7 @@ impl Problem {
     }
 
     /// The problem in the file `file`: `file:line: what`.
+    #[must_use]
     pub fn in_file(&self, file: &str) -> String {
         match self.line {
             Some(line) => format!("{file}:{line}: {}", self.what),
@@ -104,12 +136,14 @@ impl Problem {
 
 /// An element's start tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Tag {
+pub(crate) struct Tag {
     /// Its name.
     pub name: String,
     /// The name of the element it is in, empty at the top: shared with
     /// that element's other children, not copied.
     pub parent: Rc<str>,
+    /// That element's place in the list, if it is in one.
+    pub parent_at: Option<usize>,
     /// Its attributes, in order, their values unescaped.
     pub attributes: Vec<(String, String)>,
     /// Its line, from 1.
@@ -126,12 +160,12 @@ impl Tag {
     }
 
     /// Its attribute `key` as a number, if it has it.
-    fn number(&self, key: &str) -> Result<Option<u32>, Problem> {
+    fn number(&self, key: &str) -> Result<Option<u32>, TilesetError> {
         self.get(key)
             .map(|text| {
                 text.trim().parse().map_err(|_| {
                     let name = &self.name;
-                    Problem::at(
+                    TilesetError::at(
                         self.line,
                         format!("<{name}>'s {key} \"{text}\" isn't a number"),
                     )
@@ -151,7 +185,7 @@ impl Tag {
 /// # Errors
 /// A tag left open at the end, or an attribute not `name="value"` (or in
 /// single quotes).
-pub(super) fn tags(xml: &str) -> Result<Vec<Tag>, Problem> {
+pub(crate) fn tags(xml: &str) -> Result<Vec<Tag>, TilesetError> {
     /// What is skipped: after a `<`, its opening and its end.
     const SKIPPED: [(&str, &str); 5] = [
         ("!--", "-->"),
@@ -161,7 +195,7 @@ pub(super) fn tags(xml: &str) -> Result<Vec<Tag>, Problem> {
         ("/", ">"),
     ];
     let mut out = Vec::new();
-    let mut open: Vec<Rc<str>> = Vec::new();
+    let mut open: Vec<(Rc<str>, usize)> = Vec::new();
     let mut line = 1;
     let mut rest = xml;
     while let Some((before, from)) = rest.split_once('<') {
@@ -170,7 +204,7 @@ pub(super) fn tags(xml: &str) -> Result<Vec<Tag>, Problem> {
             .into_iter()
             .find_map(|(opening, end)| Some((opening, end, from.strip_prefix(opening)?)));
         let (read, after) = if let Some((opening, end, inside)) = skipped {
-            let unclosed = || Problem::at(line, format!("a `<{opening}` isn't closed"));
+            let unclosed = || TilesetError::at(line, format!("a `<{opening}` isn't closed"));
             let (read, after) = inside.split_once(end).ok_or_else(unclosed)?;
             if opening == "/" {
                 open.pop();
@@ -178,13 +212,16 @@ pub(super) fn tags(xml: &str) -> Result<Vec<Tag>, Problem> {
             (read, after)
         } else {
             let (tag, after, empty) = start_tag(from, line)?;
-            let parent = open.last().map_or_else(|| Rc::from(""), Rc::clone);
+            let holder = open.last();
+            let parent = holder.map_or_else(|| Rc::from(""), |(name, _)| Rc::clone(name));
+            let parent_at = holder.map(|&(_, at)| at);
             if !empty {
-                open.push(Rc::from(tag.0.as_str()));
+                open.push((Rc::from(tag.0.as_str()), out.len()));
             }
             out.push(Tag {
                 name: tag.0,
                 parent,
+                parent_at,
                 attributes: tag.1,
                 line,
             });
@@ -201,8 +238,8 @@ type Element = (String, Vec<(String, String)>);
 
 /// The start tag at the top of `from` (just past its `<`): its name and
 /// attributes, what follows it, and whether it is empty (`/>`).
-fn start_tag(from: &str, line: usize) -> Result<(Element, &str, bool), Problem> {
-    let unclosed = || Problem::at(line, "a tag isn't closed");
+fn start_tag(from: &str, line: usize) -> Result<(Element, &str, bool), TilesetError> {
+    let unclosed = || TilesetError::at(line, "a tag isn't closed");
     let is_name = |c: char| !c.is_whitespace() && !matches!(c, '/' | '>' | '=' | '"' | '\'');
     let (name, mut rest) = from.split_at(from.find(|c| !is_name(c)).ok_or_else(unclosed)?);
     let name = name.to_owned();
@@ -218,9 +255,12 @@ fn start_tag(from: &str, line: usize) -> Result<(Element, &str, bool), Problem> 
         let (key, after) = rest.split_at(rest.find(|c| !is_name(c)).ok_or_else(unclosed)?);
         if key.is_empty() {
             let stray = rest.get(..1).unwrap_or_default();
-            return Err(Problem::at(line, format!("<{name}> has a stray `{stray}`")));
+            return Err(TilesetError::at(
+                line,
+                format!("<{name}> has a stray `{stray}`"),
+            ));
         }
-        let bad = || Problem::at(line, format!("<{name}>'s {key} isn't `{key}=\"…\"`"));
+        let bad = || TilesetError::at(line, format!("<{name}>'s {key} isn't `{key}=\"…\"`"));
         let value = after.trim_start().strip_prefix('=').ok_or_else(bad)?;
         let mut chars = value.trim_start().chars();
         let quote = chars.next().filter(|c| matches!(c, '"' | '\''));
@@ -238,7 +278,7 @@ fn start_tag(from: &str, line: usize) -> Result<(Element, &str, bool), Problem> 
 /// An entity's name is letters, digits and `#`, so the look for its `;`
 /// stops at the first other character, the next `&` at the latest: text
 /// of many `&`s is read in linear time.
-pub(super) fn unescape(text: &str) -> String {
+pub(crate) fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((before, from)) = rest.split_once('&') {
@@ -289,34 +329,50 @@ fn hex(text: &str) -> Option<[u8; 3]> {
     Some([channel(0)?, channel(2)?, channel(4)?])
 }
 
-/// The Tiled tileset `xml`.
+/// The Tiled tileset `xml`: a `.tsx`, or the first `<tileset>` of a
+/// `.tmx`, read from that element alone when it is inside another.
 ///
 /// # Errors
 /// A tag that can't be read, no `<tileset>` or its `<image>`, a tile size
-/// that isn't there, or a tile's corners that aren't read.
-pub(super) fn parse(xml: &str) -> Result<Tsx, Problem> {
-    let tags = tags(xml)?;
-    let tileset = tags
+/// that isn't there, a tile's corners that aren't read, or a `<frame>`
+/// outside a `<tile>`'s `<animation>` or with an attribute missing or not
+/// a number.
+pub fn parse(xml: &str) -> Result<Tileset, TilesetError> {
+    let all = tags(xml)?;
+    let start = all
         .iter()
-        .find(|t| t.name == "tileset")
-        .ok_or_else(|| Problem::whole("no <tileset>"))?;
+        .position(|t| t.name == "tileset")
+        .ok_or_else(|| TilesetError::whole("no <tileset>"))?;
+    let tileset = &all[start];
+    // At the top (a `.tsx`), the whole file is read; inside a `<map>`,
+    // only what the element holds, which follows it in the list.
+    let (first, end) = if tileset.parent_at.is_none() {
+        (0, all.len())
+    } else {
+        let held = |t: &&Tag| t.parent_at >= Some(start);
+        (
+            start,
+            start + 1 + all[start + 1..].iter().take_while(held).count(),
+        )
+    };
+    let tags = &all[first..end];
     let side = |key: &str| {
         tileset
             .number(key)?
             .filter(|&n| n > 0)
-            .ok_or_else(|| Problem::at(tileset.line, format!("<tileset> has no {key} over 0")))
+            .ok_or_else(|| TilesetError::at(tileset.line, format!("<tileset> has no {key} over 0")))
     };
     let tile = (side("tilewidth")?, side("tileheight")?);
     let image = tags
         .iter()
         .find(|t| t.name == "image" && &*t.parent == "tileset")
-        .ok_or_else(|| Problem::whole("no <image> of the whole tileset"))?;
+        .ok_or_else(|| TilesetError::whole("no <image> of the whole tileset"))?;
     let source = image
         .get("source")
-        .ok_or_else(|| Problem::at(image.line, "<image> has no source"))?;
+        .ok_or_else(|| TilesetError::at(image.line, "<image> has no source"))?;
     let clear = match image.get("trans") {
         Some(text) => Some(hex(text).ok_or_else(|| {
-            Problem::at(
+            TilesetError::at(
                 image.line,
                 format!("<image>'s trans \"{text}\" isn't a colour"),
             )
@@ -325,12 +381,12 @@ pub(super) fn parse(xml: &str) -> Result<Tsx, Problem> {
     };
     let mut sets = Vec::new();
     // A tile names only terrains the list has: none, no set.
-    let terrains = terrains(&tags)?;
+    let terrains = terrains(tags)?;
     if !terrains.names.is_empty() {
         sets.push(terrains);
     }
-    sets.extend(wang_sets(&tags)?);
-    Ok(Tsx {
+    sets.extend(wang_sets(tags)?);
+    Ok(Tileset {
         image: source.to_owned(),
         clear,
         tile,
@@ -338,11 +394,47 @@ pub(super) fn parse(xml: &str) -> Result<Tsx, Problem> {
         spacing: tileset.number("spacing")?.unwrap_or(0),
         columns: tileset.number("columns")?.filter(|&n| n > 0),
         sets,
+        animations: animations(&all, first..end)?,
     })
 }
 
+/// Each animated tile's frames, of the `<frame>`s of `all[range]`.
+fn animations(
+    all: &[Tag],
+    range: core::ops::Range<usize>,
+) -> Result<BTreeMap<u32, Vec<(u32, u32)>>, TilesetError> {
+    let holder = |tag: &Tag, name: &str| tag.parent_at.filter(|&at| all[at].name == name);
+    let mut out: BTreeMap<u32, Vec<(u32, u32)>> = BTreeMap::new();
+    // The `<animation>` each tile's frames are from.
+    let mut from: BTreeMap<u32, usize> = BTreeMap::new();
+    for tag in all[range].iter().filter(|t| t.name == "frame") {
+        let found = holder(tag, "animation").and_then(|a| Some((a, holder(&all[a], "tile")?)));
+        let Some((animation, tile)) = found else {
+            let what = "a <frame> isn't in a <tile>'s <animation>";
+            return Err(TilesetError::at(tag.line, what));
+        };
+        let tile = &all[tile];
+        let id = tile.number("id")?;
+        let id = id.ok_or_else(|| TilesetError::at(tile.line, "an animated <tile> has no id"))?;
+        let value = |key: &str| {
+            tag.number(key)
+                .map_err(|e| TilesetError::at(tag.line, format!("tile {id}: {}", e.what)))?
+                .ok_or_else(|| {
+                    TilesetError::at(tag.line, format!("tile {id}: a <frame> has no {key}"))
+                })
+        };
+        let frame = (value("tileid")?, value("duration")?);
+        if *from.entry(id).or_insert(animation) != animation {
+            let what = format!("tile {id} has two animations");
+            return Err(TilesetError::at(tag.line, what));
+        }
+        out.entry(id).or_default().push(frame);
+    }
+    Ok(out)
+}
+
 /// Older Tiled's terrains: their names and each tile's `terrain`.
-fn terrains(tags: &[Tag]) -> Result<Set, Problem> {
+fn terrains(tags: &[Tag]) -> Result<CornerSet, TilesetError> {
     // A <terrain> is only ever in <terraintypes> (the TMX format).
     let names = tags
         .iter()
@@ -355,13 +447,13 @@ fn terrains(tags: &[Tag]) -> Result<Set, Problem> {
             continue;
         };
         let id = tag.number("id")?;
-        let id = id.ok_or_else(|| Problem::at(tag.line, "a <tile> has no id"))?;
+        let id = id.ok_or_else(|| TilesetError::at(tag.line, "a <tile> has no id"))?;
         let bad = || {
             let what = format!(
                 "tile {id}'s terrain \"{text}\" isn't four of the {} terrains' numbers or empty",
                 names.len()
             );
-            Problem::at(tag.line, what)
+            TilesetError::at(tag.line, what)
         };
         let mut corners = [0; 4];
         let mut parts = text.split(',');
@@ -380,26 +472,26 @@ fn terrains(tags: &[Tag]) -> Result<Set, Problem> {
         }
         tiles.push((id, corners));
     }
-    Ok(Set {
-        kind: Kind::Terrains,
+    Ok(CornerSet {
+        kind: SetKind::Terrains,
         names,
         tiles,
     })
 }
 
 /// Each Wang set, with its colours and tiles.
-fn wang_sets(tags: &[Tag]) -> Result<Vec<Set>, Problem> {
-    let mut sets: Vec<Set> = Vec::new();
+fn wang_sets(tags: &[Tag]) -> Result<Vec<CornerSet>, TilesetError> {
+    let mut sets: Vec<CornerSet> = Vec::new();
     for tag in tags {
         match (tag.name.as_str(), &*tag.parent) {
             ("wangset", _) => {
                 let name = tag.get("name").unwrap_or_default().to_owned();
                 let kind = match tag.get("type") {
-                    Some("corner") => Kind::Corner(name),
-                    Some(other) => Kind::Other(name, other.to_owned()),
-                    None => Kind::Old(name),
+                    Some("corner") => SetKind::Corner(name),
+                    Some(other) => SetKind::Other(name, other.to_owned()),
+                    None => SetKind::Old(name),
                 };
-                sets.push(Set {
+                sets.push(CornerSet {
                     kind,
                     names: Vec::new(),
                     tiles: Vec::new(),
@@ -423,17 +515,17 @@ fn wang_sets(tags: &[Tag]) -> Result<Vec<Set>, Problem> {
 }
 
 /// Adds the tile of `<wangtile>` `tag` to `set`.
-fn wang_tile(set: &mut Set, tag: &Tag) -> Result<(), Problem> {
+fn wang_tile(set: &mut CornerSet, tag: &Tag) -> Result<(), TilesetError> {
     let id = tag.number("tileid")?;
-    let id = id.ok_or_else(|| Problem::at(tag.line, "a <wangtile> has no tileid"))?;
+    let id = id.ok_or_else(|| TilesetError::at(tag.line, "a <wangtile> has no tileid"))?;
     let text = tag.get("wangid").unwrap_or_default();
     if text.trim().starts_with("0x") {
-        if let Kind::Corner(name) | Kind::Other(name, _) = &set.kind {
-            set.kind = Kind::Old(name.clone());
+        if let SetKind::Corner(name) | SetKind::Other(name, _) = &set.kind {
+            set.kind = SetKind::Old(name.clone());
         }
         return Ok(());
     }
-    if matches!(set.kind, Kind::Old(_)) {
+    if matches!(set.kind, SetKind::Old(_)) {
         return Ok(());
     }
     let count = set.names.len();
@@ -441,7 +533,7 @@ fn wang_tile(set: &mut Set, tag: &Tag) -> Result<(), Problem> {
         let what = format!(
             "tile {id}'s wangid \"{text}\" isn't 8 of the set's {count} colours' numbers, or 0"
         );
-        Problem::at(tag.line, what)
+        TilesetError::at(tag.line, what)
     };
     let mut ids = [0; 8];
     let mut parts = text.split(',');
@@ -460,7 +552,7 @@ fn wang_tile(set: &mut Set, tag: &Tag) -> Result<(), Problem> {
     Ok(())
 }
 
-impl Tsx {
+impl Tileset {
     /// Each mix's tiles of the terrain `terrain`, its other corners all
     /// the terrain `outside` (left out, all one terrain or none), in the
     /// file's order. Mix 0's are never listed.
@@ -468,7 +560,11 @@ impl Tsx {
     /// # Errors
     /// No terrain `terrain` (or `outside` in its set), or one in a set of
     /// edges or as Tiled wrote it before 1.5.
-    pub fn mixes(&self, terrain: &str, outside: Option<&str>) -> Result<[Vec<u32>; 16], String> {
+    pub(crate) fn mixes(
+        &self,
+        terrain: &str,
+        outside: Option<&str>,
+    ) -> Result<[Vec<u32>; 16], String> {
         let found = self.sets.iter().find_map(|set| {
             let index = set.names.iter().position(|n| n == terrain)?;
             Some((set, index + 1))
@@ -488,14 +584,14 @@ impl Tsx {
             return Err(format!("no terrain \"{terrain}\" ({known})"));
         };
         match &set.kind {
-            Kind::Terrains | Kind::Corner(_) => {}
-            Kind::Other(name, kind) => {
+            SetKind::Terrains | SetKind::Corner(_) => {}
+            SetKind::Other(name, kind) => {
                 return Err(format!(
                     "terrain \"{terrain}\" is in Wang set \"{name}\", of type {kind}: \
                      a corner sheet is made from a set of corners"
                 ));
             }
-            Kind::Old(name) => {
+            SetKind::Old(name) => {
                 return Err(format!(
                     "Wang set \"{name}\" is as Tiled wrote it before 1.5: \
                      open and save the file in a newer Tiled"
@@ -535,12 +631,14 @@ impl Tsx {
         Ok(mixes)
     }
 
-    /// The top-left pixel of tile `id` in an image `width` pixels across.
+    /// The top-left pixel of tile `id` in an image `width` pixels across
+    /// (read only when the file has no `columns`).
     ///
     /// The file's numbers may be any `u32`: the sums are in `u64`, and a
     /// place past `u32::MAX` is `u32::MAX`, outside any image, which the
     /// recipe reports.
-    pub fn place(&self, id: u32, width: u32) -> (u32, u32) {
+    #[must_use]
+    pub fn tile_place(&self, id: u32, width: u32) -> (u32, u32) {
         let spacing = u64::from(self.spacing);
         let (w, h) = (
             u64::from(self.tile.0) + spacing,
