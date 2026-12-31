@@ -269,6 +269,28 @@ fn the_hits_say_their_parts_top_to_bottom() {
     assert_eq!(parts, expected);
 }
 
+#[test]
+fn a_press_on_the_hit_of_a_thumb_that_is_gone_holds_nothing() {
+    // The list shrank after the frame the pointer is over was painted.
+    let mut b = bar(100, 10);
+    let mut p = pointer(&b, 1);
+    p.pressed = true;
+    p.down_at = Some(p.at);
+    b.set_rows(5, 10);
+    b.point(Some(&p));
+    b.set_rows(100, 10);
+    assert!(!b.view(10).held);
+}
+
+#[test]
+fn a_hits_item_says_its_part_and_its_track() {
+    for track in [0, 1, 8, 1000] {
+        for part in ScrollPart::ALL {
+            assert_eq!(ScrollPart::of(part.item(track)), Some((part, track)));
+        }
+    }
+}
+
 /// The bar at the top, the middle and the end, as `look` paints it.
 fn three(look: WidgetLook) -> String {
     let c = ctx();
@@ -339,6 +361,10 @@ fn as_a_widget_it_measures_its_column_and_answers_the_pointer_alone() {
     top.released = true;
     let release = WidgetInput::new(None, Some(&top));
     assert_eq!(widget.handle(&mut toy, &release), Handled::Used);
+
+    // The pointer counts beside an action of the same input.
+    let both = WidgetInput::new(Some(action), Some(&down));
+    assert_eq!(widget.handle(&mut toy, &both), changed);
 }
 
 /// What the pointer does in the property below.

@@ -52,23 +52,19 @@ pub enum ScrollPart {
 
 impl ScrollPart {
     const ALL: [Self; 5] = [Self::Up, Self::Above, Self::Thumb, Self::Below, Self::Down];
-    /// The low bits of a hit's item that say the part; the rest is the
-    /// track's length, which a drag needs.
-    const BITS: u32 = 3;
 
+    /// A hit's item: the part, and the track's length, which a drag needs.
     fn item(self, track: usize) -> u32 {
         let part = Self::ALL.iter().position(|&p| p == self).unwrap_or(0);
-        let track = u32::try_from(track)
-            .unwrap_or(u32::MAX)
-            .min((u32::MAX >> Self::BITS) - 1);
-        (track << Self::BITS) | u32::try_from(part).unwrap_or(0)
+        let item = track.saturating_mul(Self::ALL.len()).saturating_add(part);
+        u32::try_from(item).unwrap_or(u32::MAX)
     }
 
     /// The part and the track's length `item` stands for.
     fn of(item: u32) -> Option<(Self, usize)> {
-        let part = usize::try_from(item & ((1 << Self::BITS) - 1)).ok()?;
-        let track = usize::try_from(item >> Self::BITS).ok()?;
-        Some((*Self::ALL.get(part)?, track))
+        let item = usize::try_from(item).ok()?;
+        let part = *Self::ALL.get(item % Self::ALL.len())?;
+        Some((part, item / Self::ALL.len()))
     }
 }
 
@@ -219,15 +215,12 @@ impl ScrollBar {
     }
 
     /// The thumb's length in a track of `track` cells: its share of the
-    /// rows, rounded up, at least one cell.
+    /// rows, rounded up, at least one cell and at most the track.
     fn thumb_len(&self, track: usize) -> usize {
-        if self.hidden() == 0 || track == 0 {
-            return 0;
-        }
         let len = wide(track)
             .saturating_mul(wide(self.shown))
-            .div_ceil(wide(self.total));
-        narrow(len).clamp(1, track)
+            .div_ceil(wide(self.total).max(1));
+        narrow(len).max(1).min(track)
     }
 
     /// The thumb's first cell, rounded up so that it undoes a drag's
@@ -292,7 +285,7 @@ impl ScrollBar {
         }
         if let Some((hit, (part, track))) = over {
             let notches = usize::try_from(pointer.wheel.unsigned_abs()).unwrap_or(usize::MAX);
-            if pointer.wheel > 0 {
+            if pointer.wheel.is_positive() {
                 self.set_first(self.first.saturating_sub(notches));
             } else {
                 self.set_first(self.first.saturating_add(notches));
@@ -348,11 +341,11 @@ impl ScrollBar {
         drag.moved |= row != drag.from;
         self.drag = Some(drag);
         if drag.moved {
-            let steps = drag.track - self.thumb_len(drag.track);
+            // Not held to the track: past its end, the first row is the
+            // last one, though the thumb may be at the end's cell already.
             let thumb = usize::try_from(row.saturating_sub(drag.grab)).unwrap_or(0);
-            let thumb = thumb.min(steps);
             // A thumb already there keeps its row: many rows share a cell.
-            if thumb != self.thumb_at(drag.track) || thumb == steps {
+            if thumb != self.thumb_at(drag.track) {
                 self.set_first(self.first_at(drag.track, thumb));
             }
         }
