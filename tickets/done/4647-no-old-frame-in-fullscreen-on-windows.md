@@ -178,8 +178,8 @@ mend, if it can't reproduce the problem itself, and after it.
       playing.
 - [ ] If it held: a person saw no old frame, no flicker and no line at an
       edge with Win+Shift+S, a notification and Alt+Tab. (not done: it
-      waits for the sign-off of 4647 itself, which Nick gives before its
-      pull request merges)
+      waits for the second sign-off of 4647 itself, which Nick gives before
+      its pull request merges; the first found old frames left)
 - [x] If it held: a full-screen picture is the screen's size to the pixel,
       and a click in each corner reaches the cell drawn there.
 - [x] **Guard:** a test fails if the window's rectangle or style in full
@@ -256,6 +256,11 @@ read back from it (a bare window at 240 Hz, the real shortcut and Esc):
 | layered, NVIDIA | not measured without the hold | never back, 5 runs |
 | the picture held from the keys on, Intel | never back | |
 | layered and held, NVIDIA | never back, two runs | |
+
+**In the real game** (Hello, Grid in full screen, frame numbers on), the
+shortcut and Esc twice, a dim sheet, a window over the whole screen that takes
+the focus, F11 out and in: 300 numbers read back on NVIDIA and 291 on Intel,
+none lower than the one before, no display change.
 
 - **The big step was the tool's still,** not the game's buffers: the tool takes
   it, and shows it about 0.1 s later over newer frames. The game now stands on
