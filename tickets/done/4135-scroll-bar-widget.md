@@ -195,7 +195,8 @@ None.
   always reaches the last row.
 - 3233, 3234 and 4131 are not done: the thumb follows the held press, and
   `ScrollPanel` and `SlotGrid` offer the bar when they land.
-- The chapter gains one paragraph, kept short for `llms-full.txt`'s budget.
+- The chapter only names `ScrollBar` among the engine's widgets: the page is at
+  its word cap (`tools/book-budget.ron`). The widget's rustdoc says how to use it.
 - Skills: no change; no schema, template, format or problem code changed.
 
 Follow-ups: none
