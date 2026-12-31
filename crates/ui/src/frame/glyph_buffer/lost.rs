@@ -31,6 +31,17 @@ fn has_words(text: &str) -> bool {
 }
 
 impl GlyphBuffer {
+    /// Notes the text `other` lost as lost here, `(dx, dy)` cells from its
+    /// place: for a part of this frame drawn in a buffer of its own.
+    pub(crate) fn note_lost_of(&mut self, other: &GlyphBuffer, (dx, dy): (i32, i32)) {
+        for lost in other.lost_text() {
+            self.note_lost(
+                (lost.x.saturating_add(dx), lost.y.saturating_add(dy)),
+                &lost.text,
+            );
+        }
+    }
+
     /// Notes the text it has no room for from now on
     /// ([`lost_text`](Self::lost_text)), forgetting what it noted, or no
     /// longer does. A new buffer doesn't.

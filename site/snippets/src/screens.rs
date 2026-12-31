@@ -13,6 +13,7 @@ use shuyi::prelude::text::Lang;
 use shuyi::prelude::*;
 use shuyi::ui::ScreenHook;
 use shuyi::ui::debug::{DebugMenuScreen, Gizmos};
+use shuyi::ui::screens::pages::{PageHost, PageLayout};
 
 use crate::Data;
 use crate::assets::Plan;
@@ -203,6 +204,27 @@ impl Screen<Data> for Leave {
 }
 // ANCHOR_END: leave
 
+// ANCHOR: pages
+/// The garden and the title as the pages of one frame, under a header of
+/// two rows, with `simulate` run every frame for the fixed steps passed.
+pub fn hub(plan: &Plan, mut simulate: impl FnMut(&mut Ctx<Data>, u32) + 'static) -> PageHost<Data> {
+    PageHost::new(
+        // The menu from the cell (0, 2), the page in the rest of the 48 by
+        // 24 cells.
+        |_| PageLayout::new((0, 2), Rect::new(14, 2, 34, 22)),
+        "hub.garden",
+        Box::new(GardenScreen::new(plan)),
+    )
+    .with_page("hub.about", Box::new(Title))
+    .with_header(|ctx, buf| {
+        let c = |color| ctx.palette.engine(color);
+        let (ink, paper) = (c(EngineColor::Highlight), c(EngineColor::Background));
+        print_centered(buf, 0, ctx.text("title.name"), ink, paper);
+    })
+    .every_frame(move |ctx, input| simulate(ctx, input.ticks()))
+}
+// ANCHOR_END: pages
+
 // ANCHOR: music
 /// Leaving the garden: its music fades out over three seconds, slower
 /// than the manifest's default fade. The next screen starts its own
@@ -316,7 +338,9 @@ pub fn hooks_with_a_debug_menu() -> GameHooks<OwnData> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::collections::BTreeMap;
+    use std::rc::Rc;
 
     use shuyi::prelude::text::English;
     use shuyi::ui::input::help_keys::key_name;
@@ -409,6 +433,32 @@ mod tests {
         assert_eq!(h.screens(), ["title"]);
     }
     // ANCHOR_END: harness
+
+    #[test]
+    fn the_hubs_pages_swap_while_its_header_stays_and_its_steps_go_on() {
+        let steps = Rc::new(Cell::new(0));
+        let mut h = game().harness();
+        let count = Rc::clone(&steps);
+        let hub = hub(&h.ctx().game.own, move |_, ticks| {
+            count.set(count.get() + ticks);
+        });
+        h.app_mut().game_mut().unwrap().push(Box::new(hub));
+        // Into the garden, and one plot to the right.
+        h.keys("Enter Right");
+        assert_eq!(h.screen::<GardenScreen>().unwrap().garden.at(), 1);
+        // The garden asks before it is left; its pop is then the way back.
+        h.keys("Backspace Enter");
+        assert_eq!(h.screens(), ["title", "page_host"]);
+        h.keys("Down Enter");
+        assert!(h.screen::<GardenScreen>().is_none(), "the title is shown");
+        let frame = h.snapshot();
+        let lines: Vec<&str> = frame.lines().collect();
+        assert_eq!(lines[0].trim(), "Moon Garden", "{frame}");
+        assert!(lines[11].contains("Moon Garden"), "{frame}");
+        let before = steps.get();
+        h.wait(1.0);
+        assert!(steps.get() > before);
+    }
 
     #[test]
     fn leaving_the_garden_fades_the_music_over_three_seconds() {
