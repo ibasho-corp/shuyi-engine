@@ -2,7 +2,7 @@
 //! line ([`QuestionScreen`]), "Play with voices?" before a visual novel's
 //! first scene. Picking an answer pops the screen with its value
 //! ([`Transition::pop_with`]), so the screen below gets it in
-//! [`Screen::resume`]; Cancel pops with nothing. It is the full-screen
+//! [`Screen::uncovered`]; Cancel pops with nothing. It is the full-screen
 //! sibling of [`Ask`](crate::widgets::Ask), which draws over another
 //! screen.
 //!
