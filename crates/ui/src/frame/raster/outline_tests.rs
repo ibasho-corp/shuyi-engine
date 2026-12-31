@@ -95,8 +95,14 @@ struct Run {
 
 /// The pictures of `run` in a font of `masks` (`'a'` the first, each
 /// advancing by its `advances`), drawn with the eight passes, then from
-/// its outline page; and how many sprites each added.
-fn both(masks: &[Mask], advances: &[u16], run: &Run) -> ((Image, usize), (Image, usize)) {
+/// its outline page, each at `scale` times the font's size; and how many
+/// sprites each added.
+fn both(
+    masks: &[Mask],
+    advances: &[u16],
+    run: &Run,
+    scale: u8,
+) -> ((Image, usize), (Image, usize)) {
     let (rects, width, height) = laid_out(masks);
     let mut font = ProportionalFont::new(10);
     font.pages = vec!["p_0.png".into()];
@@ -126,7 +132,7 @@ fn both(masks: &[Mask], advances: &[u16], run: &Run) -> ((Image, usize), (Image,
         style.color = run.color;
         style.outline = Some(run.outline);
         style.shadow = run.shadow.map(|(c, dx, dy)| Shadow::new(c, dx, dy));
-        let mut buf = GlyphBuffer::new(5, 2, Cell::new(' ', CLEAR, CLEAR));
+        let mut buf = GlyphBuffer::new(5, 2, Cell::new(' ', CLEAR, CLEAR)).with_glyph_scale(scale);
         let face = fonts.get(id).unwrap();
         buf.add_text_in(face, &run.text, run.at, &style, run.clip);
         (painter.render(&buf, 1), buf.sprites().len())
@@ -140,7 +146,7 @@ fn same_pixels(masks: &[Mask], run: &Run) {
         .iter()
         .map(|(w, _)| u16::try_from(w + 1).unwrap())
         .collect();
-    let ((eight, _), (one, _)) = both(masks, &advances, run);
+    let ((eight, _), (one, _)) = both(masks, &advances, run, 1);
     assert!(eight == one, "{run:?}: the outline page draws other pixels");
 }
 
@@ -165,6 +171,15 @@ fn a_one_pixel_glyph_outlines_the_same() {
     same_pixels(core::slice::from_ref(&dot), &run("a", (5, 5), ALL));
     // At the buffer's corner, its outline half off it.
     same_pixels(&[dot], &run("aa", (0, 0), ALL));
+}
+
+#[test]
+fn a_glyph_outlines_the_same_at_a_bigger_text_size() {
+    let bar = [(2, vec![vec![true, false], vec![true, true]])];
+    for scale in [2, 3] {
+        let ((eight, _), (one, _)) = both(&bar, &[3], &run("a", (6, 6), ALL), scale);
+        assert!(eight == one, "at scale {scale}");
+    }
 }
 
 #[test]
@@ -199,7 +214,7 @@ fn an_outlined_glyph_is_three_sprites_with_an_outline_page_and_ten_without() {
     let full = (3, vec![vec![true; 3]; 4]);
     let mut run = run("aaa", (5, 5), ALL);
     run.shadow = Some((Rgb::new(9, 9, 9), 1, 1));
-    let ((_, eight), (_, one)) = both(&[full], &[4], &run);
+    let ((_, eight), (_, one)) = both(&[full], &[4], &run, 1);
     assert_eq!((eight, one), (3 * 10, 3 * 3));
 }
 
@@ -240,7 +255,7 @@ proptest! {
             at,
             clip: Rect::new(clip.0, clip.1, clip.2, clip.3),
         };
-        let ((eight, _), (one, _)) = both(&masks, &advances, &run);
+        let ((eight, _), (one, _)) = both(&masks, &advances, &run, 1);
         prop_assert!(eight == one, "{:?}: the outline page draws other pixels", run);
     }
 }

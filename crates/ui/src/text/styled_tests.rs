@@ -328,3 +328,24 @@ fn with_caps_a_cut_keeps_a_key_whole_or_puts_a_plain_ellipsis_for_it() {
     }
     assert!(hint.cut(0, &capped()).is_empty());
 }
+
+#[test]
+fn styled_lines_split_at_every_line_break_keeping_roles() {
+    let mut text = StyledText::new();
+    text.push_plain("a: ")
+        .push_key("f")
+        .push_plain("\n\nb: ")
+        .push_key("d");
+    let lines = styled_lines(&text);
+    let lines: Vec<_> = lines.iter().map(spans).collect();
+    assert_eq!(
+        lines,
+        [
+            vec![("a: ", None), ("f", KEY)],
+            vec![],
+            vec![("b: ", None), ("d", KEY)],
+        ]
+    );
+    assert_eq!(styled_lines(&StyledText::from("one")), ["one".into()]);
+    assert_eq!(styled_lines(&StyledText::new()), [StyledText::new()]);
+}

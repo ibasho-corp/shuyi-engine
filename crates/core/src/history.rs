@@ -14,6 +14,8 @@
 //!   had not.
 //! - **Saving.** A history is written as its first state and its
 //!   commands: `(initial: …, commands: [ … ])`.
+//! - **A game played for months** keeps a [`BoundedHistory`] instead: its
+//!   latest commands only, whose rules its own docs say.
 
 use alloc::vec::Vec;
 use core::fmt;
@@ -21,6 +23,10 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::turn::TurnRules;
+
+mod bounded;
+
+pub use bounded::BoundedHistory;
 
 /// A game's first state and the commands applied since, oldest first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,7 +57,8 @@ pub struct Replayed<R: TurnRules> {
 }
 
 /// Why a rewind was refused: there is no earlier point `n` (it must be
-/// below the number of commands). Nothing changed.
+/// below the number of commands, and a [`BoundedHistory`] may have dropped
+/// it). Nothing changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoSuchPoint(pub usize);
 
@@ -131,19 +138,7 @@ impl<R: TurnRules + Clone> History<R> {
     where
         R::Command: Clone,
     {
-        let mut state = self.initial.clone();
-        self.commands
-            .iter()
-            .map(|command| {
-                let before = state.clone();
-                let events = state.apply(command).unwrap_or_default();
-                Replayed {
-                    before,
-                    command: command.clone(),
-                    events,
-                }
-            })
-            .collect()
+        replayed(&self.initial, &self.commands)
     }
 
     /// Goes back to point `n` (before command `n`), forgetting that command
@@ -155,6 +150,27 @@ impl<R: TurnRules + Clone> History<R> {
         self.commands.truncate(n);
         Ok(self.state_at(n))
     }
+}
+
+/// Each of `commands` replayed in order from `start`.
+fn replayed<R>(start: &R, commands: &[R::Command]) -> Vec<Replayed<R>>
+where
+    R: TurnRules + Clone,
+    R::Command: Clone,
+{
+    let mut state = start.clone();
+    commands
+        .iter()
+        .map(|command| {
+            let before = state.clone();
+            let events = state.apply(command).unwrap_or_default();
+            Replayed {
+                before,
+                command: command.clone(),
+                events,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

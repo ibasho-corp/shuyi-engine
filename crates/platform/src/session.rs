@@ -75,7 +75,8 @@ pub struct SessionRecord {
     pub storage_complete: bool,
     /// The text of the voice manifest a backend put into the game's
     /// [`Setup`](crate::Setup), which `App` can't see: the backend gives it
-    /// with [`App::session_mut`].
+    /// with [`App::session_mut`]. Those it hands over later are their
+    /// frames' ([`FrameRecord::voice_manifest`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_manifest: Option<String>,
     /// The time of the first frame on the backend's clock.
@@ -206,6 +207,11 @@ pub struct FrameRecord {
     /// ([`App::set_pacing`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pacing: Option<Pacing>,
+    /// The text of the voice manifest the game was handed in this frame, as
+    /// its voices changed language ([`App::set_voice_manifest`]): an empty
+    /// text for no voices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_manifest: Option<String>,
     /// The system's time at this frame, when the game's count of it starts
     /// or starts anew: from there it follows the frames' `dt`
     /// ([`Platform::wall_time`](crate::Platform::wall_time)).
@@ -368,6 +374,9 @@ impl Playback {
         if let Some(pacing) = frame.pacing {
             app.set_pacing(pacing);
         }
+        if let Some(manifest) = &frame.voice_manifest {
+            app.set_voice_manifest(Some(manifest));
+        }
         if frame.wall.is_some() {
             app.take_next_wall_time();
         }
@@ -516,6 +525,13 @@ impl Recorder {
         if self.on && self.pacing != Some(pacing) {
             self.pacing = Some(pacing);
             self.frame.pacing = Some(pacing);
+        }
+    }
+
+    /// The voice manifest the game was handed, empty for none.
+    pub(crate) fn handed_voices(&mut self, manifest: String) {
+        if self.on {
+            self.frame.voice_manifest = Some(manifest);
         }
     }
 

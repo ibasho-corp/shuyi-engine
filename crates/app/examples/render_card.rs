@@ -2,7 +2,8 @@
 //! with every kind of thing a frame draws (`shuyi_ui::frame::raster::card`),
 //! drawn by the renderer, captured and compared with the raster's picture
 //! of it, as a plan's capture is; then the half card (`card::build_half`,
-//! the card at half size in a window of another frame) the same way. No
+//! the card at half size in a window of another frame) and the large card
+//! (`card::build_large`, text at twice the font's size) the same way. No
 //! game is behind it. Last, the card at a fraction of a pixel (ticket
 //! 3291): the window drawn with `ScaleMode::Fit`, which stretches the
 //! frame from a whole scale, and each console pixel away from an edge
@@ -16,7 +17,7 @@
 //! scale is 3 (on a display that isn't scaled), and 3.5 when it fits the
 //! window at a fraction. It writes `card.window.png`,
 //! `card.raster.png`, `card.diff.png` when they differ (and the same for
-//! `card-half` and `card-fraction`), and `capture.txt`
+//! `card-half`, `card-large` and `card-fraction`), and `capture.txt`
 //! under `SHUYI_CAPTURE_OUT` (`target/capture` unless set), and exits as a
 //! plan's run does: 0 when the window matches the raster, 1 when it
 //! doesn't, 2 when it can't run.
@@ -105,9 +106,13 @@ async fn draw_and_capture(
         card.clear,
         file,
     )?);
-    // The half card has the card's atlas and pictures, and its size.
-    let half = card::build_half();
-    for (name, buffer) in [("card", &card.buffer), ("card-half", &half.buffer)] {
+    // The others have the card's atlas and pictures, and its size.
+    let (half, large) = (card::build_half(), card::build_large());
+    for (name, buffer) in [
+        ("card", &card.buffer),
+        ("card-half", &half.buffer),
+        ("card-large", &large.buffer),
+    ] {
         for _ in 0..FRAMES_BEFORE {
             renderer.draw(buffer);
             next_frame().await;
