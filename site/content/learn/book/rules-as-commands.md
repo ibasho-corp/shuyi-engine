@@ -197,7 +197,7 @@ luck from the `rand` crate, whose values may change in a minor release.
 
 Rules have no clock, so they count what they have: turns, or in a real-time game, steps.
 `shuyi_core::timer` has the two timers a game sets and forgets. A `Countdown` fires once
-and is the cooldown too; an `Every` repeats. They live in the state, so they save, hash
+and is the cooldown too; an `Every` repeats. A length of 0 counts as 1. They live in the state, so they save, hash
 and replay with it:
 
 {{ snippet(file="src/rules.rs", anchor="time") }}

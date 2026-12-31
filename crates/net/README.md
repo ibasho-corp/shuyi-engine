@@ -217,7 +217,8 @@ for (peer, frame) in &out.frames {
 ```
 
 A peer the room lets go, silent for five seconds of steps, is in
-`out.drop`, for the host to close.
+`out.drop`, for the host to close. A round whose sim couldn't be hashed
+ends as a draw and is in `out.failed`, for the host to log.
 
 A game follows the room with a `RoomClient`: it hands it each frame's
 bytes as they arrive, calls `advance` once a step of its own tick, and
@@ -228,6 +229,7 @@ sends what the client gives it, on the `Reliable` channel too:
 match client.advance() {
     Advance::Stepped(_) => {} // draw `client.sim()`, play `client.events()`
     Advance::Resync(bytes) => send(&bytes), // a catch-up follows
+    Advance::Failed(error) => log::error!("{error}"), // no hash to check
     _ => {} // the buffer fills, or the server closes
 }
 // An `Input` when the player's actions changed, else an `Alive` once a
