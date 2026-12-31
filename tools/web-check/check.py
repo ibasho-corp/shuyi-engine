@@ -70,8 +70,8 @@ lcov names from the repository's root (`js_coverage.py`).
 asked to decode: such a sound never plays. With `--no-black` (ticket 4173) it fails too on a frame of one
 colour in the three seconds after the first picture, or in the ten frames
 from it if those take longer. With `--max-gap <ms>` (ticket 4634) it fails
-when more than that lies between two frames after the first, and prints the
-longest gap and how many sound files the browser was asked about.
+when more than that lies between two frames after the game's first (the
+loading card's aside), and prints the longest gap and how many sound files the browser was asked about.
 
 Each run saves the canvas (`page.png`) and the console (`console.txt`) in
 `--out` (`target/web-check/<mode>` unless given). The exit code is 0 when the
@@ -229,22 +229,37 @@ WATCH_DECODES = """() => {
     });
 }"""
 
-# Times the page's animation frames, in milliseconds: how long the first took
-# (`first`), how many came after it (`frames`), and the longest from one's start
-# to the next's (`longest`), which began `at` after the first. The first frame's
-# own time, in which a game loads, is no gap: the next is counted from its end.
+# Times the page's animation frames from the game's first on, in milliseconds:
+# how long that one took (`first`), how many came after it (`frames`), and the
+# longest from one's start to the next's (`longest`), which began `at` after the
+# first. The game's first frame is the first with more colours than the loading
+# card's two. Its own time, in which the game loads and the browser opens its
+# sound output, is no gap, as nothing of the game shows until it ends: the next
+# is counted from its end. The canvas is read up to that frame and no further.
 WATCH_GAPS = """() => {
     const seen = window.shuyiGaps = { first: 0, frames: 0, longest: 0, at: 0 };
     let opened = null;
     let last = 0;
+    const shows = () => {
+        const canvas = document.querySelector("canvas");
+        const copy = document.createElement("canvas");
+        [copy.width, copy.height] = [canvas.width, canvas.height];
+        const context = copy.getContext("2d");
+        context.drawImage(canvas, 0, 0);
+        const bytes = context.getImageData(0, 0, copy.width, copy.height).data;
+        return new Set(new Uint32Array(bytes.buffer)).size > 2;
+    };
     const ask = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) => ask((now) => {
         const began = performance.now();
         if (opened === null) {
-            opened = began;
             callback(now);
-            last = performance.now();
-            seen.first = last - began;
+            const took = performance.now() - began;
+            if (shows()) {
+                opened = began;
+                seen.first = took;
+                last = performance.now();
+            }
             return;
         }
         seen.frames += 1;
@@ -775,7 +790,7 @@ def long_gaps(seen: dict[str, float], most: float) -> list[str]:
     longest = f"{seen['longest']:.1f} ms between two frames, {seen['at'] / 1000:.2f} s after the first"
     print(f"gaps: a first frame of {seen['first']:.1f} ms, then {seen['frames']:.0f} frames, at most {longest}")
     if seen["frames"] == 0:
-        return ["no frame came after the first"]
+        return ["no frame came after the game's first"]
     return [f"{longest}: more than {most:g}"] if seen["longest"] > most else []
 
 

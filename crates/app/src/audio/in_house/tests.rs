@@ -500,6 +500,28 @@ fn the_bank_gets_the_very_bytes_the_browser_read() {
     assert_eq!(left(&mut side, 3), [1, 2, 3]);
 }
 
+/// Before any sound is there, and once.
+#[test]
+fn the_output_opens_when_told_and_once() {
+    let opened = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&opened);
+    let mut backend = InHouse {
+        open_with: Some((
+            RATE,
+            Box::new(move |config, fill| {
+                *count.lock().unwrap() += 1;
+                (Output::null(config, fill), None)
+            }),
+        )),
+        ..InHouse::default()
+    };
+    assert_eq!(*opened.lock().unwrap(), 0);
+    backend.open_output();
+    assert_eq!(*opened.lock().unwrap(), 1);
+    effect(&mut backend, &wav(3));
+    assert_eq!(*opened.lock().unwrap(), 1);
+}
+
 /// An output whose device wakes late calls back seconds after a track was started,
 /// and the mix plays it from its first frame then: the music's clock doesn't count
 /// the time before as played. Here the callback isn't called until 12.0

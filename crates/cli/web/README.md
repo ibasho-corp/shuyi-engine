@@ -694,7 +694,8 @@ more, `/favicon.ico` aside). In order:
 9. `check.py boot --max-gap 100` on Snake with 40 made sound files, six of
    them 40 s long (`tools/web-check/many_sounds.py`, ticket 4634): the game
    runs while they load, so no more than 100 ms may lie between two frames
-   after the first. The step's log has the longest gap.
+   after the game's first, the first with more colours than the loading
+   card's two. The step's log has that frame's own time and the longest gap.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))

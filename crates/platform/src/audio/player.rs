@@ -2251,6 +2251,13 @@ mod tests {
         audio.hear(&mut fake, &queue.take(), &[], 0.0);
         let asked = ["broken0", "beep0", "step0", "step1", "step2", "rain0"];
         assert_eq!(order(&audio), asked);
+        // A frame in which none is ready changes nothing.
+        fake.coming = true;
+        assert_eq!(arrive(&mut audio, &mut fake, &[], 2), 6);
+        assert_eq!(
+            (order(&audio), audio.queue.asked),
+            (asked.map(String::from).to_vec(), 2)
+        );
         // One loaded leaves the other asked for ahead of what is asked for next.
         assert_eq!(block_on(audio.load_waiting(&mut fake, &files(), 1)), 5);
         audio.hear(&mut fake, &[sound("rain", 1.0)], &[], 0.0);

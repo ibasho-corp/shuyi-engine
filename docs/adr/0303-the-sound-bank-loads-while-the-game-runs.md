@@ -46,16 +46,22 @@ what a cue asked for too early does. Loading could move behind that.
    next frame, after any the player has come to want more.
 6. **A game that closes during the load** tells the thread to stop and waits
    for it: one chunk, or the opening of one file.
-7. **A cue asked for before its file is there** follows ADR-0271 §3 and §4.
-8. **Nothing the game reads says what has loaded.** The requests, the frames
+7. **The sound output opens in the game's first frame,** as before, if the
+   manifest has a sound (`InHouse::open_output`). It opened with the first
+   sound to load, which would now fall in a frame after the title is up, and
+   `new AudioContext()` alone took 180 to 240 ms in Chromium on Windows.
+8. **A cue asked for before its file is there** follows ADR-0271 §3 and §4.
+9. **Nothing the game reads says what has loaded.** The requests, the frames
    and a replay are the same whether the bank is full or empty; the Harness
    and a capture play no file at all.
-9. **No frame runs without the game now,** so the input held for one
+10. **No frame runs without the game now,** so the input held for one
    (`Held`), and the press it could take back, are gone. A resting game keeps
    its full frame rate until its sounds are loaded.
-10. **The guard:** `check.py boot --max-gap 100` in CI's `web-render`, on
+11. **The guard:** `check.py boot --max-gap 100` in CI's `web-render`, on
     Snake with 40 made sound files, fails when over 100 ms lies between two
-    frames after the first.
+    frames after the game's first. That one's own time, in which the game
+    loads and the output opens behind the loading card, is printed and isn't
+    a gap.
 
 ## Consequences
 
@@ -64,6 +70,8 @@ what a cue asked for too early does. Loading could move behind that.
   and 6.0 ms without it; the load takes 19 and 36 frames.
 - A one-shot in a game's first frames may be silent, on every system, where
   the desktop used to play it. The menus' own sounds load first for that.
+- The game's first picture still waits for the browser or the system to open
+  the sound output.
 - One slow read still makes one long frame, as does a decoder that opens a
   file slowly, or a `.sfx.ron`, which is rendered whole.
 - FLAC and MP3 effects go to the mixer's decoders, no longer through a WAV.

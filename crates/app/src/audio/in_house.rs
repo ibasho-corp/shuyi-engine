@@ -950,6 +950,13 @@ impl InHouse {
         }
     }
 
+    /// Opens the output now, if it isn't: a system or a browser may take a tenth of a
+    /// second or more over it, which the first sound to load would else spend in
+    /// whichever frame it is ready.
+    pub(crate) fn open_output(&mut self) {
+        self.engine();
+    }
+
     /// Puts the sound file `file`, which holds `bytes`, in the bank, decoded here and
     /// now.
     fn load_effect(&mut self, file: &str, bytes: &[u8]) -> Result<Clip, String> {

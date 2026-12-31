@@ -58,7 +58,7 @@ class LongGaps(unittest.TestCase):
 
     def test_a_page_with_no_second_frame_fails(self) -> None:
         seen = {"first": 5, "frames": 0, "longest": 0, "at": 0}
-        self.assertEqual(long_gaps(seen, 100), ["no frame came after the first"])
+        self.assertEqual(long_gaps(seen, 100), ["no frame came after the game's first"])
 
 
 class ShellFile(unittest.TestCase):

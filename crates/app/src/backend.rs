@@ -233,11 +233,15 @@ impl Macroquad {
 
     /// Readies what plays the loaded `game`, and starts watching for controllers with
     /// its stick thresholds. It waits for none of the game's sounds: they load between
-    /// its frames ([`load_waiting`](Self::load_waiting)), the menus' own first.
+    /// its frames ([`load_waiting`](Self::load_waiting)), the menus' own first. The
+    /// output opens here, before the game's first picture is on the screen.
     pub(crate) fn start<G: GameData>(&mut self, game: &Game<G>, music_dir: &str, voices: String) {
         let ctx = game.ctx();
         let data = &ctx.game;
         let manifest = data.audio_manifest().clone();
+        if !manifest.sounds.is_empty() {
+            self.sound.backend_mut().open_output();
+        }
         let mut player = Player::unloaded(manifest, audio::platform_folder(music_dir), voices);
         let menu = ctx.audio.config();
         player.load_first([

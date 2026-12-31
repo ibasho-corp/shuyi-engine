@@ -21,6 +21,8 @@
     context.fillRect(0, 0, 64, 64);
     context.fillStyle = "#ffffff";
     context.fillRect(16, 16, 32, 32);
+    context.fillStyle = "#ff0000";
+    context.fillRect(24, 24, 16, 16);
     const until = performance.now() + (frame === 5 ? 200 : 0);
     while (performance.now() < until);
     requestAnimationFrame(animation);
