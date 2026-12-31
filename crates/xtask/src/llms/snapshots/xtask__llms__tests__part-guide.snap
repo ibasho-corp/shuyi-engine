@@ -1,0 +1,55 @@
+---
+source: crates/xtask/src/llms/tests.rs
+expression: "fixture.read(\"llms/guide.md\")"
+---
+# The rows and the guide
+
+- [Later](https://docs.invalid/engine/learn/book/later/index.md): some of its sections; the link is the whole page
+- [The guide](https://docs.invalid/engine/learn/guide/index.md)
+- [Tips](https://docs.invalid/engine/learn/guide/tips/index.md)
+- [The map](https://docs.invalid/engine/learn/guide/map/index.md)
+
+---
+
+## The rows
+
+```ron
+(rows: 3)
+```
+
+A page shows code with the shortcode, written in a code block as
+
+```text
+{{ snippet(file="src/garden.rs", anchor="garden") }}
+```
+
+The [changelog][log] is outside Learn, and [the web](https://example.com/)
+stays as it is.
+
+[log]: https://docs.invalid/engine/changelog/
+
+---
+
+# The guide
+
+Source: https://docs.invalid/engine/learn/guide/
+
+Pages to read in any order.
+
+---
+
+# Tips
+
+Source: https://docs.invalid/engine/learn/guide/tips/
+
+Keep each page short.
+
+---
+
+# The map
+
+Source: https://docs.invalid/engine/learn/guide/map/
+
+![The map](https://docs.invalid/engine/learn/guide/map/map.svg)
+
+Back to [the tips](https://docs.invalid/engine/learn/guide/tips/).

@@ -273,6 +273,9 @@ fixes go to the latest release only (`D-2026-12-25.1`, `D-2026-12-25.2`).
     list.
   It extends 4248's version-policy ADR and 3456's ADR.
 - **For the game:** nothing changes in its files or the library API.
+- **Either order with 4902:** if 4902 is done, the skill's step that edits the
+  manifest and the lock calls `shuyi engine pin`; if not, write the step by
+  hand as below, and 4902 replaces it.
 
 **Out (do not do):**
 - The op that reads the feed, its MCP tool and the template's weekly

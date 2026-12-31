@@ -14,6 +14,8 @@ completed:
 
 # 3383 — A new game compiles the engine once, not once for `cargo run` and again for `cargo shuyi`
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. On two cores it saw a build of about 2 minutes, then about 5 more for the first `check`: the second compile this ticket removes, by our reading. Its times were not repeated here.
+
 ## Context
 
 From Nick's sweep of Lauren Tan's four delusional prompts (100x faster).
