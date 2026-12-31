@@ -38,6 +38,7 @@ struct Record {
     shake_strength: Bare<u8>,
     flashing: Bare<bool>,
     show_frame_rate: Bare<bool>,
+    text_size: Bare<u8>,
     #[serde(skip_serializing_if = "Bare::is_none")]
     theme: Bare<Box<RawValue>>,
     /// `None` in a save from before the engine wrote its own fields.
@@ -104,6 +105,7 @@ pub(super) fn write<S: GameSettings>(settings: &Settings<S>) -> String {
         shake_strength,
         flashing,
         show_frame_rate,
+        text_size,
         game,
     } = settings;
     let record = Record {
@@ -119,6 +121,7 @@ pub(super) fn write<S: GameSettings>(settings: &Settings<S>) -> String {
         shake_strength: Bare(Some(*shake_strength)),
         flashing: Bare(Some(*flashing)),
         show_frame_rate: Bare(Some(*show_frame_rate)),
+        text_size: Bare(Some(*text_size)),
         theme: Bare(part(theme)),
         game: Bare(part(game)),
         music_volume: None,
@@ -182,6 +185,7 @@ pub(super) fn read<S: GameSettings>(text: &str, fullscreen: bool) -> (Settings<S
             .map_or(new.shake_strength, |s| s.min(MAX_SHAKE_STRENGTH)),
         flashing: record.flashing.0.unwrap_or(new.flashing),
         show_frame_rate: record.show_frame_rate.0.unwrap_or(new.show_frame_rate),
+        text_size: record.text_size.0.unwrap_or(new.text_size),
         game: new.game,
     };
     let whole = match record.game.0 {

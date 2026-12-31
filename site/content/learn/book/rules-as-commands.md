@@ -142,6 +142,8 @@ state for each move.
 A history is written as its first state and its commands, which is also what a record
 of a play is.
 
+A `BoundedHistory` keeps only the latest commands, for a game played for months.
+
 ## Determinism and the hash
 
 How do you know two runs really played the same? Comparing whole states by eye doesn't

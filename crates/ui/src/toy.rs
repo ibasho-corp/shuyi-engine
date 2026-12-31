@@ -42,7 +42,7 @@ use crate::dialogue::text_box::{
 };
 use crate::dialogue::{DialoguePlayer, Plain, Step, TextBox, TextView, WaitView};
 use crate::frame::color::EngineColor;
-use crate::frame::console::{ConsoleSpec, ScaleMode};
+use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FocusRow, PanelFrame, PanelKind, PanelLook, TitlePlate};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Rect, Sprite};
 use crate::frame::key_cap::KeyCapStyle;
@@ -196,6 +196,7 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::fullscreen(),
         OptionRow::frame_cap(),
         OptionRow::show_frame_rate(),
+        OptionRow::text_size(),
         OptionRow::new(
             "options.row.theme",
             RowValue::<Toy>::choice(
@@ -303,12 +304,14 @@ pub const LEGEND: [(LegendKeys<Action>, &str); 10] = [
 pub const CARD: &str = "card.png";
 
 /// The toy's English text.
-const ENGLISH: [(&str, &str); 21] = [
+const ENGLISH: [(&str, &str); 23] = [
     ("talk.next", "{Confirm}"),
     ("toy.speed", "Speed"),
     ("toy.speed.calm", "Calm"),
     ("toy.speed.brisk", "Brisk"),
     ("toy.speed.wild", "Wild"),
+    ("toy.size.normal", "Normal"),
+    ("toy.size.large", "Large"),
     ("toy.theme.day", "Day"),
     ("toy.theme.night", "Night"),
     ("toy.level", "Level"),
@@ -400,6 +403,10 @@ fn track(cue: &str) -> MusicCue {
     MusicCue::new(format!("{cue}.ogg"), 10_000, CreditRef::Own)
 }
 
+/// The language the voices are wanted in, from the settings and the
+/// language text is shown in ([`Toy::voice_lang`]).
+pub type VoiceLangHook = fn(&Settings<Prefs>, &LangCode) -> Option<LangCode>;
+
 /// The toy's game data and state.
 #[derive(Debug)]
 pub struct Toy {
@@ -415,6 +422,9 @@ pub struct Toy {
     pub dialogue: DialogueTable,
     /// Which clip a voiced line plays.
     pub voice: Voice,
+    /// The language it wants its voices in ([`GameData::voice_lang`]): it
+    /// names none, until a test does.
+    pub voice_lang: VoiceLangHook,
     /// What [`GameData::apply_settings`] was told, oldest first: the speed
     /// now, and before (`None` when they were loaded).
     pub applied: Vec<(u8, Option<u8>)>,
@@ -447,6 +457,9 @@ pub struct Toy {
     pub first_language: FirstLanguage,
     /// The console it starts on ([`GameData::console`]): 40 × 20 cells.
     pub console: ConsoleSpec,
+    /// The text sizes the player picks from ([`GameData::text_sizes`]):
+    /// one, until [`with_two_text_sizes`](Toy::with_two_text_sizes).
+    pub text_sizes: Vec<TextSize>,
     /// Whether it has its day and night palettes as themes.
     themes: bool,
     /// Its key caps' style ([`GameData::key_caps`]): none.
@@ -739,6 +752,7 @@ impl Toy {
             night: palette(20),
             dialogue,
             voice: Voice::Only,
+            voice_lang: |_, _| None,
             applied: Vec::new(),
             old_keys: Vec::new(),
             default_layout: None,
@@ -751,11 +765,26 @@ impl Toy {
             level: None,
             first_language: FirstLanguage::System,
             console: ConsoleSpec::text(40, 20),
+            text_sizes: vec![TextSize::new("toy.size.normal", 1)],
             themes: true,
             key_caps: None,
             key_text: crate::text::key_text,
             panel_look: engine_look,
             focus_row: |_, _, _| {},
+        }
+    }
+
+    /// The toy game offering two text sizes: 80 × 40 cells, and the font
+    /// twice as big in 40 × 20, the cells its screens are laid out for.
+    #[must_use]
+    pub fn with_two_text_sizes(self) -> Self {
+        Self {
+            console: ConsoleSpec::text(80, 40),
+            text_sizes: vec![
+                TextSize::new("toy.size.normal", 1),
+                TextSize::new("toy.size.large", 2),
+            ],
+            ..self
         }
     }
 
@@ -910,6 +939,10 @@ impl GameData for Toy {
         self.console
     }
 
+    fn text_sizes(&self) -> Vec<TextSize> {
+        self.text_sizes.clone()
+    }
+
     fn takes_controller(&self) -> bool {
         self.controller
     }
@@ -962,6 +995,10 @@ impl GameData for Toy {
 
     fn voice_variant(&self) -> Voice {
         self.voice
+    }
+
+    fn voice_lang(&self, now: &Settings<Prefs>, shown: &LangCode) -> Option<LangCode> {
+        (self.voice_lang)(now, shown)
     }
 
     fn voices(&self, manifest: &str) -> Result<Playable<Voice>, String> {

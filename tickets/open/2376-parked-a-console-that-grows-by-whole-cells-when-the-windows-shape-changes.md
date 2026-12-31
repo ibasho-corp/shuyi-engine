@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2323", "2333"]
+blocked_by: ["2323", "2333", "4643"]
 nick_input: none
 completed:
 ---
@@ -39,16 +39,18 @@ roguelike that shows more of its map on a wide screen, a text
 adventure whose log gets wider, a farming game's map view on a tall
 phone-shaped browser window.
 
-What it builds on (both are needed first):
+What it builds on (all are needed first):
 
 - **2333:** `ScaleMode`, `Factor`, `scale`, `place` and `MAX_DRAW_PX`
   in `shuyi_ui::frame::console`, in integers only, which the window
   and `check --target` share; and `Frame::scale`, the mode the frame is
   drawn in, which `present_game` sets.
-- **2323 (parked):** a new `GlyphBuffer` with a new spec when the
-  console's size changes (there, for a new text size), the base console
-  its text sizes divide, `harness::check_text_sizes`, and the guide's
-  rule to lay screens out from `buf.cols()` and `buf.rows()`.
+- **2323 (done):** a new `GlyphBuffer` with a new spec when the
+  console's size changes (there, for a new text size:
+  `Game::sync_text_size`), the base console its text sizes divide
+  (`Game`'s `own_console`), and the guide's rule to lay screens out from
+  the buffer's size (`docs/accessibility.md`, *Text size*).
+- **4643:** `harness::check_text_sizes`, split from 2323.
 
 **Why `check --target` needs no change.** The console grows only at the
 scale its smallest size gets (the property test below proves it). So
@@ -149,7 +151,7 @@ None.
   inverse of it for the pointer or the IME) takes the buffer's spec,
   never `GameData::console()`.
 - **The check:** for a game whose aspect is `Expand`,
-  `check_text_sizes` (2323) draws each named screen at every offered
+  `check_text_sizes` (4643) draws each named screen at every offered
   text size on four consoles, through `set_frame_cells`: the smallest
   (the game's), the widest (max columns, the game's rows), the tallest
   (the game's columns, max rows) and the largest (both max). The max is
@@ -163,8 +165,7 @@ None.
     so the text `check --target` measures stays true and the scale
     doesn't jump as the window grows by a pixel; screens lay out from
     the buffer's size; `Keep` stays the default;
-  - in the guide where 2323 wrote "lay screens out from `buf.cols()`
-    and `buf.rows()`" (the `document` skill says where), a paragraph on
+  - in `docs/accessibility.md`, *Text size* (2323), a paragraph on
     `Aspect::Expand`, its bounds and its check;
   - the templates' `shuyi.ron` comment: with `Aspect::Expand`, `frame`
     is the smallest console's;
@@ -200,7 +201,7 @@ change. 2010's `api` job shows the new items.
 
 ## Implementation steps
 
-1. Read 2323's and 2333's completion notes, then what they added: the
+1. Read 2323's, 2333's and 4643's completion notes, then what they added: the
    rebuild of the buffer on a text size change and where it keeps the
    base console, `check_text_sizes`, `ScaleMode`, `Factor`, `scale`,
    `place`, `MAX_DRAW_PX`, `Frame::scale` and `present_game`. Then read

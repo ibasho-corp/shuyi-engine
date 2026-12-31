@@ -1,5 +1,5 @@
 //! Voice clips: the files of the game's voice folder for the
-//! script's language (`voice/<lang>/`, say), loaded when asked for and a
+//! voices' language (`voice/<lang>/`, say), loaded when asked for and a
 //! few ahead, played one at a time and freed when they end.
 //!
 //! A clip is loaded like a music track (on native, on the music's worker
@@ -297,6 +297,18 @@ impl<B: Backend> Voices<B> {
         self.passed = 0;
         self.kept.clear();
         self.keep_wanted(backend, abandoned);
+    }
+
+    /// Plays the clips in `dir` from now on: the voice stops and every clip
+    /// is let go, as they are the old folder's.
+    pub(crate) fn set_dir(
+        &mut self,
+        backend: &mut B,
+        dir: String,
+        abandoned: &mut Vec<B::Loading>,
+    ) {
+        self.stop_all(backend, abandoned);
+        self.dir = dir;
     }
 
     /// The files in memory or on their way there, in name order.
@@ -639,6 +651,34 @@ mod tests {
         assert_eq!(fake.calls(), [format!("stop {}", path(0))]);
         let found = held(&audio);
         assert!(found.is_empty(), "{found:?}");
+    }
+
+    /// Another language's folder: the voice stops, every clip is let go
+    /// (kept, coming or still loading), and the next comes from the folder.
+    #[test]
+    fn another_folder_stops_the_voice_and_lets_every_clip_go() {
+        let mut fake = Fake::default();
+        fake.ready.extend([path(0), path(1)]);
+        let mut audio = audio(&mut fake);
+        audio.hear(
+            &mut fake,
+            &[keep(&[1]), preload(&[0, 2]), play(0)],
+            &[],
+            0.0,
+        );
+        assert_eq!(audio.voices.held().len(), 3);
+        fake.calls();
+        audio.set_voice_dir(&mut fake, "voice/fr".into());
+        assert_eq!(audio.voice_playing(0.0), None);
+        assert_eq!(audio.voices.held(), [] as [&str; 0]);
+        let calls = fake.calls();
+        assert!(calls.iter().any(|c| c.starts_with("stop")), "{calls:?}");
+        let french = path(0).replace("voice/en", "voice/fr");
+        fake.broken.push(french.clone());
+        audio.hear(&mut fake, &[play(0)], &[], 1.0);
+        audio.play(&mut fake, &[], &[], 1.1);
+        let warnings = audio.take_warnings();
+        assert!(warnings.iter().any(|w| w.contains(&french)), "{warnings:?}");
     }
 
     #[test]

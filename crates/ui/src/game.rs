@@ -28,6 +28,7 @@ use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
 use crate::frame::EngineColor;
+use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::transition::{TransitionLook, compose, progress};
@@ -41,6 +42,7 @@ use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
 use crate::perf::{self, TagClass};
+use crate::platform_facts::ScreenColor;
 use crate::screen::{FrameInput, Screen, ScreenStack, Transition};
 use effects::{Effects, Rules};
 use pads::PadMerge;
@@ -298,6 +300,11 @@ pub struct Game<G: GameData> {
     ctx: Ctx<G>,
     hooks: GameHooks<G>,
     buffer: GlyphBuffer,
+    /// The console at its own size, before the player's text size.
+    own_console: ConsoleSpec,
+    /// The text size the buffer has, and the screen it was worked out for:
+    /// what [`sync_text_size`](Self::sync_text_size) compares.
+    text_size: (u8, ScreenColor),
     quit: bool,
     music: MusicState,
     /// The ducking rules' multipliers (ADR-0099), stepped every frame.
@@ -394,13 +401,19 @@ impl<G: GameData> Game<G> {
         let duck = DuckState::new(&ctx.game.audio_manifest().ducks);
         ctx.sound_groups = SoundGroups::new(&ctx.game.audio_config(), ctx.game.audio_manifest());
         let gains = GroupGains::of(&ctx.sound_groups, &ctx.settings().volumes);
+        let own_console = ctx.console;
+        ctx.use_text_size(own_console);
         let mut game = Self {
             stack,
             input,
             pads: PadMerge::default(),
             pointer: Pointer::default(),
             keys_down: KeysDown::default(),
-            buffer: GlyphBuffer::with_spec(ctx.console, blank).with_widths(ctx.widths().clone()),
+            buffer: GlyphBuffer::with_spec(ctx.console, blank)
+                .with_glyph_scale(ctx.glyph_scale())
+                .with_widths(ctx.widths().clone()),
+            own_console,
+            text_size: (ctx.settings().text_size, ctx.platform.screen),
             ctx,
             hooks,
             quit: false,
@@ -1226,7 +1239,15 @@ impl<G: GameData> Game<G> {
     /// photosensitivity rules, and after the look is composed the frame
     /// takes the shake's offset and, while a flash shows, its veil, in
     /// place of a fade's. With idle motion off they are dropped.
+    ///
+    /// Once the player picks another text size ([`Settings::text_size`])
+    /// the frame is a new buffer of that size's console
+    /// ([`Ctx::console`]), and a look playing stops, as it plays between
+    /// two frames of one size.
+    ///
+    /// [`Settings::text_size`]: crate::settings::Settings::text_size
     pub fn redraw(&mut self) {
+        self.sync_text_size();
         if let Some(look) = self.ctx.take_transition_look() {
             self.start_look(look);
         }
@@ -1278,6 +1299,25 @@ impl<G: GameData> Game<G> {
         self.draw_frame_rate(now_ms);
         self.draw_gizmos();
         self.buffer.seal();
+    }
+
+    /// Takes the text size the settings say, if it isn't the frame's: a
+    /// new buffer, and no frame kept of the old size.
+    fn sync_text_size(&mut self) {
+        let wanted = (self.ctx.settings().text_size, self.ctx.platform.screen);
+        if self.text_size == wanted {
+            return;
+        }
+        self.text_size = wanted;
+        if self.ctx.use_text_size(self.own_console) {
+            let blank = self.ctx.game.blank_cell(&self.ctx.palette);
+            let mut buffer = GlyphBuffer::with_spec(self.ctx.console, blank)
+                .with_glyph_scale(self.ctx.glyph_scale());
+            buffer.watch_lost_text(self.buffer.watches_lost_text());
+            self.buffer = buffer;
+            self.look = None;
+            self.stack_frame = None;
+        }
     }
 
     /// Starts playing `look` from the screens' last drawing, or from the
@@ -1689,5 +1729,7 @@ mod pads;
 mod restart_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_size_tests;
 #[cfg(test)]
 mod transition_tests;

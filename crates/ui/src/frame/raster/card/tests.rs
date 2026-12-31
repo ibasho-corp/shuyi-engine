@@ -494,3 +494,37 @@ fn its_sorted_sprites_are_kept_in_their_keys_order() {
     // `dest`.
     assert!(sprites.iter().any(|s| s.foot() != s.dest.y + s.dest.h - 1));
 }
+
+#[test]
+fn the_large_card_is_its_frame_at_the_first_size_drawn_twice_as_big() {
+    let large = build_large();
+    assert_eq!(large.buffer.glyph_scale(), 2);
+    assert_eq!(large.buffer.pixel_bounds(), build().buffer.pixel_bounds());
+    // The first row: each glyph on each background, 16 cells.
+    for (x, bg) in (0..16).zip(BACKGROUNDS.iter().flat_map(|bg| [bg; 4])) {
+        let cell = large.buffer.get(x, 0).unwrap();
+        let i = nth(x);
+        assert_eq!((cell.glyph, cell.bg), (GLYPHS[i % 4], *bg), "{x}");
+        assert_eq!(cell.fg, FOREGROUNDS[i % 5], "{x}");
+    }
+    let painter = large.painter();
+    // Every pixel is a pixel of the same frame at the font's own size: the
+    // caps' boxes, the second strike, the run's outline and shadow too.
+    for scale in 1..=3_u8 {
+        let first = ConsoleSpec::text(16, 7);
+        let by = u16::from(scale);
+        let spec = ConsoleSpec {
+            cell_w: first.cell_w * by,
+            cell_h: first.cell_h * by,
+            ..first
+        };
+        let small = large_frame(first, 1, &large.table);
+        let big = large_frame(spec, scale, &large.table);
+        assert!(!big.texts()[0].cut);
+        let expected = painter.render(&small, scale.into());
+        assert!(painter.render(&big, 1) == expected, "at scale {scale}");
+        if scale == 2 {
+            assert_eq!(big, large.buffer);
+        }
+    }
+}

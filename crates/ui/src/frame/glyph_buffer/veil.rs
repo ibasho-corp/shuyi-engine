@@ -6,7 +6,7 @@
 
 use crate::prelude::*;
 
-use super::GlyphBuffer;
+use super::{GlyphBuffer, LostText};
 use crate::frame::color::Rgb;
 
 /// One colour over the whole frame, drawn last: over the backdrop, the
@@ -60,39 +60,113 @@ impl TransitionNote {
     }
 }
 
-/// A frame's whole-frame fields, kept boxed by the buffer (`None` when
-/// all are at their defaults), so a frame without them, nearly every
-/// frame, stays small.
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+/// What a frame has beside its cells and items. Its look is only its veil,
+/// note, shake and glyph scale: the text it noted is no part of it.
+#[derive(Clone, Debug)]
 pub(super) struct WholeFrame {
     veil: Option<Veil>,
     note: Option<TransitionNote>,
     shake: (i32, i32),
+    /// How many console pixels a pixel of the font is, 1 or more.
+    pub(super) glyph_scale: u8,
+    /// The text that didn't fit, or `None` while nothing watches.
+    pub(super) lost: Option<Vec<LostText>>,
+}
+
+impl WholeFrame {
+    /// What a frame that has none of it shows.
+    const PLAIN: Self = Self {
+        veil: None,
+        note: None,
+        shake: (0, 0),
+        glyph_scale: 1,
+        lost: None,
+    };
+
+    /// Whether the two frames show the same.
+    fn looks_as(&self, other: &Self) -> bool {
+        (self.veil, self.note, self.shake, self.glyph_scale)
+            == (other.veil, other.note, other.shake, other.glyph_scale)
+    }
+
+    /// Whether there is nothing to keep.
+    fn is_plain(&self) -> bool {
+        self.lost.is_none() && self.looks_as(&Self::PLAIN)
+    }
+}
+
+/// A buffer's [`WholeFrame`], boxed, and `None` when plain, so nearly every
+/// frame stays small, as each is moved about. Equal by what it shows.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Whole(Option<Box<WholeFrame>>);
+
+impl PartialEq for Whole {
+    fn eq(&self, other: &Self) -> bool {
+        let plain = &WholeFrame::PLAIN;
+        let (a, b) = (self.get(), other.get());
+        a.unwrap_or(plain).looks_as(b.unwrap_or(plain))
+    }
+}
+
+impl Whole {
+    /// The fields, or `None` when all are plain.
+    pub(super) fn get(&self) -> Option<&WholeFrame> {
+        self.0.as_deref()
+    }
+
+    /// The text noted, while something watches.
+    pub(super) fn lost_mut(&mut self) -> Option<&mut Vec<LostText>> {
+        self.0.as_deref_mut()?.lost.as_mut()
+    }
+
+    /// Changes the fields with `change`.
+    pub(super) fn change(&mut self, change: impl FnOnce(&mut WholeFrame)) {
+        if let Some(whole) = self.0.as_deref_mut() {
+            change(whole);
+            if whole.is_plain() {
+                self.0 = None;
+            }
+        } else {
+            let mut whole = WholeFrame::PLAIN;
+            change(&mut whole);
+            if !whole.is_plain() {
+                self.0 = Some(Box::new(whole));
+            }
+        }
+    }
+
+    /// Removes what a cleared frame loses: the veil, the note and the
+    /// shake. The buffer keeps its glyph scale and what it noted.
+    pub(super) fn clear(&mut self) {
+        self.change(|whole| {
+            (whole.veil, whole.note, whole.shake) = (None, None, (0, 0));
+        });
+    }
 }
 
 impl GlyphBuffer {
     /// Draws `veil` over the whole frame, or no veil with `None`
     /// ([`Veil`]). Filling the whole buffer with a solid cell removes it.
     pub fn set_veil(&mut self, veil: Option<Veil>) {
-        self.change_whole(|whole| whole.veil = veil);
+        self.whole.change(|whole| whole.veil = veil);
     }
 
     /// The veil drawn over the whole frame, if any.
     pub fn veil(&self) -> Option<Veil> {
-        self.whole.as_deref().and_then(|whole| whole.veil)
+        self.whole.get().and_then(|whole| whole.veil)
     }
 
     /// Says which transition look the frame shows and how far it is, or
     /// that none plays with `None`. Filling the whole buffer with a solid
     /// cell removes it.
     pub fn set_transition_note(&mut self, note: Option<TransitionNote>) {
-        self.change_whole(|whole| whole.note = note);
+        self.whole.change(|whole| whole.note = note);
     }
 
     /// The transition look the frame shows, if any
     /// ([`set_transition_note`](Self::set_transition_note)).
     pub fn transition_note(&self) -> Option<TransitionNote> {
-        self.whole.as_deref().and_then(|whole| whole.note)
+        self.whole.get().and_then(|whole| whole.note)
     }
 
     /// Moves the whole frame by `(dx, dy)` whole console pixels as it is
@@ -112,21 +186,13 @@ impl GlyphBuffer {
     /// assert_eq!(buf.shake(), (0, 0));
     /// ```
     pub fn set_shake(&mut self, dx: i32, dy: i32) {
-        self.change_whole(|whole| whole.shake = (dx, dy));
+        self.whole.change(|whole| whole.shake = (dx, dy));
     }
 
     /// How far the whole frame is moved as it is painted, in whole console
     /// pixels ([`set_shake`](Self::set_shake)): `(0, 0)` unless it shakes.
     pub fn shake(&self) -> (i32, i32) {
-        self.whole.as_deref().map_or((0, 0), |whole| whole.shake)
-    }
-
-    /// Changes the whole-frame fields with `change`, keeping `None` for
-    /// none, so two frames without them are equal.
-    fn change_whole(&mut self, change: impl FnOnce(&mut WholeFrame)) {
-        let mut whole = self.whole.take().map_or_else(WholeFrame::default, |w| *w);
-        change(&mut whole);
-        self.whole = (whole != WholeFrame::default()).then(|| Box::new(whole));
+        self.whole.get().map_or((0, 0), |whole| whole.shake)
     }
 
     /// Shows all of `other` in place of this frame (its cells, items,

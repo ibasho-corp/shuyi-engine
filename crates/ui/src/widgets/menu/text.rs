@@ -18,7 +18,7 @@ use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::draw::PanelKind;
 use crate::frame::glyph_buffer::{GlyphBuffer, Overlay, PxRect, Rect};
 use crate::frame::hit::Hit;
-use crate::frame::text::{TextAlign, TextStyle, measure};
+use crate::frame::text::{TextAlign, TextStyle, measure_scaled};
 use crate::prelude::*;
 use shuyi_assets::font::Face;
 
@@ -40,17 +40,17 @@ fn run_style(style: &TextStyle, color: Option<Rgb>) -> TextStyle {
     run
 }
 
-/// Pixels `text` takes in `face`, drawn as `style` says.
-fn width(face: &Face, text: &str, style: &TextStyle) -> i32 {
+/// Pixels `text` takes in `face`, drawn as `style` says at `scale`.
+fn width((face, scale): (&Face, u8), text: &str, style: &TextStyle) -> i32 {
     if text.is_empty() {
         return 0;
     }
-    measure(face, text, &run_style(style, None)).w
+    measure_scaled(face, text, &run_style(style, None), scale).w
 }
 
 /// Pixels the label `label` of `item` takes with its suffix after it, or
 /// its note, whichever is wider.
-fn item_width(face: &Face, item: &MenuItemView, label: &str, style: &TextStyle) -> i32 {
+fn item_width(face: (&Face, u8), item: &MenuItemView, label: &str, style: &TextStyle) -> i32 {
     let suffix = item
         .suffix
         .as_ref()
@@ -64,8 +64,14 @@ fn has_notes(view: &MenuView) -> bool {
     view.items.iter().any(|i| i.note.is_some())
 }
 
-/// The box's size in pixels, in `face`, the labels worded as `labels`.
-fn size_in(face: &Face, view: &MenuView, labels: &[String], style: &TextStyle) -> (i32, i32) {
+/// The height of one line of `face` drawn at `scale`.
+fn line((face, scale): (&Face, u8)) -> i32 {
+    i32::from(face.font.line_height) * i32::from(scale)
+}
+
+/// The box's size in pixels, in `face` drawn at its scale, the labels worded
+/// as `labels`.
+fn size_in(face: (&Face, u8), view: &MenuView, labels: &[String], style: &TextStyle) -> (i32, i32) {
     let widest = view
         .items
         .iter()
@@ -73,12 +79,11 @@ fn size_in(face: &Face, view: &MenuView, labels: &[String], style: &TextStyle) -
         .map(|(item, label)| item_width(face, item, label, style))
         .max()
         .unwrap_or(0);
-    let line = i32::from(face.font.line_height);
     let lines = i32::try_from(view.shown_items().len())
         .unwrap_or(i32::MAX)
         .saturating_add(i32::from(has_notes(view)));
     let w = widest.saturating_add(2 * PAD);
-    let h = lines.saturating_mul(line).saturating_add(2 * PAD);
+    let h = lines.saturating_mul(line(face)).saturating_add(2 * PAD);
     (w, h)
 }
 
@@ -89,13 +94,14 @@ fn labels<G: GameData>(ctx: &Ctx<G>, view: &MenuView) -> Vec<String> {
 
 /// The box's size in console pixels: the widest label with its suffix, or
 /// note, plus 4 pixels on each side, by one line of the font
-/// (`line_height`) per item shown plus 4 pixels above and below, and one
+/// (`line_height`, at [`Ctx::glyph_scale`]) per item shown plus 4 pixels above and below, and one
 /// line more for the note when any item has one. Labels are in the
 /// player's language ([`Ctx::label`]). It doesn't change as the focus
 /// moves or the menu scrolls. `(0, 0)` for a font
 /// [`GameData::fonts`] lacks.
 pub fn size<G: GameData>(ctx: &Ctx<G>, view: &MenuView, style: &TextStyle) -> (i32, i32) {
     ctx.game.fonts().get(style.font).map_or((0, 0), |face| {
+        let face = (face, ctx.glyph_scale());
         size_in(face, view, &labels(ctx, view), style)
     })
 }
@@ -132,13 +138,14 @@ pub fn paint<G: GameData>(
     };
     let color = |e| ctx.palette.engine(e);
     let labels = labels(ctx, view);
-    let (w, h) = size_in(face, view, &labels, style);
+    let scaled = (face, buf.glyph_scale());
+    let (w, h) = size_in(scaled, view, &labels, style);
     let (x, y) = at;
     let rect = Rect::new(x, y, w, h);
     let overlay = |buf: &mut GlyphBuffer, area: PxRect, fill| {
         buf.add_overlay(Overlay::new(area, color(fill), style.layer));
     };
-    let line = i32::from(face.font.line_height);
+    let line = line(scaled);
     let first = view.first_shown.min(view.items.len());
     let shown = || (first..).zip(view.shown_items()).zip(&labels[first..]);
     let top_of = |row: i32| {
@@ -197,7 +204,7 @@ pub fn paint<G: GameData>(
                 suffix_color(*kind)
             };
             let after = left
-                .saturating_add(width(face, label, style))
+                .saturating_add(width(scaled, label, style))
                 .saturating_add(PAD);
             let run = run_style(style, Some(color(fg)));
             buf.add_text_in(face, text, (after, top), &run, rect);

@@ -43,7 +43,7 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   away*](../../site/content/learn/book/saves-and-settings.md#the-time-away)).
   Don't read a clock in the game or its rules, and don't loop one step a
   second for a week away: work the gains out from the count, or spend the
-  hours in slices over several frames (ticket 3613 builds the runner).
+  hours in slices over several frames (ticket 3616 builds the runner).
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.

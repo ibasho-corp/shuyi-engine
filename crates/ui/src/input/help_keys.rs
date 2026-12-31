@@ -15,6 +15,11 @@ use super::keymap::Keymap;
 use super::state::Device;
 use crate::text::StyledText;
 
+mod styled;
+pub use styled::{
+    HelpBar, for_player, hint_column, join_hints, key_spans, key_styled, pad_last_hint, spans_of,
+};
+
 /// The English name of the four arrow keys together: what
 /// [`HelpKeys::new`] starts with, and what tests compare with. The game
 /// shows the language file's word. Lives here because it names keys (only
