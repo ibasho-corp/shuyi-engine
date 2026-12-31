@@ -108,18 +108,17 @@ the rest; a `grid` game's stage has one to read.
 
 `shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`, the
 `features` it is built with and the `args` before each command's. `shuyi` builds and runs it with
-`cargo run -p <package>`, which turns on only the features that package needs, so the crates it
-shares with the rest of a workspace are compiled again with other features. A game whose
+`cargo run -p <package>`, with only that package's features, so the crates it shares with the rest
+of a workspace are compiled again. A game whose
 `cargo test --workspace` already built them adds `workspace`, the folder of its cargo workspace from
 the project's: `shuyi` then builds the program from that workspace's `Cargo.toml` with no `-p`, as
 `cargo test` there does, and compiles nothing again. The engine's examples set
 `workspace: "../.."`. It needs the program named by `example` or `bin`, a name no other member's
 program has, and a workspace whose plain `cargo build` builds every member: no package of its own
 in the workspace's root `Cargo.toml`, and no `default-members`. Without a name `shuyi` builds the
-package alone. A game made by `shuyi new` needs none of this: its game crate's tests depend on the
-crate with `tools` on, so `cargo test --workspace` builds the tools' crates with their features, and
-the first `cargo shuyi` compiles nothing again. `profile: "release"`, or a profile of your own
-`Cargo.toml`, has `shuyi` and its MCP server build the program with it, for bots that play faster.
+package alone. A game made by `shuyi new` needs no `workspace`: its tests turn `tools` on, so `cargo test --workspace` builds the tools' crates with their features, and
+the first `cargo shuyi` compiles nothing again. A cargo
+`profile` (`"release"`, or your own) builds it so, for faster bots.
 
 ## One value of the game
 

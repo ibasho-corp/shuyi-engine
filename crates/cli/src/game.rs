@@ -1089,7 +1089,11 @@ mod tests {
                         seed,
                         outcome: None,
                         turns: 1,
-                        measures: [("won".to_owned(), i64::from(seed % 10 >= stage as u64))].into(),
+                        measures: [(
+                            "won".to_owned(),
+                            i64::from(seed % 10 >= stage.unsigned_abs()),
+                        )]
+                        .into(),
                     };
                     Ok(PlayedTry::new(tried, 1))
                 }),
