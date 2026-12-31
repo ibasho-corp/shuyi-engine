@@ -94,7 +94,7 @@ your own build couldn't read back.
 
 ### A whole game
 
-A turn game's rules state is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
+A turn game's state is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
 is a save of the same shape, in a `KeptSave<Save>`:
 
 {{ snippet(file="src/saves.rs", anchor="save") }}
@@ -338,7 +338,7 @@ another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path).
-To do more, `.on_system(hook)` hears `SystemEvent::FocusLost`.
+`.on_system(hook)` hears `SystemEvent::FocusLost`.
 
 Left alone a second, its picture almost still, a game *rests*: 20 frames a second
 until input or steady motion. An exact timer or slow smooth motion calls
@@ -421,7 +421,7 @@ puts several together.
 
 {{ snippet(file="src/saves.rs", anchor="bundle") }}
 
-The text goes to the player and back as any file does, with `ctx.offer_file` and
+The text goes to the player and back with `ctx.offer_file` and
 `ctx.ask_for_file` ([above](#files-the-player-keeps)). A file another build made still
 plans: its `mismatch` says what differs, and the verdicts decide what can be written.
 
