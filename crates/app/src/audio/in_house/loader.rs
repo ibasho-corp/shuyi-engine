@@ -3,7 +3,7 @@
 //! The player says each frame which files it waits for, the most wanted first
 //! ([`Loader::share`]), and the frame does its share, about [`SHARE_S`]: it reads
 //! files, as a game's own hook runs on the game's thread alone, and hands their bytes to
-//! one thread that decodes them ([`Thread`]). Where there are no threads (the web, or a
+//! one thread that decodes them (`thread`). Where there are no threads (the web, or a
 //! system that starts none), the share decodes too, a chunk at a time: a file the
 //! share's end cuts short goes on in the next, after any the player has come to
 //! want more. What is decoded waits here until the player takes it.

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: done
+status: in-progress
 blocked_by: ["4173", "4174"]
 nick_input: none
-completed: 2026-12-31
+completed:
 ---
 
 # 4634 — The sound bank loads in the background: the game steps, draws and takes input from its first frame, on every platform
@@ -99,7 +99,7 @@ new ticket: the slices serve both platforms until then.
 
 - [x] With a fake backend whose loads take 30 frames, the game steps every one of those frames, and a key pressed in the second reaches the screen in the second.
 - [x] In that test a one-shot asked for on frame 3 never plays, a loop started on frame 3 plays once ready, and one stopped before that never does.
-- [ ] In the web check, with the made-up manifest, no gap between two frames after the first is over 100 ms. (not done: not measured yet; CI's `web-render` measures it)
+- [ ] In the web check, with the made-up manifest, no gap between two frames after the first is over 100 ms.
 - [x] A sound asked for is loaded before those nobody asked for.
 - [x] A missing file and a damaged one each give one warning, and the rest load.
 - [x] Two harness runs of one session give the same sound requests and frames.
@@ -113,6 +113,13 @@ new ticket: the slices serve both platforms until then.
 - Unit: the queue's order, the slots, the budget of a slice with a clock
   the test holds.
 - Integration: the fake backend's run above; the web check.
+
+## Progress
+
+- All is built, documented and tested on this machine. **Next:** the pull
+  request's `web-render` log has the longest gap between two frames in a
+  browser: put it in the notes, tick or explain the criterion, delete this
+  section and move the ticket to `tickets/done/`.
 
 ## Completion notes
 
