@@ -8,7 +8,9 @@
 //! and ends on the [`End`] screen.
 //!
 //! What it shows is a [`MapScene`] that the skin of the player's settings
-//! paints, and a [`StageView`] of the lines round it.
+//! paints, and a [`StageView`] of the lines round it. When the foe trips,
+//! a word floats up from its tile ([`FloatingTexts`]), timed by the frames
+//! the screen is given.
 //!
 //! The pointer plays it too, beside the keys (ADR-0134): the cursor
 //! follows it over the map, steering the path as the cursor's keys do,
@@ -41,8 +43,10 @@ use shuyi::prelude::{
     ConsoleSpec, FrameInput, GlyphBuffer, Rect, Screen, ScreenResult, Transition,
 };
 use shuyi::ui::debug::gizmo::Gizmos;
+use shuyi::ui::floating::{self, Floating, FloatingAt, FloatingTexts};
 use shuyi::ui::frame::PxRect;
 use shuyi::ui::input::PointerInput;
+use shuyi::ui::text::Label;
 
 use shuyi::prelude::{ActionSet, UiAction};
 
@@ -58,6 +62,12 @@ use crate::{Action, Hello};
 pub fn area(console: ConsoleSpec) -> Rect {
     Rect::new(0, 1, i32::from(console.cols), i32::from(console.rows) - 2)
 }
+
+/// The frames the foe's trip word lasts.
+pub const TRIP_FRAMES: u32 = 60;
+
+/// The console pixels the foe's trip word rises.
+pub const TRIP_RISE: u16 = 16;
 
 /// A record of a stage: its seed and the commands sent to its rules, and
 /// what made it. The game's record format for `replay`; `playtest` keeps
@@ -116,6 +126,11 @@ pub struct StageScreen {
     pub walk: Option<Walk>,
     /// Whether the foe tripped on its last move.
     pub tripped: bool,
+    /// The words floating over the map.
+    pub floating: FloatingTexts,
+    /// The frames the screen has been given: what times
+    /// [`floating`](Self::floating).
+    pub frame: u32,
     /// Whether it is asking whether to leave: the [`Leave`] question is
     /// over it.
     pub leaving: bool,
@@ -150,6 +165,8 @@ impl StageScreen {
             selected: None,
             walk: None,
             tripped: false,
+            floating: FloatingTexts::new(),
+            frame: 0,
             leaving: false,
             briefed: false,
         }
@@ -344,7 +361,7 @@ impl StageScreen {
     }
 
     /// The foe's move: its mind's command, and its step shown.
-    fn foe_moves(&mut self) {
+    fn foe_moves(&mut self, ctx: &HelloCtx) {
         let command = Chase.choose(&self.stage);
         for event in self.send(command).unwrap_or_default() {
             match event {
@@ -355,22 +372,40 @@ impl StageScreen {
                         t: 0.0,
                     });
                 }
-                Event::Tripped => self.tripped = true,
+                Event::Tripped => {
+                    self.tripped = true;
+                    self.float_trip(ctx);
+                }
                 _ => {}
             }
         }
     }
 
+    /// Floats a word up from the top of the foe's tile, where the skin of
+    /// the player's look shows it.
+    fn float_trip(&mut self, ctx: &HelloCtx) {
+        let Some(tile) = self.tile_px(ctx, self.stage.foe()) else {
+            return;
+        };
+        let at = FloatingAt::Point {
+            x: tile.x + tile.w / 2,
+            y: tile.y,
+        };
+        let word = Label::key("stage.oops");
+        let floating = Floating::new(word, at, self.frame, TRIP_FRAMES, TRIP_RISE);
+        self.floating.push(floating);
+    }
+
     /// A walk has been shown: the end shows if the stage is over, else
     /// the foe moves if it is its move (after yours).
-    fn walked(&mut self) -> Transition<Hello> {
+    fn walked(&mut self, ctx: &HelloCtx) -> Transition<Hello> {
         if let Some(outcome) = self.stage.outcome() {
             return Transition::Replace(Box::new(End::new(outcome)));
         }
         if self.stage.side_to_move() == Side::Foe {
-            self.foe_moves();
+            self.foe_moves(ctx);
             if self.walk.is_none() {
-                return self.walked();
+                return self.walked(ctx);
             }
         }
         Transition::None
@@ -419,6 +454,8 @@ impl Screen<Hello> for StageScreen {
             self.briefed = true;
             return Transition::Push(Box::new(Talk::new(ctx, "intro")));
         }
+        self.frame = self.frame.saturating_add(1);
+        self.floating.drop_finished(self.frame);
         let dt = input.dt();
         self.cursor.tick(dt);
         if let Some(w) = &mut self.walk {
@@ -428,7 +465,7 @@ impl Screen<Hello> for StageScreen {
                 return Transition::None;
             }
             self.walk = None;
-            return self.walked();
+            return self.walked(ctx);
         }
         self.point(ctx, input.pointer());
         for &action in &input.actions {
@@ -468,6 +505,7 @@ impl Screen<Hello> for StageScreen {
             skin::paint_stage(&ctx.palette, &self.view(ctx), buf);
             skin.paint(&looks, &scene, area, painter, buf);
         });
+        floating::paint(&ctx.palette, &self.floating.view(ctx, self.frame), buf);
     }
 
     /// The grid kit's `grid` channel: the map's layout as the skin

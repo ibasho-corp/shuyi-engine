@@ -429,6 +429,18 @@ pub struct StageData<'a> {
     pub stage: &'a Stage,
     /// How many commands the stage has taken.
     pub commands: usize,
+    /// The words floating over the map, if any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub floating: Vec<FloatingData>,
+}
+
+/// A word floating over the stage's map, as its scene dumps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct FloatingData {
+    /// What it says, in the player's language.
+    pub text: String,
+    /// The frame of the stage screen it started on.
+    pub step: u32,
 }
 
 /// The stage's scene in `h`: its map as the skin of the player's
@@ -441,6 +453,15 @@ pub fn scene(h: &Harness<Hello>) -> Result<Scene, String> {
     let data = StageData {
         stage: &screen.stage,
         commands: screen.commands.len(),
+        floating: screen
+            .floating
+            .view(h.ctx(), screen.frame)
+            .into_iter()
+            .map(|view| FloatingData {
+                text: view.text,
+                step: view.started,
+            })
+            .collect(),
     };
     Scene::new("stage", "grid map", map.to_text(&Terrain)).with_data(&data)
 }
