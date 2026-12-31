@@ -2,7 +2,7 @@
 id: "3290"
 title: "The one-bit renderer draws a half-size backdrop at half size, its shades kept"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
@@ -13,6 +13,8 @@ completed:
 ---
 
 # 3290 — The one-bit renderer draws a half-size backdrop at half size
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. A game asks for this ticket (game#1461), and the request was questioned (D-2026-12-30.5).
 
 ## Context
 
@@ -80,6 +82,11 @@ None.
 **Out (do not do):**
 - The raster's and the window's half size: 3287, done.
 - Other fractions or smoothing (3236's research).
+
+**Either order with 3264:** if 3264 is done, its views are drawn by the
+function that draws a backdrop, so a `Half` view becomes half size with it:
+the one-bit exception 3264 left in its tests and docs goes; if not, nothing
+to do (3264 draws its views by that function).
 
 **Estimated size:** about 700 lines (code 300, tests 300, docs 100).
 

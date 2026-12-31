@@ -101,6 +101,9 @@ None.
   `draw` is empty (`Forgetful`'s returns `Pop`); check each one first.
 - **Behaviour:** none. The new pub items are additive (CI's `api` job
   lists them as additions; `PointerInput` stays as ADR-0039 has it).
+- **Either order with 4649:** if 4649 is done, `AudioQueue::take_cues` may be
+  there already, and its `ScreenRig::cues` replaces the copies that hold a
+  screen; if not, 4649 calls this ticket's `take_cues`.
 
 **Out (do not do):**
 - The glyph row readers: 3204.
