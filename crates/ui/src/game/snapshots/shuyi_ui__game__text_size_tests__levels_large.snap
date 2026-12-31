@@ -1,0 +1,53 @@
+---
+source: crates/ui/src/game/text_size_tests.rs
+expression: levels
+---
+                                        
+                 Levels                 
+                                        
+              ┌──────────┐              
+              │ Level 1  │              
+              │ Level 2  │              
+              │ Level 3  │              
+              │ Level 4  │              
+              │ Level 5  │              
+              │ Level 6  │              
+              │ Level 7  │              
+              │ Level 8  │              
+              │ Level 9  │              
+              │ Level 10 │              
+              │ Level 11 │              
+              │ Level 12 │              
+              │ Level 13 │              
+              └─────────▼┘              
+                                        
+    arrows move · f choose · d back     
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaabbbbbbaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaccccccccccccaaaaaaaaaaaaaa
+aaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaccccccccccfcaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaagggggggggggggggggggggggggggggggaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:highlight bg:background
+c = fg:border bg:panel
+d = fg:panel bg:focus
+e = fg:text_dim bg:panel
+f = fg:text bg:panel
+g = fg:text_dim bg:background

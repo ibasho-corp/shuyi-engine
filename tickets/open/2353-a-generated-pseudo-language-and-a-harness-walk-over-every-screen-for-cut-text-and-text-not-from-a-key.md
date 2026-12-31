@@ -223,10 +223,13 @@ None.
     a look may (`AGENTS.md` rule 9).
   - **From 2301 (done):** the walk skips wide-glyph continuation cells
     (`Cell::is_continuation`).
-  - **Either order with 2323 (parked):** if 2323 is done, its
+  - **Either order with 4643:** if 4643 is done, its
     `check_text_sizes` and this walk share `Stop` and the cut finding,
-    and the walk runs at every offered size; if not, 2323 builds its
+    and the walk runs at every offered size; if not, 4643 builds its
     check on this walk.
+  - **From 2323 (done):** a game offers text sizes
+    (`GameData::text_sizes`), and a watched buffer notes the text it has
+    no room for (`GlyphBuffer::watch_lost_text`, `lost_text`).
   - **From 2334 (done):** the walk also reads the buffer's text runs
     (`GlyphBuffer::texts()`), leaving out a run inside `skip`: a run
     with `cut` set is a `Cut`, and two or more letters of its text
@@ -328,7 +331,7 @@ None.
    (`LineEntry`, `LineText`), `lang/source.rs` (`SourceText`),
    `tip::placeholders`, `Ctx::effective_lang` and the Harness
    (`crates/platform/src/harness.rs`). Check the *Either order* tickets
-   (2226, 2301, 2323, 2334, 2346, 2348, 2350, 2351, 2390, 2501)
+   (2226, 2301, 2334, 4643, 2346, 2348, 2350, 2351, 2390, 2501)
    for which are done.
 2. Write `pseudo_text` with its accent table and its tests, then
    `Lang::with_pseudo` and `LangPack::texts`.

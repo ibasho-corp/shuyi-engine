@@ -248,7 +248,10 @@ pub struct Setup {
     /// A seed from the clock, different each launch: the music's random
     /// picks, and a game's own luck where it wants that.
     pub seed: u64,
-    /// The text of the voice manifest the backend read, if it found one.
+    /// The text of the voice manifest the backend read, if it found one:
+    /// the one of a game that names no language for its voices
+    /// (`GameData::voice_lang`). One that does is handed its language's
+    /// once it has loaded ([`App::set_voice_manifest`]).
     pub voice_manifest: Option<String>,
     /// Where the game runs: the target's id, whether the game may quit,
     /// whether its window goes full screen, and the keyboard, pointer and
@@ -269,7 +272,8 @@ pub struct Setup {
 
 impl Setup {
     /// `ctx` on this platform: its saves and settings in the platform's
-    /// storage, the voices the voice manifest allows, idle motion on, the
+    /// storage, the voices the voice manifest allows (none yet for a game
+    /// that names their language, `GameData::voice_lang`), idle motion on, the
     /// platform's facts and the key prompt the backend says, and the music
     /// seeded from the clock so each launch picks differently. The facts go
     /// in before the settings load, so the system's languages among them
@@ -285,7 +289,9 @@ impl Setup {
         ctx.platform = self.platform;
         ctx.set_wall_time(self.wall_time);
         let mut ctx = ctx.with_storage(self.storage);
-        if let Some(manifest) = &self.voice_manifest {
+        if let Some(manifest) = &self.voice_manifest
+            && ctx.voice_lang().is_none()
+        {
             ctx.set_voice_manifest(manifest);
         }
         ctx
@@ -901,6 +907,10 @@ pub struct App<G: GameData> {
     /// The backend's report of its pacing, until the next frame that runs
     /// the game hands it over ([`set_pacing`](Self::set_pacing)).
     pacing: Option<Pacing>,
+    /// The voice manifest the backend handed over, empty for none, until
+    /// the next frame that runs the game takes it
+    /// ([`set_voice_manifest`](Self::set_voice_manifest)).
+    voice_manifest: Option<String>,
     /// The build's stamp ([`Start::made`]).
     made: Option<Made>,
     /// The game's own state hash ([`Start::state_hash`]).
@@ -1013,6 +1023,7 @@ impl<G: GameData> App<G> {
             log_read: 0,
             perf: Perf::new(),
             pacing: None,
+            voice_manifest: None,
             made: None,
             game_hash: None,
             crash_record: None,
@@ -1096,6 +1107,20 @@ impl<G: GameData> App<G> {
     /// later report before that frame replaces it.
     pub fn set_pacing(&mut self, pacing: Pacing) {
         self.pacing = Some(pacing);
+    }
+
+    /// Takes the text of the voice manifest of the language the game wants
+    /// its voices in (`GameData::voice_lang`), or `None` when there is none,
+    /// or none yet. A backend with voice clips calls this between frames
+    /// when the game's answer ([`Ctx::voice_lang`]) has changed and it has
+    /// read that language's folder, and plays clips from that folder from
+    /// then on. The next frame that runs the game hands it over before the
+    /// update ([`Ctx::replace_voice_manifest`]): the voice playing stops,
+    /// and what was loaded ahead is let go. A later call before that frame
+    /// replaces it. A recording keeps it, with its frame
+    /// ([`FrameRecord::voice_manifest`](crate::session::FrameRecord::voice_manifest)).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) {
+        self.voice_manifest = Some(manifest.unwrap_or_default().to_owned());
     }
 
     /// Presents the last frame again without running one: no input is
@@ -1541,6 +1566,9 @@ impl<G: GameData> App<G> {
                     if let Some(recorder) = recorder.as_deref_mut() {
                         recorder.handed_pacing(pacing);
                     }
+                }
+                if let Some(manifest) = self.voice_manifest.take() {
+                    hand_voices(game, manifest, recorder.as_deref_mut());
                 }
                 let told = tell_changed(platform, game, &mut self.lists.changed);
                 if told {
@@ -2014,6 +2042,15 @@ struct FrameAudio<'a, V> {
     lists: &'a mut Lists<V>,
     cues: &'a mut Cues,
     muted: bool,
+}
+
+/// Hands `game` the voice `manifest`, empty for none, and notes it.
+fn hand_voices<G: GameData>(game: &mut Game<G>, manifest: String, recorder: Option<&mut Recorder>) {
+    let source = Some(manifest.as_str()).filter(|text| !text.is_empty());
+    game.ctx_mut().replace_voice_manifest(source);
+    if let Some(recorder) = recorder {
+        recorder.handed_voices(manifest);
+    }
 }
 
 /// One frame of the running game: the input, the system keyboard's

@@ -68,6 +68,7 @@
     "options.row.frame_cap": "Frame rate",
     "options.row.show_frame_rate": "Show frame rate",
     "options.row.scale": "Picture",
+    "options.row.text_size": "Text size",
     "options.row.theme": "Colors",
     "options.row.master_volume": "Master volume",
     "options.row.music_volume": "Music volume",

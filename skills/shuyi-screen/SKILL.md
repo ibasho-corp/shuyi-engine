@@ -328,7 +328,12 @@ Before writing one, look for it in the engine:
   its own beside them, so never write its fields by hand.
   `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
   puts `60 fps` in the top-right corner in any build: draw no frame rate of
-  your own. A game's own setting with a few values is
+  your own. `OptionRow::text_size()` (text key `options.row.text_size`)
+  lets the player pick bigger text once `GameData::text_sizes` offers two
+  `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
+  from `buf.width()` and `buf.height()`, never from a constant.
+  A `BasicGame` offers one size.
+  A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back

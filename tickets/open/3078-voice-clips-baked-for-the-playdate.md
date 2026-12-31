@@ -58,6 +58,11 @@ None.
 - `Driver::new` reads the manifest with `Sdk::read_bundled` and hands it to
   the game through `Start::before_load`. With no such file the game has no
   voices and nothing is logged, as on the desktop.
+- **From 4637 (done):** `Setup::ctx` leaves that manifest out for a game that
+  names its voices' language (`GameData::voice_lang`), which would be silent
+  here. So `Driver` hands such a game the one baked manifest once it has
+  loaded, with `App::set_voice_manifest`, when `Ctx::voice_lang` is the baked
+  language or a region of it, and `None` when it is another.
 - `docs/targets/playdate.md` and ADR-0063's line say what is true now.
 
 **Out (do not do):**

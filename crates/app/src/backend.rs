@@ -275,6 +275,11 @@ impl Macroquad {
         self.started = true;
     }
 
+    /// Plays voice clips from the folder `dir` from now on.
+    pub(crate) fn set_voice_dir(&mut self, dir: &str) {
+        self.sound.set_voice_dir(dir.to_owned());
+    }
+
     /// Loads the sound files that have arrived since [`start`](Self::start),
     /// at most [`LATE_SOUNDS`] a call, which `run_app` makes once a frame:
     /// nothing once none is waited for, as where every file is there at the start.
