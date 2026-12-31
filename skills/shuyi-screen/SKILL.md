@@ -338,6 +338,13 @@ Before writing one, look for it in the engine:
   name the keys as `{confirm}` and `{cancel}`). To open the pause menu
   when the window loses focus during a run, name the stage:
   `BasicGame::pause_on_focus_lost("stage")`.
+- **Credits** (`shuyi::ui::screens::credits`): `CreditsScreen::new(ctx,
+  &credits)` rolls every work by group with author, license and link;
+  `.with_section(CreditsPlace::First, "heading.key", ["line.key"])`,
+  `.with_music(cue)`. Keys in `files/en.ron`: `credits.title`,
+  `credits.group.{music,sound_effects,art,fonts,software}`,
+  `credits.entry` (`{title}`, `{author}`), `credits.help.rolling`,
+  `credits.help.stopped`, `credits.none`.
 - **Levels** (`shuyi::ui::screens::levels`): `LevelSelect::new(count,
   open)` lists every level (`count`, a `fn(&Ctx<G>) -> usize`), those
   past the furthest reached disabled, and opens one with `open` (a

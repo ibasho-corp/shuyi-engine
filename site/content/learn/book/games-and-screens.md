@@ -347,6 +347,11 @@ file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.
 
+The credits are a `CreditsScreen` (`shuyi::ui::screens::credits`), rolling the list
+`shuyi::assets::credits::merge` makes: `CreditsScreen::new(ctx, &credits)`, with
+`.with_section(..)` for your own thanks and `.with_music(cue)`. Its words are your
+`credits.*` keys.
+
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
 `LevelSelect::new(|ctx| ctx.game.own.levels.len(), |ctx, n| Box::new(Board::new(ctx, n)))`,
