@@ -237,3 +237,27 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # The dependents hear once the site is out, so the change feed they read
+  # can hold the commit (ADR-0290). Also after a failed build or deploy: a
+  # watcher that pins by revision doesn't need the site. A run replaced by
+  # a newer one gives no notice, and the newer one's covers its commits.
+  notify:
+    name: notify
+    needs: [build, deploy]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: dependents
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Everything goes in through env, never into the script itself.
+      - name: Start each dependent's watcher
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDENTS_DISPATCH_TOKEN }}
+          DEPENDENTS: ${{ vars.DEPENDENT_WORKFLOWS }}
+          SHA: ${{ github.sha }}
+        run: bash scripts/notify-dependents.sh
