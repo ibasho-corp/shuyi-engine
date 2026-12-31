@@ -6,14 +6,16 @@
 //!   line, then its text with each `snippet` shortcode replaced by the code
 //!   it shows, each `try_it` and `shot` by its pictures as images,
 //!   `engine_terms` by appendix A's table, and its links made absolute;
-//! - `llms.txt`, the index an agent reads first, under
+//! - `llms.txt`, the index an agent reads first, of at most
 //!   [`INDEX_BUDGET_BYTES`] (ticket 4413): `site/llms-header.md`, the
 //!   version and the commit, then a line per topic, per section whose pages
 //!   are read one at a time (that section's twin ends with their list), the
 //!   contract, the API, the released versions' copies and the optional
 //!   reading;
 //! - `llms/<id>.md`: Learn by topic, a file for each part of
-//!   `site/data/doc-parts.toml` ([`parts`]);
+//!   `site/data/doc-parts.toml` ([`parts`]), of at most its `cap`. A topic
+//!   or the index over its cap fails the branch that grew it, and only
+//!   warns on any other ([`growth`], ADR-0291);
 //! - `llms/api.md`: the API docs' links (the crates of `site/data/api.toml`,
 //!   the list `cargo xtask api-text` writes from, which this command holds
 //!   to the packages under `crates/`, ticket 3955);
@@ -48,8 +50,8 @@ mod parts;
 #[cfg(test)]
 mod tests;
 
-use growth::{Before, Weight};
 pub use growth::learn_at;
+use growth::{Before, Weight};
 use parts::{Held, Part};
 
 /// The most `llms.txt` may weigh, in bytes: about 2 500 tokens at four
@@ -98,7 +100,7 @@ pub struct Options {
     /// The commit documented.
     pub commit: String,
     /// `--base`: what the branch is held against; none on `main` and for a
-    /// release, where the full file's size only warns.
+    /// release, where a file over its cap only warns.
     pub base: Option<String>,
 }
 
@@ -153,8 +155,8 @@ pub struct Env<'a> {
 pub struct Outcome {
     /// Every check that failed (empty means it passed).
     pub errors: Vec<String>,
-    /// What doesn't fail it but should be seen on the PR: a topic's file
-    /// near its cap.
+    /// What doesn't fail it but should be seen on the PR: a file over its
+    /// cap that the branch didn't grow.
     pub warnings: Vec<String>,
     /// What it says, on stdout: the files' sizes, the links it didn't
     /// check.
@@ -249,46 +251,9 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
             in_full: &in_full,
             full_bytes: full.len(),
         };
-        write_site(root, &options.dir, &written, &mut out);
+        write_site(root, &options.dir, &written, env.learn_before, &mut out);
     }
     out
-}
-
-/// Holds `llms-full.txt`, as the checkout weighs it, to its budget less its
-/// margin: past that a branch that grew it fails, and any other is warned
-/// ([`text_budget::hold`]).
-fn hold_full(now: &Weight, facts: &Facts, env: &Env) -> Verdict {
-    let place = "FULL_BUDGET_BYTES in crates/xtask/src/llms.rs";
-    let size = now.size;
-    let (shown, budget) = (thousands(size as u64), thousands(env.budget as u64));
-    let cap = env.budget.saturating_sub(env.margin) as u64;
-    let before = env.learn_before.map(|root| Weight::at(root, facts));
-    let text = Text {
-        size: size as u64,
-        cap,
-        unit: "bytes",
-        over: if size > env.budget {
-            format!("llms-full.txt is {shown} bytes, over its budget of {budget} ({place})")
-        } else {
-            format!(
-                "llms-full.txt is {shown} bytes, {} under its budget of {budget} ({place}), less \
-                 than its margin of {}",
-                thousands((env.budget - size) as u64),
-                thousands(env.margin as u64)
-            )
-        },
-        fix: format!(
-            "Shorten Learn{}, or raise the budget in a PR that says why.",
-            before.as_ref().map_or_default(|before| now.grown(before))
-        ),
-    };
-    text_budget::hold(&text, || match &before {
-        Some(before) => Was::At {
-            size: before.size as u64,
-            cap: Some(cap),
-        },
-        None => Was::NoBase,
-    })
 }
 
 /// The folders of `pages` that `llms-full.txt` leaves out: the book's
@@ -403,8 +368,15 @@ struct Written<'a> {
 }
 
 /// Writes the twins, the schemas, the topics' files and `llms.txt` into
-/// Zola's output, `public`, and checks them against it.
-fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) {
+/// Zola's output, `public`, and checks them against it, and the caps against
+/// the Learn under `learn_before`.
+fn write_site(
+    root: &Path,
+    public: &Path,
+    written: &Written,
+    learn_before: Option<&Path>,
+    out: &mut Outcome,
+) {
     let (listed, texts, facts) = (written.listed, written.texts, written.facts);
     for (page, text) in listed.iter().zip(texts) {
         let html = public.join(&page.url).join("index.html");
@@ -433,19 +405,9 @@ fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) 
             Vec::new()
         }
     };
-    let header = match fs::read_to_string(root.join(HEADER)) {
-        Ok(text) => {
-            // Its install lines, on this build's base (ticket 3562).
-            let text = text.replace("\r\n", "\n");
-            let (text, errors) = expand_at(HEADER, &text, 1, &root.join(SNIPPETS), &facts.base);
-            out.errors.extend(errors);
-            text
-        }
-        Err(e) => {
-            out.errors.push(format!("{HEADER}: {e}"));
-            String::new()
-        }
-    };
+    let (header, errors) = header(root, facts);
+    out.errors.extend(errors);
+    let released = released(public);
     let (cap, topics) = topics(root, written, out);
     let llms = llms_txt(&Listing {
         header: &header,
@@ -456,10 +418,18 @@ fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) 
         in_full: written.in_full,
         full_bytes: written.full_bytes,
         schemas,
-        released: &released(public),
+        released: &released,
     });
     out.notes.push(format!("llms.txt: {} bytes", llms.len()));
-    out.errors.extend(over_index_budget(llms.len()));
+    let before = learn_before.map(|root| Before::at(root, facts, schemas, &released));
+    let index = Weight::of_index(&llms, &header, &topics);
+    for verdict in growth::hold(&topics, cap, &index, before.as_ref()) {
+        match verdict {
+            Verdict::Error(error) => out.errors.push(error),
+            Verdict::Warning(warning) => out.warnings.push(warning),
+            Verdict::Fine => {}
+        }
+    }
     // The files an agent finds the rest by, whose links are checked: the
     // twins of the sections it lists are written above.
     let mut files = vec![
@@ -503,8 +473,20 @@ fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) 
     }
 }
 
+/// `llms.txt`'s start under `root`, its install lines on this build's base
+/// (ticket 3562), and its errors.
+fn header(root: &Path, facts: &Facts) -> (String, Vec<String>) {
+    match fs::read_to_string(root.join(HEADER)) {
+        Ok(text) => {
+            let text = text.replace("\r\n", "\n");
+            expand_at(HEADER, &text, 1, &root.join(SNIPPETS), &facts.base)
+        }
+        Err(e) => (String::new(), vec![format!("{HEADER}: {e}")]),
+    }
+}
+
 /// The topics' files of `root`'s `site/data/doc-parts.toml` and their cap,
-/// with their errors, warnings and sizes in `out`.
+/// with their errors and sizes in `out`.
 fn topics(root: &Path, written: &Written, out: &mut Outcome) -> (usize, Vec<Part>) {
     let topics = match parts::read(root) {
         Ok(topics) => topics,
@@ -513,22 +495,8 @@ fn topics(root: &Path, written: &Written, out: &mut Outcome) -> (usize, Vec<Part
             return (0, Vec::new());
         }
     };
-    let held: Vec<Held> = written
-        .in_full
-        .iter()
-        .filter(|(page, _)| !page.is_list())
-        .map(|(page, text)| Held {
-            source: page.source.strip_prefix(LEARN).unwrap_or(&page.source),
-            title: &page.title,
-            twin: format!("{}{}index.md", written.facts.base, page.url),
-            text,
-        })
-        .collect();
-    let (cut, errors) = parts::cut(&topics, &held);
+    let (cut, errors) = parts::cut(&topics, &held(written.in_full, &written.facts.base));
     out.errors.extend(errors);
-    let (errors, warnings) = parts::hold(&cut, topics.cap);
-    out.errors.extend(errors);
-    out.warnings.extend(warnings);
     for part in &cut {
         out.notes
             .push(format!("{}: {} bytes", part.file(), part.text.len()));
@@ -536,17 +504,18 @@ fn topics(root: &Path, written: &Written, out: &mut Outcome) -> (usize, Vec<Part
     (topics.cap, cut)
 }
 
-/// The error of an `llms.txt` of `bytes`, over [`INDEX_BUDGET_BYTES`].
-fn over_index_budget(bytes: usize) -> Option<String> {
-    (bytes > INDEX_BUDGET_BYTES).then(|| {
-        format!(
-            "llms.txt is {} bytes, over its budget of {} (INDEX_BUDGET_BYTES in \
-             crates/xtask/src/llms.rs): shorten site/llms-header.md, or the parts' `answers` in {}",
-            thousands(bytes as u64),
-            thousands(INDEX_BUDGET_BYTES as u64),
-            parts::FILE
-        )
-    })
+/// The pages of `in_full` that the topics hold: all but the lists' own.
+fn held<'a>(in_full: &'a [(&'a Page, String)], base: &str) -> Vec<Held<'a>> {
+    in_full
+        .iter()
+        .filter(|(page, _)| !page.is_list())
+        .map(|(page, text)| Held {
+            source: page.source.strip_prefix(LEARN).unwrap_or(&page.source),
+            title: &page.title,
+            twin: format!("{base}{}index.md", page.url),
+            text,
+        })
+        .collect()
 }
 
 /// What `llms.txt` and `llms-full.txt` say they document.

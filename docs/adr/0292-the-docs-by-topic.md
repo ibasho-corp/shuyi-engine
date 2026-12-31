@@ -3,12 +3,13 @@
 - **Status:** Accepted
 - **Date:** 2026-12-31
 - **Related tickets:** 4413 (this), 4414 (new games are sent to the topics
-  and to `shuyi docs`), 4071 and 4072 (the search), 3989 (a budget fails only
-  the PR that grew the text), 2876 (ADR-0197)
+  and to `shuyi docs`), 4071 and 4072 (the search), 3989 (ADR-0291), 2876
+  (ADR-0197)
 - **Supersedes:** ADR-0197 §2 (the margin), §3 (the budget of
   `llms-full.txt`)
 - **Amends:** ADR-0197 §1 (a page read by name has its line in its section's
-  twin, not in `llms.txt`)
+  twin, not in `llms.txt`), ADR-0291 §3 (its rule holds each topic and
+  `llms.txt`, in place of `llms-full.txt`)
 - **Governs:** `crates/xtask/src/llms.rs`, `crates/xtask/src/llms/`,
   `site/data/doc-parts.toml`, `site/llms-header.md`
 
@@ -36,9 +37,8 @@ topic can't always be whole pages.
    text `llms-full.txt` holds for its entries, under links to the whole
    pages. A link to a heading of the same page goes to the page's twin.
 3. **Each page is in exactly one part.** `cargo xtask llms` fails on a page
-   in none, an entry in two, an entry that names nothing, a cut page whose
-   start is in no part, and a part over the cap. It warns within 2 000 bytes
-   of the cap.
+   in none, an entry in two, an entry that names nothing, and a cut page
+   whose start is in no part.
 4. **Pages read one at a time are in no part:** a project's steps, the
    guides, the how-to pages, the problem codes. Their section's twin ends
    with their list, and `llms.txt` has one line for the section. So has a
@@ -47,7 +47,14 @@ topic can't always be whole pages.
    crates move to `/llms/api.md`.
 6. **Every link** of `llms.txt`, the parts, the lists and `api.md` is
    checked.
-7. **`llms-full.txt` stays, with no cap**, as a file to download and search.
+7. **A cap is held by ADR-0291's rule**, each part's and `llms.txt`'s: over
+   it, a branch that grew that file since its base fails, and any other, and
+   `main`, is warned. The base's Learn is cut by the base's list, so the
+   sizes are of the files an agent gets: a section moved to a part counts as
+   that part's growth. The error names the pages and sections that grew.
+   There is no margin under a cap: a race leaves a part a little over, with
+   `main` green, and the next PR that grows it moves or trims a section.
+8. **`llms-full.txt` stays, with no cap**, as a file to download and search.
    Each release attaches and attests it, and the site keeps each released
    version's copy.
 
@@ -55,8 +62,8 @@ topic can't always be whole pages.
 
 - An agent reads about 2 500 tokens, then one topic of at most 10 000, where
   it read 109 000.
-- A chapter that grows fails on its own topic, and moving a section to
-  another part is one line of data.
+- A chapter that grows can only fail on its own topic, and moving a section
+  to another part is one line of data.
 - A new page of Learn needs its line in the list. The error says so.
 - An agent that picks the wrong topic pays for a second one. The `answers`
   are what it picks by; 4414 tests them against real questions.

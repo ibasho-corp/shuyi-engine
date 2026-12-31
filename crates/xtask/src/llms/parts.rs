@@ -1,6 +1,6 @@
 //! The docs by topic (ticket 4413, ADR-0292): the pages `llms-full.txt`
 //! holds, cut into the parts of `site/data/doc-parts.toml`, each a file at
-//! `/llms/<id>.md` under one cap.
+//! `/llms/<id>.md` under one cap ([`super::growth`] holds them to it).
 //!
 //! An entry of a part is a page, or a page from one `##` heading on, which
 //! runs to the page's next entry in any part. So the parts together hold
@@ -15,7 +15,6 @@ use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 use serde::Deserialize;
 
 use super::{extensions, rewrite};
-use crate::context::thousands;
 
 /// The parts, from the repository's root.
 pub(super) const FILE: &str = "site/data/doc-parts.toml";
@@ -23,8 +22,6 @@ pub(super) const FILE: &str = "site/data/doc-parts.toml";
 pub(super) const DIR: &str = "llms/";
 /// The API's list of crates, in [`DIR`]: a name no part takes.
 pub(super) const API: &str = "api";
-/// How close under the cap a part may come before the command warns.
-const MARGIN_BYTES: usize = 2_000;
 
 /// `site/data/doc-parts.toml`.
 #[derive(Debug, Deserialize)]
@@ -66,6 +63,8 @@ pub(super) struct Part {
     pub(super) title: String,
     pub(super) answers: String,
     pub(super) text: String,
+    /// The bytes of each of its entries.
+    pub(super) entries: BTreeMap<String, usize>,
 }
 
 impl Part {
@@ -115,6 +114,11 @@ pub(super) fn cut(topics: &Topics, held: &[Held]) -> (Vec<Part>, Vec<String>) {
             title: row.title.clone(),
             answers: row.answers.clone(),
             text: text(row, held, &pieces),
+            entries: row
+                .pages
+                .iter()
+                .filter_map(|entry| Some((entry.clone(), pieces.get(entry)?.len())))
+                .collect(),
         })
         .collect();
     (parts, errors)
@@ -214,30 +218,6 @@ fn text(row: &Row, held: &[Held], pieces: &BTreeMap<String, String>) -> String {
         let _ = write!(out, "\n---\n\n{piece}\n");
     }
     out
-}
-
-/// Holds each of `parts` to `cap`: the errors of those over it, and the
-/// warnings of those within [`MARGIN_BYTES`] of it.
-pub(super) fn hold(parts: &[Part], cap: usize) -> (Vec<String>, Vec<String>) {
-    let (mut errors, mut warnings) = (Vec::new(), Vec::new());
-    for part in parts {
-        let bytes = part.text.len();
-        let says = |how: &str| {
-            format!(
-                "{} is {} bytes, {how} its cap of {} (`cap` in {FILE}): shorten its pages, or \
-                 move a page or a section of it to another part",
-                part.file(),
-                thousands(bytes as u64),
-                thousands(cap as u64)
-            )
-        };
-        if bytes > cap {
-            errors.push(says("over"));
-        } else if bytes + MARGIN_BYTES > cap {
-            warnings.push(says("close under"));
-        }
-    }
-    (errors, warnings)
 }
 
 /// The `##` headings of `text`, those in code and in blockquotes aside:

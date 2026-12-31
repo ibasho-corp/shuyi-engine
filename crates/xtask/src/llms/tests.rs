@@ -122,7 +122,14 @@ impl Fixture {
     }
 
     fn run_with(&self, options: &Options) -> Outcome {
-        run(&self.root, options, &Env { date: &fixed_date })
+        run(
+            &self.root,
+            options,
+            &Env {
+                date: &fixed_date,
+                learn_before: None,
+            },
+        )
     }
 
     /// On a branch from the Learn under `before`.
@@ -135,6 +142,12 @@ impl Fixture {
                 learn_before: Some(&before.root),
             },
         )
+    }
+
+    fn replace(&self, file: &str, from: &str, to: &str) {
+        let text = fs::read_to_string(self.root.join(file)).unwrap();
+        assert!(text.contains(from), "{file}: {from}");
+        put(&self.root, file, &text.replace(from, to));
     }
 
     /// Adds a part `id` that holds `pages` to the fixture's.
@@ -798,12 +811,10 @@ fn llms_txt_lists_the_released_copies_newest_first() {
     assert!(!llms.contains("None yet"));
 }
 
-/// The full file is a download, with no cap (ticket 4413): a long page's
-/// topic fails over its own.
+/// The full file is a download, with no cap (ticket 4413).
 #[test]
-fn a_full_file_over_400_000_bytes_passes_and_a_topic_over_its_cap_fails() {
+fn a_full_file_over_400_000_bytes_passes() {
     let fixture = Fixture::new("no-cap");
-    let mut pages = Vec::new();
     for n in 0..11 {
         let page = format!("long-{n}");
         put(
@@ -811,56 +822,119 @@ fn a_full_file_over_400_000_bytes_passes_and_a_topic_over_its_cap_fails() {
             &format!("site/content/learn/guide/{page}.md"),
             &format!("+++\ntitle = \"Long\"\n+++\n\n{}\n", "words ".repeat(6_200)),
         );
-        put(
-            &fixture.public,
-            &format!("learn/guide/{page}/index.html"),
-            "",
-        );
+        let html = format!("learn/guide/{page}/index.html");
+        put(&fixture.public, &html, "");
         fixture.add_part(&page, &[&format!("guide/{page}.md")]);
-        pages.push(page);
     }
     let outcome = fixture.passes();
     assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
     let size = fixture.read("llms-full.txt").len();
     assert!(size > 400_000, "{size}");
     assert!(has(
-        &noted.notes,
+        &outcome.notes,
         &format!("llms-full.txt: {size} bytes, about {} tokens", size / 4)
     ));
-    let list = fixture.root.join(parts::FILE);
-    let text = fs::read_to_string(&list).unwrap();
-    fs::write(list, text.replace("cap = 40_000", "cap = 30_000")).unwrap();
-    let outcome = fixture.run();
-    assert_eq!(outcome.errors.len(), 11, "{:?}", outcome.errors);
-    assert!(
-        outcome.errors[0].starts_with("llms/long-0.md is 37,"),
-        "{:?}",
-        outcome.errors
+}
+
+/// Two PRs that each fit put the topic `start` a byte over its cap: `main`,
+/// and a PR that adds nothing to it or adds to another topic, are warned,
+/// and a PR that adds a byte or a section to it fails (tickets 3989 and
+/// 4413).
+#[test]
+fn a_topic_over_its_cap_fails_only_the_pr_that_grew_it() {
+    let learn = "site/content/learn";
+    let capped = |name: &str, edits: &[(&str, &str, &str)]| {
+        let fixture = Fixture::new(name);
+        fixture.replace(parts::FILE, "cap = 40_000", "cap = 1_038");
+        for (file, from, to) in edits {
+            fixture.replace(file, from, to);
+        }
+        fixture
+    };
+    let (start, tips) = (
+        format!("{learn}/book/start.md"),
+        format!("{learn}/guide/tips.md"),
     );
+    let fixture = capped("topic", &[]);
+    let same = capped("topic-same", &[]);
+    let other = capped("topic-other", &[(&tips, "page short", "page")]);
+    let over = "llms/start.md is 1,039 bytes, over its cap of 1,038 (`cap` in \
+                site/data/doc-parts.toml)";
+    for left in [
+        fixture.run(),
+        fixture.run_since(&same),
+        fixture.run_since(&other),
+    ] {
+        assert!(left.errors.is_empty(), "{left:?}");
+        assert_eq!(left.warnings.len(), 1, "{left:?}");
+        assert!(left.warnings[0].starts_with(over), "{left:?}");
+    }
+    let shorter = capped("topic-shorter", &[(&start, "A garden:", "A garden")]);
+    let moved = capped(
+        "topic-moved",
+        &[
+            (parts::FILE, ", \"book/later.md\"]", "]"),
+            (
+                parts::FILE,
+                "[\"book/later.md#the-rows\"",
+                "[\"book/later.md\"",
+            ),
+        ],
+    );
+    for (before, grew) in [
+        (
+            &shorter,
+            "this branch grew site/content/learn/book/start.md by 1.",
+        ),
+        (
+            &moved,
+            "this branch grew site/content/learn/book/later.md by ",
+        ),
+    ] {
+        let outcome = fixture.run_since(before);
+        assert!(outcome.warnings.is_empty(), "{outcome:?}");
+        assert_eq!(outcome.errors.len(), 1, "{outcome:?}");
+        assert!(outcome.errors[0].starts_with(over), "{outcome:?}");
+        assert!(outcome.errors[0].contains(grew), "{outcome:?}");
+    }
+    // The branch that adds the topics is held to every cap.
+    fs::remove_file(same.root.join(parts::FILE)).unwrap();
+    let first = fixture.run_since(&same);
+    assert_eq!(first.errors.len(), 1, "{first:?}");
 }
 
 #[test]
-fn an_llms_txt_over_its_budget_fails() {
-    assert_eq!(over_index_budget(INDEX_BUDGET_BYTES), None);
+fn an_llms_txt_over_its_budget_fails_only_the_pr_that_grew_it() {
     let fixture = Fixture::new("index");
-    let size = {
-        fixture.passes();
-        fixture.read("llms.txt").len()
-    };
-    let header = fixture.root.join(HEADER);
-    let text = fs::read_to_string(&header).unwrap();
-    let pad = "a".repeat(INDEX_BUDGET_BYTES - size - 2);
-    fs::write(&header, format!("{}\n\n{pad}", text.trim_end())).unwrap();
+    let before = Fixture::new("index-before");
     fixture.passes();
+    let size = fixture.read("llms.txt").len();
+    let header = fs::read_to_string(fixture.root.join(HEADER)).unwrap();
+    let pad = |fixture: &Fixture, bytes: usize| {
+        let text = format!("{}\n\n{}", header.trim_end(), "a".repeat(bytes));
+        put(&fixture.root, HEADER, &text);
+    };
+    let fits = INDEX_BUDGET_BYTES - size - 2;
+    pad(&fixture, fits);
+    pad(&before, fits);
+    let outcome = fixture.passes();
+    assert!(outcome.warnings.is_empty(), "{outcome:?}");
     assert_eq!(fixture.read("llms.txt").len(), INDEX_BUDGET_BYTES);
-    fs::write(&header, format!("{}\n\n{pad}a", text.trim_end())).unwrap();
-    let outcome = fixture.run();
-    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
-    assert!(
-        outcome.errors[0].starts_with("llms.txt is 10,001 bytes, over its budget of 10,000"),
-        "{:?}",
-        outcome.errors
-    );
+
+    pad(&fixture, fits + 1);
+    let over = "llms.txt is 10,001 bytes, over its cap of 10,000";
+    let outcome = fixture.passes();
+    assert_eq!(outcome.warnings.len(), 1, "{outcome:?}");
+    assert!(outcome.warnings[0].starts_with(over), "{outcome:?}");
+    let grew = fixture.run_since(&before);
+    assert_eq!(grew.errors.len(), 1, "{grew:?}");
+    assert!(grew.errors[0].starts_with(over), "{grew:?}");
+    let named = "this branch grew site/llms-header.md by 1.";
+    assert!(grew.errors[0].contains(named), "{grew:?}");
+    pad(&before, fits + 1);
+    let left = fixture.run_since(&before);
+    assert!(left.errors.is_empty(), "{left:?}");
+    assert_eq!(left.warnings.len(), 1, "{left:?}");
 }
 
 /// A new page of Learn asks for its part, by the file to edit.

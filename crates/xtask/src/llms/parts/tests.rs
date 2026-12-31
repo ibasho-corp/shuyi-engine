@@ -50,6 +50,15 @@ fn a_page_is_cut_at_its_entries_in_two_parts() {
     ]);
     assert!(errors.is_empty(), "{errors:?}");
     assert_eq!(parts[0].file(), "llms/a.md");
+    let bytes: Vec<_> = parts[1].entries.iter().collect();
+    let one = "## One `thing`\n\nFirst.\n\n```md\n## The end\n```\n\n> ## The end\n\n### Below";
+    assert_eq!(
+        bytes,
+        [
+            (&"long.md#one-thing".to_owned(), &one.len()),
+            (&"short.md".to_owned(), &"# Short".len())
+        ]
+    );
     assert_eq!(
         parts[0].text,
         "# T a\n\n- [Long](https://a.invalid/long.md/index.md): some of its sections; the link is \
@@ -110,34 +119,6 @@ fn a_part_s_id_is_a_file_name_of_its_own() {
     }
     let e = error(&[("a", pages), ("a", &[])]);
     assert!(e.starts_with("the part `a` needs an id"), "{e}");
-}
-
-#[test]
-fn a_part_near_its_cap_warns_and_over_it_fails() {
-    let part = |bytes: usize| Part {
-        id: "a".to_owned(),
-        title: String::new(),
-        answers: String::new(),
-        text: "a".repeat(bytes),
-    };
-    let cap = 5_000;
-    assert_eq!(hold(&[part(3_000)], cap), (vec![], vec![]));
-    for bytes in [3_001, 5_000] {
-        let (errors, warnings) = hold(&[part(bytes)], cap);
-        assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(warnings.len(), 1, "{bytes}");
-        assert!(
-            warnings[0].contains("bytes, close under its cap of 5,000"),
-            "{warnings:?}"
-        );
-    }
-    let (errors, warnings) = hold(&[part(5_001)], cap);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(errors.len(), 1);
-    assert!(
-        errors[0].starts_with("llms/a.md is 5,001 bytes, over its cap of 5,000"),
-        "{errors:?}"
-    );
 }
 
 #[test]

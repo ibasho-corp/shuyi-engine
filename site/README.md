@@ -737,14 +737,15 @@ the shape of <https://llmstxt.org/>:
   one at a time, the contract, the change feed, the API, the released
   versions' copies (`fetch-released-docs.sh` takes them from the GitHub
   Releases) and the optional reading. An agent reads it first and whole, so
-  it fails above `INDEX_BUDGET_BYTES`, 10 000 bytes;
+  its cap is `INDEX_BUDGET_BYTES`, 10 000 bytes;
 - `llms/<id>.md`: Learn by topic (ticket 4413,
   [ADR-0292](../docs/adr/0292-the-docs-by-topic.md)), a file for each part
   of [`data/doc-parts.toml`](data/doc-parts.toml), whose header says how a
   part names a page or a page's sections. **A new page of Learn joins a part
-  there**, or the tool fails, naming the file. A part over the file's `cap`
-  fails, and one within 2 000 bytes of it warns: shorten its pages, or move
-  a page or a section to another part;
+  there**, or the tool fails, naming the file. A PR that grows a part, or
+  `llms.txt`, past its cap fails, naming what it grew; any other PR and
+  `main` are warned (ADR-0291). Shorten its pages, or move a page or a
+  section to another part;
 - the lists: the twin of a project's own page, the guides', the how-to
   pages' and the problem codes' ends with a line for each of its pages,
   which are in no topic, as each is read on its own;
