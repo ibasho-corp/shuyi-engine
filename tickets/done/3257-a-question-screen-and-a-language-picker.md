@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3257 — A question screen and a language list
@@ -106,22 +106,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `QuestionScreen::new("q.key", [(true, "yes"), (false, "no")])`:
+- [x] `QuestionScreen::new("q.key", [(true, "yes"), (false, "no")])`:
       Confirm on `No` pops with `false`; Cancel pops with nothing; with
       `.without_cancel()` Cancel does nothing.
-- [ ] `LanguageScreen` lists the source and both packs by their own
+- [x] `LanguageScreen` lists the source and both packs by their own
       names, the machine-made one with its note, focused on the one in
       use; picking one saves it and pops.
-- [ ] `OptionRow::language()` shows the same note.
-- [ ] `LanguageScreen` with a help key shows its text under the list, and
+- [x] `OptionRow::language()` shows the same note.
+- [x] `LanguageScreen` with a help key shows its text under the list, and
       with `.painted_by` the game's painter gets its view; without either it
       shows as before.
-- [ ] `asks` is false once a language is saved, with no pack, and with the
+- [x] `asks` is false once a language is saved, with no pack, and with the
       debug language alone, debug tools on.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -131,4 +131,28 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`QuestionScreen` and `LanguageScreen` with `language::asks` are in
+`shuyi-ui`'s `screens`, and `OptionRow::language()` shows a machine-made
+pack's note.
+
+Deviations:
+
+- The screen is `QuestionScreen<G, T>`, not `QuestionScreen<T>`: its
+  painter takes `Ctx<G>`, as `ProfilesScreen`'s does.
+- `LanguageScreen` shows a `QuestionView` and paints with
+  `question::glyph::paint`: it has no view or skin of its own.
+- The note is added only when the game's source text has
+  `language.machine_note`, so a game without the key shows the names
+  alone rather than the key's name.
+- The answers' labels are text keys put in the language by the painter.
+- The question and its box are centred; the game's sat at row 10.
+
+Behaviour: shuyi-ui: `OptionRow::language()` shows a machine-made pack's `language.machine_note` after its name, when the game's text has that key; a debug language marked `Machine` is marked too.
+
+Book: the chapter's *The engine's own screens and widgets* names both screens; some words cut there to stay under the page's cap.
+
+Game: game#1418
+
+Follow-ups: 4648
+
+Coordinated: no messages sent (the conductor's brief said to send none to other runs); 4132 edits the same book chapter and skill, and only waits for its merge.

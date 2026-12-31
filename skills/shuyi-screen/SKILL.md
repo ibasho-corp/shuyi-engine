@@ -326,6 +326,16 @@ Before writing one, look for it in the engine:
   A `BasicGame` offers one size.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
+- **One question, full screen** (`shuyi::ui::screens::question`):
+  `QuestionScreen::new("q.key", [(true, "yes.key"), (false, "no.key")])`
+  pops with the answer picked (`ScreenResult::take`), Cancel with
+  nothing (`.without_cancel()` turns it off); `.with_help(key)`,
+  `.focused_on(&value)`. **Which language** (`screens::language`): at
+  the game's start, push `LanguageScreen::new(ctx)` if
+  `language::asks(ctx)`; it saves `settings.language` and pops. A pack
+  with `made_by: Machine` is named with its `language.machine_note` text
+  (a key in `files/en.ron`), as in `OptionRow::language()`. Both take
+  `.painted_by(paint)` for a look of the game's.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
