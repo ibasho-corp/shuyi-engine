@@ -285,6 +285,7 @@ The standard ones, in `Formats::standard()`:
 | target profile | `target::TargetProfile` | `target::TargetRon` | `target-ron` | `ron` | none | 4 MiB |
 | dialogue | `dialogue::DialogueFile` (a file's scenes and story variables) | `dialogue::Dlg` | `dlg` | `dlg` | none | 4 MiB |
 | atlas | `atlas::Atlas` (pages and a table of sprites) | `atlas::AtlasRon` (an `atlas.ron`: every image of a folder, packed) | `atlas` | `ron` | none | 4 MiB |
+| atlas | `atlas::Atlas` | `atlas::SheetRon` (a `sheet.ron`: one sheet cut into named cells or rectangles; found by its file name) | `sheet.ron` | none | none | 4 MiB |
 | animation set | `anim::AnimationSet` (a picture and its clips by name) | `anim::AnimationSetRon` | `animation-set` | `ron` | none | 4 MiB |
 
 A music track's format is its sound's, read through `audio::Track<F>`

@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -118,6 +118,10 @@ None.
   the image.
 - Fuzz-style: the format's decode on arbitrary bytes (ADR-0007).
 - Golden: the fixture's `state_hash`.
+
+## Progress
+
+- Steps 2-5 written: sheet format, name rule, golden row, fuzz path, `recursive`, set names, import, docs. Assets tests and clippy pass. Next: cli tests, gates, notes, PR.
 
 ## Completion notes
 

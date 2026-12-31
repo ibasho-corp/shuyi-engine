@@ -391,6 +391,12 @@ error (`SH3025`). Blender is the one `shuyi.ron`'s `blender:` names, else the on
 `.glb` is checked for glTF 2.0 for now: loading it as meshes comes with the engine's 3D
 slice.
 
+## A sheet of pictures
+
+A `sheet.ron` beside a sheet of equal cells names them: `(image: "sheet.png", cell: (16, 16),
+names: ["sword", "shield"])` reads as an atlas of `icons/sword` and `icons/shield`, and an
+`atlas.ron` over the folder packs them with its other pictures.
+
 ## Layers
 
 A bundle is **layers** read in order: a file comes from the first layer that has it. So

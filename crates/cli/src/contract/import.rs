@@ -26,6 +26,7 @@ use shuyi_assets::dialogue::{
     self, DialogueFile, Directive, NoDirective, ParsedScene, Scene, parse_dlg_file, print_scene,
     remove_scene, write_scene,
 };
+use shuyi_assets::atlas::Atlas;
 use shuyi_assets::font::{FontAtlasDef, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Formats};
 use shuyi_assets::grid_map::{GridMap, MapFeature, MapFormat, MapText};
@@ -556,6 +557,20 @@ impl Importers {
                     )
                 },
                 crate::text_font::font_ron,
+            )
+            .kind_with_text::<Atlas>(
+                |a| {
+                    let names: Vec<&str> = a.sprites().map(|(name, _)| name).collect();
+                    format!(
+                        "{}: {}",
+                        count(names.len(), "picture", "pictures"),
+                        names.join(", ")
+                    )
+                },
+                |a| {
+                    let names: Vec<&str> = a.sprites().map(|(name, _)| name).collect();
+                    names.join("\n") + "\n"
+                },
             )
             .kind::<PaletteDef>(|p| count(p.colors.len(), "color", "colors"))
             .kind::<Lighting>(|l| count(l.lights.len(), "light", "lights"))
