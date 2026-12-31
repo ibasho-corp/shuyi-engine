@@ -266,16 +266,29 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
     /// by `own`; or every problem of every file at once, each naming its
     /// file. The audio manifest is [`AUDIO_RON`]'s, checked with its sound
     /// files, or empty if the bundle has none. Its languages are its
-    /// English and the packs in [`LANG_DIR`].
+    /// English and the packs in [`LANG_DIR`]. It reads with
+    /// [`formats`](Self::formats).
     pub fn load(
         bundle: Bundle,
         console: ConsoleSpec,
         own: Own<T>,
     ) -> Result<Self, Vec<ContentError>> {
-        Self::load_in(bundle, console, own, SourceLang::default())
+        Self::load_with(bundle, console, own, Self::formats())
     }
 
-    /// As [`load`](Self::load), for a game written in `source`:
+    /// As [`load`](Self::load), reading with `formats`, which the data keeps
+    /// to [`reload`](Self::reload) with: [`formats`](Self::formats) with a
+    /// game's or a module's own added, as `BasicGame::format_set` gives it.
+    pub fn load_with(
+        bundle: Bundle,
+        console: ConsoleSpec,
+        own: Own<T>,
+        formats: Formats,
+    ) -> Result<Self, Vec<ContentError>> {
+        Self::load_in(bundle, console, own, formats, SourceLang::default())
+    }
+
+    /// As [`load_with`](Self::load_with), for a game written in `source`:
     /// [`ENGLISH_RON`] is in that language, which a language menu names and
     /// which has no folder in [`LANG_DIR`]; English may have one.
     /// `BasicGame::written_in` says it for a game on the short path.
@@ -283,9 +296,9 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
         bundle: Bundle,
         console: ConsoleSpec,
         own: Own<T>,
+        formats: Formats,
         source: SourceLang,
     ) -> Result<Self, Vec<ContentError>> {
-        let formats = Self::formats();
         let mut errors = Vec::new();
         let mut reads = Reads::default();
         // First, as the languages' widths are its; its problems keep their
@@ -409,7 +422,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicData<A, T> {
         if lang {
             let source = self.lang.source_lang().clone();
             let font = Some(&self.font);
-            let decoded = recorded(|| read_languages::<A>(&formats, bundle, source, font));
+            let decoded = recorded(|| read_languages::<A>(formats, bundle, source, font));
             let reload = reload_with(&mut self.reads.lang, decoded, |lang| self.lang = lang);
             reloads.push((ENGLISH_RON, reload));
         }

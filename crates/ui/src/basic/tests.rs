@@ -633,7 +633,7 @@ fn a_game_written_in_another_language_names_it_and_may_have_english() {
         ),
         ("lang/en/ui.ron", b"[]"),
     ]);
-    let load = |source| Data::load_in(disk(&files), CONSOLE, NO_OWN, source);
+    let load = |source| Data::load_in(disk(&files), CONSOLE, NO_OWN, Data::formats(), source);
     let mut data = load(french.clone()).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(data.lang().source_lang(), &french);
     assert!(data.lang().pack(&code("en")).is_some());

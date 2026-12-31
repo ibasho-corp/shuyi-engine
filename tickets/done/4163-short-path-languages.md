@@ -173,8 +173,9 @@ by `check` and `lang-status`.
 - `shuyi_assets::lang::from_bundle` reads the source once and every pack under
   a folder, from their text or their baked form. Beside it: `EnglishRon`,
   `LangPackRon::unlimited` and `::source_file`, `pack_files`, `is_text_file`.
-- `shuyi_ui`: `basic::LANG_DIR`, `BasicData::load_in` and
-  `Ctx::refresh_languages`, which `BasicReload` calls.
+- `shuyi_ui`: `basic::LANG_DIR`, `BasicData::load_in` (3811's `load_with` with
+  the source language, which `load_with` calls) and `Ctx::refresh_languages`,
+  which `BasicReload` calls.
 - `shuyi_platform`: `BasicGame::written_in`, and the packs in
   `BasicGame::bake`.
 - `crates/cli/tests/it/languages.rs` makes a game with `shuyi new`'s own code
@@ -188,6 +189,8 @@ by `check` and `lang-status`.
 - 2558's `BasicTools::importers`, merged first, read `en.ron` as plain RON: it
   reads it with `EnglishRon` now, so `import` and `patch` refuse the message the
   game refuses.
+- The languages are read with the engine's formats, whatever `BasicGame::formats`
+  (3811) adds: its doc says so.
 - A pack's `dialogue/*.ron` isn't checked on the short path: `BasicData` has no
   data text to check it against, so `.dlg` lines stay as written. The
   `shuyi-dialogue` skill says so.
@@ -198,23 +201,18 @@ by `check` and `lang-status`.
   paragraphs lose words said elsewhere.
 - No ADR: this follows ADR-0036 (the short path's parts) and ADR-0007.
 
-**For the merges with two finished branches**, read and not built. None has this ticket's code.
+**For the merge with 4162 (#1213)**, read and not built:
 
 - 4162 (#1213) gives `BasicData`, `BasicGame` and `BasicTools` a settings type
   `P`. Git conflicts in `crates/ui/src/basic.rs`, `crates/platform/src/basic.rs`
   and `docs/formats.md`. Keep its `P` and its themes and fonts, and from here:
-  `load` calling `load_in`, `read_languages` in place of its `read_english` and
+  `load_in` with the caller's formats, `read_languages` in place of its `read_english` and
   both `Lang::new(…, BTreeMap::new())`, the font read before the languages,
   `BasicData::<A, T, P>::bake` with the packs folded in, `written_in`, and
   `ENGLISH_RON => ctx.refresh_languages()` in `BasicReload`. Its list of the
   parts that grow in *When a game outgrows the short path* needs no line for
   languages: the page has *Add a language*. The page's word cap has 2 words
   left here: the merge has to cut some.
-- 3811 (#1224) conflicts in `crates/ui/src/basic.rs` and
-  `crates/platform/src/basic.rs`: its `load_with` takes the game's formats as
-  `load_in` takes the language it is written in, and `BasicGame::data` has to
-  hand over both. Make one body with the two, `load`, `load_in` and `load_with`
-  calling it; `reload` reads the languages with its kept formats.
 
 Size: 1,587 counted lines, the reader, its use and their tests are one change: a
 part alone would bake packs no game reads, or read packs no release bakes.
@@ -229,7 +227,7 @@ the game isn't on `BasicData`.
 
 No break.
 Nick input: None.
-Coordinated: 3811 (it owns `load_with` and the kept formats in `ui/src/basic.rs`; whoever lands second joins `load_in` and it, as above)
+Coordinated: 3811 (it owns `load_with` and the kept formats in `ui/src/basic.rs`; it merged first, and `load_in` takes both)
 Coordinated: 3848, 3852 (`docs/formats.md`), 2323 (`skills/shuyi-screen/SKILL.md`): whoever lands second keeps both
 Coordinated: 3345, 3447, 4185 told, no overlap answered
 Follow-ups: 4747 (CI: a reuse hides failed mutants, found on this pull request)
