@@ -177,6 +177,8 @@
     "profile.help.none": "{Cursor} move · {Cancel} back",
     "profile.help.actions": "{Cursor} move · {Confirm} select · {Cancel} back",
     "profile.help.question": "{Cursor} choose · {Confirm} pick · {Cancel} back",
+    "count.done": "Done",
+    "count.cancel": "Cancel",
     "profile.help.export": "export",
     "profile.help.import": "import",
     "profile.help.open_folder": "folder",

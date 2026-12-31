@@ -35,7 +35,10 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
                                         what was pressed between two of the
                                         game's frames is lost or out of
                                         order, when a resize waits for the
-                                        next due frame, or when a wasm
+                                        next due frame, when the game at
+                                        rest (ticket 3345) runs or paints
+                                        more than 20 frames a second or
+                                        a key doesn't wake it, or when a wasm
                                         without the export doesn't run
     check.py frame <dir>                the page inside another site's frame
                                         (ticket 3505): fails when a key
@@ -951,7 +954,9 @@ def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
             if not why:
                 page.evaluate("(exported) => shuyiDue.watch(exported)", exported)
                 page.mouse.move(*DUE_POINTER)
-                step(page, 60)
+                # Under the 60 of the game's frames it rests after, with the
+                # case's own.
+                step(page, 40)
                 why = case(page)
                 (out / f"{name}.png").write_bytes(base64.b64decode(picture(page).partition(",")[2]))
             (out / f"{name}.txt").write_text(record.text(), encoding="utf-8", newline="\n")
@@ -985,6 +990,7 @@ def due(browser: Browser, folder: Path, seconds: float, out: Path) -> list[str]:
         opened("cadence", cadence)
         if failures:
             return failures
+        opened("resting", resting)
         opened("resize", resized)
         opened("no-export", every_frame, exported=False)
         # Between two of the game's frames come two of the browser's: the
@@ -1034,6 +1040,35 @@ def cadence(page: Page) -> list[str]:
         failures.append(f"{len(early)} frames painted with the game not due: {early[0]} draw calls and clears in the first")
     if any(frame["ran"] and not frame["paints"] for frame in frames):
         failures.append("a frame that ran the game painted nothing")
+    return failures
+
+
+def resting(page: Page) -> list[str]:
+    """Why the title, left alone, doesn't rest at 20 frames a second until a key, if it doesn't."""
+    step(page, 150)
+    frames = step(page, 60)
+    ran = [index for index, frame in enumerate(frames) if frame["ran"]]
+    failures = []
+    if not ran or ran[0] > 2 or ran != list(range(ran[0], 60, 3)):
+        failures.append(f"{len(ran)} of 60 frames ran the game at rest, not one in three")
+    early = [frame["paints"] for frame in frames if not frame["ran"] and frame["paints"]]
+    if early:
+        failures.append(f"{len(early)} frames painted with the resting game not due")
+    if any(frame["ran"] and not frame["paints"] for frame in frames):
+        failures.append("a frame that ran the resting game painted nothing")
+    before = picture(page)
+    page.keyboard.press("ArrowDown")
+    # The rest's next frame reads the key, and the one after it is due at once.
+    woken = [bool(frame["ran"]) for frame in step(page, 33)]
+    first = woken.index(True) if True in woken else len(woken)
+    if first > 2 or not all(woken[first:first + 2]):
+        failures.append("the frame after a key pressed at rest waited for the rest's rate")
+    # Then the player's cap of 30 holds.
+    after = woken[first + 2:]
+    if not after or any(a == b for a, b in zip(after, after[1:])):
+        failures.append(f"{sum(woken)} of 33 frames ran after a key pressed at rest, not every other one")
+    if picture(page) == before:
+        failures.append("a key pressed at rest changed nothing")
     return failures
 
 

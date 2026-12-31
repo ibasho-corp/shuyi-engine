@@ -144,6 +144,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     pause_over: Option<&'static str>,
     /// Whether it takes a controller.
     controller: bool,
+    /// Whether it takes a pointer.
+    pointer: bool,
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -201,6 +203,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             on_system: None,
             pause_over: None,
             controller: true,
+            pointer: true,
         }
     }
 
@@ -265,6 +268,19 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     #[must_use]
     pub fn no_controller(mut self) -> Self {
         self.controller = false;
+        self
+    }
+
+    /// The same game, taking no pointer: one played with keys or a
+    /// controller alone ([`GameData::takes_pointer`], which its data then
+    /// answers `false`). A click, the wheel and the other mouse buttons do
+    /// nothing in it and no hand is shown. `shuyi check --target` refuses it
+    /// a touch-screen target with neither a keyboard nor a table of buttons.
+    ///
+    /// [`GameData::takes_pointer`]: shuyi_ui::GameData::takes_pointer
+    #[must_use]
+    pub fn no_pointer(mut self) -> Self {
+        self.pointer = false;
         self
     }
 
@@ -390,10 +406,15 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         }
         let data = BasicData::load(self.bundle(), self.console, self.own)?;
         let data = data.scale(self.scale_mode());
-        Ok(if self.controller {
+        let data = if self.controller {
             data
         } else {
             data.no_controller()
+        };
+        Ok(if self.pointer {
+            data
+        } else {
+            data.no_pointer()
         })
     }
 

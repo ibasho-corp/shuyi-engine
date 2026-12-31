@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "detect_recipient": {
-      "description": "A file to read a recipient's marks in, from the game's folder: a\npackage (zip, `tar.gz` or folder), a program, a pack or a picture. It\nbuilds nothing and takes no other field.",
+      "description": "A package (zip, `tar.gz` or folder), program, pack or picture, from\nthe game's folder, to read a recipient's marks in. It builds nothing\nand takes no other field.",
       "type": [
         "string",
         "null"
@@ -38,7 +38,7 @@
       "type": "boolean"
     },
     "recipient": {
-      "description": "With `release`, the recipient a closed build's copy is made for: an\nid of 1 to 64 letters, digits, `.`, `_` and `-`. The package is made,\nthen the copy, marked with the recipient's code, in\n`dist/recipients/<id>/<target>`.",
+      "description": "With `release`, the recipient a closed build's copy is made for: an\nid of 1 to 64 letters, digits, `.`, `_` and `-`. The marked copy\nis made after the package, in\n`dist/recipients/<id>/<target>`.",
       "type": [
         "string",
         "null"

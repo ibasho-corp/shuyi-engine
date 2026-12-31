@@ -57,8 +57,10 @@ fn a_game_takes_a_controller_until_it_says_it_takes_none() {
     assert!(data.takes_controller());
     let keys_only = data.no_controller();
     assert!(!keys_only.takes_controller());
+    assert!(keys_only.takes_pointer());
     // Nothing else of the game changes with it.
     assert_eq!(keys_only.console(), CONSOLE);
+    assert!(!keys_only.no_pointer().takes_pointer());
 }
 
 #[test]

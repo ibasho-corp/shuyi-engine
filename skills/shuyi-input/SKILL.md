@@ -286,6 +286,15 @@ A screen of the game's own that shows controller help asks
 `ctx.shows_controller()`: `false` only for such a game on a target with
 a keyboard.
 
+## A game that takes no pointer
+
+A game played with keys or a controller alone says `.no_pointer()` on its
+`BasicGame`, or `fn takes_pointer(&self) -> bool { false }` in its own
+`GameData`. A click of any button, the wheel and the pointer's moves then
+never reach the game: no wait for a key ends, nothing is picked and no hand
+shows. `check --target` fails a touch-screen target with neither a keyboard
+nor a table of buttons.
+
 ## Tests
 
 - A screen's unit tests feed it a `FrameInput` of actions

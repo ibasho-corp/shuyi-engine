@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2578 — `shuyi skills [--check]`
@@ -134,25 +134,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a game made by `shuyi new`, `shuyi skills --check` passes; after
+- [x] On a game made by `shuyi new`, `shuyi skills --check` passes; after
       editing a pack file, adding a file to a pack skill, deleting one, or
       adding `.claude/skills/shuyi-gone/`, it fails naming each.
-- [ ] `shuyi skills` then makes `--check` pass, and leaves a game's own
+- [x] `shuyi skills` then makes `--check` pass, and leaves a game's own
       `.claude/skills/write-ticket/` byte for byte.
-- [ ] A game made by `shuyi new --no-examples` passes `--check`; after
+- [x] A game made by `shuyi new --no-examples` passes `--check`; after
       `shuyi skills` it still has no example file and still passes; and
       it passes after `shuyi add` copied a module's skill into it.
-- [ ] A game made by `shuyi new`, with the examples and without, has the
+- [x] A game made by `shuyi new`, with the examples and without, has the
       step in its CI, and the step's command passes on it and fails after
       one `shuyi-*` file is edited (the template's own test).
-- [ ] The completion notes say, for Wurmvor Idle, that its ticket 0109 is
+- [x] The completion notes say, for Wurmvor Idle, that its ticket 0109 is
       now one CI step.
-- [ ] A module's skill is written only when the module is on or its
+- [x] A module's skill is written only when the module is on or its
       folder is already there.
-- [ ] A file with `\r\n` endings and the pack's `\n` bytes is no
+- [x] A file with `\r\n` endings and the pack's `\n` bytes is no
       difference.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -166,5 +166,31 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done: `shuyi skills` writes a game's `.claude/skills/shuyi-*` from the
+pack this `shuyi` embeds, and `skills --check` names each difference
+(`crates/cli/src/skills/install.rs`: `wanted`, `problems`, `write`). A
+new game's CI runs the check, its `AGENTS.md` says to run `shuyi skills`
+after the engine moves, and the engine's demo games run the check in CI.
+
+Wurmvor Idle: its ticket 0109 is now one CI step,
+`cargo shuyi skills --check`.
+
+Deviations:
+
+- `shuyi new` changed, which **Out** excluded: it now copies the skill of
+  each module it turns on (`online` = `lockstep`, a roguelike's
+  `shuyi-procgen`), as `shuyi add` does. Without it a fresh game with a
+  module on failed the check in its own CI: the skill the game wants was
+  missing.
+- `skills --check` on a game with no `.claude/skills/` says so and exits
+  0, as `skills` does: the ticket said it for `skills` alone.
+- `contract::paths`' list of the places that remove a folder gained
+  `skills/install.rs`.
+
+Follow-ups: none
+Templates: none, the composer copies one more skill; no rule of a template changes
+Game: game#1224
+Behaviour: shuyi-cli: `shuyi new` copies the skill of each module it turns on into the game's `.claude/skills/`; a new game's CI runs `cargo shuyi skills --check`
+Coordinated: told 2110, 2119, 2245, 2287, 2371, 2438 and 3345 before the first edit
+Coordinated: 2110 (it lands first; this branch merges `main` after it and writes `plans.golden` again)
+Coordinated: 3043 (`ci.yml`: 3043 changes the web-render job, this one line of the template job)

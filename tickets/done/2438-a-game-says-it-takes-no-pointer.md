@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 2438 — A game says it takes no pointer: clicks then do nothing, end no 'press any key', and show no hand
@@ -80,14 +80,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With `no_pointer()`, a left, right and middle click on a "press any key" screen each leave it waiting, and a key ends it.
-- [ ] With `no_pointer()`, a click on an engine menu's row picks nothing, and no frame asks for the hand.
-- [ ] Without the statement every existing test and snapshot passes unchanged.
-- [ ] `check --target` on a touch-only target fails for such a game, by the new rule, and passes on the desktop.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] With `no_pointer()`, a left, right and middle click on a "press any key" screen each leave it waiting, and a key ends it.
+- [x] With `no_pointer()`, a click on an engine menu's row picks nothing, and no frame asks for the hand.
+- [x] Without the statement every existing test and snapshot passes unchanged.
+- [x] `check --target` on a touch-only target fails for such a game, by the new rule, and passes on the desktop.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -96,6 +96,19 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `GameData::takes_pointer`, `BasicData::no_pointer` and
+  `BasicGame::no_pointer`. `Game` filters the pointer's events at the
+  start of a frame's update, mouse-button keys included.
+- `GameControls::with_pointer(false)` and `FitRule::TouchOnly`: a
+  touch screen with no keyboard and no table of buttons. No problem code
+  of its own (ADR-0288). A game that takes no controller either is still
+  refused by `NoKeyboard` first.
+- The engine's screens draw no mark that only the pointer uses, so no
+  screen changed.
+- The ADR notes are a new ADR, 0288: an accepted ADR isn't edited.
+- 2432 is open, so it adds the refusal of a game that says both.
+- Guides: none changed, no direction, module or move is added.
+- A hit area is still recorded in such a game; nothing reads it.
+
+
+Follow-ups: none

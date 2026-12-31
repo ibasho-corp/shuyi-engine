@@ -2,7 +2,7 @@
 id: "4801"
 title: "The Playdate export works with cargo's target folder on another drive, and a stopped audio bake never leaves a cut track for the next export"
 type: bug
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
@@ -14,6 +14,8 @@ touches: ["crates/cli/src/export/playdate.rs", "crates/cli/src/export/playdate/a
 ---
 
 # 4801 — The Playdate export's moves and its audio cache
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

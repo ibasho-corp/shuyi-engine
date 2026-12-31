@@ -136,7 +136,7 @@ pub mod prelude {
     pub use shuyi_ui::module::{Hook, Install, Module};
     pub use shuyi_ui::screens::print_centered;
     // The overlays over a run most games show (ticket 3275).
-    pub use shuyi_ui::frame_cap::FrameCap;
+    pub use shuyi_ui::frame_cap::{FrameCap, Rest};
     pub use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
     pub use shuyi_ui::settings::Background;
     pub use shuyi_ui::{

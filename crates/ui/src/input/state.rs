@@ -472,6 +472,12 @@ impl<A: ActionSet> InputState<A> {
         self.held.iter().any(|h| h.action == action)
     }
 
+    /// Whether any bound key or button is held, or a chord button that holds
+    /// back its action.
+    pub(crate) fn holds_any(&self) -> bool {
+        !(self.held.is_empty() && self.waiting.is_empty())
+    }
+
     /// The last [`update`](Self::update)'s actions from presses, in order,
     /// without its key repeats: what a fixed step reads
     /// ([`TickDriver`](crate::tick::TickDriver)). An action pressed again

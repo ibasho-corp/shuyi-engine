@@ -182,7 +182,7 @@ impl SceneInput {
 // (ADR-0039).
 #[non_exhaustive]
 pub struct StartInput {
-    /// The game's folder (the one holding its `shuyi.ron`, or one below
+    /// The game's folder (its `shuyi.ron`'s, or one below
     /// it), from the session's folder; the session folder's own project
     /// if none. Not needed with `link`.
     pub project: Option<String>,
@@ -192,10 +192,9 @@ pub struct StartInput {
     /// A debug build already running in its window, to attach the session
     /// to over the live link instead of starting the game headless.
     pub link: Option<StartLink>,
-    /// A session record to start from, as `run`'s: played to its end, or
-    /// the first frame this build plays differently (`ok` false, the game
-    /// kept on that frame), and `step`, `scene` and `frame_png` go on from
-    /// there; `reset` plays it again. No start options with it.
+    /// A session record to start from, as `run`'s: `step`, `scene` and
+    /// `frame_png` go on from its end, or from the first frame this build
+    /// plays differently (`ok` false); `reset` plays it again. No start options with it.
     pub session: Option<SessionInput>,
 }
 
@@ -622,9 +621,9 @@ pub struct FramePngInput {
     /// With `count` above 1, the seconds between two frames, in whole
     /// frames of 1/60 s.
     pub every: Option<f32>,
-    /// How many frames to paint, 1 to 64, the first now: the session runs
-    /// `every` idle frames between two, and stays after the last. More
-    /// than 1 answers one sheet of them, each labelled with its time.
+    /// How many frames to paint, 1 to 64, the first now, with `every` idle
+    /// frames between two: the session stays after the last. More than 1
+    /// answers one sheet of them, each labelled with its time.
     pub count: Option<u32>,
     /// The sheet's cells in a row, 1 to `count`; as square as it can be
     /// if none.
