@@ -86,9 +86,11 @@ impl Drop for Thread {
 /// `bytes` of the file `file` decoded, unless told to `stop` first.
 fn decode(file: &str, bytes: Bytes, stop: &AtomicBool) -> Option<Decoded> {
     let stop = || stop.load(Ordering::Acquire);
+    if stop() {
+        return None;
+    }
     match Decoding::new(file, bytes) {
-        Ok(mut decoding) if !stop() => decoding.run(stop),
-        Ok(_) => None,
+        Ok(mut decoding) => decoding.run(stop),
         Err(why) => Some(Err(why)),
     }
 }

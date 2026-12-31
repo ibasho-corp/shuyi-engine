@@ -621,10 +621,11 @@ with [`tools/web-check/check.py`](../../../tools/web-check/check.py)
 every console message, page error and failed request (a status of 400 or
 more, `/favicon.ico` aside). In order:
 
-1. `check.py fixtures`: the six pages in `tools/web-check/fixtures/`
+1. `check.py fixtures`: the seven pages in `tools/web-check/fixtures/`
    must fail, naming a console error, a missing `.wasm`, a canvas of
    one colour, a right click that opens the browser's menu, frames that go
-   black after the first picture and a sound the browser never answers about.
+   black after the first picture, a sound the browser never answers about and
+   a long gap between two frames.
 2. `check.py js-tests crates/cli/web` (ticket 3598): the shell's JS tests,
    [`tools/web-check/js-tests/index.html`](../../../tools/web-check/js-tests/index.html),
    served at `/js-tests/` beside this folder's files. The page loads each
@@ -647,8 +648,7 @@ more, `/favicon.ico` aside). In order:
    cancels them, as the game binds those buttons (ticket 2415,
    [ADR-0213](../../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)).
    It fails too while the browser hasn't answered about a sound it was asked
-   to decode, 20 seconds after that: a game that waits for the answer shows
-   its last picture and steps nothing.
+   to decode, 20 seconds after that: such a sound never plays.
    With `--no-black` it also reads the canvas after each frame that painted
    it, and fails on one of a single colour in the three seconds after the
    first picture, or in the first ten such frames if they take longer
@@ -691,6 +691,10 @@ more, `/favicon.ico` aside). In order:
    and comes back, with the browser's own events made by hand: the game
    must hear `Suspend` before each event returns, and `Resume` once after.
    A copy whose plugin runs no frame must fail.
+9. `check.py boot --max-gap 100` on Snake with 40 made sound files, six of
+   them 40 s long (`tools/web-check/many_sounds.py`, ticket 4634): the game
+   runs while they load, so no more than 100 ms may lie between two frames
+   after the first. The step's log has the longest gap.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))
