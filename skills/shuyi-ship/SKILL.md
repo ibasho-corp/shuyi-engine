@@ -135,9 +135,9 @@ Ship only what `check --target` passes.
      ),
      ```
 
-     `music` and `voice` name folders of `.ogg` tracks and voice clips
-     copied beside the page (a `beside` one first), and `features` the package's features a
-     `--<feature>` flag turns on;
+     `music` and `voice` name folders of `.ogg` files copied beside
+     the page (a `beside` one first), and `features` the package's
+     features a `--<feature>` flag turns on;
    - `crates/game/build.rs`, so the binary links with the page's JS
      plugins (storage, controllers), which the page gives it:
 
