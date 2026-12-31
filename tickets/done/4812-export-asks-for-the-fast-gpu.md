@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4812 — A game's export says whether a laptop runs it on the fast graphics chip, and by default it doesn't ask
@@ -92,20 +92,21 @@ names each object the export links).
 
 ## Acceptance criteria
 
-- [ ] The exported Windows program of a project that says `fast` has both
+- [x] The exported Windows program of a project that says `fast` has both
       names in its export table, each pointing at a 32-bit 1: read from the
       file by the test, in a release build, with the GNU linker and with
       lld.
-- [ ] A project that says nothing exports a program with neither name, and
+- [x] A project that says nothing exports a program with neither name, and
       a Linux entry equal to today's.
-- [ ] `desktop-file-validate` passes on the entry with the new line.
-- [ ] An unknown value is an error with its place in `shuyi.ron`.
-- [ ] If a laptop with two chips is at hand, the notes say which one ran
-      each build; if not, they say that nobody tried it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `desktop-file-validate` passes on the entry with the new line.
+- [x] An unknown value is an error with its place in `shuyi.ron`.
+- [ ] ~~If a laptop with two chips is at hand, the notes say which one ran
+      each build~~ (not done: dropped, nobody tried it: the run that built
+      this opens no window, and the steps for a person are in the notes)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5). (It adds none.)
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -114,16 +115,40 @@ names each object the export links).
 - Integration: the export table of a real exported program, in CI's
   `export` job.
 
-## Progress
-
-- Steps 1-4: `export.gpu`, `export/gpu.rs`, doctor, the Linux entry, unit tests pass. Next: schemas, the fixture and the exported-program check, docs.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`export.gpu` (`any`, the default, or `fast`) in `shuyi.ron`
+(`project::GpuChoice`, `export/gpu.rs`). With `fast`, the Windows export
+assembles `gpu.o` with binutils' `as` and links it beside the identity's
+resource; the Linux entry gains `PrefersNonDefaultGPU=true`; the answer and
+`export-report.json` carry `gpu: "fast"`; `doctor` checks `as`.
+
+- The `.drectve` section was enough: GNU ld 2.47 and lld 14 both exported
+  the names, so no `.def` file.
+- Deviation: `ExportCx::rustc_args` keeps its signature, since changing it
+  to a list would break the public API. A private `linking_args` takes the
+  list, and `build` goes through a private `build_linking`.
+- Added: a warning when a Linux export says `fast` and has no `app` part,
+  which has no desktop entry to ask with.
+- Run on Windows: `bash tools/export-check/identity.sh windows` (release,
+  lld then GNU ld; Hello, Grid for the program that asks nothing). The
+  Linux leg, with `desktop-file-validate`, is CI's `export-linux` job.
+- **Which chip ran:** nobody tried it. To try it on a laptop with two:
+  1. In `examples/hello-grid/shuyi.ron`, add `gpu: fast,` to the `export`
+     part.
+  2. From that folder, `cargo shuyi export windows --release`, and unzip
+     `dist/export/windows/hello-grid-*-windows.zip`.
+  3. Check that Windows' Settings > System > Display > Graphics has no
+     choice of its own for `hello-grid.exe` (change nothing).
+  4. Run `hello-grid.exe`. In Task Manager > Details, right-click a column
+     header > Select columns > GPU engine: it shows `GPU 0` or `GPU 1`,
+     and the Performance tab says which number is which chip.
+  5. Take the line out, export again, and compare.
+
+Behaviour: shuyi-cli: nothing changes for a game that doesn't say `export.gpu: fast`: its program and desktop entry are what they were.
+
+Book: none, the setting is a packaging choice, documented in `docs/targets/desktop.md` and the `shuyi-ship` skill; the Learn pages are at their size budget.
+
+Coordinated: no messages sent (the conductor's instruction); `shuyi-crew announce` listed the running peers, and none was told.
+
+Follow-ups: none
