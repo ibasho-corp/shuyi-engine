@@ -280,7 +280,7 @@ fn a_text_that_is_not_ron_is_said_where_it_stops() {
 }
 
 #[test]
-fn an_error_past_a_copys_last_byte_is_still_the_copys() {
+fn an_error_past_the_last_byte_of_a_copy_is_still_in_it() {
     let lists = Lists::new();
     for text in [
         "[\n Over([\"a\"],\n 300\n ),\n]",
