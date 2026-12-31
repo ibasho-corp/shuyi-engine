@@ -43,7 +43,7 @@ from another player's.
 
 {% newcomer(to="games", topic="why a save names its version") %}
 What should a new build do with an old save whose shape has changed? Reading it anyway
-can give nonsense without any error.
+can give silent nonsense.
 {% end %}
 
 A save names the version of its format. A build reads saves of its own version, and of
@@ -491,8 +491,8 @@ you read with.
 the placeholder `com.example.…` id share them. `cargo shuyi check --target` warns of it.
 
 **On the web.** A player who clears their browser's site data loses their saves. So handle
-`Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
-full. Then each call answers `StorageError::Backend` saying which, so warn the player and
+`Kept::Nothing`. A browser can also refuse storage: off, in some private windows, or
+full. Then each call answers `StorageError::Backend` saying which, so warn and
 play on.
 
 **Web saves that last.** You do nothing for these. At its first save, a web build asks
