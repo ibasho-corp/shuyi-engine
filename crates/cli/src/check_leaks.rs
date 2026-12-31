@@ -63,8 +63,6 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
 
-use aho_corasick::AhoCorasick;
-
 use serde_norway::Value;
 use shuyi_assets::dialogue::{Directive, Parsed, ParsedScene, Step, parse_dlg};
 use shuyi_assets::grid_map;
@@ -114,9 +112,77 @@ pub struct Sources {
 /// Every short line and map row, looked for all at once.
 #[derive(Debug)]
 struct Whole {
-    search: AhoCorasick,
-    /// Each pattern's source, in the search's order.
-    places: Vec<String>,
+    /// Each with its source, sorted by their bytes, so that those starting
+    /// alike are next to each other.
+    said: Vec<(String, String)>,
+    /// How many bytes of a pattern's start `starts` reads: the shortest
+    /// pattern's length, 8 at most.
+    head: usize,
+    /// A bit for the hash of each pattern's start: most places in a file
+    /// start none, and are passed by at once.
+    starts: Vec<u64>,
+    /// How far a hash is shifted down to a bit's number in `starts`.
+    shift: u32,
+}
+
+impl Whole {
+    /// `said` is each pattern (none empty) with its source.
+    fn new(mut said: Vec<(String, String)>) -> Self {
+        said.sort();
+        let head = said.iter().map(|(said, _)| said.len()).min();
+        let head = head.unwrap_or(8).min(8);
+        // Some 64 bits a pattern, so that few other starts share one.
+        let bits = (said.len() * 64).next_power_of_two().max(1 << 12);
+        let mut whole = Self {
+            starts: vec![0; bits / 64],
+            shift: 64 - bits.trailing_zeros(),
+            said: Vec::new(),
+            head,
+        };
+        for (said, _) in &said {
+            let (word, bit) = whole.bit(&said.as_bytes()[..head]);
+            whole.starts[word] |= bit;
+        }
+        whole.said = said;
+        whole
+    }
+
+    /// Where in `starts` the start `head` has its bit.
+    fn bit(&self, head: &[u8]) -> (usize, u64) {
+        let key = head.iter().fold(0, |key, &byte| key << 8 | u64::from(byte));
+        // Fibonacci hashing: the product's top bits.
+        let hash = key.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> self.shift;
+        // Always fits: a hash is under the bits of `starts`.
+        let hash = usize::try_from(hash).unwrap_or_default();
+        (hash / 64, 1 << (hash % 64))
+    }
+
+    /// Calls `found` with the source of every pattern in `line`, wherever it
+    /// starts, overlapping ones too.
+    fn search<'a>(&'a self, line: &str, mut found: impl FnMut(&'a str)) {
+        let line = line.as_bytes();
+        for (at, head) in line.windows(self.head).enumerate() {
+            let (word, bit) = self.bit(head);
+            if self.starts[word] & bit == 0 {
+                continue;
+            }
+            // The patterns that start as `line[at..]` does, one byte more
+            // at a time.
+            let mut alike = &self.said[..];
+            for (depth, &byte) in line[at..].iter().enumerate() {
+                let byte_of = |said: &(String, String)| said.0.as_bytes().get(depth).copied();
+                alike = &alike[alike.partition_point(|said| byte_of(said) < Some(byte))..];
+                alike = &alike[..alike.partition_point(|said| byte_of(said) == Some(byte))];
+                if alike.is_empty() {
+                    break;
+                }
+                // Those that end here sort first.
+                for (_, from) in alike.iter().take_while(|(said, _)| said.len() == depth + 1) {
+                    found(from);
+                }
+            }
+        }
+    }
 }
 
 impl Sources {
@@ -271,11 +337,6 @@ impl Sources {
 
     /// Where `text` quotes a line or a map row: each source once, with the
     /// line of `text` (from 1) its first quote starts on, in order.
-    ///
-    /// # Panics
-    ///
-    /// If the short lines and map rows are too many for one search (over
-    /// two billion bytes of them).
     pub fn find<'a>(&'a self, text: &str) -> Vec<(usize, String)> {
         let mut first: BTreeMap<&str, usize> = BTreeMap::new();
         let mut quoted = |from: &'a str, line: usize| {
@@ -289,10 +350,8 @@ impl Sources {
         }
         let whole = self.whole();
         for (index, line) in text.lines().enumerate() {
-            // Overlapping: a row inside a longer one is a quote of both.
-            for found in whole.search.find_overlapping_iter(line) {
-                quoted(&whole.places[found.pattern()], index + 1);
-            }
+            // A row inside a longer one is a quote of both.
+            whole.search(line, |from| quoted(from, index + 1));
         }
         let mut found: Vec<(usize, String)> = first
             .into_iter()
@@ -304,16 +363,11 @@ impl Sources {
 
     fn whole(&self) -> &Whole {
         self.whole.get_or_init(|| {
-            let (said, places): (Vec<&String>, Vec<String>) = self
-                .shorts
-                .iter()
-                .chain(&self.rows)
-                .map(|(said, from)| (said, from.clone()))
-                .unzip();
-            let search = AhoCorasick::new(said).unwrap_or_else(|error| {
-                panic!("check-leaks: too many private lines to search for: {error}")
-            });
-            Whole { search, places }
+            let both = self.shorts.iter().chain(&self.rows);
+            Whole::new(
+                both.map(|(said, from)| (said.clone(), from.clone()))
+                    .collect(),
+            )
         })
     }
 }

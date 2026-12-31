@@ -91,27 +91,35 @@ None.
 ## Completion notes
 
 **Done.** `Sources::find` searches each line once for every short line and
-map row, with `aho-corasick` (MIT OR Unlicense; `shuyi-cli` alone, so no
-game gets bigger), built at the first search and dropped when a source is
+map row, with a table of our own in std: the patterns sorted by their
+bytes, narrowed one byte at a time, behind a bit per hash of a pattern's
+first bytes. It is built at the first search and dropped when a source is
 added. A run of words is a slice of one string of the text's words. The
 findings are the old ones: a property test holds `find` equal to the old
 loops, kept in the tests.
 
 **Timing.** `quotes` alone, `shuyi-cli` optimized as a game builds it
 (`opt-level = 2`), the same files before and after, 4 runs each, on
-Windows with other sessions building:
+Windows:
 
 | Tree | Before | After |
 | --- | --- | --- |
-| Made up: 20,000 files, 1.2 million lines, 500 short lines and rows | 18.1–30.5 s | 2.6–3.1 s, and 9.5 s on a first, cold run |
-| The game: 1,834 files, 1.18 million lines, 502 short lines and rows | 19.4–25.5 s | 2.2–4.2 s |
+| Made up: 20,000 files, 1.2 million lines, 500 short lines and rows | 13.8–18.5 s | 2.6–2.8 s |
+| The game: 1,834 files, 1.18 million lines, 502 short lines and rows | 10.3–12.0 s | 1.1–1.7 s |
 
-An earlier, quieter run of the old loops took 14.7 s and 8.2–8.9 s, so
-step 1 did not stop the work. Of the made-up tree's time after, reading
-the files alone takes about 1.4 s. No threads: the largest repository at
-hand is under 5 s.
+Reading the made-up tree's files alone takes about 1.4 s. No threads: the
+largest repository at hand is under 5 s.
 
-A table of our own was not timed: `aho-corasick` met the bar.
+**No new crate.** `aho-corasick` (MIT OR Unlicense) was built and timed
+first, then dropped: it was no faster, and every new game would have
+built one crate more, over `tools/compile-budget.ron`'s number, with
+every lock file changed. The two builds alternated, 12 runs each:
+
+| Tree | `aho-corasick` | std |
+| --- | --- | --- |
+| Made up, 500 short lines and rows | 2.1–2.9 s | 2.1–3.8 s, one run 15.3 s |
+| The game | 1.0–1.5 s | 0.9–1.5 s |
+| Made up, 50,000 short lines | 1.4–2.3 s | 1.4–1.9 s |
 
 Book: none, the check finds and says what it did before
 

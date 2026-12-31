@@ -781,6 +781,21 @@ fn a_row_at_a_lines_start_or_end_is_found_and_one_across_lines_is_not() {
 }
 
 #[test]
+fn rows_that_start_alike_past_eight_bytes_are_told_apart() {
+    let mut sources = Sources::new(&Leaks::default());
+    sources.add_map(
+        "m.map",
+        "()\n---\n..........T~.#\n..........T~\n..........~T\n",
+    );
+    let found = |rows: &[usize]| -> Vec<(usize, String)> {
+        rows.iter().map(|row| (1, format!("m.map:{row}"))).collect()
+    };
+    assert_eq!(sources.find("x..........T~.#x"), found(&[3, 4]));
+    assert_eq!(sources.find("..........~T"), found(&[5]));
+    assert_eq!(sources.find("..........T."), []);
+}
+
+#[test]
 fn letters_of_more_than_one_byte_are_found_whole_and_as_words() {
     let rules = Leaks {
         phrase: 3,
