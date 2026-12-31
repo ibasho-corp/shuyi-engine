@@ -178,6 +178,6 @@ None.
   path: it uses neither yet.
 
 Behaviour: shuyi-cli: `playtest --merge` takes reports of several stages, which it refused, and answers the parts' own code when they all failed with the same one, where it answered `SH0001`
-Size: 1,540 counted lines, a third of them tests: the flag, the merge and the workflow that runs both are checked against each other, and none is of use alone
+Size: 1,593 counted lines, a third of them tests: the flag, the merge and the workflow that runs both are checked against each other, and none is of use alone
 Follow-ups: 4748
 Game: game#1747
