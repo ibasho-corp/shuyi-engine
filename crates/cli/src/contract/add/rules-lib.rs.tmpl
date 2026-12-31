@@ -4,6 +4,9 @@
 #![cfg_attr(not(test), deny(clippy::float_arithmetic))]
 
 use serde::{Deserialize, Serialize};
+// The engine's file formats, for when the rules read a level or other data
+// from the bytes `crates/game` hands them.
+use shuyi_assets as _;
 use shuyi_core::prelude::TurnRules;
 
 /// The game's state.
@@ -103,6 +106,6 @@ mod tests {
         );
         assert_eq!(state.outcome(), Some(Outcome::Won));
         assert_eq!(state.apply(&Command::Wait), Err(Refusal::Over));
-        assert!(state.legal_commands().is_empty());
+        assert_eq!(state.legal_commands(), Vec::new());
     }
 }

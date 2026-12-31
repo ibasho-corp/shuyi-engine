@@ -84,7 +84,7 @@ fn a_blank_game_gets_the_grid_parts_fence_and_passes_it() {
     assert!(answer.ok, "{answer:?}");
     let output = answer.result.as_ref().expect("a result");
     assert!(output.changed);
-    assert_eq!(output.written.len(), 9, "{output:?}");
+    assert_eq!(output.written.len(), 10, "{output:?}");
 
     let dir = blank.root.join("crates/rules");
     let grids = grid.root.join("crates/rules");
@@ -199,4 +199,48 @@ fn uncommitted_changes_are_refused_and_committed_ones_are_not() {
     git(&["commit", "--quiet", "-m", "made"]);
     let answer = run(&project);
     assert!(answer.ok, "{answer:?}");
+}
+
+/// Every Markdown file under `dir`.
+fn markdown(dir: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries {
+        let path = entry.unwrap_or_else(|e| panic!("{e}")).path();
+        if path.is_dir() {
+            markdown(&path, found);
+        } else if path.extension().is_some_and(|e| e == "md") {
+            found.push(path);
+        }
+    }
+}
+
+#[test]
+fn a_skill_that_sends_the_reader_to_the_rules_crate_names_the_command() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut skills = Vec::new();
+    markdown(&root.join("skills"), &mut skills);
+    for module in fs::read_dir(root.join("crates")).unwrap_or_else(|e| panic!("{e}")) {
+        let module = module.unwrap_or_else(|e| panic!("{e}")).path();
+        markdown(&module.join("skill"), &mut skills);
+    }
+    let mut naming = 0;
+    for skill in skills {
+        // A line may break inside the command.
+        let text = read(&skill)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if text.contains("`crates/rules") {
+            naming += 1;
+            assert!(
+                text.contains("shuyi add rules"),
+                "{}: it names crates/rules, so it names `shuyi add rules` too, for a game \
+                 without one",
+                skill.display()
+            );
+        }
+    }
+    assert!(naming >= 4, "{naming}");
 }

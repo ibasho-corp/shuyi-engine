@@ -94,7 +94,8 @@ weakened to pass it: fix the code.
 
 ## The rules crate's fence
 
-A game with rules (`shuyi new --template grid` makes one) keeps them in
+A game with rules (`shuyi new --template grid` makes one, and `shuyi add
+rules` gives one to a game without) keeps them in
 `crates/rules`, pure and deterministic: the same seed and the same
 commands always play the same game, which replays, bots and tests rest
 on. Three guards turn that into errors, and `lint` reads them:

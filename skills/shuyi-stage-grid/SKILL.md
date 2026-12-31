@@ -37,7 +37,11 @@ so tests, bots and replays all rest on the rules alone.
 
 ## Steps
 
-1. **Change the rules first, with a unit test**, in `crates/rules`. The
+1. **Change the rules first, with a unit test**, in `crates/rules` (a
+   game without it, as `blank` makes, gets it with `shuyi add rules`; the
+   book's box pusher keeps its rules in the game crate only to teach them
+   first: [its board step](https://shuyi.dev/learn/book/box-pusher/02-board/),
+   `shuyi://learn/book/box-pusher/02-board.md`). The
    state implements `shuyi_core::TurnRules`:
    - `check(&self, &Command)`: whether the command may be sent now, or
      the `Error` that says why not;

@@ -46,3 +46,14 @@ fn a_game_crate_without_tools_only_gains_the_dependency() {
     assert!(edited.contains("rules = { package = \"g-rules\", path = \"../rules\" }"));
     assert!(!edited.contains("schema"));
 }
+
+#[test]
+fn the_library_names_the_rules_before_its_first_item() {
+    let edited = named("//! Docs.\n#![forbid(unsafe_code)]\n\n/// A module.\npub mod a;\n");
+    assert_eq!(
+        edited,
+        format!("//! Docs.\n#![forbid(unsafe_code)]\n\n{NAMED}\n/// A module.\npub mod a;\n")
+    );
+    assert_eq!(named("//! Docs.\n"), format!("//! Docs.\n\n{NAMED}"));
+    assert_eq!(named(""), NAMED);
+}

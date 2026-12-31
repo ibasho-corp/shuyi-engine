@@ -207,6 +207,37 @@ fn game_crate(mut game: DocumentMut, package: &str) -> Result<String, Failure> {
     Ok(game.to_string())
 }
 
+/// The line that has the game crate's library name its new dependency, so
+/// cargo doesn't call it unused before a screen calls the rules.
+const NAMED: &str = "// The rules (`crates/rules`), which a screen calls as `rules::`.\n\
+                     use ::rules as _;\n";
+
+/// The game crate's `lib.rs` with [`NAMED`] before its first item, after
+/// its inner docs and attributes.
+fn named(lib: &str) -> String {
+    let at = lib
+        .split_inclusive('\n')
+        .scan(0, |at, line| {
+            let start = *at;
+            *at += line.len();
+            Some((start, line))
+        })
+        .find(|(_, line)| {
+            ["use ", "pub ", "mod ", "#[", "///"]
+                .iter()
+                .any(|item| line.starts_with(item))
+        })
+        .map_or(lib.len(), |(at, _)| at);
+    let (head, rest) = lib.split_at(at);
+    let gap = if head.is_empty() || head.ends_with("\n\n") {
+        ""
+    } else {
+        "\n"
+    };
+    let after = if rest.is_empty() { "" } else { "\n" };
+    format!("{head}{gap}{NAMED}{after}{rest}")
+}
+
 /// Refuses a git checkout with changes not committed, so what the command
 /// writes can be told apart and undone. A folder git doesn't hold passes,
 /// with a limit that says so.
@@ -310,7 +341,7 @@ pub(super) fn add(game: &Path) -> Result<(AddOutput, Vec<String>), Failure> {
     )
     .map_err(|(at, why)| laid_out(&format!("{FILE} already says otherwise at `{at}`: {why}")))?;
 
-    let files = [
+    let mut files = vec![
         ("crates/rules/Cargo.toml", rules_manifest.clone()),
         ("crates/rules/clippy.toml", part("clippy.toml")?),
         ("crates/rules/tests/layers.rs", part("tests/layers.rs")?),
@@ -321,6 +352,10 @@ pub(super) fn add(game: &Path) -> Result<(AddOutput, Vec<String>), Failure> {
         ("crates/game/Cargo.toml", game_crate(game_doc, &package)?),
         (FILE, shuyi_ron),
     ];
+    let lib = "crates/game/src/lib.rs";
+    if game.join(lib).is_file() {
+        files.push((lib, named(&read(&game.join(lib))?)));
+    }
     let mut limits = vec![
         "no screen plays the rules yet: crates/game depends on them, and calls them when you \
          write it"
