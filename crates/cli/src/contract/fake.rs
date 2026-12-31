@@ -30,8 +30,8 @@ use super::replay::{Record, ReplayRun, ReplayStep, turns};
 use super::session::{Dropped, Event, LogEntry, ModuleEntry, Scene, Session, Sound};
 use crate::frame_png::{Image, Script, Shot, Step};
 use crate::game::{
-    AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools, OneBitSkin,
-    PlaytestChecks, PlaytestPlan, Tunable, unsupported,
+    AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
+    OneBitSkin, PlaytestChecks, PlaytestPlan, Tunable, unsupported,
 };
 use shuyi_platform::script::wait_frames;
 use shuyi_ui::perf::{FrameRecord, HeapSnapshot, PerfRing};
@@ -662,6 +662,12 @@ impl GameTools for Fake {
 
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
         self.font_atlas.clone()
+    }
+
+    /// One screen with nothing wrong in it.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        each(DrawnScreen::new("fake"));
+        Some(Ok(()))
     }
 
     /// Its sounds, read from a copy of them kept for the rest of the test

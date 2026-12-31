@@ -111,7 +111,7 @@ use contract::codes;
 pub use basic::BasicTools;
 pub use game::{
     AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
-    OneBitSkin, PlaytestPlan, Tunable, check_start, game_arg,
+    OneBitSkin, PlaytestPlan, Tunable, check_start, draw_each_screen, game_arg,
 };
 pub use project::Project;
 /// JSON, for the scenes a game gives ([`contract::session::Scene::data`]).
@@ -148,8 +148,9 @@ pub mod prelude {
     pub use crate::frame_png::{Capture, Image, Painter, Script, Shot, Step, sheet};
     pub use crate::project::Config;
     pub use crate::{
-        AutobalancePlan, BasicTools, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
-        OneBitSkin, PlaytestPlan, Project, Tunable, main_with, serde_json,
+        AutobalancePlan, BasicTools, DrawnScreen, GameArg, GameAudio, GameBake, GameLang,
+        GameOption, GameTools, OneBitSkin, PlaytestPlan, Project, Tunable, draw_each_screen,
+        main_with, serde_json,
     };
 }
 

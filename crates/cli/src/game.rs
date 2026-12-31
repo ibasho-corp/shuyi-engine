@@ -30,14 +30,14 @@ use shuyi_core::bots::playtest::{
 use shuyi_core::tick::TickSim;
 use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_by};
 use shuyi_platform::session::{SessionRecord, Stamps};
-use shuyi_ui::TextFault;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+use shuyi_ui::{Ctx, Game, GameData, Screen, TextFault};
 
 use crate::contract::autobalance::AutobalanceInput;
 use crate::contract::codes::{self, Code};
 use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput, Summary};
-use crate::contract::replay::{PanicAt, Record, ReplayRun};
+use crate::contract::replay::{PanicAt, Record, ReplayRun, caught};
 use crate::contract::session::Session;
 use crate::contract::voice::GameVoices;
 use crate::frame_png::{Capture, Script, Shot, then_frames};
@@ -156,6 +156,65 @@ impl<'a> DrawnScreen<'a> {
             panic: None,
         }
     }
+}
+
+/// The name the faults and the panic of making the screens go by
+/// ([`draw_each_screen`]).
+const AS_MADE: &str = "as the screens are made";
+
+/// Draws each screen `screens` makes, once, and hands it to `each`: what a
+/// game's [`GameTools::draw_screens`] is made of. Each screen is made on a
+/// context of its own from `ctx`, which `game` turns into the game showing
+/// it; its text's faults are collected and a panic is caught. What the
+/// screens asked for as they were made is handed first, under
+/// "as the screens are made". An error (of `ctx` or of `game`) stops it.
+pub fn draw_each_screen<G: GameData>(
+    ctx: &mut dyn FnMut() -> Result<Ctx<G>, String>,
+    screens: &dyn Fn(&mut Ctx<G>) -> Vec<Box<dyn Screen<G>>>,
+    game: &dyn Fn(Ctx<G>, Box<dyn Screen<G>>) -> Result<Game<G>, String>,
+    each: &mut dyn FnMut(DrawnScreen<'_>),
+) -> Result<(), String> {
+    for at in 0.. {
+        let mut own = ctx()?;
+        own.collect_text_faults();
+        let all = match caught(|| screens(&mut own)) {
+            Ok(all) => all,
+            Err(panic) => {
+                let mut drawn = DrawnScreen::new(AS_MADE);
+                drawn.faults = own.take_text_faults();
+                drawn.panic = Some(panic);
+                each(drawn);
+                break;
+            }
+        };
+        let made = own.take_text_faults();
+        if at == 0 && !made.is_empty() {
+            let mut drawn = DrawnScreen::new(AS_MADE);
+            drawn.faults = made;
+            each(drawn);
+        }
+        let Some(screen) = all.into_iter().nth(at) else {
+            break;
+        };
+        let mut drawn = DrawnScreen::new(screen.name());
+        match caught(|| game(own, screen)) {
+            Ok(shown) => {
+                let mut shown = shown?;
+                drawn.panic = caught(|| {
+                    shown.frame(&[], 0.0);
+                })
+                .err();
+                drawn.faults = shown.ctx_mut().take_text_faults();
+                drawn.buffer = drawn.panic.is_none().then(|| shown.buffer());
+                each(drawn);
+            }
+            Err(panic) => {
+                drawn.panic = Some(panic);
+                each(drawn);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A game's languages, for `lang-status`. Build it with

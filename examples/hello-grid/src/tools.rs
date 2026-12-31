@@ -40,9 +40,10 @@ use shuyi::ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi::ui::platform_facts::ScreenColor;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
-    AutobalanceInput, AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption,
-    GameTools, Headless, Importers, OneBitSkin, Painter, PlaytestInput, PlaytestPlan, Record,
-    ReplayRun, Scene, Script, Session, Shot, Summary, Tunable, engine_profiles, turns,
+    AutobalanceInput, AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang,
+    GameOption, GameTools, Headless, Importers, OneBitSkin, Painter, PlaytestInput, PlaytestPlan,
+    Record, ReplayRun, Scene, Script, Session, Shot, Summary, Tunable, draw_each_screen,
+    engine_profiles, turns,
 };
 
 use crate::map::Terrain;
@@ -359,6 +360,16 @@ impl GameTools for HelloTools {
     /// The font atlas it loads, which `check` checks its text against.
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
         Some(loaded().map(|game| game.font))
+    }
+
+    /// Every screen ([`crate::screens::all`]), each drawn in the game.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        Some(draw_each_screen(
+            &mut || loaded().map(|_| crate::ctx(0)),
+            &crate::screens::all,
+            &|ctx, screen| Ok(crate::game_at(ctx, screen)),
+            each,
+        ))
     }
 
     /// Its palette and pattern map, the same on every one-bit target.

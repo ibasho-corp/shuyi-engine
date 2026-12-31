@@ -20,7 +20,7 @@ use shuyi::prelude::text::FontAtlasDef;
 use shuyi::prelude::*;
 use shuyi::ui::input::fit::Controls;
 use shuyi_cli::prelude::{
-    BasicTools, GameArg, GameBake, GameLang, GameOption, GameTools, Headless, Importers,
+    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, Headless, Importers,
     PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
 };
 
@@ -308,6 +308,10 @@ impl GameTools for Tools {
 
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         self.basic().controls()
+    }
+
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        self.basic().draw_screens(each)
     }
 
     /// The engine's bake of the game's files, its stage's maps among them as

@@ -495,7 +495,8 @@ mod tests {
             answer.limits,
             [
                 "some errors are about a whole file: their validator gives no line",
-                ATLAS_AFTER_ERRORS
+                ATLAS_AFTER_ERRORS,
+                SCREENS_AFTER_ERRORS
             ]
         );
         assert_eq!(
@@ -508,10 +509,7 @@ mod tests {
             ..Fake::default()
         };
         let got = check(&lined, &CheckInput::default()).limits;
-        assert_eq!(
-            got,
-            ["the text is checked against the font atlas once the content loads without errors"]
-        );
+        assert_eq!(got, [ATLAS_AFTER_ERRORS, SCREENS_AFTER_ERRORS]);
     }
 
     #[test]

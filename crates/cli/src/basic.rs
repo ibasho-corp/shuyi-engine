@@ -50,12 +50,12 @@ use shuyi_ui::{GameData, IdleMotion, Screen};
 
 use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput};
-use crate::contract::replay::{Record, ReplayRun, caught, ticks};
+use crate::contract::replay::{Record, ReplayRun, ticks};
 use crate::contract::session::{Headless, Scene, Session};
 use crate::frame_png::{Image, Painter, Script, Shot};
 use crate::game::{
     DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin, PlaytestPlan,
-    unsupported,
+    draw_each_screen, unsupported,
 };
 
 /// The pattern map a one-bit screen paints the skin with, beside
@@ -419,58 +419,6 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     }
 }
 
-/// The name the faults and the panic of making the screens go by
-/// ([`GameTools::draw_screens`]).
-const AS_MADE: &str = "as the screens are made";
-
-impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
-    /// [`GameTools::draw_screens`].
-    fn draw_each(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Result<(), String> {
-        for at in 0.. {
-            let mut ctx = self.game.ctx()?;
-            ctx.collect_text_faults();
-            let screens = match caught(|| self.game.every_screen(&mut ctx)) {
-                Ok(screens) => screens,
-                Err(panic) => {
-                    let mut drawn = DrawnScreen::new(AS_MADE);
-                    drawn.faults = ctx.take_text_faults();
-                    drawn.panic = Some(panic);
-                    each(drawn);
-                    break;
-                }
-            };
-            let made = ctx.take_text_faults();
-            if at == 0 && !made.is_empty() {
-                let mut drawn = DrawnScreen::new(AS_MADE);
-                drawn.faults = made;
-                each(drawn);
-            }
-            let Some(screen) = screens.into_iter().nth(at) else {
-                break;
-            };
-            let name = screen.name();
-            let mut drawn = DrawnScreen::new(name);
-            match caught(|| self.game.game_at(ctx, screen)) {
-                Ok(game) => {
-                    let mut game = game.map_err(|e| e.to_string())?;
-                    drawn.panic = caught(|| {
-                        game.frame(&[], 0.0);
-                    })
-                    .err();
-                    drawn.faults = game.ctx_mut().take_text_faults();
-                    drawn.buffer = drawn.panic.is_none().then(|| game.buffer());
-                    each(drawn);
-                }
-                Err(panic) => {
-                    drawn.panic = Some(panic);
-                    each(drawn);
-                }
-            }
-        }
-        Ok(())
-    }
-}
-
 impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
     /// `--seed N` if the tools take one ([`BasicTools::with_seed`]), else none.
     fn frame_options(&self) -> &[GameOption] {
@@ -642,11 +590,18 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
     }
 
     /// Each screen of `BasicGame::every_screen`, made on a context of its
-    /// own and drawn as the game's first screen, its modules installed. What
-    /// the screens asked for as they were made is handed first, under
-    /// [`AS_MADE`].
+    /// own and drawn as the game's first screen, its modules installed
+    /// ([`draw_each_screen`]).
     fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
-        Some(self.draw_each(each))
+        Some(draw_each_screen(
+            &mut || self.game.ctx(),
+            &|ctx| self.game.every_screen(ctx),
+            &|ctx, screen| {
+                let game = self.game.game_at(ctx, screen);
+                game.map_err(|e| e.to_string())
+            },
+            each,
+        ))
     }
 
     /// Its palette and pattern map ([`BasicTools::with_one_bit`]), the same on

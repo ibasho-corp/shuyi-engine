@@ -4,7 +4,7 @@
 //! a listed screen may need state it wasn't given.
 
 use shuyi_assets::ContentError;
-use shuyi_assets::error::codes as content;
+use shuyi_assets::error::codes;
 use shuyi_ui::{TextFault, TextSource};
 
 use super::super::codes::Code;
@@ -163,7 +163,7 @@ fn error(file: &str, found: &Found) -> ContentError {
             placeholder,
             given,
         } => (
-            content::UNFILLED_PLACEHOLDER,
+            codes::UNFILLED_PLACEHOLDER,
             format!(
                 "{}: nothing fills {{{placeholder}}}: {}",
                 in_words(source),
@@ -175,7 +175,7 @@ fn error(file: &str, found: &Found) -> ContentError {
             placeholder,
             given,
         } => (
-            content::PLURAL_WITH_NO_NUMBER,
+            codes::PLURAL_WITH_NO_NUMBER,
             format!(
                 "{}: the plural `{placeholder}` has no number, so it always reads as \
                  `other`: {}",
@@ -184,10 +184,10 @@ fn error(file: &str, found: &Found) -> ContentError {
             ),
         ),
         TextFault::MissingKey { key } => (
-            content::MISSING_TEXT_KEY,
+            codes::MISSING_TEXT_KEY,
             format!("text key `{key}` isn't in the source text"),
         ),
-        other => (content::MISSING_TEXT_KEY, format!("{other:?}")),
+        other => (codes::MISSING_TEXT_KEY, format!("{other:?}")),
     };
     ContentError::new(file, format!("{message} (drawn by {screens})")).with_code(code)
 }
