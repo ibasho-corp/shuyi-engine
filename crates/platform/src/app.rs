@@ -1558,8 +1558,12 @@ impl<G: GameData> App<G> {
             }
             Phase::Running(game) if self.quit.is_none() => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
-                game.ctx_mut()
-                    .set_session_recording(recording || self.frame_hashes.on);
+                let recorded = recording || self.frame_hashes.on;
+                let ctx = game.ctx_mut();
+                ctx.set_session_recording(recorded);
+                // Where a slice ends depends on the clock, which a playback
+                // doesn't repeat.
+                ctx.set_work_slice(platform.work_slice().filter(|_| !recorded));
                 let mut recorder = self.recorder.as_deref_mut();
                 if let Some(pacing) = self.pacing.take() {
                     game.set_pacing(pacing);

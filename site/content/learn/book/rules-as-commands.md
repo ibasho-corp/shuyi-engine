@@ -208,6 +208,13 @@ so a timer fires on the same step at 30 and at 60 frames a second. `input.dt()` 
 seconds since the last frame, for what only looks, such as a glide or a blink: a rule
 timed by it would change with the frame rate, and replays would stop agreeing.
 
+### A turn game driven by time
+
+In an idle or a management game, time moves by itself. Its screen keeps a `TimedTurns`
+(`shuyi::ui`): `update` sends the rules one command a frame, such as `Advance(steps)`,
+and `send` the player's between. `owe(steps)` catches up on hours at once in slices, over
+several frames, and `catching_up()` gives the progress for a bar. Its docs have an example.
+
 ## Rules in fixed steps
 
 A real-time game's rules implement `shuyi_core::TickSim` instead of `TurnRules`.

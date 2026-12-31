@@ -45,7 +45,7 @@ about frames, input, storage and sound don't apply to it.
   to keep `Platform` small, stable and documented.
 - **`Platform` stays small** (ADR-0040 §7). A backend implements the
   eight methods below without a default, and may give the rest (`clock`,
-  `wall_time`, `memory` and the heap's), which have defaults. Every method added to
+  `wall_time`, `work_slice`, `memory` and the heap's), which have defaults. Every method added to
   `Platform` later has a default, and a device service a backend may lack
   returns an `Option`, as `text_input` does, so a backend written today (a
   private console's) keeps building. The one exception is `facts`
@@ -182,7 +182,7 @@ confirmed, and ignores `frame.rest`. A backend that never reports leaves every r
    while paused without focus (`App::is_paused`), `poll_input`
    (dropped), `audio().play` with nothing and every gain at 0
    (`Gains::muted`) if the game is muted too, and `present` of the last frame: no update, no steps;
-4. `changed_files`, with debug tools on or while `watches_files`: the
+4. `work_slice`, for the game's context, then `changed_files`, with debug tools on or while `watches_files`: the
    paths go to the game's modules before its update (in a build that
    ships, only for a folder the game named to be watched);
 5. `poll_input`;
@@ -690,6 +690,17 @@ and the record counts the frames the load waited in as one with the frame
 after, so it plays back where nothing waits. The
 default, `None`, runs all the steps in one frame: right where a long frame
 only shows the card longer (a PC, the web).
+
+### `work_slice(&self) -> Option<WorkSlice>` (has a default)
+
+How long one frame of the running game may spend on work the game cut in
+slices, such as the hours a player was away, and the clock that times it
+([ADR-0290](adr/0290-a-turn-games-time-and-the-work-time-of-a-frame.md)):
+`WorkSlice::new(length_us, PerfClock::Real(now_us))`. `App` asks in each
+frame that updates the game, in every build, and hands it to the game's
+context (`Ctx::work_time`); a run being recorded or hashed gets none, so it
+plays back the same. Give well under a frame: `shuyi-app` gives 8 ms. The
+default, `None`, does one slice a frame.
 
 ### `memory(&mut self) -> Option<MemoryReading>` (has a default)
 

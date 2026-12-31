@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -48,7 +48,7 @@ None.
 
 - Q1 [technical] What does `TimedTurns` own? | default: no history; the sink and the merged record | settled by agent: Scope, *TimedTurns*
 - Q2 [technical] (needs Q1) Is only the record merged? | default: yes, checked by a test assertion | settled by agent: Scope, *TimedTurns*
-- Q3 [technical] How does the budget reach `TimedTurns` from the backend? `Ctx::clock_ms` is the frame's clock and stands still inside an update. | default: the backend hands screens a "time left this frame" question, absent in the Harness, tools and replays | open
+- Q3 [technical] How does the budget reach `TimedTurns` from the backend? `Ctx::clock_ms` is the frame's clock and stands still inside an update. | default: the backend hands screens a "time left this frame" question, absent in the Harness, tools and replays | settled by agent: ADR-0290, and Scope, *TimedTurns*
 
 ## Scope
 
@@ -68,7 +68,11 @@ None.
   clock (the Harness, tools, a replay) it applies one slice a frame, so
   those runs stay exact. Live ticks wait until the owed steps are
   spent. It reports the steps done and the total, for a progress bar.
-  The budget is measured by the backend, never by the rules;
+  The budget is measured by the backend, never by the rules:
+  `Platform::work_slice` gives a length and a clock, `App` hands them to the
+  context in a run neither recorded nor hashed (as `load_slice`, ADR-0097
+  §4), and a screen passes `Ctx::work_time()` to `TimedTurns::update`
+  (ADR-0290);
 - it owns no history: it turns frames into commands for the game's
   command sink and keeps the merged record. The live state is applied
   each frame, and a debug assertion checks the merged record's replay
