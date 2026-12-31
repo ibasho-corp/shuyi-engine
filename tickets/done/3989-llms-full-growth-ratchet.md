@@ -96,6 +96,12 @@ None.
   in the file stay as they are.
 - A new ADR amends ADR-0197 and ADR-0220 with the rule. The headers of the
   two `.ron` files and `site/README.md` say it.
+- **Either order with 4413** (the docs as a file per topic): if 4413 is
+  done, `llms-full.txt` has no cap: the rule holds each part's cap
+  (`site/data/doc-parts.toml`) and `llms.txt`'s own in its place. A branch
+  "changed" a part when the bytes of its pages' sources grew, a cut page's
+  counted by section, and the criteria on `llms-full.txt` are met on a part.
+  If not, build it as written above, and 4413 moves it to the parts.
 
 **Out (do not do):**
 - Raising a budget, trimming a text, or a new budget file or command.
