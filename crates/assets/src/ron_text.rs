@@ -914,7 +914,6 @@ pub(crate) fn string_literals(text: &str, span: Range<usize>) -> Vec<Range<usize
     for _ in parser.steps() {
         let start = parser.at;
         let read = match (parser.peek(), parser.peek_at(1)) {
-            (None, _) => break,
             (Some(b'/'), Some(b'/' | b'*')) => parser.trivia(),
             (Some(b'\''), _) => parser.char_literal(),
             (Some(b'"'), _) => parser.string().map(|()| found.push(start..parser.at)),

@@ -407,6 +407,17 @@ fn only_a_file_with_templates_keeps_what_was_written_out() {
     assert!(kept("[Over([\"a\"], 1)]"));
 }
 
+#[test]
+fn a_byte_string_and_a_quote_in_a_character_start_no_string() {
+    assert_eq!(
+        out(
+            "[Over([\"a\"], (c: '\"', n: \"{m}\", d: '\"', b: b\"{m}\", e: \"{M}\"))]",
+            &Lists::new()
+        ),
+        "[(c: '\"', n: \"a\", d: '\"', b: b\"{m}\", e: \"A\")]"
+    );
+}
+
 /// The one error of reading `text` as a list of [`Item`]s.
 fn read_error(text: &str) -> String {
     let errors = parse_ron_templated::<Vec<Item>>("t.ron", text, &metals()).unwrap_err();
