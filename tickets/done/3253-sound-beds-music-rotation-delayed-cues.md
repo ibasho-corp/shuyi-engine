@@ -212,5 +212,4 @@ crossfade, the 3 s fades with 5 s of quiet and a late bed's entry sound right.
 
 Skills: none, no schema, template, format or problem code changed.
 Game: game#1414 moves the pin and replaces its own ambience, camp music and cue queue.
-Behaviour: shuyi-ui: nothing a game sees changes without using the new types.
 Follow-ups: none
