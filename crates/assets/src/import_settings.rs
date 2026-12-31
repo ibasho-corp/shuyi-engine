@@ -220,7 +220,7 @@ pub(crate) fn sections<'a>(
         vec![ContentError::new(shown, "file is not valid UTF-8").with_code(codes::NOT_TEXT)]
     })?;
     let raw: RawSections<'a> =
-        ::ron::from_str(source).map_err(|e| vec![crate::ron::error(shown, &e)])?;
+        ::ron::from_str(source).map_err(|e| vec![crate::ron::error(shown, source, &e)])?;
     let base = source.as_ptr().addr();
     let sections: Vec<Section<'a>> = raw
         .0

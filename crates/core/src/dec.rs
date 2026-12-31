@@ -81,6 +81,7 @@
 
 use core::fmt;
 use core::ops::{Add, AddAssign, Mul, MulAssign, RangeInclusive, Sub, SubAssign};
+use core::str::Chars;
 
 use alloc::borrow::ToOwned;
 use alloc::format;
@@ -435,7 +436,7 @@ impl<'de, const DIGITS: u32> Deserialize<'de> for Dec<DIGITS> {
     }
 }
 
-/// A string or, where the format can read its text, a number.
+/// What a JSON file may write: a string, or a whole number.
 #[cfg(feature = "schema")]
 impl<const DIGITS: u32> schemars::JsonSchema for Dec<DIGITS> {
     fn schema_name() -> alloc::borrow::Cow<'static, str> {
@@ -443,7 +444,7 @@ impl<const DIGITS: u32> schemars::JsonSchema for Dec<DIGITS> {
     }
 
     fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({ "type": ["string", "number"] })
+        schemars::json_schema!({ "type": ["string", "integer"] })
     }
 }
 
@@ -531,11 +532,20 @@ impl<'de> Visitor<'de> for Text {
         inner.deserialize_any(Text { ron: false })
     }
 
-    /// A string: under RON its own text of the value, quotes, comments and
-    /// all.
+    /// A string's own content, taken as it is.
     fn visit_str<E: de::Error>(self, text: &str) -> Result<String, E> {
-        let text = if self.ron { unwrap_ron(text) } else { text };
         Ok(text.to_owned())
+    }
+
+    /// Under [`RAW_TOKEN`], `ron` hands over its own text of the value here,
+    /// quotes, comments and all. serde's own string values come to
+    /// [`visit_str`](Self::visit_str), and keep theirs.
+    fn visit_borrowed_str<E: de::Error>(self, text: &'de str) -> Result<String, E> {
+        Ok(if self.ron {
+            unwrap_ron(text)
+        } else {
+            text.to_owned()
+        })
     }
 
     fn visit_i64<E: de::Error>(self, whole: i64) -> Result<String, E> {
@@ -594,26 +604,74 @@ fn past_blank(mut text: &str) -> &str {
     }
 }
 
-/// The number in `raw`, RON's text of a value: out of its quotes and its
-/// comments. Anything else is given back to be refused.
-fn unwrap_ron(raw: &str) -> &str {
+/// What `raw`, RON's text of a value, holds: a string's content, or the
+/// bare number, without the comments around it. Anything else is given back
+/// to be refused.
+fn unwrap_ron(raw: &str) -> String {
     let value = past_blank(raw);
-    let (inner, rest) = if let Some(quoted) = value.strip_prefix('"') {
-        match quoted.split_once('"') {
-            Some((inner, rest)) if !inner.contains('\\') => (inner, rest),
-            _ => return value,
-        }
+    let read = if let Some(quoted) = value.strip_prefix('"') {
+        unescape(quoted)
+    } else if let Some(string) = value.strip_prefix('r') {
+        raw_string(string)
     } else {
         let end = value
             .find(|c: char| c.is_whitespace() || c == '/')
             .unwrap_or(value.len());
-        value.split_at(end)
+        let (number, rest) = value.split_at(end);
+        Some((number.to_owned(), rest))
     };
-    if past_blank(rest).is_empty() {
-        inner
-    } else {
-        value.trim_end()
+    match read {
+        Some((inner, rest)) if past_blank(rest).is_empty() => inner,
+        _ => value.trim_end().to_owned(),
     }
+}
+
+/// The content of the RON string whose text after the opening quote is
+/// `quoted`, and what follows its closing quote.
+fn unescape(quoted: &str) -> Option<(String, &str)> {
+    let mut content = String::new();
+    let mut chars = quoted.chars();
+    loop {
+        match chars.next()? {
+            '"' => return Some((content, chars.as_str())),
+            '\\' => content.push(escaped(&mut chars)?),
+            c => content.push(c),
+        }
+    }
+}
+
+/// The character an escape writes, `chars` being past its backslash: those
+/// `ron` writes, and `\x` up to 7F.
+fn escaped(chars: &mut Chars<'_>) -> Option<char> {
+    Some(match chars.next()? {
+        c @ ('"' | '\'' | '\\') => c,
+        'n' => '\n',
+        'r' => '\r',
+        't' => '\t',
+        '0' => '\0',
+        'x' => {
+            let rest = chars.as_str();
+            let byte = u8::from_str_radix(rest.get(..2)?, 16).ok()?;
+            *chars = rest.get(2..)?.chars();
+            char::from(byte.is_ascii().then_some(byte)?)
+        }
+        'u' => {
+            let (hex, rest) = chars.as_str().strip_prefix('{')?.split_once('}')?;
+            *chars = rest.chars();
+            char::from_u32(u32::from_str_radix(hex, 16).ok()?)?
+        }
+        _ => return None,
+    })
+}
+
+/// The content of the RON raw string whose text after its `r` is `string`
+/// (`#"…"#`), and what follows it.
+fn raw_string(string: &str) -> Option<(String, &str)> {
+    let open = string.trim_start_matches('#');
+    let hashes = &string[..string.len() - open.len()];
+    let close = format!("\"{hashes}");
+    let (content, rest) = open.strip_prefix('"')?.split_once(close.as_str())?;
+    Some((content.to_owned(), rest))
 }
 
 #[cfg(test)]
@@ -788,13 +846,7 @@ mod tests {
     #[test]
     fn ron_refuses_what_is_no_number() {
         for text in [
-            "23.456",
-            "1e3",
-            "true",
-            "\"1\\u{32}\"",
-            "Some(1)",
-            "(a: 1)",
-            "\"12",
+            "23.456", "1e3", "true", "\"1\\q\"", "Some(1)", "(a: 1)", "\"12",
         ] {
             assert!(ron::from_str::<Cents>(text).is_err(), "{text}");
         }
@@ -875,17 +927,92 @@ mod tests {
         assert!(Margin::parse_text("6").is_err());
     }
 
-    #[test]
-    fn a_quoted_text_with_an_escape_is_left_quoted_to_be_refused() {
-        assert_eq!(unwrap_ron(r#""1\n""#), r#""1\n""#);
-        assert_eq!(unwrap_ron(r#""1""#), "1");
+    /// A length in inches, written `6"`: a text a RON string must escape.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    struct Inches(i64);
+
+    impl Scaled for Inches {
+        const DIGITS: u32 = 0;
+        const MAX_RAW: i64 = 100;
+        fn from_raw(raw: i64) -> Self {
+            Inches(raw)
+        }
+        fn raw(self) -> i64 {
+            self.0
+        }
+        fn parse_text(text: &str) -> Result<Self, DecError> {
+            let Some(number) = text.strip_suffix('"') else {
+                return Err(DecError::Expected {
+                    text: text.into(),
+                    expected: "inches, such as `6\"`",
+                });
+            };
+            read(number, 0, 0..=100).map(Inches)
+        }
+        fn to_text(self) -> String {
+            format!("{}\"", self.0)
+        }
+    }
+
+    impl<'de> Deserialize<'de> for Inches {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            deserialize(deserializer)
+        }
+    }
+
+    impl Serialize for Inches {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serialize(self, serializer)
+        }
     }
 
     #[test]
-    fn a_json_schema_says_a_string_or_a_number() {
+    fn a_unit_whose_text_ron_escapes_reads_back() -> Result<(), ron::Error> {
+        let six = Inches(6);
+        let written = ron::to_string(&six)?;
+        assert_eq!(written, r#""6\"""#);
+        assert_eq!(ron::from_str::<Inches>(&written)?, six);
+        for text in ["r#\"6\"\"#", "\"\\x36\\u{22}\" // six\n"] {
+            assert_eq!(ron::from_str::<Inches>(text)?, six, "{text}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn ron_strings_are_decoded_and_broken_ones_given_back() {
+        assert_eq!(unwrap_ron(r#""a\n\r\t\0\\\'\"""#), "a\n\r\t\0\\'\"");
+        assert_eq!(unwrap_ron(r###"r##"a"#b"##"###), r##"a"#b"##);
+        for broken in [
+            r#""\q""#,
+            r#""\x80""#,
+            r#""\x4""#,
+            r#""\u{d800}""#,
+            r#""\u41""#,
+            r#""1"#,
+            r#""1" 2"#,
+            "r#\"1\"",
+            "r1",
+        ] {
+            assert_eq!(unwrap_ron(broken), broken, "{broken}");
+        }
+    }
+
+    #[test]
+    fn a_string_of_serde_itself_keeps_its_spaces_and_quotes() {
+        use serde::de::value::{Error, StrDeserializer, StringDeserializer};
+        for text in [" 1", "\"1\"", "1 // one"] {
+            let borrowed = StrDeserializer::<Error>::new(text);
+            assert!(Cents::deserialize(borrowed).is_err(), "{text:?}");
+            let owned = StringDeserializer::<Error>::new(text.to_owned());
+            assert!(Cents::deserialize(owned).is_err(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_json_schema_says_a_string_or_a_whole_number() {
         let schema = serde_json::to_value(schemars::schema_for!(Cents));
         let types = schema.ok().map(|s| s["type"].to_string());
-        assert_eq!(types.as_deref(), Some("[\"string\",\"number\"]"));
+        assert_eq!(types.as_deref(), Some("[\"string\",\"integer\"]"));
     }
 
     proptest! {

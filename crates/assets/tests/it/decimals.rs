@@ -203,6 +203,16 @@ fn a_refused_number_in_ron_is_told_at_its_line() {
 }
 
 #[test]
+fn a_refused_number_is_told_at_its_line_past_comments_after_it() {
+    // Text before the value that holds comment marks, and comments after it
+    // on lines of their own.
+    let text = "[\n    (id: \"a // /* é\", speed: 0, limit: None, drop: \"1%\",\n     price: 23.456\n    // per box\n    /* and\n       more */\n    ),\n]\n";
+    let told = shown(load::<Offer>(Ron::<Table<Offer>>::new(), "p.ron", text));
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].starts_with("base/p.ron:3:19:"), "{told:?}");
+}
+
+#[test]
 fn a_refused_number_in_a_cell_is_told_at_its_line_and_column() {
     for (cells, column, why) in [
         ("23.456,1%,0", "price", "at most 2 fit"),

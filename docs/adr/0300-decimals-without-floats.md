@@ -44,8 +44,9 @@ over differently:
    is a number, and a string elsewhere.
 3. The text is taken out of the visitor first and checked after, so that
    the error keeps its message. ron has by then skipped to the next token,
-   maybe on a later line, so `shuyi-assets` places an error whose message
-   starts as a `DecError`'s at the span's start, on the value's line.
+   maybe on a later line, so for an error whose message starts as a
+   `DecError`'s, `shuyi-assets` goes back over spaces and comments to the
+   end of the value.
 4. JSON takes `"23.45"` or a whole number; a bare decimal is refused with
    an error that says to quote it, as is one in a flattened or untagged
    value in RON.

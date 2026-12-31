@@ -118,7 +118,7 @@ pub fn parse_ron<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, Con
 /// value a program wrote (a saved world's component), which has none, or
 /// for a reader that reports the repeats itself.
 pub fn parse_ron_value<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, ContentError> {
-    ::ron::from_str(source).map_err(|e| error(file, &e))
+    ::ron::from_str(source).map_err(|e| error(file, source, &e))
 }
 
 /// Like [`parse_ron`], with RON's `implicit_some` on: an optional field
@@ -140,7 +140,11 @@ pub(crate) fn parse_ron_repeats<T: DeserializeOwned>(
     file: &str,
     source: &str,
 ) -> Result<(T, Vec<RepeatedKey>), ContentError> {
-    all_repeats(file, read(&::ron::Options::default(), source, PhantomData))
+    all_repeats(
+        file,
+        source,
+        read(&::ron::Options::default(), source, PhantomData),
+    )
 }
 
 /// [`parse_ron_repeats`] with RON's `implicit_some` on.
@@ -148,7 +152,7 @@ pub(crate) fn parse_ron_repeats_implicit_some<T: DeserializeOwned>(
     file: &str,
     source: &str,
 ) -> Result<(T, Vec<RepeatedKey>), ContentError> {
-    all_repeats(file, read(&implicit_some(), source, PhantomData))
+    all_repeats(file, source, read(&implicit_some(), source, PhantomData))
 }
 
 /// RON's options with `implicit_some` on.
@@ -162,12 +166,13 @@ fn implicit_some() -> ::ron::Options {
 /// the reader's own words, by the format it reads for.
 fn all_repeats<T>(
     file: &str,
+    source: &str,
     read: ::ron::error::SpannedResult<(T, Vec<RepeatedKey>)>,
 ) -> Result<(T, Vec<RepeatedKey>), ContentError> {
     match read {
         // Not known to be good yet: nothing is told.
         Ok((value, repeats)) if !repeats.is_empty() => Ok((value, repeats)),
-        read => told(file, read.map_err(|e| error(file, &e))),
+        read => told(file, read.map_err(|e| error(file, source, &e))),
     }
 }
 
@@ -206,7 +211,7 @@ fn once<T>(
     source: &str,
     read: ::ron::error::SpannedResult<(T, Vec<RepeatedKey>)>,
 ) -> Result<T, ContentError> {
-    let (value, repeats) = read.map_err(|e| error(file, &e))?;
+    let (value, repeats) = read.map_err(|e| error(file, source, &e))?;
     match repeats.first() {
         Some(repeat) => Err(repeat_error(file, source, repeat)),
         None => Ok(value),
@@ -325,18 +330,40 @@ pub fn to_string_pretty<T: ?Sized + serde::Serialize>(
     ::ron::ser::to_string_pretty(value, config.new_line("\n"))
 }
 
-/// `e` as an error of `file`.
-pub(crate) fn error(file: &str, e: &::ron::error::SpannedError) -> ContentError {
+/// `e` as an error of `file`, whose text is `source`.
+pub(crate) fn error(file: &str, source: &str, e: &::ron::error::SpannedError) -> ContentError {
     // `span.end` is the offending token; `span.start` can be the
-    // whitespace before it. A refused number is the other way round: its
-    // own text is read before it is refused, so `ron` has moved on, past
-    // the lines that follow it (ADR-0300 §3).
+    // whitespace before it.
+    let mut line = line_u32(e.span.end.line);
+    let mut column = line_u32(e.span.end.col);
+    // A refused number is read before it is refused, so `ron` has moved on
+    // to the next token, past the comments between (ADR-0300 §3).
     let number = matches!(&e.code, ::ron::Error::Message(m)
         if m.starts_with(shuyi_core::dec::ERROR_PREFIX));
-    let pos = if number { e.span.start } else { e.span.end };
+    if number {
+        let next = offset_of(source, e.span.end.line, e.span.end.col);
+        let value = &source[..crate::ron_text::end_before(source, next)];
+        let last_line = value.rsplit('\n').next().unwrap_or_default();
+        line = line_u32(value.matches('\n').count() + 1);
+        column = line_u32(last_line.chars().count() + 1);
+    }
     ContentError::new(file, e.code.to_string())
-        .at(line_u32(pos.line), Some(line_u32(pos.col)))
+        .at(line, Some(column))
         .with_code(codes::PARSE)
+}
+
+/// The byte of `source` at `line` and `column`, both from 1 and the column
+/// in characters, as `ron` counts them.
+fn offset_of(source: &str, line: usize, column: usize) -> usize {
+    let start: usize = source
+        .split_inclusive('\n')
+        .take(line.saturating_sub(1))
+        .map(str::len)
+        .sum();
+    source[start..]
+        .char_indices()
+        .nth(column.saturating_sub(1))
+        .map_or(source.len(), |(at, _)| start + at)
 }
 
 #[cfg(test)]

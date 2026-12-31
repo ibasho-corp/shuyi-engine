@@ -155,8 +155,8 @@ Deviations:
 - `Dec` is listed in `tools/exhaustive.ron` as `private`, not `closed`: its
   field is private, which is what that kind says.
 - `ron` moves past the value before the error is made, so
-  `crates/assets/src/ron.rs` places a `DecError` at the span's start, on
-  the value's line (ADR-0300 §3).
+  `crates/assets/src/ron.rs` goes back over spaces and comments to place a
+  `DecError` at the end of the value (ADR-0300 §3).
 - A zero after the last place a type holds is refused too (`1.500` into
   `Dec<2>`): too many places, never cut.
 - CSV has no writer in the engine, so its golden round trip writes with
@@ -180,6 +180,6 @@ Skills: none, no schema, template, format or problem code changed: decimals are 
 Behaviour: shuyi-assets: a RON error whose message starts `decimal: ` is placed at the value, not at the next token
 No break. The public API only gains items; data that read before reads the same.
 
-Size: 1,517 counted lines, the `fx::decimal` module (the split point) was already finished and tested
+Size: 1,770 counted lines, the `fx::decimal` module (the split point) was already finished and tested
 
 Follow-ups: none
