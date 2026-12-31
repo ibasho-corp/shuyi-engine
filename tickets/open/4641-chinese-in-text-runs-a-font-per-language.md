@@ -14,6 +14,8 @@ completed:
 
 # 4641 — Text runs draw Chinese: a language names its text fonts, and text-font bakes only the characters its text uses
 
+> **For 0.2.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.6): translation is in this release.
+
 ## Context
 
 1. **The request:** a request from the game Tarrowby Idle

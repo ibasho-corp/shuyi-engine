@@ -14,6 +14,8 @@ completed:
 
 # 4820 — A list follows the finger that drags it and runs on after a flick, and a long press shows what a mouse sees by resting
 
+> **For 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.7): phones are in this release.
+
 ## Context
 
 1. **The request:** a request from the game Tarrowby Idle

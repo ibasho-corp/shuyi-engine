@@ -14,6 +14,8 @@ completed:
 
 # 4598 — A page to translate a game's text line by line, for a person who is not a programmer
 
+> **For 0.2.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.6): translation is in this release.
+
 ## Context
 
 1. **The request:** a request from the game Tarrowby Idle
