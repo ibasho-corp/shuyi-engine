@@ -263,12 +263,10 @@ log says why. `ctx.audio.remove_sound(cue)` frees it, and a play of it after tha
 nothing. In a test, `h.added_plays()` gives each play's samples.
 
 A line of dialogue may have a voice: `ctx.play_voice(line)` says it, if the game has a clip
-for it. A screen that moves on by itself once the line is said, as a visual novel's auto
-mode does, asks `ctx.voice_playing()`, which names the line whose clip is sounding, or
-`None`. The platform reports it before each frame, so a screen sees its own `play_voice`
-from the next frame on: `None` is "over" only once the line has been heard. A clip whose
-file is missing, or that loads too late, never sounds, so the wait also ends when the line
-hasn't started half a second after it was asked for. A `VoiceClip` keeps count of both:
+for it. `ctx.voice_playing()` names the line whose clip is sounding, or `None`. The
+platform reports it before each frame, so a screen sees its own `play_voice` from the next
+frame on, and a clip whose file is missing, or that loads too late, never sounds. A
+`VoiceClip` counts both, for a screen that waits until a line is said:
 
 {{ snippet(file="src/screens.rs", anchor="voice") }}
 
@@ -383,29 +381,19 @@ characters, but never before `。` or `、` and never after `「`, as a reader o
 expects. A key's name filled into a text, such as `Left Shift`, is never split across
 two lines.
 
-## A log, and a talk that reads on by itself
+## A log and an auto mode
 
-Players miss a line, or would like to put the controller down and listen. Three pieces
-of `shuyi::ui::dialogue` help the screen that plays your `.dlg` scenes:
-
-- `Backlog` keeps every line the player has seen, with the scene as it was there. Your log
-  screen lists `seen()`, and `jump(i)` gives back the scene at line `i`.
-- `AutoAdvance` says when the page goes on without a press: half a second after the last
-  page's voice has ended, or once there was time to read a page with no voice. The times
-  are yours to change, in `AutoTimes`.
-- `player.coming_lines(3)` names the lines of the next three text boxes, for
-  `preload_voices`. At a choice it names the first line of each reply's reaction.
-
-Here they are around a player and its text box:
+Three pieces of `shuyi::ui::dialogue` go beside a scene's player. `Backlog` keeps each line
+seen, for a log to list, and `jump(i)` gives back the scene at line `i`. `AutoAdvance` says
+when a page goes on without a press: after its voice, or its reading time (`AutoTimes`).
+`player.coming_lines(3)` names the next three lines to preload, or at a choice the first
+after each reply:
 
 {{ snippet(file="src/talk.rs", anchor="talk") }}
 
-After a jump back, the lines past it stay in the log, so the player can jump forward
-again. A reply is different: going back before one forgets it and what came after, and the
-choice is asked again. When the player picks a reply, call `log.replied(&player, option,
-music)` just before `player.choose(option)`. While a choice is open, set the input's
-`waiting`, so auto never answers for the player. The `music` you give with a line comes
-back with it, so a jump can put the right piece on.
+Going back before a reply forgets it, and the choice is asked again. When the player picks
+one, call `log.replied(&player, option, music)` before `player.choose(option)`. While a
+choice is open, set the input's `waiting`.
 
 ## A preview for your writer
 
