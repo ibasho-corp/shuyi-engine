@@ -180,7 +180,7 @@ fn scrolling_moves_a_row_at_a_time_and_stops_at_the_ends() {
     let view = s.view(&c);
     assert_eq!(view.rows.len(), rows);
     assert!(!view.more_above && view.more_below);
-    assert!(sounds_of(&mut s, &mut c, &[CursorUp]).is_empty());
+    assert_eq!(sounds_of(&mut s, &mut c, &[CursorUp]), [] as [String; 0]);
     assert_eq!(
         sounds_of(&mut s, &mut c, &[CursorDown, CursorDown]),
         ["ui_move"; 2]
@@ -227,7 +227,7 @@ fn a_notch_of_the_wheel_moves_a_row_and_stops_the_rolling() {
     assert_eq!(s.top, fits(&c).1);
     wheel(&mut s, &mut c, i32::MAX);
     assert_eq!(s.top, 0);
-    assert!(wheel(&mut s, &mut c, 1).is_empty());
+    assert_eq!(wheel(&mut s, &mut c, 1), [] as [String; 0]);
 }
 
 #[test]
@@ -236,7 +236,7 @@ fn cancel_pops_with_its_sound_and_other_actions_do_nothing() {
     let mut s = CreditsScreen::new(&c, &long_list());
     assert_eq!(Screen::name(&s), "credits");
     let others = [Action::CursorLeft, Action::CursorRight];
-    assert!(sounds_of(&mut s, &mut c, &others).is_empty());
+    assert_eq!(sounds_of(&mut s, &mut c, &others), [] as [String; 0]);
     assert!(s.is_rolling());
     let actions = [Action::CursorDown, Action::Cancel, Action::CursorDown];
     assert_eq!(format!("{:?}", s.update(&mut c, &input(&actions))), "Pop");
@@ -350,7 +350,10 @@ fn a_list_that_fits_does_not_roll() {
     let mut s = CreditsScreen::new(&c, &one);
     pass(&mut s, &mut c, 60.0);
     assert_eq!(s.top, 0);
-    assert!(sounds_of(&mut s, &mut c, &[Action::CursorDown]).is_empty());
+    assert_eq!(
+        sounds_of(&mut s, &mut c, &[Action::CursorDown]),
+        [] as [String; 0]
+    );
     let view = s.view(&c);
     assert!(!view.more_above && !view.more_below);
 }
@@ -476,8 +479,8 @@ fn the_screen_asks_for_its_music_once_and_only_if_given() {
     pass(&mut s, &mut c, 0.0);
     assert_eq!(cues(&mut c), ["m"]);
     pass(&mut s, &mut c, 1.0);
-    assert!(cues(&mut c).is_empty());
+    assert_eq!(cues(&mut c), [] as [String; 0]);
     let mut s = CreditsScreen::new(&c, &long_list());
     pass(&mut s, &mut c, 0.0);
-    assert!(cues(&mut c).is_empty());
+    assert_eq!(cues(&mut c), [] as [String; 0]);
 }
