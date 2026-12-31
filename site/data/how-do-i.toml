@@ -378,7 +378,7 @@ note = "Small rules can be text, in Rhai, with the `script` feature. The game it
 
 [[row]]
 ask = ["paint a panel", "draw a panel", "black and white screen"]
-go = "learn/book/games-and-screens.md#a-panel-of-your-own"
+go = "learn/book/frame-and-skins.md#a-panel-of-your-own"
 
 # Keeping, testing and shipping the game.
 

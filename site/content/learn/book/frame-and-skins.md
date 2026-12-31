@@ -597,6 +597,19 @@ game's frame and scale against it ([chapter 9](@/learn/book/targets-and-export.m
 one-bit display, such as the Playdate's, has only black and white, and takes each
 palette role's pattern from the game's one-bit map.
 
+### A panel of your own
+
+A shop or a crop's details needs one painter for both kinds of screen, when a `PanelPen`
+paints it. You say what each text is (`PenRole::Text`, `Highlight`, `Hint`, `Warning`,
+`Off`), never its color, in cells of the panel's inside:
+
+{{ snippet(file="src/frame.rs", anchor="pen") }}
+
+In black and white the box has double lines, and a seed you have run out of a `×`.
+`PenRole::Game(color)`, a color of your own, is plain text there: say what it means in a
+word too. For a picture, `pen.rect(x, y, w, h)` gives its cells and `pen.buffer()` the
+frame.
+
 ## Check yourself
 
 {% check() %}

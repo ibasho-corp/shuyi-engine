@@ -179,8 +179,8 @@ What the pen doesn't say of what the rewind list draws, each reached through
 `buffer()`: the marks in the border where there is more, which 4652 paints for
 its lists, and an entry wrapped over several rows in focus, which is a
 `focus_row` for each row, so the game's hook is asked once a row. The fight
-box inverts a name alone, not its row, and three panels blink part of a bar:
-both are cells through `buffer()` too.
+box inverts a name alone, not its row, and the forecast's bar shows in a third
+shade what would be lost: both are cells through `buffer()` too.
 No ticket: a panel that needs one of these as a method hasn't been written
 on the pen yet.
 
