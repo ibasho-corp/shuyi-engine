@@ -734,6 +734,11 @@ impl<'a> Parser<'a> {
                 self.string()?;
                 Ok(self.scalar(start))
             }
+            (Some(b'b'), Some(b'r')) if matches!(self.peek_at(2), Some(b'"' | b'#')) => {
+                self.advance(1);
+                self.raw_string()?;
+                Ok(self.scalar(start))
+            }
             (Some(b), _) if b",:)]}".contains(&b) => {
                 self.fail(&format!("`{}` where a value should be", char::from(b)))
             }
@@ -924,6 +929,12 @@ pub(crate) fn string_literals(text: &str, span: Range<usize>) -> Vec<Range<usize
                 bytes = true;
                 parser.advance(1);
                 Ok(())
+            }
+            (Some(b'b'), Some(b'r'))
+                if !was_word && matches!(parser.peek_at(2), Some(b'"' | b'#')) =>
+            {
+                parser.advance(1);
+                parser.raw_string()
             }
             (Some(b'r'), _) if !was_word && parser.at_raw_identifier() => {
                 parser.raw_identifier();

@@ -279,6 +279,40 @@ fn a_text_that_is_not_ron_is_said_where_it_stops() {
     );
 }
 
+#[test]
+fn an_error_past_a_copys_last_byte_is_still_the_copys() {
+    let lists = Lists::new();
+    for text in [
+        "[\n Over([\"a\"],\n 300\n ),\n]",
+        "[\n Over([\"a\", \"b\"],\n 300\n ),\n]",
+    ] {
+        let errors = parse_ron_templated::<Vec<u8>>("t.ron", text, &lists).unwrap_err();
+        assert_eq!(errors[0].line, Some(3), "{}", errors[0]);
+        assert!(errors[0].message.ends_with("(in the copy for \"a\")"));
+    }
+}
+
+#[test]
+fn a_raw_byte_string_is_read_and_left_as_it_is() {
+    for text in ["// Over\n[br\"a{\"]", "// Over\n[br#\"a\"{\"#]"] {
+        assert_eq!(out(text, &Lists::new()), text);
+    }
+    assert_eq!(
+        out(
+            "[Over([\"a\"], (br#\"{x}\"#, br\"{m}\", \"{m}\"))]",
+            &Lists::new()
+        ),
+        "[(br#\"{x}\"#, br\"{m}\", \"a\")]"
+    );
+}
+
+#[test]
+fn a_row_of_many_problems_lists_so_many() {
+    let row = "{x}".repeat(MAX_PROBLEMS * 3);
+    let errors = refused(&format!("[Over([], \"{row}\")]"), &Lists::new());
+    assert_eq!(errors.len(), MAX_PROBLEMS);
+}
+
 /// The one error of reading `text` as a list of [`Item`]s.
 fn read_error(text: &str) -> String {
     let errors = parse_ron_templated::<Vec<Item>>("t.ron", text, &metals()).unwrap_err();
@@ -457,6 +491,51 @@ fn a_wrong_reference_in_a_copy_is_at_the_templates_place() {
             "base/data/goods.ron:4:25: no good \"tin_ore\" (in the copy for \"tin\")",
             "base/data/goods.ron:6:31: no good \"gone\"",
         ]
+    );
+}
+
+/// A row that lists goods, of a type for each `N`, all of one name.
+#[derive(Serialize, Deserialize)]
+struct Set<const N: u8> {
+    id: String,
+    of: Vec<RowRef<Good>>,
+}
+
+impl<const N: u8> Row for Set<N> {
+    const NAME: &str = "set";
+
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+#[test]
+fn a_wrong_reference_of_a_template_inside_a_row_names_the_entry() {
+    static FILES: &[(&str, &[u8])] = &[(
+        "data/sets.ron",
+        br#"[(id: "s", of: [Over("m", "{m}_ore")])]"#,
+    )];
+    let bundle = Bundle::new(vec![Layer::table("base", FILES)]);
+    let lists = |id| Lists::new().with_list("m", [Entry::new(id)]);
+    let mut formats = Formats::new();
+    formats
+        .register(Ron::<Table<Set<1>>>::templated(lists("iron")))
+        .unwrap();
+    formats
+        .register(Ron::<Table<Set<2>>>::templated(lists("tin")))
+        .unwrap();
+    // Two types of one name read one file, each with lists of its own.
+    let load = TableSet::load(&formats, &bundle)
+        .file::<Set<1>>("data/sets")
+        .file::<Set<2>>("data/sets");
+    let wrong = |id| {
+        format!(
+            "base/data/sets.ron:1:27: \"{id}_ore\" names a row of a table that isn't loaded (good) (in the copy for \"{id}\")"
+        )
+    };
+    assert_eq!(
+        messages(&load.finish().unwrap_err()),
+        [wrong("iron"), wrong("tin")]
     );
 }
 

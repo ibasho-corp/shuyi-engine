@@ -12,6 +12,10 @@ use crate::ron::TextPlace;
 use crate::ron_template::Expanded;
 use crate::ron_text::{self, Node};
 
+/// Where a wrong reference is written, and the entry of the template's copy
+/// that wrote it.
+pub(super) type Spot = (TextPlace, Option<String>);
+
 /// The files of rows that hold wrong references, each parsed once: a
 /// table's rows are asked about file by file.
 pub(super) struct Texts<'b> {
@@ -43,7 +47,7 @@ impl<'b> Texts<'b> {
         row: usize,
         wrong: &[Wrong],
         expanded: Option<&Expanded>,
-    ) -> Vec<Option<TextPlace>> {
+    ) -> Vec<Option<Spot>> {
         if self.last.as_ref().is_none_or(|(last, _)| last != path) {
             let text = match expanded {
                 Some(expanded) => Some(Cow::Owned(expanded.text().to_owned())),
@@ -75,8 +79,11 @@ impl<'b> Texts<'b> {
             starts.sort_unstable();
             for (start, at) in starts {
                 places[at] = Some(match expanded {
-                    Some(expanded) => expanded.back(start).0,
-                    None => reached.go(text, start),
+                    Some(expanded) => {
+                        let (place, entry) = expanded.back(start);
+                        (place, entry.map(ToOwned::to_owned))
+                    }
+                    None => (reached.go(text, start), None),
                 });
             }
         }

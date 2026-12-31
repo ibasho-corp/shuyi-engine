@@ -197,7 +197,7 @@ impl Expanded {
             return error;
         };
         let offset = offset_of(&self.text, line, error.column.unwrap_or(1));
-        let (place, entry) = self.back(offset);
+        let (place, entry) = self.back_from_end(offset);
         error.line = Some(place.line);
         error.column = error.column.map(|_| place.column);
         if let Some(entry) = entry {
@@ -229,6 +229,28 @@ impl Expanded {
     fn piece(&self, offset: usize) -> Option<&Piece> {
         let after = self.pieces.partition_point(|piece| piece.at <= offset);
         self.pieces.get(after.checked_sub(1)?)
+    }
+
+    /// As [`back`](Self::back), for where an error is: RON says a value's
+    /// just past it, so at a copy's end it is that copy's still.
+    fn back_from_end(&self, offset: usize) -> (TextPlace, Option<&str>) {
+        let ends = self
+            .piece(offset)
+            .is_some_and(|piece| piece.at == offset && piece.copy.is_none());
+        let before = offset.checked_sub(1).and_then(|at| self.piece(at));
+        match before.filter(|_| ends) {
+            Some(&Piece {
+                at,
+                from,
+                verbatim,
+                copy: Some((copy, _)),
+            }) => {
+                let within = if verbatim { offset - at } else { 0 };
+                let entry = self.copies.get(copy).map(String::as_str);
+                (self.place(from + within), entry)
+            }
+            _ => self.back(offset),
+        }
     }
 
     /// The place the author wrote byte `offset` of the text at, and the
@@ -709,6 +731,10 @@ fn string_holes(
     }
     let mut chars = inside.char_indices().peekable();
     while let Some((i, c)) = chars.next() {
+        // A file is told of so many problems: none is kept past them.
+        if wrong.len() >= MAX_PROBLEMS {
+            break;
+        }
         let start = content.start + i;
         match c {
             '\\' if raw => hole(start..start + 1, Fill::Fixed("\\\\")),

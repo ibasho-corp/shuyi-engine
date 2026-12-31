@@ -4,17 +4,17 @@ use crate::prelude::*;
 
 use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
-use core::any::Any;
+use core::any::{Any, TypeId};
 use core::fmt;
 
-use super::places::Texts;
+use super::places::{Spot, Texts};
 use super::walk::Wrong;
 use super::{Place, Row, RowId, Table, names, no_row, walk};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, all_ok, codes, excerpt};
 use crate::format::Formats;
 use crate::lines::Copies;
-use crate::ron::TextPlace;
+use crate::ron_template::in_copy;
 
 /// A game's tables, one for each kind of row, whose references are all
 /// resolved: what a load made with [`TableSet::load`] gives. Copies share
@@ -112,7 +112,8 @@ impl TableLoader<'_> {
                     filled.table.append(rows, shown, lines, entries);
                 });
                 if let Some(copies) = places.and_then(|places| places.copies) {
-                    self.copies.insert((T::NAME, path.to_owned()), copies);
+                    let file = (TypeId::of::<T>(), path.to_owned());
+                    self.copies.insert(file, copies);
                 }
             }
             Err(errors) => self.broken::<T>(errors),
@@ -241,8 +242,8 @@ struct Source {
 }
 
 /// What the templates of the files that have any were written out as, by a
-/// table's kind and the file: kept for the load's checks alone.
-type Expansions = BTreeMap<(&'static str, String), Arc<Copies>>;
+/// table's type of row and the file: kept for the load's checks alone.
+type Expansions = BTreeMap<(TypeId, String), Arc<Copies>>;
 
 /// A [`Filled`] of any kind of row.
 trait Kind: Any + fmt::Debug + Send + Sync {
@@ -281,12 +282,7 @@ impl<T: Row> Filled<T> {
 /// The error of `wrong`, a reference of the row written at `row`, itself
 /// written at `at` when that is known. In a file of cells it names its
 /// column, as every error of a cell does (ADR-0180 §4).
-fn unanswered(
-    row: Place<'_>,
-    source: &Source,
-    wrong: &Wrong,
-    at: Option<TextPlace>,
-) -> ContentError {
+fn unanswered(row: Place<'_>, source: &Source, wrong: &Wrong, at: Option<&Spot>) -> ContentError {
     let mut message = if wrong.loaded {
         no_row(wrong.kind, &wrong.id)
     } else {
@@ -299,9 +295,14 @@ fn unanswered(
     if let Some(column) = wrong.field.as_ref().filter(|_| source.cells) {
         message = format!("column `{column}`: {message}");
     }
+    // A copy of a template inside the row, which names no entry itself.
+    let entry = at.as_ref().and_then(|at| at.1.as_deref());
+    if let Some(entry) = entry.filter(|_| row.entry.is_none()) {
+        message = in_copy(&message, entry);
+    }
     let error = row.error(message).with_code(codes::UNKNOWN_NAME);
     match at {
-        Some(at) => error.at(at.line, Some(at.column)),
+        Some((at, _)) => error.at(at.line, Some(at.column)),
         None => error,
     }
 }
@@ -374,7 +375,7 @@ impl<T: Row> Kind for Filled<T> {
                 Ok(wrong) => {
                     let places = match place.line {
                         Some(_) if !source.cells => {
-                            let copies = copies.get(&(T::NAME, source.path.clone()));
+                            let copies = copies.get(&(TypeId::of::<T>(), source.path.clone()));
                             let expanded = copies.map(|copies| &copies.expanded);
                             let row = id.place() - source.first;
                             texts.places(&source.path, row, &wrong, expanded)
@@ -382,7 +383,9 @@ impl<T: Row> Kind for Filled<T> {
                         _ => vec![None; wrong.len()],
                     };
                     let told = wrong.iter().zip(places);
-                    errors.extend(told.map(|(wrong, at)| unanswered(place, source, wrong, at)));
+                    errors.extend(
+                        told.map(|(wrong, at)| unanswered(place, source, wrong, at.as_ref())),
+                    );
                 }
                 Err(why) => errors.push(place.error(format!(
                     "the references of a row ({}) can't be read, as its `Serialize` fails: {why}",
