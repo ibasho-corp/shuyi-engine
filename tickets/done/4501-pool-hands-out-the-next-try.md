@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/cli/src/pool.rs"]
 ---
 
@@ -99,18 +99,18 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The guard test below fails on the stride and passes on the counter.
-- [ ] The pool's tests of the order, the first error, the count heard, the
+- [x] The guard test below fails on the stride and passes on the counter.
+- [x] The pool's tests of the order, the first error, the count heard, the
       time limit and the panic pass unchanged.
-- [ ] Snake's report is equal on `--threads 1`, `2`, `3` and `8`, the
+- [x] Snake's report is equal on `--threads 1`, `2`, `3` and `8`, the
       times left out.
-- [ ] The completion notes give `seconds` before and after, the threads
+- [x] The completion notes give `seconds` before and after, the threads
       and the expected ratio. The measured ratio is at least three
       quarters of the expected one, or the notes say what holds it back.
-- [ ] `grep -n "2 × threads" crates/cli/src/pool.rs` finds nothing.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `grep -n "2 × threads" crates/cli/src/pool.rs` finds nothing.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -125,4 +125,36 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`pool::run_until` hands out indexes from one shared counter.
+
+**Tests.** The guard,
+`a_free_thread_takes_the_next_item_however_slow_the_others_are`, failed on
+the stride (`no third thread took a slow item`) and passes on the counter.
+It reads no clock but its own 30-second limit, so a loaded machine cannot
+change its answer. `the_report_is_the_same_on_any_number_of_threads` now
+also compares each entrant's tallies, the times left out. The pool's other
+tests pass unchanged.
+
+**Snake** (`playtest --tries 200 --no-history --json`, dev build): the
+reports on `--threads 1`, `2`, `3` and `8`, and the old program's on 3,
+are equal with the times left out.
+
+**Measured** old and new in turns, five runs each, at normal priority, on a
+24-thread machine that was **not** quiet: other builds held it at 77 to
+100% load. Each entrant's `seconds_per_try` was about 0.092 for
+`lookahead` and 0.0005 for `random`, so the expected ratio is
+`2s / (s + f)` = 1.99.
+
+| `--threads` | `seconds` before (median, range) | after (median, range) | ratio of medians |
+|---|---|---|---|
+| 4 | 9.21 (8.46–10.80) | 4.77 (4.38–5.21) | 1.93 |
+| 8 | 5.36 (5.09–5.45) | 2.66 (2.50–2.71) | 2.02 |
+
+Nothing was run above 8 threads, to leave the machine to the other builds.
+
+Book: none, no chapter says how the tries are shared among the threads.
+Skills: none, no schema, template, format or problem code changed.
+Behaviour: shuyi-cli: `playtest` and `autobalance` end sooner when one bot is slower than another, and under `--time` judge more seeds; a report of the same seeds is unchanged.
+Follow-ups: none
+Game: nothing to adopt, it takes the faster pool with its next pin.
+Coordinated: no peers told; the conductor asked this run to message no other run.
