@@ -1,7 +1,8 @@
 //! Input scripts: the steps of a player's input a tool plays (keys,
-//! controller buttons, an action by name, waits in seconds, the crank, the
-//! debug view's channels turned on, and a file dropped on the window) and the one plan that turns them into frames of raw input events
-//! ([`frames`]). The Harness plays a [`Script`] (`Script::try_play`, which
+//! controller buttons and actions, pressed or held, the pointer and its
+//! wheel, waits in seconds, the crank, the debug view's channels turned
+//! on, and a file dropped on the window) and the one plan that turns them
+//! into frames of raw input events ([`frames`]). The Harness plays a [`Script`] (`Script::try_play`, which
 //! answers a step that can't play as it comes, or `Script::play`, a test's
 //! form that panics on it; the `harness` feature), the live link's server plays a `Play` request's
 //! steps, and a capture plan's input steps are these: a key
@@ -12,13 +13,24 @@
 //! `{"crank": 30}`, `{"debug": "grid"}`, `{"drop": "levels/one.txt"}`;
 //! `keys("Enter Up")` and so on in a plan's RON.
 //!
+//! Held: `{"down": "Right"}` and `{"up": "Right"}` (also `pad_down`,
+//! `pad_up`, `act_down`, `act_up`) take no frame of their own: what they
+//! press or let go goes with the next frame played. `{"hold": {"keys":
+//! "Right", "seconds": 0.5}}` is down, that long, and up. What a script
+//! leaves down is let go in one more frame at its end ([`still_down`] names
+//! it), so nothing stays stuck. The pointer: `{"point": {"x": 8, "y":
+//! 16}}`, `{"click": {"x": 8, "y": 16}}`, `{"click_text": {"text":
+//! "Start"}}`, `{"click_hit": {"widget": 0, "item": 2}}` (each click takes
+//! `"right": true` or `"double": true`), `{"wheel": -1}`,
+//! `"leave_pointer"`, and a drag's `"pointer_down"` and `"pointer_up"`.
+//!
 //! Every frame is [`FRAME_DT`] long, and a wait is played as
 //! [`wait_frames`] of them. How long one wait may be is the player's to
 //! say, not the step's: `harness::MAX_WAIT`, `link::MAX_WAIT`, a capture
 //! plan's `MAX_WAIT`.
 
 use crate::alloc_prelude::*;
-use alloc::{format, vec};
+use alloc::{boxed::Box, format, vec};
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -35,7 +47,7 @@ pub(crate) const SCRIPT_PAD: PadId = 0;
 /// One step of a script, played in the order written.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "snake_case")]
 // A set that grows: a step is added without a break (ADR-0039).
 #[non_exhaustive]
 pub enum Step {
@@ -98,6 +110,123 @@ pub enum Step {
         )
     )]
     Drop(String),
+    /// Key chords down together in the next frame, staying down
+    /// (`"Right"`).
+    #[cfg_attr(feature = "schema", schemars(description = "Keys held from here."))]
+    Down(String),
+    /// Held key chords let go.
+    #[cfg_attr(feature = "schema", schemars(description = "Held keys let go."))]
+    Up(String),
+    /// Controller buttons down together, staying down (`"South"`).
+    #[cfg_attr(feature = "schema", schemars(description = "Buttons held from here."))]
+    PadDown(String),
+    /// Held controller buttons let go.
+    #[cfg_attr(feature = "schema", schemars(description = "Held buttons let go."))]
+    PadUp(String),
+    /// The action's primary key or button down, staying down, as
+    /// [`Act`](Step::Act) finds it.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "An action held from here.")
+    )]
+    ActDown(String),
+    /// What [`ActDown`](Step::ActDown) pressed, let go.
+    #[cfg_attr(feature = "schema", schemars(description = "A held action let go."))]
+    ActUp(String),
+    /// Keys, buttons or an action down for `seconds` of frames, at least
+    /// one, and up in the next. Exactly one of `keys`, `pad` and `act`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "One of `keys`, `pad` or `act` held for `seconds`.")
+    )]
+    Hold {
+        /// Key chords, as [`Keys`](Step::Keys) writes them.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        keys: String,
+        /// Controller buttons, as [`Pad`](Step::Pad) writes them.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        pad: String,
+        /// An action's name.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        act: String,
+        /// How long.
+        seconds: f32,
+    },
+    /// The pointer moved to a console pixel.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Pointer to a console pixel.")
+    )]
+    Point {
+        /// From the left edge.
+        x: i32,
+        /// From the top edge.
+        y: i32,
+    },
+    /// A click at a console pixel, the pointer moved there first.
+    #[cfg_attr(feature = "schema", schemars(description = "Click a console pixel."))]
+    Click {
+        /// From the left edge.
+        x: i32,
+        /// From the top edge.
+        y: i32,
+        /// With the right button.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        right: bool,
+        /// Twice.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        double: bool,
+    },
+    /// A click on the first run of `text` shown, top row first, as
+    /// `Harness::click_text`. Not over the live link.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Click that shown text; not over the link.")
+    )]
+    ClickText {
+        /// The words clicked.
+        text: String,
+        /// With the right button.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        right: bool,
+        /// Twice.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        double: bool,
+    },
+    /// A click on the hit area a widget recorded for an item: what has no
+    /// words (`GlyphBuffer::hit_centre`).
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Click a widget's item that has no text.")
+    )]
+    ClickHit {
+        /// The widget's key, 0 unless the screen gives its own.
+        widget: u16,
+        /// The item in it.
+        item: u32,
+        /// With the right button.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        right: bool,
+        /// Twice.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        double: bool,
+    },
+    /// The wheel turned that many notches, positive away from the player.
+    #[cfg_attr(feature = "schema", schemars(description = "Wheel notches turned."))]
+    Wheel(i32),
+    /// The pointer leaves the frame.
+    #[cfg_attr(feature = "schema", schemars(description = "The pointer leaves."))]
+    LeavePointer,
+    /// The pointer's button pressed and held: a drag is `point`, this,
+    /// `point` elsewhere, `pointer_up`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Press and hold the pointer.")
+    )]
+    PointerDown,
+    /// The held pointer's button let go.
+    #[cfg_attr(feature = "schema", schemars(description = "Let the pointer go."))]
+    PointerUp,
 }
 
 /// Whether `id` can name a debug view channel in a [`Step::Debug`]: not
@@ -125,7 +254,24 @@ impl Step {
             | Step::Act(_)
             | Step::Wait(_)
             | Step::Crank(_)
-            | Step::Drop(_) => false,
+            | Step::Drop(_)
+            // What a held step leaves for later, and the release at the
+            // script's end, are played in frames.
+            | Step::Down(_)
+            | Step::Up(_)
+            | Step::PadDown(_)
+            | Step::PadUp(_)
+            | Step::ActDown(_)
+            | Step::ActUp(_)
+            | Step::Hold { .. }
+            | Step::Point { .. }
+            | Step::Click { .. }
+            | Step::ClickText { .. }
+            | Step::ClickHit { .. }
+            | Step::Wheel(_)
+            | Step::LeavePointer
+            | Step::PointerDown
+            | Step::PointerUp => false,
         }
     }
 
@@ -133,7 +279,9 @@ impl Step {
     /// know, an action named, a wait that is a number of seconds, 0 or
     /// more, and a crank's number of degrees. An action's name is looked
     /// up when it plays, in the game's keymap; the longest wait is the
-    /// player's to check ([`check_waits`]).
+    /// player's to check ([`check_waits`]). A pointer's place is checked
+    /// against the console's size when it plays, and that what a step lets
+    /// go is down is [`Script::check`]'s.
     pub fn check(&self) -> Result<(), String> {
         match self {
             Step::Keys(script) => {
@@ -179,6 +327,26 @@ impl Step {
                     return Err("drop: no file named".to_owned());
                 }
             }
+            Step::Down(script) => plan::check_keys("down", script)?,
+            Step::Up(script) => plan::check_keys("up", script)?,
+            Step::PadDown(script) => plan::check_buttons("pad_down", script)?,
+            Step::PadUp(script) => plan::check_buttons("pad_up", script)?,
+            Step::ActDown(name) => plan::check_named("act_down", name)?,
+            Step::ActUp(name) => plan::check_named("act_up", name)?,
+            Step::Hold {
+                keys,
+                pad,
+                act,
+                seconds,
+            } => plan::check_hold(keys, pad, act, *seconds)?,
+            Step::Point { x, y } => plan::check_place("point", *x, *y)?,
+            Step::Click { x, y, .. } => plan::check_place("click", *x, *y)?,
+            Step::ClickText { text, .. } => plan::check_named("click_text", text)?,
+            Step::ClickHit { .. }
+            | Step::Wheel(_)
+            | Step::LeavePointer
+            | Step::PointerDown
+            | Step::PointerUp => {}
         }
         Ok(())
     }
@@ -195,7 +363,62 @@ impl fmt::Display for Step {
             Step::Crank(degrees) => write!(f, "crank({degrees})"),
             Step::Debug(channels) => write!(f, "debug({channels:?})"),
             Step::Drop(path) => write!(f, "drop({path:?})"),
+            Step::Down(script) => write!(f, "down({script:?})"),
+            Step::Up(script) => write!(f, "up({script:?})"),
+            Step::PadDown(script) => write!(f, "pad_down({script:?})"),
+            Step::PadUp(script) => write!(f, "pad_up({script:?})"),
+            Step::ActDown(name) => write!(f, "act_down({name:?})"),
+            Step::ActUp(name) => write!(f, "act_up({name:?})"),
+            Step::Hold {
+                keys,
+                pad,
+                act,
+                seconds,
+            } => {
+                let (field, what) = match (keys.is_empty(), pad.is_empty()) {
+                    (false, _) => ("keys", keys),
+                    (true, false) => ("pad", pad),
+                    (true, true) => ("act", act),
+                };
+                write!(f, "hold({field}: {what:?}, seconds: {seconds})")
+            }
+            Step::Point { x, y } => write!(f, "point(x: {x}, y: {y})"),
+            Step::Click {
+                x,
+                y,
+                right,
+                double,
+            } => write!(f, "click(x: {x}, y: {y}{})", how(*right, *double)),
+            Step::ClickText {
+                text,
+                right,
+                double,
+            } => write!(f, "click_text(text: {text:?}{})", how(*right, *double)),
+            Step::ClickHit {
+                widget,
+                item,
+                right,
+                double,
+            } => write!(
+                f,
+                "click_hit(widget: {widget}, item: {item}{})",
+                how(*right, *double)
+            ),
+            Step::Wheel(notches) => write!(f, "wheel({notches})"),
+            Step::LeavePointer => f.write_str("leave_pointer"),
+            Step::PointerDown => f.write_str("pointer_down"),
+            Step::PointerUp => f.write_str("pointer_up"),
         }
+    }
+}
+
+/// A click's `right` and `double`, as its RON writes them.
+fn how(right: bool, double: bool) -> &'static str {
+    match (right, double) {
+        (false, false) => "",
+        (true, false) => ", right: true",
+        (false, true) => ", double: true",
+        (true, true) => ", right: true, double: true",
     }
 }
 
@@ -216,13 +439,10 @@ impl Script {
         Self { steps }
     }
 
-    /// Whether every step can be played ([`Step::check`]); an error names
-    /// the step (`step 3: keys: …`).
+    /// Whether every step can be played ([`Step::check`]), and each thing
+    /// let go is down then; an error names the step (`step 3: keys: …`).
     pub fn check(&self) -> Result<(), String> {
-        for (i, step) in self.steps.iter().enumerate() {
-            step.check().map_err(|e| format!("step {}: {e}", i + 1))?;
-        }
-        Ok(())
+        check_steps(&self.steps)
     }
 
     /// Plays the steps in `h`, as [`try_play`](Self::try_play) does: the
@@ -255,6 +475,8 @@ impl Script {
     /// Plays the steps in `h`, each frame [`FRAME_DT`] long: the frames of
     /// [`frames`] with the game's keymap and the Harness's pad, a crank
     /// step with `Harness::crank` and a drop with `Harness::drop_file`.
+    /// What the script leaves down is let go in one more frame, also when
+    /// a step can't play ([`still_down`]).
     ///
     /// # Errors
     ///
@@ -262,8 +484,10 @@ impl Script {
     /// with the steps before it played: a wait longer than
     /// `harness::MAX_WAIT` (before any step plays), a step [`Step::check`]
     /// refuses, an action the keymap in use as it plays binds to no key
-    /// or button (a step before it may have switched layouts), and a file
-    /// to drop that can't be read.
+    /// or button (a step before it may have switched layouts), something
+    /// let go that isn't down, a pointer outside the console, a `click_text`
+    /// or `click_hit` with nothing to click, and a file to drop that can't
+    /// be read.
     #[cfg(any(test, feature = "harness"))]
     pub fn try_play<G: shuyi_ui::GameData>(
         &self,
@@ -273,9 +497,9 @@ impl Script {
     }
 
     /// As [`try_play`](Self::try_play), calling `each` with the Harness
-    /// after every frame a key, a button, an action or a wait plays, and
-    /// after each crank, debug or drop step: what a clip paints its frames
-    /// from.
+    /// after every frame a key, a button, the pointer, an action or a wait
+    /// plays, and after each crank, debug or drop step: what a clip paints
+    /// its frames from.
     ///
     /// # Errors
     ///
@@ -287,33 +511,60 @@ impl Script {
         each: &mut dyn FnMut(&crate::harness::Harness<G>),
     ) -> Result<(), String> {
         check_waits(&self.steps, crate::harness::MAX_WAIT)?;
+        let size = h.game().buffer().spec().px();
+        let mut so_far = plan::Planner::new(Some(size), h.pointer_at());
+        let mut played = Ok(());
         for (i, step) in self.steps.iter().enumerate() {
+            played =
+                play_step(&mut so_far, step, h, each).map_err(|e| format!("step {}: {e}", i + 1));
+            if played.is_err() {
+                break;
+            }
+        }
+        // What is left down is let go, however the script ended.
+        played.and(h.play_planned_each(&so_far.finish(), each))
+    }
+}
+
+/// Plays one step of a script in `h`, the planner holding what it left to
+/// the next frame.
+#[cfg(any(test, feature = "harness"))]
+fn play_step<G: shuyi_ui::GameData>(
+    so_far: &mut plan::Planner,
+    step: &Step,
+    h: &mut crate::harness::Harness<G>,
+    each: &mut dyn FnMut(&crate::harness::Harness<G>),
+) -> Result<(), String> {
+    match step {
+        Step::Crank(degrees) => {
+            step.check()?;
+            h.crank_after(so_far.take_pending(), *degrees);
+            each(h);
+        }
+        Step::Debug(channels) => {
+            step.check()?;
+            h.show_debug(channels);
+            each(h);
+        }
+        Step::Drop(path) => {
+            step.check()?;
+            let bytes = read_dropped(path)?;
+            h.drop_after(&so_far.take_pending(), path, bytes);
+            each(h);
+        }
+        _ => {
             let pad = h.pad_kind();
-            let planned = match step {
-                Step::Crank(degrees) => step.check().map(|()| {
-                    h.crank(*degrees);
-                    Vec::new()
-                }),
-                Step::Debug(channels) => step.check().map(|()| {
-                    h.show_debug(channels);
-                    Vec::new()
-                }),
-                Step::Drop(path) => step.check().and_then(|()| read_dropped(path)).map(|bytes| {
-                    h.drop_file(path, bytes);
-                    Vec::new()
-                }),
-                // Only an action needs the game: keys play while it loads.
-                Step::Act(_) => step_frames(step, h.game().input().keymap(), pad),
-                _ => plain_frames(step, pad),
-            };
-            let planned = planned.map_err(|e| format!("step {}: {e}", i + 1))?;
-            if planned.is_empty() {
+            // Only an action needs the game: keys play while it loads.
+            let planned = so_far.step(step, pad, &mut |name| {
+                press_for(h.game().input().keymap(), name)
+            })?;
+            if planned.is_empty() && matches!(step, Step::Keys(_) | Step::Pad(_) | Step::Wait(_)) {
                 each(h);
             }
-            h.play_planned_each(&planned, each);
+            h.play_planned_each(&planned, each)?;
         }
-        Ok(())
     }
+    Ok(())
 }
 
 /// The bytes of the file at `path` a [`Step::Drop`] drops; an error names
@@ -327,15 +578,18 @@ fn read_dropped(path: &str) -> Result<Vec<u8>, String> {
     read
 }
 
-/// Whether every wait of `steps` is at most `max` seconds, the most the
-/// player plays in one step; an error names the step.
+/// Whether every wait and hold of `steps` is at most `max` seconds, the
+/// most the player plays in one step; an error names the step.
 pub fn check_waits(steps: &[Step], max: f32) -> Result<(), String> {
     for (i, step) in steps.iter().enumerate() {
-        if let Step::Wait(seconds) = step
-            && *seconds > max
-        {
+        let (name, seconds) = match step {
+            Step::Wait(seconds) => ("wait", seconds),
+            Step::Hold { seconds, .. } => ("hold", seconds),
+            _ => continue,
+        };
+        if *seconds > max {
             return Err(format!(
-                "step {}: wait: at most {max:.1} seconds in one step, not {seconds}",
+                "step {}: {name}: at most {max:.1} seconds in one step, not {seconds}",
                 i + 1
             ));
         }
@@ -414,68 +668,47 @@ pub enum Planned {
     Events(Vec<RawInputEvent>),
     /// That many frames with no input.
     Idle(u32),
+    /// A click on what the frame shows when it is played: found then, the
+    /// frames of the click are made from it.
+    Click(Box<ClickAt>),
 }
 
 /// The frames `steps` give, each [`FRAME_DT`] long, with the game's
 /// `keymap` (for an action by name) and buttons pressed on a pad of kind
 /// `pad`: a key chord or a pad token down in one frame and up in the next,
 /// an action as its key or its button, a wait as [`wait_frames`] frames
-/// with no input (none for a wait of 0). An error names the step
-/// (`step 3: act: …`): one [`Step::check`] refuses, an action that can't be
-/// pressed, or a crank, which isn't played this way (the Harness winds it
-/// itself; the live link can't yet).
+/// with no input (none for a wait of 0), what a held step leaves with the
+/// frame after it, and what is left down let go in one more at the end. An
+/// error names the step (`step 3: act: …`): one [`Step::check`] refuses, an
+/// action that can't be pressed, something let go that isn't down, or a
+/// crank, a debug step or a drop, which aren't played this way (the Harness
+/// does those itself; the live link can't yet).
 pub fn frames<A: ActionSet>(
     steps: &[Step],
     keymap: &Keymap<A>,
     pad: PadKind,
 ) -> Result<Vec<Planned>, String> {
-    let mut out = Vec::new();
-    for (i, step) in steps.iter().enumerate() {
-        let planned = step_frames(step, keymap, pad).map_err(|e| format!("step {}: {e}", i + 1))?;
-        out.extend(planned);
-    }
-    Ok(out)
+    frames_in(steps, keymap, pad, None)
 }
 
-/// The frames of `step`, as [`frames`] gives them; an error doesn't name
-/// the step.
-fn step_frames<A: ActionSet>(
-    step: &Step,
+/// [`frames`], with the console's size in pixels when the player knows it:
+/// a pointer outside it is an error.
+pub(crate) fn frames_in<A: ActionSet>(
+    steps: &[Step],
     keymap: &Keymap<A>,
     pad: PadKind,
+    size: Option<(i32, i32)>,
 ) -> Result<Vec<Planned>, String> {
-    let Step::Act(name) = step else {
-        return plain_frames(step, pad);
-    };
-    step.check()?;
-    Ok(match press_for(keymap, name)? {
-        Press::Keys(chord) => key_press(chord).to_vec(),
-        Press::Pad(chord) => {
-            let buttons = match chord.buttons() {
-                Some((a, b)) => vec![a, b],
-                None => vec![chord.first()],
-            };
-            pad_press(&buttons, pad).to_vec()
-        }
-    })
-}
-
-/// The frames of `step`, a step that presses no action, as [`frames`]
-/// gives them.
-fn plain_frames(step: &Step, pad: PadKind) -> Result<Vec<Planned>, String> {
-    step.check()?;
-    Ok(match step {
-        Step::Keys(script) => key_frames(script)?,
-        Step::Pad(script) => pad_frames(script, pad)?,
-        Step::Wait(seconds) => match wait_frames(*seconds) {
-            0 => Vec::new(),
-            n => vec![Planned::Idle(n)],
-        },
-        Step::Act(_) => return Err("act: pressed with the game's keymap".to_owned()),
-        Step::Crank(_) => return Err("crank: not over the live link yet".to_owned()),
-        Step::Debug(_) => return Err("debug: not over the live link yet".to_owned()),
-        Step::Drop(_) => return Err("drop: not over the live link yet".to_owned()),
-    })
+    let mut so_far = plan::Planner::new(size, None);
+    let mut out = Vec::new();
+    for (i, step) in steps.iter().enumerate() {
+        let planned = so_far
+            .step(step, pad, &mut |name| press_for(keymap, name))
+            .map_err(|e| format!("step {}: {e}", i + 1))?;
+        out.extend(planned);
+    }
+    out.extend(so_far.finish());
+    Ok(out)
 }
 
 /// The frames of `script`'s key chords, each down in one frame and up in
@@ -533,5 +766,7 @@ fn pad_press(buttons: &[Button], pad: PadKind) -> [Planned; 2] {
 
 #[cfg(any(test, feature = "harness"))]
 mod files;
+pub(crate) mod plan;
+pub use plan::{At, ClickAt, check_steps, still_down};
 #[cfg(test)]
 mod tests;

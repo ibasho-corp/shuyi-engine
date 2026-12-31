@@ -528,6 +528,25 @@ impl<G: GameData> Harness<G> {
         self
     }
 
+    /// Presses `chord` and keeps it down, in one frame: [`up`](Self::up)
+    /// lets it go.
+    ///
+    /// # Panics
+    ///
+    /// On a chord [`Chord::parse`] rejects.
+    pub fn down(&mut self, chord: &str) -> &mut Self {
+        self.frame(&[RawInputEvent::Down(parse(chord))], FRAME_DT)
+    }
+
+    /// Lets go of `chord`'s key, in one frame.
+    ///
+    /// # Panics
+    ///
+    /// On a chord [`Chord::parse`] rejects.
+    pub fn up(&mut self, chord: &str) -> &mut Self {
+        self.frame(&[RawInputEvent::Up(parse(chord).key)], FRAME_DT)
+    }
+
     /// Holds `chord` for `seconds` of frames (so held keys repeat), then
     /// releases it in one more frame.
     ///
@@ -568,18 +587,38 @@ impl<G: GameData> Harness<G> {
     ///
     /// On an idle run of more than [`MAX_FRAMES`] frames.
     pub(crate) fn play_planned(&mut self, frames: &[Planned]) {
-        self.play_planned_each(frames, &mut |_| {});
+        // Only a click found as it plays can fail, and keys and buttons
+        // plan none.
+        let _ = self.play_planned_each(frames, &mut |_| {});
     }
 
     /// As [`play_planned`](Self::play_planned), calling `each` with the
     /// Harness after every frame.
-    pub(crate) fn play_planned_each(&mut self, frames: &[Planned], each: &mut dyn FnMut(&Self)) {
+    pub(crate) fn play_planned_each(
+        &mut self,
+        frames: &[Planned],
+        each: &mut dyn FnMut(&Self),
+    ) -> Result<(), String> {
         for planned in frames {
             match planned {
                 Planned::Events(events) => {
+                    self.follow_pointer(events);
                     self.frame(events, FRAME_DT);
                     each(self);
                 }
+                Planned::Click(click) => match self.click_place(click) {
+                    Ok((x, y)) => {
+                        let frames = click.frames(x, y, self.pointer);
+                        self.play_planned_each(&frames, each)?;
+                    }
+                    Err(e) => {
+                        if !click.lead.is_empty() {
+                            self.frame(&click.lead, FRAME_DT);
+                            each(self);
+                        }
+                        return Err(e);
+                    }
+                },
                 Planned::Idle(n) => {
                     assert!(
                         *n <= MAX_FRAMES,
@@ -590,6 +629,18 @@ impl<G: GameData> Harness<G> {
                         each(self);
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// Where the script's pointer is after `events`.
+    fn follow_pointer(&mut self, events: &[RawInputEvent]) {
+        for event in events {
+            match *event {
+                RawInputEvent::PointerMoved { x, y } => self.pointer = Some((x, y)),
+                RawInputEvent::PointerLeft => self.pointer = None,
+                _ => {}
             }
         }
     }
@@ -606,9 +657,27 @@ impl<G: GameData> Harness<G> {
     /// it: a press and a release of a crank button for each whole notch,
     /// the rest of a notch kept for the next call.
     pub fn crank(&mut self, degrees: f32) -> &mut Self {
-        let events =
-            RawInputEvent::from_crank(&mut self.crank, degrees, false, self.pad_kind, SCRIPT_PAD);
-        self.frame(&events, FRAME_DT)
+        self.crank_after(Vec::new(), degrees);
+        self
+    }
+
+    /// [`crank`](Self::crank), `events` first in its frame.
+    pub(crate) fn crank_after(&mut self, mut events: Vec<RawInputEvent>, degrees: f32) {
+        events.extend(RawInputEvent::from_crank(
+            &mut self.crank,
+            degrees,
+            false,
+            self.pad_kind,
+            SCRIPT_PAD,
+        ));
+        self.frame(&events, FRAME_DT);
+    }
+
+    /// [`drop_file`](Self::drop_file), `events` the frame's input.
+    pub(crate) fn drop_after(&mut self, events: &[RawInputEvent], name: &str, bytes: Vec<u8>) {
+        let files = vec![DroppedFile::new(name, bytes)];
+        self.platform.push_system(SystemEvent::FilesDropped(files));
+        self.frame(events, FRAME_DT);
     }
 
     /// Hands the top screen `action` from outside the keys, as a platform's

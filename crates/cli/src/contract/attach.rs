@@ -44,7 +44,7 @@ use super::codes::{self, Code};
 use super::perf::{self, PerfSummary};
 use super::run::MAX_IDLE_FRAMES;
 use super::{Answer, Op};
-use crate::frame_png::{self, Step};
+use crate::frame_png::{self, STEPS_HELP, Script, Step};
 
 /// How long a connection may take.
 const CONNECT: Duration = Duration::from_secs(3);
@@ -285,7 +285,8 @@ pub fn usage(command: &str) -> String {
          --pad \"South\"        press and release each controller button in turn\n  \
          --act Confirm        press the game's action by its key, or else its button\n  \
          --wait 0.5           let that many seconds pass, in the build's frames (60 a second)\n  \
-         --crank -30          wind the crank that many degrees in one frame\n\n\
+         --crank -30          wind the crank that many degrees in one frame\n\
+         {STEPS_HELP}\n\n\
          --frames N           then let N frames pass\n  \
          --screenshot <file>  write the window's picture there, as a PNG\n  \
          --log-since N        the log's lines from number N (the last answer's log_next)\n  \
@@ -317,6 +318,9 @@ pub fn parse_args(args: &[String]) -> Result<AttachInput, String> {
             if let Some(step) = frame_png::parse_step(arg, &text) {
                 input.steps.push(step?);
             }
+            continue;
+        }
+        if frame_png::more_step(&mut input.steps, arg, &mut value)? {
             continue;
         }
         match arg.as_str() {
@@ -915,6 +919,7 @@ fn screenshot(
 /// What `seen` couldn't show, `input` having asked for it.
 pub(crate) fn limits_of(input: &AttachInput, seen: &Seen) -> Vec<String> {
     let mut limits = Vec::new();
+    limits.extend(frame_png::held_limit(&Script::new(input.steps.clone())));
     let mut add = |limit: String| {
         if !limits.contains(&limit) {
             limits.push(limit);
