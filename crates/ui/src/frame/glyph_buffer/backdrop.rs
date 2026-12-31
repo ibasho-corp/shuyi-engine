@@ -61,6 +61,19 @@ pub struct Backdrop {
     scale: BackdropScale,
 }
 
+impl GlyphBuffer {
+    /// Shows the backdrop of `other`, whose cells were copied here
+    /// `(dx, dy)` cells from their place, behind the same cells: in place
+    /// of this buffer's own. Nothing changes when `other` has none.
+    pub(crate) fn show_backdrop_of(&mut self, other: &GlyphBuffer, (dx, dy): (i32, i32)) {
+        if let Some(b) = other.backdrop() {
+            let (x, y) = (b.clip.x.saturating_add(dx), b.clip.y.saturating_add(dy));
+            let clip = Rect::new(x, y, b.clip.w, b.clip.h);
+            self.set_backdrop_scaled(Rc::clone(&b.scene), clip, b.origin_px, b.scale);
+        }
+    }
+}
+
 impl Backdrop {
     /// `scene` behind the cells of `clip` of a `console` buffer. A zoom
     /// outside 1 to [`MAX_ZOOM`] is clamped; an origin that isn't a number

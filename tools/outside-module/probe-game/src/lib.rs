@@ -3,7 +3,6 @@
 //! with `Game::with_module`, and shows the module's state on its one
 //! screen. Its test drives it with the Harness; it has no window.
 
-use shuyi::assets::Formats;
 use shuyi::assets::keymap::{Chord, Key};
 use shuyi::prelude::*;
 use shuyi::ui::ScreenHook;
@@ -99,12 +98,10 @@ static FILES: Embedded = shuyi::files!("files");
 /// The file its own part is read from.
 pub const GREETING: &str = "greeting.probe";
 
-/// Its own part: [`GREETING`], read with the module's format and the
-/// import settings beside it, which are checked first.
+/// Its own part: [`GREETING`], read with the game's formats, the module's
+/// among them, and the import settings beside it, which are checked first.
 fn own(bundle: &Bundle) -> Result<ProbeDef, Vec<ContentError>> {
-    let mut formats = Formats::new();
-    shuyi_probe::formats(&mut formats)
-        .map_err(|e| vec![ContentError::new(GREETING, e.to_string())])?;
+    let formats = basic().format_set()?;
     let errors = formats.check_import_settings(bundle);
     if !errors.is_empty() {
         return Err(errors);
@@ -159,6 +156,7 @@ pub fn basic() -> BasicGame<Act, ProbeDef> {
     BasicGame::with_own(app, Layer::dir("files", FILES), own, |_| {
         Box::new(Greeter::default())
     })
+    .formats(shuyi_probe::formats)
 }
 
 /// The game, at its screen, with the probe module installed, its Debug
