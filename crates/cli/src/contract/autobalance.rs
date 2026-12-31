@@ -7,7 +7,7 @@
 //! runs the search, each setting's tries played on every core
 //! ([`crate::pool`]) and judged once in seed order, so what it finds
 //! never depends on the thread count. A setting is dropped, its costlier
-//! entrants unplayed, once it can't beat the best one ([`cheapest`]). It
+//! entrants unplayed, once it can't beat the best one. It
 //! stops at the budget of evaluations or the time limit with the best
 //! setting seen, says the changes in the knobs' words and, with `apply`,
 //! has the game write the changed stage. The answer passes when every

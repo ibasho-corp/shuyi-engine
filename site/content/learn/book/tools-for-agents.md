@@ -116,9 +116,9 @@ the project's: `shuyi` then builds the program from that workspace's `Cargo.toml
 `workspace: "../.."`. It needs the program named by `example` or `bin`, a name no other member's
 program has, and a workspace whose plain `cargo build` builds every member: no package of its own
 in the workspace's root `Cargo.toml`, and no `default-members`. Without a name `shuyi` builds the
-package alone. A game made by `shuyi new` needs no `workspace`: its tests turn `tools` on, so `cargo test --workspace` builds the tools' crates with their features, and
-the first `cargo shuyi` compiles nothing again. A cargo
-`profile` (`"release"`, or your own) builds it so, for faster bots.
+package alone. A game made by `shuyi new` needs no `workspace`: its tests turn `tools` on, so
+`cargo test --workspace` builds the tools' crates with their features, and the first `cargo shuyi`
+compiles nothing again. A cargo `profile` (`"release"`, or your own) builds it so, for faster bots.
 
 ## One value of the game
 
