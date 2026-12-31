@@ -342,10 +342,17 @@ fn excerpt_start(text: &str, terms: &[String], idf: impl Fn(&str) -> f64) -> usi
 /// What `docs` says when nothing matched.
 pub const NOTHING: &str = "nothing matched; try fewer words, or `shuyi docs <a type's name>`";
 
-/// What `docs` says when its best match lacks `terms`, more of what was
-/// asked than it holds ([`Index::weak`]).
-fn weak(terms: &[String]) -> String {
-    let terms: Vec<String> = terms.iter().map(|term| format!("`{term}`")).collect();
+/// What `docs` says when its best match for `query` lacks the terms
+/// `lacked`, more of what was asked than it holds ([`Index::weak`]): the
+/// query's own words, as a term may be no word.
+fn weak(query: &str, lacked: &[String]) -> String {
+    let mut terms: Vec<String> = Vec::new();
+    for word in query.split(|c: char| !c.is_alphanumeric() && c != '_') {
+        let said = format!("`{word}`");
+        if tokens(word).iter().any(|term| lacked.contains(term)) && !terms.contains(&said) {
+            terms.push(said);
+        }
+    }
     format!(
         "a weak match: the best hit has no {}; try other words",
         terms.join(", no ")
@@ -403,7 +410,11 @@ pub fn search(input: &DocsInput, index: &Index, rows: &[Row]) -> Answer<DocsOutp
     if how.is_empty() {
         match found.first() {
             None => limits.push(NOTHING.to_owned()),
-            Some(best) => limits.extend(index.weak(best.chunk, &terms).map(|lacked| weak(&lacked))),
+            Some(best) => limits.extend(
+                index
+                    .weak(best.chunk, &terms)
+                    .map(|lacked| weak(&input.query, &lacked)),
+            ),
         }
     }
     Answer::new(Op::Docs, true, DocsOutput { how, hits }, limits)

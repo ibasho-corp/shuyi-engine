@@ -36,8 +36,9 @@ full of common words, came before the page that explains the thing.
    the glossary and in *Coming from another engine*. No other page's
    tables are cut.
 4. **Terms:** the words a question is asked with are dropped beside the
-   stop words, and an English plural is read as its singular, in the
-   chunks and in the query. No other ending is cut: no question needed
+   stop words, and a regular English plural and its singular share one
+   key, in the chunks and in the query. A key may be no word (`statu`), so
+   it is never shown. No other ending is cut: no question needed
    it, and `setting` isn't `set`.
 5. **A problem code's page** is first when the query names the code,
    ranks with the rest when the query quotes the error (more than half of
@@ -53,7 +54,7 @@ full of common words, came before the page that explains the thing.
 
 ## Consequences
 
-- All 68 questions (one more since) find their page. A page renamed, or a new page that
+- All 71 questions (four more since) find their page. A page renamed, or a new page that
   crowds one out, fails the test with the rank.
 - A job people ask for is added as a question first, then a page's words
   or a row.

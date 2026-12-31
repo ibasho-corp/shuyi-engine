@@ -44,6 +44,9 @@
         (words: "real time grid", expect: "skills/shuyi-stage-field/SKILL.md", seen: "how-do-i"),
         (words: "walk around a town", expect: "docs/guides/top-down-free.md", seen: "how-do-i"),
         // Modules.
+        (words: "pause menus", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "how-do-i"),
+        (words: "font atlases", expect: "site/content/learn/book/assets-and-formats.md#when-a-file-is-wrong", seen: "how-do-i"),
+        (words: "scripting", expect: "site/content/learn/book/games-and-screens.md#modules", seen: "how-do-i"),
         (words: "noise module", expect: "skills/shuyi-procgen/SKILL.md", seen: "how-do-i"),
         (words: "procgen module", expect: "docs/modules.ron#shuyi-procgen", seen: "how-do-i"),
         (words: "shuyi-net", expect: "docs/modules.ron#shuyi-net", seen: "how-do-i"),

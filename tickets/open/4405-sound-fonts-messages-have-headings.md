@@ -34,8 +34,8 @@ counts a heading's words twice (ADR-0154 §4). Three subjects have none:
   the project's step 8.
 - So chapter 6 sends the reader to "chapter 3" for messages with no anchor
   (line 308), the glossary's *Message* row points at
-  `#when-a-file-is-wrong` (`glossary.md:98`), and the how-do-I row "play a
-  sound" points at `#the-context` (`site/data/how-do-i.toml:13`), whose
+  `#when-a-file-is-wrong` (`glossary.md:98`), and the how-do-I row "play
+  music" points at `#the-context` (`site/data/how-do-i.toml`), whose
   first screen of text is about globals.
 
 No open ticket covers it: 2891 splits chapter 2 only, and 4071 works on the

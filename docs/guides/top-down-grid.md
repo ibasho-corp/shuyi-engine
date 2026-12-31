@@ -15,8 +15,8 @@ The engine's template, with the perspective `top-down-grid`, the
 default, or its `grid` short name:
 
 ```bash
-cargo shuyi new ../my-game --no-input --perspective top-down-grid --name "My Game"
-cargo shuyi new ../my-game --template grid --name "My Game"
+shuyi new my-game --no-input --perspective top-down-grid --name "My Game"
+shuyi new my-game --template grid --name "My Game"
 ```
 
 Both make the same game. The other answers it takes are the catalog's
@@ -143,7 +143,7 @@ Start one from the `blank` template, read Snake, and follow the
 `shuyi-stage-field` skill's *Steps*:
 
 ```bash
-cargo shuyi new ../my-game --template blank --name "My Game"
+shuyi new my-game --template blank --name "My Game"
 ```
 
 A template part that writes the stage too is ticket 2787's.

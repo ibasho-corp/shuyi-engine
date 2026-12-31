@@ -115,8 +115,8 @@ fn a_weak_best_match_says_which_words_it_lacks() {
     let limits = |query: &str| search(&DocsInput::new(query), &index, &[]).limits;
     assert_eq!(limits("sound"), Vec::<String>::new());
     assert_eq!(
-        limits("sound of a zzz qqq"),
-        ["a weak match: the best hit has no `qqq`, no `zzz`; try other words"]
+        limits("sound of a zzz statuses, zzz"),
+        ["a weak match: the best hit has no `zzz`, no `statuses`; try other words"]
     );
     assert_eq!(limits("zzz"), [NOTHING]);
     // A row that names the job is no weak match.

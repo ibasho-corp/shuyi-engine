@@ -372,9 +372,9 @@ ask = ["mod", "modding"]
 go = "learn/book/assets-and-formats.md#layers"
 
 [[row]]
-ask = ["scripting", "lua"]
-go = "guide/README.md#choosing-a-direction"
-note = "Rules are written in Rust: the engine runs no scripts yet."
+ask = ["scripting", "script a rule", "lua", "rhai"]
+go = "learn/book/games-and-screens.md#modules"
+note = "Small rules can be text, in Rhai, with the `script` feature. The game itself is Rust, and there is no Lua."
 
 # Keeping, testing and shipping the game.
 

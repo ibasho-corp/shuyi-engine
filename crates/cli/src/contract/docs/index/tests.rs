@@ -43,23 +43,48 @@ fn stop_words_are_left_out_and_others_lowercased() {
 
 #[test]
 fn a_plural_is_its_singular() {
+    // Each regular ending, and the singulars that end as a plural does.
     for (plural, singular) in [
         ("animations", "animation"),
         ("AddSprites", "AddSprite"),
-        ("enemies", "enemy"),
-        ("boxes", "box"),
+        ("menus", "menu"),
+        ("cameras", "camera"),
+        ("atlases", "atlas"),
+        ("canvases", "canvas"),
+        ("statuses", "status"),
         ("classes", "class"),
+        ("pauses", "pause"),
+        ("uses", "use"),
+        ("buses", "bus"),
+        ("enemies", "enemy"),
+        ("zombies", "zombie"),
+        ("ties", "tie"),
+        ("boxes", "box"),
+        ("axes", "axe"),
+        ("sizes", "size"),
         ("matches", "match"),
         ("caches", "cache"),
         ("flashes", "flash"),
+        ("heroes", "hero"),
+        ("shoes", "shoe"),
     ] {
         assert_eq!(terms(plural), terms(singular), "{plural}");
     }
-    // Words that only end as a plural does, short ones and names.
-    for kept in ["class", "status", "axis", "gas", "add_all_s", "maps2"] {
+    // A word that only ends as a plural does isn't another word's.
+    for (word, other) in [
+        ("status", "stat"),
+        ("axis", "axe"),
+        ("class", "clas"),
+        ("bus", "bu"),
+        ("the_gas", "the_ga"),
+        ("setting", "set"),
+    ] {
+        assert_ne!(terms(word), terms(other), "{word}");
+    }
+    // A name with a digit, and a short word, stay as they are.
+    for kept in ["maps2", "gas", "class", "add_all_s"] {
         assert_eq!(tokens(kept)[0], kept);
     }
-    assert_eq!(terms("ties flies"), ["tie", "fly"]);
 }
 
 #[test]

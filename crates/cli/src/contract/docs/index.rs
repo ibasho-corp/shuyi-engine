@@ -32,7 +32,7 @@ pub const QUESTION: [&str; 17] = [
 const ERROR_TERMS: usize = 5;
 
 /// The terms of `text`: each word (letters, digits and `_`, any script)
-/// lowercased and singular, and the parts of a `snake_case` or `CamelCase`
+/// lowercased, a plural as its singular, and the parts of a `snake_case` or `CamelCase`
 /// word after it; the stop words and the question words left out.
 pub fn tokens(text: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -61,24 +61,36 @@ fn push(out: &mut Vec<String>, term: String) {
     }
 }
 
-/// `term` without an English plural's ending, so that `animations` finds
-/// `animation`: a rule of thumb, right as long as a word and its plural
-/// come out the same. A word of under four letters, or with anything but
-/// ASCII letters, is kept.
+/// The key a regular English plural and its singular share: `menus` and
+/// `menu`, `atlases` and `atlas`, `heroes` and `hero`, `zombies` and
+/// `zombie`. Every ending the two could differ by is cut from both, so a
+/// key may be no word (`statu`, of `status` and `statuses`): it is compared,
+/// never shown. An irregular plural (`vertices`, `knives`) keeps its own
+/// key, as does a word of under four letters, or with anything but ASCII
+/// letters.
 fn singular(mut term: String) -> String {
     if term.len() < 4 || !term.bytes().all(|b| b.is_ascii_lowercase()) {
         return term;
     }
-    let ends = |endings: &[&str]| endings.iter().any(|ending| term.ends_with(ending));
-    if term.len() > 4 && ends(&["ies"]) {
-        term.truncate(term.len() - 3);
-        term.push('y');
-    } else if ends(&["sses", "shes", "xes"]) || (ends(&["ches"]) && !ends(&["aches"])) {
+    cut_s(&mut term);
+    if term.len() > 4 && term.ends_with("ie") {
         term.truncate(term.len() - 2);
-    } else if ends(&["s"]) && !ends(&["ss", "us", "is"]) {
-        term.truncate(term.len() - 1);
+        term.push('y');
+        return term;
     }
+    let es = ["se", "xe", "ze", "che", "she", "oe"];
+    if term.len() > 3 && es.iter().any(|ending| term.ends_with(ending)) {
+        term.pop();
+    }
+    cut_s(&mut term);
     term
+}
+
+/// Cuts a last `s` that isn't a double one's, leaving three letters.
+fn cut_s(term: &mut String) {
+    if term.len() > 3 && term.ends_with('s') && !term.ends_with("ss") {
+        term.pop();
+    }
 }
 
 /// The parts of `word`: split at `_`, and at a case change (`addSprite`,
