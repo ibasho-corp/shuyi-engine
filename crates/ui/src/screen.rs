@@ -34,7 +34,7 @@ use crate::prelude::*;
 use core::any::Any;
 use core::fmt;
 
-use shuyi_core::StateHash;
+use shuyi_core::{Away, StateHash};
 
 use crate::ctx::{Ctx, GameData};
 use crate::debug::gizmo::Gizmos;
@@ -324,10 +324,24 @@ impl<G: GameData> fmt::Debug for Transition<G> {
     }
 }
 
+/// One screen of the stack.
+struct Layer<G: GameData> {
+    screen: Box<dyn Screen<G>>,
+    /// The time missed that was told while the screen was covered, for its
+    /// first update on top again ([`FrameInput::away`]).
+    away: Option<Away>,
+}
+
+impl<G: GameData> From<Box<dyn Screen<G>>> for Layer<G> {
+    fn from(screen: Box<dyn Screen<G>>) -> Self {
+        Self { screen, away: None }
+    }
+}
+
 /// The stack of open screens. Only the top screen is updated; drawing starts
 /// at the top-most opaque screen and goes up through the overlays above it.
 pub struct ScreenStack<G: GameData> {
-    screens: Vec<Box<dyn Screen<G>>>,
+    screens: Vec<Layer<G>>,
     /// Whether a screen gets only the actions it declares
     /// ([`guard_actions`](Self::guard_actions)).
     guard: bool,
@@ -350,7 +364,7 @@ impl<G: GameData> ScreenStack<G> {
     /// A stack holding just `root`.
     pub fn new(root: Box<dyn Screen<G>>) -> Self {
         Self {
-            screens: vec![root],
+            screens: vec![root.into()],
             ..Self::default()
         }
     }
@@ -381,25 +395,25 @@ impl<G: GameData> ScreenStack<G> {
 
     /// Names of the open screens, bottom first.
     pub fn names(&self) -> Vec<&'static str> {
-        self.screens.iter().map(|s| s.name()).collect()
+        self.screens.iter().map(|s| s.screen.name()).collect()
     }
 
     /// Name of the top screen.
     pub fn top_name(&self) -> Option<&'static str> {
-        self.screens.last().map(|s| s.name())
+        self.screens.last().map(|s| s.screen.name())
     }
 
     /// The actions the top screen declares it reacts to
     /// ([`Screen::actions`]), if it declares them.
     pub fn top_actions(&self) -> Option<Vec<G::Action>> {
-        self.screens.last().and_then(|s| s.actions())
+        self.screens.last().and_then(|s| s.screen.actions())
     }
 
     /// Puts `screen` on top, to build a stack: the screen below is not
     /// told ([`Screen::covered`]); [`apply_in`](Self::apply_in) with
     /// [`Transition::Push`] tells it.
     pub fn push(&mut self, screen: Box<dyn Screen<G>>) {
-        self.screens.push(screen);
+        self.screens.push(screen.into());
     }
 
     /// The top-most screen of type `T` (one that opts in with
@@ -408,12 +422,15 @@ impl<G: GameData> ScreenStack<G> {
         self.screens
             .iter()
             .rev()
-            .find_map(|s| s.as_any()?.downcast_ref())
+            .find_map(|s| s.screen.as_any()?.downcast_ref())
     }
 
     /// The top-most screen's [`Screen::state_hash`] that has one.
     pub fn state_hash(&self) -> Option<StateHash> {
-        self.screens.iter().rev().find_map(|s| s.state_hash())
+        self.screens
+            .iter()
+            .rev()
+            .find_map(|s| s.screen.state_hash())
     }
 
     /// The top-most screen of type `T`, mutable ([`Screen::as_any_mut`]).
@@ -421,18 +438,29 @@ impl<G: GameData> ScreenStack<G> {
         self.screens
             .iter_mut()
             .rev()
-            .find_map(|s| s.as_any_mut()?.downcast_mut())
+            .find_map(|s| s.screen.as_any_mut()?.downcast_mut())
     }
 
     /// Updates the top screen and applies its transition
     /// ([`apply_in`](Self::apply_in)). Returns `true` if the game should
     /// quit ([`Transition::Quit`], or the last screen popped). Does nothing
-    /// and returns `true` on an empty stack.
+    /// and returns `true` on an empty stack. The time missed in `input`
+    /// ([`FrameInput::away`]) is kept for each covered screen too, until its
+    /// first update on top again.
     pub fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> bool {
         self.own_top(ctx);
-        let Some(top) = self.screens.last_mut() else {
+        let Some((top, covered)) = self.screens.split_last_mut() else {
             return true;
         };
+        let missed = input.away();
+        for below in covered {
+            below.away = both(below.away, missed);
+        }
+        // Copied only for a screen that was covered while time was missed.
+        let with_kept =
+            (top.away.take()).map(|kept| input.clone().with_away(both(Some(kept), missed)));
+        let input = with_kept.as_ref().unwrap_or(input);
+        let top = &mut top.screen;
         let declared = self.guard.then(|| top.actions()).flatten();
         let transition = match declared {
             Some(declared) => {
@@ -466,9 +494,9 @@ impl<G: GameData> ScreenStack<G> {
                 Transition::Push(screen) => {
                     self.own_top(ctx);
                     if let Some(top) = self.screens.last_mut() {
-                        top.covered(ctx);
+                        top.screen.covered(ctx);
                     }
-                    self.screens.push(screen);
+                    self.screens.push(screen.into());
                     break false;
                 }
                 replace @ Transition::Replace(_) => {
@@ -483,7 +511,7 @@ impl<G: GameData> ScreenStack<G> {
             let Some(top) = self.screens.last_mut() else {
                 break true;
             };
-            next = top.uncovered(ctx, result);
+            next = top.screen.uncovered(ctx, result);
         };
         self.own_top(ctx);
         quit
@@ -518,13 +546,13 @@ impl<G: GameData> ScreenStack<G> {
     pub fn apply(&mut self, transition: Transition<G>) -> bool {
         match transition {
             Transition::None => {}
-            Transition::Push(screen) => self.screens.push(screen),
+            Transition::Push(screen) => self.screens.push(screen.into()),
             Transition::Pop | Transition::PopWith(_) => {
                 self.screens.pop();
             }
             Transition::Replace(screen) => {
                 self.screens.pop();
-                self.screens.push(screen);
+                self.screens.push(screen.into());
             }
             Transition::Quit => return true,
         }
@@ -538,11 +566,11 @@ impl<G: GameData> ScreenStack<G> {
     /// outside an overlay never reaches the screen below it.
     pub fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
         let drawn = self.drawn();
-        for (i, screen) in drawn.iter().enumerate() {
+        for (i, layer) in drawn.iter().enumerate() {
             if i + 1 == drawn.len() {
                 buf.clear_hits();
             }
-            screen.draw(ctx, buf);
+            layer.screen.draw(ctx, buf);
         }
     }
 
@@ -550,8 +578,8 @@ impl<G: GameData> ScreenStack<G> {
     /// gizmos ([`Screen::debug_draw`]), bottom up, so an overlay's come
     /// after those of the screen under it.
     pub fn debug_draw(&self, ctx: &Ctx<G>, out: &mut Gizmos) {
-        for screen in self.drawn() {
-            screen.debug_draw(ctx, out);
+        for layer in self.drawn() {
+            layer.screen.debug_draw(ctx, out);
         }
     }
 
@@ -560,18 +588,26 @@ impl<G: GameData> ScreenStack<G> {
     pub fn debug_readout(&self, ctx: &Ctx<G>) -> Vec<String> {
         self.screens
             .last()
-            .map_or_else(Vec::new, |top| top.debug_readout(ctx))
+            .map_or_else(Vec::new, |top| top.screen.debug_readout(ctx))
     }
 
     /// The screens drawn: the top-most opaque one and every overlay above
     /// it (all of them if every one is an overlay).
-    fn drawn(&self) -> &[Box<dyn Screen<G>>] {
+    fn drawn(&self) -> &[Layer<G>] {
         let base = self
             .screens
             .iter()
-            .rposition(|s| !s.is_overlay())
+            .rposition(|s| !s.screen.is_overlay())
             .unwrap_or(0);
         &self.screens[base..]
+    }
+}
+
+/// The times missed `kept` and `new` as one, where there are both.
+fn both(kept: Option<Away>, new: Option<Away>) -> Option<Away> {
+    match (kept, new) {
+        (Some(kept), Some(new)) => Some(kept.and(new)),
+        (kept, new) => kept.or(new),
     }
 }
 

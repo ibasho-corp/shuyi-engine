@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -213,6 +213,10 @@ plans and the live link's refusal) into a new ticket.
   `TickClock`'s own units; `ms` is rounded once, when it is handed over.
 - Integration: the Harness suspend test; a session replay; the plans'
   `away` step and the live link's refusal.
+
+## Progress
+
+- Steps 1-4: `Away`, `TickClock::advance_counting`, `App`, records, the covered screens, the Harness and the desktop sleep written; next their tests.
 
 ## Completion notes
 
