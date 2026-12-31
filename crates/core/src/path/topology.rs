@@ -135,20 +135,22 @@ impl Topology {
     pub fn steps(self, from: Pos, open: impl Fn(Pos) -> bool) -> impl Iterator<Item = (Pos, u32)> {
         Dir8::ALL.into_iter().filter_map(move |dir| {
             let look = |q: Pos| open(q).then_some(());
-            self.step_toward(from, dir, &look, &look)
+            self.step_toward(from, dir, &|_, q| look(q), &look)
                 .map(|(to, weight, ())| (to, weight))
         })
     }
 
     /// [`Topology::steps`], where `look` answers `Some` for a tile that
-    /// may be stepped onto, with what the caller wants of it, and `corner`
-    /// whether a corner a diagonal passes is open: each asked once a tile.
-    /// The searches ask the cost function through them once a tile, and
-    /// skip the tiles they have expanded in `look` alone.
+    /// may be stepped onto, with what the caller wants of it, and
+    /// `corner(to, beside)` whether a corner the diagonal onto `to` passes
+    /// is open: the tile stepped to, since a search that walks backwards
+    /// starts its walker there. Each is asked once a step. The searches
+    /// ask the rule for a step through them, and skip the tiles they have
+    /// expanded in `look` alone.
     pub(crate) fn steps_by<T>(
         self,
         from: Pos,
-        corner: impl Fn(Pos) -> Option<()>,
+        corner: impl Fn(Pos, Pos) -> Option<()>,
         look: impl Fn(Pos) -> Option<T>,
     ) -> impl Iterator<Item = (Pos, u32, T)> {
         Dir8::ALL
@@ -164,7 +166,7 @@ impl Topology {
         let delta = (to.x.checked_sub(from.x)?, to.y.checked_sub(from.y)?);
         let dir = Dir8::ALL.into_iter().find(|d| d.delta() == delta)?;
         let look = |q: Pos| open(q).then_some(());
-        self.step_toward(from, dir, &look, &look)
+        self.step_toward(from, dir, &|_, q| look(q), &look)
             .map(|(_, weight, ())| weight)
     }
 
@@ -202,7 +204,7 @@ impl Topology {
         self,
         from: Pos,
         dir: Dir8,
-        corner: &impl Fn(Pos) -> Option<()>,
+        corner: &impl Fn(Pos, Pos) -> Option<()>,
         look: &impl Fn(Pos) -> Option<T>,
     ) -> Option<(Pos, u32, T)> {
         let (dx, dy) = dir.delta();
@@ -214,7 +216,7 @@ impl Topology {
             Topology::Square8(rule) => (rule.straight_weight(), Corners::Always),
         };
         let found = look(to)?;
-        let open = |q: Pos| corner(q).is_some();
+        let open = |q: Pos| corner(to, q).is_some();
         let beside = [Pos::new(to.x, from.y), Pos::new(from.x, to.y)];
         let corners_ok = match corners {
             Corners::BothOpen => beside.iter().all(|&c| open(c)),
