@@ -54,10 +54,19 @@ pages = [
 [[part]]
 id = "screens"
 title = "A game and its screens"
-answers = "How do I add a screen, a menu or a pause, go from one screen to another, play music and sounds, shake the screen, translate text, and split a game into modules?"
+answers = "How do I add a screen, a menu or a pause, go from one screen to another, play music and sounds, shake the screen, and split a game into modules?"
 pages = [
   "book/games-and-screens.md",
   "book/games-and-screens.md#modules",
+]
+
+[[part]]
+id = "text"
+title = "Text, languages and the engine's own screens"
+answers = "How do I write text by key, translate a game, give a language its own pictures and voices, and use the engine's ready screens, such as options, a level select and a dialogue log?"
+pages = [
+  "book/games-and-screens.md#text-by-key",
+  "book/assets-and-formats.md#a-language-s-own-pictures",
 ]
 
 [[part]]
@@ -87,14 +96,23 @@ pages = ["book/actions.md"]
 [[part]]
 id = "assets"
 title = "Assets and formats"
-answers = "How do I load art, maps, tables of data, sounds, voices and Blender models, add a file format, reload while the game runs, and pack the files?"
-pages = ["book/assets-and-formats.md"]
+answers = "How do I load art, maps, tables of data, sounds and Blender models, add a file format, reload while the game runs, and pack the files?"
+pages = [
+  "book/assets-and-formats.md",
+  "book/assets-and-formats.md#models-from-blender",
+]
 
 [[part]]
 id = "saves"
-title = "Saves and settings"
-answers = "How do I save and load a game, keep profiles, change a save's version, and store settings such as the sound's volume?"
+title = "Saves and profiles"
+answers = "How do I save and load a game, keep profiles, and change a save's version?"
 pages = ["book/saves-and-settings.md"]
+
+[[part]]
+id = "settings"
+title = "Settings and the player's files"
+answers = "How do I store settings such as the sound's volume, give the player a file and read one back, move many saves in one file, and find why a save won't load?"
+pages = ["book/saves-and-settings.md#settings"]
 
 [[part]]
 id = "testing"

@@ -190,11 +190,38 @@ None.
 `site/data/doc-parts.toml`, the lists at the end of the four sections' twins,
 `/llms/api.md` and a small `llms.txt`. `llms-full.txt` has no cap. ADR-0292.
 
-**Bytes**, on the site built from this branch on 2026-12-31: `llms.txt`
-8,008 (35,062 before), `api` 6,430. The parts: `start` 24,938, `words` 19,682,
-`frame` 31,164, `pictures` 22,608, `screens` 37,959, `story` 20,957, `rules`
-28,951, `input` 26,027, `assets` 34,053, `saves` 34,413, `testing` 34,044,
-`tools` 27,497, `export` 29,193, `release` 21,656.
+**The caps are held by 3989's rule** (ADR-0291), which was merged first:
+`crates/xtask/src/llms/growth.rs` cuts the base's Learn by the base's list, so
+over a cap only the branch that grew that topic, or `llms.txt`, fails, and the
+error names the pages and sections it grew. `llms-full.txt`'s budget and margin
+are gone, with their tests moved to a topic.
+
+**Bytes**, with `main` of 2026-12-31 (`2472c27`) merged: `llms.txt` 8,313
+(35,062 before), `api` 6,430. Each topic, and the same with the docs of 13
+waiting PRs merged over it (#1225 #1237 #1238 #1206 #1263 #1246 #1247 #1249
+#1260 #1270 #1271 #1275 #1277, both sides of a conflict kept):
+
+| Topic | Now | With the 13 PRs | Room then, of 40,000 |
+| --- | --- | --- | --- |
+| `start` | 24,096 | 24,096 | 15,904 |
+| `words` | 19,682 | 19,682 | 20,318 |
+| `frame` | 29,583 | 29,645 | 10,355 |
+| `pictures` | 22,338 | 22,338 | 17,662 |
+| `screens` | 31,102 | 30,181 | 9,819 |
+| `text` | 10,049 | 14,251 | 25,749 |
+| `story` | 20,957 | 20,574 | 19,426 |
+| `rules` | 27,845 | 27,845 | 12,155 |
+| `input` | 24,762 | 24,762 | 15,238 |
+| `assets` | 30,537 | 30,802 | 9,198 |
+| `saves` | 13,699 | 14,776 | 25,224 |
+| `settings` | 20,935 | 20,697 | 19,303 |
+| `testing` | 32,841 | 32,841 | 7,159 |
+| `tools` | 26,302 | 26,302 | 13,698 |
+| `export` | 28,268 | 28,268 | 11,732 |
+| `release` | 20,964 | 20,989 | 19,011 |
+
+`screens` would have been 41,240 with those PRs, so `text` was split from it,
+and `settings` from `saves`.
 
 Checked by a script on that build: each of the 187 links `llms.txt` had is in
 the new one, a part, a list or `api.md`, and each `#` and `##` heading of
@@ -208,11 +235,11 @@ the new one, a part, a list or `api.md`, and each `#` and `##` heading of
   copy is read too.
 - Past the split point (`/llms/api.md`), nothing was split: it is about 30
   finished and tested lines.
-- 3989 is at work on its own branch. Its clause on this ticket is left as it
-  is, for its worker: until it lands, a part over its cap fails every PR.
+- No topic warns close under its cap. The first form of this change did, and
+  ADR-0291 found that nobody acts on a warning every PR shows.
 
-**For Nick:** `screens` is 2,041 bytes under its cap, the closest. When it
-grows, move a section to another part in the list.
+**For Nick:** `testing` has the least room, about 7,000 bytes. When a topic is
+full, move a section to another part in the list.
 
 Book: none, *Tools for agents* and the other pages that name the files are 4414's
 Skills: none, no schema, template, format or problem code changed
