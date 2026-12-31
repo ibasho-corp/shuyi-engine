@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -106,6 +106,10 @@ None.
 - Integration (`shuyi-platform`, headless): the four causes, a covered
   screen, a quit after a suspend, and a failed write that is logged and
   doesn't stop the others.
+
+## Progress
+
+- Steps 1-3 written: `Screen::stopping`, the stack's and the game's, `App`'s three events, `PageHost`, `Flow`, the book, the skill, ADR-0295, tests. Next: run the tests, clippy, the gates, archive.
 
 ## Completion notes
 

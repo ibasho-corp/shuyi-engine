@@ -558,6 +558,16 @@ impl<G: GameData> Game<G> {
         self.resumed = true;
     }
 
+    /// Tells every open screen to save, top first
+    /// ([`Screen::stopping`]): the platform's `App` calls it as the system
+    /// suspends or closes the game, or its battery runs low. After a quit,
+    /// nothing: the screens heard as the game quit.
+    pub fn stopping(&mut self) {
+        if !self.quit {
+            self.stack.stopping(&mut self.ctx);
+        }
+    }
+
     /// Lets go of every key and button held now ([`InputState::release_all`]):
     /// the next frame reports their actions let go, and one still down
     /// counts once it is pressed again. The platform's `App` calls it on

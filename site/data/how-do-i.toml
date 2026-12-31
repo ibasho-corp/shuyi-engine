@@ -89,6 +89,10 @@ ask = ["save the game", "save file", "load a save"]
 go = "learn/book/saves-and-settings.md#a-save"
 
 [[row]]
+ask = ["save on quit", "save on exit", "autosave when the window closes"]
+go = "learn/book/saves-and-settings.md#saving-as-the-game-stops"
+
+[[row]]
 ask = ["settings", "options screen", "store settings"]
 go = "learn/book/saves-and-settings.md#settings"
 

@@ -94,9 +94,9 @@ None.
 - **From 2110 (done):** `list()` reports a slot of an older version its
   format reads (`SaveHeader::check` is `Ok`, `is_current` is false) as
   `Migratable(v)`, and loading it through `read_save` runs the chain.
-- **Either order with 4160:** if 4160 is done, an autosave as the game stops
-  goes in the screen's stop method it adds, for all four ways a game
-  stops. If not, 4160 moves it there.
+- **From 4160 (done):** an autosave as the game stops goes in
+  `Screen::stopping`, which is called for all four ways a game stops
+  (ADR-0295).
 - **Either order with 4110:** if 4110 is done, add a slot write and an
   autosave as operations in its `power_cut_sequences`; if not, nothing
   to do (4110 adds them when it lands).

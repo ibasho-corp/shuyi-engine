@@ -1,6 +1,7 @@
 //! Chapter 7, saves and settings: a best score kept in the player's storage
 //! with the version of its format, in one call each way, and never written
-//! over when it couldn't be read; a whole garden kept the same way; a save
+//! over when it couldn't be read; a whole garden kept the same way, by its
+//! screen as the game stops; a save
 //! of an older version read as this one's; the
 //! player's settings changed and kept; a save handed to the player as a
 //! file they keep, and read back from one they pick; and the saves packed
@@ -10,13 +11,18 @@ use serde::{Deserialize, Deserializer, Serialize};
 use shuyi::assets::ron::{read_save, write_save};
 use shuyi::core::prelude::{Made, SaveError, SaveFormat};
 use shuyi::platform::ChosenFile;
-use shuyi::prelude::{Ctx, GameData, SystemEvent};
+use shuyi::prelude::{
+    Ctx, FrameInput, GameData, GlyphBuffer, Screen, ScreenResult, SystemEvent, Transition, UiAction,
+};
+use shuyi::ui::log::{LogCategory, LogLevel};
 use shuyi::ui::storage::bundle::{
     Applied, BundleError, FormatCheck, ImportPlan, apply, plan_import, write_bundle,
 };
 use shuyi::ui::storage::{KeepError, KeptSave, Storage, StorageError};
 
+use crate::Data;
 use crate::rules::Garden;
+use crate::screens::GardenScreen;
 
 // ANCHOR: best
 /// The player's best score: the most seeds left after a garden was won.
@@ -92,6 +98,58 @@ impl Save {
 // check-text: not player text, a storage key
 pub const SAVE_KEY: &str = "garden";
 // ANCHOR_END: save
+
+// ANCHOR: stopping
+/// The garden, played on from where the player left it.
+pub struct KeptGarden {
+    screen: GardenScreen,
+    kept: KeptSave<Save>,
+}
+
+impl KeptGarden {
+    /// The garden in progress, or a new one.
+    pub fn open(ctx: &Ctx<Data>) -> Self {
+        let mut screen = GardenScreen::new(&ctx.game.own);
+        let mut kept = KeptSave::<Save>::new(SAVE_KEY);
+        if let Some(save) = kept.read(&ctx.storage).into_save() {
+            screen.garden = save.garden;
+        }
+        Self { screen, kept }
+    }
+}
+
+impl Screen<Data> for KeptGarden {
+    fn stopping(&mut self, ctx: &mut Ctx<Data>) {
+        let save = Save::new(&self.screen.garden);
+        if let Err(why) = self.kept.write(&mut ctx.storage, &save) {
+            // check-text: not player text, a line of the log
+            let line = format!("the garden was not saved: {why}");
+            ctx.log(LogLevel::Warn, LogCategory::Storage, line);
+        }
+    }
+
+    // The rest is the garden's own.
+    fn name(&self) -> &'static str {
+        self.screen.name()
+    }
+
+    fn actions(&self) -> Option<Vec<UiAction>> {
+        self.screen.actions()
+    }
+
+    fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+        self.screen.update(ctx, input)
+    }
+
+    fn uncovered(&mut self, ctx: &mut Ctx<Data>, result: Option<ScreenResult>) -> Transition<Data> {
+        self.screen.uncovered(ctx, result)
+    }
+
+    fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+        self.screen.draw(ctx, buf);
+    }
+}
+// ANCHOR_END: stopping
 
 // ANCHOR: upgrade
 /// The most plots harvested in one garden.
@@ -175,8 +233,10 @@ pub fn import_saves(plan: &ImportPlan, storage: &mut dyn Storage) -> Result<Appl
 #[cfg(test)]
 mod tests {
     use shuyi::assets::ron::check_saved_forms;
+    use shuyi::core::prelude::TurnRules;
     use shuyi::prelude::audio::groups::MUSIC;
     use shuyi::prelude::test::{FRAME_DT, Harness};
+    use shuyi::prelude::{Game, GameHooks};
     use shuyi::ui::settings::SETTINGS_KEY;
     use shuyi::ui::storage::Kept;
     use shuyi::ui::storage::bundle::Verdict;
@@ -184,6 +244,7 @@ mod tests {
     use super::*;
     use crate::assets::Plan;
     use crate::game;
+    use crate::rules::Command;
 
     fn garden() -> Garden {
         Garden::new(&Plan::new(6, 9, 75), 3)
@@ -272,6 +333,38 @@ mod tests {
         assert_eq!(
             kept_garden(&ctx.storage),
             Kept::OtherVersion(SaveError::Newer { found: 9, reads: 1 })
+        );
+    }
+
+    // ANCHOR: test_stopping
+    #[test]
+    fn a_garden_is_kept_as_the_window_closes_and_played_on() {
+        let ctx = game().ctx().unwrap();
+        let screen = Box::new(KeptGarden::open(&ctx));
+        let mut left = screen.screen.garden.clone();
+        let mut h = Harness::new(Game::new(ctx, screen, GameHooks::default()));
+        h.act(UiAction::Right);
+        h.system(SystemEvent::QuitRequested);
+
+        left.apply(&Command::Right).unwrap();
+        assert_eq!(KeptGarden::open(h.ctx()).screen.garden, left);
+    }
+    // ANCHOR_END: test_stopping
+
+    #[test]
+    fn a_garden_that_cant_be_kept_says_so_in_the_log() {
+        let mut ctx = game().ctx().unwrap();
+        let newer = "(version: 9, garden: ())";
+        ctx.storage.write(SAVE_KEY, newer).unwrap();
+        KeptGarden::open(&ctx).stopping(&mut ctx);
+        // The save of the newer build stays.
+        assert_eq!(ctx.storage.read(SAVE_KEY), Ok(Some(newer.into())));
+        let (logged, _) = ctx.take_log();
+        assert!(
+            logged
+                .iter()
+                .any(|line| line.text.contains("the garden was not saved")),
+            "{logged:?}"
         );
     }
 

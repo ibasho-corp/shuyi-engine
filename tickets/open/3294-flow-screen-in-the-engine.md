@@ -106,10 +106,9 @@ None.
   nothing to do (3295 adds the method to `Holder` and to the probe's
   list when it lands).
 
-- **Either order with 4160:** if 4160 is done, `Screen` has a method called
-  as the game stops, and the template's `Flow` forwards it: `Holder`
-  forwards it to the screen it holds, and the probe lists it. If not, 4160
-  adds it to `Holder`.
+- **From 4160 (done):** `Screen::stopping` is called as the game stops
+  (ADR-0295), and the template's `Flow` forwards it: `Holder` forwards it to
+  the screen it holds, and the probe lists it.
 
 - **Either order with 4114:** if 4114 is done, `Screen` has `held` and
   `held_mut` in place of `as_any` and `as_any_mut`: `Holder` implements

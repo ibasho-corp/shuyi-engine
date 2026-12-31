@@ -644,7 +644,10 @@ impl<G: GameData> Harness<G> {
 
     /// The system tells the game `event` (a suspend, a resume, a lost
     /// focus), in a frame of [`FRAME_DT`] with no input. A lost focus
-    /// forgets the pointer's place too, as the game does.
+    /// forgets the pointer's place too, as the game does. A suspend, a
+    /// `QuitRequested` and a `LowBattery` have the screens save
+    /// ([`Screen::stopping`](shuyi_ui::Screen::stopping)), as a quit the
+    /// script plays does: read the save from the context's storage after.
     pub fn system(&mut self, event: SystemEvent) -> &mut Self {
         if event == SystemEvent::FocusLost {
             self.pointer = None;

@@ -119,6 +119,10 @@ impl Screen<Toy> for Probe {
         self.note("covered");
     }
 
+    fn stopping(&mut self, _: &mut ToyCtx) {
+        self.note("stopping");
+    }
+
     fn uncovered(&mut self, _: &mut ToyCtx, result: Option<ScreenResult>) -> Transition<Toy> {
         self.note(if result.is_some() {
             "uncovered with a result"
@@ -201,6 +205,16 @@ fn an_entry_chosen_shows_its_page_and_tells_both() {
     assert_eq!((host.shown(), host.in_page()), (0, false));
     let told = ["b actions", "b covered", "a uncovered", "a update"];
     assert_eq!(*log.borrow(), told);
+}
+
+#[test]
+fn every_page_saves_as_the_game_stops() {
+    let log = Log::default();
+    let mut host = abc(&log);
+    enter(&mut host, 1);
+    log.borrow_mut().clear();
+    host.stopping(&mut ctx());
+    assert_eq!(*log.borrow(), ["a stopping", "b stopping", "c stopping"]);
 }
 
 #[test]

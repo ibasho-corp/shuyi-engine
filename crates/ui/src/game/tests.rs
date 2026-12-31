@@ -731,6 +731,41 @@ fn the_hooks_screens_cover_the_top_screen() {
     assert_eq!(*seen.borrow(), (2, 1));
 }
 
+/// A screen that counts the times it is told to save, and quits on Cancel.
+struct Saver(Rc<RefCell<u32>>);
+
+impl Screen<Toy> for Saver {
+    fn name(&self) -> &'static str {
+        "saver"
+    }
+    fn update(&mut self, _: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+        if input.actions.contains(&Action::Cancel) {
+            return Transition::Quit;
+        }
+        Transition::None
+    }
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+    fn stopping(&mut self, _: &mut ToyCtx) {
+        *self.0.borrow_mut() += 1;
+    }
+}
+
+/// Each time the system stops the game its screens save, and once more as
+/// it quits; nothing after that.
+#[test]
+fn a_game_told_it_stops_has_its_screens_save_until_it_quits() {
+    let saves = Rc::new(RefCell::new(0));
+    let mut game = Game::new(ctx(), Box::new(Saver(Rc::clone(&saves))), hooks());
+    game.stopping();
+    game.stopping();
+    assert_eq!(*saves.borrow(), 2);
+    game.act(Action::Cancel);
+    assert!(game.quit_requested());
+    assert_eq!(*saves.borrow(), 3);
+    game.stopping();
+    assert_eq!(*saves.borrow(), 3);
+}
+
 /// The frame that opens the debug screen doesn't reach the screen below.
 #[test]
 fn the_debug_key_frame_goes_to_no_screen() {

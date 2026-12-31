@@ -585,6 +585,13 @@ impl<G: GameData> Screen<G> for PageHost<G> {
         self.page_mut().covered(ctx);
     }
 
+    /// Every page's: one not shown may hold what isn't saved too.
+    fn stopping(&mut self, ctx: &mut Ctx<G>) {
+        for page in &mut self.pages {
+            page.screen.stopping(ctx);
+        }
+    }
+
     fn uncovered(&mut self, ctx: &mut Ctx<G>, result: Option<ScreenResult>) -> Transition<G> {
         let answer = self.page_mut().uncovered(ctx, result);
         self.settle(ctx, answer)

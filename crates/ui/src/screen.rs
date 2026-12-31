@@ -13,7 +13,8 @@
 //! ([`Transition::pop_with`]), and the stack hands that value to the
 //! screen below in [`uncovered`](Screen::uncovered). A screen also hears
 //! when one is pushed over it ([`covered`](Screen::covered)) and when that
-//! one goes, with or without a value.
+//! one goes, with or without a value. Every screen hears when the game may
+//! stop for good, to save what it holds ([`stopping`](Screen::stopping)).
 //!
 //! A screen declares the actions it reacts to ([`actions`](Screen::actions),
 //! ADR-0008 §3), so `shuyi check --target` can tell whether its required
@@ -223,6 +224,22 @@ pub trait Screen<G: GameData> {
         let _ = (ctx, result);
         Transition::None
     }
+
+    /// Save now: the game may not run again. Called on every screen of the
+    /// stack, top first, covered ones too, once for each cause: the system
+    /// suspends the game (a phone locked, a web tab hidden or left), the
+    /// player closes the window, the battery runs low, or the game quits
+    /// itself ([`Transition::Quit`], or the last screen popped).
+    ///
+    /// The game may go on after it, so it only saves: it ends nothing, and
+    /// is called again at the next cause. Write to [`Ctx::storage`] before
+    /// it returns, and log a write that fails: nothing can be shown or
+    /// asked any more. A screen that holds others hands it on to each.
+    /// Does nothing unless the screen has something to save.
+    #[doc(alias = "on_quit")]
+    #[doc(alias = "on_suspend")]
+    #[doc(alias = "autosave")]
+    fn stopping(&mut self, _ctx: &mut Ctx<G>) {}
 }
 
 /// A value a screen pops with ([`Transition::PopWith`]) for the screen
@@ -453,8 +470,9 @@ impl<G: GameData> ScreenStack<G> {
     /// [`Screen::uncovered`] with what the screen popped with, then applies
     /// the transition that returns, and so on. A replace tells nobody.
     /// A screen that leaves (a pop or a replace) takes its sounds with it
-    /// ([`AudioQueue::start_sound`]). Returns `true` if the game should
-    /// quit.
+    /// ([`AudioQueue::start_sound`]). [`Transition::Quit`], and a pop of the
+    /// last screen before it leaves, call [`stopping`](Self::stopping).
+    /// Returns `true` if the game should quit.
     ///
     /// [`AudioQueue::start_sound`]: crate::audio::AudioQueue::start_sound
     pub fn apply_in(&mut self, ctx: &mut Ctx<G>, transition: Transition<G>) -> bool {
@@ -475,8 +493,15 @@ impl<G: GameData> ScreenStack<G> {
                     self.release_top(ctx);
                     break self.apply(replace);
                 }
-                other => break self.apply(other),
+                Transition::Quit => {
+                    self.stopping(ctx);
+                    break true;
+                }
+                Transition::None => break self.is_empty(),
             };
+            if self.screens.len() == 1 {
+                self.stopping(ctx);
+            }
             self.release_top(ctx);
             self.screens.pop();
             self.own_top(ctx);
@@ -487,6 +512,15 @@ impl<G: GameData> ScreenStack<G> {
         };
         self.own_top(ctx);
         quit
+    }
+
+    /// Tells every screen to save, top first ([`Screen::stopping`]).
+    pub fn stopping(&mut self, ctx: &mut Ctx<G>) {
+        for (depth, screen) in self.screens.iter_mut().enumerate().rev() {
+            ctx.audio.set_owner(depth);
+            screen.stopping(ctx);
+        }
+        self.own_top(ctx);
     }
 
     /// Makes the top screen the owner of the sounds started from now on.
