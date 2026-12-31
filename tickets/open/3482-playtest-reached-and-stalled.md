@@ -14,6 +14,8 @@ completed:
 
 # 3482 — What no try reached, and where play stalled
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It names the gap: Talos' FAQ (`talosengine.ai/faq`, read 2026-12-31) says a built-in playtester plays toward goals and reports where it got stuck.
+
 ## Context
 
 Vitric's `playtest` report has:
