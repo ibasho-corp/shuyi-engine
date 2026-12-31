@@ -72,8 +72,8 @@ impl Rows {
         let (lines, entries) = items
             .iter()
             .map(|item| {
-                let (place, entry) = expanded.back(item.span().start);
-                (place.line, entry.map(ToOwned::to_owned))
+                let (line, entry) = expanded.line_back(item.span().start);
+                (line, entry.map(ToOwned::to_owned))
             })
             .unzip();
         Self {

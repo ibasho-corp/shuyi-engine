@@ -234,12 +234,26 @@ impl Expanded {
     /// The place the author wrote byte `offset` of the text at, and the
     /// entry of the copy it is in.
     pub(crate) fn back(&self, offset: usize) -> (TextPlace, Option<&str>) {
+        let (at, entry) = self.from(offset);
+        (self.place(at), entry)
+    }
+
+    /// The source's byte for byte `offset` of the text, and the entry of the
+    /// copy it is in.
+    fn from(&self, offset: usize) -> (usize, Option<&str>) {
         let Some(piece) = self.piece(offset) else {
-            return (self.place(offset), None);
+            return (offset, None);
         };
         let within = if piece.verbatim { offset - piece.at } else { 0 };
         let entry = piece.copy.and_then(|(copy, _)| self.copies.get(copy));
-        (self.place(piece.from + within), entry.map(String::as_str))
+        (piece.from + within, entry.map(String::as_str))
+    }
+
+    /// As [`back`](Self::back), the line alone: at no cost for a long one.
+    pub(crate) fn line_back(&self, offset: usize) -> (u32, Option<&str>) {
+        let (at, entry) = self.from(offset);
+        let before = self.breaks.partition_point(|&end| end < at);
+        (line_u32(before + 1), entry)
     }
 
     /// Whether the text has a template written out.
@@ -446,7 +460,7 @@ impl<'l> Writer<'l> {
 
     /// Writes the copies of `row`, one per entry of `list`, for `item`.
     fn write(&mut self, item: &Item, list: &Node, row: &Node) {
-        if self.spent > MAX_EXPANDED {
+        if self.spent > MAX_EXPANDED || self.problems.len() >= MAX_PROBLEMS {
             return;
         }
         let entries = self.entries(list);
@@ -478,7 +492,7 @@ impl<'l> Writer<'l> {
     fn copy(&mut self, row: &Range<usize>, holes: &[Hole], entry: &Entry) -> bool {
         let copy = Some((self.out.copies.len(), row.start));
         self.out.copies.push(entry.id.clone());
-        if !self.spend(row.start, row.len() + OVERHEAD) {
+        if !self.spend(row.start, row.len() + entry.id.len() + OVERHEAD) {
             return false;
         }
         self.done = row.start;

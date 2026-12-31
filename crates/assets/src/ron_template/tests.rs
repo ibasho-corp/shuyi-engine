@@ -250,6 +250,16 @@ fn the_copies_of_a_file_are_bounded() {
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].code, Some(codes::TOO_BIG), "{}", errors[0]);
     }
+    // A long id counts in each copy.
+    let long = Lists::new().with_list("long", [Entry::new("z".repeat(MAX_EXPANDED))]);
+    let errors = expand("t.ron", "[Over(\"long\", 1)]", &long).unwrap_err();
+    assert_eq!(errors[0].code, Some(codes::TOO_BIG));
+    // Once a file has its fill of problems, its templates are left alone.
+    let broken = format!("[{}]", "Over(\"gone\", 1), ".repeat(MAX_PROBLEMS + 5));
+    assert_eq!(
+        expand("t.ron", &broken, &lists).unwrap_err().len(),
+        MAX_PROBLEMS
+    );
     // Once spent, the next templates are left alone.
     let both = format!("[Over(\"many\", {row}), Over(\"many\", {row})]");
     assert_eq!(expand("t.ron", &both, &lists).unwrap_err().len(), 1);

@@ -186,7 +186,7 @@ Done: `shuyi_assets::ron_template` (`expand`, `Expanded`, `Lists`,
 `Entry`, `MAX_EXPANDED`), `Ron::templated` (`ron-templated`),
 `ron::parse_ron_templated`, `table::Place::entry`, the golden row
 `templated table: ron-templated`, its fuzz registry line, and the docs
-(`docs/formats.md`, the book's *Assets and formats*).
+(`docs/formats.md`, the book's *Assets and formats*, ADR-0309).
 
 Choices and deviations:
 

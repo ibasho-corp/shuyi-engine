@@ -2,6 +2,7 @@
 //! read by the rules.
 use crate::prelude::*;
 
+use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use core::any::Any;
 use core::fmt;
@@ -33,6 +34,7 @@ impl TableSet {
             formats,
             bundle,
             tables: Tables::default(),
+            copies: Expansions::new(),
             errors: Vec::new(),
         }
     }
@@ -61,6 +63,7 @@ pub struct TableLoader<'a> {
     formats: &'a Formats,
     bundle: &'a Bundle,
     tables: Tables,
+    copies: Expansions,
     errors: Vec<ContentError>,
 }
 
@@ -98,17 +101,19 @@ impl TableLoader<'_> {
             Ok((rows, places)) => {
                 let shown = self.bundle.display_path(path);
                 self.tables.fill::<T>(|filled| {
-                    let copies = places.as_ref().and_then(|places| places.copies.clone());
                     filled.files.push(Source {
                         path: path.to_owned(),
                         first: filled.table.len(),
                         cells: places.as_ref().is_some_and(|places| places.cells),
-                        copies: copies.clone(),
                     });
-                    let lines = places.map_or_default(|places| places.lines);
-                    let entries = copies.as_deref().map_or(&[][..], |c| &c.entries);
-                    filled.table.append(rows, shown, &lines, entries);
+                    let lines = places.as_ref().map_or(&[][..], |places| &places.lines);
+                    let copies = places.as_ref().and_then(|places| places.copies.as_deref());
+                    let entries = copies.map_or(&[][..], |copies| &copies.entries);
+                    filled.table.append(rows, shown, lines, entries);
                 });
+                if let Some(copies) = places.and_then(|places| places.copies) {
+                    self.copies.insert((T::NAME, path.to_owned()), copies);
+                }
             }
             Err(errors) => self.broken::<T>(errors),
         }
@@ -140,7 +145,7 @@ impl TableLoader<'_> {
         let tables = Arc::new(self.tables);
         names::walking(&tables, || {
             for kind in &tables.0 {
-                kind.check_references(self.bundle, &mut self.errors);
+                kind.check_references(self.bundle, &self.copies, &mut self.errors);
             }
         });
         // Every reference has a row by now, but in a field that writes a copy
@@ -148,7 +153,7 @@ impl TableLoader<'_> {
         if self.errors.is_empty() {
             names::checking(&tables, || {
                 for kind in &tables.0 {
-                    kind.check_references(self.bundle, &mut self.errors);
+                    kind.check_references(self.bundle, &self.copies, &mut self.errors);
                 }
             });
         }
@@ -233,9 +238,11 @@ struct Source {
     first: usize,
     /// Whether its rows are cells under a header.
     cells: bool,
-    /// What its templates were written out as, if it has any.
-    copies: Option<Arc<Copies>>,
 }
+
+/// What the templates of the files that have any were written out as, by a
+/// table's kind and the file: kept for the load's checks alone.
+type Expansions = BTreeMap<(&'static str, String), Arc<Copies>>;
 
 /// A [`Filled`] of any kind of row.
 trait Kind: Any + fmt::Debug + Send + Sync {
@@ -247,7 +254,12 @@ trait Kind: Any + fmt::Debug + Send + Sync {
     /// Resolves each row's references, in [`names::walking`], and reports
     /// those no row answers; in [`names::checking`], those that didn't keep
     /// their row.
-    fn check_references(&self, bundle: &Bundle, errors: &mut Vec<ContentError>);
+    fn check_references(
+        &self,
+        bundle: &Bundle,
+        copies: &Expansions,
+        errors: &mut Vec<ContentError>,
+    );
 }
 
 impl<T: Row> Filled<T> {
@@ -343,7 +355,12 @@ impl<T: Row> Kind for Filled<T> {
         }));
     }
 
-    fn check_references(&self, bundle: &Bundle, errors: &mut Vec<ContentError>) {
+    fn check_references(
+        &self,
+        bundle: &Bundle,
+        copies: &Expansions,
+        errors: &mut Vec<ContentError>,
+    ) {
         let mut texts = Texts::new(bundle);
         for (id, row) in self.table.iter() {
             let wrong = walk::wrong_in(row);
@@ -357,7 +374,8 @@ impl<T: Row> Kind for Filled<T> {
                 Ok(wrong) => {
                     let places = match place.line {
                         Some(_) if !source.cells => {
-                            let expanded = source.copies.as_deref().map(|c| &c.expanded);
+                            let copies = copies.get(&(T::NAME, source.path.clone()));
+                            let expanded = copies.map(|copies| &copies.expanded);
                             let row = id.place() - source.first;
                             texts.places(&source.path, row, &wrong, expanded)
                         }
