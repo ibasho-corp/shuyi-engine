@@ -1190,6 +1190,7 @@ jobs:
           cargo shuyi check --target all
           cargo shuyi check-keys
           cargo shuyi check-skills .claude/skills
+          cargo shuyi skills --check
           cargo shuyi lint
           cargo shuyi doctor
       # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
