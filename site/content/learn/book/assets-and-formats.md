@@ -550,24 +550,24 @@ entry by key (`/legend/#`), and looks through `Some`.
 `Plan` has `#[serde(deny_unknown_fields)]`, and someone adds `rain: 3` to `garden.ron`.
 What does `cargo shuyi check` say?
 
-- [x] An `SH2001` error at the file, line and column of `rain`, naming the fields `Plan` does have. — `deny_unknown_fields` makes a field the type doesn't have an error, which catches a typo ([when a file is wrong](#when-a-file-is-wrong)).
-- [ ] Nothing: the field is ignored and the plan loads. — That would happen without `deny_unknown_fields`, which asks for the error ([a kind of the game's own](#a-kind-of-the-game-s-own)).
-- [ ] Nothing, but the game crashes when it starts. — A broken file never crashes a game: the format finds the problem and says where it is ([when a file is wrong](#when-a-file-is-wrong)).
+- [x] An `SH2001` error at the file, line and column of `rain`, naming the fields `Plan` does have. — `deny_unknown_fields` catches such a typo ([when a file is wrong](#when-a-file-is-wrong)).
+- [ ] Nothing: the field is ignored and the plan loads. — `deny_unknown_fields` asks for the error ([a kind of the game's own](#a-kind-of-the-game-s-own)).
+- [ ] Nothing, but the game crashes when it starts. — A broken file never crashes a game.
 {% end %}
 
 {% check() %}
 `garden.ron` says `grow_percent: 150`. `grow_percent` is a `u8`. What catches it?
 
 - [ ] The RON format, with "Integer is out of bounds". — A `u8` goes up to 255, so 150 reads fine ([a kind of the game's own](#a-kind-of-the-game-s-own)).
-- [x] `read_plan`'s own check after loading, whose message names the file but not the line. — The format can't know a percent stops at 100, so `read_plan` checks it by hand ([reading it through the registry](#reading-it-through-the-registry)).
-- [ ] Nothing: the game reads it, and every seed grows. — `read_plan` gives back an error when `plan.grow_percent > 100` ([reading it through the registry](#reading-it-through-the-registry)).
+- [x] `read_plan`'s own check after loading, whose message names the file but not the line. — The format can't know a percent stops at 100 ([reading it through the registry](#reading-it-through-the-registry)).
+- [ ] Nothing: the game reads it, and every seed grows. — `read_plan` refuses `grow_percent > 100`.
 {% end %}
 
 {% check() %}
 A test makes `Bundle::new(vec![layer, game().bundle().layers()[0]])`, where `layer` holds
 only a `garden.ron`. Where do `garden.ron` and `en.ron` come from?
 
-- [ ] Both from the game's layer, since the game's files come first. — The order of the list decides, and `layer` is first ([layers](#layers)).
-- [ ] `garden.ron` from the mod's layer, and no `en.ron` at all. — A layer laid over the game's files only replaces the ones it has, and the test checks `bundle.has("en.ron")` ([layers](#layers)).
-- [x] `garden.ron` from the mod's layer, and `en.ron` from the game's. — A file comes from the first layer that has it, so a layer replaces the files it has and leaves the rest ([layers](#layers)).
+- [ ] Both from the game's layer, since the game's files come first. — The list's order decides, and `layer` is first ([layers](#layers)).
+- [ ] `garden.ron` from the mod's layer, and no `en.ron` at all. — A layer only replaces the files it has.
+- [x] `garden.ron` from the mod's layer, and `en.ron` from the game's. — A file comes from the first layer that has it.
 {% end %}
