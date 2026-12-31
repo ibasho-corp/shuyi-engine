@@ -140,11 +140,11 @@ same report on every machine and every thread count.
    play on, and `--time <seconds>` stops with the seeds every entrant
    finished (the report that many `--tries` give; `tries_played` says
    how many). The tries run on every core, and the report never depends
-   on how many. A run too slow for one job splits by seed (`--seed 0
-   --tries 50`, `--seed 50 --tries 50`, a `--report` each), and
-   `playtest --merge a.json b.json` judges the files as one run; it
-   refuses parts of another stage, build, checks or options, and a seed
-   given twice or missing. The answer's `result` holds one report per stage: each
+   on how many. A run too slow for one job splits into parts (`--part
+   1/2`, `--part 2/2`, a `--report` each; a part passes whatever its
+   floors), and `playtest --merge a.json b.json` judges the files as one
+   run; it refuses parts of another stage, build, checks or options, and
+   a part or seed missing or given twice. The answer's `result` holds one report per stage: each
    entrant's tries with their measures, each check with what it found
    (`found.Rate.verdict` is `Within`, `Below`, `Above`, `MaybeBelow` or
    `MaybeAbove`, and `found.Rate.interval` its 95% interval, `[lo, hi]`;
@@ -168,7 +168,10 @@ same report on every machine and every thread count.
    `paths` (patterns that play, `!pattern` that don't), or `levers`, a
    script of the game's that reads the changed paths and prints
    `play=true` or `play=false`; `working-directory`, `system-packages`,
-   `build`, `command`, `allow-no-plan` and `timeout-minutes`. It fails
+   `build`, `command`, `allow-no-plan`, `timeout-minutes`, and, for a
+   run too long for one job, `jobs` (how many split the tries) with
+   `merge-command` (what judges them, if `command` isn't `cargo shuyi`'s).
+   It fails
    only on a floor or a broken playtest. A new `grid` game's plan is its
    bot run, so it doesn't pass `allow-no-plan: true`; a game whose tools
    give no plan yet passes it, and drops it once the plan is written.
