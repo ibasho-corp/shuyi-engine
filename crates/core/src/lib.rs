@@ -91,6 +91,7 @@ pub mod away;
 #[cfg(feature = "bots")]
 pub mod bots;
 pub mod character;
+pub mod dec;
 pub mod ease;
 pub mod fx;
 pub mod grid;
@@ -125,6 +126,7 @@ pub use bots::{
     Weights, autobalance, autobalance_by, play, play_observed, ranked_order,
 };
 pub use character::CharacterId;
+pub use dec::{Dec, DecError, Scaled};
 pub use ease::{Ease, Easing, Family, Lerp, Tween};
 pub use fx::{Fixed, Fx, FxRect, FxVec2};
 pub use grid::{Dir, Dir8, Grid, GridSizeError, Pos, TerrainId, TerrainNames, TileSet};
