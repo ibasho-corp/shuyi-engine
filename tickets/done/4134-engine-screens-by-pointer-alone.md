@@ -245,6 +245,8 @@ capture and choices.
   `options_question_playdate` the two answers. Its golden table and its
   session name the new `en.ron`. Six pictures of the book's project
   (levels, options, key bindings) are rendered again.
+  Two pictures of `shuyi-cli`'s tests gain it too: `message_log_history`,
+  and `lobby_dissolve_half_way` in the Key bindings' half.
 - **Hello, Grid's Playdate tests** ran with a desktop's pointer; they now
   have none, as the Playdate, so `options_playdate` is unchanged.
 - **Existing tests:** those by keys pass unchanged but for the new fields and
