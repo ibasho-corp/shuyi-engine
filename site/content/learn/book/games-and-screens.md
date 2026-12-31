@@ -331,7 +331,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look for it in the engine: options, key rebinding, the layout
-picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, `Ask`,
+picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `Ask`,
 `Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
@@ -372,8 +372,6 @@ On a black and white screen, menus, questions and options wear `WidgetLook::ONE_
 where a `×` marks what can't be chosen. So does your own menu, painted with
 `menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
 sets its title, its footer and the most rows it takes.
-
-A `Button` (a label, a picture if you like) and a `Card` (a rectangle you paint) give a `Press` on a click, with the actions `held`, or on Confirm while `set_focus` says so; your screen moves that focus. A `MenuItem` or a page (`with_page_picture`) takes a picture too.
 
 A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
