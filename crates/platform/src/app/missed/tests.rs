@@ -369,3 +369,13 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn under_a_millisecond_is_told_with_what_completes_it() {
+    let mut missed = Missed::default();
+    let half = Duration::from_micros(500);
+    missed.add(half, Suspended);
+    assert_eq!(missed.take(), None);
+    missed.add(half, Suspended);
+    assert_eq!(missed.take(), Some(Away::new(1, Suspended)));
+}

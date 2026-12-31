@@ -256,6 +256,6 @@ Behaviour: shuyi-platform: a frame's time spent suspended or paused without focu
 
 Coordinated: none told, as the conductor said to send no messages; #1246 (4160) and #1269 (4634) touch `game.rs` and `backend.rs` too, and the later to land resolves a small conflict.
 
-Size: 1,500 counted lines, finished and tested as one: the count, what tells it and the covered screens can't land apart, and the `away` step is split off.
+Size: 1,570 counted lines, finished and tested as one: the count, what tells it and the covered screens can't land apart, and the `away` step is split off.
 
 Follow-ups: 4903
