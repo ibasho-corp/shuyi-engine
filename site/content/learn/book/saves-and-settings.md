@@ -81,13 +81,11 @@ function takes out of it.
 | `Damaged(why)` | It is damaged, and there is no good copy |
 | `Failed(why)` | The storage couldn't be read, so nobody knows what is kept |
 
-`Recovered` comes from the copy a desktop and the Playdate keep of the value before the
-last write. The web keeps none.
+`Recovered` is the value before the last write, which a desktop and the Playdate keep.
 
 After any of the last four, a `write` through the same `KeptSave` is refused with
-`KeepError::WouldOverwrite`: a later read, or the newer build that wrote the save, may
-read it yet. When the player chooses to start over, or to go on from the recovered one,
-say so with `allow_overwrite`:
+`KeepError::WouldOverwrite`: a later read, or a newer build, may read it yet. When the
+player chooses to start over, or go on from the recovered one, call `allow_overwrite`:
 
 {{ snippet(file="src/saves.rs", anchor="test_kept") }}
 
@@ -97,7 +95,7 @@ your own build couldn't read back.
 ### A whole game
 
 A turn game's rules state is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
-is a save of the same shape, kept with a `KeptSave<Save>`:
+is a save of the same shape, in a `KeptSave<Save>`:
 
 {{ snippet(file="src/saves.rs", anchor="save") }}
 
@@ -125,8 +123,8 @@ gives an `Ok` with the garden, or an `Err` that says why not.
 
 ### A changed save
 
-Raise `VERSION` whenever a saved type changes shape or meaning. A test remembers it for
-you: keep a save of each version in a file named `v<version>_<what>.ron`, and give them
+Raise `VERSION` whenever a saved type changes shape or meaning. For a test that
+remembers, keep a save of each version in a file named `v<version>_<what>.ron`, and give them
 to `check_saved_forms`:
 
 {{ snippet(file="src/saves.rs", anchor="test_forms") }}
@@ -144,14 +142,12 @@ as they are, and add v2_first.ron. Version 1 saves then read only if
 (version:2,seeds:3)
 ```
 
-Its last line is the new file. Never change an old file: it stands for the
-saves players have.
+Its last line is the new file. Never change an old one: players have such saves.
 
 ### An older save
 
 A new `VERSION` refuses players' saves unless the format reads older ones.
-Keep the old type in a module named for its version, unchanged, and say how it
-becomes new:
+Keep the old type unchanged in a module named for its version, with how it becomes new:
 
 {{ snippet(file="src/saves.rs", anchor="upgrade") }}
 
@@ -165,8 +161,7 @@ In some games herbs grow while the player is gone. The program isn't running the
 the next start it looks at how long it was closed, and adds what grew.
 {% end %}
 
-Rules never read a clock, so the time away reaches them as a command with the seconds in
-it:
+Rules never read a clock, so the time away is a command with its seconds:
 
 {{ snippet(file="src/away.rs", anchor="away_rules") }}
 
@@ -184,19 +179,17 @@ your limit, and 0 if the clock was set back:
   same.
 - Work the gains out from the count, as `Bed` does, or in slices over several frames: all
   in one would stop the picture.
-- While the game runs, see [Time the game missed](#time-the-game-missed).
+- A running game misses time too: [the next section](#time-the-game-missed).
 
 ### Time the game missed
 
-A running game misses time too: the laptop slept, the tab was hidden, or a frame came too
-late to catch up. No step runs for it. The screen on top is told once, in `input.away()`;
-a covered one, when it is on top again. Give it to the same command as [at a
-load](#the-time-away), in one screen only:
+A running game misses time in a sleep, a hidden tab or a very late frame. No step runs
+for it: `input.away()` tells the top screen once, and a covered one when it is back on
+top. Send it, from one screen only, as the command for the [time away](#the-time-away):
 
 {{ snippet(file="src/away.rs", anchor="missed") }}
 
-Keep the limit: a player may set the date years ahead. In a test,
-`h.away(Duration::from_secs(3600))` is an hour's sleep.
+A test's `h.away(Duration::from_secs(3600))` sleeps an hour.
 
 ### What made it
 
@@ -206,7 +199,7 @@ version, the game's word for its build, and a fingerprint of the files it ships.
 
 ### How far the player got
 
-A game with levels needn't write that save at all. The engine's level select,
+A game with levels needn't write that save. The engine's level select,
 `LevelSelect` in `shuyi::ui::screens::levels`, keeps the furthest level reached as a
 `LevelProgress`, a save of the shape above (its `version` and its `furthest`, counted
 from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
@@ -240,10 +233,9 @@ sounds: [
 ],
 ```
 
-A `ducks` list lowers a group while a voice plays, so the words are heard over the
-music: down to a position on the loudness curve (80 is 12 dB down, on either volume
-curve) over `attack_ms`,
-and back over `release_ms` once the voice has ended. Only `voice` can lower another group
+A `ducks` list lowers a group while a voice plays: down to a position on the loudness
+curve (80 is 12 dB down, on either volume curve) over `attack_ms`, and back over
+`release_ms` once the voice has ended. Only `voice` can lower another group
 for now, and a voice the player turned down to 0 lowers nothing:
 
 ```ron
@@ -254,9 +246,9 @@ ducks: [
 
 A sound of several files plays one of them each time. Its entry can say how: `pick` is
 `Random` (the default), `NoRepeat` (never the last one again), `Shuffle` (each once, in a
-new order each round) or `InOrder`; `volume_min` makes each play pick a volume from it
-up to `volume`; and `min_gap_ms` drops a play that comes sooner than that after the last
-one, so a cursor that moves several cells in a frame ticks once. A test sees the drops
+new order each round) or `InOrder`; each play picks a volume from `volume_min`
+up to `volume`; and `min_gap_ms` drops a play that comes sooner after the last
+one, so a cursor that crosses several cells in a frame ticks once. A test sees the drops
 with `h.dropped_sounds()`:
 
 ```ron
@@ -282,8 +274,8 @@ the profile:
 stops the test if the save failed.
 {% end %}
 
-`ctx.preview_settings` changes them without saving, for an options screen that shows a
-change before the player keeps it. The engine's options screen
+`ctx.preview_settings` changes them without saving, to show a change before the player
+keeps it. The engine's options screen
 (`shuyi::ui::screens::options`) takes the game's rows, and the key bindings are saved
 apart, by the Key bindings screen.
 
@@ -395,8 +387,7 @@ the player: `ctx.platform.storage_place` is a folder on a desktop
 folder on a desktop. For a whole profile,
 `ProfilesScreen` has `.exporting`, `.importing` and `.with_place`.
 
-A browser opens its picker only just after the player pressed something, so ask in the
-frame of the press.
+A browser opens its picker only just after a press, so ask in that frame.
 
 A test reads what was offered with `Harness::offered`, and picks a file for the next ask
 with `Harness::answer_next_ask`:
@@ -436,13 +427,12 @@ plans: its `mismatch` says what differs, and the verdicts decide what can be wri
 
 {{ snippet(file="src/saves.rs", anchor="test_bundle") }}
 
-`apply` keeps a journal while it writes, so a power cut in the middle doesn't leave half
-the old saves and half the new. Call `bundle::recover(storage)` at start, before reading
-saves, and it puts the old ones back after such a cut; `apply` calls it first too. Keys
+`apply` keeps a journal while it writes, so a power cut doesn't leave half the old saves
+and half the new. Call `bundle::recover(storage)` at start, before reading saves, and it
+puts the old ones back; `apply` calls it first too. Keys
 starting with `_bundle-` are the bundle's own: never use them for a save.
 
-The file is RON a player can read and edit. Each save that is one RON value (as
-`ron::to_string` writes one) is written as that value, laid out over lines; anything
+The file is RON a player can read and edit. Each save that is one RON value is written as that value, laid out over lines; anything
 else, such as plain words, as a string under `texts`:
 
 ```ron
@@ -467,8 +457,7 @@ SaveBundle(
 )
 ```
 
-Reading it back gives each save byte for byte. One the player changed by hand, with
-spaces or `// comments`, comes back as the same value written compactly.
+Reading it back gives each save byte for byte. One the player changed by hand comes back as the same value written compactly.
 
 `shuyi import backup.ron` reads a bundle file and says what it holds, or where a broken
 one is broken.
