@@ -986,7 +986,7 @@ Research 3236 gained a question on anti-aliasing in the smooth tier.
 | Fighting games | No | 2756, 2123, 2406, 1147, 2793 (moves, motion inputs) | parked |
 | Racing | No | 2795 (a top-down racer), on 1119, 1122, 2335, 2122, 2124, 2158 | parked |
 | Tower defense | No | 2796 (on the grid), on 2776's flow fields | parked |
-| Idle and incremental games | No | 2794 (time away), 2798 (big numbers, an example) | 2798 parked |
+| Idle and incremental games | No | 2794 (time away, done), 2798 (big numbers, an example) | 2798 in 0.2.0 (D-2026-12-31.3) |
 | ECS simulations, colony games, rules that react | No ECS yet (chosen: ADR-0189) | 2107, 2108, 2221, 2153 (relations), 2154 (observers), 2155 (states), 2294 (prefabs); 2166 (an event queue) and 2167 (states with enter and exit hooks), for any stage; 2168 (transforms) | 0.2.0 (D-2026-12-21.8) |
 | Moddable, data-driven games | Scripts (2101) | 2145, 2156 (script systems), 2146 | after MVP; 2146 parked |
 | Skeletal 2D characters that blend, layer and deform | No | 2105, 2134, 2159 (layers, blend spaces), 2160 (mesh deform), 3262 (textured triangles) | parked; 3262 after MVP |
@@ -1311,6 +1311,8 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4070 | When a game crashes while an agent plays it with a tool, the tool says what broke, where and on which frame, instead of printing nothing |
 | 4071 | Asking `shuyi docs` in plain words (a health bar, gravity, an inventory) finds the right guide, module or skill, or says the engine can't do it yet |
 | 4072 | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
+| 4413 | An agent starts from a docs index of about 2,500 tokens and fetches one topic at a time, and a topic that grows too big is split |
+| 4414 | A new game's agent searches the docs first and is never sent to one file of 100,000 tokens, and the eval counts what it read before its first edit |
 | 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |
@@ -1666,7 +1668,7 @@ already. In each table the tickets the audit valued most come first.
 | 4804 | A player whose copy of a game is incomplete reads what to do, whole, in the window and in the package's note |
 | 4805 | A changed icon, name or publisher always reaches the exported Windows program, and an unchanged icon is never called out of date |
 | 4806 | shuyi-cli's export has one way to list a build's crates, one zip reader and one walk for the features it refuses |
-| 4807 | The Playdate's system menu follows the language the player picks |
+| 4904 | `check` refuses `baked` with a target instead of answering ok with no pack looked at, and says which commands prove a target's pack |
 | 4808 (done) | An exported desktop game can start without a window: it loads its pack, plays some frames, writes a report and exits |
 
 **Online play:**
@@ -2129,10 +2131,28 @@ pin moves past its engine ticket:
 | 2578 (done) | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
 | 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
-| 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
+| 4905 | A game's own rule trims a RON file by its entries, and asks a cut list which entries it keeps | game#1401 |
 
 It also added notes to 2109 (game#1228), 2371, 2517, 2544
-(game#1240), 3011 and 3049 (game#1229).
+(game#1240), 3011 and 3049 (game#1229). 3091 (game#1227) is under *After
+the releases lined up so far*, and 4905 joined the table on 2026-12-31.
+
+And on 2026-12-31, from an audit of what the game still writes for itself
+because the engine lacks it (Nick asked for it that day). 4649 and 4651 save
+the most lines and wait for nothing. 3840 and 3876 were widened by the same
+audit.
+
+| Ticket | What |
+| --- | --- |
+| 4649 | A test drives one screen with a rig, and `until` runs frames up to a condition |
+| 4650 | A snapshot of part of a frame, and one of its sprites alone |
+| 4651 | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
+| 4652 | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
+| 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
+| 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
+| 3892 | A data row's translatable text is declared once, for the source text and for the lookup |
+| 4901 | A game declares its own commands, and `cargo shuyi` parses, documents and runs them |
+| 4902 | One command moves a game to another engine release or commit, checks the move, and builds it on a local checkout |
 
 ### A frame cap
 
@@ -2227,12 +2247,11 @@ The tickets, in order:
 | 3010 (done) | The Playdate backend and `shuyi export playdate` |
 | 3090 (done) | The Playdate backend's opt-in run report a shipped game keeps (split out of 3011; game#1170 waits on it) |
 | 3077 | The Simulator's crash files out of the repository |
-| 3078 | Voice clips baked for the Playdate |
 
 3001, 3003 and 3005 are the cheapest early, because each one gets
 dearer as code piles up. The game's own Playdate port is still its
-ticket 1025, parked until after launch. The Playdate tickets no game
-asked for are under *After the releases lined up so far*.
+ticket 1025, parked until after launch. The other Playdate tickets are
+under *After the releases lined up so far*.
 
 ### Asset memory: a pack read file by file, and the web's first frame
 
@@ -2473,9 +2492,12 @@ Nick, 2026-12-30 ([`decisions.md`](decisions.md)): the Playdate ships later
 than the releases lined up so far, unless a game asks for a piece of it,
 and even then the request is questioned. Those releases are:
 
-- **0.2.0:** the ECS (2108 and the tickets that say *For 0.2.0*) and
+- **0.2.0:** the tickets that say *For 0.2.0*, black and white art (2245),
+  the large number for idle games (2798), what a game's own rule needs of a
+  cut list (4905), the ECS (2108) and
   translation (4598, 4599 and 4641);
-- **0.3.0:** phones (4817 to 4823).
+- **0.3.0:** the new renderer (3325 to 3333), then phones (4817 to 4823)
+  ([`decisions.md`](decisions.md), D-2026-12-30.8).
 
 These Playdate and one-bit tickets, which no game asked for, moved out of
 the tables above to the milestone `Engine: Playdate`. In order:
@@ -2495,6 +2517,18 @@ the tables above to the milestone `Engine: Playdate`. In order:
 | 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
 | 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
 | 3880 | A keymap gives a Playdate's buttons one way, in `targets`: the file's top-level `playdate` table and `KeymapDef::playdate` go |
+
+Six more moved here on 2026-12-31 (D-2026-12-31.2), after the games'
+requests for them were questioned:
+
+| Ticket | What | For |
+| ------ | ---- | --- |
+| 4807 | The Playdate's system menu follows the language the player picks | before game#1170 |
+| 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
+| 4646 | The one-bit look of Key bindings, Profiles, name entry and the layout picker, each fitting a 50 × 15 console | game#1184 |
+| 3290 | The one-bit renderer draws a half-size backdrop at half size, its shades kept | game#1461 |
+| 4816 | A Playdate export ships the game's launch image, beside its card and icon | game#1052 |
+| 3078 | Voice clips baked for the Playdate | |
 
 ## Parked
 
