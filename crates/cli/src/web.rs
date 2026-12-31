@@ -7,6 +7,7 @@
 //! for the JS objects some plugins hand across) and the engine's own
 //! plugins (`web/storage.js` for the saves, `web/gamepad.js` for
 //! controllers, `web/mouse.js` for the mouse's side buttons,
+//! `web/lifecycle.js` for a hidden and a left page,
 //! `web/languages.js` for the system's languages,
 //! `web/page-files.js` for the files the page hands the game,
 //! and the rest). The shell is built into this tool; see
@@ -45,7 +46,7 @@ use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, Wasm
 /// `%WASM%`, `%WASM_BYTES%`, `%PACK%` and `%BUILD%` in it, for the game's
 /// title, its binary, the binary's size, the pack beside it (empty for a
 /// build that embeds its files) and the build's name ([`build_name`]).
-const SHELL: [(&str, &str); 13] = [
+const SHELL: [(&str, &str); 14] = [
     ("index.html", include_str!("../web/index.html")),
     ("shell.js", include_str!("../web/shell.js")),
     ("mq_js_bundle.js", include_str!("../web/mq_js_bundle.js")),
@@ -53,6 +54,7 @@ const SHELL: [(&str, &str); 13] = [
     ("storage.js", include_str!("../web/storage.js")),
     ("gamepad.js", include_str!("../web/gamepad.js")),
     ("mouse.js", include_str!("../web/mouse.js")),
+    ("lifecycle.js", include_str!("../web/lifecycle.js")),
     ("languages.js", include_str!("../web/languages.js")),
     ("sound.js", include_str!("../web/sound.js")),
     ("player-files.js", include_str!("../web/player-files.js")),
@@ -71,7 +73,7 @@ enum Origin {
 }
 
 /// Each file of [`SHELL`], by name, and where it comes from.
-const SHELL_NOTICES: [(&str, Origin); 13] = [
+const SHELL_NOTICES: [(&str, Origin); 14] = [
     ("index.html", Origin::Engine),
     ("shell.js", Origin::Engine),
     ("mq_js_bundle.js", Origin::Vendored),
@@ -79,6 +81,7 @@ const SHELL_NOTICES: [(&str, Origin); 13] = [
     ("storage.js", Origin::Engine),
     ("gamepad.js", Origin::Engine),
     ("mouse.js", Origin::Engine),
+    ("lifecycle.js", Origin::Engine),
     ("languages.js", Origin::Engine),
     ("sound.js", Origin::Engine),
     ("player-files.js", Origin::Engine),
@@ -795,6 +798,10 @@ mod tests {
     const PADS_WEB: &str = include_str!("../../app/src/pads/web.rs");
     /// The Rust side of `web/mouse.js`: the mouse's side buttons.
     const POINTER_WEB: &str = include_str!("../../app/src/pointer/web.rs");
+    /// The Rust side of `web/lifecycle.js`: the page hidden and shown.
+    const LIFECYCLE_WEB: &str = include_str!("../../app/src/lifecycle/web.rs");
+    /// The codes `web/lifecycle.js` queues, as the app reads them.
+    const LIFECYCLE: &str = include_str!("../../app/src/lifecycle.rs");
     /// The Rust side of `web/languages.js`: the system's languages.
     const LANGUAGES_WEB: &str = include_str!("../../app/src/languages/web.rs");
     /// The Rust side of `web/storage.js`: the engine's web saves.
@@ -1218,6 +1225,7 @@ mod tests {
             ("storage.js", ""),
             ("gamepad.js", ""),
             ("mouse.js", ""),
+            ("lifecycle.js", ""),
             ("languages.js", ""),
             ("sound.js", ""),
             ("player-files.js", ""),
@@ -1970,6 +1978,58 @@ mod tests {
         let mouse = at(r#"<script src="mouse.js?v=%BUILD%">"#);
         let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < mouse && mouse < load);
+    }
+
+    #[test]
+    fn lifecycle_js_provides_exactly_the_functions_the_app_imports() {
+        // A function missing on either side only shows up in the browser,
+        // as a warning and a closed tab that saves nothing.
+        let js = shell("lifecycle.js");
+        let provided: Vec<String> = identifiers_starting(js, "importObject.env.shuyi_lifecycle_")
+            .iter()
+            .map(|name| name.replace("importObject.env.", ""))
+            .collect();
+        let imported: Vec<String> = identifiers_starting(LIFECYCLE_WEB, "safe fn shuyi_lifecycle_")
+            .iter()
+            .map(|name| name.replace("safe fn ", ""))
+            .collect();
+        assert_eq!(imported, ["shuyi_lifecycle_poll"]);
+        assert_eq!(provided, imported);
+    }
+
+    #[test]
+    fn lifecycle_js_version_and_codes_match_the_app() {
+        let js = shell("lifecycle.js");
+        assert_eq!(
+            number_after(js, "var VERSION = "),
+            number_after(LIFECYCLE_WEB, "const PLUGIN_VERSION: u32 = ")
+        );
+        assert!(js.contains("version: VERSION"));
+        assert!(js.contains(r#"name: "shuyi_lifecycle""#));
+        assert!(LIFECYCLE_WEB.contains("fn shuyi_lifecycle_crate_version() -> u32"));
+        for code in ["SUSPEND", "RESUME"] {
+            assert_eq!(
+                number_after(js, &format!("var {code} = ")),
+                number_after(LIFECYCLE, &format!("const {code}: u32 = ")),
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn index_html_loads_lifecycle_js_between_the_bundle_and_the_game() {
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let lifecycle = at(r#"<script src="lifecycle.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
+        // Before the saves' plugin: a page's listeners run in the order they
+        // were added, and the save made in the event comes first.
+        let storage = at(r#"<script src="storage.js?v=%BUILD%">"#);
+        assert!(bundle < lifecycle && lifecycle < storage && storage < load);
     }
 
     #[test]

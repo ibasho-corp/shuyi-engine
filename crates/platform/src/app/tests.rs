@@ -244,6 +244,79 @@ fn suspended_ten_minutes_the_game_steps_at_most_once_after_resuming() {
     assert!(log.borrow()[updates].dt.abs() < f32::EPSILON);
 }
 
+/// A web page runs one frame as its tab closes: the hook's save is in the
+/// storage when that frame returns.
+#[test]
+fn a_save_on_suspend_is_kept_by_the_frame_that_read_it() {
+    let mut app = App::running(toy::game());
+    app.set_system_hook(|game, event| {
+        if event == SystemEvent::Suspend {
+            let _ = game.ctx_mut().storage.write("save", "where it was");
+        }
+    });
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    let saved = |app: &App<Toy>| running(app).ctx().storage.read("save");
+    assert_eq!(saved(&app), Ok(None));
+    p.push_system(SystemEvent::Suspend);
+    let _ = app.frame(&mut p, Millis(1));
+    assert_eq!(saved(&app), Ok(Some("where it was".into())));
+}
+
+/// A hidden tab loses the focus and is suspended in either order, in one
+/// frame or across two, and so it comes back.
+#[test]
+fn hidden_and_shown_the_order_of_focus_and_suspend_changes_nothing() {
+    use SystemEvent::{FocusGained, FocusLost, Resume, Suspend};
+    /// Plays `events` in one frame, or one a frame, 17 ms apart.
+    fn hear(
+        app: &mut App<Toy>,
+        p: &mut HeadlessPlatform,
+        now: &mut u64,
+        events: [SystemEvent; 2],
+        apart: bool,
+    ) {
+        for event in events {
+            p.push_system(event);
+            if apart {
+                *now += 17;
+                let _ = app.frame(p, Millis(*now));
+            }
+        }
+        *now += 17;
+        let _ = app.frame(p, Millis(*now));
+    }
+    let keep = Background::KEEP_RUNNING;
+    for background in [keep, keep.paused()] {
+        for hide in [[FocusLost, Suspend], [Suspend, FocusLost]] {
+            for show in [[Resume, FocusGained], [FocusGained, Resume]] {
+                for apart in [false, true] {
+                    let case = format!("{background:?} {hide:?} {show:?} apart: {apart}");
+                    let (game, log) = steps_game();
+                    let mut app = App::running(game);
+                    app.background = background;
+                    let mut p = HeadlessPlatform::new();
+                    let mut now = 17;
+                    let _ = app.frame(&mut p, Millis(now));
+                    hear(&mut app, &mut p, &mut now, hide.clone(), apart);
+                    assert!(app.is_suspended() && !app.is_focused(), "{case}");
+                    let updates = log.borrow().len();
+                    // Ten minutes hidden.
+                    now += 10 * 60 * 1000;
+                    hear(&mut app, &mut p, &mut now, show.clone(), apart);
+                    assert!(!app.is_suspended() && app.is_focused(), "{case}");
+                    let after: Vec<Seen> = log.borrow()[updates..].to_vec();
+                    let first = after.first().unwrap_or_else(|| panic!("{case}: no update"));
+                    assert!(first.dt.abs() < f32::EPSILON, "{case}: {after:?}");
+                    // A frame apart is a step or two; ten minutes are 36 000.
+                    let ticks = after.iter().map(|s| s.ticks).sum::<u32>();
+                    assert!(ticks <= 2, "{case}: {after:?}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn the_card_shows_first_then_the_load_runs_behind_it_then_the_game() {
     let (game, log) = steps_game();

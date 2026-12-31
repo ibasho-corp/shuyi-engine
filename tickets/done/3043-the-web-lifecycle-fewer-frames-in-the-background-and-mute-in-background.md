@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3042", "3093", "2321", "2511"]
 nick_input: none
-completed:
+completed: 2026-12-30
 ---
 
 # 3043 — A hidden or closed web tab suspends the game, so its save lands
@@ -86,7 +86,7 @@ Why it matters:
 
 Two player features were planned here too: fewer frames in the background
 (4627 now), and a Mute in background setting. Neither needs the plugin, and
-they held up the fix. *The second ticket* below keeps the setting's plan.
+they held up the fix: the setting is 4645.
 
 Amended 2026-12-22 (audit): this ticket is now the lost save alone, a bug;
 the background's frame cap and the Mute row go to tickets of their own.
@@ -194,11 +194,8 @@ None.
   rule stops the motors on the `Suspend` a hidden tab now sends, and
   this ticket adds nothing for it; if not, nothing to do (2408 needs
   nothing more from this ticket).
-- **Either order with 2601's web backend** (parked; the second
-  follow-up ticket 2601 writes): if it is done, the `Cargo.toml`
-  comment names its `http/web.rs` block too, and `lib.rs`'s docs its
-  `http.js`; if not, nothing to do (that ticket names
-  `lifecycle/web.rs` and `lifecycle.js`).
+- 2601's web backend (parked) isn't there: that ticket names
+  `lifecycle/web.rs` beside its own block when it is.
 - **`docs/platform-backends.md`:** the `Suspend` and `Resume` rows say
   the web build sends them for a hidden and a shown tab and a page
   being left, inside the browser's event.
@@ -216,7 +213,7 @@ None.
 
 **Out (do not do):**
 - fewer frames in the background (4627), and the player's Mute in
-  background (*The second ticket*, below);
+  background (4645);
 - a "Leave site?" prompt (`beforeunload`): it blocks the back-forward
   cache and phones ignore it;
 - the Page Lifecycle API's `freeze` and `resume` events: a frozen page
@@ -240,40 +237,9 @@ them into a row.
 
 **Estimated size:** about 500 lines (code 200, tests 220, docs 80).
 
-### The second ticket
-
-The plan of the player's Mute in background, kept here so that nothing is
-lost (its other half, fewer frames in the background, is 4627). If no
-ticket has taken it when this one starts, write it first (the
-`write-ticket` skill: After MVP, a feature, `blocked_by: []`, since it
-doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
-2351 and 3358 that name 3043 then name it instead.
-
-- **The player's Mute in background:**
-  - `Settings::mute_in_background: bool`, whose default is the game's
-    `GameSettings::BACKGROUND.audio == BackgroundAudio::Mute`, so Restore
-    defaults returns to it. `App` mutes while unfocused when it is true,
-    in place of reading the game's policy (`is_muted()`).
-  - `OptionRow::mute_in_background()`, a toggle through
-    `preview_settings` like `OptionRow::fullscreen()`, with the text key
-    `options.row.mute_in_background` ("Mute in background").
-  - The toy (`crates/ui/src/toy.rs`) shows the row after the sound volume.
-    An older record loads the game's default.
-- **Its clauses with other tickets:**
-  - 2110: if done, the `()` form raises its `VERSION` for the field and
-    adds a fixture; if not, the field is in 2110's version 1.
-  - 2351: if done, the row's English goes in the engine's built-in text;
-    if not, in the toy's `en.ron`, and 2351 moves it.
-  - 3358: if done, a game paused and muted while unfocused holds its audio
-    with `Audio::suspend`, so the player's field decides that too, and
-    3358's tests keep holding; if not, 3358 checks the row.
-  - From 4161 (done): the setting is one field of `Settings` and one of
-    the engine's saved record (`crates/ui/src/settings/saved.rs`). No game
-    writes it.
-
 ## Implementation steps
 
-0. Write the second ticket, if nobody has.
+0. Write the Mute in background ticket (4645).
 1. Read 3042's ADR and code, 2321's pacer and its web skip,
    `gamepad.js`, `pads/web.rs`,
    `crates/cli/src/web.rs` and its tests, `index.html`, the web README,
@@ -290,28 +256,28 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
 
 ## Acceptance criteria
 
-- [ ] `shuyi-cli` tests: `lifecycle.js` provides exactly the functions
+- [x] `shuyi-cli` tests: `lifecycle.js` provides exactly the functions
       `lifecycle/web.rs` imports; the versions match; `index.html` loads
       it after the bundle and before `load(...)`; the package has it.
-- [ ] `lifecycle.rs` tests: codes 1 and 2 give `Suspend` and `Resume`
+- [x] `lifecycle.rs` tests: codes 1 and 2 give `Suspend` and `Resume`
       in the order queued; 0 and unknown codes give nothing.
-- [ ] Pacer on the web path: a frame with a lifecycle code waiting runs
+- [x] Pacer on the web path: a frame with a lifecycle code waiting runs
       before its due time, and the `dt` handed on after it counts from
       it.
-- [ ] In a browser, hello-grid's debug web build logs `Suspend` between
+- [x] In a browser, hello-grid's debug web build logs `Suspend` between
       the markers around a dispatched `visibilitychange` to hidden, and
       around a dispatched `pagehide`; `Resume` after visible again. The
       console has no error.
-- [ ] `App` tests: `FocusLost` then `Suspend`, and `Suspend` then
+- [x] `App` tests: `FocusLost` then `Suspend`, and `Suspend` then
       `FocusLost`, each in one frame and across two, leave the game
       suspended and unfocused; showing it again in either order resumes
       it with no catch-up steps.
-- [ ] `App` test: a system hook that writes a key on `Suspend` has
+- [x] `App` test: a system hook that writes a key on `Suspend` has
       written it to the storage when the one `App::frame` that read the
       event returns.
-- [ ] The Mute row has an open ticket, and the clauses that named 3043 for
+- [x] The Mute row has an open ticket, and the clauses that named 3043 for
       it name that one.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -323,5 +289,46 @@ doesn't need `lifecycle.js`), and delete this section. The clauses of 2110,
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done as planned, with `wasm_exports.frame()` run inside the browser's event:
+the fallback (`App` in a thread-local, with a method of its own) wasn't
+needed. The browser check showed no WebGL error, and the bundle's loop went
+on after it. `check.py lifecycle` passed on Hello, Grid's debug build in
+headless Chromium 159 (the branch on `main` at 569ae9217), and failed, as it
+should, on a copy whose plugin runs no frame. CI's `web-render` job runs both.
+
+Deviations:
+
+- **A game that stopped on an error runs no frame.** A panic on the web
+  leaves the wasm where it was, and a frame after it could run the game's
+  hook on a broken game and save it. On native the hook isn't called then
+  either. The plugin reads `shell.js`'s `data-shuyi="error"`.
+- **`lifecycle.js` loads before `storage.js`**, not among the last. 3387
+  landed first and asked `lifecycle.js` to call its flush. The page's
+  listeners run in the order they were added, so the flush `storage.js`
+  makes on the same two events runs after the game's save and takes it
+  along, with no call between the two files. A `shuyi-cli` test holds the
+  order, and a js-test that a save made in the frame, while a transaction
+  runs, is put before the event returns.
+- The plugin has cases in `tools/web-check/js-tests`, and the codes, not
+  only the version, are compared between the two sides.
+- The order tests of `App` play each case under a background policy that
+  pauses too.
+- 3386, 3452 and 4160 weren't done on `main`; their clauses now say
+  what holds. 4167's forced-frame test
+  (`a_forced_frame_moves_the_deadline_as_a_due_one_does`) stands for the
+  pacer's criterion, as the Scope says.
+- `main` failed clippy after 4627, 4632, 4174 and 4640 merged side by side:
+  `run` in `crates/app/src/lib.rs` had 104 lines. This PR holds the fix
+  (`cargo xtask fix`, `clippy-d3ca60fb424b`): its voices are read in a
+  function of their own.
+- The Context says the game gains the save with no code change. It doesn't
+  yet: its hook saves nothing on `Suspend`, which its own ticket 0092 asks
+  Nick about.
+
+Follow-ups: 4645
+Guard: CI's `web-render` step *A hidden page suspends the game inside the event*, `lifecycle.js`'s cases in `tools/web-check/js-tests`, and `a_save_on_suspend_is_kept_by_the_frame_that_read_it`
+Behaviour: shuyi-app: a web game's system hook hears `SystemEvent::Suspend` when its tab is hidden or its page is left, inside the browser's event, and `SystemEvent::Resume` when it is shown again. As on any suspend, its sound is held meanwhile, what was held down is let go, and the time away makes no steps.
+Behaviour: shuyi-cli: `cargo shuyi web` writes one more file beside the page, `lifecycle.js`.
+Game: nothing to adopt, its page gets `lifecycle.js` from `cargo shuyi web` with the pin. The game was searched (`gh search code`) for `SystemEvent::Suspend`, `on_system`, `visibilitychange` and `pagehide`: its hook (`save_files::hear`) ignores `Suspend`, and its ticket game#0092 decides what it saves there.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: 2578 (one line of `ci.yml` in another job; either order)

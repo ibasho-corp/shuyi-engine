@@ -1165,6 +1165,7 @@ is done.
 | 3042 (done) | Focus on the desktop and the web: held input let go on focus loss, and pads ignored without focus |
 | 3093 (done) | A background policy the game sets: paused or muted while its window has no focus (after 3042) |
 | 3043 | The web lifecycle: a hidden tab suspends and saves, and a closing page saves |
+| 4645 | The player's Mute in background: a row in Options (split from 3043) |
 | 3044 (done) | The window opens as it was left: its size and mode kept per computer, and a start size in whole multiples |
 | 3314 (done) | The cursor hides when the mouse is still and in fullscreen (split from 3044) |
 | 2405 (done) | Mouse and touch for menus and grid maps, split out of parked 1121, never required |

@@ -763,6 +763,28 @@ jobs:
             echo "::error::check.py due didn't fail the page that never asks whether a frame is due"
             exit 1
           fi
+      # Ticket 3043: a hidden or a left page suspends the game inside the
+      # browser's event, so its save lands. A debug build logs the system's
+      # events; a copy whose plugin runs no frame must fail.
+      - name: A hidden page suspends the game inside the event
+        run: |
+          (cd examples/hello-grid && cargo shuyi web)
+          rm -rf target/web/hello-grid-debug
+          mkdir -p target/web/hello-grid-debug
+          cp -r examples/hello-grid/dist/web/. target/web/hello-grid-debug/
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle target/web/hello-grid-debug \
+            --out target/web-check/lifecycle-hello-grid
+          page="$RUNNER_TEMP/no-frame-in-the-event"
+          cp -r target/web/hello-grid-debug "$page"
+          sed -i '/wasm_exports\.frame();/d' "$page/lifecycle.js"
+          code=0
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle "$page" \
+            --out target/web-check/no-frame-in-the-event > "$RUNNER_TEMP/no-frame-in-the-event.txt" || code=$?
+          cat "$RUNNER_TEMP/no-frame-in-the-event.txt"
+          if [ "$code" != 1 ] || ! grep -qF "hide: the game heard Suspend 0 times inside" "$RUNNER_TEMP/no-frame-in-the-event.txt"; then
+            echo "::error::check.py lifecycle didn't fail the page that runs no frame in the event"
+            exit 1
+          fi
       # Ticket 3300: the release export reads its files from the pack beside
       # the page, which the page fetches before the game starts. A release
       # web export needs wasm-opt (ticket 3099).
