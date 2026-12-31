@@ -282,6 +282,11 @@
             why: "the engine's ready-made options, key, profile and level-select screens and its host of pages, which a game that keeps its own menu builds on, the pages that list them and the tutorial's step that starts its level select name",
         ),
         (
+            path: "shuyi::ui::saves",
+            in: ["site/content/learn/book/saves-and-settings.md", "skills/shuyi-screen"],
+            why: "the save slots and their header, named by their module as the storage under them is, in the saves chapter and the screen skill",
+        ),
+        (
             path: "shuyi::ui::settings",
             in: ["examples/hello-grid", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",

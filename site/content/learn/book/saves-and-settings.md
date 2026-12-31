@@ -42,12 +42,12 @@ from another player's.
 ## A save
 
 {% newcomer(to="games", topic="why a save names its version") %}
-A game changes between versions. What should a new build do with a save from an old one,
-whose shape has changed? Reading it anyway can give nonsense without any error.
+What should a new build do with an old save whose shape has changed? Reading it anyway
+can give nonsense without any error.
 {% end %}
 
 A save names the version of its format. A build reads saves of its own version, and of
-[older ones it knows](#an-older-save), and refuses any other. Here is a whole one, the
+[older ones it knows](#an-older-save), and refuses any other. Here is the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}
@@ -96,7 +96,7 @@ your own build couldn't read back.
 
 ### A whole game
 
-A turn game's rules state is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
+A turn game's state is plain data ([chapter 5](@/learn/book/rules-as-commands.md)), so the garden in progress
 is a save of the same shape, kept with a `KeptSave<Save>`:
 
 {{ snippet(file="src/saves.rs", anchor="save") }}
@@ -122,6 +122,8 @@ Save the rest in `.on_system(hook)`, at `SystemEvent::QuitRequested` (window clo
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`
 gives an `Ok` with the garden, or an `Err` that says why not.
 {% end %}
+
+Numbered slots and an autosave: `SaveSlots` (`shuyi::ui::saves`) and `SaveSlotsScreen`.
 
 ### A changed save
 
@@ -488,8 +490,7 @@ you read with.
 ([chapter 9](@/learn/book/targets-and-export.md#who-the-game-is)), so two games left on
 the placeholder `com.example.…` id share them. `cargo shuyi check --target` warns of it.
 
-**On the web.** A player who clears their browser's site data loses their saves, as
-`localStorage` belongs to the browser. So a game must handle
+**On the web.** A player who clears their browser's site data loses their saves. So handle
 `Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
 full. Then each call answers `StorageError::Backend` saying which, so warn the player and
 play on.
