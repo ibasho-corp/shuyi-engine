@@ -92,12 +92,12 @@ pub enum LintCheck {
     CheckKeys,
     /// `check-text`: screen text as a literal, or a data name read.
     CheckText,
-    /// `screen-skin`: the screen split.
-    ScreenSkin,
     /// The rules crate's clippy fence.
     RulesFence,
     /// The rules crate's dependencies.
     RulesLayers,
+    /// `screen-skin`: the screen split.
+    ScreenSkin,
 }
 
 /// One thing wrong, with where.

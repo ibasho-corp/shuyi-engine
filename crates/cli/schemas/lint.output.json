@@ -142,11 +142,6 @@
           "const": "check-text"
         },
         {
-          "description": "`screen-skin`: the screen split.",
-          "type": "string",
-          "const": "screen-skin"
-        },
-        {
           "description": "The rules crate's clippy fence.",
           "type": "string",
           "const": "rules-fence"
@@ -155,6 +150,11 @@
           "description": "The rules crate's dependencies.",
           "type": "string",
           "const": "rules-layers"
+        },
+        {
+          "description": "`screen-skin`: the screen split.",
+          "type": "string",
+          "const": "screen-skin"
         }
       ]
     },
