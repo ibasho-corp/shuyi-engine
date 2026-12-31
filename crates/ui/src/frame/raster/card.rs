@@ -50,6 +50,10 @@
 //! [half size](BackdropScale::Half) in a window of another frame: every
 //! kind of thing above, drawn small.
 //!
+//! The large card ([`build_large`]) shows what a text size scales
+//! ([`TextSize`]), at twice the font's size: cells, a wide glyph, key caps
+//! and a text run.
+//!
 //! Its pictures are made in code: the [test card](super::test_card) and a
 //! small font atlas of boxes and bars, and a wide glyph, and the painted
 //! pictures' pixels. A new `Item`, `Paint`, `Layer` or `PaintedKind`
@@ -59,6 +63,7 @@
 use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::rc::Rc;
+use alloc::string::ToString as _;
 
 use shuyi_assets::font::{CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, FontTable, InkBox};
 use shuyi_assets::image::{ImageId, ImageInfo, ImageTable};
@@ -66,6 +71,7 @@ use shuyi_assets::lighting::Light;
 
 use super::{Image, Painter, test_card};
 use crate::frame::color::Rgb;
+use crate::frame::console::{ConsoleSpec, TextSize};
 use crate::frame::gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
 use crate::frame::glyph_buffer::{
     BackdropScale, Blend, Cell, GlyphBuffer, Layer, MaskId, Masking, Overlay, Paint, Rect, SortKey,
@@ -227,6 +233,40 @@ pub fn build_half() -> RenderCard {
     RenderCard { buffer, ..card }
 }
 
+/// The large card: a frame the card's size at a text size of 2
+/// ([`GlyphBuffer::glyph_scale`]), with the same atlas and pictures: glyphs
+/// on backgrounds, a wide one, the card's two key caps, one struck twice,
+/// and its text run with an outline and a shadow.
+pub fn build_large() -> RenderCard {
+    let card = build();
+    let size = TextSize::new("card.large", 2);
+    let (spec, scale) = size.on(ConsoleSpec::text(COLUMNS, ROWS));
+    let buffer = large_frame(spec, scale, &card.table);
+    RenderCard { buffer, ..card }
+}
+
+/// The large card's frame, 16 cells wide or more and 7 high, on a `spec`
+/// console whose glyphs are drawn at `scale`.
+fn large_frame(spec: ConsoleSpec, scale: u8, table: &ImageTable) -> GlyphBuffer {
+    let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', FOREGROUNDS[0], CLEAR))
+        .with_glyph_scale(scale)
+        .with_widths(CellWidths::of(&atlas().0));
+    // Each background under every glyph, the glyphs' colours in turn.
+    let cells = BACKGROUNDS.iter().flat_map(|bg| GLYPHS.map(|c| (c, *bg)));
+    for ((x, (c, bg)), fg) in (0..).zip(cells).zip(FOREGROUNDS.iter().cycle()) {
+        buf.set(x, 0, Cell::new(c, *fg, bg));
+    }
+    let wide = WIDE_GLYPH.to_string();
+    buf.print(12, 2, &wide, FOREGROUNDS[2], BACKGROUNDS[1]);
+    caps(&mut buf, (1, 2));
+    if let Some(page) = table.id(FONT_ATLAS_PATH) {
+        let px = i32::from(scale);
+        text_run(&mut buf, page, (11 * px, 70 * px));
+    }
+    buf.seal();
+    buf
+}
+
 /// A 72 × 16 atlas of nine 8 × 16 cells: the space, a box (`#`), a box's
 /// outline (`o`), a bar across (`-`), a bar down (`|`), the fallback
 /// glyph, a checkerboard, the wide glyph over the next two, and the bold
@@ -304,7 +344,7 @@ fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     let mut buf = GlyphBuffer::new(COLUMNS, ROWS, Cell::new(' ', FOREGROUNDS[0], CLEAR))
         .with_widths(CellWidths::of(&atlas().0));
     cells(&mut buf);
-    caps(&mut buf);
+    caps(&mut buf, (26, 1));
     rects(&mut buf);
     sprites(&mut buf, card, missing);
     sorted(&mut buf, card);
@@ -312,7 +352,7 @@ fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     blends(&mut buf, card);
     painted(&mut buf);
     atlas_sprites(&mut buf);
-    text_run(&mut buf, font_page);
+    text_run(&mut buf, font_page, (66, 158));
     backdrop(&mut buf, card);
     gizmos(&mut buf);
     // `sorted` adds its sprites out of key order, as a frame may.
@@ -367,18 +407,19 @@ fn cells(buf: &mut GlyphBuffer) {
     buf.set(22, 11, Cell::new(WIDE_GLYPH, FOREGROUNDS[2], CLEAR));
 }
 
-/// Two key caps at the end of row 1, from column 26: `o`, drawn from the
+/// Two key caps from cell `at`: `o`, drawn from the
 /// bold face, and `|`, whose ink is narrower and which the face lacks,
 /// struck twice; each a box with an edge, and the glyph moved off the
 /// grid. The buffer draws no caps after.
-fn caps(buf: &mut GlyphBuffer) {
+fn caps(buf: &mut GlyphBuffer, at: (i32, i32)) {
     let style = KeyCapStyle::new().with_capitals(false);
     let colors = (Some(BACKGROUNDS[0]), Some(FOREGROUNDS[2]));
-    let caps = KeyCaps::with_colors(style, colors, buf.widths(), buf.spec());
+    let caps = KeyCaps::with_colors(style, colors, buf.widths(), buf.spec())
+        .with_glyph_scale(buf.glyph_scale());
     buf.set_key_caps(Some(caps));
     let mut keys = StyledText::new();
     keys.push_key("o").push_plain(" ").push_key("|");
-    buf.print_styled(26, 1, &keys, |_| (FOREGROUNDS[1], Some(CLEAR)));
+    buf.print_styled(at.0, at.1, &keys, |_| (FOREGROUNDS[1], Some(CLEAR)));
     buf.set_key_caps(None);
 }
 
@@ -821,7 +862,7 @@ fn atlas_sprites(buf: &mut GlyphBuffer) {
 /// beside the atlas's sprites, off the cell grid, gold with a black
 /// outline and a red shadow 2 pixels right and 1 down. Its `Z`, which the
 /// atlas lacks, is the fallback glyph.
-fn text_run(buf: &mut GlyphBuffer, cells: ImageId) {
+fn text_run(buf: &mut GlyphBuffer, cells: ImageId, at: (i32, i32)) {
     let mut fonts = FontTable::new();
     let font = fonts.insert_cells(CELLS_FONT, &atlas().0, cells);
     let mut style = TextStyle::new(font);
@@ -831,7 +872,7 @@ fn text_run(buf: &mut GlyphBuffer, cells: ImageId) {
     let Some(face) = fonts.get(font) else {
         unreachable!("the table holds the font it gave");
     };
-    buf.add_text(face, RUN_TEXT, (66, 158), &style);
+    buf.add_text(face, RUN_TEXT, at, &style);
 }
 
 /// The backdrop: a scene of 6 × 5 cells, zoom 2, behind cells 21 to 30

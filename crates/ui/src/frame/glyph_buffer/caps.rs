@@ -86,24 +86,26 @@ impl GlyphBuffer {
     }
 
     /// The box of a cap whose first cell is `(x, y)`: its fill, and its
-    /// edge 1 px wide with the four corner pixels left out, a rounded
-    /// corner. Rectangles under the glyphs.
+    /// edge 1 px of the font wide with the four corner pixels left out, a
+    /// rounded corner. Rectangles under the glyphs.
     fn add_cap_box(&mut self, x: i32, y: i32, layout: &CapLayout, caps: &KeyCaps) {
         let (cw, ch) = (i32::from(self.spec.cell_w), i32::from(self.spec.cell_h));
         let f = layout.frame;
         let (left, top) = (x * cw + f.x, y * ch + f.y);
-        let (right, bottom) = (left + f.w - 1, top + f.h - 1);
+        let px = caps.scale();
+        let (right, bottom) = (left + f.w - px, top + f.h - px);
+        let (inner_w, inner_h) = (f.w - 2 * px, f.h - 2 * px);
         let (fill, edge) = caps.colors();
         let mut boxes = Vec::with_capacity(5);
         if let Some(fill) = fill {
-            boxes.push((Rect::new(left + 1, top + 1, f.w - 2, f.h - 2), fill));
+            boxes.push((Rect::new(left + px, top + px, inner_w, inner_h), fill));
         }
         if let Some(edge) = edge {
             boxes.extend([
-                (Rect::new(left + 1, top, f.w - 2, 1), edge),
-                (Rect::new(left + 1, bottom, f.w - 2, 1), edge),
-                (Rect::new(left, top + 1, 1, f.h - 2), edge),
-                (Rect::new(right, top + 1, 1, f.h - 2), edge),
+                (Rect::new(left + px, top, inner_w, px), edge),
+                (Rect::new(left + px, bottom, inner_w, px), edge),
+                (Rect::new(left, top + px, px, inner_h), edge),
+                (Rect::new(right, top + px, px, inner_h), edge),
             ]);
         }
         for (rect, color) in boxes {
