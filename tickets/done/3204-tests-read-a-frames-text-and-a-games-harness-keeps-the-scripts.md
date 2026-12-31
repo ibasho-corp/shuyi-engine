@@ -220,4 +220,7 @@ None.
   conductor asked.
 - No API break.
 
+Game: game#1214, which deletes the game's copies once its pin has this.
+Follow-ups: none
+
 Size: 1522 counted lines, kept whole: the row readers can only go once the readers exist, and the guard holds both in one change; the excess is 22 lines of finished, tested work.
