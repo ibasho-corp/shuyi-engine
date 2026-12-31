@@ -137,5 +137,5 @@ from it, and the widget contract. `MenuItem::with_picture` and
 Behaviour: shuyi-ui: a menu view's Debug text has `picture`, so a game's snapshot of one changes.
 Behaviour: shuyi-ui: a `FocusRow` is taller than one row in a menu with pictures and on a `Button`.
 Skills: `shuyi-screen` names `Button` and `Card`.
-Size: 1662 counted lines, over 1,500 by the tests of each state: not split, as the two widgets and the pictures are one request.
+Size: 1598 counted lines, over 1,500 by the tests of each state: not split, as the two widgets and the pictures are one request.
 Follow-ups: none
