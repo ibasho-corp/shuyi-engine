@@ -61,6 +61,16 @@ fn game() -> BasicGame<UiAction> {
     BasicGame::new(app(), Layer::table("files", GOOD), |_| Box::new(Hello))
 }
 
+/// The sections of the engine's own formats, which its features change
+/// (`workbook` adds one), and the module's.
+fn with_shout() -> Vec<&'static str> {
+    let mut sections = BasicData::<UiAction>::formats().import_settings_sections();
+    assert!(!sections.contains(&"shout"), "{sections:?}");
+    sections.push("shout");
+    sections.sort_unstable();
+    sections
+}
+
 #[test]
 fn the_data_loads_and_reloads_with_the_formats_the_game_adds() {
     let accented = with_accent();
@@ -91,7 +101,7 @@ fn the_function_the_game_adds_is_handed_to_whoever_asks() {
     let add = game().formats(module).added_formats().unwrap();
     let mut set = BasicData::<UiAction>::formats();
     add(&mut set).unwrap();
-    assert_eq!(set.import_settings_sections(), ["onebit", "shout"]);
+    assert_eq!(set.import_settings_sections(), with_shout());
 }
 
 #[test]
@@ -107,7 +117,7 @@ fn formats_that_cant_be_added_are_a_problem_of_the_load() {
     );
     assert!(game().formats(twice).format_set().is_err());
     let set = game().formats(module).format_set().unwrap();
-    assert_eq!(set.import_settings_sections(), ["onebit", "shout"]);
+    assert_eq!(set.import_settings_sections(), with_shout());
 }
 
 /// The icons of `icons.txt`: a picture's path on each line.
