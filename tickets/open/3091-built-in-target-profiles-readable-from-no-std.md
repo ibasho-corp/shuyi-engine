@@ -2,7 +2,7 @@
 id: "3091"
 title: "The engine's built-in target profiles readable by id from a no_std crate, one copy for the engine and its games"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
@@ -13,6 +13,8 @@ completed:
 ---
 
 # 3091 — Built-in target profiles readable from no_std
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. A game asks for this ticket (game#1227), and the request was questioned (D-2026-12-30.5).
 
 ## Context
 

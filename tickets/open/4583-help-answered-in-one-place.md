@@ -69,6 +69,8 @@ None.
 - When the tool program can't be built, its command's help prints the
   engine's own usage, then one line saying that the game's options need a
   build that passes. The exit code stays the build's failure.
+- **Either order with 4901:** if 4901 is done, `help <name>` covers the
+  commands that a game declares too; if not, 4901 adds them to it.
 
 **Out (do not do):**
 - `cargo shuyi run --help` in a game that doesn't compile: cargo fails

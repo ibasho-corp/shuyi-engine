@@ -16,6 +16,8 @@ completed:
 > **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`). Unparked early only if the game's ticket 0053 picks an online mode. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 > Still parked after Nick's decision of 2026-11-25, which unparked the online trails example: trails plays black-box quick play (2615) with no accounts, ratings or personal data.
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): matchmaking is in this release, last in it, and **still parked**: its accounts and its high-score tables wait for Nick's answers (3036 and 3527).
+
 ## Context
 
 ADR-0006 §1, §4, §7. Ranked play needs four things:
