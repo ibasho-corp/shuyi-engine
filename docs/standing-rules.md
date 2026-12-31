@@ -32,11 +32,13 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it. (narrowed by [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on))
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 - [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
-- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
+- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-31.3`](decisions.md#2026-12-31-the-large-number-for-idle-games-is-unparked-for-020), [`D-2026-12-31.7`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo), [`D-2026-12-31.8`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo))
 - [`D-2026-12-20.1`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Shuyi Crew and Shuyi Studio are a sidecar install.
 - [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Real-time work starts once 0.1.0 is out.
-- [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked.
+- [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked. (narrowed by [`D-2026-12-31.6`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo))
 - [`D-2026-12-24.4`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): 0.1 is for pixel-art games on a grid, turn-based or in real time.
+- [`D-2026-12-31.4`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): The review's points that are in our control are tickets, at the back of 0.3.0 and in 0.4.0.
+- [`D-2026-12-31.5`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): More kinds of game in each release, and 3D sooner.
 
 ## game
 
@@ -67,6 +69,7 @@ The engine and Visions of Shuyi.
 - [`D-2026-12-21.6`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Visions of Shuyi has no Intel Mac build.
 - [`D-2026-12-24.3`](decisions.md#2026-12-24-no-page-names-the-game-until-it-is-out-and-01-runs-in-real-time-too): No page a reader of the engine sees names the game until it is out.
 - [`D-2026-12-30.5`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): A game's request for Playdate work is questioned too.
+- [`D-2026-12-31.2`](decisions.md#2026-12-31-black-and-white-art-is-finished-in-020-and-the-games-other-playdate-requests-wait): The games' six other open Playdate requests ship after 0.3.0.
 
 ## parking
 
@@ -122,7 +125,11 @@ What is parked, and what is unparked.
 - [`D-2026-12-08.2`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): The mod is the starting point; a native app is the aim, if billing allows.
 - [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
 - [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): Real-time work starts once 0.1.0 is out.
-- [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked.
+- [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): 3D stays parked. (narrowed by [`D-2026-12-31.6`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo))
+- [`D-2026-12-31.3`](decisions.md#2026-12-31-the-large-number-for-idle-games-is-unparked-for-020): 2798 is unparked and is in 0.2.0.
+- [`D-2026-12-31.6`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): By 0.4.0 a first 3D demo game is on the website's Examples page.
+- [`D-2026-12-31.7`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): The visual novel is in 0.3.0.
+- [`D-2026-12-31.8`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): 0.3.0's demo is a small side-view exploration game, and 2D lights and particles are in 0.3.0 for it.
 
 ## features
 
@@ -183,10 +190,14 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
 - [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
 - [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
-- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed))
+- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio. (narrowed by [`D-2026-12-21.3`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-21.4`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed), [`D-2026-12-31.3`](decisions.md#2026-12-31-the-large-number-for-idle-games-is-unparked-for-020), [`D-2026-12-31.7`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo), [`D-2026-12-31.8`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo))
 - [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
 - [`D-2026-12-21.8`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): The ECS is for 0.2.0.
 - [`D-2026-12-30.6`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Translation is in 0.2.0.
+- [`D-2026-12-31.5`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): More kinds of game in each release, and 3D sooner.
+- [`D-2026-12-31.6`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): By 0.4.0 a first 3D demo game is on the website's Examples page.
+- [`D-2026-12-31.7`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): The visual novel is in 0.3.0.
+- [`D-2026-12-31.8`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): 0.3.0's demo is a small side-view exploration game, and 2D lights and particles are in 0.3.0 for it.
 
 ## examples
 
@@ -219,6 +230,8 @@ The examples and demos.
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 - [`D-2026-12-14.8`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Overnight runs use Claude Code only for now
 - [`D-2026-12-21.7`](decisions.md#2026-12-21-delve-waits-for-trails-online-and-the-ecs-waits-for-020): Delve waits for trails online.
+- [`D-2026-12-31.6`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): By 0.4.0 a first 3D demo game is on the website's Examples page.
+- [`D-2026-12-31.8`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): 0.3.0's demo is a small side-view exploration game, and 2D lights and particles are in 0.3.0 for it.
 
 ## targets
 
@@ -250,6 +263,8 @@ The systems a game is exported to.
 - [`D-2026-12-30.4`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): The Playdate ships later than the releases lined up so far, unless a game requests it.
 - [`D-2026-12-30.5`](decisions.md#2026-12-30-the-playdate-ships-after-the-releases-lined-up-so-far): A game's request for Playdate work is questioned too.
 - [`D-2026-12-30.7`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Phones are in 0.3.0.
+- [`D-2026-12-31.1`](decisions.md#2026-12-31-black-and-white-art-is-finished-in-020-and-the-games-other-playdate-requests-wait): 2245 is finished, in 0.2.0.
+- [`D-2026-12-31.2`](decisions.md#2026-12-31-black-and-white-art-is-finished-in-020-and-the-games-other-playdate-requests-wait): The games' six other open Playdate requests ship after 0.3.0.
 
 ## platform
 
@@ -372,6 +387,7 @@ The tools for developers and agents: `shuyi`, its MCP server, the editor.
 - [`D-2026-12-19.6`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): `shuyi new` asks whether a game shows the made-with card.
 - [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): The engine recommends them where a developer starts.
 - [`D-2026-12-24.6`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): 0.1.0 skips the release smoke test.
+- [`D-2026-12-31.4`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): The review's points that are in our control are tickets, at the back of 0.3.0 and in 0.4.0.
 
 ## docs
 
@@ -432,8 +448,9 @@ Comparisons with other engines.
 - [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
 - [`D-2026-12-14.13`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Codex follows, off the critical path
 - [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule (narrowed by [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test))
-- [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once.
+- [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once. (narrowed by [`D-2026-12-31.4`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040))
 - [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): The eval isn't run again at 0.1.0's release commit.
+- [`D-2026-12-31.4`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): The review's points that are in our control are tickets, at the back of 0.3.0 and in 0.4.0.
 
 ## names
 
@@ -593,6 +610,14 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-30.6`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Translation is in 0.2.0.
 - [`D-2026-12-30.7`](decisions.md#2026-12-30-translation-is-in-020-and-phones-are-in-030): Phones are in 0.3.0.
 - [`D-2026-12-30.8`](decisions.md#2026-12-30-the-new-renderer-is-in-030): The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.
+- [`D-2026-12-31.1`](decisions.md#2026-12-31-black-and-white-art-is-finished-in-020-and-the-games-other-playdate-requests-wait): 2245 is finished, in 0.2.0.
+- [`D-2026-12-31.2`](decisions.md#2026-12-31-black-and-white-art-is-finished-in-020-and-the-games-other-playdate-requests-wait): The games' six other open Playdate requests ship after 0.3.0.
+- [`D-2026-12-31.3`](decisions.md#2026-12-31-the-large-number-for-idle-games-is-unparked-for-020): 2798 is unparked and is in 0.2.0.
+- [`D-2026-12-31.4`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): The review's points that are in our control are tickets, at the back of 0.3.0 and in 0.4.0.
+- [`D-2026-12-31.5`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040): More kinds of game in each release, and 3D sooner.
+- [`D-2026-12-31.6`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): By 0.4.0 a first 3D demo game is on the website's Examples page.
+- [`D-2026-12-31.7`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): The visual novel is in 0.3.0.
+- [`D-2026-12-31.8`](decisions.md#2026-12-31-a-first-3d-demo-by-040-and-a-side-view-game-as-030s-demo): 0.3.0's demo is a small side-view exploration game, and 2D lights and particles are in 0.3.0 for it.
 
 ## security
 
@@ -768,5 +793,5 @@ What costs money, and who pays.
 - [`D-2026-12-19.1`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): The engine is a non-commercial open-source project under the CRA.
 - [`D-2026-12-19.2`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): Visions of Shuyi does the CRA's minimal steps, with no lawyer.
 - [`D-2026-12-19.3`](decisions.md#2026-12-19-the-legal-stance-the-eus-cyber-resilience-act-agent-written-code-the-starter-codes-license-the-community-files-the-name-and-outside-code): No lawyer for any of this.
-- [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once.
+- [`D-2026-12-21.5`](decisions.md#2026-12-21-quad-snd-goes-before-010-real-time-starts-after-it-and-one-blind-round-is-allowed): One blind round, once. (narrowed by [`D-2026-12-31.4`](decisions.md#2026-12-31-what-an-outside-review-found-goes-in-030-and-040))
 - [`D-2026-12-24.5`](decisions.md#2026-12-24-010-goes-out-on-the-eval-already-run-without-the-smoke-test): The eval isn't run again at 0.1.0's release commit.
