@@ -27,7 +27,7 @@ new file mode 100644
 diff --git 07-save/crates/game/files/en.ron 08-polish/crates/game/files/en.ron
 --- 07-save/crates/game/files/en.ron
 +++ 08-polish/crates/game/files/en.ron
-@@ -15,11 +15,83 @@
+@@ -15,12 +15,88 @@
      "title.help": "{Cancel} leave",
  
      // The board.
@@ -40,6 +40,7 @@ diff --git 07-save/crates/game/files/en.ron 08-polish/crates/game/files/en.ron
      "levels.level": "Level {n}",
 +    "levels.options": "Options",
      "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
+     "screen.back": "Back",
 +
 +    // The engine's options and Key bindings screens.
 +    "options.title": "Options",
@@ -75,6 +76,10 @@ diff --git 07-save/crates/game/files/en.ron 08-polish/crates/game/files/en.ron
 +    "options.leave.discard": "Discard",
 +    "options.leave.back": "Back",
 +    "options.help.leave": "{Cursor} choose · {Confirm} pick · {Cancel} back",
++    "ask.yes": "Yes",
++    "ask.no": "No",
++    "count.done": "Done",
++    "count.cancel": "Cancel",
 +    "key_bindings.title": "Key bindings",
 +    "key_bindings.keyboard": "Keyboard",
 +    "key_bindings.controller": "Controller",
