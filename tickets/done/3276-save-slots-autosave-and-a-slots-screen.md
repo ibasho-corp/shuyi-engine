@@ -199,7 +199,7 @@ To reconcile, for whichever lands second: 4134 (#1247) gives screens a
 Back mark, which this screen has no copy of yet; its Back row can go or
 stay. 4160 (#1246) adds the method a game's autosave on a stop goes in.
 
-Size: 2,200 counted lines, the screen was written and tested whole with the slots before the count passed the ticket's split point, and finished work stays in one PR.
+Size: 2,317 counted lines, the screen was written and tested whole with the slots before the count passed the ticket's split point, and finished work stays in one PR.
 
 Follow-ups: none
 
