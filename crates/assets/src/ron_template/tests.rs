@@ -287,7 +287,8 @@ fn an_error_past_a_copys_last_byte_is_still_the_copys() {
         "[\n Over([\"a\", \"b\"],\n 300\n ),\n]",
     ] {
         let errors = parse_ron_templated::<Vec<u8>>("t.ron", text, &lists).unwrap_err();
-        assert_eq!(errors[0].line, Some(3), "{}", errors[0]);
+        let at = (errors[0].line, errors[0].column);
+        assert_eq!(at, (Some(3), Some(5)), "{}", errors[0]);
         assert!(errors[0].message.ends_with("(in the copy for \"a\")"));
     }
 }
@@ -311,6 +312,99 @@ fn a_row_of_many_problems_lists_so_many() {
     let row = "{x}".repeat(MAX_PROBLEMS * 3);
     let errors = refused(&format!("[Over([], \"{row}\")]"), &Lists::new());
     assert_eq!(errors.len(), MAX_PROBLEMS);
+}
+
+#[test]
+fn a_problem_of_many_copies_is_listed_once() {
+    let text = "[Over([\"a\", \"b\"], \"{m.no}\")]";
+    assert_eq!(refused(text, &Lists::new()).len(), 1);
+    let ids = "\"a\",".repeat(MAX_PROBLEMS + 5);
+    let none = Lists::new().with_entries([]);
+    let errors = refused(&format!("[Over([{ids}], 1)]"), &none);
+    assert_eq!(errors.len(), MAX_PROBLEMS);
+}
+
+#[test]
+fn an_argument_of_a_template_has_no_name() {
+    for text in ["[Over(list: [\"a\"], 1)]", "[Over([\"a\"], row: 1)]"] {
+        assert_eq!(refused(text, &Lists::new()).len(), 1, "{text}");
+    }
+}
+
+#[test]
+fn a_string_after_a_raw_identifier_or_a_backslash_is_filled() {
+    assert_eq!(
+        out(
+            "[Over([\"a\"], (r#type: \"{m}\", k: brick, p: \"\\\\{m}\", u: 'u'))]",
+            &Lists::new()
+        ),
+        "[(r#type: \"a\", k: brick, p: \"\\\\a\", u: 'u')]"
+    );
+    assert_eq!(Entry::new("tin").id(), "tin");
+}
+
+#[test]
+fn the_copies_may_take_as_much_as_the_bound_and_no_more() {
+    let too_big = |result: Result<Expanded, Vec<ContentError>>| {
+        result.is_err_and(|errors| errors[0].code == Some(codes::TOO_BIG))
+    };
+    // A copy counts its row, its id and the overhead.
+    let id = |length| Lists::new().with_list("l", [Entry::new("z".repeat(length))]);
+    let full = MAX_EXPANDED - OVERHEAD - 1;
+    assert!(expand("t.ron", "[Over(\"l\", 1)]", &id(full)).is_ok());
+    assert!(too_big(expand("t.ron", "[Over(\"l\", 1)]", &id(full + 1))));
+    // Full is not spent: the next template is still counted.
+    let two = "[Over(\"l\", 1), Over(\"l\", 1)]";
+    assert!(too_big(expand("t.ron", two, &id(full))));
+    // A filled value counts twice its bytes and the overhead.
+    let row = "\"{m.f}\"";
+    let value = |length| {
+        let entry = Entry::new("a").with_field("f", "z".repeat(length));
+        Lists::new().with_list("l", [entry])
+    };
+    let full = (MAX_EXPANDED - row.len() - 1 - 2 * OVERHEAD) / 2;
+    let text = format!("[Over(\"l\", {row})]");
+    assert!(expand("t.ron", &text, &value(full)).is_ok());
+    assert!(too_big(expand("t.ron", &text, &value(full + 1))));
+}
+
+#[test]
+fn each_byte_past_the_copies_keeps_its_place() {
+    let source = "[Over([], 1),\n 2,\n]";
+    let expanded = expand("t.ron", source, &Lists::new()).unwrap();
+    assert_eq!(expanded.text(), "[\n 2,\n]");
+    let gone = source.len() - expanded.text().len();
+    for (at, _) in expanded.text().char_indices().skip(1) {
+        let place = TextPlace::of(source, at + gone);
+        assert_eq!(expanded.back(at).0, place, "byte {at}");
+        assert_eq!(expanded.line_back(at).0, place.line, "byte {at}");
+    }
+}
+
+#[test]
+fn an_error_is_placed_where_its_byte_came_from() {
+    let source = "[Over([\"a\"], \"{{x\")]";
+    let expanded = expand("t.ron", source, &Lists::new()).unwrap();
+    assert_eq!(expanded.text(), "[\"{x\"]");
+    let placed = |column| {
+        let error = ContentError::new("t.ron", "no").at(1, Some(column));
+        expanded.placed(error).column
+    };
+    let of = |found| u32::try_from(source.find(found).unwrap() + 1).unwrap();
+    // The byte after a filled brace is its own.
+    assert_eq!(placed(4), Some(of("x")));
+    // Just past the copy is its end.
+    assert_eq!(placed(6), Some(of(")]")));
+}
+
+#[test]
+fn only_a_file_with_templates_keeps_what_was_written_out() {
+    let kept = |text| {
+        let expanded = expand("t.ron", text, &Lists::new()).unwrap();
+        crate::lines::Rows::in_expanded(expanded).copies.is_some()
+    };
+    assert!(!kept("[1]"));
+    assert!(kept("[Over([\"a\"], 1)]"));
 }
 
 /// The one error of reading `text` as a list of [`Item`]s.

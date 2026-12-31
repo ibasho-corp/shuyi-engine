@@ -909,42 +909,31 @@ pub(crate) fn string_literals(text: &str, span: Range<usize>) -> Vec<Range<usize
     let mut parser = Parser::new(&text[..span.end]);
     parser.at = span.start;
     let mut found = Vec::new();
-    // Whether the last byte was of a word: an `r` after one starts no
-    // raw string.
-    let mut word = false;
-    let mut bytes = false;
+    // In a value that was parsed, no word runs into a quote or a `#`, so a
+    // `b` or an `r` before one starts a string.
     for _ in parser.steps() {
         let start = parser.at;
-        let was_word = core::mem::take(&mut word);
         let read = match (parser.peek(), parser.peek_at(1)) {
             (None, _) => break,
             (Some(b'/'), Some(b'/' | b'*')) => parser.trivia(),
             (Some(b'\''), _) => parser.char_literal(),
-            (Some(b'"'), _) => parser.string().map(|()| {
-                if !core::mem::take(&mut bytes) {
-                    found.push(start..parser.at);
-                }
-            }),
-            (Some(b'b'), Some(b'"')) if !was_word => {
-                bytes = true;
+            (Some(b'"'), _) => parser.string().map(|()| found.push(start..parser.at)),
+            (Some(b'b'), Some(b'"')) => {
                 parser.advance(1);
-                Ok(())
+                parser.string()
             }
-            (Some(b'b'), Some(b'r'))
-                if !was_word && matches!(parser.peek_at(2), Some(b'"' | b'#')) =>
-            {
+            (Some(b'b'), Some(b'r')) if matches!(parser.peek_at(2), Some(b'"' | b'#')) => {
                 parser.advance(1);
                 parser.raw_string()
             }
-            (Some(b'r'), _) if !was_word && parser.at_raw_identifier() => {
+            (Some(b'r'), _) if parser.at_raw_identifier() => {
                 parser.raw_identifier();
                 Ok(())
             }
-            (Some(b'r'), Some(b'"' | b'#')) if !was_word => {
+            (Some(b'r'), Some(b'"' | b'#')) => {
                 parser.raw_string().map(|()| found.push(start..parser.at))
             }
-            (Some(b), _) => {
-                word = is_raw_identifier_byte(b);
+            _ => {
                 parser.advance(1);
                 Ok(())
             }

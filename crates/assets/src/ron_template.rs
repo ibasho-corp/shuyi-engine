@@ -432,16 +432,15 @@ impl<'l> Writer<'l> {
 
     /// Writes the source as it is up to byte `end`.
     fn keep(&mut self, end: usize, copy: Option<(usize, usize)>) {
-        if end > self.done {
-            self.out.pieces.push(Piece {
-                at: self.out.text.len(),
-                from: self.done,
-                verbatim: true,
-                copy,
-            });
-            self.out.text.push_str(&self.out.source[self.done..end]);
-            self.done = end;
-        }
+        // An empty part is harmless: the next one starts where it does.
+        self.out.pieces.push(Piece {
+            at: self.out.text.len(),
+            from: self.done,
+            verbatim: true,
+            copy,
+        });
+        self.out.text.push_str(&self.out.source[self.done..end]);
+        self.done = end;
     }
 
     /// Writes `with` for the source's `at`.
@@ -616,9 +615,7 @@ impl<'l> Writer<'l> {
 
     /// The text of the string literal at `node`.
     fn string(&self, node: &Node) -> Option<String> {
-        let written = self.out.source.get(node.span())?;
-        let literal = written.starts_with(['"', 'r']) && node.container().is_none();
-        literal.then(|| ::ron::from_str(written).ok()).flatten()
+        ::ron::from_str(self.out.source.get(node.span())?).ok()
     }
 
     /// The entry written at `node`: a bare id, or `(id: "…", …)`.
@@ -738,7 +735,8 @@ fn string_holes(
         let start = content.start + i;
         match c {
             '\\' if raw => hole(start..start + 1, Fill::Fixed("\\\\")),
-            '"' if raw => hole(start..start + 1, Fill::Fixed("\\\"")),
+            // A plain string's quotes are all after a `\`, read below.
+            '"' => hole(start..start + 1, Fill::Fixed("\\\"")),
             '\\' => {
                 // `\u{…}` holds braces of its own.
                 if chars.next().is_some_and(|(_, next)| next == 'u')
