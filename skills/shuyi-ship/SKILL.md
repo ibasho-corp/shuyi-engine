@@ -93,10 +93,8 @@ Ship only what `check --target` passes.
      report; exit code 0 is a pass. `--saves <folder>` gives it an old save
      to read, and `--script <file.ron>` the steps to reach it
      (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
-   - A game with heavy graphics says `export: (gpu: fast)` in `shuyi.ron`:
-     a laptop with two graphics chips then runs the Windows or Linux package
-     on the fast one, at the cost of battery. A player's own choice in the
-     system's settings wins. `any`, the default, asks nothing.
+   - `export: (gpu: fast)` asks a two-chip laptop for the fast one (Windows,
+     Linux).
    - `exposure-report.json` beside it lists what the final package holds:
      each file with its source and SHA-256, each file of each pack, the
      debug file and the features. Before a public demo, add a `disclosure`
@@ -168,9 +166,8 @@ Ship only what `check --target` passes.
    ```
 
    It writes the page, its loaders and `<bin>.wasm` into `dist/web/`
-   (which `.gitignore` leaves out), and prints the folder and the
-   binary's size. With `wasm-opt` on `PATH` (Binaryen's) a release
-   build is made smaller too; without it the build warns, and a release
+   (git-ignored), and prints the folder and the binary's size. With Binaryen's `wasm-opt` on `PATH`, a release
+   build is smaller; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
    `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
    `cargo install` built can load the wrong `libstdc++-6.dll`, which the
@@ -188,8 +185,7 @@ Ship only what `check --target` passes.
    notices: (texts: ["crates/game/files/font/Terminus-LICENSE.txt"]),
    ```
 
-   A crate whose license text can't be found is still listed, and the
-   build prints a warning naming it.
+   A crate with no license text found is still listed, with a warning.
 
 4. **Another target.** Add it to `shuyi.ron`'s `targets`, with its frame
    in pixels, its scale (`integer` or `fit`) and the height of its

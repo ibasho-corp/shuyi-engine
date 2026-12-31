@@ -149,6 +149,8 @@ Behaviour: shuyi-cli: nothing changes for a game that doesn't say `export.gpu: f
 
 Book: none, the setting is a packaging choice, documented in `docs/targets/desktop.md` and the `shuyi-ship` skill; the Learn pages are at their size budget.
 
+Playdate: none, only its tests' export context gained the new field.
+
 Coordinated: no messages sent (the conductor's instruction); `shuyi-crew announce` listed the running peers, and none was told.
 
 Follow-ups: none
