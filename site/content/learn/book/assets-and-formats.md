@@ -119,24 +119,23 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows: it reads
 part when the game starts. A check the format can't make (a percent over 100) comes
 after loading, and names the file as the bundle shows it.
 
-A game with a few files of its own, each of another kind, reads them together:
+To read a few files of different kinds together:
 `formats.load_all::<(Board, Tuning)>(bundle, ["board.map", "tuning.ron"])?` gives
 `(board, tuning)` when both read, and otherwise every error of both files at once.
 It takes two to four kinds.
 
-A check of your own can name the line too. `bundle.source("crops.ron")?` gives a file's
-name as errors show it and its text, or the error that it is missing. In a list of
-entries that each have an `id:`, `Entries` (in the `error` module of the assets) reports at the entry's
+A check of your own can name the line too. `bundle.source("crops.ron")?` gives a file's shown name and text, or says it is missing. In a list of
+entries that each have an `id:`, `Entries` (in the assets' `error` module) reports at the entry's
 own line, and its `insert_unique` refuses a second entry of one id (`SH2009`). For
 anything else, `ContentError::near` puts an error at the first line holding a word.
 
-`cargo shuyi check` loads the game's files and gives every error at once, each with its
-file, line and problem code. `cargo shuyi import <file>` reads one file as
-every kind whose formats know it, and says what it read.
+`cargo shuyi check` gives every load error at once, with its file, line and problem
+code. `cargo shuyi import <file>` reads one file as every kind that knows it, and
+says what it read.
 
 ## Tables of rows
 
-Many crops or cards are rows that name each other by id. A `RowRef<Crop>` names a crop:
+Rows name each other by id: a `RowRef<Crop>` names a crop:
 
 {{ snippet(file="src/assets.rs", anchor="rows") }}
 
@@ -155,8 +154,8 @@ must keep ids of its own.
 
 ## Decimal numbers
 
-A `Dec<2>` reads `23.45` as 2345 hundredths, never rounding (quoted in JSON).
-Your own unit, such as `62%`, implements `Scaled`.
+`Dec<2>` reads `23.45` as 2345, never rounded (quote it in JSON). A `62%` unit
+implements `Scaled`.
 
 ## When a file is wrong
 
