@@ -93,6 +93,10 @@ Ship only what `check --target` passes.
      report; exit code 0 is a pass. `--saves <folder>` gives it an old save
      to read, and `--script <file.ron>` the steps to reach it
      (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
+   - A game with heavy graphics says `export: (gpu: fast)` in `shuyi.ron`:
+     a laptop with two graphics chips then runs the Windows or Linux package
+     on the fast one, at the cost of battery. A player's own choice in the
+     system's settings wins. `any`, the default, asks nothing.
    - `exposure-report.json` beside it lists what the final package holds:
      each file with its source and SHA-256, each file of each pack, the
      debug file and the features. Before a public demo, add a `disclosure`
