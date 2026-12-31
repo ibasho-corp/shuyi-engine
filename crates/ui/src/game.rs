@@ -10,6 +10,7 @@
 
 use crate::prelude::*;
 use alloc::borrow::Cow;
+use alloc::collections::BTreeSet;
 use core::any::Any;
 use core::fmt;
 
@@ -29,7 +30,7 @@ use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
 use crate::frame::EngineColor;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::glyph_buffer::{Backdrop, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::transition::{TransitionLook, compose, progress};
 use crate::frame_cap::{FrameCap, Pacing};
@@ -46,7 +47,7 @@ use crate::platform_facts::ScreenColor;
 use crate::screen::{FrameInput, Screen, ScreenStack, Transition};
 use effects::{Effects, Rules};
 use pads::PadMerge;
-use shuyi_assets::font::CellWidths;
+use shuyi_assets::font::{CellWidths, FontId};
 
 /// A keyboard, controller or pointer event as the platform reports it.
 /// A pointer's events are in console pixels of the frame last shown, in
@@ -342,6 +343,10 @@ pub struct Game<G: GameData> {
     /// The frame rate line's number while the player has it on: when it
     /// was taken ([`Ctx::clock_ms`]) and the frames a second.
     frame_rate: Option<(u64, u16)>,
+    /// The characters no font could draw in a text run, each with the
+    /// run's font: those a debug build has logged
+    /// ([`log_missing`](Self::log_missing)).
+    missing: BTreeSet<(FontId, char)>,
 }
 
 /// How long the frame rate line keeps a number before it takes the next.
@@ -432,6 +437,7 @@ impl<G: GameData> Game<G> {
             stack_frame: None,
             effects: Effects::default(),
             frame_rate: None,
+            missing: BTreeSet::new(),
         };
         game.stack.own_top(&mut game.ctx);
         game.redraw();
@@ -1299,6 +1305,41 @@ impl<G: GameData> Game<G> {
         self.draw_frame_rate(now_ms);
         self.draw_gizmos();
         self.buffer.seal();
+        self.log_missing();
+    }
+
+    /// Warns in the log of the characters the frame's text runs, its
+    /// backdrop's too, have no font for ([`TextRun::missing`]), each once a
+    /// font for as long as the game runs. Nothing without debug tools
+    /// ([`crate::DEBUG_TOOLS`]).
+    ///
+    /// [`TextRun::missing`]: crate::frame::TextRun::missing
+    fn log_missing(&mut self) {
+        if !crate::DEBUG_TOOLS {
+            return;
+        }
+        let scene = self.buffer.backdrop().map(Backdrop::scene);
+        for buffer in core::iter::once(&self.buffer).chain(scene) {
+            for run in buffer.texts() {
+                let font = run.style.font;
+                let new: Vec<String> = run
+                    .missing
+                    .iter()
+                    .filter(|&&c| self.missing.insert((font, c)))
+                    .map(|&c| format!("{c:?} (U+{:04X})", u32::from(c)))
+                    .collect();
+                if !new.is_empty() {
+                    // check-text: not player text (a warning for the log)
+                    let text = format!(
+                        "{}: neither the font nor its fallbacks can draw {} of the text {:?}",
+                        font.as_str(),
+                        new.join(", "),
+                        run.text
+                    );
+                    self.ctx.log(LogLevel::Warn, LogCategory::Assets, text);
+                }
+            }
+        }
     }
 
     /// Takes the text size the settings say, if it isn't the frame's: a

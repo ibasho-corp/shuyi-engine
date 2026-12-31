@@ -34,6 +34,7 @@ mod secondary_click;
 mod sessions;
 mod shake_flash;
 mod sprites;
+mod text_missing;
 mod text_speed;
 mod tick;
 mod transitions;

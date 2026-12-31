@@ -85,6 +85,68 @@ pub(crate) fn fonts() -> (FontTable, FontId) {
     (table, id)
 }
 
+/// The page of the font [`ACCENTS`].
+pub(crate) const ACCENTS_PAGE: &str = "fonts/accents_0.png";
+/// Its outline page, of [`fonts_falling_back`] with `outlined`.
+pub(crate) const ACCENTS_OUTLINE: &str = "fonts/accents_0_outline.png";
+/// The id of a font of `A`, `é` and `ñ`, taller than the test font: lines
+/// 12 pixels apart, 9 above the baseline and 3 below (the test font's 6
+/// and 2).
+pub(crate) const ACCENTS: &str = "fonts/accents";
+/// The id of a font of `é`, `ア` and `?`, 3 pixels above the baseline and 5
+/// below.
+pub(crate) const KANA: &str = "fonts/kana";
+
+/// The font table with the font as [`ID`], and [`ACCENTS`] and [`KANA`],
+/// the fonts it falls back to in that order: each glyph 3 pixels wide and 4
+/// apart, its foot on the baseline, two of a font's beside each other
+/// kerned 1 pixel closer. [`ACCENTS`] has an outline page if `outlined`.
+pub(crate) fn fonts_falling_back(outlined: bool) -> (FontTable, FontId) {
+    let size = ImageInfo::new(24, 12);
+    let images = ImageTable::new(BTreeMap::from([
+        (PAGE, size),
+        (ACCENTS_PAGE, size),
+        (ACCENTS_OUTLINE, size),
+        ("fonts/kana_0.png", size),
+    ]));
+    let made = |page: &str, (above, below): (u16, u16), chars: [char; 3]| {
+        let mut font = ProportionalFont::new(above + below);
+        font.baseline = above;
+        font.pages = vec![page.to_owned()];
+        let h = u32::from(above) - 2;
+        for (x, c) in [1, 6, 11].into_iter().zip(chars) {
+            let mut glyph = Glyph::new(0, ImageRect { x, y: 1, w: 3, h }, 4);
+            glyph.offset = (0, 2);
+            font.glyphs.insert(c, glyph);
+            font.kerning.extend(chars.map(|next| ((c, next), -1)));
+        }
+        font
+    };
+    let mut accents = made("accents_0.png", (9, 3), ['A', 'é', 'ñ']);
+    if outlined {
+        accents.outline_pages = vec!["accents_0_outline.png".into()];
+    }
+    let mut table = FontTable::new();
+    let mut insert = |id, font| {
+        table
+            .insert(id, font, &images)
+            .unwrap_or_else(|e| panic!("{e}"))
+    };
+    let id = insert(ID, font());
+    let accents = insert(ACCENTS, accents);
+    let kana = insert(KANA, made("kana_0.png", (3, 5), ['é', 'ア', '?']));
+    table
+        .set_fallbacks(id, &[accents, kana])
+        .unwrap_or_else(|e| panic!("{e}"));
+    (table, id)
+}
+
+/// The font's face, falling back to [`ACCENTS`], then [`KANA`].
+pub(crate) fn face_falling_back() -> Face {
+    let (table, id) = fonts_falling_back(false);
+    table.get(id).cloned().unwrap_or_else(|| unreachable!())
+}
+
 /// The font's face.
 pub(crate) fn face() -> Face {
     let (table, id) = fonts();

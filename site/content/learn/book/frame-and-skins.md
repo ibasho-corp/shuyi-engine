@@ -392,6 +392,12 @@ files) and hands it to its screens with `GameData::fonts`, and a style
 holds the id, never the font. The cell font itself can draw runs too:
 `FontTable::insert_cells` makes it a text font, each glyph its cell.
 
+A title font often has plain letters alone, and French wants `é`. Give it
+a font that has the accents to **fall back** to,
+`fonts.set_fallbacks(title, &[accents])`, and `Café` takes its `é` from
+there, on the same baseline. A character no font has is drawn as `?`; the
+run's record lists it in `missing`, and a debug build logs it.
+
 The run's glyphs go into the frame as sprites, the shadow first, then
 the outline, then the glyphs, so no outline covers a neighbour. With
 an outline page, a glyph's outline is one sprite. The

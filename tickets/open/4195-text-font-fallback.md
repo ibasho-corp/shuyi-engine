@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -123,5 +123,10 @@ None.
   baselines; wrapping across a change of face; an unknown fallback id.
 - Property: fallbacks change nothing for text the font covers.
 - Snapshot: a line in two faces, and one with a missing character.
+
+## Progress
+
+- Steps 1 to 4 done, with their tests; `cargo test -p shuyi-ui` passes.
+  Next: the timing after, clippy, the book and the skill, the gates.
 
 ## Completion notes
