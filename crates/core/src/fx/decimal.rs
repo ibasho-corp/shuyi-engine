@@ -130,6 +130,8 @@ fn write<const F: u32>(value: Fixed<F>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::ToString;
+
     use proptest::prelude::*;
     use serde::{Deserialize, Serialize};
 
