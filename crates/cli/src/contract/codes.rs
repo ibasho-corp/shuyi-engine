@@ -553,6 +553,30 @@ pub static TABLE: &[Entry] = &[
         "bring it within the range the message gives"
     ),
     row!(
+        content::MISSING_TEXT_KEY,
+        "missing-text-key",
+        Content,
+        "SH2014",
+        "A screen asks for a key the source text lacks",
+        "add the key to the source language file (`en.ron`), or ask for a key it has"
+    ),
+    row!(
+        content::UNFILLED_PLACEHOLDER,
+        "unfilled-placeholder",
+        Content,
+        "SH2015",
+        "Nothing fills a placeholder of a text",
+        "pass the value under the placeholder's name, or rename the placeholder to one the screen passes"
+    ),
+    row!(
+        content::PLURAL_WITH_NO_NUMBER,
+        "plural-with-no-number",
+        Content,
+        "SH2016",
+        "A plural has no number to choose by",
+        "pass the value as an integer, not as text"
+    ),
+    row!(
         HARD_CODED_KEY,
         "hard-coded-key",
         Content,

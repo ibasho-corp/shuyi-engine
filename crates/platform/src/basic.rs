@@ -524,6 +524,22 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         }
     }
 
+    /// The game on `ctx` at `first` in place of its first screen, with its
+    /// [`modules`](Self::modules) installed and no reload of its files:
+    /// what `check` draws each of [`every_screen`](Self::every_screen) in.
+    pub fn game_at(
+        &self,
+        ctx: Ctx<BasicData<A, T>>,
+        first: Box<dyn Screen<BasicData<A, T>>>,
+    ) -> Result<Game<BasicData<A, T>>, ModuleError> {
+        let modules = self.modules.map(|modules| modules(&ctx));
+        let game = Game::new(ctx, first, GameHooks::default());
+        match modules {
+            Some(modules) => game.with_modules(modules),
+            None => Ok(game),
+        }
+    }
+
     /// Every screen it can show ([`screens`](Self::screens)), made on
     /// `ctx`.
     pub fn every_screen(

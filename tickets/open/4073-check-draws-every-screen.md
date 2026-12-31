@@ -164,6 +164,7 @@ None.
 ## Progress
 
 - Step 1 done: the collector (`crates/ui/src/ctx/faults.rs`) and its tests. Next: the draw in `crates/cli`.
+- Steps 2 and 3 done: `GameTools::draw_screens`, `BasicGame::game_at`, `check/screens.rs`, SH2014 to SH2016 and their pages (2144 plans SH2011 to SH2013). Next: examples and templates, then docs.
 
 ## Completion notes
 

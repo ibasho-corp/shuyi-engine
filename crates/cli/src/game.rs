@@ -30,12 +30,14 @@ use shuyi_core::bots::playtest::{
 use shuyi_core::tick::TickSim;
 use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_by};
 use shuyi_platform::session::{SessionRecord, Stamps};
+use shuyi_ui::TextFault;
+use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 
 use crate::contract::autobalance::AutobalanceInput;
 use crate::contract::codes::{self, Code};
 use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput, Summary};
-use crate::contract::replay::{Record, ReplayRun};
+use crate::contract::replay::{PanicAt, Record, ReplayRun};
 use crate::contract::session::Session;
 use crate::contract::voice::GameVoices;
 use crate::frame_png::{Capture, Script, Shot, then_frames};
@@ -128,6 +130,32 @@ pub fn check_start(options: &[GameOption], start: &[GameArg]) -> Result<(), Stri
         }
     }
     Ok(())
+}
+
+/// One screen a game lists, as [`GameTools::draw_screens`] drew it. Build
+/// it with [`DrawnScreen::new`] (ADR-0039).
+#[non_exhaustive]
+pub struct DrawnScreen<'a> {
+    /// The screen's name.
+    pub name: &'a str,
+    /// The frame it drew; `None` if it panicked first, or drew none.
+    pub buffer: Option<&'a GlyphBuffer>,
+    /// The faults of the text it asked for.
+    pub faults: Vec<TextFault>,
+    /// The panic drawing it ended in.
+    pub panic: Option<PanicAt>,
+}
+
+impl<'a> DrawnScreen<'a> {
+    /// The screen `name`, with nothing drawn, no fault and no panic.
+    pub fn new(name: &'a str) -> Self {
+        Self {
+            name,
+            buffer: None,
+            faults: Vec::new(),
+            panic: None,
+        }
+    }
 }
 
 /// A game's languages, for `lang-status`. Build it with
@@ -719,6 +747,17 @@ pub trait GameTools {
     /// isn't checked against it. An error (the atlas doesn't load) fails
     /// the check.
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
+        None
+    }
+
+    /// `check`: draws each screen the game lists once, headless, with its
+    /// text's faults collected
+    /// ([`Ctx::collect_text_faults`](shuyi_ui::Ctx::collect_text_faults)),
+    /// and hands each to `each`. `None`, the default, doesn't offer it:
+    /// `check` then says no screen was drawn. An error (the game's files
+    /// don't load) fails the check.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        let _ = each;
         None
     }
 

@@ -24,6 +24,8 @@
 //! and without them the answer says they weren't checked. It passes when
 //! no target has an error; warnings don't fail it.
 
+mod screens;
+
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -128,6 +130,23 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
     match found {
         Ok((mut errors, warnings, loaded)) => {
             let mut atlas_limit = None;
+            let mut warnings = warnings;
+            let drawn = if loaded {
+                match screens::check(game) {
+                    Ok(drawn) => Some(drawn),
+                    Err((code, e)) => return Answer::failed(Op::Check, code, e),
+                }
+            } else {
+                None
+            };
+            let screen_limit = match drawn {
+                Some(drawn) => {
+                    errors.extend(drawn.errors);
+                    warnings.extend(drawn.warnings);
+                    drawn.limit
+                }
+                None => Some(SCREENS_AFTER_ERRORS),
+            };
             if loaded {
                 match undrawn(game) {
                     Ok(Some(found)) => errors.extend(found),
@@ -144,6 +163,7 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
                 );
             }
             limits.extend(atlas_limit.map(str::to_owned));
+            limits.extend(screen_limit.map(str::to_owned));
             let output = CheckOutput {
                 errors,
                 warnings: warnings.iter().map(Problem::from).collect(),
@@ -202,6 +222,9 @@ fn repeated_keys(game: &dyn GameTools) -> Result<Vec<ContentError>, String> {
 /// `check`'s limit when the game's tools don't offer its font atlas.
 const ATLAS_NOT_OFFERED: &str = "the text isn't checked against the font atlas: the game's tools \
                                  don't offer it (GameTools::font_atlas)";
+
+/// `check`'s limit when its screens aren't drawn for the content's errors.
+const SCREENS_AFTER_ERRORS: &str = "the screens are drawn once the content loads without errors";
 
 /// `check`'s limit when the content has errors.
 const ATLAS_AFTER_ERRORS: &str =
