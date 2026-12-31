@@ -4,15 +4,18 @@
 use alloc::rc::Rc;
 use core::cell::RefCell;
 
+use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame::GlyphBuffer;
 use shuyi_ui::frame::Rgb;
+use shuyi_ui::frame::glyph_buffer::Cell;
 use shuyi_ui::frame::glyph_buffer::Rect;
 use shuyi_ui::frame::hit::WidgetKey;
-use shuyi_ui::input::{CursorShape, FrameInput, PadKind};
+use shuyi_ui::input::{Button, Chord, CursorShape, FrameInput, Key, PadKind};
 use shuyi_ui::toy::tick::DotStage;
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{Game, GameHooks, Screen, Transition};
 
+use super::plan::{self, At, ClickAt};
 use super::*;
 use crate::harness::Harness;
 
@@ -466,4 +469,112 @@ fn a_plan_adds_what_is_held_to_the_next_frame() {
             Planned::Events(vec![RawInputEvent::Up(right.key)]),
         ]
     );
+}
+
+#[test]
+fn the_harness_clicks_and_points_at_an_item_s_middle() {
+    let (mut h, log) = recorder();
+    h.point_hit(WidgetKey(3), 2);
+    assert_eq!(log.borrow().last().unwrap().at, Some((120, 56)));
+    h.click_hit(WidgetKey(3), 1);
+    let seen = log.borrow().clone();
+    assert_eq!(seen.last().unwrap().at, Some((88, 56)));
+    assert!(seen.iter().any(|s| s.clicked == Some(1)));
+}
+
+/// A second script starts where the first left the pointer: no move.
+#[test]
+fn a_script_knows_where_the_one_before_left_the_pointer() {
+    let (mut h, _) = recorder();
+    Script::new(vec![click(88, 56, false, false)]).play(&mut h);
+    assert_eq!(h.frame_count(), 3);
+    Script::new(vec![click(88, 56, false, false)]).play(&mut h);
+    assert_eq!(h.frame_count(), 5);
+    // And where one took it off the window: a move again.
+    Script::new(vec![Step::LeavePointer]).play(&mut h);
+    Script::new(vec![click(88, 56, false, false)]).play(&mut h);
+    assert_eq!(h.frame_count(), 9);
+}
+
+#[test]
+fn each_frame_of_a_script_is_seen_once() {
+    for steps in [
+        vec![Step::Keys("Enter".to_owned()), Step::Wait(0.1)],
+        vec![down("Right"), Step::Wait(0.1), up("Right")],
+    ] {
+        let (mut h, _) = recorder();
+        let mut seen = 0;
+        Script::new(steps).play_each(&mut h, &mut |_| seen += 1);
+        assert_eq!(seen, h.frame_count());
+    }
+}
+
+/// Keys held by separate steps are all down, and a press of the pointer
+/// drops none of them; the end lets every one go.
+#[test]
+fn two_holds_and_a_press_are_all_let_go_at_the_end() {
+    let (seen, _) = play(vec![
+        down("Right"),
+        down("Left"),
+        Step::Wait(0.1),
+        Step::Point { x: 10, y: 20 },
+        Step::PointerDown,
+        Step::Wait(0.1),
+    ]);
+    let held = &seen[seen.len() - 2];
+    assert_eq!(held.held.len(), 2, "{held:?}");
+    assert!(held.button.1, "{held:?}");
+    let last = seen.last().unwrap();
+    assert!(last.held.is_empty(), "{last:?}");
+    assert!(last.button.2, "{last:?}");
+}
+
+#[test]
+fn a_miss_lists_forty_areas_and_counts_the_rest() {
+    let black = Rgb::new(0, 0, 0);
+    for (areas, more) in [(40, None), (41, Some("and 1 more"))] {
+        let mut buf = GlyphBuffer::new(80, 25, Cell::new(' ', black, black));
+        for item in 0..areas {
+            buf.hit(Rect::new(0, 0, 8, 8), WidgetKey(1), item);
+        }
+        let at = ClickAt {
+            at: At::Hit(WidgetKey(9), 0),
+            right: false,
+            double: false,
+            lead: Vec::new(),
+        };
+        let error = at.hit_in(&buf).unwrap_err();
+        assert_eq!(error.contains("more"), more.is_some(), "{error}");
+        assert!(more.is_none_or(|more| error.ends_with(more)), "{error}");
+    }
+}
+
+#[cfg(feature = "link")]
+#[test]
+fn what_is_tracked_as_down_is_what_no_later_event_let_go() {
+    let chord = Chord::plain(Key::Right);
+    let pad = PadKind::Generic;
+    let id = 0;
+    let mut held = Vec::new();
+    plan::track(
+        &mut held,
+        &[
+            RawInputEvent::Down(chord),
+            RawInputEvent::PadDown(Button::South, pad, id),
+            RawInputEvent::PointerDown,
+        ],
+    );
+    assert_eq!(
+        held,
+        [
+            RawInputEvent::Up(Key::Right),
+            RawInputEvent::PadUp(Button::South, id),
+            RawInputEvent::PointerUp,
+        ]
+    );
+    plan::track(&mut held, &[RawInputEvent::Up(Key::Right)]);
+    plan::track(&mut held, &[RawInputEvent::PointerUp]);
+    assert_eq!(held, [RawInputEvent::PadUp(Button::South, id)]);
+    plan::track(&mut held, &[RawInputEvent::PadUp(Button::South, id)]);
+    assert!(held.is_empty(), "{held:?}");
 }

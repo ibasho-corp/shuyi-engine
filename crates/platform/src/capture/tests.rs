@@ -347,6 +347,7 @@ fn held_steps_take_their_frames_and_what_is_left_down_is_let_go() {
         Ok(8)
     );
     refused(r#"hold(keys: "f", seconds: 601)"#, "hold: at most");
+    assert!(plan(r#"hold(keys: "f", seconds: 600), capture("a")"#).is_ok());
     for step in [r#"click_text(text: "a")"#, "click_hit(widget: 0, item: 0)"] {
         refused(step, "not in a capture plan yet");
     }

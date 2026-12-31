@@ -1023,6 +1023,13 @@ fn held_and_pointer_steps_play_over_the_server_as_on_the_harness() {
         click(8, 8, true, false),
         Step::PadDown("South".to_owned()),
     ]);
+    // A second click where the pointer is moves it no more.
+    plays_as_the_harness(&[click(8, 8, false, false), click(8, 8, false, false)]);
+    plays_as_the_harness(&[
+        click(8, 8, false, false),
+        Step::LeavePointer,
+        click(8, 8, false, false),
+    ]);
     // An item of a menu shown, found when the click plays.
     let h = harness_play_on(toy::lobby(), &[wait(1)]);
     let hit = *h

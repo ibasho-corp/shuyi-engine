@@ -508,3 +508,19 @@ fn a_drop_over_the_limits_is_refused_and_logged() {
 }
 
 mod held;
+
+#[test]
+fn a_hold_of_no_time_is_down_for_one_frame() {
+    let hold = Step::Hold {
+        keys: "f".to_owned(),
+        pad: String::new(),
+        act: String::new(),
+        seconds: 0.0,
+    };
+    let planned = super::frames(&[hold], &keymap(), PadKind::default()).unwrap();
+    assert_eq!(planned.len(), 2, "{planned:?}");
+    assert!(
+        planned.iter().all(|p| matches!(p, Planned::Events(_))),
+        "{planned:?}"
+    );
+}

@@ -213,5 +213,10 @@ mod tests {
         assert_eq!(buf.hit_center(menu, 2), Some((8, 8)));
         assert_eq!(buf.hit_center(menu, 1), None);
         assert_eq!(buf.hit_center(WidgetKey(0), 0), None);
+        // One that only touches the frame's edge shows nothing of itself.
+        buf.hit(Rect::new(80, 0, 16, 16), menu, 3);
+        buf.hit(Rect::new(0, 64, 16, 16), menu, 4);
+        assert_eq!(buf.hit_center(menu, 3), None);
+        assert_eq!(buf.hit_center(menu, 4), None);
     }
 }
