@@ -118,7 +118,8 @@ program has, and a workspace whose plain `cargo build` builds every member: no p
 in the workspace's root `Cargo.toml`, and no `default-members`. Without a name `shuyi` builds the
 package alone. A game made by `shuyi new` needs none of this: its game crate's tests depend on the
 crate with `tools` on, so `cargo test --workspace` builds the tools' crates with their features, and
-the first `cargo shuyi` compiles nothing again.
+the first `cargo shuyi` compiles nothing again. `profile: "release"`, or a profile of your own
+`Cargo.toml`, has `shuyi` and its MCP server build the program with it, for bots that play faster.
 
 ## One value of the game
 

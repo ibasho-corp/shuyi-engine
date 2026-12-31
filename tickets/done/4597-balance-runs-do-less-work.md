@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4597 — Balance runs do less work for the same answer: a copy checked once a game, a setting dropped once it can't win, and tools built with optimization on request
@@ -22,7 +22,7 @@ runs take or where their report can be made.
 1. **The game tickets:** game#1624, game#1689 and game#1021. None is a
    blocker of this one.
 2. **The job in one sentence:** the same playtest and autobalance answers,
-   sooner, and the playtest's report made by a tool of the game's own.
+   sooner. (The report made by a tool of the game's own moved to 4655.)
 3. **No friction review.** Measured by the game: one autobalance search
    takes 40 minutes to 2.5 hours, and its bots run 8 to 10 times slower in
    an unoptimized build. What each item below saves was **not** measured,
@@ -102,15 +102,15 @@ ticket.
 
 ## Acceptance criteria
 
-- [ ] For random stages and knobs, the search with the early stop gives the same changes, stop and final report as the one without.
-- [ ] A count of the tries played shows fewer with it on the template's autobalance.
-- [ ] A `determinize` that changes the commands panics on a bot's first decision in release, and on any in debug.
-- [ ] With `game: (profile: "bots")`, the cargo command of `shuyi playtest` and of the MCP server holds `--profile bots`; without it both are as before.
-- [ ] A test makes a playtest's lines with `shuyi_core` alone, equal to what `shuyi playtest` prints but for the seconds.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] For random stages and knobs, the search with the early stop gives the same changes, stop and final report as the one without.
+- [x] A count of the tries played shows fewer with it on the template's autobalance.
+- [x] A `determinize` that changes the commands panics on a bot's first decision in release, and on any in debug.
+- [x] With `game: (profile: "bots")`, the cargo command of `shuyi playtest` and of the MCP server holds `--profile bots`; without it both are as before.
+- [ ] ~~A test makes a playtest's lines with `shuyi_core` alone, equal to what `shuyi playtest` prints but for the seconds.~~ (not done: moved to 4655)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -118,12 +118,48 @@ ticket.
 - Unit: the check in both builds, the cargo arguments, the lines.
 - Snapshot: `shuyi playtest`'s output, unchanged.
 
-## Progress
-
-- Step 2 (the copy's check once a game in release, `Checking` in `rollout.rs`) and its tests: done. Next: step 1's measurements on hello-grid, step 3's `autobalance_beating` in core.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- **Measured first** (step 1), on Hello, Grid: the grid template has no
+  bots. In an optimized build, listing and comparing the copies' commands
+  was 5–6 % of a rollout decision (271 decisions, five rounds each of 8
+  candidates on 4 copies and 4 on 8). Its autobalance (50 tries, quick
+  runs of 10) plays 310 tries in place of 360 on one thread, 14 % fewer,
+  for the same answer. Both pass the 3 % bar. What a profile saves wasn't
+  timed here: the game's own figure is 8 to 10 times.
+- **The copy's check** (ADR-0310): `Checking` in `rollout.rs`, for
+  `Rollout` and `TurnPlan`. A turn before the bot's last decision's is a
+  new game's.
+- **The early stop:** `autobalance_beating` in the core tells each run
+  the distance it has to beat, `None` for one that is measured by or
+  reported. A distance only grows as entrants play, so a run cut at a tie
+  or over never could have won. `shuyi autobalance` calls it through
+  `TunableStage::search_beating`, which plays whole runs for a game's own
+  stage that doesn't override it. A dropped run is still one evaluation.
+- **`game.profile`** in `shuyi.ron`. `bench` keeps its own profile: cargo
+  takes one.
+- Deviation: with more threads than an entrant has tries, the next
+  cheapest entrants play at the same time, so no core idles. They are
+  judged one after another and those past the one that settled it are left
+  out, so no answer depends on the threads; more tries are then played
+  than on one thread, never more than before.
+- Deviation: the report as a library is split off to 4655, as the *Split*
+  line says: this PR passed 900 lines without it. It waits on 4573 (#1262)
+  and 4590 (#1255), which change the same functions.
+- For whoever lands second: #1251 changes `pool.rs` inside only, whose
+  `run` the new `autobalance/cheapest.rs` calls as it is. #1255 and #1262
+  touch other parts of `game.rs`, `docs/contract.md` and the balance skill:
+  keep both sides. This PR doesn't change `contract/playtest.rs`.
+- Searched the game for `autobalance_by`, `TunableStage`, `GameProgram` and
+  the check's message: it calls `autobalance_by`, which is unchanged.
+
+Follow-ups: 4655
+
+Game: game#1689
+
+Behaviour: shuyi-core: in a build without debug assertions, `Rollout` and `TurnPlan` compare a copy's legal commands with the root's at a bot's first decision of a game only; a debug build still does at every one
+Behaviour: shuyi-cli: `autobalance` no longer plays the costlier entrants at a setting the cheaper ones already rule out, so an error only they would give there no longer ends the search, and `seconds_per_try` averages the tries played; when two entrants give an error, the cheaper one's is told
+
+Guard: `runs_cut_short_never_change_what_the_search_finds` and `the_search_finds_what_whole_runs_find_on_any_threads` compare random searches with and without the early stop
+
+Coordinated: no message sent, as the conductor asked; 3746 told of its files, which share `docs/contract.md` in another section

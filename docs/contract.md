@@ -785,9 +785,11 @@ shuyi autobalance [--stage <id>] [--entrant <name>]... [--tries N] [--quick N] [
 
 The game's knobs change one of its stages, never its bots, until each of
 its entrants succeeds as often as its checks' bands want
-(`shuyi_core::autobalance_by`). Each setting's tries run on every core and are judged once in seed order, so
-what it finds never depends on `--threads`. It fails while a rate is
-outside its band.
+(`shuyi_core::autobalance_beating`). Each setting's tries run on every core and are judged once in seed order, so
+what it finds never depends on `--threads`. The entrants whose tries cost
+fewest commands play first, and once their rates alone put a setting no
+nearer its bands than the best one, the others don't play it: it can't
+win. It fails while a rate is outside its band.
 
 Flags:
 
