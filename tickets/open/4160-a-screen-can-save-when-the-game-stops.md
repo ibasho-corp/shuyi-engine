@@ -65,8 +65,8 @@ None.
 - **Either order with 4633** (the system ends the session): if 4633 is
   done, a test shows the method called for its `QuitRequested`. If not,
   nothing to do (4633 sends that same event).
-- **Either order with 3276:** if 3276 is done, its save on a stop moves
-  into this method. If not, 3276 uses it.
+- **From 3276 (done):** the engine saves nothing by itself on a stop. A
+  game with slots calls `SaveSlots::autosave` in this method.
 - **Either order with 3294:** if 3294 is done, `Holder` forwards the
   method to the screen it holds, and the probe lists it. If not, the
   template's `Flow` (`templates/shuyi-default/flow`) forwards it, and

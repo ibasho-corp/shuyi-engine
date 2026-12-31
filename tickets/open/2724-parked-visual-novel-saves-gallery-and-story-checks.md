@@ -51,7 +51,9 @@ only a change to that very line can stop it.
 **Slots and their screen are 3276's**, for every game:
 `SaveSlots<F: SaveFormat>`, `SlotHeader` (a label, and the time the
 platform gives) and `SaveSlotsScreen`. This ticket puts `VnSave` in
-them.
+them. **From 3276 (done):** they are in `shuyi_ui::saves` and
+`shuyi_ui::screens::save_slots`; the screen asks before it overwrites,
+has no pictures or pages, and `Slot` has no quick slot.
 
 The save is a file format, so it follows
 [ADR-0007](../../docs/adr/0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md):
