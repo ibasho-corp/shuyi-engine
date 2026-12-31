@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3253 — Sound beds, music rotation and delayed cues
@@ -151,22 +151,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `SoundBed::play` with a second cue stops the first with the fade's
+- [x] `SoundBed::play` with a second cue stops the first with the fade's
       ms and starts the second at volume 0 (a test reads `AudioQueue`'s
       requests).
-- [ ] `SoundBed::leave` by an owner that didn't start the bed changes
+- [x] `SoundBed::leave` by an owner that didn't start the bed changes
       nothing.
-- [ ] A bed hushed half way, then only `tick`ed for the rest of the fade,
+- [x] A bed hushed half way, then only `tick`ed for the rest of the fade,
       ends at volume 0; brought back, then only `tick`ed, at full volume.
       `play` and `tick` in one frame move it by one frame.
-- [ ] A `Rotation` of tracks 10 s and 20 s long, with a 3 s fade-out and
+- [x] A `Rotation` of tracks 10 s and 20 s long, with a 3 s fade-out and
       a 5 s quiet gap, asks for `Stop` at 7 s and plays the second track
       at 15 s (10 s of track, then the gap).
-- [ ] `CueQueue::tick(NaN)` returns nothing and loses nothing.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `CueQueue::tick(NaN)` returns nothing and loses nothing.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -176,5 +176,41 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_ui::audio` has `SoundBed`, `Rotation` (with `RotationTimes` and
+`RotationAsk`) and `CueQueue`, in `crates/ui/src/audio/{bed,rotation,cues}.rs`.
+They only write requests into `AudioQueue`; the rules read nothing of them.
+Additions only, no break.
+
+Where they differ from the Scope's letter:
+
+- `RotationAsk` is `Play { cue, fade_in_ms }` or `Stop { fade_ms }`: `ask`
+  takes no times, so the ask carries them.
+- `from_pool`'s `first` is a cue, as `Ctx::pick_music` answers one; a cue the
+  pool hasn't starts at its first track. A track listed twice has one turn,
+  which is what keeps "never twice in a row" true.
+- A frame ends at `AudioQueue::advance`, which the queue now counts: that is
+  how `play` and `tick` in one frame move a bed once, in either order. A test
+  on a bare queue calls `advance` between frames.
+- `SoundBed::new()` and `Default` build a bed that plays.
+
+A bed's handle belongs to the screen that started it, as before this ticket
+for every handle: if that screen is popped or replaced without `leave`, the
+sound stops at once and the next `play` starts it from silence.
+
+The toy game has no screen with music, so the examples are doc examples and a
+paragraph in the book's *The context*. No guide: no direction, module or move.
+
+With 4634 (PR #1269, sounds load while the game runs): no code of the two
+meets, this one being in `crates/ui` and that one in the platform and the app.
+A bed asked for before its file is loaded fades while it loads, and comes in
+at the level reached, as the player keeps a late sound's volume. A `CueQueue`
+cue played before its file is loaded plays nothing. Whichever lands second has
+nothing to change.
+
+Not heard: no sound was played. Only ears can say whether the half-second
+crossfade, the 3 s fades with 5 s of quiet and a late bed's entry sound right.
+
+Skills: none, no schema, template, format or problem code changed.
+Game: game#1414 moves the pin and replaces its own ambience, camp music and cue queue.
+Behaviour: shuyi-ui: nothing a game sees changes without using the new types.
+Follow-ups: none
