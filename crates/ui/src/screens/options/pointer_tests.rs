@@ -300,7 +300,7 @@ fn the_box_shows_its_marks_only_where_a_click_reaches_them() {
 /// The marks stay on the panel of a console too narrow to have them after
 /// the values' column.
 #[test]
-fn the_boxs_marks_fit_a_narrow_console() {
+fn the_marks_of_the_box_fit_a_narrow_console() {
     let mut c = ctx();
     let mut s = OptionsScreen::new(toy::option_rows);
     click(&mut s, &mut c, ROWS, grid_item(MUSIC_ROW, 0));
