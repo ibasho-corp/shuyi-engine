@@ -3,11 +3,14 @@
 
 use std::fs;
 
+use shuyi_cli::contract::Answer;
+use shuyi_cli::contract::run::{self, RunInput, RunOutput};
 use shuyi_cli::contract::session::{Headless, Session};
 use shuyi_cli::contract::verify::{self, VerifyInput};
 use shuyi_cli::frame_png::{Script, Shot};
 use shuyi_cli::game::{GameArg, GameLang, GameOption, GameTools};
 use shuyi_platform::harness::Harness;
+use shuyi_platform::script::Step;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use shuyi_ui::frame::hit::WidgetKey;
@@ -116,4 +119,34 @@ fn a_scenario_holds_a_key_and_another_opens_a_menu_on_a_slot_with_no_text() {
     }
     assert_eq!(output.scenarios.len(), 3);
     fs::remove_dir_all(&dir).unwrap();
+}
+
+fn run_of(steps: Vec<Step>) -> Answer<RunOutput> {
+    let mut input = RunInput::default();
+    input.script = Script::new(steps);
+    run::run(&Tools, &input)
+}
+
+#[test]
+fn a_click_on_no_hit_area_is_refused_with_what_is_there() {
+    let answer = run_of(vec![Step::ClickHit {
+        widget: 7,
+        item: 0,
+        right: false,
+        double: false,
+    }]);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    let error = answer.error.unwrap();
+    assert!(error.contains("2:4"), "{error}");
+}
+
+#[test]
+fn a_key_left_down_is_let_go_and_the_answer_says_it() {
+    let answer = run_of(vec![Step::Down("Right".to_owned()), Step::Wait(0.1)]);
+    assert!(answer.ok, "{answer:?}");
+    assert!(
+        answer.limits.iter().any(|limit| limit.contains("Right")),
+        "{:?}",
+        answer.limits
+    );
 }
