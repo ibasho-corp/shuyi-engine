@@ -57,6 +57,10 @@ itself, so a game needs no copy of its own.
 - `mouse.js`: the mouse's back and forward buttons, a miniquad JS plugin
   over the canvas's mouse events, which miniquad's bundle reads as one
   button. The engine's own code, not vendored. See below.
+- `lifecycle.js`: the page hidden, left and shown again, a miniquad JS
+  plugin over the browser's `visibilitychange`, `pagehide` and `pageshow`,
+  which suspends the game so its save lands. The engine's own code, not
+  vendored. See below.
 - `languages.js`: the system's languages, a miniquad JS plugin over the
   browser's `navigator.languages`, which a game picks its first language
   from. The engine's own code, not vendored. See below.
@@ -385,6 +389,38 @@ version of the crate and update this note. It comes in Dependabot's
   browser's history step on their release over the canvas.
 - `index.html` loads it after `mq_js_bundle.js` and before `load(...)`.
 
+## The engine's own `lifecycle.js`
+
+- Queues a code for `crates/app/src/lifecycle/web.rs`, which takes them
+  with `shuyi_lifecycle_poll()` (0 when none waits) and gives the game
+  `SystemEvent::Suspend` (1: the tab is hidden, or the page is left) and
+  `SystemEvent::Resume` (2: it is shown again, or is back from the
+  back-forward cache). Leaving a page fires both `pagehide` and
+  `visibilitychange`: only the first counts. The two files must list the
+  same functions, codes and plugin version: `shuyi-cli`'s tests fail
+  otherwise.
+- **A suspend runs one frame inside the browser's event**
+  (`wasm_exports.frame()`), due or not. A hidden tab gets no animation
+  frame, and the browser may drop it without another event, so a suspend
+  left for the next frame would come too late. The game's hook saves in
+  that frame, before the event returns.
+- **So a save must start inside the event.** `storage.js` writes
+  `localStorage` inside the call. Once the saves are in IndexedDB, it puts
+  what waits in a transaction of its own on the same event, after this
+  frame, and the browser finishes that one unless it is killed.
+- While the game loads, the frame may not reach the game: the code waits
+  for the first that does. A game that stopped on an error
+  (`data-shuyi="error"`) gets no frame, so it saves nothing broken. What
+  the frame throws is logged with `console.error`.
+- A tab closed by the system without `pagehide` or `visibilitychange` (a
+  crash, the power) saves nothing.
+- `index.html` loads it after `mq_js_bundle.js`, before `load(...)`, and
+  before `storage.js`: a page's listeners run in the order they were
+  added, so what `storage.js` does on the same events comes after the
+  game's save.
+- Its cases are in `tools/web-check/js-tests/index.html`, and
+  `check.py lifecycle` checks it in a game (*Checked in CI*, below).
+
 ## The engine's own `net.js`
 
 - Exposes the browser's `WebSocket` to `crates/app/src/web_socket.rs` as
@@ -645,10 +681,16 @@ more, `/favicon.ico` aside). In order:
    other frame runs the game and paints, and the others paint nothing. A
    key and a mouse button pressed and let go between two of the game's
    frames do what they do frames apart, in their order; a resize is painted
-   in the next frame, due or not; and a wasm without the export runs in
+   in the next frame, due or not; the title left alone rests (ticket 3345),
+   so one frame in three runs and paints until a key; and a wasm without the export runs in
    every frame. A copy whose loop doesn't ask must fail. It picks the
    cap, and a button for Confirm, in the game's saved settings and keys
    (`DUE_SAVED`), so a change of their saved form changes it.
+8. `check.py lifecycle` on Hello, Grid's debug build (ticket 3043), which
+   logs the system's events. It hides the page and shows it, then leaves it
+   and comes back, with the browser's own events made by hand: the game
+   must hear `Suspend` before each event returns, and `Resume` once after.
+   A copy whose plugin runs no frame must fail.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))

@@ -356,6 +356,10 @@ Before writing one, look for it in the engine:
   `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write
   the wrap and clamp by hand), `Ask` (a question over the screen),
+  `Count` ("Sell how many turnips?": a number from 1 to a most, by keys
+  or pointer; hand it each action and `point` the pointer, and add its
+  text keys `count.done` and `count.cancel` to `files/en.ron`; don't
+  step a count by hand),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and

@@ -124,6 +124,13 @@ serial)` with the cap applied and the latest serial it was handed, then
 `vsync` and `fps` (the frames a second it measured) assigned. Until a
 report has that serial, the game's request for the cap is pending.
 
+**At rest** (nobody touches the game and its picture hardly changes),
+`frame.rest` is the frames a second to show until it is `None` again
+([ADR-0286](adr/0286-a-resting-game-shows-fewer-frames.md)). `App` finds
+it, by the game's `GameSettings::REST`; the backend paces the next frames
+to the lowest of it, the cap and the background's (below), sets the report's `resting`, and shows the
+frame after the rest without waiting out the rest's period.
+
 `shuyi-app`'s pacer (`crates/app/src/pacing.rs`) is the one to read:
 
 - it keeps deadlines (the next frame is due a period after the last was
@@ -154,7 +161,7 @@ again
 
 A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
-confirmed. A backend that never reports leaves every request pending.
+confirmed, and ignores `frame.rest`. A backend that never reports leaves every request pending.
 
 ## What one frame does
 
@@ -304,7 +311,8 @@ and the web miniquad 0.4.11 does nothing with these calls (3329 does them
 on winit). The headless backend keeps it (`Presented::Game`'s `typing`),
 and `Harness::typing()` reads it.
 `frame.frame_cap` and `frame.frame_cap_serial` are the frame cap the
-backend paces the next frames to (*The frame cap*, above).
+backend paces the next frames to, and `frame.rest` the lower rate of a
+game at rest (*The frame cap*, above).
 `Show`, `Frame` and `DisplayInfo` are `#[non_exhaustive]`: match with a
 `_` arm, since later tickets add to them (more than one screen, 3023).
 So are the input types a backend reads or builds (`RawInputEvent`,
@@ -357,8 +365,8 @@ Add what the system said since the last call:
 
 | Event | When | What `App` does |
 | ----- | ---- | --------------- |
-| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
-| `Resume` | the game runs again | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
+| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background; on the web, the tab is hidden or the page is left, in a frame run inside the browser's event | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
+| `Resume` | the game runs again; on the web, the tab is shown or the page is come back to | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
 | `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; on `FocusLost` over the screen its `Start::pause_on_focus_lost` names, `App` opens the engine's pause menu over it (`shuyi_ui::screens::run::PauseMenu`); the game's hook hears both after `App`'s part |
 | `QuitRequested` | the player closes the game (a window's close button) | the game's hook saves, then `FrameOutcome::Quit` |
 | `LowBattery` | the battery is nearly empty | the game's hook may save |
@@ -373,8 +381,12 @@ backend reads focus from miniquad's minimize and restore
 (`crates/app/src/focus.rs`), which every desktop and the web send on a
 focus change: a second minimize in a row is dropped (Windows sends two),
 and a key or mouse press while unfocused means focus is back (macOS says
-minimized when the window moves, with no restore). It hands focus events
-over before the fullscreen shortcut and the close button, and while
+minimized when the window moves, with no restore). On the web it sends
+`Suspend` and `Resume` too, right after the focus events, which may come
+in the same frame or in another (`crates/app/src/lifecycle.rs`,
+`crates/cli/web/lifecycle.js`): the frame of a `Suspend` runs inside the
+browser's event, so a save the game's hook makes is kept when the tab
+closes. It hands focus events over before the fullscreen shortcut and the close button, and while
 unfocused hands `poll_input` no pad presses, only the releases of what
 pads held; a button held across the change counts once pressed again.
 In debug builds it logs each system event it sends (a dropped file by
@@ -1092,7 +1104,7 @@ written.
 
 `shuyi_platform::headless::HeadlessPlatform` is the smallest complete
 backend: it plays input and system events queued by a test, keeps the
-last frame presented and the frame cap it asked for (`frame_cap`; it
+last frame presented, the rate it rests at (`rest`) and the frame cap it asked for (`frame_cap`; it
 doesn't pace, and reports nothing), hands over a memory storage, and
 stands in for the music player (`Speaker`). A test hands it a clock
 (`with_clock(PerfClock::fake())`, `set_clock`), whose fake reads give

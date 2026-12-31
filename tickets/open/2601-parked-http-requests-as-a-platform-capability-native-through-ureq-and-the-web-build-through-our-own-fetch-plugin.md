@@ -383,8 +383,8 @@ the same note and milestone, and `blocked_by` this ticket and follow-up
 - **`unsafe` named where it is:** `crates/app/Cargo.toml`'s comment on
   `unsafe_code` calls `src/pads/web.rs` "the only
   `#[allow(unsafe_code)]`". It names every plugin `extern` block
-  instead: `pads/web.rs`, `http/web.rs`, `lifecycle/web.rs` if 3043
-  is done, and each of 2522's `web_socket.rs` and 2519's
+  instead: `pads/web.rs`, `http/web.rs`, `lifecycle/web.rs`,
+  and each of 2522's `web_socket.rs` and 2519's
   `sessions/web.rs` that is done by then. Whichever of these tickets
   lands last makes that comment and `lib.rs`'s docs name them all.
 - **From 2522 (done):** `http.js` follows `crates/cli/web/net.js`'s
@@ -403,7 +403,7 @@ the same note and milestone, and `blocked_by` this ticket and follow-up
   written in that PR).
 
 Its steps: read `pads/web.rs`, `gamepad.js`, `crates/cli/src/web.rs`
-and its tests, and check whether 2522 and 3043 are done; write
+and its tests, and check whether 2522 is done; write
 `http.js` and `http/web.rs`; wire `SHELL` and `index.html`; write the
 `shuyi-cli` tests and the README section; run the browser check and the
 gates, the web build included.
@@ -432,7 +432,7 @@ Its acceptance criteria:
    this ticket, replace each section with one line naming its ticket.
    Write the Playdate's follow-up (**Out**) the same way, its scope
    from the SDK's networking docs then. Other open tickets that name
-   this ticket for a follow-up's piece (3010, 3331, 3043) then
+   this ticket for a follow-up's piece (3010, 3331) then
    name that follow-up's id instead.
 3. Write the ADR and its row in `docs/adr/README.md`.
 4. `shuyi_ui::http` and its unit and property tests; `Ctx::http`.

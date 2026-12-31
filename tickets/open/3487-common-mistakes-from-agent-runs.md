@@ -78,9 +78,9 @@ None.
   - **Either order with 3489:** if 3489 is done, its report's proposed entries are added;
     if not, nothing to do (3489 writes into this file).
 - **Kept current in a game:**
-  - **Either order with 2578:** if 2578 is done, `shuyi skills` also rewrites the section
-    between two marker comments in the game's `AGENTS.md`; if not, nothing to do (2578 adds
-    it).
+  - **From 2578 (done):** this ticket has `shuyi skills` (`crates/cli/src/skills/install.rs`)
+    also rewrite the section between two marker comments in the game's `AGENTS.md`, and
+    `skills --check` name it when it differs.
 - **The budget row:**
   - **From 3513 (done):** `tools/context-budget.ron`'s `game.agents` cap counts a new
     `grid` game's `AGENTS.md` and `crates/rules/AGENTS.md`, so the rendered section

@@ -224,8 +224,8 @@ if he wants rumble in the game.
     queue's `OUTSIDE_THE_STACK` owner. Cues asked for after it play, as
     a menu's own sounds do. 2394 left this wiring to this ticket;
   - **From 3042 (done):** `shuyi-app` sends `FocusLost` from the
-    window (ADR-0076). **Either order with 3043:** if 3043 is done, it
-    sends `Suspend` from a hidden tab; if not, nothing to do. The rule
+    window (ADR-0076). **From 3043 (done):** a hidden web tab sends
+    `Suspend`. The rule
     above needs nothing more from them, and it holds whatever background
     policy (3093) the game picks.
 - **The platform slot** (`crates/platform/src/rumble.rs`,

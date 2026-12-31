@@ -331,8 +331,8 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look for it in the engine: options, key rebinding, the layout
-picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, a question
-box, name entry and word wrap in `shuyi::ui::widgets`.
+picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, `Ask`,
+`Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
 Resume (Cancel too) and back to the title. A `RunOver` says how the run ended, in a title

@@ -107,8 +107,8 @@ pub struct ExportInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
     /// With `release`, the recipient a closed build's copy is made for: an
-    /// id of 1 to 64 letters, digits, `.`, `_` and `-`. The package is made,
-    /// then the copy, marked with the recipient's code, in
+    /// id of 1 to 64 letters, digits, `.`, `_` and `-`. The marked copy
+    /// is made after the package, in
     /// `dist/recipients/<id>/<target>`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<String>,
@@ -119,9 +119,9 @@ pub struct ExportInput {
     /// with, from the game's folder; `SHUYI_SIGNING_KEY` if not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signing_key: Option<String>,
-    /// A file to read a recipient's marks in, from the game's folder: a
-    /// package (zip, `tar.gz` or folder), a program, a pack or a picture. It
-    /// builds nothing and takes no other field.
+    /// A package (zip, `tar.gz` or folder), program, pack or picture, from
+    /// the game's folder, to read a recipient's marks in. It builds nothing
+    /// and takes no other field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detect_recipient: Option<String>,
 }
