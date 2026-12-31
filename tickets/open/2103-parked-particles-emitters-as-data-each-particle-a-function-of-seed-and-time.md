@@ -14,6 +14,8 @@ completed:
 
 # 2103 — Particles: emitters as data, painted by the skin
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): 2D particles are in this release for its demo (3625), after the new renderer.
+
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): particles are a function of seed and time over 2139's `Fx` (done), so this no longer waits on 1119; its example is in examples/trails. World-pixel placement is either order with 1120 (1120's clause says so).
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
