@@ -100,7 +100,7 @@ pub enum SetKind {
 
 /// A problem in a tileset, at a line (from 1) when it has one.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{}{what}", .line.map(|n| format!("line {n}: ")).unwrap_or_default())]
+#[error("{}{what}", .line.map_or_else(String::new, |n| format!("line {n}: ")))]
 #[non_exhaustive]
 pub struct TilesetError {
     /// The line.
