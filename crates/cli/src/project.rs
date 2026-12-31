@@ -385,7 +385,7 @@ pub struct TargetSetting {
     /// How the frame is scaled to the display.
     pub scale: Scale,
     /// The height of the smallest text on screen, in logical pixels: the
-    /// font's cell height.
+    /// font's cell height, at the smallest text size the game offers.
     pub text_px: u16,
 }
 

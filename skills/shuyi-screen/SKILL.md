@@ -282,7 +282,8 @@ For several saves in one file, use a save bundle
 (`shuyi::ui::storage::bundle`), not a format of your own: `write_bundle`
 packs the keys the game picks, `plan_import` gives each entry a
 `Verdict` from the game's `FormatCheck`s before anything is written, and
-`apply` writes the `Ready` ones the player takes, all or nothing. Show
+`apply` writes the `Ready` and `Migratable` ones the player takes, all or
+nothing. Show
 the plan's verdicts, `replaces` and `mismatch` before applying it, and
 call `bundle::recover` at start. `bundle::engine_checks(keymap)` checks
 the engine's own keys (settings, key bindings, layout, tips seen); chain
@@ -318,7 +319,12 @@ Before writing one, look for it in the engine:
   its own beside them, so never write its fields by hand.
   `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
   puts `60 fps` in the top-right corner in any build: draw no frame rate of
-  your own. A game's own setting with a few values is
+  your own. `OptionRow::text_size()` (text key `options.row.text_size`)
+  lets the player pick bigger text once `GameData::text_sizes` offers two
+  `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
+  from `buf.width()` and `buf.height()`, never from a constant.
+  A `BasicGame` offers one size.
+  A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back

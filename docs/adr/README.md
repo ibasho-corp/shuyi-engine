@@ -281,7 +281,7 @@ newer ADR's forward line.
 | [0251](0251-the-release-workflow.md) | The release workflow: every file in a draft first, the crates by trusted publishing, and a rehearsal that can't publish | Accepted; extended by ADR-0258 §1 and §4 (the packages are compiled before the token exists, and nothing is compiled beside it); extended by ADR-0261 §1 (a rehearsal builds the released form, and `installs` builds a game from crates.io); amended by ADR-0262 §8 (what the Release's text is); extended by ADR-0265 (a job before the draft) |
 | [0252](0252-quad-snd-is-removed.md) | quad-snd is removed: one sound, a feature that keeps its name, and gates that hold the in-house sound alone | Accepted; amended by ADR-0260 §3 (`performance` goes) |
 | [0253](0253-a-folder-is-emptied-for-output-by-one-helper-with-proof.md) | A folder is emptied for a run's output by one helper, with the run's proof that it made it | Accepted |
-| [0254](0254-version-policy.md) | The version policy: one 0.x version, a break is a minor release with a migration entry, and only the latest release gets fixes | Accepted; amended by ADR-0264 §2 (a new feature makes a minor release, no longer a patch; its rejected alternative "A minor release for each new feature" is taken); extended by ADR-0265 §2 (the check of the version at the tag) |
+| [0254](0254-version-policy.md) | The version policy: one 0.x version, a break is a minor release with a migration entry, and only the latest release gets fixes | Accepted; amended by ADR-0264 §2 (a new feature makes a minor release, no longer a patch; its rejected alternative "A minor release for each new feature" is taken); extended by ADR-0265 §2 (the check of the version at the tag); extended by ADR-0287 §7 (how a new version reads the old one) |
 | [0255](0255-shuyi-crews-pin-is-a-workspace-of-its-own.md) | Shuyi Crew's pin is a workspace of its own, outside the engine's lock | Accepted |
 | [0256](0256-the-feed-fills-in-tags-and-refuses-an-older-build.md) | The change feed fills in a release's tag later, and refuses a build that doesn't follow its last one | Accepted |
 | [0257](0257-every-script-run-ends.md) | Every script run ends: one count of operations a run, and Rhai's packages picked one by one | Accepted |
@@ -312,6 +312,7 @@ newer ADR's forward line.
 | [0283](0283-a-sheet-of-a-workbook-as-a-table.md) | A sheet of an XLSX or ODS workbook as a game's table: `sheet::Workbook<T, R>`, a reader of our own over zip and quick-xml, behind `workbook`, and `flate2` kept to one backend | Accepted |
 | [0285](0285-a-background-frame-cap-beside-the-players.md) | A frame cap for a window without focus, beside the player's and under its serial | Accepted |
 | [0286](0286-a-resting-game-shows-fewer-frames.md) | A resting game shows fewer frames until input or steady motion | Accepted |
+| [0287](0287-saves-read-their-older-versions-through-typed-steps.md) | A save format may read its older versions, through steps in Rust types, and a kept file of each version holds it | Accepted |
 | [0288](0288-a-game-may-take-no-pointer.md) | A game may take no pointer: a statement on its data, every pointer event left out, and a bare touch screen refused | Accepted |
 | [0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md) | One painter per widget, in a look of roles that the screen's colours pick | Accepted |
 

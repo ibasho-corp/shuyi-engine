@@ -26,7 +26,7 @@ removed**. Read by serde, an id that no row has can only be an error, and
 one error fails the whole save. For a game played for months, one renamed
 item would cost every player their save.
 
-2110's `Migrate` can fix a rename: the game raises `VERSION`, reads the old
+2110's `SaveFormat::upgrade` can fix a rename: the game raises `VERSION`, reads the old
 ids as strings and maps them. That is a version, a frozen type and a step
 for each content change, and it can't keep a row that was removed.
 

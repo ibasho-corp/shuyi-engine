@@ -1108,7 +1108,8 @@ is done.
 | Ticket | What |
 | ------ | ---- |
 | 3045 (done) | Saves that survive a power cut: flushed writes and the last good copy kept |
-| 2110 | Save migrations: an opt-in chain of steps from older versions, and the engine's own records on it (after 4316) |
+| 2110 (done) | Save migrations: an opt-in chain of typed steps from older versions (after 4316) |
+| 4344 | The engine's own records read their older versions, and one it can't read is kept aside (after 2110) |
 | 2111 (done) | Stamped records: the engine, the game and the content that made a record or a save |
 | 2228 (done) | `Bundle::versions`: every layer's copy of a file, for loaders that merge layers |
 | 2229 (done) | Import settings beside any file and per folder |
@@ -1196,7 +1197,8 @@ stays first):
 1. What lets the rest be checked: 2514, 2116, 2020, 2524, 2111
    and 2518 (which waits for 2111).
 2. What keeps players' data safe, before the game ships on Steam
-   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046 and 2110.
+   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046, 2110
+   and 4344.
 3. The rest, a group at a time, each in the order of its table. The
    shipping group goes with 3004 (done), and 2112 (done) came before 3009.
 
@@ -1930,7 +1932,8 @@ the engine's words. None changes what the game gets.
 | 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
 | 3387 (done) | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
-| 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame, with hours at once spread over frames |
+| 3613 (done) | A turn game keeps a bounded history: `BoundedHistory` drops the oldest commands behind a checkpoint of the live state |
+| 3616 | `TimedTurns` drives a turn game's time as one advance command a frame, with hours at once spread over frames (split off 3613) |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
 | 3848 (done) | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
@@ -1976,6 +1979,12 @@ What the same game, now Tarrowby Idle
 | 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
+And on 2026-12-30, from a play session:
+
+| Ticket | What |
+| --- | --- |
+| 4647 | On Windows, a game in full screen never shows an old frame when an overlay opens over it |
 
 What the same game asked on 2026-12-30, to ship on iPhone and then on
 Android after its first release. They split 3015, which stays parked, and

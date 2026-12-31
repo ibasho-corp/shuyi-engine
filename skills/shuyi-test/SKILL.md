@@ -3,7 +3,7 @@ name: shuyi-test
 description: Use when adding or changing rules, a screen or a stage, when a change needs a test, or to see a frame without a window. Covers unit and property tests, the headless Harness, the contract in tests, snapshots and frame pictures. Not for pre-commit checks (shuyi-gates), a bug a record shows (shuyi-debug-replay) or difficulty (shuyi-balance-bots).
 license: MIT OR Apache-2.0
 metadata:
-  version: "1.9"
+  version: "1.10"
 ---
 
 # Test a game
@@ -125,7 +125,12 @@ colours or the frame's text.
    It fails with what to do and the text of the file to add: start with
    `files` empty (`[("", ""); 0]`) and copy that. When it fails on a change
    you meant, raise `VERSION`, add the new file and leave the old ones as
-   they are; never edit an old file to pass. The game itself reads and
+   they are; never edit an old file to pass. To keep the players' older
+   saves, set `OLDEST` in the `SaveFormat` and write its `upgrade`: read the
+   old version into a copy of its type in a `v1` module, never changed
+   again, and convert it. The check then reads each old file from `OLDEST`
+   on, and compares it with the new file of the same `<what>`. Without
+   them, an older save is refused. The game itself reads and
    writes the save with `shuyi::ui::storage::KeptSave`, which writes nothing
    over a save it couldn't read. A test damages one with
    `ctx.storage.write(key, "(")` and checks that. The book's chapter on
