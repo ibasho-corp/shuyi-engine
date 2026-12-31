@@ -4779,3 +4779,35 @@ PR #1196 (phones: 4817 to 4823) were ready:
 
 Both pull requests hold tickets only, and both are merged. The phone tickets
 titled `Parked:` keep that title until Nick unparks them.
+
+## 2026-12-30: the new renderer is in 0.3.0
+
+Source: Nick, asking about a Vulkan and/or DX12 backend instead of OpenGL:
+
+> "I don't want u to do this just yet but I wondered how many tickets / how
+> much time..."
+
+The session's answer: the nine written tickets of
+[ADR-0136](adr/0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md)
+(3325 to 3333: `shuyi-gpu` over wgpu, winit, the web build on
+`wasm-bindgen`, macroquad removed), after 0.2.0 as the main piece of a later
+release. Nick:
+
+> "agree, we can make it a part of 0.3.0 or 0.4.0 depending on which gets
+> the phone support"
+
+The session said that phones (0.3.0, `D-2026-12-30.7`) wrap the web build,
+which the renderer replaces: either phones first and tested again later, or
+the renderer first and phones tested once. Nick:
+
+> "I guess I only want to test phones once so we can do renderer in 0.3.0."
+
+**Rule:**
+
+- **The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.**
+  `D-2026-12-30.8` (platform, releases) Phones stay in 0.3.0.
+
+What follows is the session's reading of Nick's reason, not their words: the
+renderer comes before the phone work, so that phones are tested once. 4817
+waits for 3332, after which the new web build is the default one. The tickets
+titled `Parked:` keep that title until Nick unparks them.
