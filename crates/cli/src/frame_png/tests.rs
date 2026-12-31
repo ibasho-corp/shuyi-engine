@@ -890,7 +890,7 @@ fn a_wrong_step_value_says_what_to_write() {
         let mut steps = Vec::new();
         let error = more_step(&mut steps, flag, &mut || Ok(value.to_owned())).unwrap_err();
         assert!(error.contains(said), "{flag} {value}: {error}");
-        assert!(steps.is_empty());
+        assert_eq!(steps, []);
     }
 }
 
