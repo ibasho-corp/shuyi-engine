@@ -66,7 +66,7 @@ so the part ships before 1121 if 1121 is late.
 
 **Out (do not do):**
 - Combat, shots and the HUD (2185, 2186, 4102). The platformer
-  controller (1127). Navmesh (2106).
+  controller (3618). Navmesh (2106).
 
 **Estimated size:** about 1,200 lines (code 500, tests 350, docs 350).
 

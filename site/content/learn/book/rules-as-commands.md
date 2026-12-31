@@ -16,22 +16,21 @@ online play. Each of those needs to rebuild or repeat the game, exactly.
 You get all of them from one rule, if you keep it from the start.
 {% end %}
 
-A game's rules are a **state**, and that state changes *only through commands*. A
-**command** is plain data saying what a player asks for:
-"plant a seed here". The same state and the same command always give the same events
-and the same new state, on every machine, which is called being **deterministic**.
-That is what replays, bug reports, bots, undo and online play all rest on.
+A game's rules are a **state** that changes *only through commands*. A **command** is
+plain data saying what a player asks for: "plant a seed here". The same state and command
+always give the same events and new state, on every machine: the rules are
+**deterministic**.
 
 {% newcomer(to="games", topic="the state") %}
 The **state** is everything that's true right now and could change.
 {% end %}
 
-The chain is short, and worth learning by heart. A key press becomes an **action** (the
-keymap, [chapter 4](@/learn/book/actions.md)), an action becomes a **command** (the
-screen, [chapter 6](@/learn/book/games-and-screens.md)), and a command changes the
-**state** (the rules, this chapter), which the screen then shows. In Hello, Grid, your keys
-steer your piece and send it, which is one command, to move it; the rules move it, then the
-foe takes its step, and the stage shows the new state, on turn 2:
+The chain is worth learning by heart. A key press becomes an **action** (the keymap,
+[chapter 4](@/learn/book/actions.md)), an action becomes a **command** (the screen,
+[chapter 6](@/learn/book/games-and-screens.md)), and a command changes the **state** (the
+rules, this chapter), which the screen then shows. In Hello, Grid, your keys steer your
+piece and send one command to move it; the rules move it, the foe steps, and the stage
+shows turn 2:
 
 {{ shot(example="hello-grid", name="stage", alt="Hello, Grid's stage on turn 2: a walled grid, your piece (an at sign) two cells right of where it started and one up, the foe (an ampersand) one cell lower than it started, and the goal in the top right corner") }}
 
@@ -172,11 +171,11 @@ whose order changes from run to run.
 
 ## Luck
 
-One `SimRng` serves a small game. Its catch: every draw moves every later one, so a
-new draw for a sound or a tie break changes what a recorded game replays. Keep a
-**stream** per purpose instead, `SimRng::stream(seed, "weather")`: a draw on one never
-moves another. `fork("level")` makes a child for a sub-task, and moves its parent by two
-draws however much the child draws.
+One `SimRng` serves a small game, but every draw moves every later one, so a new draw for
+a sound or a tie break changes what a recorded game replays. Keep a **stream** per purpose
+instead, `SimRng::stream(seed, "weather")`: a draw on one never moves another.
+`fork("level")` makes a child for a sub-task, moving its parent by two draws however much
+the child draws.
 
 `RandomSource` gives every generator the helpers a game reaches for: `range(1..7)` for
 a die, `chance(1, 4)` for one in four, `pick` of a list, `shuffle` of a deck and
@@ -195,9 +194,10 @@ luck from the `rand` crate, whose values may change in a minor release.
 
 ## Time in rules
 
-Rules have no clock: they count turns, or in a real-time game, steps.
-`shuyi_core::timer` has the two timers a game sets and forgets. A `Countdown` fires once
-and is the cooldown too; an `Every` repeats. A length of 0 counts as 1. They live in the state, so they save, hash
+Rules have no clock, so they count turns or, in a real-time game, steps.
+`shuyi_core::timer` has the two timers a game sets and forgets: a `Countdown` fires once
+(and is the cooldown too), an `Every` repeats. A length of 0 counts as 1. They live in
+the state, so they save, hash
 and replay with it:
 
 {{ snippet(file="src/rules.rs", anchor="time") }}
@@ -276,20 +276,18 @@ Adding two is adding the whole numbers, so every machine gets the same answer.
 {% end %}
 
 `*` and `/` round down, toward the smaller number, so a position just left of 0 is in
-pixel −1, and a result too big to hold stops at the largest one instead of jumping to
-the other end. To slow a speed by a factor (friction, drag, letting go), use
-`mul_toward_zero`, or `scale_toward_zero` on an `FxVec2`: they round toward 0, so a
-speed going left stops as one going right does. With `*`, a speed of −1/256 px slowed
-by 15/16 rounds down to −1/256 again, and creeps left for ever. A length or a
-distance is worked in wider numbers, so it never overflows: it is the true length rounded
-down to a 256th of a pixel, and only past about 8 million pixels does it stop at the
-largest `Fx`. `Angle::atan2` gives the angle of a
-point (to the nearest of its 256 steps), and `sin_fx` and `cos_fx` the way back.
-`sin_fx`, `cos_fx` and `FxVec2::from_angle` round toward 0, so a shot fired at an angle
-and one at its mirror fly as mirrors. `sin` and `cos` give the finer value they come
-from, a `Fixed<16>`: the type of a fraction between −1 and 1, counting in steps
-of 1/65,536, whose `Fixed::<16>::ONE` is the sine of a quarter turn. A screen draws an `Fx` at
-`floor_px()`, the pixel it is in. ADR-0191 has the details.
+pixel −1, and a result too big to hold stops at the largest one instead of wrapping. To
+slow a speed by a factor (friction, drag, letting go), use `mul_toward_zero`, or
+`scale_toward_zero` on an `FxVec2`: rounding toward 0, a speed going left stops as one
+going right does, while with `*` a speed of −1/256 px slowed by 15/16 rounds down to
+−1/256 again and creeps left for ever. A length or distance is worked in wider numbers,
+so it never overflows: the true length rounded down to 1/256 of a pixel, stopping at the
+largest `Fx` only past about 8 million pixels. `Angle::atan2` gives a point's angle (the
+nearest of its 256 steps), and `sin_fx` and `cos_fx` the way back. These and
+`FxVec2::from_angle` round toward 0, so shots at mirrored angles fly as mirrors. `sin`
+and `cos` give the finer value they come from, a `Fixed<16>`: a fraction between −1 and 1
+in steps of 1/65,536, whose `Fixed::<16>::ONE` is the sine of a quarter turn. A screen
+draws an `Fx` at `floor_px()`, the pixel it is in. ADR-0191 has the details.
 
 ## Many things at once
 
@@ -303,16 +301,15 @@ machine. The arena saves and loads with the state and hands out the same ids aft
 load, and `dump()` writes one line per live thing (`#3.0 Mote { hp: 2 }`) for a test or
 a person to read.
 
-That is not what the tools read. The `scene` answer's data, which a game gives with
-`Scene::with_data`, is the arena's serde form: every slot with its generation, the empty
-ones too, and the free list, so an agent sees which ids come next. With the core's
-`schema` feature on, `Arena<T>` and `Id<T>` describe that form as a JSON Schema, as the
-core's timers, tweens, bags and story state do, so a state holding them derives
-`JsonSchema` whole. An id is one 64-bit integer there, the generation in the high half:
-a reader in JavaScript keeps it as a `BigInt`, since a plain number rounds it once the
-generation is large. `JSON.parse` alone already rounds it before a `BigInt` sees it: read
-the number's own digits (a reviver's `context.source`, or a JSON parser that keeps
-integers whole), then make the `BigInt` from them.
+The tools don't read that: the `scene` answer's data (`Scene::with_data`) is the arena's
+serde form, every slot with its generation, empty ones too, and the free list, so an agent
+sees which ids come next. With the core's `schema` feature, `Arena<T>` and `Id<T>`
+describe that form as a JSON Schema, as the core's timers, tweens, bags and story state
+do, so a state holding them derives `JsonSchema` whole. An id there is one 64-bit integer,
+the generation in the high half: a JavaScript reader keeps it as a `BigInt`, since a plain
+number rounds it once the generation is large. `JSON.parse` alone rounds it before a
+`BigInt` sees it: read the number's own digits (a reviver's `context.source`, or a JSON
+parser that keeps integers whole), then make the `BigInt` from them.
 
 ## Scenes that wait
 
@@ -480,25 +477,25 @@ A garden has one player, so its side is `()`, a value holding nothing, and
 The garden's `apply` starts with `self.check(command)?;`. What does that line do when
 `check` refuses the command?
 
-- [x] `apply` hands back the refusal at once, before anything in the state has changed. — That is what makes `apply` all or nothing: it changes the state and says what happened, or refuses and changes nothing ([TurnRules](#turnrules)).
-- [ ] `apply` carries on, and changes only the parts of the state the refusal allows. — A refused command changes nothing, not even part of the state ([TurnRules](#turnrules)).
-- [ ] The game stops with an error, since a refusal is a bug. — A refusal is a normal answer, such as walking into the edge, and the screen may ignore it ([when it goes wrong](#when-it-goes-wrong)).
+- [x] `apply` hands back the refusal at once, before anything in the state has changed. — That is what makes `apply` all or nothing ([TurnRules](#turnrules)).
+- [ ] `apply` carries on, and changes only the parts of the state the refusal allows. — A refused command changes nothing at all.
+- [ ] The game stops with an error, since a refusal is a bug. — A refusal is normal, such as walking into the edge ([when it goes wrong](#when-it-goes-wrong)).
 {% end %}
 
 {% check() %}
 A `History` holds the state a game started in and every command since. How does it give
 back an earlier point of the game?
 
-- [ ] It keeps a copy of the state after each command, and hands back one of those. — There's no need to keep a copy for each move: replaying rebuilds any point ([history and undo](#history-and-undo)).
-- [x] It replays the commands up to that point from the first state. — The rules are deterministic, so the same commands always rebuild the same state ([history and undo](#history-and-undo)).
-- [ ] It applies the opposite of each later command, from the last one back. — It doesn't undo commands one by one; it starts again from the first state and replays ([history and undo](#history-and-undo)).
+- [ ] It keeps a copy of the state after each command, and hands back one of those. — Replaying rebuilds any point ([history and undo](#history-and-undo)).
+- [x] It replays the commands up to that point from the first state. — The same commands always rebuild the same state.
+- [ ] It applies the opposite of each later command, from the last one back. — It replays from the first state.
 {% end %}
 
 {% check() %}
 A real-time game wants a seed to sprout two seconds after it is planted. How should its
 rules count that time?
 
-- [ ] By adding up `input.dt()`, the seconds since the last frame, until it reaches two. — A rule timed by `input.dt()` changes with the frame rate, and replays stop agreeing; it is for what only looks ([time in rules](#time-in-rules)).
-- [ ] By reading the clock when the seed is planted, and again in each step. — The rules have no clock: a replay could never give the same answers ([TurnRules](#turnrules)).
-- [x] With a timer in the state, advanced by one in each step, set to 120 steps. — Rules have no clock, so they count steps, and a timer fires on the same step at 30 and at 60 frames a second ([time in rules](#time-in-rules)).
+- [ ] By adding up `input.dt()`, the seconds since the last frame, until it reaches two. — Frame time varies, so replays would disagree ([time in rules](#time-in-rules)).
+- [ ] By reading the clock when the seed is planted, and again in each step. — A replay could never give the same answers ([TurnRules](#turnrules)).
+- [x] With a timer in the state, advanced by one in each step, set to 120 steps. — A timer counting steps fires on the same step at any frame rate.
 {% end %}
