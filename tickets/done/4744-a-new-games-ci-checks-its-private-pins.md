@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4744 — A new game's CI checks its private pins
@@ -57,25 +57,47 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A pull request that moves `private.rev` back fails, and one that adds
+- [x] A pull request that moves `private.rev` back fails, and one that adds
       its own pin file passes (the step's script run on scratch
       repositories, as `crates/cli/tests/it/private_pins.rs` runs the
       action's).
-- [ ] A fork's pull request, a Dependabot one and a game with no private
+- [x] A fork's pull request, a Dependabot one and a game with no private
       files pass.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated (`shuyi-private-files` §4), or the completion notes have a `Skills:` line saying why not.
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated (`shuyi-private-files` §4), or the completion notes have a `Skills:` line saying why not.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
 - Integration: the step's script, on scratch repositories.
 
-## Progress
-
-- Step 1 and 2 done (action plans the history, ci.yml has the depth and the step). 
-- Tests in `private_pins.rs` pass; docs, book and skill line written. Next: the golden, then the gates.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+A new game's `ci.yml` checks out two commits (`fetch-depth: 2`) and, on a
+pull request of a game with the private files' action, runs `cargo shuyi
+private-assets --check --base HEAD^1`; without `private/.git` it says so and
+passes. The action's plan asks for the private repository's whole history
+when there is a pin file, as before, or when `private.rev` differs from
+`HEAD^1`'s. `private_pins.rs` runs the plan, the checkout and the new step on
+scratch repositories.
+
+Deviations:
+
+- The plan compares `private.rev` with `HEAD^1`'s on a pull request only. A
+  release's or export's checkout is one commit deep and checks no pins, so it
+  would have fetched the history for nothing.
+- The step runs bare, not through `scripts/gate.sh`, which would withhold why
+  it failed (and adds `--json`, which `--check` refuses). It quotes no private
+  file: pin files, their branches and commits only.
+  `steps_printing_the_private_files` lists it with the other such steps, with
+  why.
+
+A game made before this keeps its old `ci.yml`.
+
+Follow-ups: none
+
+Behaviour: shuyi-cli: a new game with private files fails a pull request that moves `private.rev` back or whose pin file breaks the rules; its gates check out two commits
+
+Game: nothing to adopt, this changes the template of new games only
+
+Coordinated: no peers told (the conductor's instruction)
