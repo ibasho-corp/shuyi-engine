@@ -1286,7 +1286,11 @@ formats, the palette with the engine's colours, the font atlas with
 `BASIC_GLYPHS`, its keymap, its English and its language packs.
 `BasicData::load` reads `en.ron`, every pack in `lang/`, `keymap.ron`,
 `palette.ron`, `font/atlas.ron` (with `font/atlas.png` beside it) and
-every other picture. The languages are read together
+every other picture; when they are there, `audio.ron`, each palette in
+`themes/` (a color theme by its file's name, with exactly `palette.ron`'s
+colours) and each proportional font under `fonts/`
+([ADR-0284](adr/0284-settings-themes-and-fonts-on-the-short-path.md)). The
+languages are read together
 (`lang::from_bundle`): the source once, then each pack against it, with
 no limits for dialogue text. `BasicGame::written_in` says the language of
 `en.ron` when it isn't English. `BasicGame::bake` bakes each pack too, and
@@ -1724,11 +1728,11 @@ isn't on the web or a console.
 A game on the short path needs no module of its own (ADR-0164):
 `BasicGame::game` installs `shuyi_ui::basic::BasicReload` (`basic_reload`)
 first, with debug tools on. `BasicData::load` records what each of the English,
-the keymap, the palette and the game's own part read (`bundle::recording`), and
+the keymap, the palette, the themes, the fonts and the game's own part read (`bundle::recording`), and
 `BasicData::reload(&changed)` reads again those whose files changed, with the
 checks of the load: a good decode replaces the value, a failed one keeps it and
-answers `Reload::Failed`. The module applies each: nothing more for the text,
-which the screens read as they draw, then `ctx.palette`, `ctx.refresh_keymap()` (the player's own bindings stay; a layout
+answers `Reload::Failed`. The module applies each: `Ctx::refresh_languages` for the text,
+which the screens read as they draw, nothing for the fonts, then `ctx.palette`, `ctx.refresh_keymap()` (the player's own bindings stay; a layout
 they changed keeps all its keys), and for the own part `Ctx::restart` at the
 game's first screen, as no screen built from an old map can follow a new one.
 The settings, the profile, the layout and the player's bindings stay; every
@@ -2087,7 +2091,7 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   gives (`PackFileError::Missing`, with what the page said).
 - **A game on the short path** (`BasicGame`) bakes its English, palette and
   font atlas (`BasicData::bake`), with its id and version as the stamp
-  (`AppInfo::pack_stamp`); its keymap, pictures and its stages' files go in
+  (`AppInfo::pack_stamp`); its keymap, themes, fonts, pictures and its stages' files go in
   as their own bytes. `BasicData::formats` reads either form. On the web
   its start waits for its whole pack (`Arrivals::whole`), since its load
   reads every file at once, and its card counts the pack's folders and root

@@ -133,6 +133,11 @@ exclude_re = [
     # So are the defaults `PreviewGame::problems` and `switches`.
     'replace PreviewGame::problems -> Vec<ContentError> with vec!\[\]',
     'replace PreviewGame::switches -> Vec<String> with vec!\[\]',
+    # So is the default `GameData::named_themes`; and the default
+    # `named_theme` is `None`, its own mutant of that kind. A test catches
+    # the others of both (ADR-0284).
+    'replace GameData::named_themes -> Vec<&str> with vec!\[\]',
+    'replace GameData::named_theme -> Option<&PaletteDef> with None',
     # So is the default `Screen::debug_readout` (ADR-0153).
     'replace Screen::debug_readout -> Vec<String> with vec!\[\]',
     # So is the default `Controls::listed` (controls that list no keys).
