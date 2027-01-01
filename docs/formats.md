@@ -328,7 +328,7 @@ The ones a game registers with its own types or rules:
 | quest | `quest::QuestFile`: a list of quests as written | `quest::QuestRon` | `quest` | `ron` | nothing; `quest::check` takes its English text, sequence ids and story declarations |
 | dialogue | `dialogue::DialogueFile<D>` | `dialogue::Dlg<D>` | `dlg` | `dlg` | its directives |
 | language pack | `lang::LangPack` | `lang::LangPackRon` | `lang-pack` | `ron` | its limits, tokens, variants, data-text rules and data text |
-| english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it | `ron::Ron<English>` | `ron` | `ron` | nothing |
+| english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it, each text checked as a message | `lang::EnglishRon` | `ron` | `ron` | nothing |
 | its own | any type serde reads | `ron::Ron<T>` | `ron`, or its own | `ron`, or its own | the type |
 | its own | any type serde reads, from JSON (behind the `json` feature, [below](#tables-in-json-and-csv)) | `json::Json<T>` (and `Encode`) | `json`, or its own | `json`, or its own | the type |
 | its own | a type made from a list of rows, from CSV (behind the `csv` feature, [below](#tables-in-json-and-csv)) | `csv::Csv<T, R>` | `csv`, `tsv`, or its own | `csv`, `tsv`, or its own | the type, its row type and the delimiter |
@@ -607,7 +607,8 @@ What each one reads:
   language; extensions (`-u-`) and grandfathered tags aren't taken. With
   it come its `ui.ron`, checked against the source language's beside it
   (`lang/en/ui.ron`, or the folder of the source a game declares:
-  `lang::from_files_in`, `LangPackRon::source_lang`), and its `data.ron`
+  `lang::from_files_in`, `LangPackRon::source_lang`; or one file, a
+  short-path game's `en.ron`: `LangPackRon::source_file`), and its `data.ron`
   and `dialogue/*.ron`, checked against the game's data text when the
   format has it (`LangPackRon::with_data`) and left out otherwise. Its
   `files/` holds its copies of the game's files, each at the game's path
@@ -918,6 +919,42 @@ refused if the files of its zip that hold the sheet unpack to more than
 64 MiB, or if more than 1,048,576 cells have a value, repeats counted.
 A control character Excel wrote as `_x000D_` stays as it is written.
 `.xls` and `.xlsb` are not read, and nothing writes a workbook.
+
+### Rows written once over a list
+
+`Ron::<T>::templated(lists)` (the id `ron-templated`, of `.ron` files) and
+`ron::parse_ron_templated` read a RON file in which an item of a list
+written `Over(<list>, <row>)` stands for one copy of `<row>` per entry of
+`<list>`, where the item stood (`shuyi_assets::ron_template`):
+
+```ron
+[
+    (id: "stone", name: "Stone"),
+    Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
+]
+```
+
+- `<list>` is written in place, ids (`["iron"]`) or entries with string
+  fields (`[(id: "iron", tier: "1")]`), or is the name of a list given in
+  `Lists::with_list` (`"metals"`). A bare id written in place takes the
+  fields and display text of `Lists::with_entries`; with entries given, an
+  id that has none is an error.
+- In the row's strings, map keys among them, `{m}` is the entry's id, `{M}`
+  its display text (without one, the id with its first letter in capitals)
+  and `{m.<field>}` a field. `{{` and `}}` write a brace.
+- An `Over` inside a row is an error, as are a list that is neither, an
+  entry of another shape and an id a list has twice. An empty list makes no
+  copy. The copies of a file may take `ron_template::MAX_EXPANDED` bytes.
+- `Over` is reserved there: a game's own enum variant of that name can't
+  be an item of a list.
+- A problem is at the line and column the author wrote, and names the entry
+  (`(in the copy for "copper")`). A field a row leaves out is at the row's
+  first line. A file with no template reads as `Ron` reads it.
+- In a `Table`, a copy is placed on its row's line: an id two copies share
+  names both entries, and `Place::entry` says which made a row.
+
+The text is written out, on the tree `ron_text` reads, before the typed
+read, so an enum variant in a row stays one.
 
 ### Formats behind a feature
 
@@ -1245,9 +1282,14 @@ The engine's other kinds: `palette::PaletteDef`, `onebit::PatternMapDef`,
 A game on the short path ([ADR-0036](adr/0036-the-short-path-ready-made-parts-beside-the-long-form.md))
 reads its files with `shuyi_ui::basic::BasicData::formats()`: the standard
 formats, the palette with the engine's colours, the font atlas with
-`BASIC_GLYPHS`, its keymap and its English. `BasicData::load` reads
-`en.ron`, `keymap.ron`, `palette.ron`, `font/atlas.ron` (with
-`font/atlas.png` beside it) and every other picture.
+`BASIC_GLYPHS`, its keymap, its English and its language packs.
+`BasicData::load` reads `en.ron`, every pack in `lang/`, `keymap.ron`,
+`palette.ron`, `font/atlas.ron` (with `font/atlas.png` beside it) and
+every other picture. The languages are read together
+(`lang::from_bundle`): the source once, then each pack against it, with
+no limits for dialogue text. `BasicGame::written_in` says the language of
+`en.ron` when it isn't English. `BasicGame::bake` bakes each pack too, and
+a changed or new file in `lang/` reloads as the game runs.
 
 ### Checks after loading
 
@@ -1298,7 +1340,7 @@ assets loaded, with the functions that were there before the registry:
   show a picture of a name, as `SceneRules::expression_problem` asks, is
   `picture_set::name_problem(&sets, name, without_a_set)`;
 - every language at once, with its directory's other rules:
-  `lang::from_files`.
+  `lang::from_files`, or `lang::from_bundle` from a bundle's folder.
 
 ## A game at start-up
 
