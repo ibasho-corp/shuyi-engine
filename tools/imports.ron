@@ -368,6 +368,14 @@
             why: "the tick driver, which a tick game's one screen of play runs its steps through, and `ActionIds`, the id a step's input gives an action, which its rules read and its playtest's pilots give",
         ),
         (
+            path: "shuyi::ui::timed_turns",
+            in: [
+                "site/content/learn/book/rules-as-commands.md",
+                "skills/shuyi-test/SKILL.md",
+            ],
+            why: "a turn game's time moved by itself, which such a game's one screen of play sends its commands through, as a tick game's does through the tick driver",
+        ),
+        (
             path: "shuyi::core::STEPS_PER_SECOND",
             in: ["examples/trails/src/rules.rs"],
             why: "the platform's steps a second, at the core's root beside the timers: rules that run at a speed of their own (trails' moves a second) divide it, and no other game names it",
@@ -587,8 +595,8 @@
         ),
         (
             path: "shuyi::ui::platform_facts::ScreenColor",
-            in: ["examples/hello-grid/src/tools.rs"],
-            why: "whether a screen has colours, which the example's Harness on a black and white target sets as that target's backend does: a game's screens ask `ctx.widget_look()`",
+            in: ["examples/hello-grid/src/tools.rs", "site/snippets/src/frame.rs"],
+            why: "whether a screen has colours, which the example's Harness on a black and white target, and a test of a panel in either look, set as that target's backend does: a game's screens ask `ctx.widget_look()`",
         ),
         (
             path: "shuyi::ui::PlatformFacts",
