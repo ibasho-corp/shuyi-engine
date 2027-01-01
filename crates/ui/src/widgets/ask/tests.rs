@@ -141,7 +141,8 @@ fn the_view_is_the_text_and_the_answers_in_words_or_the_keys_line() {
     assert_eq!((view.focused(), view.keys), (Some(Leave::Back), None));
     let yes_no = Ask::yes_no("options.question.restore", "options.question.answers").view(&c);
     assert_eq!(yes_no.text, "Restore every option to its default?");
-    assert_eq!(yes_no.answers, []);
+    let labels: Vec<_> = yes_no.answers.iter().map(|a| a.label.as_str()).collect();
+    assert_eq!(labels, ["Yes", "No"]);
     assert_eq!(
         yes_no.keys.as_ref().map(StyledText::plain).as_deref(),
         Some("f yes / d no")

@@ -7,7 +7,8 @@
 //! It records each layout's panel as a hit area under the default widget
 //! key, the key of the screen's menu, its item the layout's place in
 //! [`LayoutPickerView::layouts`]: hover focuses a panel and a click picks
-//! its layout. A game's own painter records the same.
+//! its layout. The Back mark is in the top left corner
+//! ([`paint_back_mark`]). A game's own painter records the same.
 
 use shuyi_assets::keymap::Key;
 
@@ -18,7 +19,7 @@ use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
-use crate::screens::{print_centered, print_centered_styled};
+use crate::screens::{paint_back_mark, print_centered, print_centered_styled};
 
 /// Row of the title.
 const TITLE_ROW: i32 = 1;
@@ -116,6 +117,10 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LayoutPickerView, buf: &mut Glyph
             WidgetKey::default(),
             item,
         );
+    }
+    if let Some(back) = &view.back {
+        let on = (PanelKind::LayoutPicker, black);
+        paint_back_mark(ctx, back, buf, (0, 0), on, &ctx.widget_look());
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(c(EngineColor::TextDim), black);
@@ -268,6 +273,7 @@ mod tests {
             ],
         };
         LayoutPickerView {
+            back: None,
             title: "Pick".to_owned(),
             layouts: vec![layout("First", false), layout("Second", true)],
             help: "help".into(),

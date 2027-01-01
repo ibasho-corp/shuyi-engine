@@ -5,7 +5,7 @@ expression: h.snapshot()
  Gold 4                                                         
                                                                 
 ┌─────────┐     ┌─ Options ────────────────────────────────────┐
-│ Menu    │     │                                              │
+│ Menu    │     │ ◄ Back                                       │
 │ Options │     │   Text speed              ◄ Normal ►         │
 └─────────┘     │   Speed                     Calm             │
                 │   Fullscreen                Off              │

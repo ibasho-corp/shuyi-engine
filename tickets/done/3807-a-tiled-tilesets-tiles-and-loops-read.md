@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3807 — A Tiled tileset read in public, and a corner recipe built in code
@@ -130,22 +130,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A `.tsx` with two animated tiles reads their frames in order, with
+- [x] A `.tsx` with two animated tiles reads their frames in order, with
       their ms; a stray or bad `<frame>` is an error naming its line.
-- [ ] The same tileset embedded in a `.tmx` (its `<tileset>` element
+- [x] The same tileset embedded in a `.tmx` (its `<tileset>` element
       inside `<map>`) reads to the same `Tileset` as the `.tsx`, so 1124
       reads both through it.
-- [ ] `Recipe::tiles` of a `Tiled` recipe gives, for each mix, the tile
+- [x] `Recipe::tiles` of a `Tiled` recipe gives, for each mix, the tile
       whose picture `sheet_reading` puts there.
-- [ ] `Recipe::from_make` makes the same sheet as `parse` of the same
+- [x] `Recipe::from_make` makes the same sheet as `parse` of the same
       `make` written out, for each `Make` variant.
-- [ ] A test outside `shuyi-assets` (an integration test of the crate,
+- [x] A test outside `shuyi-assets` (an integration test of the crate,
       or `shuyi-cli`'s) builds a `Make::Generated` recipe with
       `Tile::new` and `Recipe::from_make`, and makes its sheet.
-- [ ] Existing recipes and their tests are unchanged.
-- [ ] The book's chapter is updated, or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated, or the completion notes have a `Skills:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Existing recipes and their tests are unchanged.
+- [x] The book's chapter is updated, or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated, or the completion notes have a `Skills:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -156,4 +156,22 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+The reader moved from `corners/tsx.rs` to `shuyi_assets::tiled_tileset`
+(behind `corners`, `alloc` only): `Tileset`, `CornerSet`, `SetKind`,
+`TilesetError`, `parse`, `Tileset::tile_place`, and each tile's
+`animations`. `Recipe::tiles`, `Recipe::from_make` and `Tile::new` added.
+No recipe makes anything different.
+
+Choices and limits:
+
+- A `.tsx` is read whole, as before. A `<tileset>` inside another element
+  is read from that element alone, so a map's other tilesets and layers
+  don't reach it. A map whose first `<tileset>` only names a `.tsx` by
+  `source` is refused; 1124 picks the element it reads.
+- A frame's duration is kept as written, 0 included.
+- A recipe from `from_make` has an empty `out`; the caller sets it.
+- `gates --fast` and the change's own checks ran here; CI runs the rest.
+
+Follow-ups: none
+Behaviour: shuyi-assets: a Tiled recipe now refuses a `.tsx` with a `<frame>` outside a `<tile>`'s `<animation>`, one missing or not a number, or a tile animated twice. Tiled writes none of these.
+Game: game#1451

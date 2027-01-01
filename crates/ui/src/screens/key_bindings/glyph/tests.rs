@@ -72,6 +72,7 @@ fn view(side: Side) -> KeyBindingsView {
             .collect(),
     };
     KeyBindingsView {
+        back: None,
         title: "Key bindings".to_owned(),
         switch: Some(SwitchView {
             keyboard: "Keyboard · Left-handed".to_owned(),
@@ -798,6 +799,14 @@ fn a_focused_action_below_the_panel_is_scrolled_into_view() {
     assert_eq!(buf.get(SLOTS_X, LAST_ROW).unwrap().bg, bar);
 }
 
+/// The hit at the pixel `(x, y)` of `buf`, the frame that open choices
+/// record round their box ([`Hit::OUTSIDE`]) left out.
+fn under_the_outside(buf: &GlyphBuffer, (x, y): (i32, i32)) -> Option<(WidgetKey, Option<u32>)> {
+    let mut hits = buf.hits().iter().rev();
+    let hit = hits.find(|h| h.item != Hit::OUTSIDE && h.rect.contains(x, y))?;
+    Some((hit.widget, hit.item()))
+}
+
 /// Each slot, Restore defaults, the switch's two sides and the choices'
 /// lines are hit areas.
 #[test]
@@ -812,10 +821,7 @@ fn the_slots_the_switch_restore_and_the_choices_are_hit_areas() {
     });
     let buf = painted(&c, &v);
     let (cw, ch) = PC.cell_px();
-    let at = |x: i32, y: i32| {
-        let hit = buf.hit_at(x * cw + cw / 2, y * ch + ch / 2)?;
-        Some((hit.widget, hit.item()))
-    };
+    let at = |x: i32, y: i32| under_the_outside(&buf, (x * cw + cw / 2, y * ch + ch / 2));
     let table = |row, col| Some((WidgetKey::default(), Some(grid_item(row, col))));
     let n = v.rows().count();
     let info = v.rows().position(|r| r.action == Action::Info).unwrap();
@@ -826,6 +832,13 @@ fn the_slots_the_switch_restore_and_the_choices_are_hit_areas() {
     assert_eq!(at(slot_x(1) + 3, y), table(info, 1));
     assert_eq!(at(slot_x(2), y), table(info, 2));
     assert_eq!(at(LABEL_X, y), None, "the label is no slot");
+    // While the choices are open, a click there, or on another slot, is
+    // one outside them.
+    for x in [LABEL_X, slot_x(0)] {
+        let hit = buf.hit_at(x * cw + cw / 2, y * ch + ch / 2);
+        let hit = hit.map(|h| (h.widget, h.item));
+        assert_eq!(hit, Some((CHOICES_WIDGET, Hit::OUTSIDE)));
+    }
     assert_eq!(
         at(slot_x(1), y + 1),
         Some((CHOICES_WIDGET, None)),
@@ -862,10 +875,7 @@ fn the_hit_areas_end_at_the_borders() {
     });
     let buf = painted(&context, &shown);
     let (cw, ch) = PC.cell_px();
-    let at = |x: i32, y: i32| {
-        let hit = buf.hit_at(x * cw + cw / 2, y * ch + ch / 2)?;
-        Some((hit.widget, hit.item()))
-    };
+    let at = |x: i32, y: i32| under_the_outside(&buf, (x * cw + cw / 2, y * ch + ch / 2));
     let table = |row, col| Some((WidgetKey::default(), Some(grid_item(row, col))));
     let rows = shown.rows().count();
     // Restore defaults: from the cell after the panel's left border to
@@ -885,7 +895,8 @@ fn the_hit_areas_end_at_the_borders() {
     assert_eq!(at(LABEL_X + name + 1, SWITCH_Y), None);
     // A choice: from the cell after the box's left border to the one
     // before its right border, which are the box's own.
-    let area = buf.hits().iter().find(|h| h.widget == CHOICES_WIDGET);
+    let is_box = |h: &&Hit| h.widget == CHOICES_WIDGET && h.item == Hit::AREA;
+    let area = buf.hits().iter().find(is_box);
     let area = area.unwrap_or_else(|| panic!("no choices")).rect;
     let (x, y) = (area.x / cw, area.y / ch + 1);
     assert_eq!(at(x, y), Some((CHOICES_WIDGET, None)), "the left border");

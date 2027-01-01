@@ -26,7 +26,7 @@
 //! since a clip started, and sets of them over a picture ([`anim`]). With the `sfx` feature, sound
 //! effects written as a few numbers (`sfx`); with the `corners` feature, a
 //! terrain's corner pictures made from its one tile or cut from a bought
-//! kit, for a tool (`corners`); with the `parts` feature, part sets, pictures made of
+//! kit, and a Tiled tileset read (`tiled_tileset`), for a tool (`corners`); with the `parts` feature, part sets, pictures made of
 //! grey-keyed parts and a look rolled from a seed (`parts`); with the
 //! `json` and `csv` features, a game's own tables in JSON (`json`) and
 //! CSV (`csv`), beside RON; with the `workbook` feature, one sheet of an
@@ -121,6 +121,8 @@ pub mod sheet;
 pub mod table;
 pub mod target;
 pub mod text;
+#[cfg(feature = "corners")]
+pub mod tiled_tileset;
 pub mod tileset;
 pub mod tip;
 pub mod voice;

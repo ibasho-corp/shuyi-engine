@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3202 — A sprite-test debug screen
@@ -98,17 +98,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `shuyi_ui::debug::{SpriteTestScreen, SpriteTestView}` exist and
+- [x] `shuyi_ui::debug::{SpriteTestScreen, SpriteTestView}` exist and
       `debug::glyph::paint_sprite_test` paints the view.
-- [ ] On a console of 8 × 16-pixel cells the 16 × 16 card gives the
+- [x] On a console of 8 × 16-pixel cells the 16 × 16 card gives the
       nine sprites of the game's test
       `shows_the_card_in_every_way_a_sprite_can_be_drawn` (dests from
       `16,48 16x16` to `176,208 80x80`; the cut shot's two clips
       `176,208 80x32` and `176,240 40x48`).
-- [ ] Without a card the screen prints `missing` and adds no item.
-- [ ] Cancel pops with the cancel sound; nothing else does anything.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Without a card the screen prints `missing` and adds no item.
+- [x] Cancel pops with the cancel sound; nothing else does anything.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -119,5 +119,35 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_ui::debug::SpriteTestScreen` shows the picture it is given in
+eight shots (nine sprite items, as the box cuts the last in two).
+`SpriteTestView` holds the shots (`debug::sprite_test::SpriteShot`), the
+panel, the lines over the glyphs and the text box, so a game's own skin
+needs nothing else. `debug::glyph::paint_sprite_test` draws it.
+
+Deviations:
+- `view` takes `ctx` beside the `ConsoleSpec`: the help line names
+  Cancel's key.
+- The top-right quarter is rounded up, so a picture one pixel across
+  shows it, and never reaches past the picture.
+
+For the game's look: the layout needs a console at least 82 cells wide
+for the whole "under the glyphs" label (cells 66 to 81, as the game had
+it). Like the scene camera, it has no Back mark: a player with a pointer
+alone can't leave it. How it looks on a real window, the web build or a
+console was not looked at: no window was opened.
+
+Met with #1247 (4134): its ADR-0294 gives a Back mark to every engine
+screen Cancel leaves, and lists them in
+`crates/ui/src/screens/back/tests.rs`. Its diff leaves the debug screens
+out, so whoever lands second has nothing to merge, and need only say
+whether debug screens take the mark. #1252 (2579) checks
+`crates/ui/src/screens` only; this screen's `draw` calls `view`, then its
+skin. #1267 (4626) changes `crates/app` only.
+
+Follow-ups: none
+Game: game#1212 deletes the game's own screen and moves the pin.
+Book: none, a debug screen a game adds to its debug menu; the book has no
+chapter on the debug tools' screens, and rustdoc says how to use it.
+Skills: none, no skill names a debug screen.
+Coordinated: no peers told (the conductor's instruction)
