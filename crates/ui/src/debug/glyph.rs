@@ -1,6 +1,6 @@
 //! The glyph look of the debug screens: the debug menu ([`paint`]), the
 //! glyph sampler ([`sampler`]), the scene camera (`paint_camera`, with
-//! the `cinematic` feature), the Debug key's hint ([`paint_hint`]), the debug view's screen
+//! the `cinematic` feature), the sprite test ([`paint_sprite_test`]), the Debug key's hint ([`paint_hint`]), the debug view's screen
 //! ([`paint_view`]) and its gizmos over the frame ([`paint_gizmos`]).
 
 #[cfg(feature = "cinematic")]
@@ -9,6 +9,7 @@ use alloc::rc::Rc;
 #[cfg(feature = "cinematic")]
 use super::camera::SceneCameraView;
 use super::gizmo::{Gizmo, Gizmos};
+use super::sprite_test::SpriteTestView;
 use super::view::DebugViewView;
 use super::{DebugMenuView, SamplePanels};
 use crate::ctx::{Ctx, GameData};
@@ -17,9 +18,7 @@ use crate::frame::console::ConsoleSpec;
 #[cfg(feature = "cinematic")]
 use crate::frame::draw::PanelLook;
 use crate::frame::gizmo::{GizmoItem, GizmoShape, LabelText};
-#[cfg(feature = "cinematic")]
-use crate::frame::glyph_buffer::BoxStyle;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::prelude::*;
 use crate::screens::{center_x, print_centered, print_centered_styled};
 use crate::text::StyledText;
@@ -161,6 +160,49 @@ pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBu
     buf.panel(text_box, &look, None);
     for (row, line) in (text_box.y + 1..).zip(&view.box_text) {
         buf.print(text_box.x + 2, row, line, text, panel);
+    }
+}
+
+/// Left column of the sprite test's title and help line.
+const SPRITE_LEFT: i32 = 2;
+
+/// Paints the sprite test's `view` over the whole of `buf`: the title and
+/// the help line; then what is missing, or each shot with its label, the
+/// see-through one over a panel, the lines over the one under the glyphs,
+/// and the text box, drawn after every sprite, so it cuts the last one.
+pub fn paint_sprite_test(palette: &Palette, view: &SpriteTestView, buf: &mut GlyphBuffer) {
+    let c = |e| palette.engine(e);
+    let (black, text, dim, panel) = (
+        c(EngineColor::Background),
+        c(EngineColor::Text),
+        c(EngineColor::TextDim),
+        c(EngineColor::Panel),
+    );
+    buf.fill_rect(buf.bounds(), Cell::new(' ', text, black));
+    let hi = c(EngineColor::Highlight);
+    buf.print(SPRITE_LEFT, 0, &view.title, hi, black);
+    let bottom = i32::from(buf.height()) - 1;
+    let colors = palette.text_colors_on(dim, black);
+    buf.print_styled(SPRITE_LEFT, bottom, &view.help, colors);
+    if let Some(missing) = &view.missing {
+        buf.print(SPRITE_LEFT, 2, missing, text, black);
+        return;
+    }
+    buf.fill_rect(view.panel, Cell::new(' ', text, panel));
+    buf.draw_box(view.panel, BoxStyle::Single, c(EngineColor::Border), panel);
+    for shot in &view.shots {
+        buf.print(shot.at.0, shot.at.1, &shot.label, dim, black);
+        buf.add_sprite(shot.sprite);
+    }
+    let (x, y) = view.over_at;
+    for (row, line) in (y..).zip(&view.over_text) {
+        buf.print_fg(x, row, line, black);
+    }
+    buf.fill_rect(view.text_box, Cell::new(' ', text, panel));
+    let focus = c(EngineColor::Focus);
+    buf.draw_box(view.text_box, BoxStyle::Double, focus, panel);
+    for (row, line) in (view.text_box.y + 1..).zip(&view.box_text) {
+        buf.print(view.text_box.x + 2, row, line, text, panel);
     }
 }
 

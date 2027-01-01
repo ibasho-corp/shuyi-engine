@@ -33,7 +33,7 @@ types.
 
 **One reader of Tiled's files.** ADR-0004 §2 chose the `tiled` crate for
 maps, and this ticket reverses that choice. 3807 makes the engine's own
-tag reader (`crates/assets/src/corners/tsx.rs`) the one reader of every
+tag reader (`crates/assets/src/tiled_tileset.rs`) the one reader of every
 tileset, embedded ones too. With the crate beside it, each `<tileset>`
 would be parsed twice, with a test that the two agree. The crate also
 needs `std`, and hands places over as `f32`, which this ticket would
@@ -71,7 +71,7 @@ None.
   limit and a property test that random bytes never panic it. Its
   fixtures are made with Tiled. It is behind a feature `tiled` of
   `shuyi-assets`, off by default, as 2203's formats are.
-- **The reader.** Move `tsx.rs`'s tag reader into a private module that
+- **The reader.** Move `tiled_tileset.rs`'s tag reader into a private module that
   `shuyi_assets::tiled_tileset` (3807) and the map importer share, and
   make it give a stream of events: a start tag with its attributes and
   line, text (unescaped, `CDATA` too), and an end. `tags()` stays, over

@@ -101,6 +101,11 @@
             why: "a game's own tables of rows keyed by id, named by their module where the game loads its data, as the assets chapter shows",
         ),
         (
+            path: "shuyi::assets::tiled_tileset",
+            in: ["site/content/learn/book/frame-and-skins.md", "skills/shuyi-import-art"],
+            why: "a tool's read of a Tiled tileset, behind the assets' `corners` feature, named by its module where the corner recipes are told",
+        ),
+        (
             path: "shuyi::assets::json",
             why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
@@ -225,8 +230,8 @@
         ),
         (
             path: "shuyi::ui::dialogue",
-            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
-            why: "the dialogue player, its text box and its preview, named by their module where a game talks",
+            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/snippets/src/screens.rs", "site/snippets/src/talk.rs", "site/content/learn/book/games-and-screens.md", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
+            why: "the dialogue player, its text box, its log, its auto mode and its preview, named by their module where a game talks",
         ),
         (
             path: "shuyi::assets::sequence",
@@ -585,8 +590,8 @@
         ),
         (
             path: "shuyi::ui::platform_facts::ScreenColor",
-            in: ["examples/hello-grid/src/tools.rs"],
-            why: "whether a screen has colours, which the example's Harness on a black and white target sets as that target's backend does: a game's screens ask `ctx.widget_look()`",
+            in: ["examples/hello-grid/src/tools.rs", "site/snippets/src/frame.rs"],
+            why: "whether a screen has colours, which the example's Harness on a black and white target, and a test of a panel in either look, set as that target's backend does: a game's screens ask `ctx.widget_look()`",
         ),
         (
             path: "shuyi::ui::PlatformFacts",

@@ -4,7 +4,8 @@
 //! records the rows' hit areas for the pointer) centered under it, and the
 //! help line on the last row. A menu taller than the rows left between the
 //! title and the help scrolls, keeping the focus in view, so a Playdate's
-//! 15 rows show a long list too. A [`layout`] places the three. Everything
+//! 15 rows show a long list too. The Back mark is in the top left corner
+//! ([`paint_back_mark`]). A [`layout`] places the three. Everything
 //! about the look lives here;
 //! nothing here decides what the screen shows. Another look is another
 //! `paint` of the same view.
@@ -12,10 +13,11 @@
 use super::view::LevelSelectView;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::EngineColor;
+use crate::frame::draw::PanelKind;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::layout::{Align, Edges, Layout, Length, Node, NodeKey, Style, layout};
 use crate::prelude::*;
-use crate::screens::{line_node, print_in, print_in_styled};
+use crate::screens::{line_node, paint_back_mark, print_in, print_in_styled};
 use crate::widgets::list::{Scroll, window_for};
 use crate::widgets::menu::glyph as menu;
 use crate::widgets::{MenuView, Size};
@@ -72,6 +74,10 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LevelSelectView, buf: &mut GlyphB
     // The rows the items may take: the menu's, less its box's border.
     let room = usize::try_from(at.h - 2).unwrap_or(0).max(1);
     menu::paint(ctx, &fit(&view.menu, room), buf, at.x, at.y);
+    if let Some(back) = &view.back {
+        let on = (PanelKind::Menu, bg);
+        paint_back_mark(ctx, back, buf, (0, 0), on, &ctx.widget_look());
+    }
     let dim = ctx.palette.text_colors_on(c(EngineColor::TextDim), bg);
     print_in_styled(buf, places.rect(HELP), &view.help, dim);
 }

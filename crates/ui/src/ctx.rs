@@ -1292,6 +1292,24 @@ impl<G: GameData> Ctx<G> {
         lang.text(self.effective_lang(), key)
     }
 
+    /// The engine's text `key`, or `mark` in a game whose source text
+    /// lacks it: a control added to a screen that games already ship shows
+    /// a glyph there until the game adds the text.
+    pub(crate) fn text_or<'a>(&'a self, key: &'a str, mark: &'a str) -> &'a str {
+        if self.game.lang().has(key) {
+            self.text(key)
+        } else {
+            mark
+        }
+    }
+
+    /// Whether a click or a tap can reach a screen: the platform has a
+    /// pointer or a touch screen, and the game takes them
+    /// ([`GameData::takes_pointer`]).
+    pub(crate) fn pointer_reaches(&self) -> bool {
+        (self.platform.pointer || self.platform.touch) && self.game.takes_pointer()
+    }
+
     /// [`text`](Self::text) with its placeholders filled in: each `{name}`
     /// that `args` names by its value, and each that names a key (an
     /// action's name, [`GameData::key_text`]) by the key the player has

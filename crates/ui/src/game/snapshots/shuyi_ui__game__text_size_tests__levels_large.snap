@@ -2,7 +2,7 @@
 source: crates/ui/src/game/text_size_tests.rs
 expression: levels
 ---
-                                        
+ ◄ Back                                 
                  Levels                 
                                         
               ┌──────────┐              
@@ -23,31 +23,32 @@ expression: levels
                                         
     arrows move · f choose · d back     
 --- colours ---
+abbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaccccccaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaabbbbbbaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaddddddddddddaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadeeeeeeeeeedaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaadffffffffffdaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaddddddddddgdaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaccccccccccccaaaaaaaaaaaaaa
-aaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaccccccccccfcaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaagggggggggggggggggggggggggggggggaaaaa
+aaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaaaaa
 --- legend ---
 a = fg:background bg:background
-b = fg:highlight bg:background
-c = fg:border bg:panel
-d = fg:panel bg:focus
-e = fg:text_dim bg:panel
-f = fg:text bg:panel
-g = fg:text_dim bg:background
+b = fg:text bg:background
+c = fg:highlight bg:background
+d = fg:border bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:panel
+g = fg:text bg:panel
+h = fg:text_dim bg:background

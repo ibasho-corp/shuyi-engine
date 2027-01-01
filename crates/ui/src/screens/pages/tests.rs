@@ -806,3 +806,12 @@ fn every_method_passed_on_reaches_the_page() {
     assert_eq!(*log.borrow(), ["a uncovered with a result"]);
     assert_eq!((host.name(), host.is_overlay()), ("page_host", false));
 }
+
+/// The keys a host puts round its pages are the last ones, clear of those
+/// the screens count from 0, and each its own.
+#[test]
+fn the_hosts_widget_keys_are_the_last_ones_and_each_its_own() {
+    let keys = [HOST_BACK_WIDGET, crate::screens::BACK_WIDGET, NAV_WIDGET];
+    let last = [u16::MAX - 2, u16::MAX - 1, u16::MAX];
+    assert_eq!(keys.map(|key| key.0), last);
+}
