@@ -37,6 +37,10 @@ use shuyi_alloc_count::{CountingAlloc, Tagged, tags};
 static COUNTING: CountingAlloc<System, Tagged> = CountingAlloc::with_tags(System);
 /// Every count in words the process shares.
 static SHARED: Shared<true, true, true> = Shared::new();
+/// [`SHARED`] with plain loads and stores for its atomic changes: the same
+/// counts at a price that doesn't follow an atomic change's. Right on one
+/// thread only.
+static PLAIN: Shared<true, true, true, true> = Shared::new();
 /// [`SHARED`] without the peaks.
 static NO_PEAK: Shared<true, false, true> = Shared::new();
 /// [`SHARED`] without the counts by tag.
@@ -46,6 +50,15 @@ static TOTALS: Shared<true, false, false> = Shared::new();
 /// Each block's header and nothing counted: what a counter that is off
 /// would still cost.
 static HEADER: Shared<false, false, false> = Shared::new();
+
+/// The counter with one word that all threads share.
+static ONE_WORD: OneWord = OneWord {
+    counter: CountingAlloc::with_tags(System),
+    calls: Alone(AtomicUsize::new(0)),
+};
+/// The counter around the counter: each call counted twice.
+static TWICE: CountingAlloc<CountingAlloc<System, Tagged>, Tagged> =
+    CountingAlloc::with_tags(CountingAlloc::with_tags(System));
 
 std::thread_local! {
     /// What a thread kept before ADR-0263: its tag, and its own calls.
@@ -61,7 +74,7 @@ fn count(calls: &'static LocalKey<Cell<u32>>) {
 /// The counter as it was before ADR-0263: each count one atomic word the
 /// whole process shares, and a header in front of each block. `COUNT`
 /// counts at all, `PEAK` the peaks too, and `TAGS` by tag too.
-struct Shared<const COUNT: bool, const PEAK: bool, const TAGS: bool> {
+struct Shared<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool = false> {
     calls: AtomicUsize,
     live: AtomicUsize,
     peak: AtomicUsize,
@@ -69,7 +82,9 @@ struct Shared<const COUNT: bool, const PEAK: bool, const TAGS: bool> {
     tags: [[AtomicUsize; 4]; 256],
 }
 
-impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> Shared<COUNT, PEAK, TAGS> {
+impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool>
+    Shared<COUNT, PEAK, TAGS, PLAIN>
+{
     const fn new() -> Self {
         Self {
             calls: AtomicUsize::new(0),
@@ -88,31 +103,84 @@ impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> Shared<COUNT, PEAK, 
         }
     }
 
+    /// `word` with `more` added (wrapping, so a subtraction too), as it was.
+    fn add(word: &AtomicUsize, more: usize) -> usize {
+        if PLAIN {
+            let was = word.load(Relaxed);
+            word.store(was.wrapping_add(more), Relaxed);
+            was
+        } else {
+            word.fetch_add(more, Relaxed)
+        }
+    }
+
+    fn raise(peak: &AtomicUsize, live: usize) {
+        if PLAIN {
+            if live > peak.load(Relaxed) {
+                peak.store(live, Relaxed);
+            }
+        } else {
+            peak.fetch_max(live, Relaxed);
+        }
+    }
+
     fn grew(&self, more: usize) {
-        let live = self.live.fetch_add(more, Relaxed).wrapping_add(more);
+        let live = Self::add(&self.live, more).wrapping_add(more);
         if PEAK {
-            self.peak.fetch_max(live, Relaxed);
+            Self::raise(&self.peak, live);
         }
     }
 
     fn tag_added(&self, tag: u16, size: usize) {
         if TAGS {
             let [live, blocks, allocated, peak] = &self.tags[usize::from(tag.min(255))];
-            let now = live.fetch_add(size, Relaxed).wrapping_add(size);
+            let now = Self::add(live, size).wrapping_add(size);
             if PEAK {
-                peak.fetch_max(now, Relaxed);
+                Self::raise(peak, now);
             }
-            blocks.fetch_add(1, Relaxed);
-            allocated.fetch_add(size, Relaxed);
+            Self::add(blocks, 1);
+            Self::add(allocated, size);
         }
     }
 
     fn tag_removed(&self, tag: u16, size: usize) {
         if TAGS {
             let [live, blocks, ..] = &self.tags[usize::from(tag.min(255))];
-            live.fetch_sub(size, Relaxed);
-            blocks.fetch_sub(1, Relaxed);
+            Self::add(live, size.wrapping_neg());
+            Self::add(blocks, 1usize.wrapping_neg());
         }
+    }
+}
+
+/// The counter broken on purpose: one word more, which each call changes
+/// and all threads share.
+struct OneWord {
+    counter: CountingAlloc<System, Tagged>,
+    calls: Alone,
+}
+
+/// A word on cache lines of its own.
+#[repr(align(128))]
+struct Alone(AtomicUsize);
+
+// SAFETY: each call is the counter's own, unchanged.
+unsafe impl GlobalAlloc for OneWord {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        self.calls.0.fetch_add(1, Relaxed);
+        // SAFETY: the caller's own guarantees.
+        unsafe { self.counter.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        self.calls.0.fetch_add(1, Relaxed);
+        // SAFETY: as `alloc`'s.
+        unsafe { self.counter.dealloc(block, layout) }
+    }
+
+    unsafe fn realloc(&self, block: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        self.calls.0.fetch_add(1, Relaxed);
+        // SAFETY: as `alloc`'s.
+        unsafe { self.counter.realloc(block, layout, new_size) }
     }
 }
 
@@ -123,8 +191,8 @@ fn with_header(layout: Layout) -> Layout {
 
 // SAFETY: every block is `System`'s, 8 bytes after its start, for a layout
 // 8 bytes bigger (`with_header`), and goes back the same way.
-unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
-    for Shared<COUNT, PEAK, TAGS>
+unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool> GlobalAlloc
+    for Shared<COUNT, PEAK, TAGS, PLAIN>
 {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: a size above zero.
@@ -140,7 +208,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
         };
         if COUNT {
             count(&ALLOCS);
-            self.calls.fetch_add(1, Relaxed);
+            Self::add(&self.calls, 1);
             self.grew(layout.size());
             self.tag_added(tag, layout.size());
         }
@@ -160,7 +228,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
         };
         if COUNT {
             count(&FREES);
-            self.live.fetch_sub(layout.size(), Relaxed);
+            Self::add(&self.live, layout.size().wrapping_neg());
             self.tag_removed(tag, layout.size());
         }
     }
@@ -186,7 +254,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
         };
         if COUNT {
             count(&ALLOCS);
-            self.calls.fetch_add(1, Relaxed);
+            Self::add(&self.calls, 1);
             self.grew(new_size - layout.size());
             self.tag_removed(old_tag, layout.size());
             self.tag_added(tag, new_size);
@@ -395,10 +463,13 @@ fn cpu_time() -> Duration {
 type Entry = (&'static str, &'static (dyn GlobalAlloc + Sync));
 
 /// The allocators always measured, the system's alone first.
-const MAIN: [Entry; 3] = [
+const MAIN: [Entry; 6] = [
     ("system alone", &System),
     ("shared words", &SHARED),
+    ("plain words", &PLAIN),
     ("counting", &COUNTING),
+    ("one word shared", &ONE_WORD),
+    ("counting twice", &TWICE),
 ];
 /// [`SHARED`]'s parts, with `--parts`.
 const PARTS: [Entry; 4] = [
@@ -496,6 +567,28 @@ fn over_budget(rows: &[Row]) -> Vec<String> {
         .collect()
 }
 
+/// The processor's own name for itself.
+#[cfg(target_arch = "x86_64")]
+fn processor() -> String {
+    use std::arch::x86_64::__cpuid;
+    if __cpuid(0x8000_0000).eax < 0x8000_0004 {
+        return "unknown".to_owned();
+    }
+    let words = (0x8000_0002..=0x8000_0004).map(__cpuid);
+    let name: Vec<u8> = words
+        .flat_map(|four| [four.eax, four.ebx, four.ecx, four.edx])
+        .flat_map(u32::to_le_bytes)
+        .take_while(|&byte| byte != 0)
+        .collect();
+    String::from_utf8_lossy(&name).trim().to_owned()
+}
+
+/// Its kind alone, where no instruction gives the name.
+#[cfg(not(target_arch = "x86_64"))]
+fn processor() -> &'static str {
+    std::env::consts::ARCH
+}
+
 fn main() -> ExitCode {
     let asked = |flag: &str| std::env::args().any(|a| a == flag);
     // `cargo bench` says so; `cargo test --all-targets` runs this once,
@@ -505,12 +598,17 @@ fn main() -> ExitCode {
     } else {
         (2_000, 1)
     };
+    println!("processor: {}", processor());
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let mut entries = MAIN.to_vec();
     if asked("--parts") {
         entries.extend(PARTS);
     }
-    let mut counts = vec![1, 4, cores];
+    let mut counts = if asked("--alone") {
+        vec![1]
+    } else {
+        vec![1, 4, cores]
+    };
     counts.sort_unstable();
     counts.dedup();
     println!("{cores} cores; nanoseconds for each call, {repeats} runs of each, in turn");

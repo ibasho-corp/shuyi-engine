@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -164,3 +164,10 @@ or high 1-thread run can't move (a floor, or a bound in nanoseconds).
 *(Filled in by the session that completes the ticket: what was done,
 deviations, notes for Nick, a `Guard:` line, and always a `Follow-ups:` line
 naming the tickets it leaves or saying `Follow-ups: none`.)*
+
+## Progress
+
+- Steps 1 to 3 begun: the benchmark has trial allocators (`plain words`,
+  `one word shared`, `counting twice`), and `calibrate.yml` a job
+  `heap-counter` that is taken out before the pull request. Next: the
+  numbers from 20 runs on each system, then the rules.
