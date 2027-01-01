@@ -187,7 +187,7 @@ Deviations:
 - The engine's own `keys.*` are named too when a game's English lacks
   them: naming a key reads them, and a debug build panics there.
 
-Size: 1,222 counted lines, under the 1,500 limit; the collector and the
+Size: 1,408 counted lines, under the 1,500 limit; the collector and the
 draw test each other only together.
 
 Follow-ups: none
