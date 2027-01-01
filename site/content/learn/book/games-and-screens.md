@@ -231,8 +231,8 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-A quiet moment before the next track is the screen's to time: it asks for the next
-track when the moment is over.
+For sound over time, `shuyi::prelude::audio` has `SoundBed` (a loop shared by
+screens), `Rotation` (a music pool's tracks in turn) and `CueQueue` (delayed sounds).
 
 A track can play an intro once and then go round part of itself: its cue in the audio
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
@@ -275,13 +275,11 @@ hasn't started half a second after it was asked for:
 In a test, `h.voice_length(seconds)` gives every clip that length, and `h.wait` steps past
 its end.
 
-A clip is fetched when it is asked for, so on a slow device (a web page, say) a line can be
-dropped as late. A screen tells the platform what is coming. `ctx.preload_voices(lines)`
-names a script's lines in the order they will be said, and the next few are kept loaded.
-`ctx.keep_voices(lines)` names the few short lines that may be said at any moment, in an
-order the player decides (a shopkeeper's barks, a guide's tips): all of them stay loaded
-until the screen names another set, and `ctx.keep_voices(&[])` lets them go. A screen may
-use both; a clip in both is loaded once.
+A clip is fetched when it is asked for, so on a slow device a line can be dropped as late.
+`ctx.preload_voices(lines)` names a script's lines in order, and the next few are kept
+loaded. `ctx.keep_voices(lines)` names the few short lines that may be said at any moment
+(a shopkeeper's barks): all stay loaded until the screen names another set, and
+`ctx.keep_voices(&[])` lets them go.
 
 ## Text by key
 
@@ -299,28 +297,42 @@ called its **text key**:
 
 `ctx.text("title.name")` is a key's text. `ctx.text_with(key, args)` fills its
 placeholders: each `{name}` that `args` names, as in `&[("seeds", &seeds)]`, and each
-action's name, as `{Confirm}`, with the player's own key for it. In a `grid` game,
-`cargo shuyi lint` finds text written in code (a `blank` game's `shuyi.ron` has no
-`check_text` yet, and `lint` says so). The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join`
-and `layout.arrows` are words the engine's own screens and help lines ask the game for.
+action's name, as `{Confirm}`, with the player's own key. `cargo shuyi lint`
+finds text written in code, once `shuyi.ron` has a `check_text` (a `grid` game's has).
+The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join` and `layout.arrows` are words
+the engine's screens and help lines ask for.
 
-A value stays what it is until the text is shown: a number is a number, so a text that
-chooses its words by one ([chapter 3](@/learn/book/assets-and-formats.md)) picks the
-right form. With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
+A text can choose its words by a number ([chapter 3](@/learn/book/assets-and-formats.md)).
+With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
 `ctx.text_with("seeds.left", &[("n", &seeds)])` says "1 seed left" or "3 seeds left", and
-so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. Numbers and text
-go in as they are; a value of a type of your own goes in as `value.to_string()`. Every
-text may also choose by `device`, the kind of controller the player pressed last
-(`keyboard`, `xbox`, `playdate`…), and by `target`, where the game runs:
-`{device, select, playdate {Turn the crank} other {Hold to water}}`. Text you already
-have, such as a tip's, is filled the same way by `ctx.fill_text(text, lang, args)`, with
-`lang` the language it is written in.
+so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. A value of your
+own type goes in as `value.to_string()`. Every text may also choose by `device`, what the
+player pressed last (`keyboard`, `xbox`, `playdate`…), and by `target`, where the game
+runs. Text you already have, such as a tip's, is filled by `ctx.fill_text(text, lang,
+args)`, `lang` its language.
 
 {% newcomer(to="rust", topic="a tuple and `&[]`") %}
 `&[("seeds", &seeds)]` lends a list of pairs. `("seeds", &seeds)` is a
 **tuple**, values side by side: the placeholder's name, and what to put there. `&[]`
 lends an empty list, for a line with only actions to fill in.
 {% end %}
+
+## Add a language
+
+A folder in `files/lang/`, named by the language's tag, adds a language with no code
+changed. `files/lang/ja/lang.ron` is `(name: "日本語", made_by: Machine)`, and
+`files/lang/ja/ui.ron` lists each key with the English it was made from:
+
+```ron
+[
+    (key: "title.name", source: "Moon", text: "月"),
+]
+```
+
+The game starts in the player's system language if it has it; `OptionRow::language()` lets
+them pick. `cargo shuyi check` fails on a broken line and on a letter the font lacks, and
+`cargo shuyi lang-status ja` lists the texts missing or stale, which show in English. A
+game not written in English says so with `BasicGame::written_in`.
 
 ## Every screen, on a list
 
@@ -331,7 +343,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look for it in the engine: options, key rebinding, the layout
-picker and player profiles in `shuyi::ui::screens`; a menu, a list's focus, `Ask`,
+picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `Ask`,
 `Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
@@ -616,8 +628,8 @@ starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window
 console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
 player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
 fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
-seconds, at once in fullscreen, and returns as it moves or clicks. The API docs of
-`shuyi_ui` and `shuyi_app` have the details.
+seconds, at once in fullscreen, and returns as it moves or clicks. More: the API docs
+of `shuyi_ui` and `shuyi_app`.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

@@ -16,6 +16,7 @@ use shuyi_assets::lang::Lang;
 use shuyi_assets::names::Names;
 use shuyi_assets::pack::Bake;
 use shuyi_assets::palette::PaletteDef;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::KeymapDef;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi_ui::toy::Action;
@@ -294,6 +295,8 @@ pub struct Fake {
     /// target's, and a title screen that declares nothing), or why they
     /// don't load; `None`: it doesn't offer them.
     pub controls: Option<Result<(), String>>,
+    /// The scale its game draws; `None`: it doesn't offer it.
+    pub scale: Option<ScaleMode>,
     /// Whether the game whose controls it offers takes no controller
     /// (`GameData::takes_controller` is `false`); it takes one by default.
     pub no_controller: bool,
@@ -337,6 +340,7 @@ impl Default for Fake {
             wrote: Arc::new(Mutex::new(Vec::new())),
             sources: Some(SOURCES),
             controls: None,
+            scale: None,
             no_controller: false,
             no_pointer: false,
             one_bit: None,
@@ -654,6 +658,10 @@ impl GameTools for Fake {
             .with_controller(!self.no_controller)
             .with_pointer(!self.no_pointer);
         Some(Ok(Box::new(game)))
+    }
+
+    fn scale(&self) -> Option<ScaleMode> {
+        self.scale
     }
 
     fn one_bit(&self, _target: &str) -> Option<Result<OneBitSkin, String>> {

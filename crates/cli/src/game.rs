@@ -22,6 +22,7 @@ use shuyi_assets::lang::Lang;
 use shuyi_assets::onebit::PatternMapDef;
 use shuyi_assets::pack::Bake;
 use shuyi_assets::palette::PaletteDef;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::fit::Controls;
 
 use shuyi_core::bots::playtest::{
@@ -802,6 +803,15 @@ pub trait GameTools {
     /// checks the display alone and says so. An error (the game's files
     /// don't load) fails the check.
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
+        None
+    }
+
+    /// `check --target`: how the game's frame fills a window until the
+    /// player picks, which each target's `scale` in `shuyi.ron` is compared
+    /// with: its settings' `GameSettings::DEFAULT_SCALE`, or what
+    /// `BasicGame::scale_mode` gives. `None`, the default, doesn't offer
+    /// it: `check --target` then says the scale isn't compared.
+    fn scale(&self) -> Option<ScaleMode> {
         None
     }
 

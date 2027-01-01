@@ -27,6 +27,7 @@ use crate::harness::Harness;
 use crate::headless::ScriptedKeyboard;
 use crate::platform::{Look, Platform};
 
+mod missed;
 mod wall;
 
 /// An empty font and image table: the toy draws neither.
@@ -618,6 +619,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
         proptest::option::of(pacing),
         proptest::option::of(any::<u64>().prop_map(WallTime)),
         proptest::option::of(any::<u64>()),
+        proptest::option::of(any::<u64>()),
         proptest::option::of(any::<String>()),
     )
         .prop_map(
@@ -631,6 +633,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                 voice,
                 pacing,
                 wall,
+                slept,
                 hash,
                 voice_manifest,
             )| {
@@ -645,6 +648,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                     pacing,
                     voice_manifest,
                     wall,
+                    slept,
                     hash,
                 }
             },

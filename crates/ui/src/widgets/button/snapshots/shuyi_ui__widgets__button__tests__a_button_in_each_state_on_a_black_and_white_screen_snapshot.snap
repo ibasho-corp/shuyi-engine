@@ -1,0 +1,23 @@
+---
+source: crates/ui/src/widgets/button/tests.rs
+expression: "states(&WidgetLook::ONE_BIT)"
+---
+ [ Buy ] 
+ ► Buy ◄ 
+ [ Buy ] 
+   Buy   
+ × Buy ] 
+ × Buy ] 
+--- colours ---
+abbbbbbba
+abbbbbbba
+accccccca
+addddddda
+aeeeeeeea
+accccccca
+--- legend ---
+a = fg:text bg:background
+b = fg:text bg:panel
+c = fg:panel bg:focus
+d = fg:panel bg:border
+e = fg:text_dim bg:panel

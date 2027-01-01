@@ -88,7 +88,7 @@ None.
 - Playing Moon Garden on the site, and a playground for it (4404 does it).
 - Making step 1's code from the template (2850 does it).
 - `check_text` in a blank game (4085 does it), and the sentence on a second
-  language (4163 does it).
+  language (4163, done).
 
 **Either order with 4266** (a new game's window is behind a feature, and
 `cargo play` opens it): if 4266 is done, the pages say `cargo play` where

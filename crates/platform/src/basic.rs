@@ -17,9 +17,10 @@ use shuyi_assets::ContentError;
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::format::{Formats, RegisterError};
 use shuyi_assets::keymap::ActionSet;
+use shuyi_assets::lang::{LangPack, SourceLang, pack_files};
 use shuyi_assets::pack::Bake;
 use shuyi_core::Made;
-use shuyi_ui::basic::{BasicData, BasicReload, Own};
+use shuyi_ui::basic::{BasicData, BasicReload, LANG_DIR, Own};
 #[cfg(feature = "dialogue")]
 use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
@@ -91,7 +92,7 @@ pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
 ///     }
 /// }
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -151,6 +152,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     pause_over: Option<&'static str>,
     /// Whether it takes a controller.
     controller: bool,
+    /// The language it is written in.
+    written_in: fn() -> SourceLang,
     /// Whether it takes a pointer.
     pointer: bool,
 }
@@ -211,8 +214,28 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             on_system: None,
             pause_over: None,
             controller: true,
+            written_in: SourceLang::default,
             pointer: true,
         }
+    }
+
+    /// The same game, written in the language `source` gives, English until
+    /// said: its `en.ron` is in that language, and `lang/` holds the others,
+    /// English among them if it has one.
+    ///
+    /// ```
+    /// use shuyi_assets::lang::{LangCode, SourceLang};
+    ///
+    /// // `BasicGame::written_in(french)`
+    /// fn french() -> SourceLang {
+    ///     SourceLang::new(LangCode::new("fr").expect("a tag"), "Français")
+    /// }
+    /// assert_eq!(french().code.as_str(), "fr");
+    /// ```
+    #[must_use]
+    pub fn written_in(mut self, source: fn() -> SourceLang) -> Self {
+        self.written_in = source;
+        self
     }
 
     /// The same game, reading with the formats and import settings `add`
@@ -222,7 +245,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// all in one function. Its data, its bake and its one-bit skin read with
     /// [`format_set`](Self::format_set), so a file of a registered format or
     /// section is read the same everywhere; an error `add` gives is a
-    /// problem of each.
+    /// problem of each. The languages (`en.ron` and `lang/`) are read with
+    /// the engine's own formats, whatever `add` adds.
     ///
     /// Its own part is read by a function that gets the bundle alone
     /// ([`Own`]): one that reads a file of such a format asks the game for
@@ -475,7 +499,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
         let formats = self.format_set()?;
-        let data = BasicData::load_with(self.bundle(), self.console, self.own, formats)?;
+        let source = (self.written_in)();
+        let data = BasicData::load_in(self.bundle(), self.console, self.own, formats, source)?;
         let data = data.scale(self.scale_mode());
         let data = if self.controller {
             data
@@ -565,12 +590,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self.app.pack_stamp()
     }
 
-    /// What a pack of its files bakes ([`BasicData::bake`]), stamped
+    /// What a pack of its files bakes ([`BasicData::bake`], and each
+    /// language pack in [`LANG_DIR`]), stamped
     /// [`pack_stamp`](Self::pack_stamp): what `cargo shuyi bake` and a
     /// release export write, and what its data reads back
     /// ([`format_set`](Self::format_set)).
     pub fn bake(&self) -> Bake {
-        BasicData::<A, T>::bake(self.pack_stamp())
+        let bake = BasicData::<A, T>::bake(self.pack_stamp());
+        pack_files(&self.bundle(), LANG_DIR)
+            .into_iter()
+            .fold(bake, Bake::asset::<LangPack>)
     }
 
     /// How a backend starts it: a card with its name, then its context on
