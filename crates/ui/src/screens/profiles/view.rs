@@ -5,6 +5,7 @@
 
 use super::{DeleteChoice, RowKind};
 use crate::prelude::*;
+use crate::screens::BackView;
 use crate::screens::options::LeaveChoice;
 use crate::text::StyledText;
 pub use crate::widgets::name_entry::{GridView, TypingView};
@@ -39,6 +40,8 @@ pub struct ProfilesView {
     /// a screen asked to say it
     /// ([`ProfilesScreen::with_place`](super::ProfilesScreen::with_place)).
     pub place: Option<PlaceView>,
+    /// The Back mark, where a click can reach it.
+    pub back: Option<BackView>,
 }
 
 impl ProfilesView {
@@ -58,6 +61,7 @@ impl ProfilesView {
             message: None,
             help: StyledText::default(),
             place: None,
+            back: None,
         }
     }
 
@@ -171,6 +175,7 @@ mod tests {
         assert_eq!(actions, literal);
         let view = ProfilesView::new("Profiles", vec![row.clone()]);
         let literal = ProfilesView {
+            back: None,
             title: "Profiles".to_owned(),
             rows: vec![row],
             current_mark: String::new(),

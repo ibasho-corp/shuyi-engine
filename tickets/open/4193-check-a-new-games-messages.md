@@ -64,16 +64,16 @@ None.
   the key's line (`line_of_key`), as an unknown key name does.
 - `check_key_placeholders`'s doc says both checks.
 - hello-grid's own test goes, since its loader now refuses such a text.
-- **Either order with 4163:** if 4163 is done, its reader of a game's
-  English and packs may already check messages through
-  `english_and_places_from_source`: keep one check there, and don't report
-  a problem twice. If not, nothing to do (4163 keeps this check in its
-  reader).
+- **From 4163 (done):** a short-path game's reader
+  (`shuyi_assets::lang::from_bundle`) already checks its English as
+  messages, each problem at its key's line, and calls
+  `check_key_placeholders` only on English that passed: keep one check
+  there, and don't report a problem twice.
 
 **Out (do not do):**
 - The shape of a key (lowercase letters, digits, `_` and `.`), which only
-  a language folder's reader asks for today. Asking it here would refuse
-  games that load now.
+  a language folder's reader and, from 4163 (done), a short-path game's
+  ask for today. Asking it here would refuse games that load now.
 - Placeholders nothing fills, and plurals given no number (4073 does it).
 
 ## Implementation steps

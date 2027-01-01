@@ -1039,6 +1039,18 @@ pub fn ctx() -> ToyCtx {
     ctx
 }
 
+/// [`ctx`] in English alone, its text without `keys`: a game made before
+/// the engine's screens showed them.
+#[cfg(test)]
+pub(crate) fn ctx_without(keys: &[&str]) -> ToyCtx {
+    let mut ctx = ctx();
+    ctx.game = Toy::default().with_lang(|mut english| {
+        english.retain(|key, _| !keys.contains(&key.as_str()));
+        Lang::new(english, BTreeMap::new())
+    });
+    ctx
+}
+
 /// The toy's context as on a first launch: no layout chosen.
 ///
 /// # Panics

@@ -122,10 +122,9 @@ None.
   `site/content/learn/book/games-and-screens.md`, *The engine's own
   screens and widgets*.
 
-**Either order with 4134:** if 4134 is done, the credits screen paints its
-Back mark (`paint_back_mark`, `BACK_WIDGET`), and a click on it does what
-Cancel does; if not, nothing to do (4134 adds the mark here with the
-others).
+**From 4134 (done, ADR-0294):** the credits screen paints its Back mark
+(a `BackMark`, `paint_back_mark`), a click on it does what Cancel does,
+and it joins the list in `crates/ui/src/screens/back/tests.rs`.
 
 **Either order with 2351:** if 2351 is done, the credits keys' English
 goes in its engine English file; if not, put it in

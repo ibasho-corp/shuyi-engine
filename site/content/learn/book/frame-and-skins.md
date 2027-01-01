@@ -262,7 +262,7 @@ A bought kit has the 15 pictures already, laid out its own way, and a recipe cut
 the same sheet. A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
 corners: `make: Tiled(tsx: "tiles/farm.tsx", terrain: "soil", outside: Some("grass"))`
 takes each mix's tile of soil on grass (`pick: 1` the second, where a mix has more than one),
-from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. A patch of 3 × 3 tiles,
+from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. `shuyi::assets::tiled_tileset::parse` reads their animations. A patch of 3 × 3 tiles,
 the blob's outside corners, edges and middle, with its four inside corners as a hole of 2 × 2
 tiles beside it: `make: Patch(image: "tiles/cliffs.png", origin: (0, 48), size: (16, 16))`
 (`inside: Some([...])`, their four top-lefts, when they are elsewhere). A kit of quarter
@@ -362,7 +362,7 @@ file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part
 
 Cells hold one glyph each, all the same width. A title, a speech
 bubble or a button's label often wants more: letters of their own
-widths, placed anywhere in pixels, with an outline or a shadow. That is
+widths, placed anywhere in pixels. That is
 a **text run**: a string in a *proportional font*, drawn into the frame
 with `GlyphBuffer::add_text`. A `TextStyle` says how, its font and
 colour, its alignment in a width, where it wraps, an outline and a
@@ -373,15 +373,18 @@ shadow:
 A font is named by its **id**, as a picture is by its path. The game
 loads its fonts once into a `FontTable` (chapter 3 says from which
 files) and hands it to its screens with `GameData::fonts`, and a style
-holds the id, never the font. The cell font itself can draw runs too:
-`FontTable::insert_cells` makes it a text font, each glyph its cell.
+holds the id, never the font. `FontTable::insert_cells` makes the cell font a
+text font too.
 
-The run's glyphs go into the frame as sprites, the shadow first, then
-the outline, then the glyphs, so no outline covers a neighbour. With
-an outline page, a glyph's outline is one sprite. The
-frame keeps a record of each run, `texts()`, with what it says, what it
-covers and whether some of it was cut off; the frame's snapshot prints
-it as a line. A test of a run reads that record:
+A title font without accents draws the `é` of `Café` from another after
+`fonts.set_fallbacks(title, &[accents])`. A character none of them has is
+a `?`, listed in the run's `missing` and logged by a debug build.
+
+The run's glyphs go into the frame as sprites: the shadow, the outline,
+then the glyphs, so no outline covers a neighbour. The frame keeps a
+record of each run, `texts()`, with what it says, what it covers and
+whether some was cut off, and its snapshot prints it as a line. A test
+reads that record:
 
 {{ snippet(file="src/frame.rs", anchor="test_text_run") }}
 
