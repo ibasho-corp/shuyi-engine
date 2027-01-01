@@ -7,7 +7,8 @@
 //! volume ([`RowValue::Volume`]), or something Confirm does
 //! ([`RowValue::Action`]). The engine's own settings come as rows ready
 //! made ([`OptionRow::text_speed`], [`OptionRow::fullscreen`],
-//! [`OptionRow::frame_cap`], [`OptionRow::scale`], a volume per sound group
+//! [`OptionRow::frame_cap`], [`OptionRow::scale`],
+//! [`OptionRow::text_size`], a volume per sound group
 //! ([`OptionRow::volumes`]), [`OptionRow::language`], [`OptionRow::theme`],
 //! [`OptionRow::restore_defaults`]). A change of the language shows on
 //! every screen at once, and Discard puts it back.
@@ -44,6 +45,7 @@ pub mod view;
 use crate::prelude::*;
 use crate::text::StyledText;
 use alloc::format;
+use alloc::rc::Rc;
 use core::fmt;
 pub use view::{OptionsView, RowView, ValueView};
 
@@ -547,7 +549,7 @@ impl<G: GameData> OptionRow<G> {
     pub fn theme() -> Self {
         Self::new(
             THEME_ROW,
-            RowValue::names(
+            RowValue::<G>::names(
                 |ctx| {
                     let themes = ctx.game.named_themes();
                     let names = core::iter::once(FIRST_THEME).chain(themes);

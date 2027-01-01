@@ -272,6 +272,7 @@
             in: [
                 "examples/hello-grid",
                 "examples/snake/src/screens.rs",
+                "site/snippets/src/screens.rs",
                 "site/content/learn/book/actions.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
                 "site/content/learn/book/games-and-screens.md",

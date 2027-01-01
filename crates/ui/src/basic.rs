@@ -1,9 +1,10 @@
 //! [`BasicData`]: a ready-made [`GameData`] for a game on the short path
 //! (ADR-0036). It reads the files every such game has from its bundle,
 //! through the format registry ([`BasicData::formats`]): the English
-//! screen text, the keymap, the palette with the engine's colours, the
-//! font atlas, every picture, and, when the bundle has them, the audio
-//! manifest ([`AUDIO_RON`]: the sounds its menus play), the color themes
+//! screen text, its translations when it has any ([`LANG_DIR`]), the
+//! keymap, the palette with the engine's colours, the font atlas, every
+//! picture, and, when the bundle has them, the audio manifest
+//! ([`AUDIO_RON`]: the sounds its menus play), the color themes
 //! ([`THEMES_DIR`]) and the proportional fonts ([`FONTS_DIR`]). A part of
 //! the game's own rides along in [`BasicData::own`], and its settings are
 //! a type of the game's, `()` for none. It has no voices (`()`). A game
@@ -17,9 +18,10 @@
 //! game started over at its first screen for a new own part (ADR-0164).
 
 use crate::prelude::*;
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::fmt::{self, Debug};
 use core::marker::PhantomData;
+use core::panic::AssertUnwindSafe;
 
 use shuyi_assets::ContentError;
 use shuyi_assets::audio::AudioManifest;
@@ -33,7 +35,6 @@ use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon, Layout};
 use shuyi_assets::lang::{self, English, EnglishRon, Lang, LangPack, LangPackRon, SourceLang};
 use shuyi_assets::pack::{Bake, Packed};
 use shuyi_assets::palette::{PaletteDef, PaletteRon, theme_problems};
-use shuyi_assets::ron::Ron;
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::console::ScaleMode;
@@ -357,9 +358,10 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
     /// The data in `bundle`, on `console`, with the game's own part read
     /// by `own`; or every problem of every file at once, each naming its
     /// file. The audio manifest is [`AUDIO_RON`]'s, checked with its sound
-    /// files, or empty if the bundle has none. The themes are
+    /// files, or empty if the bundle has none. Its languages are its
+    /// English and the packs in [`LANG_DIR`]. The themes are
     /// [`THEMES_DIR`]'s and the proportional fonts [`FONTS_DIR`]'s, none
-    /// without the folder.
+    /// without the folder. It reads with [`formats`](Self::formats).
     pub fn load(
         bundle: Bundle,
         console: ConsoleSpec,
@@ -409,7 +411,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         let (themes, read) = recorded(|| read_themes(&formats, &bundle, palette.as_ref()));
         let themes = gather(&mut errors, themes);
         reads.themes = read;
-        let font = gather(&mut errors, formats.load::<FontAtlasDef>(&bundle, FONT_RON));
+        let font = gather(&mut errors, font);
         let audio = if bundle.has(AUDIO_RON) {
             gather(
                 &mut errors,
@@ -434,7 +436,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         let part = gather(&mut errors, part);
         reads.own = read;
         match (
-            english, keymap, palette, themes, font, fonts, images, audio, part,
+            lang, keymap, palette, themes, font, fonts, images, audio, part,
         ) {
             (
                 Some(lang),
@@ -455,6 +457,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
                 fonts,
                 console,
                 controller: true,
+                pointer: true,
                 scale: P::DEFAULT_SCALE,
                 font,
                 images,
@@ -497,18 +500,20 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         self
     }
 
-    /// Reads again each of the English, the keymap, the palette, the
-    /// themes, the proportional fonts and the game's own part a file of which is among `changed` (paths in the
-    /// bundle), with the checks [`load`](Self::load) makes: the English's
-    /// key placeholders, the palette's engine colours ([`formats`](Self::formats)
-    /// refuses a palette that lacks one). The themes are read again with
-    /// the palette too, whose colours they must have, and a file new in
-    /// their folder or the fonts' is read. A good decode
+    /// Reads again each of the languages (the English and every pack, as
+    /// one), the keymap, the palette, the themes, the proportional fonts
+    /// and the game's own part a file of which is among `changed` (paths in
+    /// the bundle), with the checks and the formats of its load: the
+    /// English's key placeholders, the palette's engine colours
+    /// ([`formats`](Self::formats) refuses a palette that lacks one). The
+    /// themes are read again with the palette too, whose colours they must
+    /// have. A file new in [`LANG_DIR`], [`THEMES_DIR`] or [`FONTS_DIR`] is
+    /// read too, so a language joins the game as it runs. A good decode
     /// replaces the value; a failed one keeps the old value and gives its
     /// errors, and reads again the next time one of its files changes.
     /// Each value read again is in the list, in that order, named by its
-    /// file or folder ([`ENGLISH_RON`], [`KEYMAP_RON`], [`PALETTE_RON`],
-    /// [`THEMES_DIR`], [`FONTS_DIR`]), or by
+    /// file or folder ([`ENGLISH_RON`] for all the languages,
+    /// [`KEYMAP_RON`], [`PALETTE_RON`], [`THEMES_DIR`], [`FONTS_DIR`]), or by
     /// [`OWN_PART`]; one no file of which changed is not. The font atlas
     /// and the pictures don't reload here: a changed picture's pixels
     /// redraw on their own, and a new picture (a font's new page) or atlas
@@ -524,9 +529,9 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
             touched(&self.reads.own),
         );
         let mut reloads = Vec::new();
-        let formats = Self::formats();
+        let formats = &self.formats.0;
         let new_in = |dir: &str, is: fn(&Formats, &str, &str) -> bool| {
-            changed.iter().any(|path| is(&formats, dir, path))
+            changed.iter().any(|path| is(formats, dir, path))
         };
         let themes = touched(&self.reads.themes) || new_in(THEMES_DIR, is_in::<PaletteDef>);
         let fonts = touched(&self.reads.fonts) || new_in(FONTS_DIR, is_in::<ProportionalFont>);
@@ -554,14 +559,14 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         }
         // A failed read holds no theme: its files say there are some.
         if themes || (palette && !self.reads.themes.is_empty()) {
-            let decoded = recorded(|| read_themes(&formats, bundle, Some(&self.palette)));
+            let decoded = recorded(|| read_themes(formats, bundle, Some(&self.palette)));
             let reload = reload_with(&mut self.reads.themes, decoded, |themes| {
                 self.themes = themes;
             });
             reloads.push((THEMES_DIR, reload));
         }
         if fonts {
-            let decoded = recorded(|| read_fonts(&formats, bundle, &self.images));
+            let decoded = recorded(|| read_fonts(formats, bundle, &self.images));
             let reload = reload_with(&mut self.reads.fonts, decoded, |fonts| self.fonts = fonts);
             reloads.push((FONTS_DIR, reload));
         }
@@ -580,10 +585,12 @@ type FirstOf<A, T, P> = fn(&mut Ctx<BasicData<A, T, P>>) -> Box<dyn Screen<Basic
 
 /// The module that reloads a game on the short path's own files as they
 /// change on disk (`cargo shuyi run --watch`), with no code of the game's:
-/// its English, keymap, palette, themes, proportional fonts and own part
+/// its languages, keymap, palette, themes, proportional fonts and own part
 /// ([`BasicData::reload`]). It hands the context what reloaded:
 ///
-/// - the English: nothing more, as the next frame shows the new text;
+/// - the languages: the widths of their text, and the one in use, which a
+///   new one may be ([`Ctx::refresh_languages`]); the next frame shows the
+///   new text;
 /// - the palette and the themes: the context's colours ([`Ctx::palette`]),
 ///   of the theme the player picked;
 /// - the proportional fonts: nothing more, as the next frame draws with
@@ -635,10 +642,8 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> Module<Basic
                     KEYMAP_RON => ctx.refresh_keymap(),
                     PALETTE_RON | THEMES_DIR => ctx.refresh_palette(),
                     OWN_PART => ctx.restart(self.first),
-                    // The fonts, looked up as they are drawn with, and the
-                    // English: the screens read the text as they draw,
-                    // and its languages' wide sets can't change (the source
-                    // language is the default one, with no packs).
+                    ENGLISH_RON => ctx.refresh_languages(),
+                    // The fonts: looked up as they are drawn with.
                     _ => {}
                 }
             }
@@ -699,6 +704,12 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameData
     /// ([`BasicData::no_controller`]).
     fn takes_controller(&self) -> bool {
         self.controller
+    }
+
+    /// `true`, unless the game said otherwise
+    /// ([`BasicData::no_pointer`]).
+    fn takes_pointer(&self) -> bool {
+        self.pointer
     }
 
     /// Its settings' ([`GameSettings::DEFAULT_SCALE`]), unless the game said

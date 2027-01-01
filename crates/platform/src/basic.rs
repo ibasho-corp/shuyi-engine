@@ -135,6 +135,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     /// Its private files, read before every other layer, if it has them.
     private: Option<Layer>,
     own: Own<T>,
+    /// What adds its formats, if it has its own.
+    formats: Option<AddFormats>,
     first: First<A, T, P>,
     console: ConsoleSpec,
     screens: Option<Screens<A, T, P>>,
@@ -306,8 +308,11 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     }
 
     /// The same game, doing `policy` without focus ([`Start::background`]):
-    /// until said, its settings' [`GameSettings::BACKGROUND`], which keeps
-    /// it running with its sound unless they say otherwise.
+    /// until said, its settings' [`GameSettings::BACKGROUND`]. `()`'s keeps
+    /// it running with its sound, at no more than 30 frames a second; a type
+    /// of the game's own has no cap there unless it says one. A policy said
+    /// here keeps the cap only if it has one
+    /// ([`Background::with_frame_cap`]).
     ///
     /// [`GameSettings::BACKGROUND`]: shuyi_ui::settings::GameSettings::BACKGROUND
     #[must_use]
@@ -520,7 +525,9 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(why) = self.scale_said_twice() {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
-        let data = BasicData::load(self.bundle(), self.console, self.own)?;
+        let formats = self.format_set()?;
+        let source = (self.written_in)();
+        let data = BasicData::load_in(self.bundle(), self.console, self.own, formats, source)?;
         let data = data.scale(self.scale_mode());
         let data = if self.controller {
             data
@@ -600,7 +607,10 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// release export write, and what its data reads back
     /// ([`format_set`](Self::format_set)).
     pub fn bake(&self) -> Bake {
-        BasicData::<A, T, P>::bake(self.pack_stamp())
+        let bake = BasicData::<A, T, P>::bake(self.pack_stamp());
+        pack_files(&self.bundle(), LANG_DIR)
+            .into_iter()
+            .fold(bake, Bake::asset::<LangPack>)
     }
 
     /// How a backend starts it: a card with its name, then its context on

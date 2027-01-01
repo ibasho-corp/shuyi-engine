@@ -390,7 +390,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A
     /// one-bit target.
     fn one_bit_skin(&self, map: &str) -> Result<OneBitSkin, String> {
         let bundle = self.game.bundle();
-        let formats = BasicData::<A, T, P>::formats();
+        let formats = self.game.format_set().map_err(|e| in_lines(&e))?;
         let palette = formats.load::<PaletteDef>(&bundle, PALETTE_RON);
         let patterns = formats.load::<PatternMapDef>(&bundle, map);
         Ok(OneBitSkin::new(
@@ -609,7 +609,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
         Ok(GameBake::new(
             self.game.bake(),
             self.game.bundle(),
-            BasicData::<A, T, P>::formats(),
+            self.game.format_set().map_err(|e| in_lines(&e))?,
         ))
     }
 }

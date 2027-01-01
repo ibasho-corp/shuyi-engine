@@ -1281,12 +1281,18 @@ The engine's other kinds: `palette::PaletteDef`, `onebit::PatternMapDef`,
 A game on the short path ([ADR-0036](adr/0036-the-short-path-ready-made-parts-beside-the-long-form.md))
 reads its files with `shuyi_ui::basic::BasicData::formats()`: the standard
 formats, the palette with the engine's colours, the font atlas with
-`BASIC_GLYPHS`, its keymap and its English. `BasicData::load` reads
-`en.ron`, `keymap.ron`, `palette.ron`, `font/atlas.ron` (with
-`font/atlas.png` beside it) and every other picture; when they are there,
-`audio.ron`, each palette in `themes/` (a color theme by its file's name,
-with exactly `palette.ron`'s colours) and each proportional font under
-`fonts/` ([ADR-0284](adr/0284-settings-themes-and-fonts-on-the-short-path.md)).
+`BASIC_GLYPHS`, its keymap, its English and its language packs.
+`BasicData::load` reads `en.ron`, every pack in `lang/`, `keymap.ron`,
+`palette.ron`, `font/atlas.ron` (with `font/atlas.png` beside it) and
+every other picture; when they are there, `audio.ron`, each palette in
+`themes/` (a color theme by its file's name, with exactly `palette.ron`'s
+colours) and each proportional font under `fonts/`
+([ADR-0284](adr/0284-settings-themes-and-fonts-on-the-short-path.md)). The
+languages are read together
+(`lang::from_bundle`): the source once, then each pack against it, with
+no limits for dialogue text. `BasicGame::written_in` says the language of
+`en.ron` when it isn't English. `BasicGame::bake` bakes each pack too, and
+a changed or new file in `lang/` reloads as the game runs.
 
 ### Checks after loading
 

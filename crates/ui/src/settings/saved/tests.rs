@@ -95,7 +95,8 @@ fn the_record_has_the_engines_fields_at_its_top_and_the_games_in_game() {
         "(text_speed:Instant,fullscreen:true,volumes:{\"ambience\":30,\"music\":0},\
          voices:false,frame_cap:Fps(144),scale:Some(fit),layout:Some(\"LeftHanded\"),\
          language:Some(\"pt-BR\"),motion:Reduced,shake_strength:40,flashing:false,\
-         theme:Night,named_theme:Some(\"dusk\"),game:(speed:7))"
+          show_frame_rate:true,text_size:2,theme:Night,named_theme:Some(\"dusk\"),\
+          game:(speed:7))"
     );
     // The engine's fields read without the game's types.
     let (engines, _) = Settings::<()>::read(&toy.to_ron());
