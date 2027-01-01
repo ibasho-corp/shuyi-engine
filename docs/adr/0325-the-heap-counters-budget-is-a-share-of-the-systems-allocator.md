@@ -27,8 +27,8 @@
   on six kinds of processor on Windows and seven on Linux, and 20 more of the
   check as it is now
   ([run 53196438613](https://github.com/ibasho-corp/shuyi-engine/actions/runs/53196438613)).
-  On one thread, over 620 processes on each system. Shares are of what a call to the system's
-  allocator takes in the same run, on as many threads:
+  On one thread, over 620 processes on each system. Shares are of what a
+  call to the system's allocator takes in the same run, on as many threads:
 
   | Added to a call | Linux | Windows |
   | --------------- | ----- | ------- |
@@ -53,10 +53,9 @@
    allocator takes, on both systems: between the counter's most, 0.46, and
    the least with one shared word, 0.62.
 3. **On one thread** it may add 1.6 of it on Linux and 0.75 on Windows, whose
-   allocator takes about twice as long. Each is at least 1.6 times the most seen
-   but for the job of 16.9 ns, to leave room for one like it. It holds ADR-0263's promise where that
-   matters: a counter as dear as the old design was where atomic changes are
-   dear is over.
+   allocator takes about twice as long. Each is at least 1.6 times the most
+   seen but for the job of 16.9 ns, to leave room for one like it. A counter
+   as dear as the old design is where atomic changes are dear is over.
 4. **The check also fails when the budget can't tell.** The old design is
    measured in the same run and must be over on several threads.
 5. The rules are in `benches/threads/budget.rs`, which takes numbers and
@@ -73,9 +72,9 @@
 
 - A pull request that leaves the counter alone passes on every processor
   CI's runners were seen to have.
-- On one thread a cost that grows by less than about 1.6 times passes,
-  and a counter that counts each call twice passes on most runners (a share
-  of 1.1 to 1.63 on Linux, 0.62 to 0.82 on Windows).
+- On one thread a counter that costs under about twice what it does passes,
+  on some Linux runners 2.7 times. One that counts each call twice passes on
+  most (a share of 1.1 to 1.63 on Linux, 0.62 to 0.82 on Windows).
 - A new system, or a system with a new allocator, needs its own numbers.
 
 ## Alternatives considered
